@@ -1,5 +1,7 @@
 """Validation and layout-update helper functions for SettingsController."""
 
+from collections.abc import Callable
+
 from src.api.controller_constants import ControllerConstants
 from src.config import (
     GlobalSettingsModel,
@@ -32,6 +34,8 @@ def Api_Keep_Omitted_Routing(
         for key in OutputRoutingSettings.KEYS:
             if key not in merged and key in saved:
                 merged[key] = saved[key]
+        # A page that does not know the first-start question must not bring it back.
+        merged.setdefault(SettingsJsonKeys.USAGE_PROFILE, current.m_get_usage_profile().value)
         out: dict[str, object] = dict(raw_doc)
         out[SettingsJsonKeys.GLOBAL] = merged
         return out
@@ -177,5 +181,23 @@ def Api_Apply_Ui_Layout_Update(
             f"UI layout update failed: {exc}",
             code=StatusCode.INVALID_PARAMETER,
         )
+    finally:
+        pass
+
+
+def Api_Apply_Checked_Document(
+    graph: AudioGraphService | None,
+    env_policy: RuntimeEnvironmentPolicy,
+    document: UserSettingsDocument,
+    apply: Callable[[UserSettingsDocument], ServiceResult[dict[str, object]]],
+) -> ServiceResult[dict[str, object]]:
+    """Apply a document only when the graph accepts its wiring and every parameter."""
+    try:
+        checked = Api_Validate_Document_Against_Graph(graph, env_policy, document.m_to_dict())
+        if checked.m_is_err():
+            return ServiceResult.s_Err(checked.m_get_message(), code=checked.m_get_code())
+        return apply(document)
+    except Exception as exc:
+        return ServiceResult.s_Err(f"Settings apply failed: {exc}")
     finally:
         pass

@@ -14,6 +14,7 @@ from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.settings_controller.utils import (
+    Api_Apply_Checked_Document,
     Api_Apply_Ui_Layout_Update,
     Api_Keep_Omitted_Routing,
     Api_Validate_Document_Against_Graph,
@@ -140,9 +141,7 @@ class SettingsController(BaseApiController):
             pass
 
     def m_get_settings(
-        self,
-        _params: dict[str, str],
-        _payload: dict[str, object],
+        self, _params: dict[str, str], _payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
         """Return full serialized UserSettingsDocument and persistence status."""
         try:
@@ -369,6 +368,20 @@ class SettingsController(BaseApiController):
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings import failed: {exc}")
+        finally:
+            pass
+
+    def m_apply_built_document(
+        self, document: UserSettingsDocument
+    ) -> ServiceResult[dict[str, object]]:
+        """Check a document made by the app against the graph, then make it live and save it."""
+        try:
+            with self.__m_lock:
+                return Api_Apply_Checked_Document(
+                    self.__m_graph, self.__m_env_policy, document, self.m_apply_imported_document
+                )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Settings apply failed: {exc}")
         finally:
             pass
 

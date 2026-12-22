@@ -49,6 +49,29 @@ class HardwareTier(Enum):
             pass
 
 
+class UsageProfile(Enum):
+    """Answer to "What do you mostly do?"; NOT_ASKED shows the question at the next start."""
+
+    NOT_ASKED = ""
+    SKIPPED = "skipped"
+    LIGHT_GAMING = "light_gaming"
+    STUDIO_STREAMING = "studio_streaming"
+    GAME_STREAMING = "game_streaming"
+    NOISY_HEADSET = "noisy_headset"
+    MEETINGS = "meetings"
+    CALLS_AND_CARE = "calls_and_care"
+
+    @classmethod
+    def s_TryFromStr(cls, raw: object) -> "UsageProfile | None":
+        """Return the profile for an id, or None."""
+        try:
+            return cls(raw) if isinstance(raw, str) else None
+        except Exception:
+            return None
+        finally:
+            pass
+
+
 class OverarchingPresetId(Enum):
     """Pipeline-wide overarching vocal preset identifiers matching mockup.js."""
 

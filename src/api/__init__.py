@@ -34,6 +34,7 @@ from src.api.node_id_normalizer import NodeIdNormalizer
 from src.api.output_reconnect_supervisor import OutputReconnectSupervisor
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.api.output_routing_controller import OutputRoutingController
+from src.api.profile_controller import ProfileController
 from src.api.recording_controller import RecordingController
 from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
 from src.api.settings_controller import SettingsController
@@ -90,6 +91,7 @@ __all__ = [
     "OutputRoutingController",
     "RecordingController",
     "ResonantHttpRequestHandler",
+    "ProfileController",
     "SettingsController",
     "SseClientChannel",
     "SseClientRegistry",

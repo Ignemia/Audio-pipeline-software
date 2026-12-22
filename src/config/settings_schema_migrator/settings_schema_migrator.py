@@ -4,6 +4,7 @@ from copy import deepcopy
 from typing import ClassVar
 
 from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.enums import UsageProfile
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -394,11 +395,14 @@ class SettingsSchemaMigrator:
 
     @classmethod
     def c_UpgradeV5ToV6(cls, upgraded: dict[str, object]) -> bool:
-        """Turn the denoise setting "adapter" into "device"."""
+        """Turn "adapter" into "device"; existing users are not asked the first-start question."""
         try:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):
                 Config_Upgrade_V5_Denoise(raw_nodes)
+            raw_global = upgraded.get(SettingsJsonKeys.GLOBAL)
+            if isinstance(raw_global, dict):
+                raw_global.setdefault(SettingsJsonKeys.USAGE_PROFILE, UsageProfile.SKIPPED.value)
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V6
             return True
         except Exception:

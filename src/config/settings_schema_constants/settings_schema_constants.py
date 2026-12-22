@@ -65,6 +65,7 @@ class SettingsSchemaConstants:
     MSG_INVALID_SAMPLE_RATE: str = "Sample rate outside supported DSP bounds"
     MSG_INVALID_APP_MODE: str = "Unsupported app_mode; expected 'basic' or 'adv'"
     MSG_INVALID_GAME_WARNING: str = "game_warning must be true or false"
+    MSG_INVALID_PROFILE: str = "Unknown usage profile"
     MSG_INVALID_HARDWARE_TIER: str = "Unsupported hardware_tier; expected budget, mid, or high"
     MSG_INVALID_OVERARCHING: str = "Unsupported active_overarching preset identifier"
     MSG_INVALID_DEVICE_INDEX: str = "Invalid 'input_device_index'"

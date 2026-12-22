@@ -21,6 +21,7 @@ from src.app.i_game_warning_window import IGameWarningWindow
 from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import MainEntryPoint
 from src.app.running_game_detector import RunningGameDetector
+from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 
 __all__ = [
@@ -33,6 +34,7 @@ __all__ = [
     "LauncherConstants",
     "MainEntryPoint",
     "DenoiseApiWiring",
+    "SettingsApiWiring",
     "SpeechGateApiWiring",
     "AppRestartService",
     "DenoiseSupervisor",

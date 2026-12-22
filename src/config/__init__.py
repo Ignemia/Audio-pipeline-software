@@ -10,6 +10,7 @@ from src.config.enums import (
     RuntimeEnvironmentMode,
     SettingsExportSections,
     StorageOrigin,
+    UsageProfile,
 )
 from src.config.environment_constants import EnvironmentConstants
 from src.config.environment_json_keys import EnvironmentJsonKeys
@@ -52,6 +53,8 @@ from src.config.storage_constants import StorageConstants
 from src.config.storage_json_keys import StorageJsonKeys
 from src.config.tolerant_settings_loader import TolerantSettingsLoader
 from src.config.ui_window_settings import UiWindowSettings
+from src.config.usage_profile_catalog import UsageProfileCatalog
+from src.config.usage_profile_service import UsageProfileService
 from src.config.user_settings_document import UserSettingsDocument
 
 PACKAGE_NAME: str = ConfigPackageInfo.PACKAGE_NAME
@@ -62,6 +65,9 @@ __all__ = [
     "RuntimeEnvironmentMode",
     "HardwareTier",
     "OverarchingPresetId",
+    "UsageProfile",
+    "UsageProfileCatalog",
+    "UsageProfileService",
     "StorageOrigin",
     "SettingsExportSections",
     "ImportAction",

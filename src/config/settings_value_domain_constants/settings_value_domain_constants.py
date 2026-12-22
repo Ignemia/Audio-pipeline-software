@@ -3,7 +3,7 @@
 from typing import ClassVar
 
 from src.audio import BufferSizePreset
-from src.config.enums import HardwareTier, OverarchingPresetId
+from src.config.enums import HardwareTier, OverarchingPresetId, UsageProfile
 from src.config.import_field_domain import ImportFieldDomain
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -62,6 +62,7 @@ class SettingsValueDomainConstants:
         SettingsJsonKeys.ACTIVE_OVERARCHING: ImportFieldDomain.s_OfEnum(OverarchingPresetId),
         SettingsJsonKeys.HARDWARE_TIER: ImportFieldDomain.s_OfEnum(HardwareTier),
         SettingsJsonKeys.GAME_WARNING: ImportFieldDomain.s_Boolean(),
+        SettingsJsonKeys.USAGE_PROFILE: ImportFieldDomain.s_OfEnum(UsageProfile),
         SettingsJsonKeys.INPUT_DEVICE_NAME: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.INPUT_DEVICE_HOST_API: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.INPUT_DEVICE_INDEX: ImportFieldDomain.s_IntRange(allows_none=True),

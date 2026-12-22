@@ -22,7 +22,6 @@ from src.api import (
     OutputReconnectSupervisor,
     OutputRoutingController,
     RecordingController,
-    SettingsController,
     TelemetryController,
     TelemetryStreamService,
     VadHealthReporter,
@@ -33,6 +32,7 @@ from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.launcher_constants import LauncherConstants
+from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.audio import (
     AudioEngineConfig,
@@ -263,14 +263,15 @@ class ApplicationLauncher:
                 stream=self.__m_telemetry_stream,
                 guard=self.__m_origin_guard,
             ).m_register_routes(self.__m_api_router)
-            SettingsController(
-                state_store=self.__m_state_store,
-                hydrator=self.__m_hydrator,
-                graph=self.__m_graph,
-                env_policy=self.__m_env_policy,
-                on_hydrated=self.__m_output_routing.m_apply_saved,
-                write_lock=self.__m_write_lock,
-            ).m_register_routes(self.__m_api_router)
+            SettingsApiWiring.s_Register(
+                self.__m_api_router,
+                self.__m_state_store,
+                self.__m_hydrator,
+                self.__m_graph,
+                self.__m_env_policy,
+                self.__m_output_routing.m_apply_saved,
+                self.__m_write_lock,
+            )
             self.__m_recording_controller.m_register_routes(self.__m_api_router)
             return True
         except Exception:
