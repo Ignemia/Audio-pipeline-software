@@ -86,7 +86,7 @@ Run `seal` only after the sealed downloads have finished; it hashes whatever is 
 
 - **Overview**: progress of every phase, time left, best network so far, methods compared.
 - **One tab per method**: runs, front runner, error curve, every generation and its winner; start, pause, continue, stop.
-- **Rounds**: pick any round, current or earlier, and see its runs and networks. "New round" files the current one away and plans fresh runs.
+- **Rounds**: pick any round, current or earlier, and see its runs and networks. "New round" files the current one away and plans fresh runs. After "Start training" this happens by itself: when every run of a round has ended, the next round starts, until a network of the round meets all acceptance limits, the finish time is reached or you stop. Without a finish time only an accepted network or you end it. If no run of a round finished, no new one starts.
 - **Design**: edit a copy of any NEAT network (neurons, layers, links, strength, bias, memory; undo and redo), score it, and send it into the next generation of one NEAT runner or of every NEAT runner. Runners that are not training get it when they start next, also in a new round; waiting designs can be taken back. Every edit is kept as a draft, and saved designs can be reopened. With more than one copy the first stays exact and the others are mutated as you choose: change weights, flip weights, links on, links off, add neuron, remove neuron, each with its own switch, plus how far weights move and what share of weights and links is hit. A run with a hand-made network is marked as edited and does not count when methods are compared.
 
 - **Run cards** show the hidden neurons and connections of the best network, and why a run ended before its generations or steps: time limit, no improvement, stopped by you or at the finish time, closed or crashed.
@@ -102,7 +102,7 @@ Run `seal` only after the sealed downloads have finished; it hashes whatever is 
 
 **Runners.** Each method gets its own runners first; a runner whose method has nothing left to do helps another one, so 2-1-3 always means six runs while there is enough work. A method set to 0 is not trained. The numbers can be changed while training runs. When a run finishes, the next unfinished run of its method starts, until all are finished; a run stopped by hand rests until another one of its method finishes.
 
-The runs folder keeps everything: `rating.json` and `settings.json` hold what new runs use, `window.json` the runners, finish time, open tab and unsaved changes. Each run has its own copy of rule and settings. "Apply to started runs" moves NEAT runs to a new rule; GRU and HYBRID runs train again.
+The runs folder keeps everything: `rating.json` and `settings.json` hold what new runs use, `window.json` the runners, finish time, open tab and unsaved changes. Typed values count only after "Save for new ... runs"; if one value is refused, none is saved and the reason stays above the fields. A training time of 0 means no time limit (NEAT and GRU, with a number of generations or steps). Each run has its own copy of rule and settings. "Apply to started runs" moves NEAT runs to a new rule; GRU and HYBRID runs train again.
 
 Runs are separate processes: closing the window does not stop them. Stop saves the population first, so NEAT and HYBRID runs continue where they were; GRU runs start over. The window needs `customtkinter` (CC0) and `pillow` (MIT-CMU).
 
