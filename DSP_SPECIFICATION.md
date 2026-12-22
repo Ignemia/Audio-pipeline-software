@@ -321,51 +321,71 @@ Removes sub-fundamental energy (mechanical vibration, desk bumps, HVAC rumble, h
 
 ---
 
-## 8. Graphic EQ (7, 10, 15 & Custom Bands) with Dynamic RTA
+## 8. Graphic EQ (visual, 3-32 bands)
 
-### Band Configurations & Logarithmic Distribution
+The user draws a target curve with points; the node fits one filter per point to it and reports the response it
+really has. Node id `eq`. Zero added latency. Research: `docs/dsp_research/graphic_eq_and_rta.md`.
 
-1. **7-Band (Broadcast Vocal Focus)**:
-   $60\text{ Hz}, 150\text{ Hz}, 400\text{ Hz}, 1.0\text{ kHz}, 2.4\text{ kHz}, 6.0\text{ kHz}, 15.0\text{ kHz}$
-2. **10-Band (ISO Standard 1-Octave)**:
-   $31.25\text{ Hz}, 62.5\text{ Hz}, 125\text{ Hz}, 250\text{ Hz}, 500\text{ Hz}, 1\text{ kHz}, 2\text{ kHz}, 4\text{ kHz}, 8\text{ kHz}, 16\text{ kHz}$
-3. **15-Band (Precision 2/3-Octave)**:
-   $25, 40, 63, 100, 160, 250, 400, 630, 1.0k, 1.6k, 2.5k, 4.0k, 6.3k, 10.0k, 16.0k\text{ Hz}$
-4. **Custom Band Count ($B \in [3, 32]$)**:
-   Generated via ideal logarithmic frequency spacing:
-   $$f_i = f_{\min} \cdot \left(\frac{f_{\max}}{f_{\min}}\right)^{\frac{i}{B - 1}}, \quad i \in [0, B-1]$$
-   where $f_{\min} = 20\text{ Hz}$ and $f_{\max} = 20{,}000\text{ Hz}$.
+### 8.1 Points and settings
+- `bandCount` 3-32; `frequencies` (Hz, 20-20,000, rising, at least 5 Hz apart); `gains` (dB, -18 to +18);
+  `outGain` (dB, -18 to +18); `curveType`; `slopes` (dB per octave) and `slopeManual` (0 or 1), one per point;
+  `lockHorizontal`, `lockVertical` (popup only).
+- **7 bands:** 60, 150, 400, 1000, 2400, 6000, 15000 Hz. **10 bands:** 31.25, 62.5, 125, 250, 500, 1000, 2000,
+  4000, 8000, 16000 Hz. **15 bands:** 25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000,
+  16000 Hz. **Other counts:** $f_i = 20 \cdot 1000^{i/(B-1)}$ Hz.
+- Default: every gain 0 dB, 10 bands, `curveType` `pchip`.
 
-### 8.1 Advanced Mode Frequency Customization & Neighbor Boundary Clamping
-In Advanced mode, users can drag band nodes horizontally across the logarithmic frequency spectrum or type exact frequencies:
-- **Neighbor Collision Invariant**: For every interior band $i$, its frequency is strictly clamped between its immediate neighbors:
-  $$f_{i-1} + \Delta f_{\min} \le f_i \le f_{i+1} - \Delta f_{\min}$$
-  where $\Delta f_{\min} \ge 5\text{ Hz}$. This prevents filter order inversion and mathematical singularity in biquad coefficient calculations.
-- **Axis Locking**: Independent horizontal (`Lock H`) and vertical (`Lock V`) flags allow users to freeze frequency coordinates while auditioning gain sweeps.
+### 8.2 Drawn curve
+Gain in dB over $x = \log_2 f$, through the points that are not removed, held flat beyond the first and last.
+Every type has one value per frequency. Basic mode always uses `pchip`.
 
-### 8.2 Selectable Response Curve Interpolation Models
-When rendering the interactive EQ curve in the GUI and computing inter-band response previews:
-1. **Cubic Bezier**: Piecewise cubic Bezier splines with tangent slope continuity:
-   $$B(t) = (1-t)^3 P_0 + 3(1-t)^2 t P_1 + 3(1-t) t^2 P_2 + t^3 P_3, \quad t \in [0, 1]$$
-2. **B-Spline**: Uniform cubic B-spline blending yielding $C^2$ continuity:
-   $$S_i(t) = \frac{1}{6} \begin{bmatrix} 1 & t & t^2 & t^3 \end{bmatrix} \begin{bmatrix} 1 & 4 & 1 & 0 \\ -3 & 0 & 3 & 0 \\ 3 & -6 & 3 & 0 \\ -1 & 3 & -3 & 1 \end{bmatrix} \begin{bmatrix} P_{i-1} \\ P_i \\ P_{i+1} \\ P_{i+2} \end{bmatrix}$$
-3. **Polyline**: Direct linear segments $y(x) = y_i + \frac{y_{i+1} - y_i}{x_{i+1} - x_i}(x - x_i)$ for low-overhead debugging.
-4. **Catmull-Rom**: Interpolating cubic spline passing precisely through all control points without overshoot.
+| `curveType` | Definition | Passes through points |
+|---|---|---|
+| `pchip` | Monotone piecewise cubic (Fritsch-Carlson, as SciPy PCHIP); never overshoots | yes |
+| `bezier` | Catmull-Rom: cubic Hermite, inner slope $(y_{i+1}-y_{i-1})/(x_{i+1}-x_{i-1})$, end slope = end secant | yes |
+| `bspline` | Uniform cubic B-spline over the points; each end has a mirrored phantom point of equal gain | no |
+| `polyline` | Straight segments | yes |
+| `arc` | Two circular arcs per segment joined without a corner (biarc, equal tangent lengths), point slopes as `pchip`; circles are drawn at $\max(18, 2 s)$ dB per octave, $s$ = steepest of the segment's secant and end slopes, so no arc turns back | yes |
+| `handles` | Cubic Hermite; a point's slope is `slopes[i]` where `slopeManual[i]` is 1, else the `pchip` slope | yes |
 
-- **Gain Range per Band**: $[-18.0\text{ dB}, +18.0\text{ dB}]$ (Default: $0.0\text{ dB}$).
-- **Filter Topology**: Direct Form II Transposed Biquad Peaking EQ.
+### 8.3 Removing bands
+A point at -18 dB removes its band: from the geometric mean with the lower neighbour to the geometric mean with
+the upper one. The first band reaches 0 Hz, the last reaches Nyquist. Neighbouring removed bands form one region.
+All points removed gives silence. +18 dB is a plain boost.
 
-### Peaking EQ Biquad Formula (RBJ Audio EQ Cookbook)
-For center frequency $f_0$, boost/cut gain $A = 10^{\frac{\text{Gain}_{\text{dB}}}{40}}$, and bandwidth $Q$:
+### 8.4 Requirements
+| Id | Requirement |
+|---|---|
+| EQ-R1 | All gains 0 dB and `outGain` 0: output is bit-identical to input |
+| EQ-R2 | The reported response matches the measured one within 0.1 dB wherever it is above -40 dB |
+| EQ-R3 | 7-32 bands: response within 1.2 dB of the drawn curve from 20 Hz to 20 kHz (0.75 dB for a curve within ±4 dB without sharp turns); 3-6 bands: 2 dB. Between a removed region and its nearest kept point the curve is not checked |
+| EQ-R4 | 10 bands, one point from 125 Hz to 16 kHz at +12 dB: +12 ±1 dB at its frequency |
+| EQ-R5 | Values outside the ranges in 8.1 are rejected |
+| EQ-R6 | A point at +18 dB boosts; it removes nothing |
+| EQ-R7 | Every frequency in a removed region is at least 48 dB below the input (`outGain` aside), whatever the neighbours' gains. Guaranteed for bands at least 1/6 octave apart |
+| EQ-R8 | Kept points next to a removed region stay within the EQ-R3 tolerance of their gain |
+| EQ-R9 | Neighbouring removals leave no gap; all points removed is silence |
+| EQ-R10 | Curve types behave as in 8.2 |
+| EQ-R11 | Basic mode uses `pchip` whatever is stored |
+| EQ-R12 | A change during audio: no sample step above 1.5 times the steady maximum, new level within 0.5 dB after 60 ms, no filter design on the audio thread, no added latency |
+| EQ-R13 | Lists not of length `bandCount`, frequencies not rising or under 5 Hz apart: rejected, nothing changes |
+| EQ-R14 | Saved gains equal to the old default (-14, -8, -5, -6, -2, 1, 4, 6, 2.5, 0 dB) become flat once; edited curves are kept |
+| EQ-R15 | Band frequencies as in 8.1 |
+| EQ-R16 | The A/B audition copy sounds the same as the live node |
 
-$$\omega_0 = 2\pi \frac{f_0}{f_s}, \quad \alpha = \frac{\sin(\omega_0)}{2Q}$$
-$$b_0 = 1 + \alpha A, \quad b_1 = -2\cos(\omega_0), \quad b_2 = 1 - \alpha A$$
-$$a_0 = 1 + \frac{\alpha}{A}, \quad a_1 = -2\cos(\omega_0), \quad a_2 = 1 - \frac{\alpha}{A}$$
+### 8.5 Filters
+- Inner bands: matched peaking biquads (Vicanek 2016). End bands: RBJ low and high shelves, $Q = 0.707$, corner at
+  the geometric mean with the neighbour. $Q = 0.7 \cdot 2^{s/2} / (2^{s} - 1)$, $s$ = mean octave distance to the
+  neighbours.
+- Fit: ridge least squares on each band's +12 dB response over 200 log-spaced points (20 Hz to
+  $\min(20\,\text{kHz}, 0.45 f_s)$), 4 passes, filter gains limited to ±24 dB.
+- Removal: elliptic high-pass, low-pass or band-stop with 0.1 dB passband ripple; passband edges at the nearest
+  kept points.
+- Changes: designed off the audio thread; the audio thread crossfades between two filter banks over 20 ms.
 
-Normalized coefficients: $\bar{b}_i = \frac{b_i}{a_0}, \quad \bar{a}_i = \frac{a_i}{a_0}$.
-
-### Difference Equation
-$$y[n] = \bar{b}_0 x[n] + \bar{b}_1 x[n-1] + \bar{b}_2 x[n-2] - \bar{a}_1 y[n-1] - \bar{a}_2 y[n-2]$$
+### 8.6 Reported response
+`response` in the node state: `freqs_hz`, `target_db`, `response_db` (equal-length lists) and `removed`
+(`low_hz`, `high_hz` items).
 
 ---
 
