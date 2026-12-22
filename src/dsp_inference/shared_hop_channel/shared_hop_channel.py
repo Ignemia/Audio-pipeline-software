@@ -5,6 +5,7 @@ channel; the child attaches by name, answers one hop at a time and exits when th
 """
 
 import ctypes
+import os
 import sys
 import time
 import uuid
@@ -31,6 +32,7 @@ class SharedHopChannel:
     WORD_DELAY: int = 3
     WORD_RESET: int = 4
     WORD_START_P99_US: int = 5
+    WORD_CHILD_PID: int = 6
     US_PER_MS: float = 1000.0
     HEADER_WORDS: int = 8
     WAIT_SIGNALLED: int = 0
@@ -152,6 +154,7 @@ class SharedHopChannel:
         try:
             self.__m_words[self.WORD_START_P99_US] = round(start_p99_ms * self.US_PER_MS)
             self.__m_words[self.WORD_DELAY] = delay_samples
+            self.__m_words[self.WORD_CHILD_PID] = os.getpid()
             self.__m_words[self.WORD_STATUS] = status
             return True
         except Exception:
@@ -172,6 +175,15 @@ class SharedHopChannel:
         """Return the child's stream delay."""
         try:
             return int(self.__m_words[self.WORD_DELAY])
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_child_pid(self) -> int:
+        """Return the child's own process id: a venv's python.exe only launches the real one."""
+        try:
+            return int(self.__m_words[self.WORD_CHILD_PID])
         except Exception:
             return 0
         finally:

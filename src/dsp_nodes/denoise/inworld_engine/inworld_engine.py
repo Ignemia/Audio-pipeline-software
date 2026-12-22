@@ -1,6 +1,7 @@
 """Parent side of the Inworld engine: a child process exchanging one 20 ms block at a time."""
 
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -11,8 +12,8 @@ from typing import IO
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import GpuSchedulingPriority, InworldRuntimeLocator, SharedHopChannel
 from src.dsp_inference import InferenceConstants as C
-from src.dsp_inference import InworldRuntimeLocator, SharedHopChannel
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 
 
@@ -49,6 +50,8 @@ class InworldEngine(DenoiseEngine):
             self.__m_process: subprocess.Popen | None = None
             self.__m_log: IO[bytes] | None = None
             self.__m_delay: int = 0
+            self.__m_child_pid: int = 0
+            self.__m_gpu_process: int | None = None
         except Exception as exc:
             raise RuntimeError("Failed to initialize InworldEngine") from exc
         finally:
@@ -119,6 +122,8 @@ class InworldEngine(DenoiseEngine):
                 self.m_close()
                 return ServiceResult.s_Err(reason, StatusCode.ERROR, False)
             self.__m_delay = self.__m_channel.m_get_delay_samples()
+            self.__m_child_pid = self.__m_channel.m_get_child_pid()
+            self.__m_gpu_process = GpuSchedulingPriority.s_OpenProcess(self.__m_child_pid)
             self.m_reset()
             return ServiceResult.s_Ok(True, C.MSG_INWORLD_READY)
         except Exception as exc:
@@ -180,10 +185,9 @@ class InworldEngine(DenoiseEngine):
             pass
 
     def m_get_process_handle(self) -> int | None:
-        """Return the child's process handle (None while it does not run)."""
+        """Return the process that uses the card (None while it does not run)."""
         try:
-            handle = getattr(self.__m_process, "_handle", None)
-            return int(handle) if handle is not None else None
+            return self.__m_gpu_process
         except Exception:
             return None
         finally:
@@ -218,9 +222,14 @@ class InworldEngine(DenoiseEngine):
                 try:
                     self.__m_process.wait(timeout=self.STOP_TIMEOUT_S)
                 except subprocess.TimeoutExpired:
+                    if self.__m_child_pid > 0:
+                        os.kill(self.__m_child_pid, signal.SIGTERM)  # a hung child behind it
                     self.__m_process.kill()
                     self.__m_process.wait(timeout=self.STOP_TIMEOUT_S)
                 self.__m_process = None
+            if self.__m_gpu_process is not None:
+                GpuSchedulingPriority.s_CloseProcess(self.__m_gpu_process)
+                self.__m_gpu_process = None
             if self.__m_log is not None:
                 self.__m_log.close()
                 self.__m_log = None

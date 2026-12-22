@@ -15,6 +15,7 @@ class GpuSchedulingPriority:
     LEVEL_HIGH: int = 4
     LEVEL_UNKNOWN: int = -1
     THIS_PROCESS: int = -1
+    ACCESS_SET_AND_QUERY: int = 0x0600
 
     def __init__(
         self,
@@ -57,6 +58,32 @@ class GpuSchedulingPriority:
             return level.value if status == 0 else GpuSchedulingPriority.LEVEL_UNKNOWN
         except Exception:
             return GpuSchedulingPriority.LEVEL_UNKNOWN
+        finally:
+            pass
+
+    @staticmethod
+    def s_OpenProcess(pid: int) -> int | None:
+        """Return a handle that may change the priority of another process, or None."""
+        try:
+            if sys.platform != "win32" or pid <= 0:
+                return None
+            kernel = ctypes.WinDLL("kernel32")
+            kernel.OpenProcess.restype = ctypes.c_void_p
+            return kernel.OpenProcess(GpuSchedulingPriority.ACCESS_SET_AND_QUERY, False, pid)
+        except Exception:
+            return None
+        finally:
+            pass
+
+    @staticmethod
+    def s_CloseProcess(handle: int) -> bool:
+        """Release a handle from s_OpenProcess."""
+        try:
+            if sys.platform != "win32":
+                return False
+            return bool(ctypes.WinDLL("kernel32").CloseHandle(ctypes.c_void_p(handle)))
+        except Exception:
+            return False
         finally:
             pass
 
