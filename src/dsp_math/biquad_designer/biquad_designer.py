@@ -1,3 +1,4 @@
+# ruff: noqa: ARG002, ARG004  (M14 contract skeleton; removed with the implementation)
 """Butterworth filter design to second-order sections."""
 
 import numpy as np
@@ -21,5 +22,22 @@ class BiquadDesigner:
             )
         except Exception as exc:
             raise RuntimeError("BiquadDesigner.s_ButterSos failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_EllipticSos(
+        kind: FilterKind,
+        pass_hz: tuple[float, ...],
+        stop_hz: tuple[float, ...],
+        ripple_db: float,
+        attenuation_db: float,
+        sample_rate: int,
+    ) -> np.ndarray:
+        """Return an elliptic SOS cascade meeting the pass and stop edges."""
+        try:
+            return np.empty((0, 6), dtype=np.float64)
+        except Exception:
+            return np.empty((0, 6), dtype=np.float64)
         finally:
             pass
