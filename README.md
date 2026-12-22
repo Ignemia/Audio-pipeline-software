@@ -66,7 +66,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ **Push-to-talk hook** (M13): multi-client SSE stream `GET /api/hooks/vad/stream` with a fail-safe release, plus `/api/hooks/vad/status` and a test endpoint.
 - 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped and the backend cannot be selected yet.
 - ⚪ Push-to-talk scanner for labeled recordings (13-005, planned for the last prototype stage).
-- ⚪ Graphic EQ with live RTA (M14/M15), RNNoise / DeepFilterNet denoise (M16), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
+- ⚪ Graphic EQ with live RTA (M14/M15), AI denoise with DPDFNet / Inworld (M16), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
 
 ### Workstation GUI (`frontend/webapp/`, served by `main.py`)
 - ✅ Vue 3 + Vite + TypeScript + Stylus node-graph canvas: drag-and-drop nodes, adaptive pin docking, Bezier patch cables, Basic/Advanced popups for every node.
@@ -154,6 +154,7 @@ The server runs in the background. Its console output goes to the git-ignored `.
 | `.\run.ps1` | Starts with all nodes: `main.py -w 8765 -hl` |
 | `.\run.ps1 restart` | Use after `git pull`. Stops the server, re-runs setup if the requirements changed or the model is missing, then starts again with the previous flags. |
 | `.\stop.ps1` (= `.\run.ps1 stop`) | Stops the background server, including one started by hand from this folder. |
+| `.\run.ps1 install-inworld` / `remove-inworld` | Optional, high-end NVIDIA only: installs the Inworld noise remover (several GB) into `.venv-inworld`, or deletes it. |
 | `.\run.ps1 status` / `logs [--follow]` | `status` shows the URL, the flags and the speech-gate backend, which should be `silero_onnx (model_loaded: true)`. |
 
 Options: `--port N`, `--setup` (always run setup first), and any `main.py` flag such as `--dev`, `--telemetry`, `--no-persist`, `--config-dir <dir>` or `--debug-dir <dir>`. Use the same commands with `./run.sh` on Linux/macOS. On Windows, `stop` terminates the process, so the runtime log can lose its last 10 s. `run.sh` sends SIGINT first, which allows a clean shutdown.

@@ -643,3 +643,20 @@ Run the DSP contract test suite:
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`, "Finish testing compressor and limiter (M12)").
+
+---
+
+## Test Case 27 (M16): AI Denoise panel, model download and Inworld runtime
+
+**Part A (Tasks 16-001 and 16-002; no noise is removed yet)**
+1. Start with `.\run.ps1 restart`, add or open **AI Denoise**. The status says noise removal is not built yet and names your graphics card.
+2. Switch Basic / Advanced, pick each strength button and engine, press **OK**, reload the page: the choices are still there.
+3. Press **Download** on a model: it shows **Installed** afterwards.
+   **Prioritize denoise on GPU scheduler** is ticked for Inworld and DPDFNet-8, not for DPDFNet-2, and the text below it matches the tick. Application Settings keeps **Warn me when a game starts…** after a reload.
+4. Optional, NVIDIA only: `.\run.ps1 install-inworld`, then reopen the panel (Advanced): Inworld shows as installed. `.\run.ps1 remove-inworld` removes it.
+
+**Part B (noise removal, live delay, a game running)** is added with Task 16-003.
+
+### Observed Verification Notes
+- **Live Result**: pending (deferred to `BACKLOG.md`).
+

@@ -98,19 +98,33 @@ Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.m
 
 ## 4. AI Noise Removal Node
 
-Provides deep-learning-based acoustic noise suppression. The user chooses between performance profiles based on hardware capability:
+Research and measurements: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md). Plan: [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md).
 
-### Model Profiles & User Guidelines
+**Status (Tasks 16-001 and 16-002 done):** settings, hardware detection, model downloads, the panel and the Inworld engine exist. The node itself is still a passthrough until Task 16-003, so **no noise is removed yet**.
 
-| Profile | Engine | Latency Overhead | CPU Usage | Gaming Suitability | Description |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **DeepFilterNet** | PyTorch / ONNX (Full-Band) | $\sim 10\text{–}20\text{ ms}$ | Moderate-High (4–10% CPU) | ⚠️ Acceptable for non-competitive gaming | Exceptional quality, restores voice timbre, removes erratic background noise. |
-| **RNNoise** | ONNX / C-library wrapper | $\sim 2\text{–}5\text{ ms}$ | Very Low (<1% CPU) | ✅ Ideal for all games | Classical hybrid RNN/GRU model, rock-solid stability, ultra-lightweight. |
-| **Off / Bypass** | None | $0\text{ ms}$ | $0\%$ | ✅ Maximum FPS | Zero processing overhead. |
+### Engines
 
-### Chunking & Hop Mechanism
-- AI models operate on fixed frame sizes (e.g. 480 samples = 10ms at 48kHz).
-- A circular FIFO buffer accumulates incoming audio buffers to deliver exact frame sizes to the neural network with overlap-add reconstruction.
+| Engine | Where it runs | Used on |
+| :--- | :--- | :--- |
+| Inworld Voice Isolator realtime (PyTorch, fused kernels, CUDA graphs) | separate process, CUDA | high-end NVIDIA with the optional runtime installed |
+| DPDFNet-8 48 kHz | ONNX Runtime DirectML | high-end AMD and mid-range cards |
+| DPDFNet-2 48 kHz | DirectML (the CPU only on PCs without a graphics card) | entry-level GPUs, or by choice |
+
+All engines take 480-sample hops at 48 kHz. Weights are Apache-2.0, downloaded only on request and hash-checked. One engine is chosen at startup and stays loaded; changing it restarts the app, and nothing switches while audio runs. Inworld works in 20 ms blocks.
+
+### Parameters
+
+| Key | Range | Default |
+| :--- | :--- | :--- |
+| `model` | `auto`, `inworld`, `dpdfnet8`, `dpdfnet2` | `auto` |
+| `limit` | 6 to 60 dB (60 = full removal) | 28 |
+| `preset` | `natural` 12, `balanced` 28, `strong` 42, `maximum` 60, `custom` | `balanced` |
+| `failPolicy` | `dry`, `mute` | `dry` |
+| `stabilityMs` | 0 to 40 | 0 |
+| `adapter` | `auto` or a DirectML adapter index | `auto` |
+| `gpuPriority` | `auto`, `on`, `off` (`auto` = on for Inworld and DPDFNet-8) | `auto` |
+
+Settings schema V5 replaces the old RNNoise / DeepFilterNet values: both become `auto`, `Off` disables the node, the strength is kept and clamped.
 
 ---
 

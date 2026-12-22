@@ -13,6 +13,18 @@ once Phase 3 is fully implemented.
 
 Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
 
+## M16 AI Denoise: settings, GUI, downloads and the Inworld engine (2026-12-22, Tasks 16-001 and 16-002)
+
+- **One model per session:** the model is chosen at startup and stays loaded; changing it will restart the app. The "processor as last resort" option is gone.
+- **New options:** "Prioritize denoise on GPU scheduler" in the AI Denoise panel and "Warn me when a game starts" in Application Settings. Both are saved now and take effect with Task 16-003.
+- **Inworld** works in 20 ms blocks (10 ms more delay) and starts on a busy graphics card instead of refusing.
+- **Not yet audible:** the AI Denoise node is still a passthrough; Task 16-003 adds DPDFNet and switches it on.
+- **Settings V5:** RNNoise / DeepFilterNet values are replaced by the new denoise set. Older builds cannot read a V5 settings file.
+- **New panel** with engine, strength presets, model downloads (DPDFNet-8 and -2, Apache-2.0, hash-checked) and hardware detection.
+- **Windows now installs `onnxruntime-directml`** (GPU on AMD and NVIDIA) instead of `onnxruntime`; `setup.ps1` removes the old package first.
+- **Optional Inworld engine** for high-end NVIDIA cards, installed with `run.ps1 install-inworld` and run in its own process.
+- New library `src/dsp_inference` (ONNX sessions, model files, GPU detection, Inworld process).
+
 ## Phases 1-3 completed and test samples replaced (2026-12-21)
 
 - **Phases 1-3** are marked completed. M13 is done for this scope; the training run, speaker recognition and the push-to-talk scanner stay deferred. The open manual tests moved to `BACKLOG.md`.

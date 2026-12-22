@@ -201,15 +201,17 @@ What remains open here is narrower: a hydration failure (`PUT /api/settings`, `P
 
 ---
 
-## 6. Hardware Tier Environment Simulator & Adaptive AI Denoise Hints
+## 6. Hardware Tier Environment Simulator & AI Denoise Panel
 
-Located in the top preview ribbon, the **Hardware Tier Selector** allows users and developers to test and optimize performance profiles:
+The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) only changes preview hints. AI Denoise always uses the graphics card that is really there.
 
-| Tier Preset | Simulated Specs | Recommended AI Engine | Rationale & UI Hint |
-| :--- | :--- | :--- | :--- |
-| **`⚡ Budget PC`** | 2–4 Cores, Integrated GPU, Low TDP | **RNNoise** ($<0.5\%$ CPU) | Skews hints toward maximum FPS and zero input lag. Warns against heavy neural models. |
-| **`⚖️ Mid-Tier PC`** | 6 Cores, Mid-Range Discrete GPU | **RNNoise** or **DeepFilterNet** | Balanced recommendation based on whether gaming or broadcasting is primary. |
-| **`🚀 High-Tier Rig`** | 8+ Cores, RTX GPU, Dedicated AI cores | **DeepFilterNet** (48kHz Full-Band) | Skews hints toward studio audio fidelity and $40+\text{ dB}$ suppression. |
+**AI Denoise popup** (`PanelDenoise.vue`, `DenoiseLiveCard.vue`, `DenoiseModelCard.vue`; data from `GET /api/denoise/status`, polled every 2 s while open):
+
+- Basic: one status sentence plus the detected card and which engine Automatic would use; engine select; strength buttons (Natural / Balanced / Strong / Maximum) with a 6 to 60 dB slider; model list with size, licence and **Download** button. A download starts only on click.
+- Advanced adds: "When the PC can't keep up" (let the mic through / mute), extra stability buffer, graphics card, and the Inworld row (installed, why it is unavailable, the install command).
+- **Prioritize denoise on GPU scheduler** (tick box, Basic and Advanced): on by default for Inworld and DPDFNet-8, off for DPDFNet-2. It explains why it is on or off and what each state means for the voice and the game.
+- Application Settings has **Warn me when a game starts…** (`game_warning`, on by default). The warning itself comes with Task 16-003.
+- While the node is not built the panel and the node card say so ("Not built yet"); nothing claims noise is being removed.
 
 ---
 

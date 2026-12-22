@@ -8,6 +8,14 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Check the AI Denoise panel and the Inworld install (M16 Tasks 16-001, 16-002)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-22 (implemented and automatically verified; the maintainer asked to continue without waiting)
+- **Covers:** the rebuilt AI Denoise popup and node card, a model download from the panel, the settings upgrade to V5, `run.ps1 install-inworld` / `remove-inworld`
+- **Manual tests:** Test Case 27 (part A)
+- **Issues:** none
+
 ## Finish testing settings persistence, offline runner, HPF and the virtual input (M03, M10, M21)
 
 - **Tag:** `Manual testing pending`
