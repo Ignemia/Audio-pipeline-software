@@ -107,7 +107,7 @@ npm --prefix frontend run build
 
 | You are adding | Put it in |
 | :--- | :--- |
-| A helper without audio (background thread, file, download, command) | `src/common/`; Windows calls go to `src/win32/`. In the web app: `workstation/apiValues.ts`, `polling.ts`, `modelsApi.ts` |
+| A helper without audio (background thread, file, download, command, reading options and numbers) | `src/common/`; Windows calls go to `src/win32/`. In the web app: `workstation/apiValues.ts`, `polling.ts`, `modelsApi.ts` |
 | A shared formula, filter, window, or conversion | `src/dsp_math/` (one class per file; never re-implement `log10`, FFT, window or filter design elsewhere: `tests/test_dsp_math/test_math_library.py` fails if you do) |
 | A gain, ceiling, or level-staging step | `src/dsp_output_controls/` |
 | A new node or filter | `src/dsp_nodes/<node>/` plus one `CatalogEntry` in `default_node_catalog.py` and a `NodeIds` constant; add the `__init__.py` CLI entry so it runs offline |

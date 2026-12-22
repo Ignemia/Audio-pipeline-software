@@ -461,7 +461,7 @@ Formulas used by more than one node are implemented once in `src/dsp_math` and `
 $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \qquad dB_{pow} = 10\log_{10}(\max(p,\varepsilon))$$
 
 - Amplitude epsilon $\varepsilon = 10^{-12}$ everywhere (`DspPrimitiveConstants.EPSILON`); displayed levels are clamped at $-120$ dBFS (`DspBaseConstants.SILENCE_DBFS`). Telemetry and the recorder use the same path as the DSP.
-- $\mathrm{rms}=\sqrt{\tfrac1N\sum x_i^2}$, computed by `LevelMeter` (float32 or float64 accumulator chosen by the caller); peak is $\max|x_i|$.
+- $\mathrm{rms}=\sqrt{\tfrac1N\sum x_i^2}$, computed by `LevelMeter` (float32 or float64 accumulator chosen by the caller); peak is $\max|x_i|$. `s_Power` is $\tfrac1N\sum x_i^2$ (all energy decisions of echo cancellation) and `s_Energy` is $\sum x_i^2$.
 
 **Smoothing**
 
@@ -470,7 +470,7 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 
 **Crossfades**
 
-- `ParametricCrossfader`: linear equal-gain fade of any length. `HighPassSlopeCrossfader` uses it between two filters, `BypassCrossfader` between a node's input and output (§1.1).
+- `ParametricCrossfader`: equal-gain fade of any length, linear or raised cosine (`FadeCurve`). `HighPassSlopeCrossfader` uses it between two filters, `BypassCrossfader` between a node's input and output (§1.1), and the audition monitor between two selections (5 ms raised cosine).
 
 **Level stages (`src/dsp_output_controls`)**
 

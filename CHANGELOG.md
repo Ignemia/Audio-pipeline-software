@@ -18,7 +18,11 @@ Full release notes for everything since the first commit: [`docs/releases/v0.1.0
 - **New libraries:** `src/common` (background thread, safe file writing, checked downloads, tool commands) and `src/win32` (Windows calls). AI Denoise, the speech gate, audio input and output, settings and the installers use them instead of their own copies.
 - **`src/dsp_math`** now holds the click-free dry/wet mixer, the rest-while-silent controller and the load monitor from AI Denoise, and one conversion from milliseconds to samples for all filters.
 - **Web app:** one place each for model downloads, reading server values and regular refreshes.
+- **All six background services** (live meters, speech events, reconnecting devices, three diagnostics loops) use the shared thread class. Options, presets and numbers from settings and requests are each read in one place.
+- **One crossfade class** for the whole app: `ParametricCrossfader` replaces `CrossfadeMixer` when you switch what you listen to. It no longer allocates memory in the audio path.
 - Fixed: speech detection could stay off after an audio restart while the detector was busy (`KD-065`).
+- Fixed: a background service that was too busy to stop could run twice after the next start (`KD-066`).
+- Fixed: a file that is not a DPDFNet model stayed loaded after it was refused.
 - Known: Inworld can answer late a few times in the first 6 seconds (`KD-064`).
 - The sound is unchanged: all golden vectors are identical.
 

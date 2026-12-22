@@ -1476,6 +1476,24 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 - Both workers use `WorkerThread` (`src/common`). A start takes back the stop request, or waits for a thread that is already leaving and starts a new one.
 - Tests: `tests/test_common/test_worker_thread.py`, `tests/test_dsp/test_speech_gate_lifecycle.py`.
 
+----
+
+### `KD-066` — A Background Service Can Run Twice After a Restart
+
+- **Status**: `Resolved` (2026-12-22)
+- **Severity**: `Low` (rare: the service must be busy for longer than its stop time, 1 second in most, when it is stopped)
+- **Component**: `src/api/telemetry_stream_service/`, `src/api/vad_hook_broadcaster_service/`, `src/diagnostics/` (`EngineStatusProbe`, `DebugSampleCaptureService`, `TelemetryTraceRecorder`)
+- **Reported During**: review of the M16 code for reusable parts, 2026-12-22
+
+#### Observed Behavior
+- After a stop that timed out, the next start left two threads doing the same work. Reproduced with the live meters: two publishers sent every packet.
+
+#### Technical Root Cause
+- The stop forgot the thread even when it had not ended. The start cleared the shared stop request, which revived the old thread, and started a second one.
+
+#### Resolution
+- All five use `WorkerThread` (`src/common`), and so does `OutputReconnectSupervisor`, which had its own correct version. Test: `test_restart_while_the_publisher_is_busy_keeps_one_thread`.
+
 ---
 
 ## Defect Log Template

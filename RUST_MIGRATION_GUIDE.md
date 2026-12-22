@@ -131,7 +131,7 @@ A major long-term objective is delivering a unified experience across Windows, m
 | Python package | Responsibility | Future Rust unit | Depends on (enforced today by `tests/architecture/`) |
 | :--- | :--- | :--- | :--- |
 | `src/dsp_core` | `StatusCode`, `ServiceResult`, `AudioNode`, `NodeTelemetry`, capability traits (`ICalibratable`, `ILoopbackConsumer`, `IReferenceAwareNode`), `NodeRegistry`, `NodeIds`, `NodeMeta` | `resonant-dsp-core` (`rlib`) | nothing |
-| `src/common` | `WorkerThread`, atomic file writing, SHA-256, checked downloads, command line of the tools | std threads, `tempfile`, `sha2`; the command helpers are not needed | core |
+| `src/common` | `WorkerThread`, atomic file writing, SHA-256, checked downloads, `TextEnum`, `JsonNumber`, `PresetCatalog`, command line of the tools | std threads, `strum` (`EnumString`), `serde`, `tempfile`, `sha2`; the command helpers are not needed | core |
 | `src/win32` | COM calls, GUIDs, process handles, audio thread priority | the `windows` crate replaces nearly all of it | core |
 | `src/dsp_math` | constants, unit conversion, level meter, smoothing, delay line, DC blocker, SOS cascade and Butterworth design, FFT/STFT, resampler, sub-window minimum, scratch helper *(planned M12: `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`)* | `resonant-dsp-math` | core |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter` (`ILevelStage`) *(planned M12: `SafetyLimiter`)* | `resonant-dsp-output-controls` | core, math |
