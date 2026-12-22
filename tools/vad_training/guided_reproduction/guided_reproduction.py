@@ -91,19 +91,19 @@ class GuidedReproduction(neat.DefaultReproduction):
             fitness = {key: member.fitness for key, member in members.items()}
             children = super().reproduce(config, species, pop_size, generation)
             lineage = getattr(self.reproduction_config, self.LINEAGE)
-            if lineage:
-                for key in children:
-                    if key not in fitness and set(self.ancestors.get(key, ())) & lineage:
-                        lineage.add(key)
             order = self.__m_replaceable(children, fitness)
             self.__m_insert_kept(children, order)
-            self.m_likes.m_breed(
-                self, config.genome_config, children, order, members, self.__m_adopt
-            )
             self.__m_newest = []
             for request in self.__m_queue:
                 self.__m_insert(config.genome_config, children, order, request)
             self.__m_queue.clear()
+            self.m_likes.m_breed(
+                self, config.genome_config, children, order, members, self.__m_adopt
+            )
+            if lineage:
+                for key in children:
+                    if key not in fitness and set(self.ancestors.get(key, ())) & lineage:
+                        lineage.add(key)
             return children
         except Exception:
             raise
@@ -173,6 +173,8 @@ class GuidedReproduction(neat.DefaultReproduction):
                 children[key] = genome
                 self.ancestors[key] = (request.m_parent_id,)
                 self.__m_newest.append(key)
+                if request.m_hand_made and not number:
+                    self.m_likes.m_insert(genome, request.m_keep_generations)
                 if request.m_hand_made:
                     getattr(self.reproduction_config, self.LINEAGE).add(key)
                 if request.m_keep_generations and (request.m_hand_made or not number):

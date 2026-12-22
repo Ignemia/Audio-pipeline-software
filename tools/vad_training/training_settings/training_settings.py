@@ -44,7 +44,7 @@ class TrainingSettings:
             ("add_link", "Chance of a new link, %", 0, 100, 35, False),
             ("add_neuron", "Chance of a new neuron, %", 0, 100, 15, False),
             ("high_formant", "Chance to switch on F4 or F5, %", 0, 100, 10, False),
-            ("liked_share", "Children bred from networks you like, %", 0, 50, 5, False),
+            ("liked_share", "Children of networks you like or insert, %", 0, 50, 10, False),
             ("liked_keep", "Generations that a like counts", 1, 100_000, 50, True),
         ),
         "gru": (
