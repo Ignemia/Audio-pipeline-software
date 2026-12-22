@@ -1,6 +1,7 @@
 """Helper functions for PipelineStateStoreService."""
 
 from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.environment_constants import EnvironmentConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
@@ -28,6 +29,7 @@ def Config_Create_Environment_Default_Document(
             for n in graph.m_get_all_nodes()
             if env_policy.m_is_node_usable(n)
             and n.m_get_node_id() in DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS
+            and n.m_get_node_id() not in EnvironmentConstants.OPT_IN_NODES
         )
         edges = env_policy.m_build_default_edges(
             usable_ids,

@@ -1,6 +1,7 @@
 """CLI flags, config/recording isolation paths, labels, and validation messages."""
 
 from src.config.enums import RuntimeEnvironmentMode
+from src.dsp_core import NodeIds
 
 
 class EnvironmentConstants:
@@ -10,6 +11,8 @@ class EnvironmentConstants:
     CLI_FLAG_IMPLEMENTED_ONLY: str = "--implemented-only"
     DEFAULT_MODE: RuntimeEnvironmentMode = RuntimeEnvironmentMode.FULL_WORKSTATION
     MIN_CHAIN_NODES: int = 2
+    # Offered under + Add Filter; never put into the implemented-only default chain (M16 D12).
+    OPT_IN_NODES: tuple[str, ...] = (NodeIds.DENOISE,)
     TEST_ENV_CONFIG_SUBDIR: str = "test_env"
     TEST_ENV_RECORDINGS_SUBDIR: str = "test_env"
 
