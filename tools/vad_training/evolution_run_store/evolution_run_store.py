@@ -26,7 +26,7 @@ class EvolutionRunStore:
     IDLE_SECONDS: float = 120.0
     SEEDS: int = 5
     PLAN: tuple[tuple[str, str, int], ...] = (
-        ("NEAT", "neat", 60), ("GRU", "gru", 20), ("HYBRID", "hybrid", 20),
+        ("NEAT", "neat", 60), ("GRU", "gru", 60), ("HYBRID", "hybrid", 60),
     )
 
     def __init__(self, root: Path) -> None:

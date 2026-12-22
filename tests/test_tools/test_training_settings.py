@@ -65,7 +65,8 @@ class TestTrainingSettings:
             gru = TrainingSettings("gru")
             with pytest.raises(ValueError, match="No time limit"):
                 gru.m_change({"minutes": 0})
-            assert gru.m_seconds() == 1200.0
+            for kind in ("neat", "gru", "hybrid"):
+                assert TrainingSettings(kind).m_seconds() == 3600.0, "controls train equally long"
             assert gru.m_change({"minutes": 0, "steps": 40000}) and gru.m_seconds() == math.inf
             with pytest.raises(ValueError):
                 TrainingSettings("hybrid").m_change({"minutes": 0, "generations": 5})

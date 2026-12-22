@@ -46,7 +46,7 @@ class TrainingSettings:
         ),
         "gru": (
             ("steps", "Training steps (0: until the time is up)", 0, 10_000_000, 0, True),
-            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 20, False),
+            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 60, False),
             SEEDS,
             SEED_STEP,
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
@@ -60,7 +60,7 @@ class TrainingSettings:
         ),
         "hybrid": (
             ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
-            ("minutes", "Training time per run, minutes", 0.1, 10_000, 90, False),
+            ("minutes", "Training time per run, minutes", 0.1, 10_000, 60, False),
             ("population", "Networks per generation", 4, 2000, 100, True),
             ("group", "Networks trained at once (more: faster, needs memory)", 1, 500, 50, True),
             ("train_seconds", "Training per network and generation, seconds", 0.1, 3600, 30, False),
