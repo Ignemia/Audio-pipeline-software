@@ -2,7 +2,7 @@
   "schema": 1,
   "milestone_id": "m16",
   "task_id": "16-006",
-  "version": "2.1",
+  "version": "2.2",
   "status": "plan_review",
   "title": "Six people: stories, profiles and scenarios",
   "summary": "One question at first start sets up the chain for six kinds of users. Includes the user stories, a hint for Bluetooth microphones and Test Case 28.",

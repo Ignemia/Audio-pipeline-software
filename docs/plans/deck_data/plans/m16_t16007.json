@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m16",
   "task_id": "16-007",
-  "version": "2.1",
+  "version": "2.2",
   "status": "plan_review",
   "title": "Graphics cards and NPUs",
-  "summary": "Windows ML instead of the DirectML package, FastEnhancer-S as light graphics card model, Inworld on a chosen second NVIDIA card, DeepFilterNet3 on the Intel NPU, and Inworld on Mac graphics.",
+  "summary": "Windows ML instead of the DirectML package, FastEnhancer (S, M, L) instead of DPDFNet on every graphics card, Inworld on a chosen second NVIDIA card, DeepFilterNet3 on the Intel NPU, and Inworld on Mac graphics.",
   "source_md": "docs/plans/m16_people_first_denoise_plan.md",
   "research": [
     {
@@ -72,7 +72,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/fast_enhancer_engine/fast_enhancer_engine.py",
-      "doc": "Light model for a gaming card (MIT).",
+      "doc": "S for a gaming card, M for built-in and professional graphics, L for a free second card (MIT).",
       "attributes": [],
       "methods": []
     },
@@ -196,7 +196,7 @@
   "steps": [
     {
       "id": "S17",
-      "title": "Windows ML, FastEnhancer-S, Inworld on a chosen card",
+      "title": "Windows ML, FastEnhancer S/M/L, DPDFNet off the graphics card, Inworld on a chosen card",
       "layer": "dsp_inference",
       "files": [
         "src/dsp_inference/windows_ml_catalog/windows_ml_catalog.py",
@@ -205,13 +205,14 @@
       "tests": [
         "T-16007-01",
         "T-16007-03",
-        "T-16007-04"
+        "T-16007-04",
+        "T-16007-05"
       ],
       "gate": "Silero and DPDFNet unchanged on the new package"
     },
     {
       "id": "S18",
-      "title": "DeepFilterNet3 on the Intel NPU and built-in graphics",
+      "title": "DeepFilterNet3 on the Intel NPU",
       "layer": "dsp_nodes",
       "files": [
         "src/dsp_nodes/denoise/deep_filter_net_engine/deep_filter_net_engine.py",
@@ -225,7 +226,7 @@
     },
     {
       "id": "S20",
-      "title": "Mac: Inworld through MLX, DPDFNet-8 through Core ML",
+      "title": "Mac: Inworld through MLX",
       "layer": "dsp_inference",
       "files": [
         "src/dsp_inference/mlx_hop_handler/mlx_hop_handler.py"
@@ -268,23 +269,35 @@
       "verifies": "Inworld opens on the chosen card, not the first.",
       "threshold": "exact",
       "status": "pending"
+    },
+    {
+      "id": "T-16007-05",
+      "file": "tests/test_nodes/test_denoise_devices.py",
+      "name": "test_dpdfnet_is_processor_only",
+      "verifies": "DPDFNet is never offered on a graphics card; a saved choice of it moves to the processor.",
+      "threshold": "exact",
+      "status": "pending"
     }
   ],
   "decisions": [
     {
       "id": "D1",
-      "text": "Only pairs of model and device with public or own evidence are offered."
+      "text": "DPDFNet runs on the processor only: 15% and 53% load on an RTX 4070 Ti is too much (user, 2026-12-22). FastEnhancer needs 4, 9 or 17%."
     },
     {
       "id": "D2",
-      "text": "Windows downloads the vendor parts; we ship none of them."
+      "text": "Only pairs of model and device with public or own evidence are offered."
     },
     {
       "id": "D3",
-      "text": "The Mac part is marked as not tried until it runs on a Mac (question Q3)."
+      "text": "Windows downloads the vendor parts; we ship none of them."
     },
     {
       "id": "D4",
+      "text": "The Mac part is marked as not tried until it runs on a Mac (question Q3)."
+    },
+    {
+      "id": "D5",
       "text": "AMD NPUs and plug-in NPU cards are not promised: no real-time noise remover was found for them."
     }
   ]
