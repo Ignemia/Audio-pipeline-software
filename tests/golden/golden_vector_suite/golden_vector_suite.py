@@ -15,6 +15,7 @@ from src.dsp_math import (
 )
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode
+from src.dsp_nodes.denoise import DenoiseParamKeys
 from src.dsp_nodes.gate import NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode
 from src.dsp_nodes.limiter import PeakLimiterNode
@@ -24,6 +25,9 @@ from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.golden.golden_constants import GoldenConstants
 from tests.golden.golden_signal_factory import GoldenSignalFactory
+from tests.support.denoise_harness import DenoiseHarness
+from tests.support.fake_denoise_engine import FakeDenoiseEngine
+from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
 
 class GoldenVectorSuite:
@@ -216,6 +220,7 @@ class GoldenVectorSuite:
             cases.update(GoldenVectorSuite.s_DynamicsCases())
             cases.update(GoldenVectorSuite.s_HighPassCases())
             cases.update(GoldenVectorSuite.s_SpeechGateCases())
+            cases.update(GoldenVectorSuite.s_DenoiseCases())
             return cases
         except Exception:
             raise
@@ -316,6 +321,23 @@ class GoldenVectorSuite:
             GoldenVectorSuite.c_ApplyStaticParams(node, backend)
             out = GoldenVectorSuite.c_RunNodeBlocks(node, signal.astype(np.float32))
             return {GoldenConstants.OUT_PREFIX + GoldenConstants.SPEECH_GATE_CASE: out}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_DenoiseCases() -> dict[str, np.ndarray]:
+        """Golden output of the denoise node around a synthetic engine (append-only)."""
+        try:
+            engine = FakeDenoiseEngine(gain=GoldenConstants.DENOISE_ENGINE_GAIN)
+            node = DenoiseHarness.s_Make(
+                FakeDenoiseEngineFactory(engine),
+                {DenoiseParamKeys.LIMIT: GoldenConstants.DENOISE_LIMIT_DB},
+            )
+            vocal = GoldenSignalFactory.s_VocalLike(GoldenConstants.NODE_SAMPLES)
+            out = GoldenVectorSuite.c_RunNodeBlocks(node, vocal)
+            return {GoldenConstants.OUT_PREFIX + GoldenConstants.DENOISE_CASE: out}
         except Exception:
             raise
         finally:
