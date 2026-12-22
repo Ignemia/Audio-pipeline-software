@@ -78,6 +78,17 @@ def Population_Genome_Weights(
         pass
 
 
+def Population_Size(genome: Any) -> dict[str, int]:
+    """Return the hidden neurons and the active connections of a genome, as the rating counts."""
+    try:
+        links = sum(1 for link in genome.connections.values() if link.enabled)
+        return {"neurons": len(genome.nodes) - N.OUTPUT_COUNT, "links": links}
+    except Exception as exc:
+        raise ValueError(f"cannot measure genome: {exc}") from exc
+    finally:
+        pass
+
+
 def Population_Trained_Values(genome: Any) -> int:
     """Count links, biases and time constants of a genome."""
     try:

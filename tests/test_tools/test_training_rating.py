@@ -67,6 +67,30 @@ class TestTrainingRating:
         finally:
             pass
 
+    def test_size(self) -> None:
+        """Wanted sizes are free, small ones cost a little, large ones by the square."""
+        try:
+            rating = TrainingRating()
+            for size in ((8, 50), (50, 2000), (30, 700), (None, None)):
+                assert rating.m_size_cut(*size) == 0.0
+            assert rating.m_size_cut(0, 0) == pytest.approx(0.1), "slightly"
+            assert rating.m_size_cut(75, 700) == pytest.approx(0.125)
+            assert rating.m_size_cut(30, 4000) == pytest.approx(0.5)
+            assert rating.m_size_cut(100, 4000) == pytest.approx(1.0)
+            facts: dict[str, Any] = {
+                "speech": 0.95, "placement": [0.9] * 5, "width": [0.9] * 5, "whisper": 0.0,
+            }
+            before = rating.m_rate(facts)
+            assert rating.m_rate({**facts, "neurons": 75, "links": 700}) == pytest.approx(
+                0.875 * before
+            )
+            left = rating.m_rate({**facts, "neurons": 500, "links": 9000})
+            assert left == pytest.approx(rating.LEAST_LEFT * before)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_measurements(self) -> None:
         """Perfect outputs score 1, unlabelled formants are skipped, fixed bands score less."""
         try:

@@ -13,7 +13,8 @@ class TrainingRating:
     Both parts use one scale: 0.5 is worthless (speech: guessing; resonance: the fixed bands of an
     average voice), 1 is perfect. As a product, neither part can hide a bad other one. Whispers
     dropped as noise then cut the rating along a cubic curve: nothing up to the accepted share,
-    everything at the most a network can survive.
+    everything at the most a network can survive. Evolved networks outside the wanted size lose a
+    little when they are too small, and with the square of the excess when they are too large.
     """
 
     FILE: str = "rating.json"
@@ -34,6 +35,12 @@ class TrainingRating:
         "placement_share": (0.0, 1.0),
         "opening_penalty": (0.0, 1.0),
         "survive_whisper": (0.1, 1.0),
+        "neurons_low": (0.0, 50.0),
+        "neurons_high": (10.0, 200.0),
+        "links_low": (0.0, 500.0),
+        "links_high": (100.0, 8000.0),
+        "small_penalty": (0.0, 0.5),
+        "large_penalty": (0.0, 2.0),
         "accept_speech": (0.5, 1.0),
         "accept_noise": (0.0, 1.0),
         "accept_whisper": (0.0, 1.0),
@@ -47,6 +54,12 @@ class TrainingRating:
             self.m_placement_share: float = 0.5
             self.m_opening_penalty: float = 0.1
             self.m_survive_whisper: float = 0.5
+            self.m_neurons_low: float = 8.0
+            self.m_neurons_high: float = 50.0
+            self.m_links_low: float = 50.0
+            self.m_links_high: float = 2000.0
+            self.m_small_penalty: float = 0.05
+            self.m_large_penalty: float = 0.5
             self.m_formant_weights: list[float] = [1.0] * self.FORMANTS
             self.m_accept_speech: float = 0.90
             self.m_accept_noise: float = 0.25
@@ -161,6 +174,28 @@ class TrainingRating:
         finally:
             pass
 
+    def m_size_cut(self, neurons: float | None, links: float | None) -> float:
+        """Return the share of the rating lost for the size: hidden neurons and connections.
+
+        None (a GRU, whose size is a setting and not evolved) costs nothing. Too few cost up to
+        the small penalty; twice the most wanted costs the large one, three times four times that.
+        """
+        try:
+            cut = 0.0
+            for count, low, high in (
+                (neurons, self.m_neurons_low, self.m_neurons_high),
+                (links, self.m_links_low, self.m_links_high),
+            ):
+                if count is None:
+                    continue
+                cut += self.m_small_penalty * max(0.0, low - count) / max(1.0, low)
+                cut += self.m_large_penalty * (max(0.0, count - high) / high) ** 2
+            return cut
+        except Exception as exc:
+            raise ValueError(f"size cannot be weighed: {exc}") from exc
+        finally:
+            pass
+
     def m_rate(self, facts: dict[str, Any]) -> float:
         """Return the overall rating, 0 to 1."""
         try:
@@ -168,7 +203,9 @@ class TrainingRating:
             speech = max(0.0, facts["speech"])
             rating = (speech**power * self.m_resonance(facts)) ** (1.0 / (power + 1.0))
             cut = self.m_whisper_cut(facts.get("whisper") or 0.0)
-            return float(rating * max(self.LEAST_LEFT, 1.0 - cut))
+            size = self.m_size_cut(facts.get("neurons"), facts.get("links"))
+            left = max(0.0, 1.0 - cut) * max(0.0, 1.0 - size)
+            return float(rating * max(self.LEAST_LEFT, left))
         except KeyError:
             return 0.0
         finally:

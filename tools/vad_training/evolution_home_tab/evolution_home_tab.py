@@ -224,9 +224,12 @@ class EvolutionHomeTab:
             origin = "" if mine else " (earlier round)"
             self.__m_title.configure(text=f"Best network: {top['name']}{origin}")
             title = T.STATES.get(top["state"], ("", ""))[0]
+            size, count = top.get("size"), ""
+            if size:
+                count = f" \u00b7 {size['neurons']:,} neurons, {size['links']:,} connections"
             self.__m_note.configure(
                 text=f"{top['at']} \u00b7 {title} \u00b7 speech {100 * top['auc']:.1f} "
-                     f"\u00b7 resonance {100 * top['resonance']:.1f}"
+                     f"\u00b7 resonance {100 * top['resonance']:.1f}{count}"
             )
             mark = (top["folder"], top["best"])
             if mark != self.__m_drawn:

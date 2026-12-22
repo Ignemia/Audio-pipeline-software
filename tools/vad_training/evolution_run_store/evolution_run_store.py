@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.evolution_run_store.utils import Run_End_Reason, Run_Network_Size
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -109,7 +110,7 @@ class EvolutionRunStore:
             status = EvolutionRunFolder(folder).m_read_status()
             facts = status.get("facts") or {}
             kind = spec.get("kind")
-            minutes, wanted = float(spec.get("minutes", 0)), 0
+            minutes, wanted, patience = float(spec.get("minutes", 0)), 0, 0
             if kind is not None:
                 own = (folder / TrainingSettings.FILE).is_file()
                 plan = TrainingSettings.s_Load(self.m_root, kind, str(spec["name"]))
@@ -117,17 +118,19 @@ class EvolutionRunStore:
                     plan = TrainingSettings.s_Load(folder, kind)
                 minutes = plan.m_get("minutes")
                 wanted = int(plan.m_get("steps" if kind == "gru" else "generations"))
+                patience = int(plan.m_get("patience")) if kind == "gru" else 0
             row = {
                 "name": spec["name"], "folder": str(folder), "spec": spec, "status": status,
                 "state": "waiting", "progress": 0.0, "at": "not started", "best": None,
                 "auc": None, "facts": facts, "rating": None, "resonance": None, "curve": [],
-                "seconds_left": 60.0 * minutes,
+                "seconds_left": 60.0 * minutes, "size": None, "ended": "", "done": 0,
             }
             origin = folder / "champion.json"
             if origin.is_file():
                 row["origin"] = json.loads(origin.read_text(encoding="utf-8")).get("name", "")
             if "state" in status:
                 row.update(state=self.__m_state(status, records), at="starting")
+                row["ended"] = Run_End_Reason(row, minutes, wanted, patience)
             if not records:
                 return row
             last = records[-1]
@@ -136,7 +139,7 @@ class EvolutionRunStore:
             unit = "Step" if gradient else "Generation"
             model = self.m_read_model(folder) or {}
             row.update(
-                at=f"{unit} {done:,}",
+                at=f"{unit} {done:,}", done=done, size=Run_Network_Size(model),
                 best=last.get("best_dev_loss"),
                 auc=model.get("dev_auc") or last.get("best_auc") or last.get("dev_auc"),
                 curve=[record["best_dev_loss"] for record in records if "best_dev_loss" in record],
@@ -151,6 +154,7 @@ class EvolutionRunStore:
                 budget = max(1.0, 60.0 * (minutes or 60.0))
                 used = float(status.get("trained_seconds", 0.0))
                 over = row["state"] == "finished"
+                row["ended"] = Run_End_Reason(row, minutes, wanted, patience)
                 row["progress"] = 1.0 if over else min(0.999, used / budget)
                 row["seconds_left"] = 0.0 if over else max(0.0, budget - used)
                 if wanted:
@@ -165,7 +169,7 @@ class EvolutionRunStore:
             return {"name": str(spec.get("name", "?")), "state": "failed", "progress": 0.0,
                     "at": "unreadable", "best": None, "auc": None, "curve": [], "folder": "",
                     "spec": spec, "status": {}, "seconds_left": 0.0, "facts": {}, "rating": None,
-                    "resonance": None}
+                    "resonance": None, "size": None, "ended": "", "done": 0}
         finally:
             pass
 

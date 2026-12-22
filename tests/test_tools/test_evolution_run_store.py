@@ -3,11 +3,13 @@
 import json
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.evolution_run_store.utils import Run_End_Reason, Run_Network_Size
 from tools.vad_training.training_run_queue import TrainingRunQueue
 
 
@@ -48,6 +50,39 @@ class TestEvolutionRunStore:
             old = store.m_read_run({"name": "old", "steps": 300})
             assert (old["state"], old["auc"], old["at"]) == ("finished", 0.9, "Step 300 of 300")
             assert store.m_read_run({"name": "none"})["state"] == "waiting"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_sizes_and_reasons_for_an_early_end(self) -> None:
+        """A run that missed its generations or steps says why; networks are counted."""
+        try:
+            def Reason(state: str, status: dict[str, Any], done: int, patience: int = 0) -> str:
+                """The text for a run that wanted 300 generations or steps in 10 minutes."""
+                row = {"state": state, "status": status, "done": done}
+                return Run_End_Reason(row, 10.0, 300, patience)
+
+            used: dict[str, Any] = {
+                "kind": "neat", "trained_seconds": 619.3, "budget_seconds": 600.0,
+            }
+            text = "Time limit of 10 min reached before 300 generations"
+            assert Reason("finished", used, 26) == text
+            assert Reason("finished", used, 300) == "" and Reason("running", used, 26) == ""
+            gru = {"kind": "gru", "trained_seconds": 60.0, "budget_seconds": 600.0}
+            assert Reason("finished", gru, 90, 5) == "No improvement in 5 checks before 300 steps"
+            late = {"stopped_by": "the finish time was reached"}
+            assert Reason("stopped", late, 9) == "Stopped: the finish time was reached"
+            assert "crashed" in Reason("interrupted", {}, 9)
+            layers = [0, 0, *[1] * 11]
+            small: dict[str, Any] = {
+                "inputs": 16, "outputs": 11, "layers": layers, "links": [[0]] * 40,
+            }
+            assert Run_Network_Size(small) == {"neurons": 2, "links": 40}
+            assert Run_Network_Size({**small, "units": [2, 64]}) == {
+                "neurons": 128, "links": 15360 + 24576 + 704,
+            }
+            assert Run_Network_Size({}) is None
         except Exception:
             raise
         finally:

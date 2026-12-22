@@ -158,6 +158,8 @@ class GuidedReproduction(neat.DefaultReproduction):
                 genome.key, genome.fitness = key, None
                 if number and request.m_variant_step > 0.0:
                     Champion_Vary(genome, request.m_variant_step, dice)
+                elif number and request.m_mutation is not None:
+                    request.m_mutation.m_apply(genome, settings)
                 elif number and request.m_mutate_copies:
                     genome.mutate(settings)
                 del children[gone]

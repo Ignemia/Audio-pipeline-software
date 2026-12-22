@@ -319,7 +319,11 @@ class FormantGradientTrainer:
                 if score < best:
                     best = score
                     facts = Rating_Measure(outputs, dev_labels.cpu().numpy(), known)
-                    facts["floor"] = self.__m_floor
+                    evolved = self.__m_network
+                    size = {"neurons": None, "links": None} if evolved is None else (
+                        evolved.m_get_sizes()[0]
+                    )
+                    facts.update(size, floor=self.__m_floor)
                     self.__m_link.m_write_status(facts=facts)
                     path = self.__m_save(seed, step, score, facts)
                 self.__m_record(step, float(losses[0].detach()), score, best, auc)

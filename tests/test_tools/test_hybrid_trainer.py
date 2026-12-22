@@ -10,6 +10,7 @@ from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork, SpeechNetworkWeights
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -53,7 +54,6 @@ class TestHybridTrainer:
     def test_depths_and_training_match_the_app(self, tmp_path: Path) -> None:
         """Deeper versions behave nearly the same; trained side by side they equal the app."""
         try:
-            from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
             from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 
             genome = self.c_Genome(tmp_path)
@@ -224,7 +224,9 @@ class TestHybridTrainer:
                 answers = torch.from_numpy(judge.m_outputs(features))
                 truth, wanted = torch.from_numpy(labels), torch.from_numpy(bands)
                 same = Formant_Losses(torch, rating, answers, truth, wanted, True)
-                assert loss == pytest.approx(float(same[0]), abs=1e-4)
+                size = EvolvedTorchNetwork(torch, [genome], 16, "cpu").m_get_sizes()[0]
+                cut = rating.m_size_cut(**size)
+                assert loss == pytest.approx(float(same[0]) + cut, abs=1e-4)
                 found.append(loss)
             missed = float((answers[0, 2:4, 30:70, 0] <= 0.0).float().mean())
             assert missed > 0.0, "the example must drop something"
@@ -243,10 +245,12 @@ class TestHybridTrainer:
             assert measurer.m_update([{**row, "state": "finished"}]) == 1
             again = EvolutionRunFolder(run).m_read_status()["facts"]
             assert "whisper" in again
+            assert (again["neurons"], again["links"]) == (facts["neurons"], facts["links"])
             assert again["speech"] == pytest.approx(facts["speech"], abs=1e-3)
             (run / EvolutionRunFolder.FRONT_RUNNER).unlink()  # early runs kept only the app model
             plain = measurer.m_measure(run)
             assert plain["speech"] == pytest.approx(facts["speech"], abs=1e-3)
+            assert plain["neurons"] == facts["neurons"]
         except Exception:
             raise
         finally:

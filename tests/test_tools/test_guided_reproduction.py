@@ -1,11 +1,13 @@
 """FP1-T-14: hand-made networks enter as ordinary children, and nothing else changes."""
 
+import pickle
 import random
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tools.vad_training.child_mutation import ChildMutation
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.manual_child_request import ManualChildRequest
@@ -86,6 +88,52 @@ class TestGuidedReproduction:
             new = [key for key in population.population if key not in before]
             copies = [key for key in new if breeding.ancestors[key] == (1,)]
             assert len(population.population) == 60 and len(copies) == 4
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_each_kind_of_mutation_alone(self, tmp_path: Path) -> None:
+        """A switch changes only its own kind; the first copy stays exact."""
+        try:
+            def Facts(genome: Any) -> tuple[int, int, int, list[float]]:
+                """Neurons, all links, links that are on, weights."""
+                links = [link for _, link in sorted(genome.connections.items())]
+                return (len(genome.nodes), len(links), sum(link.enabled for link in links),
+                        [link.weight for link in links])
+
+            population = self.c_Population(tmp_path)
+            settings = population.config.genome_config
+            settings.innovation_tracker = population.reproduction.innovation_tracker
+            editor = GenomeEditor(population.population[1])
+            for source, target in list(editor.m_get_genome().connections)[:2]:
+                assert editor.m_split_link(source, target).m_is_ok()
+            design, results = editor.m_get_genome(), {}
+            nodes, links, active, weights = Facts(design)
+            for kind in ("change", "flip", "links_off", "links_on", "add_neuron", "remove_neuron"):
+                genome = pickle.loads(pickle.dumps(design))
+                chosen = {"change": False, kind: True}
+                assert ChildMutation(0.2, 0.1, **chosen).m_apply(genome, settings)
+                results[kind] = Facts(genome)
+            hit = max(1, round(0.1 * active))
+            for kind in ("change", "flip"):
+                assert results[kind][:3] == (nodes, links, active)
+                pairs = zip(weights, results[kind][3], strict=True)
+                moved = [(old, new) for old, new in pairs if old != new]
+                assert len(moved) == hit
+                assert kind == "change" or all(old == -new for old, new in moved)
+            assert results["links_off"] == (nodes, links, active - hit, weights)
+            assert results["links_on"][0] == nodes and results["links_on"][2] > active
+            assert results["add_neuron"][0] == nodes + 1
+            assert results["remove_neuron"][0] == nodes - 1
+            request = ManualChildRequest(
+                design, 1, copies=3, mutation=ChildMutation(0.5, 1.0, flip=True)
+            )
+            assert population.reproduction.m_queue(request)
+            population.run(self.c_Score, 1)
+            newest = population.reproduction.m_get_newest()
+            found = [sorted(Facts(population.population[key])[3]) for key in newest]
+            assert found[0] == sorted(weights) and sorted(weights) not in found[1:]
         except Exception:
             raise
         finally:

@@ -30,14 +30,24 @@ class RunCard:
             self.__m_at: Any = ui.CTkLabel(
                 self.m_frame, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="e", height=16
             )
+            self.__m_size: Any = ui.CTkLabel(
+                self.m_frame, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w", height=16
+            )
+            self.__m_ended: Any = ui.CTkLabel(
+                self.m_frame, text="", font=T.s_Font(11), text_color=T.WARNING, anchor="w",
+                justify="left", wraplength=215,
+            )
             self.__m_bar: Any = ui.CTkProgressBar(self.m_frame, height=5, fg_color=T.RAISED)
             self.__m_name.grid(row=0, column=0, sticky="w", padx=(12, 4), pady=(8, 0))
             self.__m_score.grid(row=0, column=1, sticky="e", padx=(4, 12), pady=(8, 0))
             self.__m_state.grid(row=1, column=0, sticky="w", padx=(12, 4))
             self.__m_at.grid(row=1, column=1, sticky="e", padx=(4, 12))
-            self.__m_bar.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12, pady=(5, 10))
+            self.__m_size.grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
+            self.__m_ended.grid(row=3, column=0, columnspan=2, sticky="w", padx=12)
+            self.__m_bar.grid(row=4, column=0, columnspan=2, sticky="ew", padx=12, pady=(5, 10))
             for widget in (
                 self.m_frame, self.__m_name, self.__m_score, self.__m_state, self.__m_at,
+                self.__m_size, self.__m_ended,
             ):
                 widget.bind("<Button-1>", lambda _: on_click())
                 widget.configure(cursor="hand2")
@@ -58,6 +68,20 @@ class RunCard:
             self.__m_score.configure(text=score)
             self.__m_state.configure(text=title, text_color=colour)
             self.__m_at.configure(text=row["at"])
+            size = row.get("size")
+            self.__m_size.configure(
+                text=f"{size['neurons']:,} neurons \u00b7 {size['links']:,} connections"
+                if size else ""
+            )
+            bad = row["state"] in ("interrupted", "failed")
+            self.__m_ended.configure(
+                text=row.get("ended", ""), text_color=T.WARNING if bad else T.MUTED
+            )
+            for label, shown in ((self.__m_size, size), (self.__m_ended, row.get("ended"))):
+                if shown:
+                    label.grid()
+                else:
+                    label.grid_remove()
             self.__m_bar.configure(progress_color=colour)
             self.__m_bar.set(row["progress"])
             self.m_frame.configure(
