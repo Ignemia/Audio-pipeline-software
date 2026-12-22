@@ -24,7 +24,7 @@ class EqConstants:
     MAX_GAIN_DB: float = 18.0
     MIN_FREQUENCY_HZ: float = 20.0
     MAX_FREQUENCY_HZ: float = 20000.0
-    MIN_SPACING_HZ: float = 5.0
+    MIN_SPACING_HZ: float = 4.9
 
     REMOVE_GAIN_DB: float = -18.0
     SHELF_Q: float = 0.707
@@ -54,5 +54,5 @@ class EqConstants:
     WORKER_NAME: str = "eq-design"
     MSG_BAD_VALUE: str = "Invalid EQ value for {key}"
     MSG_LENGTHS: str = "EQ lists must all have bandCount entries"
-    MSG_SPACING: str = "EQ frequencies must rise by at least 5 Hz"
+    MSG_SPACING: str = "EQ frequencies must rise by at least 4.9 Hz"
     MSG_UNKNOWN_PRESET: str = "Unknown EQ preset"
