@@ -218,11 +218,11 @@ The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) 
 
 | Button | Hotkey | Effect |
 | :--- | :--- | :--- |
-| Dismiss | Ctrl+Shift+F9 | closes the window |
-| Don't warn me again | Ctrl+Shift+F10 | turns `game_warning` off |
-| Use a smaller model | Ctrl+Shift+F11 | saves DPDFNet-2 and restarts the app; the microphone pauses for a few seconds |
+| Dismiss (30s) | Ctrl+Shift+F9 | closes the window; the number counts down and the window closes itself at 0 |
+| Switch to a smaller model (purple) | Ctrl+Shift+F10 | saves DPDFNet-2 and restarts the app; the microphone pauses for a few seconds |
+| Don't show me this warning again (red) | Ctrl+Shift+F11 | turns `game_warning` off |
 
-It closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
+The first two share a line, the red button fills the line below. `GameWarningPainter` draws the window (440 x 240 at 96 dpi, scaled to the screen) in the colours of `ws-1-shell-canvas-nodes.styl`. It never takes the keyboard focus and closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
 
 ---
 

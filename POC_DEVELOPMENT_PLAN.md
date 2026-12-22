@@ -718,29 +718,29 @@ Everything below is **not** covered by automated tests and has no dated verified
 Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md) · research: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md)
 
 ### Task 16-001: Denoise settings, GUI, API and shared model library
-- [ ] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Built before the node (Task 16-003).
+- [x] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Built before the node (Task 16-003).
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [ ] Implementation code review
+  - [x] Implementation code review
   - [x] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
     - [x] Manual testing (deferred, see `BACKLOG.md`)
 
 ### Task 16-002: Inworld engine in its own process (high-tier NVIDIA)
-- [ ] Runs Inworld Voice Isolator with fused kernels and CUDA graphs in a separate Python environment and process, connected by shared memory, so PyTorch never enters the main app and a GPU crash only costs a ladder step.
+- [x] Runs Inworld Voice Isolator with fused kernels and CUDA graphs in a separate Python environment and process, connected by shared memory, so PyTorch never enters the main app and a GPU crash only costs a ladder step.
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [ ] Implementation code review
+  - [x] Implementation code review
   - [x] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
     - [x] Manual testing (deferred, see `BACKLOG.md`)
 
 ### Task 16-003: AI Denoise node, DSP and DPDFNet on the GPU
@@ -748,13 +748,13 @@ Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [ ] Implementation code review
-  - [x] Write unit tests (written before the code; not run yet)
+  - [x] Implementation code review
+  - [x] Write unit tests
   - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-    - [ ] Manual testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [ ] Manual testing (Test Case 27, parts B and C: listening and a real game)
 
 ---
 

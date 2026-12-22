@@ -15,9 +15,11 @@ Full release notes for everything since the first commit: [`docs/releases/v0.1.0
 
 ## M16 AI Denoise: the node (2026-12-22, Task 16-003)
 
-- **AI Denoise removes noise** with DPDFNet-8 / DPDFNet-2 (any DirectX 12 card, AMD or NVIDIA) or Inworld (high-end NVIDIA). Download a model in the panel first. The automated and listening tests have not been run yet.
+- **AI Denoise removes noise** with DPDFNet-8 / DPDFNet-2 (any DirectX 12 card, AMD or NVIDIA) or Inworld (high-end NVIDIA). Download a model in the panel first. The listening test and a test in a real game are still open.
 - **Changing the model restarts the app** after you save, because one model stays loaded for the whole session.
-- **Game-start warning** with "Dismiss", "Don't warn me again" and "Use a smaller model".
+- **Game-start warning** in the app's colours with "Dismiss", "Switch to a smaller model" and "Don't show me this warning again". It closes after 30 seconds and never takes the focus from the game.
+- **DPDFNet-8** adds 10 ms of delay (81 ms in total at a 512-sample buffer) so that no audio comes late.
+- **Previewing AI Denoise** runs on the processor and no longer slows the live noise removal down.
 - **"Prioritize denoise on GPU scheduler"** now takes effect.
 - With `--test-env` the node is no longer locked; add it with **+ Add Filter**.
 

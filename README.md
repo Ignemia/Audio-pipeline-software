@@ -66,7 +66,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ **Push-to-talk hook** (M13): multi-client SSE stream `GET /api/hooks/vad/stream` with a fail-safe release, plus `/api/hooks/vad/status` and a test endpoint.
 - 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped and the backend cannot be selected yet.
 - ⚪ Push-to-talk scanner for labeled recordings (13-005, planned for the last prototype stage).
-- ⚪ Graphic EQ with live RTA (M14/M15), AI denoise with DPDFNet / Inworld (M16, built, tests pending), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
+- ⚪ Graphic EQ with live RTA (M14/M15), AI denoise with DPDFNet / Inworld (M16, first version, in testing), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
 
 ### Workstation GUI (`frontend/webapp/`, served by `main.py`)
 - ✅ Vue 3 + Vite + TypeScript + Stylus node-graph canvas: drag-and-drop nodes, adaptive pin docking, Bezier patch cables, Basic/Advanced popups for every node.

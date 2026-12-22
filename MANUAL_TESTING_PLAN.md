@@ -663,9 +663,9 @@ Run the DSP contract test suite:
 5. Repeat step 2 with Inworld if it is installed.
 
 **Part C (a real game)**
-1. Run DPDFNet-8 or Inworld and start a game. The warning appears once in the top right corner. Alt+Tab out and back: it does not come again.
-2. Try **Ctrl+Shift+F9** (dismiss). Restart the game and try **Ctrl+Shift+F11**: the app comes back with DPDFNet-2.
-3. Switch back to the larger model, start the game and try **Ctrl+Shift+F10**: no more warnings, and **Warn me when a game starts…** in Application Settings is off, also in a page that was open all along.
+1. Run DPDFNet-8 or Inworld and start a game. The warning appears once in the top right corner. The game keeps the focus. **Dismiss** counts down from 30 and the window closes at 0. Alt+Tab out and back: it does not come again.
+2. Try **Ctrl+Shift+F9** (dismiss). Restart the game and try **Ctrl+Shift+F10**: the app comes back with DPDFNet-2.
+3. Switch back to the larger model, start the game and try **Ctrl+Shift+F11**: no more warnings, and **Warn me when a game starts…** in Application Settings is off, also in a page that was open all along.
 4. In a demanding scene, note the game's frame rate and the **Late** value with **Prioritize denoise on GPU scheduler** on and off. If neither changes, the option gets removed.
 
 ### Observed Verification Notes

@@ -100,7 +100,7 @@ Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.m
 
 Research and measurements: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md). Plan: [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md).
 
-**Status:** implemented (`src/dsp_nodes/denoise/denoise_node/`); the automated and listening tests are still to be run.
+**Status:** implemented (`src/dsp_nodes/denoise/denoise_node/`); the automated tests pass, the listening test is open.
 
 ### Engines
 
@@ -120,9 +120,11 @@ All engines take 480-sample hops at 48 kHz. Weights are Apache-2.0, downloaded o
 
 $$y[n] = g \cdot x[n - D] + (1 - g) \cdot \hat{s}[n], \qquad g = 10^{-L/20} \;\; (g = 0 \text{ at } L = 60\text{ dB})$$
 
-**Delay** in samples at 48 kHz: $D = D_{\text{engine}} + 480 + \max(\text{block}, 480) + D_{\text{stability}}$, with $D_{\text{engine}}$ = 2400 (DPDFNet) or 3424 (Inworld). It is constant while a model runs and 0 without one.
+**Delay** in samples at 48 kHz: $D = D_{\text{engine}} + 480 + \max(\text{block}, 480) + D_{\text{headroom}} + D_{\text{stability}}$, with $D_{\text{engine}}$ = 2400 (DPDFNet) or 3424 (Inworld) and $D_{\text{headroom}}$ = 480 for DPDFNet-8, whose DirectML run takes most of a hop, else 0. It is constant while a model runs and 0 without one.
 
 **Late or failed hops** play the fail policy (delayed microphone or silence) for that moment, with 10 ms fades. A crashed engine restarts with the same model, at most three times a minute; after that the health is `fault`.
+
+**Preview copies** (audition) run DPDFNet on the processor and never start Inworld.
 
 **Without a model** (not downloaded, still loading, unsupported) the microphone passes through unchanged and the status says why.
 

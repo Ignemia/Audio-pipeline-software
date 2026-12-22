@@ -1,6 +1,6 @@
 # M16 Plan v1.3: AI Denoise (DPDFNet and Inworld)
 
-> **Status: approved; 16-001 and 16-002 implemented (section 13), 16-003 implemented to revision 1.3 (sections 14 and 15). Its tests are written but have not been run.** v1.1 swaps Tasks 16-001 and 16-003 as the user asked: 16-001 (settings, GUI, API), 16-002 (Inworld), 16-003 (node, DSP, final docs).
+> **Status: approved; 16-001 and 16-002 implemented (section 13), 16-003 implemented to revision 1.3 (sections 14 and 15). All automated tests pass; the listening test and a real game are open.** v1.1 swaps Tasks 16-001 and 16-003 as the user asked: 16-001 (settings, GUI, API), 16-002 (Inworld), 16-003 (node, DSP, final docs).
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m16&tab=plan` (data: `docs/deck_data/plans/m16.json`, `m16_t16002.json`, `m16_t16003.json`).
 > **Research**: [`../dsp_research/ai_denoise.md`](../dsp_research/ai_denoise.md).
 
@@ -673,8 +673,8 @@ Panel texts:
 ### 14.3 Game warning
 - Detected every 2 s: a full-screen program, a window covering its monitor, or a running Steam game. One warning per game session, only for Inworld and DPDFNet-8.
 - Text: "You are running a GPU demanding AI denoise model, your game performance might take a hit."
-- Actions: **Dismiss** (Ctrl+Shift+F9), **Don't warn me again** (Ctrl+Shift+F10), **Use a smaller model** (Ctrl+Shift+F11; switches to DPDFNet-2 and restarts, so the mic pauses for a few seconds).
-- A separate always-on-top window (tkinter). Nothing is injected into games (anti-cheat risk). It may not appear over exclusive full screen.
+- Actions: **Dismiss** (Ctrl+Shift+F9), **Switch to a smaller model** (Ctrl+Shift+F10), **Don't show me this warning again** (Ctrl+Shift+F11). Switching saves DPDFNet-2 and restarts the app, so the mic pauses for a few seconds.
+- A separate always-on-top window (as built: section 15). Nothing is injected into games (anti-cheat risk). It may not appear over exclusive full screen.
 - New setting `gameWarning` (global, on by default), so "don't warn me again" can be undone in Application Settings.
 
 ### 14.4 Settings and steps
@@ -701,10 +701,13 @@ Panel texts:
 - **Hotkeys:** Ctrl+Shift+F9/F10/F11. Ctrl+Alt is AltGr on many keyboards and types letters there.
 - **Restart:** only a *saved* choice restarts the app, not one previewed in the open popup, and not with `--no-persist`. The new process gets the same command line and the same log files. If it cannot be started after three attempts, the old one has already stopped its audio and ends with an error in the log.
 - **Web page:** `GET /api/state` names the running process; a page that sees another one reloads its settings, so it cannot save the old model back.
-- **Preview (audition):** a preview copy loads its own model. For Inworld the preview uses DPDFNet-8, because a second Inworld process would double its memory.
+- **Preview (audition):** opening the AI Denoise popup solos the node on a preview copy with its own model. The copy runs on the **processor**, so the graphics card stays free for the live voice. A preview of Inworld uses DPDFNet-8, or passes the microphone when no DPDFNet model is downloaded. It never starts a second Inworld process.
+- **DPDFNet-8 headroom:** 10 ms more delay by default (`DenoiseEngine.m_get_headroom_samples`). DirectML needs about 6.5 ms per hop for this model, and about 10% of hops were late without it.
+- **GPU priority of Inworld:** the child publishes its own process id, because `python.exe` in a virtual environment only starts the real process.
+- **Warning window:** a native Windows window in the app's colours: Dismiss with a 30 s countdown next to a purple switch button, and a long red "Don't show me this warning again" below. It dismisses itself when the countdown ends. It never takes the keyboard focus, so a full-screen game is not minimized. Tk was dropped: it takes the focus when its first window opens, and it ended the whole app when another thread freed its objects.
 - **`--test-env`:** AI Denoise is unlocked but stays out of the default chain (D12), through `EnvironmentConstants.OPT_IN_NODES`.
 
-**Added classes:** `DenoiseEngineLoader` (loading, failure, GPU priority), `IFixedModelNode` (what the app may ask the node), `DenoiseSupervisor` (one look every 2 s: warning and restart), `GameActivityProbe` (the Windows checks), `GlobalHotkeyListener`, `IGameWarningWindow`, `GameWarningConstants`.
+**Added classes:** `DenoiseEngineLoader` (loading, failure, GPU priority), `IFixedModelNode` (what the app may ask the node), `DenoiseSupervisor` (one look every 2 s: warning and restart), `GameActivityProbe` (the Windows checks), `GlobalHotkeyListener`, `IGameWarningWindow`, `GameWarningPainter`, `GameWarningConstants`.
 
 **Added test:** T-16003-22 (`tests/test_app/test_denoise_supervisor.py`): only a saved model change restarts the app, once per choice.
 
@@ -712,7 +715,24 @@ Panel texts:
 
 **Measured (processor, one 3 s clip, during development):** DPDFNet delays the voice by 2,400 samples (50 ms). DPDFNet-2 took 1.3 ms and DPDFNet-8 4.2 ms per 10 ms hop.
 
+**Test results (RTX 4070 Ti, 2026-12-22)**
+
+| Check | Result |
+|---|---|
+| Full automated suite | passes |
+| Noise removal on the three clean/noisy pairs (T-16003-13) | +8.4, +8.8 and +2.8 dB |
+| Inworld through both processes, 30 s (T-16002-04) | p50 3.6 ms, p99 6.6 ms, 0.17% late, 0 failed |
+| Live app, late hops | DPDFNet-8 about 0.1%; Inworld 1% or less, 0 to 3% with the popup open |
+| Added delay at a 512-sample buffer | DPDFNet-2 71 ms, DPDFNet-8 81 ms, Inworld 92 ms |
+| Graphics card load | **DPDFNet-8 53%**, DPDFNet-2 16%, Inworld 17% (and about 1.2 GB of memory) |
+| DPDFNet on the processor, per 10 ms hop | DPDFNet-8 3.5 ms (0.33 of a core), DPDFNet-2 1.3 ms (0.14 of a core) |
+| Saved model change | new process after 2.4 to 4.8 s, model ready 0.4 to 3 s later |
+| Killed Inworld process | microphone passes meanwhile, back after 3.1 s |
+| Warning window | all three hotkeys work, focus stays where it was, closes when the game ends |
+
+**Open question:** DPDFNet-8 is faster on this processor than on the graphics card and would then cost a game no frames. The decision to run on the graphics card stands until the maintainer changes it.
+
 **Not yet verified**
-- No unit, integration or smoke test of M16 has been run on this code. Ruff, Pyrefly, the architecture rules and the frontend checks pass.
-- `denoise_identity` golden vectors (T-16003-14) are not recorded.
-- DPDFNet on the graphics card inside the app, Inworld through parent and child process, the warning window over a real game, the restart, and the effect of the GPU priority (S12).
+- The listening test (Test Case 27, part B).
+- A real game: the warning over it, and whether the GPU priority helps (part C, S12).
+- An AMD or a mid-range NVIDIA card.
