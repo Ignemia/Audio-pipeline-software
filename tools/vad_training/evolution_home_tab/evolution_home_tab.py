@@ -1,5 +1,6 @@
 """The first tab: how far everything is, which method leads, and the best network so far."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,10 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 class EvolutionHomeTab:
     """Tiles, phases and method comparison on the left; the best network on the right."""
 
-    def __init__(self, parent: Any, store: EvolutionRunStore, scale: float) -> None:
+    def __init__(
+        self, parent: Any, store: EvolutionRunStore, scale: float,
+        on_edit: Callable[[dict[str, Any], int], Any],
+    ) -> None:
         """Build the page inside parent."""
         try:
             self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
@@ -47,17 +51,25 @@ class EvolutionHomeTab:
                 panel, text="", font=T.s_Font(17, True), text_color=T.TEXT, anchor="w"
             )
             self.__m_title.grid(row=0, column=0, sticky="ew", padx=18, pady=(14, 0))
+            self.__m_on_edit: Callable[[dict[str, Any], int], Any] = on_edit
+            self.__m_editable: dict[str, Any] | None = None
+            self.__m_modify: Any = self.__m_ui.CTkButton(
+                panel, text="Modify network", command=self.__m_press_modify, height=30, width=150,
+                corner_radius=8, font=T.s_Font(12), fg_color="transparent", border_width=1,
+                border_color=T.ACCENT, hover_color=T.RAISED, state="disabled",
+            )
+            self.__m_modify.grid(row=0, column=1, rowspan=2, sticky="e", padx=16, pady=(12, 6))
             self.__m_note: Any = self.__m_ui.CTkLabel(
                 panel, text="", font=T.s_Font(12), text_color=T.MUTED, anchor="w"
             )
             self.__m_note.grid(row=1, column=0, sticky="ew", padx=18, pady=(0, 8))
             self.__m_network: NetworkCanvas = NetworkCanvas(panel, scale)
-            self.__m_network.m_widget.grid(row=2, column=0, sticky="nsew", padx=2)
+            self.__m_network.m_widget.grid(row=2, column=0, columnspan=2, sticky="nsew", padx=2)
             self.__m_ui.CTkLabel(
                 panel, font=T.s_Font(11), text_color=T.MUTED, anchor="w",
                 text="Blue raises, orange lowers \u00b7 thicker is stronger \u00b7 dashed looks "
                      "20 ms back \u00b7 dark has no effect \u00b7 hover to trace a neuron",
-            ).grid(row=3, column=0, sticky="ew", padx=18, pady=(6, 10))
+            ).grid(row=3, column=0, columnspan=2, sticky="ew", padx=18, pady=(6, 10))
             self.__m_drawn: Any = None
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize EvolutionHomeTab: {exc}") from exc
@@ -163,7 +175,27 @@ class EvolutionHomeTab:
                 text = "not yet" if best is None else f"{100 * best:.1f}"
                 tint = T.SUCCESS if top is not None and best == top["auc"] else T.ACCENT
                 self.__m_line(self.__m_methods, "m" + name, name, share, text, tint)
+            neat = [row for row in scored if row["spec"].get("kind") == "neat"]
+            best = max(neat, key=lambda row: row["auc"], default=None)
+            other = best is not None and best is not top
+            self.__m_editable = best
+            self.__m_modify.configure(
+                state="disabled" if best is None else "normal",
+                text=f"Modify network ({best['name']})" if best and other else "Modify network",
+            )
             return self.__m_show_best(top)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_press_modify(self) -> bool:
+        """Open the best NEAT network in the Design tab; GRU and HYBRID cannot be edited."""
+        try:
+            if self.__m_editable is None:
+                return False
+            self.__m_on_edit(self.__m_editable, -1)
+            return True
         except Exception:
             return False
         finally:
