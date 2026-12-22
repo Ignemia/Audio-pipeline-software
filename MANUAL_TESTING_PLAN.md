@@ -671,3 +671,24 @@ Run the DSP contract test suite:
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`).
 
+## Test Case 28 (M16): six people, six scenarios
+
+Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md); **run only after it is approved and built**. The people are described in [`docs/USER_STORIES.md`](./docs/USER_STORIES.md). Use a similar computer if you do not have the exact one, and write down which. In every scenario, record a short clip with the app off and one with it on.
+
+| # | Set up | Do | Passes when |
+|---|---|---|---|
+| 28.1 League player | Four-core PC or laptop, cheap microphone, television on in the next room. Profile **Light gaming** | Play one League match in a Discord call: talk for ten minutes, stay silent for ten | Average frame rate drops by at most 2%; the graphics card does no work for the app; processor use falls to almost nothing while silent; friends understand everything |
+| 28.2 Cinematic streamer | Quiet room, good microphone, story game at maximum graphics, OBS in 4K. Profile **Studio streaming** | Read a calm text, whisper a line, laugh; stream for 30 minutes | OBS drops no extra frames; in a blind comparison of five clip pairs, listeners do not name the processed one more often than by chance; voice and picture match |
+| 28.3 Discord streamer | USB microphone, mechanical keyboard, competitive game, 1440p Discord stream. Profile **Game streaming** | Play three rounds with the app off, three with it on | Average and lowest 1% frame rates within 2%; no keyboard between sentences; words spoken while typing stay complete |
+| 28.4 Headset gamer | Ryzen 5 7600X and RX 7600 or similar, headset microphone, fan running. Profile **Noisy headset** | Whisper ten sentences, speak normally, shout five times; repeat with Discord's Krisp and our app off | The listener writes down at least nine of ten whispered sentences correctly, and no fewer than with Krisp; shouting is not painful or distorted; the fan is gone |
+| 28.5 Meeting engineer | Meeting-room microphone one metre away, loudspeakers on, Inventor or another CAD program. Profile **Meetings** | Read 20 part numbers and dimensions while turning a 3D model; let the other side talk at the same time | The listener writes down at least 19 of 20 correctly; the other side hears no echo of itself; turning the model feels as smooth as without the app |
+| 28.6 Therapist | Mac if available, else any PC; webcam microphone, then Bluetooth earbuds. Profile **Calls and care** | Hold a 50-minute video call with pauses and soft speech | No drop-outs, no cut-off beginnings or endings; soft speech stays complete; the app suggests another microphone for the earbuds; no recording is saved |
+
+**Sleep while silent (all scenarios).** With the speech gate before AI Denoise:
+1. Say "Stop." and be silent. The word ends naturally, then the panel says **Resting while you are silent**.
+2. After ten seconds say "Pack it up." The first sound is complete and not noisier than the rest. If it is noisier, write that down: the plan has a second method ready.
+3. Move AI Denoise in front of the speech gate, or set the gate to observe. The panel never says it is resting.
+
+### Observed Verification Notes
+- **Live Result**: not run; the feature is not built yet.
+
