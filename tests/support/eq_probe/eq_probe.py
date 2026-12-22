@@ -14,7 +14,7 @@ class EqProbe:
 
     RATE: int = 48000
     BLOCK: int = 128
-    IMPULSE: int = 2**17
+    IMPULSE: int = 2**19
     FLOOR: float = 1e-12
     BANDS_7: tuple[float, ...] = (60, 150, 400, 1000, 2400, 6000, 15000)
     BANDS_10: tuple[float, ...] = (31.25, 62.5, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
