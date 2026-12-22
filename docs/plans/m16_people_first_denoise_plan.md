@@ -1,6 +1,6 @@
 # M16 Plan v2.3: noise removal for six real people
 
-> **Status: approved and implemented (2026-12-22); no test has been run yet,** because the user paused testing. See section 10 for what differs from the plan. Nothing was measured for this plan, as the user asked: the choices rest on published figures, and predictions are marked as such.
+> **Status: approved, implemented and automatically tested (2026-12-22);** the listening and game tests are open. See section 10 for what differs from the plan. Nothing was measured for this plan, as the user asked: the choices rest on published figures, and predictions are marked as such.
 > **v2.1 (2026-12-22):** the user rejected "processor only". Everyone now chooses where noise removal runs: processor, any graphics card (also a second one), or NPU. New Task 16-007.
 > **v2.2 (2026-12-22):** DPDFNet no longer runs on graphics cards, because it loads them too much (user). FastEnhancer takes its place there.
 > **v2.3 (2026-12-22):** the user decided the models: DPDFNet on the processor, FastEnhancer S and M and Inworld on graphics cards and NPUs. FastEnhancer-L and DeepFilterNet3 are out.
@@ -217,7 +217,7 @@ First start asks **"What do you mostly do?"**. The answer fills in existing sett
 | S20 | Mac: Inworld through MLX | 16-007 |
 | S21 | Specifications, docs deck, scenarios | all |
 
-Tests are written with the code but run only when the user allows testing again. All steps are implemented.
+All steps are implemented and the tests pass.
 
 ## 7. Tests to write
 
@@ -270,7 +270,17 @@ Tests are written with the code but run only when the user allows testing again.
 | Mac: child process with MLX | MLX on one thread of the app (`MlxInworldEngine`, `MlxHopHandler`) | the channel to the child process needs Windows |
 | Device kind `OPENVINO_GPU` | left out | Intel graphics run through DirectML |
 | `UsageProfile` in its own folder | in `src/config/enums.py` | same place as the other settings enums |
-| T-16007-01, every model against its processor output on each device | not written | needs the real devices |
+| T-16007-01, every model against its processor output on each device | checked once by hand: FastEnhancer S and M sound the same on the RTX 4070 Ti, the AMD built-in graphics and the processor | needs the real devices, so it is not in the test suite |
 | Game warning and GPU priority for DPDFNet-8 | now for FastEnhancer-M and Inworld | DPDFNet no longer uses a graphics card |
+
+**Found by running it (2026-12-22):**
+
+- A virtual display (SuperDisplay) made the one NVIDIA card appear twice. Entries without a slot are dropped now.
+- Inworld's third block after every clear took 16 to 23 ms and was late. With sleeping, that would have cut a hole into every sentence. It now prepares the new stream during the silence.
+
+| Slowest 5% per block, limit 10 ms | FastEnhancer-S | FastEnhancer-M |
+|---|---|---|
+| RTX 4070 Ti | 1.1 ms | 2.1 ms |
+| AMD built-in graphics (Ryzen 9 9900X) | 3.1 ms | 6.4 ms |
 
 Untried: Intel NPU, Windows ML, Mac.

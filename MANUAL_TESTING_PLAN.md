@@ -673,7 +673,7 @@ Run the DSP contract test suite:
 
 ## Test Case 28 (M16): six people, six scenarios
 
-Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md); the features are built but nothing has been run yet. The profile names in the app differ slightly; the table gives the plan's names. The people are described in [`docs/USER_STORIES.md`](./docs/USER_STORIES.md). Use a similar computer if you do not have the exact one, and write down which. In every scenario, record a short clip with the app off and one with it on.
+Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md); the automated tests pass; these scenarios are still open. The profile names in the app differ slightly; the table gives the plan's names. The people are described in [`docs/USER_STORIES.md`](./docs/USER_STORIES.md). Use a similar computer if you do not have the exact one, and write down which. In every scenario, record a short clip with the app off and one with it on.
 
 | # | Set up | Do | Passes when |
 |---|---|---|---|

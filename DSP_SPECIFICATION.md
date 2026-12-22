@@ -100,7 +100,7 @@ Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.m
 
 Research and measurements: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md). Plans: [`m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md), [`m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) (applies where they differ).
 
-**Status:** implemented. The device choice, FastEnhancer, the sleep state and the Mac engine have tests that have **not been run yet**. Intel NPU and Mac are untried.
+**Status:** implemented. The automated tests pass (2026-12-22), also live on an RTX 4070 Ti and AMD built-in graphics. The listening test is open. Intel NPU and Mac are untried.
 
 ### Devices and models
 
@@ -147,7 +147,7 @@ Active only when a speech gate sits before AI Denoise in the running chain, is o
 | :--- | :--- |
 | `ACTIVE` | normal work |
 | `DRAINING` | the gate is closed; the last words still play out. Lasts the node's delay, plus the delay of nodes in between, plus 20 ms. If the gate opens, nothing was lost |
-| `ASLEEP` | audio buffers and the model's memory are cleared, the output is exact silence and the model gets no work. The delay stays the same, so the first word arrives on time |
+| `ASLEEP` | audio buffers and the model's memory are cleared, the output is exact silence and the model gets no work. The delay stays the same, so the first word arrives on time. Inworld's first blocks after a clear take up to 23 ms, so it runs four silent blocks right away, while nobody speaks |
 
 `CLEAR_MODEL_MEMORY = False` keeps the model's memory, in case the listening test finds noisier sentence starts.
 

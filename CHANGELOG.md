@@ -15,7 +15,7 @@ Full release notes for everything since the first commit: [`docs/releases/v0.1.0
 
 ## M16 AI Denoise: choose the device, rest while silent, first-start question (2026-12-22, Tasks 16-004 to 16-007)
 
-**Not run yet:** the tests are written, but testing was paused at the maintainer's request. Intel NPU and Mac have never been tried.
+The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics. Listening and game tests are open. Intel NPU and Mac have never been tried.
 
 - **Run noise removal on** the processor, any graphics card (also a second one) or an Intel NPU. The panel lists what the computer has and only the models that work there.
 - **DPDFNet runs on the processor only**, because it filled graphics cards. **FastEnhancer-S and -M** (MIT, 1 and 2 MB) are new for graphics cards of any brand and NPUs. Inworld can use a chosen second NVIDIA card.
