@@ -108,7 +108,7 @@ class InferenceDeviceCatalog:
     def m_list(self) -> tuple[InferenceDeviceInfo, ...]:
         """Return the processor first, then graphics cards, then the NPU."""
         try:
-            found = [InferenceDeviceInfo(InferenceDevice.CPU, C.KEY_PROCESSOR, C.NAME_PROCESSOR)]
+            found = [InferenceDeviceInfo.s_Processor()]
             if self.__m_is_apple:
                 found.append(
                     InferenceDeviceInfo(InferenceDevice.APPLE_GPU, C.KEY_APPLE, C.NAME_APPLE)
@@ -122,7 +122,7 @@ class InferenceDeviceCatalog:
                 )
             return tuple(found)
         except Exception:
-            return (InferenceDeviceInfo(InferenceDevice.CPU, C.KEY_PROCESSOR, C.NAME_PROCESSOR),)
+            return (InferenceDeviceInfo.s_Processor(),)
         finally:
             pass
 

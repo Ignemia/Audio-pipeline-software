@@ -106,9 +106,7 @@ class DenoiseEngineFactory:
         part, once Inworld is installed there.
         """
         try:
-            processor = InferenceDeviceInfo(
-                InferenceDevice.CPU, InferenceConstants.KEY_PROCESSOR, C.NAME_THE_PROCESSOR
-            )
+            processor = InferenceDeviceInfo.s_Processor(C.NAME_THE_PROCESSOR)
             if DenoiseModelMatrix.s_IsProcessorModel(model):
                 return processor
             if device != C.DEVICE_AUTO:
@@ -163,9 +161,7 @@ class DenoiseEngineFactory:
             elif wanted:
                 order = (*wanted, *(item for item in order if item not in wanted))
             ready = [item for item in order if self.__m_is_installed(item, usable)]
-            processor = InferenceDeviceInfo(
-                InferenceDevice.CPU, InferenceConstants.KEY_PROCESSOR, C.NAME_THE_PROCESSOR
-            )
+            processor = InferenceDeviceInfo.s_Processor(C.NAME_THE_PROCESSOR)
             choices = [DenoiseEngineChoice(item, place) for item in ready]
             if place.m_kind != InferenceDevice.CPU:
                 choices = choices[:1]

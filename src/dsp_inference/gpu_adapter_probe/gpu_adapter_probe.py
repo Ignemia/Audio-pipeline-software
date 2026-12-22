@@ -156,15 +156,3 @@ class GpuAdapterProbe:
         finally:
             if factory:
                 GpuAdapterProbe.c_Method(factory, GpuAdapterProbe.SLOT_RELEASE)(factory)
-
-    def m_pick_best(self) -> GpuAdapterInfo | None:
-        """Return the adapter with the most dedicated memory (a card beats an integrated GPU)."""
-        try:
-            adapters = self.m_list_adapters()
-            if not adapters:
-                return None
-            return max(adapters, key=lambda adapter: adapter.m_vram_mb)
-        except Exception:
-            return None
-        finally:
-            pass

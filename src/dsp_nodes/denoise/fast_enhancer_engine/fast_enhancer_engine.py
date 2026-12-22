@@ -66,12 +66,9 @@ class FastEnhancerEngine(DenoiseEngine):
                 return ServiceResult.s_Err(C.MSG_WRONG_MODEL, StatusCode.ERROR, False)
             self.__m_alive = True
             self.m_reset()
-            silence = np.zeros(self.HOP, np.float32)
-            ignored = np.zeros(self.HOP, np.float32)
-            for _ in range(C.WARMUP_HOPS):
-                if not self.m_process_hop(silence, ignored):
-                    self.m_close()
-                    return ServiceResult.s_Err(C.MSG_WARMUP_FAILED, StatusCode.ERROR, False)
+            if not self.m_run_silence():
+                self.m_close()
+                return ServiceResult.s_Err(C.MSG_WARMUP_FAILED, StatusCode.ERROR, False)
             self.m_reset()
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
@@ -143,15 +140,6 @@ class FastEnhancerEngine(DenoiseEngine):
         """Return True while the session works."""
         try:
             return self.__m_alive
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_uses_gpu(self) -> bool:
-        """Return True on a graphics card."""
-        try:
-            return self.__m_device.m_is_graphics()
         except Exception:
             return False
         finally:

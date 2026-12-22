@@ -31,11 +31,9 @@ class SharedHopChannel:
     WORD_REPLY: int = 2
     WORD_DELAY: int = 3
     WORD_RESET: int = 4
-    WORD_START_P99_US: int = 5
-    WORD_CHILD_PID: int = 6
-    WORD_RESET_DONE: int = 7
-    US_PER_MS: float = 1000.0
-    HEADER_WORDS: int = 8
+    WORD_CHILD_PID: int = 5
+    WORD_RESET_DONE: int = 6
+    HEADER_WORDS: int = 7
     WAIT_SIGNALLED: int = 0
     INFINITE: int = 0xFFFFFFFF
     SYNCHRONIZE: int = 0x00100000
@@ -148,12 +146,9 @@ class SharedHopChannel:
         finally:
             pass
 
-    def m_set_status(
-        self, status: int, delay_samples: int = 0, start_p99_ms: float = 0.0
-    ) -> bool:
-        """Publish the child's state (with its stream delay and start-up speed once ready)."""
+    def m_set_status(self, status: int, delay_samples: int = 0) -> bool:
+        """Publish the child's state (with its stream delay once ready)."""
         try:
-            self.__m_words[self.WORD_START_P99_US] = round(start_p99_ms * self.US_PER_MS)
             self.__m_words[self.WORD_DELAY] = delay_samples
             self.__m_words[self.WORD_CHILD_PID] = os.getpid()
             self.__m_words[self.WORD_STATUS] = status
@@ -187,15 +182,6 @@ class SharedHopChannel:
             return int(self.__m_words[self.WORD_CHILD_PID])
         except Exception:
             return 0
-        finally:
-            pass
-
-    def m_get_start_p99_ms(self) -> float:
-        """Return the slowest one percent of the child's start-up blocks."""
-        try:
-            return float(self.__m_words[self.WORD_START_P99_US]) / self.US_PER_MS
-        except Exception:
-            return 0.0
         finally:
             pass
 

@@ -46,11 +46,7 @@ class InworldChildMain:
                 channel.m_set_status(SharedHopChannel.STATUS_FAILED)
                 return InworldChildMain.EXIT_NOT_READY
             print(ready.m_get_message(), flush=True)
-            channel.m_set_status(
-                SharedHopChannel.STATUS_READY,
-                handler.m_get_delay_samples(),
-                handler.m_get_warmup_p99_ms(),
-            )
+            channel.m_set_status(SharedHopChannel.STATUS_READY, handler.m_get_delay_samples())
             channel.m_serve(handler, int(argv[1]))
             return InworldChildMain.EXIT_OK
         except Exception as exc:

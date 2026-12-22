@@ -14,15 +14,11 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import GpuSchedulingPriority, InworldRuntimeLocator, SharedHopChannel
 from src.dsp_inference import InferenceConstants as C
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
-from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
+from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
 
 
-class InworldEngine(DenoiseEngine):
-    """Pairs hops into 20 ms blocks, which adds one hop of delay.
-
-    Late or missing replies return False; the caller plays its fail policy and keeps this engine.
-    """
+class InworldEngine(PairedHopEngine):
+    """Starts, feeds and stops the child process on an NVIDIA card."""
 
     STOP_TIMEOUT_S: float = 2.0
     LOG_TAIL_BYTES: int = 400
@@ -41,6 +37,7 @@ class InworldEngine(DenoiseEngine):
         cuda_index is the NVIDIA card to use, counted in bus order; -1 is NVIDIA's own choice.
         """
         try:
+            super().__init__()
             self.__m_locator: InworldRuntimeLocator = locator or InworldRuntimeLocator()
             default = Path(__file__).resolve().parents[3] / "dsp_inference" / "inworld_child_main"
             self.__m_script: str = child_script or str(default / "__init__.py")
@@ -49,10 +46,6 @@ class InworldEngine(DenoiseEngine):
             self.__m_block_timeout_ms: float = block_timeout_ms
             self.__m_start_timeout_s: float = start_timeout_s
             self.__m_channel: SharedHopChannel = SharedHopChannel(C.INWORLD_BLOCK_SAMPLES)
-            self.__m_block_in: np.ndarray = np.zeros(C.INWORLD_BLOCK_SAMPLES, np.float32)
-            self.__m_block_out: np.ndarray = np.zeros(C.INWORLD_BLOCK_SAMPLES, np.float32)
-            self.__m_second_half: bool = False
-            self.__m_block_ok: bool = True
             self.__m_process: subprocess.Popen | None = None
             self.__m_log: IO[bytes] | None = None
             self.__m_delay: int = 0
@@ -149,53 +142,32 @@ class InworldEngine(DenoiseEngine):
         finally:
             pass
 
-    def m_process_hop(self, hop_in: np.ndarray, hop_out: np.ndarray) -> bool:
-        """Collect two hops, exchange them as one block, return the cleaned hops one by one."""
+    def m_exchange_block(self, block_in: np.ndarray, block_out: np.ndarray) -> bool:
+        """Send one block to the child and wait for the clean one."""
         try:
-            if not self.m_is_alive():
-                return False
-            hop = C.HOP_SAMPLES
-            if not self.__m_second_half:
-                self.__m_block_in[:hop] = hop_in
-                hop_out[:] = self.__m_block_out[hop:]
-                self.__m_second_half = True
-                return self.__m_block_ok
-            self.__m_block_in[hop:] = hop_in
-            self.__m_second_half = False
-            self.__m_block_ok = self.__m_channel.m_exchange(
-                self.__m_block_in, self.__m_block_out, self.__m_block_timeout_ms
-            )
-            hop_out[:] = self.__m_block_out[:hop]
-            return self.__m_block_ok
+            return self.__m_channel.m_exchange(block_in, block_out, self.__m_block_timeout_ms)
         except Exception:
             return False
         finally:
             pass
 
-    def m_get_start_p99_ms(self) -> float:
-        """Return how fast the child was at start-up (reported, never a reason to refuse)."""
+    def m_reset_stream(self) -> bool:
+        """Worker thread: get a fresh stream from the child and wait until it is ready."""
         try:
-            return self.__m_channel.m_get_start_p99_ms()
+            return self.__m_channel.m_request_reset() and self.__m_channel.m_wait_for_reset(
+                C.INWORLD_RESET_TIMEOUT_MS
+            )
         except Exception:
-            return 0.0
+            return False
         finally:
             pass
 
-    def m_get_period_ms(self) -> float:
-        """Return 20 ms: two hops are cleaned together."""
+    def m_get_block_delay_samples(self) -> int:
+        """Return the child's stream delay."""
         try:
-            return DenoiseConstants.INWORLD_BLOCK_MS
+            return self.__m_delay
         except Exception:
-            return 0.0
-        finally:
-            pass
-
-    def m_uses_gpu(self) -> bool:
-        """Return True: Inworld needs an NVIDIA card."""
-        try:
-            return True
-        except Exception:
-            return True
+            return 0
         finally:
             pass
 
@@ -205,29 +177,6 @@ class InworldEngine(DenoiseEngine):
             return self.__m_gpu_process
         except Exception:
             return None
-        finally:
-            pass
-
-    def m_get_core_latency_samples(self) -> int:
-        """Return the child's stream delay plus the hop spent on pairing."""
-        try:
-            return self.__m_delay + C.HOP_SAMPLES
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_reset(self) -> bool:
-        """Worker thread: get a fresh stream from the child and wait until it is ready."""
-        try:
-            self.__m_second_half = False
-            self.__m_block_ok = True
-            self.__m_block_out.fill(0.0)
-            return self.__m_channel.m_request_reset() and self.__m_channel.m_wait_for_reset(
-                C.INWORLD_RESET_TIMEOUT_MS
-            )
-        except Exception:
-            return False
         finally:
             pass
 

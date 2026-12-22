@@ -5,6 +5,7 @@ is created.
 """
 
 from src.dsp_inference.audio_thread_priority import AudioThreadPriority
+from src.dsp_inference.delayed_hop_handler import DelayedHopHandler
 from src.dsp_inference.enums import GpuVendor, InferenceDevice
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_adapter_probe import GpuAdapterProbe
@@ -28,6 +29,7 @@ from src.dsp_inference.windows_ml_catalog import WindowsMlCatalog
 
 __all__ = [
     "AudioThreadPriority",
+    "DelayedHopHandler",
     "GpuAdapterInfo",
     "GpuAdapterProbe",
     "GpuBusLocator",

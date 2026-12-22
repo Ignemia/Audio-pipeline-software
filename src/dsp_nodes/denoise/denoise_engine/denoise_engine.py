@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 import numpy as np
 
 from src.dsp_core import ServiceResult
+from src.dsp_inference import InferenceConstants
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 
 
@@ -27,19 +28,12 @@ class DenoiseEngine(ABC):
     def m_is_alive(self) -> bool:
         """False once the engine has died and needs a restart."""
 
-    def m_get_period_ms(self) -> float:
-        """Return how much sound the model works on at once; longer for models that pair hops."""
+    def m_run_silence(self) -> bool:
+        """Run the warm-up hops, so that the speed has settled; False when one fails."""
         try:
-            return C.HOP_MS
-        except Exception:
-            return 0.0
-        finally:
-            pass
-
-    def m_uses_gpu(self) -> bool:
-        """Return True when the engine runs on the graphics card."""
-        try:
-            return False
+            silence = np.zeros(InferenceConstants.HOP_SAMPLES, np.float32)
+            ignored = np.zeros(InferenceConstants.HOP_SAMPLES, np.float32)
+            return all(self.m_process_hop(silence, ignored) for _ in range(C.WARMUP_HOPS))
         except Exception:
             return False
         finally:

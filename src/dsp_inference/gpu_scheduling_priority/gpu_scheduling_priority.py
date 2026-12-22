@@ -99,12 +99,3 @@ class GpuSchedulingPriority:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
-
-    def m_get_level(self, process_handle: int | None = None) -> int:
-        """Return the class Windows reports."""
-        try:
-            return self.__m_get(self.THIS_PROCESS if process_handle is None else process_handle)
-        except Exception:
-            return GpuSchedulingPriority.LEVEL_UNKNOWN
-        finally:
-            pass

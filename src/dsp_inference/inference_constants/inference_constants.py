@@ -20,7 +20,6 @@ class InferenceConstants:
     MSG_DML_INACTIVE: str = "DirectML did not take the session (it would run on the CPU)"
     MSG_UNKNOWN_MODEL: str = "Model id not found"
 
-    KEY_AUTO: str = "auto"
     KEY_PROCESSOR: str = "cpu"
     KEY_ANY_CARD: str = "gpu"
     KEY_CARD_PREFIX: str = "gpu-"
