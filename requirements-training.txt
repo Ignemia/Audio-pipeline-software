@@ -11,3 +11,5 @@ scipy>=1.10
 silero-vad>=5.1   # MIT; teacher for frame labels + Track A weights
 webrtcvad-wheels>=2.0.11   # WebRTC VAD benchmark baseline
 neat-python>=2.0   # formant network evolution (issue #1)
+customtkinter>=5.2.2   # CC0; look of the training window
+pillow>=11   # MIT-CMU; smooth drawing in the training window

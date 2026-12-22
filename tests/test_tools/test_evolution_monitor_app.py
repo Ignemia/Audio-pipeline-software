@@ -1,0 +1,107 @@
+"""The training window opens, shows runs, opens a network for editing and scores it."""
+
+import pickle
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
+from tools.vad_training.evolution_monitor_app import EvolutionMonitorApp
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
+from tools.vad_training.network_canvas.utils import (
+    Network_From_Genome,
+    Network_From_Model,
+    Network_Places,
+    Network_Trim,
+)
+from tools.vad_training.network_trial import NetworkTrial
+
+ui = pytest.importorskip("customtkinter")
+pytest.importorskip("neat")
+pytest.importorskip("torch")
+
+
+class TestEvolutionMonitorApp:
+    """One short real run is enough for every page."""
+
+    @staticmethod
+    def c_Run(folder: Path) -> Path:
+        """Train a few generations; returns the runs folder."""
+        try:
+            (folder / "features").mkdir()
+            store = Problem.c_Cache(folder / "features")
+            runs = folder / "runs"
+            trainer = FormantNeatTrainer(store, runs / "neat_seed0", population=60, generations=4)
+            assert trainer.m_evolve(0).m_is_ok()
+            return runs
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_page_with_a_real_run(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Overview, method tab, a generation's winner, and editing up to Send."""
+        try:
+            runs = self.c_Run(tmp_path)
+            app, seen = EvolutionMonitorApp(), []
+            original = ui.CTk.mainloop
+
+            def Visit() -> bool:
+                """Walk through the window."""
+                page = "_EvolutionMonitorApp__m_"
+                seen.append(app.m_show_tab("NEAT"))
+                tab = getattr(app, page + "methods")["NEAT"]
+                seen.append(tab.m_pick_record(2))
+                seen.append(tab._EvolutionOverviewTab__m_press_edit())
+                design = getattr(app, page + "design")
+                seen.append(design.m_get_folder().endswith("neat_seed0"))
+                seen.append(not design.m_send())  # the run is over: nothing is sent
+                seen.append(app.m_show_tab("Overview"))
+                return True
+
+            def Loop(window: Any) -> bool:
+                """Run the visit inside the real event loop."""
+                window.after(300, Visit)
+                original(window)
+                return True
+
+            monkeypatch.setattr(ui.CTk, "mainloop", Loop)
+            code = app.m_run(str(runs), str(tmp_path), close_after_ms=2500)
+            if code and not seen:
+                pytest.skip("no display")
+            assert seen == [True] * 6
+            assert not EvolutionRunFolder(runs / "neat_seed0").m_take_commands()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_drawing_and_trial_agree_with_the_run(self, tmp_path: Path) -> None:
+        """Model file and genome give the same picture; the trial repeats the saved score."""
+        try:
+            from tools.vad_training.evolution_run_store import EvolutionRunStore
+
+            folder = self.c_Run(tmp_path) / "neat_seed0"
+            genome = EvolutionRunFolder(folder).m_read_genome()
+            model = EvolutionRunStore(tmp_path).m_read_model(folder)
+            assert model is not None
+            views = [Network_Trim(v) for v in (Network_From_Model(model),
+                                               Network_From_Genome(genome))]
+            weights = [sorted(link["weight"] for link in view["links"]) for view in views]
+            np.testing.assert_allclose(weights[0], weights[1])
+            places = Network_Places(views[1], 900.0, 600.0)
+            assert set(places) == {node["id"] for node in views[1]["nodes"]}
+            assert all(0 < x < 900 and 0 < y < 600 for x, y in places.values())
+            scores = NetworkTrial(tmp_path).m_score([genome, pickle.loads(pickle.dumps(genome))],
+                                                    folder)
+            assert scores[0] == scores[1]
+            assert scores[0]["score"] == pytest.approx(model["dev_auc"], abs=1e-3)
+        except Exception:
+            raise
+        finally:
+            pass

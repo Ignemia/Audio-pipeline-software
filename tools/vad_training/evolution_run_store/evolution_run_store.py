@@ -1,42 +1,64 @@
-"""Reads what training runs write, for the monitor window."""
+"""Reads what training runs write, for the training window."""
 
 import json
 import time
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+
 
 class EvolutionRunStore:
-    """Phases come from <root>/phases.json; each run is a folder with a history.jsonl.
+    """Phases come from <root>/phases.json; without one, the standard plan is offered.
 
-    Without that file every folder under the root that has a history is shown. Reading never
-    writes, so a monitor cannot disturb training.
+    Each run is a folder with a history.jsonl and, for runs of this version, a status.json.
+    Reading never writes, so the window cannot disturb training.
     """
 
     PHASES_FILE: str = "phases.json"
     HISTORY_FILE: str = "history.jsonl"
-    IDLE_SECONDS: float = 120.0
     MODEL_FILES: tuple[str, ...] = ("best_model.json", "best_model_view.json")
+    IDLE_SECONDS: float = 120.0
+    SEEDS: int = 5
+    PLAN: tuple[tuple[str, str, int], ...] = (
+        ("NEAT", "neat", 60), ("GRU", "gru", 20), ("HYBRID", "hybrid", 20),
+    )
 
     def __init__(self, root: Path) -> None:
         """Bind the folder that holds the runs."""
         try:
-            self.__m_root: Path = Path(root)
+            self.m_root: Path = Path(root)
+            self.__m_cache: dict[str, tuple[float, int, list[dict[str, Any]]]] = {}
         except Exception as exc:
             raise RuntimeError("Failed to initialize EvolutionRunStore") from exc
         finally:
             pass
 
-    def m_read_history(self, folder: Path) -> list[dict[str, Any]]:
-        """Return the records of one run; a half-written last line is skipped."""
+    def m_folder(self, spec: dict[str, Any]) -> Path:
+        """Return the folder of a planned run (absolute, or under the root)."""
         try:
-            records = []
+            folder = Path(spec.get("folder", spec["name"]))
+            return folder if folder.is_absolute() else self.m_root / folder
+        except Exception as exc:
+            raise ValueError(f"unusable run entry: {exc}") from exc
+        finally:
+            pass
+
+    def m_read_history(self, folder: Path) -> list[dict[str, Any]]:
+        """Return the records of one run; damaged or half-written lines are skipped."""
+        try:
             path = Path(folder) / self.HISTORY_FILE
-            for line in path.read_text(encoding="utf-8").splitlines():
+            facts = path.stat()
+            known = self.__m_cache.get(str(path))
+            if known is not None and known[:2] == (facts.st_mtime, facts.st_size):
+                return known[2]
+            records = []
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
                 try:
                     records.append(json.loads(line))
                 except json.JSONDecodeError:
                     continue
+            self.__m_cache[str(path)] = (facts.st_mtime, facts.st_size, records)
             return records
         except OSError:
             return []
@@ -46,8 +68,8 @@ class EvolutionRunStore:
     def m_read_model(self, folder: Path) -> dict[str, Any] | None:
         """Return the run's front runner as a drawable network, or None while there is none.
 
-        The dict holds layers, links [target, source column, weight], inputs, outputs, leak (when
-        the nodes have one), kind and dev_auc.
+        The dict holds layers, links [target, source column, weight], inputs, outputs, bias and
+        leak (when the nodes have them), kind, generation and dev_auc.
         """
         try:
             for name in self.MODEL_FILES:
@@ -65,7 +87,9 @@ class EvolutionRunStore:
                     "layers": network["layers"],
                     "links": network["links"],
                     "leak": network["leak"],
+                    "bias": network.get("bias"),
                     "kind": note.get("kind", "neat"),
+                    "generation": note.get("generations"),
                     "dev_auc": float(note["dev_auc"]) if "dev_auc" in note else None,
                 }
             return None
@@ -75,62 +99,108 @@ class EvolutionRunStore:
             pass
 
     def m_read_run(self, spec: dict[str, Any]) -> dict[str, Any]:
-        """Return what the window shows for one run.
-
-        spec holds name, folder (absolute or under the root) and generations or minutes as the
-        planned end.
-        """
+        """Return what the window shows for one planned run."""
         try:
-            folder = Path(spec.get("folder", spec["name"]))
-            folder = folder if folder.is_absolute() else self.__m_root / folder
+            folder = self.m_folder(spec)
             records = self.m_read_history(folder)
-            row = {"name": spec["name"], "state": "waiting", "progress": 0.0, "at": "not started",
-                   "best": None, "auc": None, "curve": [], "folder": str(folder)}
+            status = EvolutionRunFolder(folder).m_read_status()
+            row = {
+                "name": spec["name"], "folder": str(folder), "spec": spec, "status": status,
+                "state": "waiting", "progress": 0.0, "at": "not started", "best": None,
+                "auc": None, "curve": [], "seconds_left": 60.0 * float(spec.get("minutes", 0)),
+            }
+            if status:
+                row.update(state=self.__m_state(status, records), at="starting")
             if not records:
                 return row
             last = records[-1]
             gradient = "step" in last
             done = int(last["step"]) if gradient else int(last["generation"]) + 1
-            target = int(spec.get("steps" if gradient else "generations", 0))
-            unit = "step" if gradient else "gen"
-            history = folder / self.HISTORY_FILE
-            idle = time.time() - history.stat().st_mtime > self.IDLE_SECONDS
-            model = self.m_read_model(folder)
-            auc = last.get("dev_auc") or (model or {}).get("dev_auc")
-            state = "done" if idle or (target and done >= target) else "running"
-            progress = min(1.0, done / target) if target else 0.0
-            if not target and spec.get("minutes"):
-                started = (folder / spec.get("marker", self.HISTORY_FILE)).stat().st_ctime
-                progress = min(1.0, (time.time() - started) / (60.0 * spec["minutes"]))
+            unit = "Step" if gradient else "Generation"
+            model = self.m_read_model(folder) or {}
             row.update(
-                state=state,
-                progress=1.0 if state == "done" else progress,
-                at=f"{unit} {done} / {target}" if target else f"{unit} {done}",
+                at=f"{unit} {done:,}",
                 best=last.get("best_dev_loss"),
-                auc=auc,
+                auc=model.get("dev_auc") or last.get("best_auc") or last.get("dev_auc"),
                 curve=[record["best_dev_loss"] for record in records if "best_dev_loss" in record],
             )
+            if not status:
+                self.__m_guess(row, spec, folder, done, gradient)
+            else:
+                budget = max(1.0, 60.0 * float(spec.get("minutes", 60)))
+                used = float(status.get("trained_seconds", 0.0))
+                over = row["state"] == "finished"
+                row["progress"] = 1.0 if over else min(0.999, used / budget)
+                row["seconds_left"] = 0.0 if over else max(0.0, budget - used)
             return row
         except Exception:
-            return {"name": str(spec.get("name", "?")), "state": "unreadable", "progress": 0.0,
-                    "at": "", "best": None, "auc": None, "curve": [], "folder": ""}
+            return {"name": str(spec.get("name", "?")), "state": "failed", "progress": 0.0,
+                    "at": "unreadable", "best": None, "auc": None, "curve": [], "folder": "",
+                    "spec": spec, "status": {}, "seconds_left": 0.0}
+        finally:
+            pass
+
+    def __m_state(self, status: dict[str, Any], records: list[dict[str, Any]]) -> str:
+        """Return the reported state, or "interrupted" when a live run went silent."""
+        try:
+            state = str(status.get("state", "waiting"))
+            pace = float(records[-1].get("seconds", 0.0)) if records else 0.0
+            silent = time.time() - float(status.get("updated", 0.0))
+            if state in ("running", "paused") and silent > max(self.IDLE_SECONDS, 15.0 * pace):
+                return "interrupted"
+            return state
+        except Exception:
+            return "failed"
+        finally:
+            pass
+
+    def __m_guess(
+        self, row: dict[str, Any], spec: dict[str, Any], folder: Path, done: int, gradient: bool
+    ) -> bool:
+        """Fill state and progress of a run that predates status files."""
+        try:
+            target = int(spec.get("steps" if gradient else "generations", 0))
+            age = time.time() - (folder / self.HISTORY_FILE).stat().st_mtime
+            over = age > self.IDLE_SECONDS or bool(target and done >= target)
+            row["state"] = "finished" if over else "running"
+            row["progress"] = 1.0 if over else (min(1.0, done / target) if target else 0.0)
+            row["seconds_left"] = 0.0 if over else row["seconds_left"]
+            if target:
+                row["at"] += f" of {target:,}"
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_read_plan(self) -> list[dict[str, Any]]:
+        """Return the phases with their planned runs."""
+        try:
+            path = self.m_root / self.PHASES_FILE
+            if path.is_file():
+                return list(json.loads(path.read_text(encoding="utf-8"))["phases"])
+            plan = []
+            for title, kind, minutes in self.PLAN:
+                runs = []
+                for seed in range(self.SEEDS):
+                    run = {"name": f"{title} {seed + 1}", "folder": f"{kind}_seed{seed}",
+                           "kind": kind, "seed": seed, "minutes": minutes}
+                    if kind == "hybrid":
+                        run["source"] = f"neat_seed{seed}"
+                    runs.append(run)
+                plan.append({"name": title, "runs": runs})
+            return plan
+        except (OSError, ValueError, KeyError):
+            return []
         finally:
             pass
 
     def m_read_phases(self) -> list[tuple[str, list[dict[str, Any]]]]:
         """Return (phase name, run rows) in order."""
         try:
-            path = self.__m_root / self.PHASES_FILE
-            phases: list[dict[str, Any]] = []
-            if path.is_file():
-                phases = list(json.loads(path.read_text(encoding="utf-8"))["phases"])
-            else:
-                found = sorted(self.__m_root.rglob(self.HISTORY_FILE))
-                runs = [{"name": p.parent.name, "folder": str(p.parent)} for p in found]
-                phases = [{"name": "Runs", "runs": runs}]
             return [
                 (phase["name"], [self.m_read_run(spec) for spec in phase["runs"]])
-                for phase in phases
+                for phase in self.m_read_plan()
             ]
         except Exception:
             return []

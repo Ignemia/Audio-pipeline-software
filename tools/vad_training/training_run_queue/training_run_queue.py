@@ -1,0 +1,214 @@
+"""Starts and resumes training runs as their own processes, a few at a time."""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.evolution_run_store import EvolutionRunStore
+
+
+class TrainingRunQueue:
+    """Works through the plan. Runs are separate processes, so the window may be closed."""
+
+    STATE_FILE: str = "queue.json"
+    STOP_FILE: str = "queue.stop"
+    CLI: str = "tools/vad_training/formant_training_cli/__init__.py"
+    CHECK_SECONDS: float = 2.0
+    OPEN_STATES: tuple[str, ...] = ("waiting", "stopped", "interrupted")
+
+    def __init__(self, store: EvolutionRunStore, data_dir: Path) -> None:
+        """Bind the runs and the folder with the training data."""
+        try:
+            self.__m_store: EvolutionRunStore = store
+            self.__m_data: Path = Path(data_dir).resolve()
+            self.__m_repo: Path = Path(__file__).resolve().parents[3]
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize TrainingRunQueue") from exc
+        finally:
+            pass
+
+    def m_command(self, row: dict[str, Any]) -> list[str]:
+        """Return the command that starts a run, or resumes it from its newest checkpoint."""
+        try:
+            spec, folder = row["spec"], Path(row["folder"])
+            kind = spec.get("kind", "neat")
+            minutes = max(0.2, float(row["seconds_left"]) / 60.0)
+            command = [
+                self.s_Python(), str(self.__m_repo / self.CLI),
+                "evolve" if kind == "neat" else "gradient",
+                "--data", str(self.__m_data), "--run", str(folder),
+                "--seed", str(spec.get("seed", 0)), "--minutes", f"{minutes:.2f}",
+            ]
+            if kind == "neat":
+                checkpoint = EvolutionRunFolder(folder).m_find_checkpoint()
+                return command + (["--checkpoint", checkpoint] if checkpoint else [])
+            command += ["--kind", kind]
+            if kind == "hybrid":
+                source = self.__m_store.m_folder({"name": spec["source"]})
+                command += ["--genome", str(source / EvolutionRunFolder.FRONT_RUNNER)]
+            return command
+        except Exception as exc:
+            raise ValueError(f"run cannot be started: {exc}") from exc
+        finally:
+            pass
+
+    def m_start_run(self, row: dict[str, Any]) -> subprocess.Popen[bytes]:
+        """Start one run now; its messages go to <run>.log."""
+        try:
+            folder = Path(row["folder"])
+            folder.mkdir(parents=True, exist_ok=True)
+            if row["spec"].get("kind", "neat") != "neat":
+                history = folder / EvolutionRunStore.HISTORY_FILE
+                if history.is_file():  # gradient runs start over
+                    history.replace(history.with_suffix(".old"))
+            EvolutionRunFolder(folder).m_take_commands()  # nothing old may stop a new start
+            with open(folder.with_suffix(".log"), "ab") as log:
+                return self.__m_spawn(self.m_command(row), log)
+        except Exception as exc:
+            raise RuntimeError(f"Could not start {row.get('name')}: {exc}") from exc
+        finally:
+            pass
+
+    def m_start_queue(self, workers: int) -> bool:
+        """Window: start a background process that works through everything still open."""
+        try:
+            (self.__m_store.m_root / self.STOP_FILE).unlink(missing_ok=True)
+            command = [
+                self.s_Python(), str(self.__m_repo / self.CLI), "queue",
+                "--data", str(self.__m_data), "--run", str(self.__m_store.m_root.resolve()),
+                "--parallel", str(workers),
+            ]
+            with open(self.__m_store.m_root / "queue.log", "ab") as log:
+                self.__m_spawn(command, log)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_stop_all(self) -> bool:
+        """Window: end the queue and let every active run save and stop."""
+        try:
+            (self.__m_store.m_root / self.STOP_FILE).write_text("stop", encoding="utf-8")
+            for _, rows in self.__m_store.m_read_phases():
+                for row in rows:
+                    if row["state"] in ("running", "paused"):
+                        link = EvolutionRunFolder(Path(row["folder"]))
+                        link.m_send_command(link.STOP)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_active(self) -> bool:
+        """Return True while a queue process is working."""
+        try:
+            path = self.__m_store.m_root / self.STATE_FILE
+            state = json.loads(path.read_text(encoding="utf-8"))
+            return time.time() - float(state["updated"]) < 10.0 * self.CHECK_SECONDS
+        except (OSError, ValueError, KeyError):
+            return False
+        finally:
+            pass
+
+    def m_run(self, workers: int) -> int:
+        """Queue process: start open runs until none is left or the stop file appears."""
+        root = self.__m_store.m_root
+        try:
+            if self.m_is_active():
+                print("a queue is already working on these runs")
+                return 1
+            active: dict[str, subprocess.Popen[bytes]] = {}
+            tried: set[str] = set()
+            while True:
+                active = {name: run for name, run in active.items() if run.poll() is None}
+                self.__m_beat(root, active)
+                if (root / self.STOP_FILE).is_file():
+                    return 0
+                rows = [row for _, group in self.__m_store.m_read_phases() for row in group]
+                ready = [row for row in rows if self.m_is_ready(row, rows, tried)]
+                if not ready and not active and not self.__m_is_blocked(rows, tried):
+                    return 0
+                busy = sum(1 for row in rows if row["state"] in ("running", "paused"))
+                if ready and max(busy, len(active)) < workers:
+                    tried.add(ready[0]["folder"])
+                    active[ready[0]["folder"]] = self.m_start_run(ready[0])
+                time.sleep(self.CHECK_SECONDS)
+        except Exception as exc:
+            print(f"queue failed: {exc}")
+            return 1
+        finally:
+            (root / self.STATE_FILE).unlink(missing_ok=True)
+
+    def m_is_ready(
+        self, row: dict[str, Any], rows: list[dict[str, Any]], tried: set[str]
+    ) -> bool:
+        """True for an open run whose source run (for HYBRID) has finished."""
+        try:
+            if row["state"] not in self.OPEN_STATES or row["folder"] in tried:
+                return False
+            if "kind" not in row["spec"]:
+                return False
+            source = row["spec"].get("source")
+            if source is None:
+                return True
+            wanted = str(self.__m_store.m_folder({"name": source}))
+            return any(r["folder"] == wanted and r["state"] == "finished" for r in rows)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_is_blocked(self, rows: list[dict[str, Any]], tried: set[str]) -> bool:
+        """True while a run started elsewhere may still unlock another one."""
+        try:
+            waiting = any(
+                row["state"] in self.OPEN_STATES and row["spec"].get("source")
+                and row["folder"] not in tried for row in rows
+            )
+            return waiting and any(row["state"] in ("running", "paused") for row in rows)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_beat(self, root: Path, active: dict[str, Any]) -> bool:
+        """Tell the window that the queue is alive."""
+        try:
+            state = {"updated": time.time(), "pid": os.getpid(), "active": sorted(active)}
+            (root / self.STATE_FILE).write_text(json.dumps(state), encoding="utf-8")
+            return True
+        except OSError:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_Python() -> str:
+        """Return the console Python of this environment (the window may run in pythonw)."""
+        try:
+            return sys.executable.replace("pythonw", "python")
+        except Exception:
+            return "python"
+        finally:
+            pass
+
+    def __m_spawn(self, command: list[str], log: Any) -> subprocess.Popen[bytes]:
+        """Start a process without a console window."""
+        try:
+            settings = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
+            return subprocess.Popen(
+                command, cwd=str(self.__m_repo), stdin=subprocess.DEVNULL, stdout=log,
+                stderr=log, env=settings,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except Exception:
+            raise
+        finally:
+            pass

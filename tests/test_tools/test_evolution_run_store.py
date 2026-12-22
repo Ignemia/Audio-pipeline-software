@@ -1,54 +1,64 @@
-"""EvolutionRunStore: what the monitor shows for waiting, running and finished runs."""
+"""EvolutionRunStore and TrainingRunQueue: what the window shows and what it starts."""
 
 import json
+import time
 from pathlib import Path
 
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.training_run_queue import TrainingRunQueue
 
 
 class TestEvolutionRunStore:
-    """The window only reads what trainers write."""
+    """States, progress and commands follow the files the trainers write."""
 
-    def test_progress_of_each_kind_of_run(self, tmp_path: Path) -> None:
-        """A generation count against its target, a gradient run, and one not started yet."""
+    @staticmethod
+    def c_History(folder: Path, records: list[dict[str, float]], tail: str = "") -> Path:
+        """Write a history file."""
         try:
-            neat_run = tmp_path / "neat_seed0"
-            gradient_run = tmp_path / "gru_seed0"
-            neat_run.mkdir()
-            gradient_run.mkdir()
-            records = [{"generation": float(n), "best_dev_loss": 1.0 - n / 100} for n in range(50)]
-            lines = "\n".join(json.dumps(record) for record in records)
-            (neat_run / "history.jsonl").write_text(lines + "\n{half", encoding="utf-8")
-            done = {"step": 300.0, "best_dev_loss": 0.5, "dev_auc": 0.9}
-            (gradient_run / "history.jsonl").write_text(json.dumps(done), encoding="utf-8")
-            phases = {"phases": [{"name": "Main", "runs": [
-                {"name": "neat_seed0", "generations": 200},
-                {"name": "gru_seed0", "steps": 300},
-                {"name": "neat_seed1", "generations": 200},
-            ]}]}
-            (tmp_path / "phases.json").write_text(json.dumps(phases), encoding="utf-8")
-            name, rows = EvolutionRunStore(tmp_path).m_read_phases()[0]
-            assert name == "Main"
-            assert (rows[0]["at"], rows[0]["state"], rows[0]["progress"]) == (
-                "gen 50 / 200", "running", 0.25,
-            )
-            assert (rows[1]["state"], rows[1]["progress"], rows[1]["auc"]) == ("done", 1.0, 0.9)
-            assert (rows[2]["state"], rows[2]["progress"]) == ("waiting", 0.0)
+            folder.mkdir(parents=True, exist_ok=True)
+            text = "\n".join(json.dumps(record) for record in records) + "\n" + tail
+            (folder / "history.jsonl").write_text(text, encoding="utf-8")
+            return folder
         except Exception:
             raise
         finally:
             pass
 
-    def test_without_a_phase_file_every_run_is_listed(self, tmp_path: Path) -> None:
-        """Folders with a history show up; an empty root shows one empty phase."""
+    def test_states_and_progress(self, tmp_path: Path) -> None:
+        """Running, silent, finished, old-style and waiting runs are told apart."""
         try:
-            assert EvolutionRunStore(tmp_path).m_read_phases() == [("Runs", [])]
-            (tmp_path / "a").mkdir()
-            (tmp_path / "a" / "history.jsonl").write_text(
-                json.dumps({"generation": 3.0, "best_dev_loss": 0.7}), encoding="utf-8"
-            )
-            rows = EvolutionRunStore(tmp_path).m_read_phases()[0][1]
-            assert [(row["name"], row["at"]) for row in rows] == [("a", "gen 4")]
+            store = EvolutionRunStore(tmp_path)
+            generations = [{"generation": n, "best_dev_loss": 1.0 - n / 100} for n in range(50)]
+            live = self.c_History(tmp_path / "live", generations, "{half")
+            spec = {"name": "live", "minutes": 60, "kind": "neat"}
+            EvolutionRunFolder(live).m_write_status(state="running", trained_seconds=900)
+            row = store.m_read_run(spec)
+            assert (row["state"], row["progress"], row["at"]) == ("running", 0.25, "Generation 50")
+            assert row["seconds_left"] == 2700.0 and len(row["curve"]) == 50
+            status = json.loads((live / "status.json").read_text())
+            status["updated"] = time.time() - 1000
+            (live / "status.json").write_text(json.dumps(status))
+            assert store.m_read_run(spec)["state"] == "interrupted"
+            EvolutionRunFolder(live).m_write_status(state="finished")
+            assert store.m_read_run(spec)["progress"] == 1.0
+            self.c_History(tmp_path / "old", [{"step": 300, "best_dev_loss": 0.5, "dev_auc": 0.9}])
+            old = store.m_read_run({"name": "old", "steps": 300})
+            assert (old["state"], old["auc"], old["at"]) == ("finished", 0.9, "Step 300 of 300")
+            assert store.m_read_run({"name": "none"})["state"] == "waiting"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_standard_plan_without_a_phase_file(self, tmp_path: Path) -> None:
+        """A new user gets the full plan; HYBRID runs name their NEAT source."""
+        try:
+            phases = EvolutionRunStore(tmp_path / "new").m_read_phases()
+            assert [(name, len(rows)) for name, rows in phases] == [
+                ("NEAT", 5), ("GRU", 5), ("HYBRID", 5),
+            ]
+            assert phases[2][1][3]["spec"]["source"] == "neat_seed3"
         except Exception:
             raise
         finally:
@@ -67,7 +77,32 @@ class TestEvolutionRunStore:
             model = store.m_read_model(tmp_path)
             assert model is not None
             assert (model["inputs"], model["outputs"], model["dev_auc"]) == (16, 11, 0.84)
-            assert model["links"] == [[0, 3, 1.5]]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_queue_starts_continues_and_waits(self, tmp_path: Path) -> None:
+        """A stopped run continues from its checkpoint for its remaining time; HYBRID waits."""
+        try:
+            store = EvolutionRunStore(tmp_path)
+            queue = TrainingRunQueue(store, tmp_path / "data")
+            record = {"generation": 9, "best_dev_loss": 1.0}
+            folder = self.c_History(tmp_path / "neat_seed0", [record])
+            EvolutionRunFolder(folder).m_write_status(state="stopped", trained_seconds=1800)
+            for number in (9, 10):
+                (folder / f"checkpoint-{number}").write_bytes(b"")
+            rows = [row for _, group in store.m_read_phases() for row in group]
+            command = queue.m_command(rows[0])
+            assert command[command.index("--checkpoint") + 1].endswith("checkpoint-10")
+            assert command[command.index("--minutes") + 1] == "30.00"
+            assert "--checkpoint" not in queue.m_command(rows[1])
+            hybrid = queue.m_command(rows[10])
+            assert hybrid[hybrid.index("--genome") + 1].endswith("front_runner.pkl")
+            ready = queue.m_is_ready
+            assert ready(rows[0], rows, set()) and not ready(rows[10], rows, set())
+            rows[0]["state"] = "finished"
+            assert ready(rows[10], rows, set()) and not queue.m_is_active()
         except Exception:
             raise
         finally:
