@@ -322,6 +322,7 @@ All points removed gives silence. +18 dB is a plain boost.
 - Inner bands: matched peaking biquads (Vicanek 2016). End bands: RBJ low and high shelves, $Q = 0.707$, corner at
   the geometric mean with the neighbour. $Q = 0.7 \cdot 2^{s/2} / (2^{s} - 1)$, $s$ = mean octave distance to the
   neighbours.
+- Below 7 bands: shelf $Q = 0.45$, corner $f_{end}^{0.6} f_{neighbour}^{0.4}$, bell scale 0.5 instead of 0.7.
 - Fit: ridge least squares on each band's +12 dB response over 200 log-spaced points (20 Hz to
   $\min(20\,\text{kHz}, 0.45 f_s)$), 4 passes, filter gains limited to ±24 dB.
 - Removal: elliptic high-pass, low-pass or band-stop with 0.1 dB passband ripple; passband edges at the nearest
