@@ -138,6 +138,25 @@ class InferenceConstants:
     INWORLD_START_TIMEOUT_S: float = 120.0
     INWORLD_BLOCK_TIMEOUT_MS: float = 18.0
     INWORLD_REQUIRED_FREE_BYTES: int = 10 * 1024 * 1024 * 1024
+    # Inworld for Apple chips (Apache-2.0): a port with its own program file, "bf16" build
+    MLX_VERSION: str = "0.33.0"
+    MLX_DIR: str = "inworld-mlx"
+    MLX_BUILD: str = "bf16/"
+    MLX_MODULE_NAME: str = "resonant_inworld_mlx"
+    MLX_CODE_FILE: str = "mlx_model.py"
+    MLX_INSTALL_COMMAND: str = "python tools/inworld_runtime/__init__.py install"
+    MLX_URL_PREFIX: str = (
+        "https://huggingface.co/moonbox-dev/voice-isolator-realtime-MLX/resolve/"
+    )
+    MLX_REVISION: str = "ff92fd19310e9b6ba1788f7eb972bbc63d0e4c09"
+    MLX_LICENSE_FILES: tuple[str, ...] = ("LICENSE", "NOTICE")
+    MLX_FILES: tuple[tuple[str, str], ...] = (
+        ("config.json", "11FE29F8EEE4DDAFB7575129554B5E02A965A4AF75C46EC5C94DFC77624B247C"),
+        ("mlx_model.py", "3C66BAE844DFD3F45050091DB8219CE26303DF2CBBE96C1308F33B78B3D6808C"),
+        ("model.safetensors", "8F5DB061AE37239AF8122A0083DD12A35DA780C65B8C75C02F379D26A6109E99"),
+    )
+    MLX_WARMUP_BLOCKS: int = 320  # 6.4 s: past the point where two windows overlap
+
     MSG_INWORLD_NOT_INSTALLED: str = "Not installed"
     MSG_INWORLD_BROKEN: str = "The installation is incomplete; install it again"
     MSG_INWORLD_OUTDATED: str = "The installed version is out of date; install it again"

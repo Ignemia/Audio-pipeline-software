@@ -29,6 +29,7 @@ from src.dsp_nodes.denoise.enums import (
 from src.dsp_nodes.denoise.fast_enhancer_engine import FastEnhancerEngine
 from src.dsp_nodes.denoise.inworld_engine import InworldEngine
 from src.dsp_nodes.denoise.late_hop_monitor import LateHopMonitor
+from src.dsp_nodes.denoise.mlx_inworld_engine import MlxInworldEngine
 
 __all__ = [
     "DenoiseConstants",
@@ -57,5 +58,6 @@ __all__ = [
     "DryWetMixer",
     "FastEnhancerEngine",
     "InworldEngine",
+    "MlxInworldEngine",
     "LateHopMonitor",
 ]

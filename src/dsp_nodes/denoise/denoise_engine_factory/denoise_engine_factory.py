@@ -1,5 +1,6 @@
 """Works out which model runs where on this computer, and builds it."""
 
+import sys
 from collections.abc import Callable
 
 from src.dsp_core import ServiceResult, StatusCode
@@ -9,6 +10,7 @@ from src.dsp_inference import (
     InferenceDeviceCatalog,
     InferenceDeviceInfo,
     InworldRuntimeLocator,
+    MlxRuntimeLocator,
     ModelAssetCatalog,
     ModelAssetLocator,
 )
@@ -22,6 +24,7 @@ from src.dsp_nodes.denoise.dpdf_net_engine import DpdfNetEngine
 from src.dsp_nodes.denoise.enums import DenoiseEngineId
 from src.dsp_nodes.denoise.fast_enhancer_engine import FastEnhancerEngine
 from src.dsp_nodes.denoise.inworld_engine import InworldEngine
+from src.dsp_nodes.denoise.mlx_inworld_engine import MlxInworldEngine
 
 
 class DenoiseEngineFactory:
@@ -56,7 +59,8 @@ class DenoiseEngineFactory:
     def s_ProbeInworld() -> dict[str, object]:
         """Return the state of the installed Inworld runtime."""
         try:
-            return InworldRuntimeLocator().m_probe().m_get_data() or {}
+            locator = MlxRuntimeLocator() if sys.platform == "darwin" else InworldRuntimeLocator()
+            return locator.m_probe().m_get_data() or {}
         except Exception:
             return {}
         finally:
@@ -184,6 +188,8 @@ class DenoiseEngineFactory:
         """Build (not start) the engine of a choice."""
         try:
             engine_id = choice.m_engine_id
+            if choice.m_device.m_kind == InferenceDevice.APPLE_GPU:
+                return ServiceResult.s_Ok(MlxInworldEngine())
             if engine_id == DenoiseEngineId.INWORLD:
                 return ServiceResult.s_Ok(InworldEngine(cuda_index=choice.m_device.m_cuda_index))
             path = self.__m_model_path(engine_id.value)

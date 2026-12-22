@@ -29,6 +29,7 @@ class DenoiseConstants:
     NAME_THE_PROCESSOR: str = "the processor"
 
     WARMUP_HOPS: int = 30
+    MLX_THREAD_NAME: str = "denoise-mlx"
     DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
     FASTENHANCER_WINDOW: int = 1024
     FASTENHANCER_S_HOP: int = 512

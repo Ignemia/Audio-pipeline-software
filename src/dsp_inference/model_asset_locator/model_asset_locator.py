@@ -56,7 +56,7 @@ class ModelAssetLocator:
         finally:
             pass
 
-    def __m_cached_sha256(self, path: str) -> str:
+    def m_get_sha256(self, path: str) -> str:
         """Hash once per (path, size, mtime) so status polling stays cheap."""
         try:
             info = Path(path).stat()
@@ -79,7 +79,7 @@ class ModelAssetLocator:
                 path = ModelAssetLocator.s_PathFor(spec)
             if not Path(path).is_file():
                 return ServiceResult.s_Err(f"{C.MSG_MODEL_MISSING}: {path}", StatusCode.ERROR, "")
-            if self.__m_cached_sha256(path) != spec.m_sha256:
+            if self.m_get_sha256(path) != spec.m_sha256:
                 return ServiceResult.s_Err(f"{C.MSG_MODEL_HASH}: {path}", StatusCode.ERROR, "")
             return ServiceResult.s_Ok(str(Path(path).resolve()), C.MSG_MODEL_OK)
         except Exception as exc:

@@ -3,7 +3,8 @@
 from src.api import ApiRouter, DenoiseController
 from src.dsp_core import IFixedModelNode
 from src.dsp_graph import AudioGraphService
-from src.dsp_inference import InferenceDeviceCatalog, InworldRuntimeLocator
+from src.dsp_inference import InferenceDeviceCatalog
+from src.dsp_nodes.denoise import DenoiseEngineFactory
 
 
 class DenoiseApiWiring:
@@ -26,10 +27,9 @@ class DenoiseApiWiring:
     def s_Register(router: ApiRouter, graph: AudioGraphService) -> bool:
         """Register the route."""
         try:
-            locator = InworldRuntimeLocator()
             controller = DenoiseController(
                 InferenceDeviceCatalog(),
-                lambda: locator.m_probe().m_get_data() or {},
+                DenoiseEngineFactory.s_ProbeInworld,
                 lambda: DenoiseApiWiring.s_GetNodeStatus(graph),
             )
             return controller.m_register_routes(router)

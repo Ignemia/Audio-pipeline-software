@@ -64,6 +64,7 @@ reports/
 # Silero VAD weights + licence: fetched by the user, never redistributed (M13 Q2)
 assets/models/*.onnx
 assets/models/LICENSE-*
+assets/models/inworld-mlx/
 
 # VAD training datasets (Task 13-002)
 data/vad/
