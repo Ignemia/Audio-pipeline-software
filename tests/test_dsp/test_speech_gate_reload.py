@@ -112,7 +112,7 @@ class TestSpeechGateReload:
         """A node already running the requested, ready backend is not reset by a reload."""
         try:
             runner = ResonantCnnRunner(FakeOnnxSessionHost())
-            assert runner.m_load("fake.onnx").m_is_ok()
+            assert runner.m_load(__file__).m_is_ok()
             node = self.c_Node()
             assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
             prepared = node.m_prepare_vad_model(K.BACKEND_HEURISTIC)
@@ -204,7 +204,7 @@ class TestSpeechGateReload:
             def ready_runner(*_args: object) -> ResonantCnnRunner:
                 """Return a new, loaded detector for every build."""
                 runner = ResonantCnnRunner(FakeOnnxSessionHost())
-                assert runner.m_load("fake.onnx").m_is_ok()
+                assert runner.m_load(__file__).m_is_ok()
                 made.append(runner)
                 return runner
 

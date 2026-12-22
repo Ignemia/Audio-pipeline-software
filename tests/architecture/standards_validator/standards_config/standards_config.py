@@ -60,6 +60,8 @@ class StandardsConfig:
         "src/package_info_base",
         "src/app_metadata",
         "src/dsp_core",
+        "src/common",
+        "src/win32",
         "src/dsp_math",
         "src/dsp_output_controls",
         "src/dsp_inference",

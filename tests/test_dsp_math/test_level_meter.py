@@ -26,6 +26,23 @@ class TestLevelMeter:
         finally:
             pass
 
+    def test_power_and_energy_equal_the_plain_formulas(self) -> None:
+        """Bit for bit, because echo cancellation compares these values with limits."""
+        try:
+            noise = np.random.default_rng(5).normal(0.0, 0.1, 479).astype(np.float32)
+            assert LevelMeter.s_Power(noise) == float(
+                np.mean(np.square(noise, dtype=np.float32))
+            )
+            assert LevelMeter.s_Energy(noise) == float(np.sum(np.square(noise)))
+            assert LevelMeter.s_Energy(noise, np.float64) == float(
+                np.sum(np.square(noise, dtype=np.float64))
+            )
+            assert LevelMeter.s_Power(noise[:0]) == 0.0 and LevelMeter.s_Energy(noise[:0]) == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_silence_and_per_channel(self) -> None:
         """Verify silence, empty buffers, half-scale peaks, and multi-channel RMS."""
         try:

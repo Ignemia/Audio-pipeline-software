@@ -21,7 +21,6 @@ class TestPublicApi:
                     "AuditionMode",
                     "AuditionConstants",
                     "AuditionSelection",
-                    "CrossfadeMixer",
                     "ShadowSlot",
                     "AuditionShadowPool",
                     "PipelineBlockOutput",

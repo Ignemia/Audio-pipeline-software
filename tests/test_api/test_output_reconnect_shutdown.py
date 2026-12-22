@@ -98,7 +98,7 @@ class TestOutputReconnectShutdown:
                     assert sup.m_start()
                     assert entered.wait(JOIN_TIMEOUT_S)
                     assert not sup.m_stop(BLOCKED_STOP_TIMEOUT_S)
-                    assert sup.m_is_alive()
+                    assert sup.m_is_running()
                 assert in_resolve.wait(JOIN_TIMEOUT_S)
                 shutdown = threading.Thread(target=rig.m_ctrl.m_shutdown)
                 shutdown.start()
@@ -120,7 +120,7 @@ class TestOutputReconnectShutdown:
             pass
 
     def test_start_after_timed_out_stop_keeps_one_thread(self) -> None:
-        """T-ORR-08: m_start refuses while the stopped thread is alive; works once it exits."""
+        """T-ORR-08: a start lets the busy thread go on; after a full stop it starts a new one."""
         try:
             release = threading.Event()
             entered = threading.Event()
@@ -136,13 +136,12 @@ class TestOutputReconnectShutdown:
                 assert sup.m_start()
                 assert entered.wait(JOIN_TIMEOUT_S)
                 assert not sup.m_stop(BLOCKED_STOP_TIMEOUT_S)
-                assert sup.m_is_alive()
-                assert not sup.m_is_running()
-                assert not sup.m_start()
+                assert sup.m_is_running()
+                assert sup.m_start()
                 assert self.s_CountReconnectThreads() == 1
                 release.set()
                 assert sup.m_stop(JOIN_TIMEOUT_S)
-                assert not sup.m_is_alive()
+                assert not sup.m_is_running()
                 assert self.s_CountReconnectThreads() == 0
                 assert sup.m_start()
                 assert sup.m_is_running()

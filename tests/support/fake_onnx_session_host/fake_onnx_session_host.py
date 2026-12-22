@@ -27,7 +27,7 @@ class FakeOnnxSessionHost(OnnxSessionHost):
             self.m_state_size: int = state_size
             self.m_input_names: tuple[str, ...] = input_names
             self.m_output_names: tuple[str, ...] = output_names
-            self.m_loaded: bool = True
+            self.m_loaded: bool = False
             self.m_feeds_seen: list[dict[str, np.ndarray]] = []
         except Exception:
             raise

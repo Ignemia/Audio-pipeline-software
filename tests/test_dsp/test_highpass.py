@@ -85,7 +85,7 @@ class TestHighPassFilterNode:
                 assert slope.c_TryFromInput(bad) is None
             preset = self.c_Sym("HpfPresetId")
             assert {p.value for p in preset} == set(K.PRESETS)
-            assert preset.c_TryFromStr("nope") is None
+            assert preset.s_TryFromStr("nope") is None
         except Exception:
             raise
         finally:

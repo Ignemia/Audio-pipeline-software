@@ -117,6 +117,30 @@ class TestWorkerThread:
         finally:
             assert worker.m_stop(1.0).m_is_ok()
 
+    def test_a_resting_thread_stops_at_once(self) -> None:
+        """m_wait_for_stop keeps the rhythm and ends early when a stop is asked for."""
+        rounds: list[int] = []
+
+        def _body() -> None:
+            """Two short rests, then a very long one."""
+            try:
+                while not worker.m_wait_for_stop(0.001 if len(rounds) < 2 else 30.0):
+                    rounds.append(1)
+            finally:
+                pass
+
+        worker = WorkerThread("test", _body)
+        try:
+            assert worker.m_start().m_is_ok()
+            assert self.c_WaitFor(lambda: len(rounds) == 2)
+            started = time.perf_counter()
+            assert worker.m_stop(5.0).m_is_ok()
+            assert time.perf_counter() - started < 1.0 and len(rounds) == 2
+        except Exception:
+            raise
+        finally:
+            worker.m_stop(1.0)
+
     def test_body_that_crashed_can_be_started_again(self) -> None:
         """An error ends the thread; the next start is a fresh one."""
         runs: list[int] = []

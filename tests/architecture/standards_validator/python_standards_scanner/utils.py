@@ -3,7 +3,9 @@
 import ast
 import re
 
-_ENUM_BASES: frozenset[str] = frozenset({"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag"})
+_ENUM_BASES: frozenset[str] = frozenset(
+    {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag", "TextEnum"}
+)
 
 
 def Naming_To_Snake_Case(name: str) -> str:
