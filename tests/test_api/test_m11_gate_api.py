@@ -45,6 +45,7 @@ class TestM11NoiseGateApi:
                 "input",
                 "gate",
                 "aec",
+                "denoise",
                 "hpf",
                 "speech_gate",
                 "limiter",

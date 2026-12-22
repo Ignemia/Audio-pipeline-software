@@ -30,6 +30,7 @@ class TestPhase3EnvAndRecordingApi:
                 "input",
                 "gate",
                 "aec",
+                "denoise",
                 "hpf",
                 "speech_gate",
                 "limiter",

@@ -35,6 +35,17 @@ class CompLimiterApiConstants:
         NodeIds.COMP,
         NodeIds.OUTPUT,
     )
+    IMPLEMENTED_NODES: tuple[str, ...] = (
+        NodeIds.INPUT,
+        NodeIds.GATE,
+        NodeIds.AEC,
+        NodeIds.DENOISE,
+        NodeIds.HPF,
+        NodeIds.SPEECH_GATE,
+        NodeIds.LIMITER,
+        NodeIds.COMP,
+        NodeIds.OUTPUT,
+    )
     OUT_OF_RANGE_STEP: float = 1.0
     INVALID_MODE: str = "turbo"
     INVALID_DETECT_MODE: str = "InvalidMode"

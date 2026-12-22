@@ -88,6 +88,7 @@ class TestM09IoAndAecApi:
                 "input",
                 "gate",
                 "aec",
+                "denoise",
                 "hpf",
                 "speech_gate",
                 "limiter",

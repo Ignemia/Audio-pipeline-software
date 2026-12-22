@@ -32,7 +32,7 @@ class TestCompAndLimiterApi:
             code, state = h.m_request_json("GET", c.STATE_PATH)
             assert code == c.HTTP_OK
             env = state[c.DATA][ApiResponseKeys.ENVIRONMENT]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == list(c.V4_CHAIN)
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == list(c.IMPLEMENTED_NODES)
 
             expectations = (
                 (c.COMP_PATH, NodeApiAsserts.c_CompDefaults()),

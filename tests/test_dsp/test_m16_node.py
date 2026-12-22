@@ -1,6 +1,7 @@
 """DenoiseNode under trouble: late engines fade to the chosen policy, audio never waits."""
 
 import inspect
+import re
 import time
 import tracemalloc
 
@@ -92,7 +93,7 @@ class TestDenoiseNode:
                 stat.size_diff
                 for stat in after.compare_to(before, "filename")
                 if stat.size_diff > 0
-                and any(part in str(stat.traceback) for part in ("denoise", "dsp_math"))
+                and re.search(r"src[\\/](dsp_nodes[\\/]denoise|dsp_math)", str(stat.traceback))
             ]
             assert sum(grown) < ALLOC_BUDGET_BYTES
             engine.m_open.set()

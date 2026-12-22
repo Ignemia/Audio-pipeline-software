@@ -5,6 +5,7 @@ from typing import ClassVar
 from src.dsp_core import NodeIds
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.compressor import CompressorParamKeys
+from src.dsp_nodes.denoise import DenoiseParamKeys
 from src.dsp_nodes.gate import GateParamKeys
 from src.dsp_nodes.highpass import HpfParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
@@ -38,6 +39,7 @@ class BatchContractConstants:
             SpeechGateParamKeys.LOOKAHEAD_MS,
             99999.0,
         ),
+        NodeIds.DENOISE: (DenoiseParamKeys.LIMIT, 12.0, DenoiseParamKeys.STABILITY_MS, 99999.0),
     }
     BAD_TYPED_CASES: ClassVar[dict[str, tuple[str, object]]] = {
         NodeIds.GATE: (GateParamKeys.DETECT_MODE, "sideways"),
