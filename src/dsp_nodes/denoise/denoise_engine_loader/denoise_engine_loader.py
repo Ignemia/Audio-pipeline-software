@@ -26,6 +26,7 @@ class DenoiseEngineLoader:
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_engine_id: DenoiseEngineId | None = None
             self.__m_adapter_index: int = 0
+            self.__m_on_processor: bool = False
             self.__m_request: tuple[str, str] = ("", "")
             self.__m_attempted: bool = False
             self.__m_loading: bool = False
@@ -35,6 +36,16 @@ class DenoiseEngineLoader:
             self.__m_priority_message: str = ""
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseEngineLoader") from exc
+        finally:
+            pass
+
+    def m_use_processor(self) -> bool:
+        """Preview copies: leave the graphics card to the live voice."""
+        try:
+            self.__m_on_processor = True
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -63,7 +74,11 @@ class DenoiseEngineLoader:
             self.__m_no_model = chosen.m_is_err() or engine_id is None
             if self.__m_no_model:
                 return ServiceResult.s_Err(chosen.m_get_message(), StatusCode.ERROR, False)
-            index = self.__m_factory.m_get_adapter_index(adapter)
+            index = (
+                C.PROCESSOR_INDEX
+                if self.__m_on_processor
+                else self.__m_factory.m_get_adapter_index(adapter)
+            )
             started = self.__m_worker.m_configure(host_rate, engine_id, index)
             if started.m_is_err():
                 return started

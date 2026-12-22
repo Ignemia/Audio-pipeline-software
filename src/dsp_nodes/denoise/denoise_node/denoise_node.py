@@ -311,9 +311,10 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
             pass
 
     def m_configure_as_shadow(self, run_async: bool, original: DenoiseEngineId | None) -> bool:
-        """Mark this node as a preview of a node running original."""
+        """Mark this node as a preview of a node running original; it runs on the processor."""
         try:
             self.__m_is_shadow = True
+            self.__m_loader.m_use_processor()
             self.__m_shadow_of = original
             self.__m_async = run_async
             return True

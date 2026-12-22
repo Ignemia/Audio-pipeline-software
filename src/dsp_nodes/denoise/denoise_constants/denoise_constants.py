@@ -35,6 +35,7 @@ class DenoiseConstants:
     DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
     # A hop takes about 6 of its 10 ms on an RTX 4070 Ti: 10% came late without this, none with.
     DPDFNET_8_HEADROOM_SAMPLES: int = 480
+    PROCESSOR_INDEX: int = -1  # in place of a graphics adapter: run on the CPU
     MAX_BLOCK_SAMPLES: int = 16384
     INITIAL_BLOCK_SAMPLES: int = 2048
     RING_CAPACITY: int = 65536

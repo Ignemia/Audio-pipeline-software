@@ -116,12 +116,13 @@ class DenoiseEngineFactory:
     def m_create(
         self, engine_id: DenoiseEngineId, adapter_index: int
     ) -> ServiceResult[DenoiseEngine]:
-        """Build (not start) the engine."""
+        """Build (not start) the engine; PROCESSOR_INDEX runs a DPDFNet model on the CPU."""
         try:
             if engine_id == DenoiseEngineId.INWORLD:
                 return ServiceResult.s_Ok(InworldEngine(), "")
-            on_cpu = engine_id == DenoiseEngineId.DPDFNET_2_CPU
-            model_id = InferenceConstants.ID_DPDFNET2 if on_cpu else engine_id.value
+            small_on_cpu = engine_id == DenoiseEngineId.DPDFNET_2_CPU
+            on_cpu = small_on_cpu or adapter_index == C.PROCESSOR_INDEX
+            model_id = InferenceConstants.ID_DPDFNET2 if small_on_cpu else engine_id.value
             path = self.__m_model_path(model_id)
             if path.m_is_err():
                 return ServiceResult.s_Err(path.m_get_message(), StatusCode.ERROR)
@@ -130,7 +131,7 @@ class DenoiseEngineFactory:
             engine = DpdfNetEngine(
                 str(path.m_get_data()),
                 device,
-                adapter_index,
+                max(adapter_index, 0),
                 headroom_samples=C.DPDFNET_8_HEADROOM_SAMPLES if slow else 0,
             )
             return ServiceResult.s_Ok(engine, "")
