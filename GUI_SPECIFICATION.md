@@ -102,47 +102,25 @@ When multiple pins dock to the **same edge** of a node card (for example, Graphi
 
 ---
 
-## 4. Graphic EQ & Interactive Real-Time Spectrum (RTA)
+## 4. Visual Equalizer
 
-The Graphic EQ node features a deep, studio-grade visual editing surface:
+Popup of node `eq`; layout as in the mockup. The signal behaviour is in `DSP_SPECIFICATION.md` section 8.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Graphic EQ [ 10-BAND ▼ ]  Interpolation: [ Cubic Bezier ▼ ] │
-├─────────────────────────────────────────────────────────────┤
-│  +18 dB │               ╭──╮                                │
-│         │        ╭──────╯  ╰───────╮                        │  ◄ Filter Curve
-│    0 dB ├────────●─────────────────●───────────────●────────┤
-│         │   [█]     [█]       [█]     [█]     [█]    [█]    │  ◄ Interactive RTA Bars
-│  -18 dB │   31Hz   125Hz     500Hz    2kHz    8kHz   16kHz  │
-├─────────────────────────────────────────────────────────────┤
-│  [🔒 Lock H] [🔒 Lock V]    Custom Bands: [ 10 ]  (Text)     │
-└─────────────────────────────────────────────────────────────┘
-```
+- **Bands:** quick buttons 7 / 10 / 15 and a text field for 3-32 (no spinner arrows).
+- **Points:** vertical drag sets gain (-18 to +18 dB, 0.1 dB steps); in Advanced mode horizontal drag sets the
+  frequency, never past a neighbour. Lock Freq and Lock Gain freeze an axis. One fader per point.
+- **Curve type (Advanced):** monotone spline (default), Catmull-Rom, B-spline, polyline, circular arcs, tangent
+  handles. In the last, each point shows two opposite handles that set its slope.
+- **Output gain:** -18 to +18 dB.
 
-### 4.1 Flexible Band Configurations
-- **Predefined Presets**: Quick-select buttons for **7 Bands**, **10 Bands** (ISO standard 1-octave), and **15 Bands** (2/3-octave).
-- **Custom Band Count**: A clean numeric text input field without cluttering up/down spinner arrows. Users type any integer from $3$ to $32$; bands are initially generated via an ideal logarithmic distribution.
-- **Custom Frequency Spacing (Advanced Mode)**: Users can customize the exact frequency of every individual band either numerically or by dragging nodes horizontally.
+| Id | Requirement |
+|---|---|
+| EQ-U1 | Range ±18 dB. A point at -18 is tagged HP (first), LP (last) or CUT (any other). No tag at +18 |
+| EQ-U2 | Band frequencies as in `DSP_SPECIFICATION.md` 8.1 |
+| EQ-U3 | While dragging, updates are sent at most every 40 ms and the final position is always sent |
+| EQ-U4 | The drawn line and the thinner actual-response line both come from the backend; removed regions are shaded; handles appear only for tangent handles; no simulated spectrum |
 
-### 4.2 Interactive 2D Band Manipulation & Axis Locks
-- **Gain Dragging (Vertical)**: Dragging a band node up or down adjusts peaking gain between $-18.0\text{ dB}$ and $+18.0\text{ dB}$ in $0.1\text{ dB}$ increments.
-- **Frequency Dragging (Horizontal)**: In Advanced mode, dragging horizontally repositions the band's center frequency across the logarithmic spectrum.
-- **Neighbor Collision Boundaries**: A band node cannot be dragged past its adjacent left or right neighbor, preventing phase-inversion artifacts and frequency overlap.
-- **Horizontal & Vertical Lock Toggles**: Independent lock switches (`[🔒 Lock H]`, `[🔒 Lock V]`). Once a user precisely positions a band's frequency, turning on Horizontal Lock guarantees they cannot accidentally nudge the frequency while tuning gain.
-
-### 4.3 Selectable Curve Interpolation Algorithms
-In Advanced mode, users choose how the composite frequency response curve is interpolated between band nodes:
-1. **Cubic Bezier**: Smooth, organic analog filter curve with natural gentle rounding.
-2. **B-Spline**: High-order curve continuity with minimal overshoot, ideal for wide broadcast vocal curves.
-3. **Polyline**: Direct linear piecewise interpolation for raw, unrounded filter inspection.
-4. **Catmull-Rom**: Precise spline passing exactly through every control point without slope drift.
-
-### 4.4 Live Filter-Interactive RTA Background Spectrum
-- **Subtle Visual Palette**: The background spectrum analyzer uses a subdued, semi-transparent gradient (`rgba(56, 189, 248, 0.18)` to `rgba(94, 114, 228, 0.28)`) ensuring the EQ faders and curve remain the focal point.
-- **Live Filter Interaction**: The RTA bars render audio **post-EQ filtering**, allowing users to visually see their vocal energy rise and fall in direct response to their EQ boosts and cuts in real time.
-
----
+The live spectrum behind the curve belongs to M15 and is not shown until then.
 
 ## 5. Compressor & Limiter Uniform Vocal Leveling
 
