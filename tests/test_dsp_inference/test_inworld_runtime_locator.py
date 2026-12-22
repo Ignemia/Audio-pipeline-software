@@ -1,6 +1,8 @@
 """InworldRuntimeLocator and InworldEngine start-up: every unusable state has a clear reason."""
 
+import ctypes
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -86,6 +88,10 @@ class TestInworldRuntimeLocator:
             assert started.m_is_ok(), started.m_get_message()
             assert engine.m_get_core_latency_samples() == 2944 + 480
             assert engine.m_get_start_p99_ms() == 13.5
+            handle = engine.m_get_process_handle()  # the real child, not the venv launcher
+            assert handle is not None
+            child = ctypes.WinDLL("kernel32").GetProcessId(ctypes.c_void_p(handle))
+            assert child not in (0, os.getpid())
             hop_out = np.zeros(480, np.float32)
             heard = []
             for value in (1.0, 2.0, 3.0, 4.0, 5.0):

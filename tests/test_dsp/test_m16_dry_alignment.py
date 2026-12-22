@@ -69,6 +69,23 @@ class TestDenoiseDryAlignment:
         finally:
             pass
 
+    def test_slow_model_gets_its_headroom(self) -> None:
+        """A model that asks for 10 ms more is delayed by 480 samples more and stays aligned."""
+        try:
+            node = H.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine(headroom=480)))
+            plain = H.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+            noise = np.random.default_rng(8).standard_normal(48000).astype(np.float32) * 0.1
+            out = H.s_Run(node, noise, 512)
+            H.s_Run(plain, noise, 512)
+            delay = node.m_get_latency_samples()
+            assert delay - plain.m_get_latency_samples() == 480
+            end = noise.shape[0] - noise.shape[0] % 512
+            assert H.s_ErrorDb(out[SETTLE:end], noise[SETTLE - delay : end - delay]) < -80.0
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("rate", [44100, 96000])
     def test_other_rates_stay_aligned(self, rate: int) -> None:
         """Away from 48 kHz the resamplers' delay is part of the reported delay."""

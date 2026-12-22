@@ -91,6 +91,25 @@ class TestInworldInNode:
         finally:
             pass
 
+    def test_only_dpdfnet8_asks_for_headroom(self) -> None:
+        """One DPDFNet-8 hop fills most of its 10 ms on the card; DPDFNet-2 does not."""
+        try:
+            card = GpuAdapterInfo(0, "NVIDIA GeForce RTX 5070", GpuVendor.NVIDIA, 12000)
+            factory = H.s_Class("DenoiseEngineFactory")(
+                StubGpuAdapterProbe((card,)),
+                StubModelAssetLocator(("dpdfnet8", "dpdfnet2")),
+                lambda: {"installed": False},
+            )
+            found = [
+                factory.m_create(engine_id, 0).m_get_data().m_get_headroom_samples()
+                for engine_id in (DenoiseEngineId.DPDFNET_8, DenoiseEngineId.DPDFNET_2)
+            ]
+            assert found == [480, 0]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_missing_model_is_an_error_never_a_download(self) -> None:
         """Nothing installed: the reason comes back and no engine is built."""
         try:
