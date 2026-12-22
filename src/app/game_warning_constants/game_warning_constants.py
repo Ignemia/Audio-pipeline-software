@@ -10,17 +10,15 @@ class GameWarningConstants:
         "You are running a GPU demanding AI denoise model, your game performance might take a hit."
     )
     TITLE: str = "ResonantAudio"
+    HEADING: str = "ResonantAudio  \u00b7  AI Denoise"
+    NOTE: str = "Switching restarts the app. Your microphone pauses for a few seconds."
+    AUTO_DISMISS_S: float = 30.0
     # Ctrl+Shift+F-keys: Ctrl+Alt is AltGr, which types letters on many keyboards.
     HOTKEY_MODIFIERS: int = 0x4006
     BUTTONS: tuple[tuple[GameWarningAction, str, str, int], ...] = (
         (GameWarningAction.DISMISS, "Dismiss", "Ctrl+Shift+F9", 0x78),
-        (GameWarningAction.NEVER_AGAIN, "Don't warn me again", "Ctrl+Shift+F10", 0x79),
-        (
-            GameWarningAction.SMALLER_MODEL,
-            "Use a smaller model (restarts the app)",
-            "Ctrl+Shift+F11",
-            0x7A,
-        ),
+        (GameWarningAction.SMALLER_MODEL, "Switch to a smaller model", "Ctrl+Shift+F10", 0x79),
+        (GameWarningAction.NEVER_AGAIN, "Don't show me this warning again", "Ctrl+Shift+F11", 0x7A),
     )
     POLL_INTERVAL_S: float = 2.0
 
