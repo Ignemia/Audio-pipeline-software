@@ -4,6 +4,9 @@ import copy
 import random
 from typing import Any
 
+import numpy as np
+
+from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -142,23 +145,28 @@ class GuidedReproduction(neat.DefaultReproduction):
     ) -> bool:
         """Put the copies of one request in place of ordinary children."""
         try:
+            base = copy.deepcopy(request.m_genome)
+            self.__m_adopt(settings, base)  # once: all copies share their genes' numbers
+            dice = np.random.default_rng(random.getrandbits(32))
             for number in range(request.m_copies):
                 if not order:
                     return False
                 lowest = request.m_replace == ManualChildRequest.REPLACE_LOWEST
                 gone = order.pop(0 if lowest else random.randrange(len(order)))
                 key = next(self.genome_indexer)
-                genome = copy.deepcopy(request.m_genome)
+                genome = copy.deepcopy(base)
                 genome.key, genome.fitness = key, None
-                self.__m_adopt(settings, genome)
-                if number and request.m_mutate_copies:
+                if number and request.m_variant_step > 0.0:
+                    Champion_Vary(genome, request.m_variant_step, dice)
+                elif number and request.m_mutate_copies:
                     genome.mutate(settings)
                 del children[gone]
                 children[key] = genome
                 self.ancestors[key] = (request.m_parent_id,)
                 self.__m_newest.append(key)
-                getattr(self.reproduction_config, self.LINEAGE).add(key)
-                if request.m_keep_generations:
+                if request.m_hand_made:
+                    getattr(self.reproduction_config, self.LINEAGE).add(key)
+                if request.m_keep_generations and (request.m_hand_made or not number):
                     getattr(self.reproduction_config, self.KEPT).append(
                         (genome, request.m_keep_generations)
                     )

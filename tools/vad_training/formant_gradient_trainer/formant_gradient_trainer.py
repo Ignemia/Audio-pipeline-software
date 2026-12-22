@@ -10,6 +10,11 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.champion_seeder.utils import (
+    Champion_Grow_Gru,
+    Champion_Vary_Gru,
+)
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
@@ -17,9 +22,11 @@ from tools.vad_training.formant_gradient_trainer.utils import (
     BIAS_LIMIT,
     TIME_CONSTANT_MAX,
     WEIGHT_LIMIT,
+    Formant_First_Genome,
     Formant_Genome_Links,
     Formant_Gradient_Loss,
     Formant_Gru_View,
+    Formant_Teacher_Answers,
     Formant_Tuned_Genome,
 )
 from tools.vad_training.formant_neat_trainer.utils import (
@@ -42,6 +49,7 @@ class FormantGradientTrainer:
     BEST_MODEL: str = "best_model.json"
     BEST_CHECKPOINT: str = "best_model.pt"
     VIEW: str = "best_model_view.json"
+    IMITATION: float = 4.0
 
     def __init__(
         self,
@@ -65,6 +73,7 @@ class FormantGradientTrainer:
             self.__m_parameters: list[Any] = []
             self.__m_modules: list[Any] = []
             self.__m_genome: Any = None
+            self.__m_teacher: Any = None
             self.__m_links: tuple[list[int], Any, list[tuple[int, int]]] = ([], None, [])
             self.__m_history: list[dict[str, float]] = []
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
@@ -87,9 +96,12 @@ class FormantGradientTrainer:
             pass
 
     def m_train(
-        self, kind: FormantModelKind, seed: int, genome_path: str = ""
+        self, kind: FormantModelKind, seed: int, genome_path: str = "", teacher_path: str = ""
     ) -> ServiceResult[str]:
-        """Train and save the model with the lowest dev loss; returns its path."""
+        """Train and save the model with the lowest dev loss; returns its path.
+
+        A HYBRID with a teacher also learns to imitate that GRU (its translation).
+        """
         try:
             if kind not in (FormantModelKind.GRU, FormantModelKind.HYBRID):
                 return ServiceResult.s_Err(
@@ -115,8 +127,17 @@ class FormantGradientTrainer:
             self.__m_load_data()
             if kind == FormantModelKind.GRU:
                 self.__m_build_gru()
+                self.__m_seed_gru()
             else:
-                self.__m_build_hybrid(genome_path)
+                self.__m_build_hybrid(
+                    Formant_First_Genome(
+                        self.__m_link, self.__m_settings, self.__m_rating,
+                        self.__m_data["train"], genome_path, seed,
+                    )
+                )
+            if teacher_path:
+                features = self.__m_data["train"][0]
+                self.__m_teacher = Formant_Teacher_Answers(self.__m_torch, teacher_path, features)
             self.__m_folder.mkdir(parents=True, exist_ok=True)
             self.__m_link.m_write_status(
                 state="running", kind=kind.value, seed=seed, step=0,
@@ -174,13 +195,58 @@ class FormantGradientTrainer:
         finally:
             pass
 
-    def __m_build_hybrid(self, genome_path: str) -> bool:
+    def __m_seed_gru(self) -> bool:
+        """Start from the best GRU so far, or the best of its slightly changed variants."""
+        try:
+            torch, path = self.__m_torch, self.__m_folder / ChampionSeeder.GRU
+            if not path.is_file():
+                return False
+            gru, head = self.__m_modules
+            stored = torch.load(path, weights_only=False, map_location="cpu")  # our own file
+            units = int(self.__m_settings.m_get("units"))
+            values = Champion_Grow_Gru(torch, stored, units)
+            if values is None:
+                print("the best GRU is larger than this one: starting fresh", flush=True)
+                return False
+            step = self.__m_settings.m_get("seed_step") / 100.0
+            best, chosen = float("inf"), values
+            for number in range(int(self.__m_settings.m_get("seeds"))):
+                family = Champion_Vary_Gru(torch, values, step) if number else values
+                gru.load_state_dict(family["gru"])
+                head.load_state_dict(family["head"])
+                loss = self.__m_first_loss()
+                if loss < best:
+                    best, chosen = loss, family
+            gru.load_state_dict(chosen["gru"])
+            head.load_state_dict(chosen["head"])
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_first_loss(self) -> float:
+        """Return the loss of the current values on a fixed part of the training scenes."""
+        try:
+            torch = self.__m_torch
+            count = 4 * int(self.__m_settings.m_get("scenes"))
+            features, labels, targets = (part[:count] for part in self.__m_data["train"])
+            with torch.no_grad():
+                return float(
+                    Formant_Gradient_Loss(
+                        torch, self.__m_rating, self.__m_forward(features), labels, targets, True
+                    )
+                )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_build_hybrid(self, genome: Any) -> bool:
         """Take the links of an evolved network and make its values trainable."""
         try:
             torch = self.__m_torch
-            with open(genome_path, "rb") as handle:
-                stored = pickle.load(handle)  # our own front runner file
-            self.__m_genome = stored[1] if isinstance(stored, tuple) else stored
+            self.__m_genome = genome
             mean, std = self.__m_scale
             weights = Population_Genome_Weights(self.__m_genome, mean, std, N.OUTPUT_COUNT)
             order, mask = Formant_Genome_Links(self.__m_genome, mean.shape[0])
@@ -251,6 +317,9 @@ class FormantGradientTrainer:
             plan = self.__m_settings
             optimiser = torch.optim.Adam(self.__m_parameters, plan.m_get("learning_rate"))
             best, stale, step, path = float("inf"), 0, 0, ""
+            excerpt = features.shape[1]
+            if self.__m_kind == FormantModelKind.HYBRID:
+                excerpt = min(excerpt, round(plan.m_get("excerpt") * K.SAMPLE_RATE / K.HOP_SAMPLES))
             known = dev_targets.cpu().numpy()
             wanted, every = int(plan.m_get("steps")), int(plan.m_get("check_every"))
             self.__m_floor = Rating_Average_Voice(
@@ -261,10 +330,17 @@ class FormantGradientTrainer:
             while True:
                 count = min(int(plan.m_get("scenes")), features.shape[0])
                 pick = torch.randperm(features.shape[0])[:count].to(features.device)
+                part = slice(None)
+                if excerpt < features.shape[1]:
+                    begin = int(torch.randint(0, features.shape[1] - excerpt + 1, (1,)))
+                    part = slice(begin, begin + excerpt)
+                values = self.__m_forward(features[pick, part])
                 loss = Formant_Gradient_Loss(
-                    torch, self.__m_rating, self.__m_forward(features[pick]), labels[pick],
-                    targets[pick], False,
+                    torch, self.__m_rating, values, labels[pick, part], targets[pick], False
                 )
+                if self.__m_teacher is not None:
+                    away = values - self.__m_teacher[pick, part]
+                    loss = loss + self.IMITATION * (away[:, K.BURN_IN_HOPS :] ** 2).mean()
                 optimiser.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.__m_parameters, 1.0)
@@ -390,6 +466,10 @@ class FormantGradientTrainer:
             path = self.__m_folder / self.BEST_MODEL
             partial = path.with_suffix(".tmp")
             Formant_Write_Model(partial, weights, note).replace(path)
+            stored = self.__m_folder / EvolutionRunFolder.FRONT_RUNNER
+            partial = stored.with_suffix(".tmp")
+            partial.write_bytes(pickle.dumps((score, tuned)))
+            partial.replace(stored)
             return str(path)
         except Exception:
             raise

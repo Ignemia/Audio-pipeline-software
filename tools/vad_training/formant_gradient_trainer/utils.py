@@ -1,15 +1,21 @@
 """Loss and genome handling scoped to FormantGradientTrainer."""
 
 import copy
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.champion_seeder.utils import Champion_Variants
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import Population_Node_Order
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import BAND_STRIDE, Rating_Band_Loss
+from tools.vad_training.training_settings import TrainingSettings
 
 WEIGHT_LIMIT: float = 8.0
 BIAS_LIMIT: float = 6.0
@@ -52,6 +58,52 @@ def Formant_Gradient_Loss(
         return (rating.m_speech_power * loss + bands) / (rating.m_speech_power + 1.0)
     except Exception as exc:
         raise RuntimeError(f"loss failed: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_First_Genome(
+    link: EvolutionRunFolder, plan: TrainingSettings, rating: TrainingRating, train: Any,
+    genome_path: str, seed: int,
+) -> Any:
+    """Return the best start: the champion, one of its variants, or the NEAT network given."""
+    try:
+        family, champion = [], link.m_read_file(ChampionSeeder.GENOME)
+        if champion is not None and plan.m_get("seeds") >= 1:
+            step = plan.m_get("seed_step") / 100.0
+            family = Champion_Variants(champion, int(plan.m_get("seeds")), step, seed)
+        if genome_path and Path(genome_path).is_file():
+            own = EvolutionRunFolder(Path(genome_path).parent)
+            family.append(own.m_read_file(Path(genome_path).name))
+        family = [genome for genome in family if genome is not None]
+        if not family:
+            raise ValueError("no network to start from")
+        if len(family) == 1:
+            return family[0]
+        mean = np.zeros(K.BAND_COUNT)
+        judge = PopulationEvaluator(mean, mean + 1.0, rating=rating)
+        judge.m_compile(family)
+        count = int(plan.m_get("scenes"))
+        return family[int(np.argmin(judge.m_evaluate(*[p[:count].cpu().numpy() for p in train])))]
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Formant_Teacher_Answers(torch: Any, path: str, features: Any) -> Any:
+    """Return what a stored GRU answers on every scene."""
+    try:
+        stored = torch.load(path, weights_only=False, map_location="cpu")  # our own file
+        units = stored["head"]["weight"].shape[1]
+        gru = torch.nn.GRU(K.BAND_COUNT, units, batch_first=True).to(features.device)
+        head = torch.nn.Linear(units, N.OUTPUT_COUNT).to(features.device)
+        gru.load_state_dict(stored["gru"])
+        head.load_state_dict(stored["head"])
+        with torch.no_grad():
+            return torch.cat([torch.tanh(head(gru(part)[0])) for part in features.split(256)])
+    except Exception as exc:
+        raise RuntimeError(f"teacher cannot be asked: {exc}") from exc
     finally:
         pass
 

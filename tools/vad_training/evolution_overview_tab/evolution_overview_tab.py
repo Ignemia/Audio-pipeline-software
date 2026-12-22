@@ -349,6 +349,8 @@ class EvolutionOverviewTab:
             if model.get("generation"):
                 lines.append(f"Found in generation {int(model['generation']):,}")
             lines.append(f"{hidden} hidden neurons, {links} links")
+            if row.get("origin"):
+                lines.append(f"Started from {row['origin']}")
             if unused:
                 lines.append(f"{unused} more have no effect and are not drawn")
             return "\n".join(lines)

@@ -1,0 +1,99 @@
+"""Variants of a network, and a small GRU grown into a larger one."""
+
+import copy
+from typing import Any
+
+import numpy as np
+
+CHANGED_SHARE: float = 0.3
+WEIGHT_LIMIT: float = 8.0
+GATES: int = 3
+
+
+def Champion_Vary(genome: Any, step: float, dice: np.random.Generator) -> bool:
+    """Change about a third of the values by a share of their size; links stay as they are."""
+    try:
+        def Moved(value: float) -> float:
+            """Return the value, sometimes shifted a little."""
+            if dice.random() >= CHANGED_SHARE:
+                return value
+            return float(value + dice.normal(0.0, step) * max(0.3, abs(value)))
+
+        for link in genome.connections.values():
+            link.weight = max(-WEIGHT_LIMIT, min(WEIGHT_LIMIT, Moved(link.weight)))
+        for node in genome.nodes.values():
+            node.bias = Moved(node.bias)
+            node.time_constant = min(60.0, max(1.0, Moved(node.time_constant)))
+        return True
+    except Exception as exc:
+        raise ValueError(f"network cannot be varied: {exc}") from exc
+    finally:
+        pass
+
+
+def Champion_Variants(genome: Any, count: int, step: float, seed: int) -> list[Any]:
+    """Return the original and count - 1 variants."""
+    try:
+        dice, family = np.random.default_rng(seed), [copy.deepcopy(genome)]
+        for _ in range(max(0, count - 1)):
+            child = copy.deepcopy(genome)
+            Champion_Vary(child, step, dice)
+            family.append(child)
+        return family
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Champion_Grow_Gru(torch: Any, stored: dict[str, Any], units: int) -> dict[str, Any] | None:
+    """Return the GRU's values for a network with more units; None when it would have to shrink.
+
+    The old units keep working exactly as before. New ones listen, but start without influence on
+    the old ones and with hardly any on the outputs.
+    """
+    try:
+        gru, head = stored["gru"], stored["head"]
+        old = head["weight"].shape[1]
+        if units < old:
+            return None
+        grown: dict[str, Any] = {"gru": {}, "head": {"bias": head["bias"].clone()}}
+        for name, value in gru.items():
+            blocks = []
+            for gate in range(GATES):
+                part = value[gate * old : (gate + 1) * old]
+                wide = units if name.startswith("weight_hh") else value.shape[-1]
+                shape = (units, wide) if value.dim() == 2 else (units,)
+                block = torch.randn(shape) * (0.15 if value.dim() == 2 else 0.0)
+                if name.startswith("weight_hh"):
+                    block[:old, :] = 0.0
+                    block[:old, :old] = part
+                else:
+                    block[:old] = part
+                blocks.append(block)
+            grown["gru"][name] = torch.cat(blocks)
+        out = torch.randn(head["weight"].shape[0], units) * 0.01
+        out[:, :old] = head["weight"]
+        grown["head"]["weight"] = out
+        return grown
+    except Exception as exc:
+        raise ValueError(f"GRU cannot be passed on: {exc}") from exc
+    finally:
+        pass
+
+
+def Champion_Vary_Gru(torch: Any, values: dict[str, Any], step: float) -> dict[str, Any]:
+    """Return a slightly changed copy of a GRU's values."""
+    try:
+        varied: dict[str, Any] = {}
+        for part in ("gru", "head"):
+            varied[part] = {}
+            for name, value in values[part].items():
+                hit = torch.rand_like(value) < CHANGED_SHARE
+                size = value.abs().clamp(min=0.05)
+                varied[part][name] = value + torch.randn_like(value) * step * size * hit
+        return varied
+    except Exception:
+        raise
+    finally:
+        pass

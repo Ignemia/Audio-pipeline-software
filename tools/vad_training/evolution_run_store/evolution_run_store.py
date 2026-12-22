@@ -121,6 +121,9 @@ class EvolutionRunStore:
                 "auc": None, "facts": facts, "rating": None, "resonance": None, "curve": [],
                 "seconds_left": 60.0 * minutes,
             }
+            origin = folder / "champion.json"
+            if origin.is_file():
+                row["origin"] = json.loads(origin.read_text(encoding="utf-8")).get("name", "")
             if "state" in status:
                 row.update(state=self.__m_state(status, records), at="starting")
             if not records:

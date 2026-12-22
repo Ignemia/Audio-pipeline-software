@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.training_rating import TrainingRating
@@ -32,6 +33,7 @@ class TrainingRunQueue:
             self.__m_store: EvolutionRunStore = store
             self.__m_data: Path = Path(data_dir).resolve()
             self.__m_repo: Path = Path(__file__).resolve().parents[3]
+            self.__m_seeder: ChampionSeeder = ChampionSeeder(store)
         except Exception as exc:
             raise RuntimeError("Failed to initialize TrainingRunQueue") from exc
         finally:
@@ -57,7 +59,8 @@ class TrainingRunQueue:
             command += ["--kind", kind]
             if kind == "hybrid":
                 source = self.__m_store.m_folder({"name": spec["source"]})
-                command += ["--genome", str(source / EvolutionRunFolder.FRONT_RUNNER)]
+                genome = source / EvolutionRunFolder.FRONT_RUNNER
+                command += ["--genome", str(genome)] if genome.is_file() else []
             return command
         except Exception as exc:
             raise ValueError(f"run cannot be started: {exc}") from exc
@@ -77,7 +80,12 @@ class TrainingRunQueue:
             if fresh:  # a continued run keeps the rule it was started with
                 TrainingRating.s_Load(self.__m_store.m_root).m_save(folder)
                 kind = row["spec"].get("kind", "neat")
-                TrainingSettings.s_Load(self.__m_store.m_root, kind).m_save(folder)
+                plan = TrainingSettings.s_Load(self.__m_store.m_root, kind)
+                plan.m_change(row["spec"].get("settings", {}))
+                plan.m_save(folder)
+                name = self.__m_seeder.m_give(folder, kind)
+                if name:
+                    print(f"{row['name']} starts from {name}", flush=True)
             EvolutionRunFolder(folder).m_take_commands()  # nothing old may stop a new start
             with open(folder.with_suffix(".log"), "ab") as log:
                 return self.__m_spawn(self.m_command(row), log)
@@ -114,6 +122,10 @@ class TrainingRunQueue:
                     if row["state"] in ("running", "paused"):
                         link = EvolutionRunFolder(Path(row["folder"]))
                         link.m_send_command(link.STOP)
+            for folder in (self.__m_store.m_root / ChampionSeeder.FOLDER).glob("*/"):
+                link = EvolutionRunFolder(folder)
+                if link.m_read_status().get("state") == "running":
+                    link.m_send_command(link.STOP)
             return True
         except Exception:
             return False
@@ -224,6 +236,8 @@ class TrainingRunQueue:
                 return 1
             active: dict[str, subprocess.Popen[bytes]] = {}
             tried: set[str] = set()
+            sent: set[tuple[str, str]] = set()
+            translator: subprocess.Popen[bytes] | None = None
             while True:
                 active = {name: run for name, run in active.items() if run.poll() is None}
                 deadline = self.__m_new_deadline(root, deadline)
@@ -236,7 +250,20 @@ class TrainingRunQueue:
                     print(time.strftime("%H:%M:%S"), "time is up, every run saves and stops")
                     self.m_stop_all()
                     return 0
+                if translator is None or translator.poll() is not None:
+                    translator = self.__m_translate()
                 ready = [row for row in rows if self.m_is_ready(row, rows, tried)]
+                if translator is not None:  # NEAT and HYBRID wait for the translated champion
+                    self.__m_seeder.m_share(rows, sent)
+                    ready = [
+                        row for row in ready
+                        if row["spec"]["kind"] == "gru" or row["state"] != "waiting"
+                    ]
+                    if not ready:
+                        time.sleep(self.CHECK_SECONDS)
+                        continue
+                if self.__m_seeder.m_share(rows, sent):
+                    print("a better network was sent into running NEAT runs", flush=True)
                 if not ready and not active and not self.__m_is_blocked(rows, tried):
                     return 0
                 chosen = self.m_choose(ready, rows, set(active), slots)
@@ -250,12 +277,45 @@ class TrainingRunQueue:
         finally:
             (root / self.STATE_FILE).unlink(missing_ok=True)
 
+    def __m_translate(self) -> subprocess.Popen[bytes] | None:
+        """Start translating the leading GRU for NEAT and HYBRID, when that is needed."""
+        try:
+            leader = self.__m_seeder.m_needs_translation()
+            if leader is None:
+                return None
+            folder = self.__m_seeder.m_translation(leader)
+            folder.mkdir(parents=True, exist_ok=True)
+            root = self.__m_store.m_root
+            TrainingRating.s_Load(root).m_save(folder)
+            EvolutionRunFolder(folder).m_write_status(state="running", kind="hybrid")
+            print(f"translating {leader['name']} for NEAT and HYBRID", flush=True)
+            command = [
+                self.s_Python(), str(self.__m_repo / self.CLI), "translate", "--data",
+                str(self.__m_data), "--run", str(folder), "--genome", leader["file"],
+            ]
+            with open(folder.with_suffix(".log"), "ab") as log:
+                return self.__m_spawn(command, log)
+        except Exception as exc:
+            print(f"translation could not start: {exc}", flush=True)
+            return None
+        finally:
+            pass
+
     def m_choose(
         self, ready: list[dict[str, Any]], rows: list[dict[str, Any]], active: set[str],
         slots: dict[str, int],
     ) -> dict[str, Any] | None:
-        """Return the next run whose method has a free runner."""
+        """Return the next run. Each method gets its own runners first; a runner whose method has
+        nothing left to do helps out elsewhere, so the total is always used.
+        """
         try:
+            live = {
+                row["folder"] for row in rows
+                if "kind" in row["spec"] and row["state"] in ("running", "paused")
+            }
+            idle = sum(slots.values()) - len(live | active)
+            if idle <= 0:
+                return None
             for row in ready:
                 kind = row["spec"]["kind"]
                 busy = sum(
@@ -264,7 +324,7 @@ class TrainingRunQueue:
                 )
                 if busy < slots.get(kind, 0):
                     return row
-            return None
+            return ready[0] if ready else None
         except Exception:
             return None
         finally:
@@ -290,6 +350,8 @@ class TrainingRunQueue:
                 return False
             if "kind" not in row["spec"]:
                 return False
+            if row["spec"]["kind"] == "hybrid" and self.__m_seeder.m_find("evolved") is not None:
+                return True  # it can start from the best network so far
             source = row["spec"].get("source")
             if source is None:
                 return True
