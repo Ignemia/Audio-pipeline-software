@@ -95,6 +95,14 @@ class TestHybridTrainer:
             breeder = HybridBreeder(plan, 1)
             family = breeder.m_founders(self.c_Genome(tmp_path))
             first = {len(genome.nodes) for genome in family}
+            own = family[-2:]
+            again = HybridBreeder(plan, 2).m_founders(family[0], own)
+            assert len(again) == 40
+            probe = np.random.default_rng(2).normal(0.0, 1.0, (20, 16))
+            for place, genome in enumerate(own):  # its own networks answer exactly as before
+                heir = again[-1 - place]
+                assert np.allclose(self.c_App(genome, probe), self.c_App(heir, probe), atol=1e-6)
+                assert not {k for k in heir.nodes if k >= N.OUTPUT_COUNT} & set(again[0].nodes)
             sound = np.random.default_rng(1).normal(0.0, 1.0, (20, 16))
             for _ in range(6):
                 for number, genome in enumerate(family):

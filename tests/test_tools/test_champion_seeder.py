@@ -1,6 +1,7 @@
 """The best network so far is passed on: to every method, between rounds and between phases."""
 
 import json
+import pickle
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -130,6 +132,44 @@ class TestChampionSeeder:
             with torch.no_grad():
                 same = torch.allclose(head(small(sound)[0]), wide(large(sound)[0]), atol=1e-5)
             assert same
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_runner_inherits_its_own_networks(self, tmp_path: Path) -> None:
+        """Best of the run and last winner go to the runner of the same name in the next round."""
+        try:
+            from tools.vad_training.champion_seeder.utils import Champion_Variants
+            from tools.vad_training.champion_translator import ChampionTranslator
+
+            blank = ChampionTranslator(Problem.c_Cache(tmp_path)).m_blank(tmp_path)
+            best, last = Champion_Variants(blank, 2, 0.5, 1)
+            root = tmp_path / "runs"
+            store = EvolutionRunStore(root)
+            link = EvolutionRunFolder(root / "neat_seed1")
+            for generation, genome in ((0, best), (1, last)):
+                link.m_save_winner(generation, genome)
+            (link.m_path / link.FRONT_RUNNER).write_bytes(pickle.dumps((0.5, best)))
+            text = "".join(
+                json.dumps({"generation": n, "best_dev_loss": 0.5}) + "\n" for n in (0, 1)
+            )
+            (link.m_path / "history.jsonl").write_text(text, encoding="utf-8")
+            assert store.m_new_round() == 2
+            seeder, fresh = ChampionSeeder(store), root / "round2/neat_seed1"
+            fresh.mkdir(parents=True)
+            assert seeder.m_inherit(fresh, "NEAT 1") == 0 and seeder.s_Own(fresh) == []
+            assert seeder.m_inherit(fresh, "NEAT 2") == 2
+            marks = [LikedNetwork.s_Mark(genome) for genome in seeder.s_Own(fresh)]
+            assert marks == [LikedNetwork.s_Mark(best), LikedNetwork.s_Mark(last)]
+            plan = TrainingSettings("neat")
+            requests = seeder.s_Requests(fresh, plan)
+            assert [request.m_copies for request in requests] == [15, 15]
+            assert not any(request.m_hand_made for request in requests)
+            plan.m_change({"own_seeds": 0})
+            assert seeder.s_Requests(fresh, plan) == []
+            link.m_save_winner(1, best)
+            assert seeder.m_inherit(fresh, "NEAT 2") == 1, "the same network counts once"
         except Exception:
             raise
         finally:

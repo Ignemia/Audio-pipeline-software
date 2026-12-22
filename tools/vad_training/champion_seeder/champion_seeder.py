@@ -1,6 +1,7 @@
 """Finds the best network so far and hands it to the runs that start next."""
 
 import json
+import pickle
 import shutil
 import time
 from pathlib import Path
@@ -8,6 +9,7 @@ from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -22,6 +24,7 @@ class ChampionSeeder:
     FILE: str = "champion.json"
     GENOME: str = "champion.pkl"
     GRU: str = "champion.pt"
+    OWN: str = "own.pkl"
     FOLDER: str = "champions"
     PROTECTED: int = 10
     SILENT_SECONDS: float = 90.0  # a translation that says nothing for so long has ended
@@ -155,6 +158,62 @@ class ChampionSeeder:
             return str(champion["name"])
         except OSError:
             return ""
+        finally:
+            pass
+
+    def m_inherit(self, folder: Path, name: str) -> int:
+        """Give a fresh run what its runner had in the last round that it trained in.
+
+        That is the best network of the whole run and the winner of its last generation, each
+        once. Returns how many networks were handed over.
+        """
+        try:
+            (folder / self.OWN).unlink(missing_ok=True)
+            for _, group in self.__m_store.m_read_rounds()[1:]:
+                row = next((row for row in group if row["name"] == name), None)
+                link = EvolutionRunFolder(Path(row["folder"])) if row is not None else None
+                best = link.m_read_genome() if link is not None else None
+                if link is None or best is None:
+                    continue
+                records = self.__m_store.m_read_history(link.m_path)
+                last = link.m_read_genome(int(records[-1]["generation"])) if records else None
+                family = {LikedNetwork.s_Mark(genome): genome
+                          for genome in (best, last) if genome is not None}
+                (folder / self.OWN).write_bytes(pickle.dumps(list(family.values())))
+                return len(family)
+            return 0
+        except Exception as exc:
+            print(f"{name} starts without its own networks: {exc}", flush=True)
+            return 0
+        finally:
+            pass
+
+    @staticmethod
+    def s_Own(folder: Path) -> list[Any]:
+        """Return the networks handed over by m_inherit."""
+        try:
+            path = Path(folder) / ChampionSeeder.OWN
+            return list(pickle.loads(path.read_bytes())) if path.is_file() else []
+        except Exception:
+            return []
+        finally:
+            pass
+
+    @staticmethod
+    def s_Requests(folder: Path, plan: TrainingSettings) -> list[ManualChildRequest]:
+        """Return everything a fresh NEAT run starts from: the champion and its own networks."""
+        try:
+            champion = EvolutionRunFolder(folder).m_read_file(ChampionSeeder.GENOME)
+            requests = [] if champion is None else [ChampionSeeder.s_Request(champion, plan)]
+            own = ChampionSeeder.s_Own(folder)
+            whole = min(int(plan.m_get("own_seeds")), int(plan.m_get("population")) // 4)
+            for genome in own[:whole]:
+                request = ChampionSeeder.s_Request(genome, plan)
+                request.m_copies = max(1, whole // len(own))
+                requests.append(request)
+            return requests
+        except Exception:
+            raise
         finally:
             pass
 
