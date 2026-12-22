@@ -21,7 +21,7 @@ class FormantVadConstants:
     # Network limits: they bound the work per 20 ms hop.
     INPUT_COUNT: int = 16
     OUTPUT_COUNT: int = 11
-    MAX_NODES: int = 64
+    MAX_NODES: int = 160
     MAX_LAYERS: int = 4
     LOGIT_GAIN: float = 4.0
 

@@ -1,11 +1,13 @@
 """Split rule, clip loading and signal helpers scoped to FormantSceneMixer."""
 
 import hashlib
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import fftconvolve
+from scipy.signal import fftconvolve, resample_poly
 
+from tools.vad_training.speaker_band_labeler import SpeakerBandLabeler
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 TRAIN, DEV, SEALED = "train", "dev", "sealed"
@@ -49,6 +51,36 @@ def Formant_Default_Loader(path: str) -> np.ndarray:
         return mono
     except Exception as exc:
         raise RuntimeError(f"cannot read '{path}': {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Shift_Voice(audio: np.ndarray, shift: float) -> np.ndarray:
+    """Play a voice faster (above 1) or slower: a virtual speaker of another size."""
+    try:
+        if shift == 1.0 or audio.shape[0] < 2:
+            return audio
+        parts = Fraction(1.0 / shift).limit_denominator(100)
+        return resample_poly(audio, parts.numerator, parts.denominator).astype(np.float32)
+    except Exception as exc:
+        raise ValueError(f"voice cannot be shifted: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Shift_Bands(bands: np.ndarray, shift: float) -> np.ndarray:
+    """Return a speaker's bands after the shift, inside the limits the network can express."""
+    try:
+        moved = bands.copy()
+        if shift == 1.0:
+            return moved
+        for formant in range(bands.shape[0]):
+            low, width = bands[formant] * shift
+            if np.isfinite(low):
+                moved[formant] = SpeakerBandLabeler.c_Clamp(formant, low, low + width)
+        return moved
+    except Exception as exc:
+        raise ValueError(f"bands cannot be shifted: {exc}") from exc
     finally:
         pass
 

@@ -1,6 +1,7 @@
 """Loss and genome handling scoped to FormantGradientTrainer."""
 
 import copy
+import math
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,8 @@ WEIGHT_LIMIT: float = 8.0
 BIAS_LIMIT: float = 6.0
 TIME_CONSTANT_MAX: float = 60.0
 SOFT_OPEN_HOPS: int = 10
+WARM_UP_STEPS: int = 100
+DRAWN_UNITS: int = 14  # of each GRU layer: the most important ones
 
 
 def Formant_Gradient_Loss(
@@ -62,6 +65,32 @@ def Formant_Gradient_Loss(
         pass
 
 
+def Formant_Keep_Limits(torch: Any, weights: Any, bias: Any, leak: Any) -> bool:
+    """Keep the tuned values of an evolved network inside the limits evolution has."""
+    try:
+        with torch.no_grad():
+            weights.clamp_(-WEIGHT_LIMIT, WEIGHT_LIMIT)
+            bias.clamp_(-BIAS_LIMIT, BIAS_LIMIT)
+            leak.clamp_(1.0 / TIME_CONSTANT_MAX, 1.0)
+        return True
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Formant_Pace(start: float, step: int, used: float) -> float:
+    """Return the learning rate: a short warm-up, then falling to 1 % over the whole time."""
+    try:
+        share = min(1.0, max(0.0, used))
+        falling = 0.5 * (1.0 + math.cos(math.pi * share))
+        return start * min(1.0, (step + 1) / WARM_UP_STEPS) * (0.01 + 0.99 * falling)
+    except Exception:
+        return start
+    finally:
+        pass
+
+
 def Formant_First_Genome(
     link: EvolutionRunFolder, plan: TrainingSettings, rating: TrainingRating, train: Any,
     genome_path: str, seed: int,
@@ -84,7 +113,9 @@ def Formant_First_Genome(
         judge = PopulationEvaluator(mean, mean + 1.0, rating=rating)
         judge.m_compile(family)
         count = int(plan.m_get("scenes"))
-        return family[int(np.argmin(judge.m_evaluate(*[p[:count].cpu().numpy() for p in train])))]
+        batch = [part[:count].cpu() for part in train]
+        batch[0] = batch[0].float()
+        return family[int(np.argmin(judge.m_evaluate(*[part.numpy() for part in batch])))]
     except Exception:
         raise
     finally:
@@ -96,12 +127,18 @@ def Formant_Teacher_Answers(torch: Any, path: str, features: Any) -> Any:
     try:
         stored = torch.load(path, weights_only=False, map_location="cpu")  # our own file
         units = stored["head"]["weight"].shape[1]
-        gru = torch.nn.GRU(K.BAND_COUNT, units, batch_first=True).to(features.device)
+        layers = sum(1 for name in stored["gru"] if name.startswith("weight_ih"))
+        gru = torch.nn.GRU(K.BAND_COUNT, units, layers, batch_first=True).to(features.device)
         head = torch.nn.Linear(units, N.OUTPUT_COUNT).to(features.device)
         gru.load_state_dict(stored["gru"])
         head.load_state_dict(stored["head"])
         with torch.no_grad():
-            return torch.cat([torch.tanh(head(gru(part)[0])) for part in features.split(256)])
+            return torch.cat(
+                [
+                    torch.tanh(head(gru(part.float())[0])).to(features.dtype)
+                    for part in features.split(256)
+                ]
+            )
     except Exception as exc:
         raise RuntimeError(f"teacher cannot be asked: {exc}") from exc
     finally:
@@ -155,31 +192,40 @@ def Formant_Gru_View(
     The two gates that decide how much a unit remembers are left out of the drawing.
     """
     try:
-        inward = gru["weight_ih_l0"].detach().cpu().numpy()
-        hidden = inward.shape[0] // 3
-        inputs = inward.shape[1]
-        inward = inward[2 * hidden :]
-        looped = gru["weight_hh_l0"].detach().cpu().numpy()[2 * hidden :]
+        def Main(name: str) -> np.ndarray:
+            """The candidate part of a gate matrix."""
+            whole = gru[name].detach().cpu().numpy()
+            return whole[2 * (whole.shape[0] // 3) :]
+
+        count = sum(1 for name in gru if name.startswith("weight_ih"))
         outward = head["weight"].detach().cpu().numpy()
-        links = []
-        for target in range(hidden):
-            links += [[target, column, float(inward[target, column])] for column in range(inputs)]
-            links += [
-                [target, inputs + unit, float(looped[target, unit])] for unit in range(hidden)
-            ]
-        for row in range(outward.shape[0]):
-            links += [
-                [hidden + row, inputs + unit, float(outward[row, unit])] for unit in range(hidden)
-            ]
-        kept = []
-        for node in range(hidden + outward.shape[0]):  # the strongest links of every node
-            mine = sorted((x for x in links if x[0] == node), key=lambda x: -abs(x[2]))
-            kept += mine[: max(3, round(0.4 * len(mine)))]
+        matrices, shown = [outward], [np.arange(outward.shape[0])]
+        for layer in reversed(range(count)):  # keep the units the next layer listens to most
+            weight = np.abs(matrices[0][shown[0]]).sum(axis=0)
+            shown.insert(0, np.sort(np.argsort(-weight)[:DRAWN_UNITS]))
+            matrices.insert(0, Main(f"weight_ih_l{layer}"))
+        inputs = matrices[0].shape[1]
+        starts, links = [inputs], []
+        for members in shown:
+            starts.append(starts[-1] + len(members))
+        for level, members in enumerate(shown):
+            sources = np.arange(inputs) if level == 0 else shown[level - 1]
+            first = 0 if level == 0 else starts[level - 1]
+            for row, unit in enumerate(members):
+                mine = [[first + i, matrices[level][unit, s]] for i, s in enumerate(sources)]
+                if level < count:
+                    loop = Main(f"weight_hh_l{level}")
+                    mine += [[starts[level] + i, loop[unit, s]] for i, s in enumerate(members)]
+                mine.sort(key=lambda link: -abs(link[1]))
+                target = starts[level] + row - inputs
+                links += [[target, column, float(value)]
+                          for column, value in mine[: max(3, round(0.4 * len(mine)))]]
         return {
             "inputs": inputs,
             "outputs": outward.shape[0],
-            "layers": [0] * hidden + [1] * outward.shape[0],
-            "links": kept,
+            "layers": [level for level, members in enumerate(shown) for _ in members],
+            "links": links,
+            "units": [count, outward.shape[1]],
             "kind": "gru",
             "dev_auc": note["dev_auc"],
             "facts": note["facts"],

@@ -6,7 +6,12 @@ import pytest
 from tests.support.formant_training_fixtures import FormantTrainingFixtures
 from tools.vad_training.enums import ManifestRole, VocalStyle
 from tools.vad_training.formant_scene_mixer import FormantSceneMixer
-from tools.vad_training.formant_scene_mixer.utils import Formant_Apply_Room, Formant_Split_Of
+from tools.vad_training.formant_scene_mixer.utils import (
+    Formant_Apply_Room,
+    Formant_Shift_Bands,
+    Formant_Shift_Voice,
+    Formant_Split_Of,
+)
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.manifest_entry import ManifestEntry
 
@@ -96,6 +101,25 @@ class TestFormantSceneMixer:
             assert Formant_Split_Of("data/sealed/ears/p007/a.wav") == "sealed"
             with pytest.raises(RuntimeError):
                 self.__m_mixer("sealed")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_shifted_voice_moves_sound_and_bands_together(self) -> None:
+        """A tone, its duration and the target band all follow the same factor."""
+        try:
+            tone = np.sin(2 * np.pi * 500 * np.arange(32000) / 16000).astype(np.float32)
+            bands = np.array([[450.0, 200.0], [np.nan, np.nan]])
+            for shift in (0.85, 1.1):
+                moved = Formant_Shift_Voice(tone, shift)
+                assert moved.shape[0] == pytest.approx(32000 / shift, rel=0.01)
+                spectrum = np.abs(np.fft.rfft(moved))
+                peak = np.argmax(spectrum) * 16000 / moved.shape[0]
+                assert peak == pytest.approx(500 * shift, rel=0.01)
+                new = Formant_Shift_Bands(bands, shift)
+                assert new[0] == pytest.approx(bands[0] * shift) and np.isnan(new[1]).all()
+            assert Formant_Shift_Voice(tone, 1.0) is tone
         except Exception:
             raise
         finally:

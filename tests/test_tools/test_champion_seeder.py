@@ -33,7 +33,8 @@ class TestChampionSeeder:
             root = folder / "runs"
             assert FormantNeatTrainer(data, root / "neat_seed0", 60, 2).m_evolve(0).m_is_ok()
             plan = TrainingSettings("gru")
-            plan.m_change({"steps": 150, "check_every": 25, "learning_rate": 0.02})
+            plan.m_change({"steps": 150, "check_every": 25, "learning_rate": 0.02, "units": 8,
+                           "layers": 1})
             plan.m_save(root / "gru_seed0")
             trainer = FormantGradientTrainer(data, root / "gru_seed0")
             assert trainer.m_train(FormantModelKind.GRU, 0).m_is_ok()
@@ -58,14 +59,20 @@ class TestChampionSeeder:
             TrainingRating().m_save(place)
             translator = ChampionTranslator(data)
             blank = translator.m_blank(tmp_path)
-            assert len(blank.nodes) == 23 and len(blank.connections) == 12 * 28 + 11 * 12
+            size = translator.NEURONS
+            assert len(blank.nodes) == size + 11
+            assert len(blank.connections) == size * (16 + size) + 11 * size
             assert translator.m_translate(leader["file"], place, minutes=0.2).m_is_ok()
             assert seeder.m_needs_translation() is None, "once per network"
             evolved = seeder.m_find("evolved")
             assert evolved is not None
 
-            for kind, change in (("gru", {"units": 12, "steps": 1}), ("hybrid", {"steps": 1}),
-                                 ("neat", {"generations": 2, "population": 200})):
+            changes: dict[str, dict[str, int]] = {
+                "gru": {"units": 12, "layers": 1, "steps": 1, "dropout": 0},
+                "hybrid": {"steps": 1},
+                "neat": {"generations": 2, "population": 200},
+            }
+            for kind, change in changes.items():
                 folder = root / f"round2/{kind}_seed0"
                 plan = TrainingSettings(kind)
                 plan.m_change({**change, "seeds": 20, "seed_step": 5})
@@ -108,12 +115,13 @@ class TestChampionSeeder:
             changed = np.mean([np.mean(v != values[0]) for v in values[1:]])
             assert 0.2 < changed < 0.4 and np.abs(values[1] - values[0]).max() < 0.5
 
-            small, head = torch.nn.GRU(16, 8, batch_first=True), torch.nn.Linear(8, 11)
+            small, head = torch.nn.GRU(16, 8, 2, batch_first=True), torch.nn.Linear(8, 11)
             stored = {"gru": small.state_dict(), "head": head.state_dict()}
-            grown = Champion_Grow_Gru(torch, stored, 12)
-            assert grown is not None and Champion_Grow_Gru(torch, stored, 4) is None
+            grown = Champion_Grow_Gru(torch, stored, 12, 2)
+            assert grown is not None and Champion_Grow_Gru(torch, stored, 4, 2) is None
+            assert Champion_Grow_Gru(torch, stored, 12, 1) is None
             grown["head"]["weight"][:, 8:] = 0.0
-            large, wide = torch.nn.GRU(16, 12, batch_first=True), torch.nn.Linear(12, 11)
+            large, wide = torch.nn.GRU(16, 12, 2, batch_first=True), torch.nn.Linear(12, 11)
             large.load_state_dict(grown["gru"])
             wide.load_state_dict(grown["head"])
             sound = torch.randn(2, 40, 16)

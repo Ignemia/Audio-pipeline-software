@@ -22,7 +22,7 @@ from tools.vad_training.training_settings import TrainingSettings
 class ChampionTranslator:
     """Starts from a densely linked network and trains it on the GRU's answers and the rating."""
 
-    NEURONS: int = 12  # about 500 values: room below the limit of 800 for evolution to add more
+    NEURONS: int = 32  # about 2000 values: a third of what evolution may use
     BLANK: str = "blank.pkl"
 
     def __init__(self, store: FormantFeatureStore) -> None:
@@ -34,14 +34,14 @@ class ChampionTranslator:
         finally:
             pass
 
-    def m_translate(self, gru_path: str, folder: Path, minutes: float = 5.0) -> ServiceResult[str]:
+    def m_translate(self, gru_path: str, folder: Path, minutes: float = 8.0) -> ServiceResult[str]:
         """Write the translation into folder like a HYBRID run; returns its model file."""
         try:
             folder.mkdir(parents=True, exist_ok=True)
             blank = folder / self.BLANK
             blank.write_bytes(pickle.dumps(self.m_blank(folder)))
             plan = TrainingSettings("hybrid")
-            plan.m_change({"minutes": minutes, "seeds": 0, "patience": 10_000, "excerpt": 3})
+            plan.m_change({"minutes": minutes, "seeds": 0, "excerpt": 3})
             plan.m_save(folder)
             trainer = FormantGradientTrainer(self.__m_store, folder)
             return trainer.m_train(FormantModelKind.HYBRID, 0, str(blank), gru_path)

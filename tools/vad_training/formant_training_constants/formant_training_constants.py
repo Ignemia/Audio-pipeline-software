@@ -13,7 +13,7 @@ class FormantTrainingConstants:
 
     # Budgets (main runs).
     SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)
-    MAX_TRAINED_VALUES: int = 800
+    MAX_TRAINED_VALUES: int = 6000  # NEAT and HYBRID; far below 10 ms per pass
     POPULATION: int = 1000
     MINUTES_PER_SEED: float = 60.0
 
@@ -21,7 +21,9 @@ class FormantTrainingConstants:
     SCENE_SECONDS: float = 10.0
     SCENE_HOPS: int = 500
     BATCH_SCENES: int = 128
-    TRAIN_SCENES: int = 4000
+    TRAIN_SCENES: int = 30_000
+    VOICE_SHIFT: tuple[float, float] = (0.85, 1.18)  # virtual speakers, larger to smaller
+    VOICE_SHIFT_PROBABILITY: float = 0.25  # more helps speech but blurs the resonances
     DEV_SCENES: int = 300
     BURN_IN_HOPS: int = 25
     SPEECH_SHARE: float = 0.50
