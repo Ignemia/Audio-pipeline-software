@@ -92,11 +92,13 @@ Run `seal` only after the sealed downloads have finished; it hashes whatever is 
 - **Training settings** (in every method tab): generations, time, candidates, batches, generations per batch and the mutation rates. A batch is a group of candidates tested on its own sound scenes. NEAT runs also accept changes while they run.
 - **Finish by**: `10:45` stops at that time, `-1:30` after 90 minutes. **Runners** sets how many runs of each method train at once.
 
+The runs folder keeps everything: `rating.json` and `settings.json` hold what new runs use, `window.json` the runners, finish time, open tab and unsaved changes. Each run has its own copy of rule and settings. "Apply to started runs" moves NEAT runs to a new rule; GRU and HYBRID runs train again.
+
 Runs are separate processes: closing the window does not stop them. Stop saves the population first, so NEAT runs continue where they were; GRU and HYBRID runs start over. The window needs `customtkinter` (CC0) and `pillow` (MIT-CMU).
 
 ## Layout (as built)
 Formant training packages: `formant_training_cli/`, `formant_training_constants/`, `formant_scene_mixer/`, `formant_feature_store/`, `formant_neat_trainer/`, `formant_gradient_trainer/`, `formant_genome/`, `guided_reproduction/`, `manual_child_request/`, `genome_editor/`, `network_trial/`, `training_run_queue/`, `training_rating/`, `training_settings/`,
-window: `evolution_monitor_app/`, `evolution_home_tab/`, `evolution_overview_tab/`, `network_design_tab/`, `design_inspector/`, `child_options/`, `network_canvas/`, `score_chart/`, `run_card/`, `rating_tab/`, `settings_panel/`, `value_slider/`, `monitor_theme/`, `evolution_run_store/`, `evolution_run_folder/`, `population_evaluator/`, `word_alignment_reader/`, `lpc_formant_tracker/`, `speaker_band_labeler/`.
+window: `evolution_monitor_app/`, `evolution_home_tab/`, `evolution_overview_tab/`, `network_design_tab/`, `design_inspector/`, `child_options/`, `network_canvas/`, `score_chart/`, `run_card/`, `rating_tab/`, `settings_panel/`, `window_memory/`, `value_slider/`, `monitor_theme/`, `evolution_run_store/`, `evolution_run_folder/`, `population_evaluator/`, `word_alignment_reader/`, `lpc_formant_tracker/`, `speaker_band_labeler/`.
 
 One directory per class (`tools/` is a STRICT root): `torch_module_host/`, `manifest_entry/`, `dataset_manifest/`, `vad_dataset/`, `vad_augmenter/`, `teacher_labeler/`,
 `separable_conv_block/`, `resonant_vad_cnn/`, `vad_trainer/`, `onnx_exporter/`, `vad_benchmark/`, `synthetic_vad_corpus/`, `synthetic_energy_runner/`, `webrtc_vad_runner/`, `vad_training_cli/`, `vad_training_constants/`; enums in `enums.py`.
