@@ -59,6 +59,7 @@ class DenoiseConstants:
     MSG_INWORLD_CARD: str = "Inworld needs a high-end NVIDIA card"
     MSG_REPLACED: str = "{requested} cannot run here, so {engine} is used"
     MSG_WAITING: str = "Noise removal starts as soon as audio runs through it"
+    MSG_PREVIEW_NO_MODEL: str = "Previews need a downloaded DPDFNet model"
     MSG_LOADING: str = "Loading the noise removal model"
     MSG_STILL_RUNNING: str = "Stop the worker first"
     MSG_CRASHED: str = "The noise removal model keeps failing"

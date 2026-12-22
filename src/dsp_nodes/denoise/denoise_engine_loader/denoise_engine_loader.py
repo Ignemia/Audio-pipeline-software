@@ -74,6 +74,8 @@ class DenoiseEngineLoader:
             self.__m_no_model = chosen.m_is_err() or engine_id is None
             if self.__m_no_model:
                 return ServiceResult.s_Err(chosen.m_get_message(), StatusCode.ERROR, False)
+            if self.__m_on_processor and engine_id == DenoiseEngineId.INWORLD:
+                return ServiceResult.s_Err(C.MSG_PREVIEW_NO_MODEL, StatusCode.ERROR, False)
             index = (
                 C.PROCESSOR_INDEX
                 if self.__m_on_processor

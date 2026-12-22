@@ -181,7 +181,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
     def __m_model_to_load(self) -> str:
         """Return the wanted model; a preview of Inworld uses DPDFNet-8, to load it only once."""
         try:
-            if self.__m_shadow_of == DenoiseEngineId.INWORLD:
+            if self.__m_is_shadow and self.__m_shadow_of in (None, DenoiseEngineId.INWORLD):
                 return DenoiseEngineId.DPDFNET_8.value
             if self.__m_shadow_of is not None:
                 return self.__m_shadow_of.value
