@@ -171,7 +171,7 @@ class EvolutionMonitorApp:
             body.grid_rowconfigure(0, weight=1)
             if store is None:
                 raise RuntimeError("no runs folder")
-            self.__m_home = EvolutionHomeTab(body, store, scale, self.__m_edit)
+            self.__m_home = EvolutionHomeTab(body, store, scale, self.__m_edit, self.__m_say)
             for name in plan:
                 self.__m_methods[name] = EvolutionOverviewTab(
                     body, store, name, scale, self.__m_edit, self.__m_start_one, self.__m_say,

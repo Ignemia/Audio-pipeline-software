@@ -1,4 +1,4 @@
-"""neat-python's reproduction plus manual children; the population size never changes."""
+"""neat-python's reproduction plus manual children and likes; the population size stays."""
 
 import copy
 import random
@@ -8,6 +8,7 @@ import numpy as np
 
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.genome_editor import GenomeEditor
+from tools.vad_training.liked_breeder import LikedBreeder
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -30,6 +31,7 @@ class GuidedReproduction(neat.DefaultReproduction):
             super().__init__(config, reporters, stagnation)
             self.__m_queue: list[ManualChildRequest] = []
             self.__m_newest: list[int] = []
+            self.m_likes: LikedBreeder = LikedBreeder(config)
             for name, empty in ((self.LINEAGE, set()), (self.KEPT, [])):
                 if not hasattr(config, name):
                     setattr(config, name, empty)
@@ -58,9 +60,11 @@ class GuidedReproduction(neat.DefaultReproduction):
             pass
 
     def m_is_guided(self) -> bool:
-        """Return True once a hand-made network has entered this run."""
+        """Return True once a hand-made network or a like has influenced this run."""
         try:
-            return bool(getattr(self.reproduction_config, self.LINEAGE))
+            return self.m_likes.m_is_used() or bool(
+                getattr(self.reproduction_config, self.LINEAGE)
+            )
         except Exception:
             return False
         finally:
@@ -80,11 +84,11 @@ class GuidedReproduction(neat.DefaultReproduction):
     ) -> dict[int, Any]:
         """Breed normally, then let protected and hand-made networks replace ordinary children."""
         try:
-            fitness = {
-                key: member.fitness
-                for group in species.species.values()
-                for key, member in group.members.items()
+            members = {
+                key: member
+                for group in species.species.values() for key, member in group.members.items()
             }
+            fitness = {key: member.fitness for key, member in members.items()}
             children = super().reproduce(config, species, pop_size, generation)
             lineage = getattr(self.reproduction_config, self.LINEAGE)
             if lineage:
@@ -93,6 +97,9 @@ class GuidedReproduction(neat.DefaultReproduction):
                         lineage.add(key)
             order = self.__m_replaceable(children, fitness)
             self.__m_insert_kept(children, order)
+            self.m_likes.m_breed(
+                self, config.genome_config, children, order, members, self.__m_adopt
+            )
             self.__m_newest = []
             for request in self.__m_queue:
                 self.__m_insert(config.genome_config, children, order, request)

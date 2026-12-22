@@ -46,6 +46,12 @@ def Overview_Describe(
             lines.append(f"Error {row['best']:.3f}")
         if model.get("generation"):
             lines.append(f"Found in generation {int(model['generation']):,}")
+        liked = row["status"].get("liked") or {}
+        if liked.get("networks"):
+            lines.append(
+                f"{liked['networks']} liked network(s), {liked['family']:,} relatives alive, "
+                f"preferred for {liked['left']:,} more generations"
+            )
         if row.get("origin"):
             lines.append(f"Started from {row['origin']}")
         return "\n".join(lines)

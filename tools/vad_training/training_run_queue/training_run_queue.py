@@ -13,6 +13,7 @@ from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.hybrid_trainer import HybridTrainer
+from tools.vad_training.liked_network_store import LikedNetworkStore
 from tools.vad_training.run_measurer import RunMeasurer
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_run_queue.utils import Queue_Deadline, Queue_Next_Round
@@ -99,6 +100,8 @@ class TrainingRunQueue:
                 row["name"], folder
             ):
                 print(f"{row['name']} gets your designs", flush=True)
+            if method == "neat":
+                LikedNetworkStore(self.__m_store.m_root).m_deliver(row["name"], folder)
             with open(folder.with_suffix(".log"), "ab") as log:
                 return self.__m_spawn(self.m_command(row), log)
         except Exception as exc:

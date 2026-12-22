@@ -121,6 +121,8 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
         config.pop_size = int(settings.m_get("population"))
         config.reproduction_config.survival_threshold = settings.m_get("survivors") / 100.0
         config.reproduction_config.elitism = int(settings.m_get("elites"))
+        config.reproduction_config.liked_share = settings.m_get("liked_share") / 100.0
+        config.reproduction_config.liked_keep = int(settings.m_get("liked_keep"))
         genes = config.genome_config
         genes.weight_mutate_rate = settings.m_get("weight_rate") / 100.0
         genes.weight_mutate_power = settings.m_get("weight_step")

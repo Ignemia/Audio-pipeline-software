@@ -224,6 +224,7 @@ class FormantNeatTrainer:
                 "batch": self.__m_batch_number,
                 "batches": self.__m_group_best,
                 "hand_made": self.__m_living.reproduction.m_is_descendant(members[order[0]].key),
+                "liked": self.__m_living.reproduction.m_likes.m_is_family(members[order[0]].key),
             }
             self.__m_link.m_save_winner(self.__m_generation, members[order[0]])
             self.__m_history.append(record)
@@ -388,6 +389,7 @@ class FormantNeatTrainer:
                 budget_seconds=self.__m_settings.m_get("minutes") * 60.0,
                 population=self.__m_living.config.pop_size,
                 batches=int(self.__m_settings.m_get("batches")),
+                liked=self.__m_living.reproduction.m_likes.m_report(),
             )
         except Exception:
             return False
@@ -421,6 +423,10 @@ class FormantNeatTrainer:
                         population.reproduction.m_queue(payload)
                         text = "a hand-made network" if payload.m_hand_made else "the best model"
                         print(f"{text} joins the next generation", flush=True)
+                    elif command == link.LIKE:
+                        population.reproduction.m_likes.m_like(payload)
+                    elif command == link.FORGET:
+                        population.reproduction.m_likes.m_forget(payload)
                     elif command in (link.PAUSE, link.RESUME):
                         paused = command == link.PAUSE
                         self.__m_tell("paused" if paused else "running")

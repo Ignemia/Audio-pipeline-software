@@ -10,6 +10,7 @@ import pytest
 from tools.vad_training.child_mutation import ChildMutation
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
 from tools.vad_training.genome_editor import GenomeEditor
+from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.manual_child_request import ManualChildRequest
 
 neat = pytest.importorskip("neat")
@@ -134,6 +135,42 @@ class TestGuidedReproduction:
             newest = population.reproduction.m_get_newest()
             found = [sorted(Facts(population.population[key])[3]) for key in newest]
             assert found[0] == sorted(weights) and sorted(weights) not in found[1:]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_liked_network_survives_and_grows(self, tmp_path: Path) -> None:
+        """It stays unchanged for its time, its children only grow, then it must earn its place."""
+        try:
+            population = self.c_Population(tmp_path)
+            breeding, rules = population.reproduction, population.config.reproduction_config
+            rules.liked_share, rules.liked_keep = 0.2, 4
+            liked = LikedNetwork(pickle.loads(pickle.dumps(population.population[1])), "test")
+            assert breeding.m_likes.m_like(liked) and not breeding.m_likes.m_like(liked), "once"
+            size = (len(liked.m_genome.nodes), len(liked.m_genome.connections))
+            grown = 0
+            for left in (3, 2, 1, 0):
+                before = set(population.population)
+                population.run(self.c_Score, 1)
+                state = rules.guided_liked[liked.m_mark]
+                key = state["genome"].key
+                assert len(population.population) == 60 and state["left"] == left
+                assert LikedNetwork.s_Mark(population.population[key]) == liked.m_mark
+                new = [k for k in population.population if k not in before
+                       and set(breeding.ancestors[k]) & state["family"]]
+                assert len(new) >= 12, "a fifth of the generation, and what is bred normally"
+                family = [population.population[k] for k in state["family"]]
+                grown = max(grown, *(len(genome.nodes) for genome in family))
+                assert breeding.m_likes.m_is_family(key) and breeding.m_is_guided()
+            assert grown > size[0], "neurons were added"
+            assert len(pickle.loads(pickle.dumps(rules)).guided_liked) == 1, "in checkpoints too"
+            for _ in range(3):
+                population.run(self.c_Score, 1)
+            assert key not in population.population, "its time is over and others are better"
+            assert not breeding.m_likes.m_like(liked), "a restart does not begin it again"
+            assert breeding.m_likes.m_report()["networks"] == 0
+            assert breeding.m_likes.m_forget(liked.m_mark) and breeding.m_likes.m_like(liked)
         except Exception:
             raise
         finally:
