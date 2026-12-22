@@ -11,7 +11,8 @@ class TrainingRating:
     """Rating = (speech ^ power x resonance) ^ (1 / (power + 1)).
 
     Both parts use one scale: 0.5 is worthless (speech: guessing; resonance: the fixed bands of an
-    average voice), 1 is perfect. As a product, neither part can hide a bad other one.
+    average voice), 1 is perfect. As a product, neither part can hide a bad other one. Whispers
+    dropped as noise then cost their share times the penalty.
     """
 
     FILE: str = "rating.json"
@@ -26,8 +27,10 @@ class TrainingRating:
         "speech_power": (1.0, 10.0),
         "placement_share": (0.0, 1.0),
         "opening_penalty": (0.0, 1.0),
+        "whisper_penalty": (0.0, 1.0),
         "accept_speech": (0.5, 1.0),
         "accept_noise": (0.0, 1.0),
+        "accept_whisper": (0.0, 1.0),
         "accept_resonance": (0.0, 1.0),
     }
 
@@ -37,9 +40,11 @@ class TrainingRating:
             self.m_speech_power: float = 4.0
             self.m_placement_share: float = 0.5
             self.m_opening_penalty: float = 0.1
+            self.m_whisper_penalty: float = 0.4
             self.m_formant_weights: list[float] = [1.0] * self.FORMANTS
             self.m_accept_speech: float = 0.90
             self.m_accept_noise: float = 0.25
+            self.m_accept_whisper: float = 0.02
             self.m_accept_resonance: float = 0.55
             self.m_floor: dict[str, Any] = self.AVERAGE_VOICE
         except Exception as exc:
@@ -136,7 +141,8 @@ class TrainingRating:
         try:
             power = self.m_speech_power
             speech = max(0.0, facts["speech"])
-            return float((speech**power * self.m_resonance(facts)) ** (1.0 / (power + 1.0)))
+            rating = (speech**power * self.m_resonance(facts)) ** (1.0 / (power + 1.0))
+            return float(rating * (1.0 - self.m_whisper_penalty * (facts.get("whisper") or 0.0)))
         except KeyError:
             return 0.0
         finally:
@@ -153,6 +159,12 @@ class TrainingRating:
                 )
             if facts["noise"] > self.m_accept_noise:
                 problems.append(f"noise {facts['noise']:.0%} > {self.m_accept_noise:.0%}")
+            if "whisper" not in facts:
+                problems.append("whispers not measured")
+            elif (facts["whisper"] or 0.0) > self.m_accept_whisper:  # None: no whispers to test
+                problems.append(
+                    f"whispers dropped {facts['whisper']:.0%} > {self.m_accept_whisper:.0%}"
+                )
             if resonance < self.m_accept_resonance:
                 problems.append(
                     f"resonance {100 * resonance:.1f} < {100 * self.m_accept_resonance:.0f}"

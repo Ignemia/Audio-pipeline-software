@@ -9,6 +9,8 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 from tools.vad_training.training_rating.training_rating import TrainingRating
 
 SPEECH_FOUND: float = 0.90
+WHISPER_HEARD: float = 0.5  # of a whisper; with less it counts as dropped
+WHISPER_HOPS: int = 10  # shorter pieces (under 200 ms) are not counted
 BAND_STRIDE: int = 5  # bands move slowly: every fifth hop (100 ms) is enough
 
 
@@ -57,7 +59,8 @@ def Rating_Measure(
 ) -> dict[str, Any]:
     """Return speech, noise, placement and width (per formant) of one network on given scenes.
 
-    noise is the share of other sound let through when 90 % of the speech is found.
+    noise is the share of other sound let through when 90 % of the speech is found, whisper the
+    share of whispers dropped as noise at that same setting (None without whispers).
     """
     try:
         from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
@@ -75,11 +78,33 @@ def Rating_Measure(
         return {
             "speech": Formant_Activation_Auc(outputs, labels),
             "noise": float((score > threshold)[~truth].mean()),
+            "whisper": Rating_Whispers_Dropped(score > threshold, truth, targets),
             "placement": [round(value, 4) for value in parts[0]],
             "width": [round(value, 4) for value in parts[1]],
         }
     except Exception as exc:
         raise ValueError(f"network cannot be measured: {exc}") from exc
+    finally:
+        pass
+
+
+def Rating_Whispers_Dropped(
+    heard: np.ndarray, truth: np.ndarray, targets: np.ndarray
+) -> float | None:
+    """Return the share of whispers of which less than half is heard; None without whispers.
+
+    heard and truth are (scenes, hops). A whispered scene has speech but no resonance bands.
+    """
+    try:
+        shares = []
+        for scene in np.flatnonzero(truth.any(axis=1) & ~np.isfinite(targets).any(axis=1)):
+            edges = np.flatnonzero(np.diff(np.r_[0, truth[scene].astype(np.int8), 0]))
+            for begin, end in zip(edges[::2], edges[1::2], strict=True):
+                if end - begin >= WHISPER_HOPS:
+                    shares.append(heard[scene, begin:end].mean())
+        return float(np.mean(np.array(shares) < WHISPER_HEARD)) if shares else None
+    except Exception as exc:
+        raise ValueError(f"whispers cannot be counted: {exc}") from exc
     finally:
         pass
 

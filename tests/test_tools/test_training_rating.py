@@ -1,6 +1,7 @@
 """TrainingRating: speech leads, resonance still counts, and every method uses one number."""
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -41,10 +42,18 @@ class TestTrainingRating:
             rating.m_from_dict({"speech_power": 99, "accept_noise": 0.2, "unknown": 1})
             assert rating.m_speech_power == 10.0 and rating.m_save(tmp_path)
             assert TrainingRating.s_Load(tmp_path).m_to_dict() == rating.m_to_dict()
-            facts = {"speech": 0.95, "noise": 0.3, "placement": [0.5] * 5, "width": [0.5] * 5}
-            assert len(rating.m_problems(facts)) == 2
+            facts: dict[str, Any] = {
+                "speech": 0.95, "noise": 0.3, "placement": [0.5] * 5, "width": [0.5] * 5,
+            }
+            assert len(rating.m_problems(facts)) == 3, "whispers were not measured"
             facts.update(noise=0.1, placement=[0.95] * 5, width=[0.95] * 5)
-            assert rating.m_problems(facts) == []
+            facts["whisper"] = None
+            assert rating.m_problems(facts) == [], "nothing to test"
+            assert (rating.m_whisper_penalty, rating.m_accept_whisper) == (0.4, 0.02)
+            before = rating.m_rate(facts)
+            facts["whisper"] = 0.25
+            assert rating.m_rate(facts) == pytest.approx(0.9 * before)
+            assert rating.m_problems(facts) == ["whispers dropped 25% > 2%"]
         except Exception:
             raise
         finally:
@@ -64,6 +73,11 @@ class TestTrainingRating:
             facts = Rating_Measure(outputs, labels, targets)
             assert facts["speech"] == 1.0 and facts["noise"] == 0.0
             assert facts["placement"] == [1.0] * 5 and facts["width"] == [1.0] * 5
+            assert facts["whisper"] is None
+            targets[:2] = np.nan  # two whispered scenes; most of one whisper is not heard
+            outputs[0, 30:46, 0] = -0.9
+            assert Rating_Measure(outputs, labels, targets)["whisper"] == 0.5
+            outputs[0, 30:46, 0], targets[:2] = 0.9, 0.1
             floor = Rating_Average_Voice(targets, labels, targets)
             assert max(floor["placement"]) < 1.0 and floor["speech"] == pytest.approx(0.5)
         except Exception:

@@ -163,11 +163,12 @@ class PopulationEvaluator:
                 known = torch.from_numpy(np.isfinite(bands[:, 0::2])).to(self.__m_device)
                 shares = torch.tensor(self.__m_rating.m_formant_weights, device=self.__m_device)
                 quiet = ~truth.any(dim=1)
+                whispered = ~known.any(dim=1)  # speech without any resonance band
                 genomes = self.__m_valid.shape[0]
                 positive = torch.zeros(genomes, device=self.__m_device)
                 negative = torch.zeros(genomes, device=self.__m_device)
                 band_sum = torch.zeros(genomes, device=self.__m_device)
-                band_count = 0.0
+                band_count, dropped = 0.0, torch.zeros(genomes, device=self.__m_device)
                 opened = torch.zeros((genomes, labels.shape[0]), device=self.__m_device)
                 above = opened.clone()
                 for hop, step in enumerate(self.__m_walk(features)):
@@ -177,6 +178,7 @@ class PopulationEvaluator:
                     speech = truth[:, hop]
                     positive += (torch.nn.functional.softplus(-logit) * speech).sum(dim=1)
                     negative += (torch.nn.functional.softplus(logit) * ~speech).sum(dim=1)
+                    dropped += ((logit <= 0.0) & (speech & whispered)).sum(dim=1)
                     if hop % BAND_STRIDE == 0:
                         use = known & speech[:, None]
                         values = step[:, 1:, :].permute(0, 2, 1)
@@ -192,6 +194,8 @@ class PopulationEvaluator:
                 loss = 0.5 * (positive / speech_hops + negative / other_hops)
                 if bool(quiet.any()):
                     loss += self.__m_rating.m_opening_penalty * opened[:, quiet].mean(dim=1)
+                whispers = max(1.0, float((used & whispered[:, None]).sum()))
+                loss += self.__m_rating.m_whisper_penalty * dropped / whispers
                 power = self.__m_rating.m_speech_power
                 loss = (power * loss + band_sum / max(1e-6, band_count)) / (power + 1.0)
                 result = loss.cpu().numpy().astype(np.float64)

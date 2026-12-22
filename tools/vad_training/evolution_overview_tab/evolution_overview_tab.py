@@ -342,6 +342,8 @@ class EvolutionOverviewTab:
                 facts, rule = row["facts"], TrainingRating.s_Load(self.__m_store.m_root)
                 lines.append(f"Resonance {100 * row['resonance']:.1f} (average voice: 50)")
                 lines.append(f"Noise let through {facts['noise']:.0%}")
+                if facts.get("whisper") is not None:
+                    lines.append(f"Whispers dropped as noise {facts['whisper']:.0%}")
                 problems = rule.m_problems(facts)
                 lines.append("Accepted" if not problems else "Not accepted: " + ", ".join(problems))
             if row["best"] is not None:
