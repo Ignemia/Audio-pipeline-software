@@ -1,19 +1,60 @@
-# ruff: noqa: ARG002, ARG004  (M14 contract skeleton; removed with the implementation)
-"""Matched bell and RBJ shelf sections."""
+"""Matched bell (Vicanek 2016) and RBJ cookbook shelf sections."""
+
+import math
 
 import numpy as np
 
 
 class EqSectionDesigner:
-    """Matched bell and RBJ shelf sections."""
+    """Writes one equalizer section [b0, b1, b2, 1, a1, a2] into a caller's row."""
+
+    MAX_NYQUIST_RATIO: float = 0.45
+    BELL_GAIN_DIVISOR_DB: float = 20.0
+    SHELF_GAIN_DIVISOR_DB: float = 40.0
 
     @staticmethod
     def s_WriteMatchedBell(
         center_hz: float, gain_db: float, quality: float, sample_rate: int, row: np.ndarray
     ) -> bool:
-        """Write a matched peaking section (Vicanek 2016) into row."""
+        """Write a matched peaking section: analog poles, three matched magnitude points.
+
+        A cut is the inverse of the boost of the same size (as in the analog prototype), which
+        stays accurate near Nyquist; the matched numerator is minimum phase, so it inverts.
+        """
         try:
-            return False
+            if center_hz <= 0.0 or quality <= 0.0 or sample_rate <= 0:
+                return False
+            w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
+            gain = 10.0 ** (abs(gain_db) / EqSectionDesigner.BELL_GAIN_DIVISOR_DB)
+            damping = 1.0 / (2.0 * math.sqrt(gain) * quality)
+            decay = math.exp(-damping * w0)
+            if damping <= 1.0:
+                a1 = -2.0 * decay * math.cos(math.sqrt(1.0 - damping * damping) * w0)
+            else:
+                a1 = -2.0 * decay * math.cosh(math.sqrt(damping * damping - 1.0) * w0)
+            a2 = decay * decay
+            p1 = math.sin(w0 / 2.0) ** 2
+            p0 = 1.0 - p1
+            p2 = 4.0 * p0 * p1
+            big_a0 = (1.0 + a1 + a2) ** 2
+            big_a1 = (1.0 - a1 + a2) ** 2
+            big_a2 = -4.0 * a2
+            r1 = (big_a0 * p0 + big_a1 * p1 + big_a2 * p2) * gain * gain
+            r2 = (-big_a0 + big_a1 + 4.0 * (p0 - p1) * big_a2) * gain * gain
+            big_b0 = big_a0
+            big_b2 = (r1 - r2 * p1 - big_b0) / (4.0 * p1 * p1)
+            big_b1 = r2 + big_b0 + 4.0 * (p1 - p0) * big_b2
+            root0 = math.sqrt(big_b0)
+            root1 = math.sqrt(max(big_b1, 0.0))
+            half_sum = 0.5 * (root0 + root1)
+            b0 = 0.5 * (half_sum + math.sqrt(max(half_sum * half_sum + big_b2, 0.0)))
+            zeros = (b0, 0.5 * (root0 - root1), -big_b2 / (4.0 * b0))
+            poles = (1.0, a1, a2)
+            top, bottom = (zeros, poles) if gain_db >= 0.0 else (poles, zeros)
+            row[0:3] = top
+            row[3:6] = bottom
+            row /= bottom[0]
+            return True
         except Exception:
             return False
         finally:
@@ -25,7 +66,9 @@ class EqSectionDesigner:
     ) -> bool:
         """Write an RBJ low shelf into row."""
         try:
-            return False
+            return EqSectionDesigner.s_WriteShelf(
+                center_hz, gain_db, quality, sample_rate, row, 1.0
+            )
         except Exception:
             return False
         finally:
@@ -37,8 +80,52 @@ class EqSectionDesigner:
     ) -> bool:
         """Write an RBJ high shelf into row."""
         try:
-            return False
+            return EqSectionDesigner.s_WriteShelf(
+                center_hz, gain_db, quality, sample_rate, row, -1.0
+            )
         except Exception:
             return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_WriteShelf(
+        center_hz: float,
+        gain_db: float,
+        quality: float,
+        sample_rate: int,
+        row: np.ndarray,
+        side: float,
+    ) -> bool:
+        """RBJ shelf; side is +1 for the low shelf, -1 for the high one (mirrored signs)."""
+        try:
+            if center_hz <= 0.0 or quality <= 0.0 or sample_rate <= 0:
+                return False
+            w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
+            amp = 10.0 ** (gain_db / EqSectionDesigner.SHELF_GAIN_DIVISOR_DB)
+            cos_w0 = math.cos(w0)
+            beta = 2.0 * math.sqrt(amp) * math.sin(w0) / (2.0 * quality)
+            plus, minus = amp + 1.0, amp - 1.0
+            a0 = plus + side * minus * cos_w0 + beta
+            row[0] = amp * (plus - side * minus * cos_w0 + beta) / a0
+            row[1] = side * 2.0 * amp * (minus - side * plus * cos_w0) / a0
+            row[2] = amp * (plus - side * minus * cos_w0 - beta) / a0
+            row[3] = 1.0
+            row[4] = -side * 2.0 * (minus + side * plus * cos_w0) / a0
+            row[5] = (plus + side * minus * cos_w0 - beta) / a0
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_AngularFrequency(center_hz: float, sample_rate: int) -> float:
+        """Radians per sample, kept below the usable top of the sample rate."""
+        try:
+            limit = EqSectionDesigner.MAX_NYQUIST_RATIO * float(sample_rate)
+            return 2.0 * math.pi * min(float(center_hz), limit) / float(sample_rate)
+        except Exception:
+            return 0.0
         finally:
             pass
