@@ -144,3 +144,6 @@ literature source is added to the dossier in P0.
   `eqThrottle.createThrottle` (at most one send per interval, last value never lost, `flush` on release).
 - Tests: `frontend/webapp/tests/eq.test.ts`, run with `npm --workspace=webapp run test`.
 
+- `eqMath.bandLists` / `presetLists` / `clampBandFrequency` and `workstation/eqView.ts` (plot mapping, backend
+  response parsing, handle slopes) keep the lists sent to the backend consistent (EQ-R13) and compute no curve.
+  A handle without a chosen slope is drawn with the slope of the backend line. Tests: `tests/eqView.test.ts`.
