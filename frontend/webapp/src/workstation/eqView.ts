@@ -1,0 +1,81 @@
+// Plot mapping, backend response and handle slopes of the equalizer popup. No curve is computed here.
+export const MAX_SLOPE_DB_PER_OCT = 96;
+
+const MIN_HZ = 20;
+const SPAN = 1000; // 20 Hz to 20 kHz
+const FULL_SCALE_DB = 18;
+const HALF_HEIGHT_USED = 0.42;
+
+export interface EqResponse {
+  freqs: number[];
+  target: number[];
+  actual: number[];
+  removed: { lowHz: number; highHz: number }[];
+}
+
+export function hzToRatio(hz: number): number {
+  return Math.log(hz / MIN_HZ) / Math.log(SPAN);
+}
+
+export function ratioToHz(ratio: number): number {
+  return MIN_HZ * Math.pow(SPAN, ratio);
+}
+
+export function dbToY(db: number, height: number): number {
+  return height / 2 - (db / FULL_SCALE_DB) * height * HALF_HEIGHT_USED;
+}
+
+export function yToDb(y: number, height: number): number {
+  return ((height / 2 - y) / (height * HALF_HEIGHT_USED)) * FULL_SCALE_DB;
+}
+
+/** The `response` object of the eq node state, or null when it is absent or inconsistent. */
+export function parseResponse(data: unknown): EqResponse | null {
+  const raw = data as Record<string, unknown> | null | undefined;
+  if (!raw) return null;
+  const { freqs_hz: freqs, target_db: target, response_db: actual, removed } = raw;
+  if (!Array.isArray(freqs) || !Array.isArray(target) || !Array.isArray(actual) || !Array.isArray(removed)) return null;
+  if (target.length !== freqs.length || actual.length !== freqs.length) return null;
+  return {
+    freqs: freqs as number[],
+    target: target as number[],
+    actual: actual as number[],
+    removed: (removed as { low_hz: number; high_hz: number }[]).map((r) => ({ lowHz: r.low_hz, highHz: r.high_hz })),
+  };
+}
+
+/** Value of a response line at any frequency, linear on the log axis. */
+function lineAt(freqs: number[], values: number[], hz: number): number {
+  let i = 1;
+  while (i < freqs.length - 1 && freqs[i] < hz) i++;
+  const t = Math.log(hz / freqs[i - 1]) / Math.log(freqs[i] / freqs[i - 1]);
+  return values[i - 1] + Math.max(0, Math.min(1, t)) * (values[i] - values[i - 1]);
+}
+
+/** Slope of the drawn line at a point, in dB per octave. */
+export function slopeAt(response: EqResponse | null, hz: number): number {
+  if (!response || response.freqs.length < 2) return 0;
+  const step = 0.05;
+  const up = lineAt(response.freqs, response.target, hz * Math.pow(2, step));
+  const down = lineAt(response.freqs, response.target, hz * Math.pow(2, -step));
+  return (up - down) / (2 * step);
+}
+
+/** Slope of the line from a point to a dragged handle end. */
+export function slopeFromPointer(hz: number, db: number, pointerHz: number, pointerDb: number): number {
+  const minOctaves = 0.05;
+  let octaves = Math.log2(pointerHz / hz);
+  if (Math.abs(octaves) < minOctaves) octaves = octaves < 0 ? -minOctaves : minOctaves;
+  return Math.max(-MAX_SLOPE_DB_PER_OCT, Math.min(MAX_SLOPE_DB_PER_OCT, (pointerDb - db) / octaves));
+}
+
+/** The slope lists with one point set by hand. */
+export function withSlope(
+  count: number, slopes: number[], manual: number[], index: number, slope: number
+): { slopes: number[]; slopeManual: number[] } {
+  const next = Array.from({ length: count }, (_, i) => slopes[i] ?? 0);
+  const flags = Array.from({ length: count }, (_, i) => manual[i] ?? 0);
+  next[index] = slope;
+  flags[index] = 1;
+  return { slopes: next, slopeManual: flags };
+}
