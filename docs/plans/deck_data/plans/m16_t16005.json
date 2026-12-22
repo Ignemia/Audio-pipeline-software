@@ -295,7 +295,7 @@
     },
     {
       "id": "D4",
-      "text": "As built: the code is finished and the tests are written, but nothing has been run; the user paused testing on 2026-12-22."
+      "text": "As built: the code is finished and the automated tests pass (2026-12-22). Listening and game tests are open."
     }
   ]
 }

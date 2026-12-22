@@ -299,7 +299,7 @@
     },
     {
       "id": "D7",
-      "text": "As built: the code is finished and the tests are written, but nothing has been run; the user paused testing on 2026-12-22."
+      "text": "As built: the code is finished and the automated tests pass (2026-12-22). Listening and game tests are open."
     },
     {
       "id": "D8",
@@ -307,7 +307,7 @@
     },
     {
       "id": "D9",
-      "text": "As built: MLX runs on a thread of the app, because the channel to a child process needs Windows. The comparison of every model with its processor output (T-16007-01) is not written; it needs the real devices."
+      "text": "As built: MLX runs on a thread of the app, because the channel to a child process needs Windows. The comparison of every model with its processor output (T-16007-01) was done once by hand for FastEnhancer; it needs the real devices."
     }
   ]
 }
