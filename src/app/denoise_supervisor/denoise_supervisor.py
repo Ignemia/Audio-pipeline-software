@@ -14,6 +14,7 @@ from src.app.game_warning_window import GameWarningWindow
 from src.app.running_game_detector import RunningGameDetector
 from src.config import SettingsJsonKeys
 from src.dsp_core import AudioNode, IFixedModelNode
+from src.dsp_inference import InferenceConstants, ModelAssetCatalog, ModelAssetLocator
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 
 
@@ -27,7 +28,7 @@ class DenoiseSupervisor:
     NODE_ID: str = "denoise"
     THREAD_NAME: str = "denoise-supervisor"
     REASON: str = "denoise model changed"
-    CHOICES: tuple[str, str] = (DenoiseParamKeys.MODEL, DenoiseParamKeys.ADAPTER)
+    CHOICES: tuple[str, str] = (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE)
 
     def __init__(
         self,
@@ -35,11 +36,13 @@ class DenoiseSupervisor:
         can_restart: bool = True,
         restart: AppRestartService | None = None,
         warning: GameWarningService | None = None,
+        models: ModelAssetLocator | None = None,
     ) -> None:
         """can_restart is False when settings are not saved: a restart would lose the choice."""
         try:
             self.__m_launcher: ApplicationLauncher = launcher
             self.__m_can_restart: bool = can_restart
+            self.__m_models: ModelAssetLocator = models or ModelAssetLocator()
             self.__m_restart: AppRestartService = restart or AppRestartService(
                 save=self.__m_save,
                 stop=lambda: launcher.m_stop().m_is_ok(),
@@ -50,7 +53,7 @@ class DenoiseSupervisor:
                 detector=RunningGameDetector(),
                 policy=GameWarningPolicy(),
                 window=GameWarningWindow(),
-                engine=self.__m_get_engine_id,
+                engine=self.__m_get_engine_beside_games,
                 enabled=self.__m_is_warning_enabled,
                 disable_warning=self.m_disable_warning,
                 use_smaller_model=self.m_use_smaller_model,
@@ -137,8 +140,20 @@ class DenoiseSupervisor:
         finally:
             pass
 
+    def __m_get_engine_beside_games(self) -> DenoiseEngineId | None:
+        """Return the model only while it shares the graphics card with games."""
+        try:
+            node = self.__m_get_node()
+            if not isinstance(node, IFixedModelNode) or not node.m_is_on_game_card():
+                return None
+            return self.__m_get_engine_id()
+        except Exception:
+            return None
+        finally:
+            pass
+
     def __m_get_pending_choice(self) -> tuple[object, ...] | None:
-        """Return the saved model and card when they need a restart.
+        """Return the saved model and device when they need a restart.
 
         An open settings popup previews its choice on the live node; only a saved one counts.
         """
@@ -191,10 +206,16 @@ class DenoiseSupervisor:
             pass
 
     def m_use_smaller_model(self) -> bool:
-        """Save DPDFNet-2; the next look restarts the app with it."""
+        """Save FastEnhancer-S, or the processor without it; the next look restarts the app."""
         try:
             store = self.__m_launcher.m_get_state_store()
-            smaller: dict[str, object] = {DenoiseParamKeys.MODEL: DenoiseEngineId.DPDFNET_2.value}
+            spec = ModelAssetCatalog.s_Get(InferenceConstants.ID_FASTENHANCER_S).m_get_data()
+            small = spec is not None and self.__m_models.m_resolve(spec).m_is_ok()
+            smaller: dict[str, object] = {DenoiseParamKeys.MODEL: DenoiseEngineId.AUTO.value}
+            if small:
+                smaller[DenoiseParamKeys.MODEL] = DenoiseEngineId.FASTENHANCER_S.value
+            else:
+                smaller[DenoiseParamKeys.DEVICE] = InferenceConstants.KEY_PROCESSOR
             return store.m_update_node_settings(self.NODE_ID, params=smaller).m_is_ok()
         except Exception:
             return False

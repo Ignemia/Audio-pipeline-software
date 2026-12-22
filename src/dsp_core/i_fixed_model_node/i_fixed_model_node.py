@@ -13,8 +13,13 @@ class IFixedModelNode(ABC):
         ...
 
     @abstractmethod
-    def m_is_restart_required(self, model: str = "", adapter: str = "") -> bool:
+    def m_is_restart_required(self, model: str = "", device: str = "") -> bool:
         """Return True when this choice (default: the current one) is not what runs."""
+        ...
+
+    @abstractmethod
+    def m_is_on_game_card(self) -> bool:
+        """Return True while the model shares the graphics card with games."""
         ...
 
     @abstractmethod

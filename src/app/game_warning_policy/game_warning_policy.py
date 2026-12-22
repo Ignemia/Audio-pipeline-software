@@ -5,10 +5,13 @@ from src.dsp_nodes.denoise import DenoiseEngineId
 
 
 class GameWarningPolicy:
-    """Only at a game start, only for demanding models, only when the user allows it."""
+    """Only at a game start, only for demanding models, only when the user allows it.
+
+    The caller passes no engine while noise removal runs on another device than the game.
+    """
 
     DEMANDING: frozenset[DenoiseEngineId] = frozenset(
-        {DenoiseEngineId.INWORLD, DenoiseEngineId.DPDFNET_8}
+        {DenoiseEngineId.INWORLD, DenoiseEngineId.FASTENHANCER_M}
     )
 
     def m_should_warn(

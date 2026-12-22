@@ -9,37 +9,38 @@ from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
-    GpuAdapterProbe,
     InferenceConstants,
+    InferenceDevice,
+    InferenceDeviceCatalog,
+    InferenceDeviceInfo,
     ModelAssetCatalog,
     ModelAssetLocator,
+    WindowsMlCatalog,
 )
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
+    DenoiseEngineFactory,
     DenoiseHardwareAdvisor,
     DenoiseHealth,
+    DenoiseModelMatrix,
 )
 
 
 class DenoiseController(BaseApiController):
     """Exposes GET /api/denoise/status."""
 
-    DOWNLOADABLE_IDS: tuple[str, ...] = (
-        InferenceConstants.ID_DPDFNET8,
-        InferenceConstants.ID_DPDFNET2,
-    )
     MSG_STATUS: str = "Denoise status"
 
     def __init__(
         self,
-        adapter_probe: GpuAdapterProbe,
+        devices: InferenceDeviceCatalog,
         inworld_state: Callable[[], dict[str, object]],
         node_status: Callable[[], dict[str, object]] | None = None,
         locator: ModelAssetLocator | None = None,
     ) -> None:
-        """Bind the hardware probe, the Inworld runtime probe and the live node status."""
+        """Bind the device list, the Inworld runtime probe and the live node status."""
         try:
-            self.__m_probe: GpuAdapterProbe = adapter_probe
+            self.__m_devices: InferenceDeviceCatalog = devices
             self.__m_inworld_state: Callable[[], dict[str, object]] = inworld_state
             self.__m_node_status: Callable[[], dict[str, object]] | None = node_status
             self.__m_locator: ModelAssetLocator = locator or ModelAssetLocator()
@@ -59,11 +60,41 @@ class DenoiseController(BaseApiController):
         finally:
             pass
 
+    @staticmethod
+    def c_Describe(device: InferenceDeviceInfo, inworld_usable: bool) -> dict[str, object]:
+        """Return a device with the models it may run, the preselected one first."""
+        try:
+            order = DenoiseHardwareAdvisor.s_Order(device, inworld_usable)
+            others = [item for item in DenoiseModelMatrix.s_ModelsFor(device) if item not in order]
+            return {
+                **device.m_to_dict(),
+                "models": [engine.value for engine in (*order, *others)],
+            }
+        except Exception:
+            return {}
+        finally:
+            pass
+
+    @staticmethod
+    def c_Npu(devices: tuple[InferenceDeviceInfo, ...]) -> dict[str, object]:
+        """Return whether NPU support still has to be installed."""
+        try:
+            present = any(item.m_kind == InferenceDevice.NPU for item in devices)
+            return {
+                "present": present,
+                "installed": present and WindowsMlCatalog.s_IsInstalled(),
+                "install_command": InferenceConstants.NPU_INSTALL_COMMAND,
+            }
+        except Exception:
+            return {"present": False, "installed": False, "install_command": ""}
+        finally:
+            pass
+
     def __m_models(self) -> list[dict[str, object]]:
         """Return each denoise model with whether a verified copy is installed."""
         try:
             models: list[dict[str, object]] = []
-            for model_id in self.DOWNLOADABLE_IDS:
+            for model_id in DenoiseEngineFactory.MODEL_IDS:
                 spec = ModelAssetCatalog.s_Get(model_id).m_get_data()
                 if spec is None:
                     continue
@@ -92,23 +123,20 @@ class DenoiseController(BaseApiController):
     def m_get_status(
         self, _params: dict[str, str], _payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
-        """Return adapters, tier, recommended engines, models, Inworld and node state."""
+        """Return the devices with their models, the recommendation, Inworld and node state."""
         try:
-            adapters = self.__m_probe.m_list_adapters()
-            best = self.__m_probe.m_pick_best()
-            tier = DenoiseHardwareAdvisor.s_Tier(best)
+            devices = self.__m_devices.m_list()
             inworld = dict(self.__m_inworld_state())
-            usable = DenoiseHardwareAdvisor.s_IsInworldUsable(tier, inworld)
+            usable = DenoiseHardwareAdvisor.s_IsInworldUsable(inworld)
             inworld["usable"] = usable
-            chain = DenoiseHardwareAdvisor.s_Candidates(tier, usable)
+            free = DenoiseHardwareAdvisor.s_Recommend(devices)
             return ServiceResult.s_Ok(
                 {
-                    "adapters": [adapter.m_to_dict() for adapter in adapters],
-                    "gpu": best.m_to_dict() if best is not None else None,
-                    "tier": tier.value,
-                    "recommended": [engine.value for engine in chain],
+                    "devices": [self.c_Describe(device, usable) for device in devices],
+                    "recommended_device": free.m_key if free is not None else "",
                     "models": self.__m_models(),
                     "inworld": inworld,
+                    "npu": self.c_Npu(devices),
                     "node": self.__m_node(),
                 },
                 self.MSG_STATUS,

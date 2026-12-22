@@ -1,4 +1,6 @@
-"""Ranges, defaults, hardware name tables and messages of the AI denoise node."""
+"""Ranges, defaults, limits and messages of the AI denoise node."""
+
+from typing import ClassVar
 
 
 class DenoiseConstants:
@@ -11,31 +13,39 @@ class DenoiseConstants:
     MIN_STABILITY_MS: float = 0.0
     MAX_STABILITY_MS: float = 40.0
     DEFAULT_STABILITY_MS: float = 0.0
-    ADAPTER_AUTO: str = "auto"
-    MAX_ADAPTER_INDEX: int = 15
+    DEVICE_AUTO: str = "auto"
+    DEVICE_PATTERN: str = r"(auto|cpu|gpu|npu|apple|gpu-[\w().\-]{1,80})"
     PRESET_MATCH_TOLERANCE_DB: float = 0.5
 
     LEGACY_OFF_MODEL: str = "Off"
-    ENTRY_VRAM_MB: int = 4096
-    LAPTOP_MARKER: str = "Laptop"
-    HIGH_NVIDIA_NAMES: tuple[str, ...] = (
-        "RTX 5090",
-        "RTX 5080",
-        "RTX 5070",
-        "RTX 5060 Ti",
-        "RTX 4090",
-        "RTX 4080",
-        "RTX 4070",
-        "RTX 3090",
-        "RTX 3080",
-    )
-    HIGH_AMD_NAMES: tuple[str, ...] = ("RX 9070", "RX 7900")
+    LEGACY_ADAPTER_KEY: str = "adapter"
+    ENGINE_NAMES: ClassVar[dict[str, str]] = {
+        "inworld": "Inworld",
+        "dpdfnet8": "DPDFNet-8",
+        "dpdfnet2": "DPDFNet-2",
+        "fastenhancer_s": "FastEnhancer-S",
+        "fastenhancer_m": "FastEnhancer-M",
+    }
+    NAME_THE_PROCESSOR: str = "the processor"
 
     WARMUP_HOPS: int = 30
     DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
-    # A hop takes about 6 of its 10 ms on an RTX 4070 Ti: 10% came late without this, none with.
-    DPDFNET_8_HEADROOM_SAMPLES: int = 480
-    PROCESSOR_INDEX: int = -1  # in place of a graphics adapter: run on the CPU
+    FASTENHANCER_WINDOW: int = 1024
+    FASTENHANCER_S_HOP: int = 512
+    FASTENHANCER_M_HOP: int = 320
+    HOP_MS: float = 10.0
+    INWORLD_BLOCK_MS: float = 20.0
+    SPEED_CHECK_HOPS: int = 100
+    SPEED_CHECK_LEVEL_DB: float = -40.0
+    SPEED_CHECK_PERCENTILE: float = 95.0
+    SPEED_CHECK_MAX_FAILED: int = 5
+    SPEED_LIMIT_P95_MS: float = 5.0
+    SPEED_LIMIT_LAST_P95_MS: float = 8.0
+    OUTPUT_CHECK_HOPS: int = 100
+    OUTPUT_CHECK_HARMONICS: int = 20
+    OUTPUT_CHECK_LEVELS_DB: tuple[float, ...] = (-20.0, -55.0)
+    OUTPUT_CHECK_MIN_SNR_DB: float = 20.0
+    OUTPUT_CHECK_MIN_POWER: float = 1e-12
     MAX_BLOCK_SAMPLES: int = 16384
     INITIAL_BLOCK_SAMPLES: int = 2048
     RING_CAPACITY: int = 65536
@@ -57,11 +67,20 @@ class DenoiseConstants:
     CLEAR_MODEL_MEMORY: bool = True
     MIN_POWER: float = 1e-10
 
-    MSG_WRONG_MODEL: str = "This file is not a DPDFNet model"
+    MSG_WRONG_MODEL: str = "This file is not the expected model"
     MSG_WARMUP_FAILED: str = "The model produced invalid audio during start-up"
     MSG_NO_MODEL: str = "No noise removal model is installed"
-    MSG_INWORLD_CARD: str = "Inworld needs a high-end NVIDIA card"
-    MSG_REPLACED: str = "{requested} cannot run here, so {engine} is used"
+    MSG_INWORLD_CARD: str = "Inworld needs an NVIDIA card"
+    MSG_REPLACED: str = "{requested} is not downloaded or does not run there"
+    MSG_USED: str = "{choice} is used instead"
+    MSG_NOT_USABLE: str = "{choice} could not be used: {reason}"
+    MSG_PROCESSOR_ONLY: str = "DPDFNet runs on the processor, because it would fill a graphics card"
+    MSG_DEVICE_GONE: str = "The chosen device is not in this computer"
+    MSG_NO_CARD_MODEL: str = "No model for this device is downloaded yet"
+    MSG_TOO_SLOW: str = "it needs {ms:.1f} ms for every {period:.0f} ms of sound"
+    MSG_UNSTABLE: str = "it fails while running"
+    MSG_STAYS_OFF: str = "Noise removal stays off"
+    MSG_WRONG_OUTPUT: str = "it changes the sound differently from the processor"
     MSG_WAITING: str = "Noise removal starts as soon as audio runs through it"
     MSG_PREVIEW_NO_MODEL: str = "Previews need a downloaded DPDFNet model"
     MSG_LOADING: str = "Loading the noise removal model"

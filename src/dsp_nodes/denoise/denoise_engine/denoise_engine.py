@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 import numpy as np
 
 from src.dsp_core import ServiceResult
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 
 
 class DenoiseEngine(ABC):
@@ -26,12 +27,12 @@ class DenoiseEngine(ABC):
     def m_is_alive(self) -> bool:
         """False once the engine has died and needs a restart."""
 
-    def m_get_headroom_samples(self) -> int:
-        """Extra delay this model needs because one hop fills most of its 10 ms."""
+    def m_get_period_ms(self) -> float:
+        """Return how much sound the model works on at once; longer for models that pair hops."""
         try:
-            return 0
+            return C.HOP_MS
         except Exception:
-            return 0
+            return 0.0
         finally:
             pass
 

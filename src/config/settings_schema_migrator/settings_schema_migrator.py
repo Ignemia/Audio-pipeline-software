@@ -15,6 +15,7 @@ from src.config.settings_schema_migrator.utils import (
     Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
     Config_Upgrade_V4_Denoise,
+    Config_Upgrade_V5_Denoise,
 )
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge
@@ -391,6 +392,20 @@ class SettingsSchemaMigrator:
         finally:
             pass
 
+    @classmethod
+    def c_UpgradeV5ToV6(cls, upgraded: dict[str, object]) -> bool:
+        """Turn the denoise setting "adapter" into "device"."""
+        try:
+            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
+            if isinstance(raw_nodes, dict):
+                Config_Upgrade_V5_Denoise(raw_nodes)
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V6
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     @staticmethod
     def s_Migrate(raw: dict[str, object]) -> ServiceResult[dict[str, object]]:
         """Upgrade legacy schema payloads sequentially or reject invalid/future versions."""
@@ -435,6 +450,9 @@ class SettingsSchemaMigrator:
                 current_ver = SettingsSchemaConstants.SCHEMA_V4
             if current_ver == SettingsSchemaConstants.SCHEMA_V4:
                 SettingsSchemaMigrator.c_UpgradeV4ToV5(upgraded)
+                current_ver = SettingsSchemaConstants.SCHEMA_V5
+            if current_ver == SettingsSchemaConstants.SCHEMA_V5:
+                SettingsSchemaMigrator.c_UpgradeV5ToV6(upgraded)
                 current_ver = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = current_ver
 

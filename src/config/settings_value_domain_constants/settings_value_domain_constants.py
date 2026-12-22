@@ -289,7 +289,7 @@ class SettingsValueDomainConstants:
         DenoiseParamKeys.STABILITY_MS: ImportFieldDomain.s_FloatRange(
             DenoiseConstants.MIN_STABILITY_MS, DenoiseConstants.MAX_STABILITY_MS
         ),
-        DenoiseParamKeys.ADAPTER: ImportFieldDomain.s_Text(),
+        DenoiseParamKeys.DEVICE: ImportFieldDomain.s_Text(),
         DenoiseParamKeys.GPU_PRIORITY: ImportFieldDomain.s_OfEnum(DenoiseGpuPriority),
     }
     OWNED_NODE_FIELDS: ClassVar[dict[str, dict[str, ImportFieldDomain]]] = {

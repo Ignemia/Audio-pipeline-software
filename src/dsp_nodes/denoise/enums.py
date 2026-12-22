@@ -4,13 +4,14 @@ from enum import StrEnum
 
 
 class DenoiseEngineId(StrEnum):
-    """Engine chosen by the user, and the one engine that runs for the whole session."""
+    """Model chosen by the user, and the one model that runs for the whole session."""
 
     AUTO = "auto"
     INWORLD = "inworld"
     DPDFNET_8 = "dpdfnet8"
     DPDFNET_2 = "dpdfnet2"
-    DPDFNET_2_CPU = "dpdfnet2_cpu"
+    FASTENHANCER_S = "fastenhancer_s"
+    FASTENHANCER_M = "fastenhancer_m"
 
 
 class DenoiseFailPolicy(StrEnum):
@@ -36,16 +37,6 @@ class DenoiseGpuPriority(StrEnum):
     AUTO = "auto"
     ON = "on"
     OFF = "off"
-
-
-class DenoiseGpuTier(StrEnum):
-    """What the detected graphics adapter can run."""
-
-    HIGH_NVIDIA = "high_nvidia"
-    HIGH = "high"
-    MEDIUM = "medium"
-    ENTRY = "entry"
-    NONE = "none"
 
 
 class DenoiseSleepState(StrEnum):

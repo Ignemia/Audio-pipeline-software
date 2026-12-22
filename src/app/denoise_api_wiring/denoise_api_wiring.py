@@ -3,11 +3,11 @@
 from src.api import ApiRouter, DenoiseController
 from src.dsp_core import IFixedModelNode
 from src.dsp_graph import AudioGraphService
-from src.dsp_inference import GpuAdapterProbe, InworldRuntimeLocator
+from src.dsp_inference import InferenceDeviceCatalog, InworldRuntimeLocator
 
 
 class DenoiseApiWiring:
-    """Binds the adapter probe and the Inworld runtime probe to GET /api/denoise/status."""
+    """Binds the device list and the Inworld runtime probe to GET /api/denoise/status."""
 
     NODE_ID: str = "denoise"
 
@@ -28,7 +28,7 @@ class DenoiseApiWiring:
         try:
             locator = InworldRuntimeLocator()
             controller = DenoiseController(
-                GpuAdapterProbe(),
+                InferenceDeviceCatalog(),
                 lambda: locator.m_probe().m_get_data() or {},
                 lambda: DenoiseApiWiring.s_GetNodeStatus(graph),
             )

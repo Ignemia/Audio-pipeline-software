@@ -1,6 +1,7 @@
 """Validate-then-commit store of the denoise parameters."""
 
 import math
+import re
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
@@ -22,11 +23,13 @@ class DenoiseParameterConfig:
         DenoiseEngineId.INWORLD.value,
         DenoiseEngineId.DPDFNET_8.value,
         DenoiseEngineId.DPDFNET_2.value,
+        DenoiseEngineId.FASTENHANCER_S.value,
+        DenoiseEngineId.FASTENHANCER_M.value,
     )
 
     DEMANDING_ENGINES: tuple[str, ...] = (
         DenoiseEngineId.INWORLD.value,
-        DenoiseEngineId.DPDFNET_8.value,
+        DenoiseEngineId.FASTENHANCER_M.value,
     )
 
     def __init__(self) -> None:
@@ -38,7 +41,7 @@ class DenoiseParameterConfig:
                 P.PRESET: DenoisePresetId.BALANCED.value,
                 P.FAIL_POLICY: DenoiseFailPolicy.DRY.value,
                 P.STABILITY_MS: C.DEFAULT_STABILITY_MS,
-                P.ADAPTER: C.ADAPTER_AUTO,
+                P.DEVICE: C.DEVICE_AUTO,
                 P.GPU_PRIORITY: DenoiseGpuPriority.AUTO.value,
             }
         except Exception as exc:
@@ -57,7 +60,7 @@ class DenoiseParameterConfig:
 
     @staticmethod
     def s_IsPriorityOn(setting: str, engine_id: str) -> bool:
-        """Resolve "auto": demanding engines go first on the graphics card, DPDFNet-2 does not."""
+        """Resolve "auto": demanding models go first on the graphics card, small ones do not."""
         try:
             if setting == DenoiseGpuPriority.AUTO.value:
                 return engine_id in DenoiseParameterConfig.DEMANDING_ENGINES
@@ -107,9 +110,9 @@ class DenoiseParameterConfig:
                 return self.c_Choice(value, tuple(item.value for item in DenoiseFailPolicy))
             if name == P.STABILITY_MS:
                 return self.c_Number(value, C.MIN_STABILITY_MS, C.MAX_STABILITY_MS)
-            if name == P.ADAPTER:
-                indexes = tuple(str(index) for index in range(C.MAX_ADAPTER_INDEX + 1))
-                return self.c_Choice(value, (C.ADAPTER_AUTO, *indexes))
+            if name == P.DEVICE:
+                known = isinstance(value, str) and re.fullmatch(C.DEVICE_PATTERN, value)
+                return self.c_Choice(value, (value,) if known else ())
             if name == P.GPU_PRIORITY:
                 return self.c_Choice(value, tuple(item.value for item in DenoiseGpuPriority))
             return ServiceResult.s_Err(

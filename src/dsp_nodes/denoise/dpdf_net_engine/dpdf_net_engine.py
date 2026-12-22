@@ -1,9 +1,9 @@
-"""DPDFNet-8 or DPDFNet-2: Vorbis STFT, one ONNX call and one state tensor per 10 ms hop."""
+"""DPDFNet-8 or DPDFNet-2 on the processor: one ONNX call and one state tensor per 10 ms hop."""
 
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants, InferenceDevice, OnnxSessionHost
+from src.dsp_inference import InferenceConstants, OnnxSessionHost
 from src.dsp_math import StftFrameProcessor, WindowFactory
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
@@ -19,16 +19,11 @@ class DpdfNetEngine(DenoiseEngine):
     def __init__(
         self,
         model_path: str,
-        device: InferenceDevice,
-        adapter_index: int = 0,
         session_host: OnnxSessionHost | None = None,
-        headroom_samples: int = 0,
     ) -> None:
         """session_host replaces onnxruntime in tests."""
         try:
             self.__m_path: str = model_path
-            self.__m_device: InferenceDevice = device
-            self.__m_adapter: int = adapter_index
             self.__m_host: OnnxSessionHost = session_host or OnnxSessionHost()
             self.__m_stft: StftFrameProcessor = StftFrameProcessor(self.WINDOW, self.HOP)
             self.__m_stft.m_configure(
@@ -40,7 +35,6 @@ class DpdfNetEngine(DenoiseEngine):
             self.__m_spec_name: str = ""
             self.__m_state_name: str = ""
             self.__m_alive: bool = False
-            self.__m_headroom: int = headroom_samples
         except Exception as exc:
             raise RuntimeError("Failed to initialize DpdfNetEngine") from exc
         finally:
@@ -68,7 +62,7 @@ class DpdfNetEngine(DenoiseEngine):
         """Load the model and run it on silence until its speed has settled."""
         try:
             self.__m_alive = False
-            loaded = self.__m_host.m_load(self.__m_path, self.__m_device, self.__m_adapter)
+            loaded = self.__m_host.m_load(self.__m_path)
             if loaded.m_is_err():
                 return loaded
             if not self.__m_load_first_state():
@@ -125,15 +119,6 @@ class DpdfNetEngine(DenoiseEngine):
         finally:
             pass
 
-    def m_get_headroom_samples(self) -> int:
-        """Return the extra delay asked for by the factory."""
-        try:
-            return self.__m_headroom
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_get_core_latency_samples(self) -> int:
         """Return the overlap hop plus the model's look-ahead."""
         try:
@@ -147,15 +132,6 @@ class DpdfNetEngine(DenoiseEngine):
         """Return True while the session works."""
         try:
             return self.__m_alive
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_uses_gpu(self) -> bool:
-        """Return True on DirectML."""
-        try:
-            return self.__m_device == InferenceDevice.DIRECTML
         except Exception:
             return False
         finally:

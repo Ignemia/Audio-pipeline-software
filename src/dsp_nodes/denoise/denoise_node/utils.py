@@ -66,12 +66,11 @@ def Denoise_Build_Status(
 ) -> dict[str, object]:
     """Return the panel's view: the telemetry names without their prefix, plus the reasons."""
     try:
-        engine_id = loader.m_get_engine_id()
-        engine = worker.m_get_engine()
+        choice = loader.m_get_choice()
         monitor = worker.m_get_monitor()
         values: dict[str, object] = {
-            T.ENGINE: engine_id.value if engine_id is not None else "",
-            T.DEVICE: "gpu" if engine is not None and engine.m_uses_gpu() else "cpu",
+            T.ENGINE: choice.m_engine_id.value if choice is not None else "",
+            T.DEVICE: choice.m_device.m_key if choice is not None else "",
             T.HEALTH: health.value,
             T.INFER_MS: monitor.m_get_busy_ms(),
             T.INFER_P99_MS: monitor.m_get_p99_ms(),
@@ -80,8 +79,10 @@ def Denoise_Build_Status(
             T.REDUCTION_DB: reduction_db,
         }
         status = {key.removeprefix(T.PREFIX): value for key, value in values.items()}
-        crashed = health == DenoiseHealth.FAULT and engine_id is not None
+        crashed = health == DenoiseHealth.FAULT and choice is not None
         status["message"] = C.MSG_CRASHED if crashed else loader.m_get_message()
+        status["device_name"] = choice.m_device.m_name if choice is not None else ""
+        status["on_game_card"] = loader.m_is_on_game_card()
         status["gpu_priority"] = loader.m_is_priority_on()
         status["gpu_priority_message"] = loader.m_get_priority_message()
         return status

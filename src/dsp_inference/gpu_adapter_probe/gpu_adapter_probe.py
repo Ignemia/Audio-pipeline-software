@@ -7,6 +7,7 @@ from typing import Any
 
 from src.dsp_inference.enums import GpuVendor
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
+from src.dsp_inference.gpu_bus_locator import GpuBusLocator
 from src.dsp_inference.inference_constants import InferenceConstants as C
 
 
@@ -90,9 +91,23 @@ class GpuAdapterProbe:
                 str(desc.Description).strip(),
                 GpuAdapterProbe.s_VendorFromPciId(desc.VendorId),
                 int(desc.DedicatedVideoMemory // C.BYTES_PER_MB),
+                f"{desc.VendorId:04x}-{desc.DeviceId:04x}-{desc.SubSysId:08x}",
+                GpuBusLocator.s_Locate(desc.LuidLow, desc.LuidHigh),
             )
         except Exception:
             return None
+        finally:
+            pass
+
+    @staticmethod
+    def s_IsSameCard(one: GpuAdapterInfo, other: GpuAdapterInfo) -> bool:
+        """Return True for one card listed twice; two equal cards sit in different slots."""
+        try:
+            if (one.m_name, one.m_vram_mb) != (other.m_name, other.m_vram_mb):
+                return False
+            return one.m_bus is None or other.m_bus is None or one.m_bus == other.m_bus
+        except Exception:
+            return False
         finally:
             pass
 
@@ -120,7 +135,7 @@ class GpuAdapterProbe:
                 info = GpuAdapterProbe.c_Describe(adapter, index)
                 GpuAdapterProbe.c_Method(adapter, GpuAdapterProbe.SLOT_RELEASE)(adapter)
                 if info is not None and not any(
-                    (info.m_name, info.m_vram_mb) == (seen.m_name, seen.m_vram_mb) for seen in found
+                    GpuAdapterProbe.s_IsSameCard(info, seen) for seen in found
                 ):
                     found.append(info)
             return tuple(found)

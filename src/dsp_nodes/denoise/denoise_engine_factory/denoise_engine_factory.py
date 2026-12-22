@@ -1,22 +1,26 @@
-"""Chooses the one engine for this PC and builds it."""
+"""Works out which model runs where on this computer, and builds it."""
 
 from collections.abc import Callable
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
-    GpuAdapterInfo,
-    GpuAdapterProbe,
     InferenceConstants,
     InferenceDevice,
+    InferenceDeviceCatalog,
+    InferenceDeviceInfo,
     InworldRuntimeLocator,
     ModelAssetCatalog,
     ModelAssetLocator,
 )
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
+from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_hardware_advisor import DenoiseHardwareAdvisor
+from src.dsp_nodes.denoise.denoise_model_matrix import DenoiseModelMatrix
+from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.dpdf_net_engine import DpdfNetEngine
 from src.dsp_nodes.denoise.enums import DenoiseEngineId
+from src.dsp_nodes.denoise.fast_enhancer_engine import FastEnhancerEngine
 from src.dsp_nodes.denoise.inworld_engine import InworldEngine
 
 
@@ -26,17 +30,19 @@ class DenoiseEngineFactory:
     MODEL_IDS: tuple[str, ...] = (
         InferenceConstants.ID_DPDFNET8,
         InferenceConstants.ID_DPDFNET2,
+        InferenceConstants.ID_FASTENHANCER_S,
+        InferenceConstants.ID_FASTENHANCER_M,
     )
 
     def __init__(
         self,
-        adapter_probe: GpuAdapterProbe | None = None,
+        devices: InferenceDeviceCatalog | None = None,
         locator: ModelAssetLocator | None = None,
         inworld_state: Callable[[], dict[str, object]] | None = None,
     ) -> None:
         """Tests pass scripted parts; None uses the real PC."""
         try:
-            self.__m_probe: GpuAdapterProbe = adapter_probe or GpuAdapterProbe()
+            self.__m_devices: InferenceDeviceCatalog = devices or InferenceDeviceCatalog()
             self.__m_locator: ModelAssetLocator = locator or ModelAssetLocator()
             self.__m_inworld_state: Callable[[], dict[str, object]] = (
                 inworld_state or DenoiseEngineFactory.s_ProbeInworld
@@ -56,15 +62,13 @@ class DenoiseEngineFactory:
         finally:
             pass
 
-    def __m_adapter(self, adapter: str) -> GpuAdapterInfo | None:
-        """Return the chosen card, or the best one for "auto" and for a card that is gone."""
+    @staticmethod
+    def s_Name(engine: str) -> str:
+        """Return the name people know a model by."""
         try:
-            for info in self.__m_probe.m_list_adapters():
-                if str(info.m_index) == adapter:
-                    return info
-            return self.__m_probe.m_pick_best()
+            return C.ENGINE_NAMES.get(engine, engine)
         except Exception:
-            return None
+            return engine
         finally:
             pass
 
@@ -80,62 +84,127 @@ class DenoiseEngineFactory:
         finally:
             pass
 
-    def m_get_adapter_index(self, adapter: str) -> int:
-        """Return the DirectML number of the chosen card."""
+    def __m_is_installed(self, engine: DenoiseEngineId, inworld_usable: bool) -> bool:
+        """Return True when the files of a model are here."""
         try:
-            info = self.__m_adapter(adapter)
-            return info.m_index if info is not None else 0
+            if engine == DenoiseEngineId.INWORLD:
+                return inworld_usable
+            return self.__m_model_path(engine.value).m_is_ok()
         except Exception:
-            return 0
+            return False
         finally:
             pass
 
-    def m_select(self, requested: str, adapter: str) -> ServiceResult[DenoiseEngineId]:
-        """Pick the engine; the message says why a manual choice was replaced."""
+    def __m_place(self, model: str, device: str, inworld_usable: bool) -> InferenceDeviceInfo:
+        """Return the wanted device, or the processor.
+
+        Automatic is the processor, which never competes with a game; on a Mac it is the graphics
+        part, once Inworld is installed there.
+        """
         try:
-            tier = DenoiseHardwareAdvisor.s_Tier(self.__m_adapter(adapter))
-            runtime = self.__m_inworld_state()
-            usable = DenoiseHardwareAdvisor.s_IsInworldUsable(tier, runtime)
-            installed = frozenset(
-                model_id for model_id in self.MODEL_IDS if self.__m_model_path(model_id).m_is_ok()
+            processor = InferenceDeviceInfo(
+                InferenceDevice.CPU, InferenceConstants.KEY_PROCESSOR, C.NAME_THE_PROCESSOR
             )
-            engine = DenoiseHardwareAdvisor.s_Pick(tier, requested, usable, installed)
-            if engine is None:
+            if DenoiseModelMatrix.s_IsProcessorModel(model):
+                return processor
+            if device != C.DEVICE_AUTO:
+                return self.__m_devices.m_find(device) or processor
+            apple = self.__m_devices.m_find(InferenceConstants.KEY_APPLE)
+            return apple if apple is not None and inworld_usable else processor
+        except Exception as exc:
+            raise RuntimeError("Failed to choose a device") from exc
+        finally:
+            pass
+
+    def __m_explain(
+        self, model: str, device: str, place: InferenceDeviceInfo, first: DenoiseEngineChoice
+    ) -> str:
+        """Return why something else than the request runs, or an empty string."""
+        try:
+            automatic = (C.DEVICE_AUTO, InferenceConstants.KEY_PROCESSOR)
+            if model == DenoiseEngineId.INWORLD.value and first.m_engine_id.value != model:
+                reason = self.__m_inworld_state().get("reason") or C.MSG_INWORLD_CARD
+                return f"{reason}. {C.MSG_USED.format(choice=first.m_describe())}"
+            on_processor = place.m_kind == InferenceDevice.CPU
+            if DenoiseModelMatrix.s_IsProcessorModel(model) and device not in automatic:
+                return C.MSG_PROCESSOR_ONLY
+            if on_processor and device not in automatic:
+                return f"{C.MSG_DEVICE_GONE}. {C.MSG_USED.format(choice=first.m_describe())}"
+            if first.m_device.m_key != place.m_key:
+                return f"{C.MSG_NO_CARD_MODEL}. {C.MSG_USED.format(choice=first.m_describe())}"
+            if model not in (DenoiseEngineId.AUTO.value, first.m_engine_id.value):
+                name = DenoiseEngineFactory.s_Name(model)
+                used = C.MSG_USED.format(choice=first.m_describe())
+                return f"{C.MSG_REPLACED.format(requested=name)}. {used}"
+            return ""
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def m_plan(self, model: str, device: str) -> ServiceResult[tuple[DenoiseEngineChoice, ...]]:
+        """Return what to try at startup, best first; the processor always comes last.
+
+        On a card or NPU only one model is tried. The message says why the first entry is not
+        what was asked for.
+        """
+        try:
+            usable = DenoiseHardwareAdvisor.s_IsInworldUsable(self.__m_inworld_state())
+            place = self.__m_place(model, device, usable)
+            order = DenoiseHardwareAdvisor.s_Order(place, usable)
+            allowed = DenoiseModelMatrix.s_ModelsFor(place)
+            wanted = [item for item in allowed if item.value == model]
+            if wanted == [DenoiseEngineId.DPDFNET_2]:
+                order = tuple(wanted)
+            elif wanted:
+                order = (*wanted, *(item for item in order if item not in wanted))
+            ready = [item for item in order if self.__m_is_installed(item, usable)]
+            processor = InferenceDeviceInfo(
+                InferenceDevice.CPU, InferenceConstants.KEY_PROCESSOR, C.NAME_THE_PROCESSOR
+            )
+            choices = [DenoiseEngineChoice(item, place) for item in ready]
+            if place.m_kind != InferenceDevice.CPU:
+                choices = choices[:1]
+                choices += [
+                    DenoiseEngineChoice(item, processor)
+                    for item in DenoiseHardwareAdvisor.s_Order(processor, usable)
+                    if self.__m_is_installed(item, usable)
+                ]
+            if not choices:
                 return ServiceResult.s_Err(C.MSG_NO_MODEL, StatusCode.ERROR)
-            if requested in (DenoiseEngineId.AUTO.value, engine.value):
-                return ServiceResult.s_Ok(engine, "")
-            message = C.MSG_REPLACED.format(requested=requested, engine=engine.value)
-            if requested == DenoiseEngineId.INWORLD.value:
-                message = f"{message}: {runtime.get('reason') or C.MSG_INWORLD_CARD}"
-            return ServiceResult.s_Ok(engine, message)
+            return ServiceResult.s_Ok(
+                tuple(choices), self.__m_explain(model, device, place, choices[0])
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
             pass
 
-    def m_create(
-        self, engine_id: DenoiseEngineId, adapter_index: int
-    ) -> ServiceResult[DenoiseEngine]:
-        """Build (not start) the engine; PROCESSOR_INDEX runs a DPDFNet model on the CPU."""
+    def m_create(self, choice: DenoiseEngineChoice) -> ServiceResult[DenoiseEngine]:
+        """Build (not start) the engine of a choice."""
         try:
+            engine_id = choice.m_engine_id
             if engine_id == DenoiseEngineId.INWORLD:
-                return ServiceResult.s_Ok(InworldEngine(), "")
-            small_on_cpu = engine_id == DenoiseEngineId.DPDFNET_2_CPU
-            on_cpu = small_on_cpu or adapter_index == C.PROCESSOR_INDEX
-            model_id = InferenceConstants.ID_DPDFNET2 if small_on_cpu else engine_id.value
-            path = self.__m_model_path(model_id)
+                return ServiceResult.s_Ok(InworldEngine(cuda_index=choice.m_device.m_cuda_index))
+            path = self.__m_model_path(engine_id.value)
             if path.m_is_err():
                 return ServiceResult.s_Err(path.m_get_message(), StatusCode.ERROR)
-            device = InferenceDevice.CPU if on_cpu else InferenceDevice.DIRECTML
-            slow = engine_id == DenoiseEngineId.DPDFNET_8
-            engine = DpdfNetEngine(
-                str(path.m_get_data()),
-                device,
-                max(adapter_index, 0),
-                headroom_samples=C.DPDFNET_8_HEADROOM_SAMPLES if slow else 0,
-            )
-            return ServiceResult.s_Ok(engine, "")
+            file = str(path.m_get_data())
+            if DenoiseModelMatrix.s_IsProcessorModel(engine_id.value):
+                return ServiceResult.s_Ok(DpdfNetEngine(file))
+            small = engine_id == DenoiseEngineId.FASTENHANCER_S
+            hop = C.FASTENHANCER_S_HOP if small else C.FASTENHANCER_M_HOP
+            return ServiceResult.s_Ok(FastEnhancerEngine(file, hop, choice.m_device))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_create_speed_check(self) -> DenoiseSpeedCheck:
+        """Return the startup timer."""
+        try:
+            return DenoiseSpeedCheck()
+        except Exception as exc:
+            raise RuntimeError("Failed to create the speed check") from exc
         finally:
             pass

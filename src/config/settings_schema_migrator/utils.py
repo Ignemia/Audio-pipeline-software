@@ -7,7 +7,13 @@ from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import NodeIds
-from src.dsp_nodes.denoise import DenoiseConstants, DenoiseParameterConfig, DenoiseParamKeys
+from src.dsp_inference import InferenceConstants
+from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseEngineId,
+    DenoiseParameterConfig,
+    DenoiseParamKeys,
+)
 
 
 def Config_Matches_Topology(
@@ -235,6 +241,33 @@ def Config_Upgrade_V4_Denoise(raw_nodes: dict[str, object]) -> bool:
                 )
                 config.m_commit(DenoiseParamKeys.LIMIT, clamped, params)
             entry[SettingsJsonKeys.PARAMS] = params
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Upgrade_V5_Denoise(raw_nodes: dict[str, object]) -> bool:
+    """The card number becomes a device: Inworld keeps a graphics card, the rest is Automatic.
+
+    DPDFNet, which used to run on the card, now runs on the processor.
+    """
+    try:
+        from src.api import NodeIdNormalizer
+
+        for raw_id, entry in raw_nodes.items():
+            if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.DENOISE or not isinstance(
+                entry, dict
+            ):
+                continue
+            params = entry.get(SettingsJsonKeys.PARAMS)
+            if not isinstance(params, dict):
+                continue
+            params.pop(DenoiseConstants.LEGACY_ADAPTER_KEY, None)
+            on_card = params.get(DenoiseParamKeys.MODEL) == DenoiseEngineId.INWORLD.value
+            device = InferenceConstants.KEY_ANY_CARD if on_card else DenoiseConstants.DEVICE_AUTO
+            params.setdefault(DenoiseParamKeys.DEVICE, device)
         return True
     except Exception:
         return False

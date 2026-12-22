@@ -1,0 +1,84 @@
+"""Compares a model on a new kind of chip with the same model on the processor."""
+
+import numpy as np
+
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import InferenceConstants
+from src.dsp_math import DspUnitConverter
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
+
+
+class DenoiseOutputCheck:
+    """NPUs calculate with fewer digits; some turn quiet speech into silence without an error."""
+
+    @staticmethod
+    def s_TestSignal() -> np.ndarray:
+        """Return a voice-like sound: a gliding tone with overtones, in syllables."""
+        try:
+            rate = InferenceConstants.SAMPLE_RATE
+            count = C.OUTPUT_CHECK_HOPS * InferenceConstants.HOP_SAMPLES
+            seconds = np.arange(count, dtype=np.float64) / rate
+            pitch = 120.0 + 40.0 * np.sin(2.0 * np.pi * 1.5 * seconds)
+            phase = 2.0 * np.pi * np.cumsum(pitch) / rate
+            voice = np.zeros(count)
+            for harmonic in range(1, C.OUTPUT_CHECK_HARMONICS + 1):
+                voice += np.sin(harmonic * phase) / harmonic
+            syllables = 0.5 - 0.5 * np.cos(2.0 * np.pi * 4.0 * seconds)
+            hiss = np.random.default_rng(0).standard_normal(count) * 0.01
+            return voice / np.max(np.abs(voice)) * syllables + hiss
+        except Exception as exc:
+            raise RuntimeError("Output check signal failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_Run(engine: DenoiseEngine, signal: np.ndarray) -> np.ndarray | None:
+        """Return what the engine makes of the signal; None when a block fails."""
+        try:
+            engine.m_reset()
+            hop = InferenceConstants.HOP_SAMPLES
+            result = np.zeros_like(signal)
+            for start in range(0, signal.size, hop):
+                end = start + hop
+                if not engine.m_process_hop(signal[start:end], result[start:end]):
+                    return None
+            return result if np.isfinite(result).all() else None
+        except Exception:
+            return None
+        finally:
+            engine.m_reset()
+
+    @staticmethod
+    def s_IsAlike(result: np.ndarray, expected: np.ndarray) -> bool:
+        """Return True when the difference is far below the expected sound."""
+        try:
+            wanted = float(np.mean(np.square(expected, dtype=np.float64)))
+            if wanted <= C.OUTPUT_CHECK_MIN_POWER:
+                return True  # the model itself removes this sound: nothing to compare
+            error = float(np.mean(np.square(result.astype(np.float64) - expected)))
+            ratio_db = float(DspUnitConverter.s_PowerRatioToDb(wanted / max(error, 1e-30)))
+            return ratio_db >= C.OUTPUT_CHECK_MIN_SNR_DB
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_matches(self, engine: DenoiseEngine, reference: DenoiseEngine) -> ServiceResult[bool]:
+        """Run normal and very quiet speech through both."""
+        try:
+            signal = DenoiseOutputCheck.s_TestSignal()
+            for level_db in C.OUTPUT_CHECK_LEVELS_DB:
+                gain = float(DspUnitConverter.s_DbToLinear(level_db))
+                block = (signal * gain).astype(np.float32)
+                expected = DenoiseOutputCheck.c_Run(reference, block)
+                result = DenoiseOutputCheck.c_Run(engine, block)
+                if expected is None or result is None:
+                    return ServiceResult.s_Err(C.MSG_WRONG_OUTPUT, StatusCode.ERROR, False)
+                if not DenoiseOutputCheck.s_IsAlike(result, expected):
+                    return ServiceResult.s_Err(C.MSG_WRONG_OUTPUT, StatusCode.ERROR, False)
+            return ServiceResult.s_Ok(True, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass

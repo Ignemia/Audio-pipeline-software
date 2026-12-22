@@ -4,16 +4,15 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from typing import Any
 
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants
+from src.dsp_inference import AudioThreadPriority, InferenceConstants
 from src.dsp_math import MonoHopFramer, SpscRingBuffer, StreamingResampler
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
-from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseHealth
+from src.dsp_nodes.denoise.enums import DenoiseHealth
 from src.dsp_nodes.denoise.late_hop_monitor import LateHopMonitor
 
 
@@ -29,10 +28,9 @@ class DenoiseInferenceWorker:
     RATE: int = InferenceConstants.SAMPLE_RATE
     HOP: int = InferenceConstants.HOP_SAMPLES
 
-    def __init__(self, factory: Any, clock: Callable[[], float] = time.monotonic) -> None:
-        """factory builds the engine; clock times the restart limit."""
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        """clock times the restart limit."""
         try:
-            self.__m_factory: Any = factory
             self.__m_clock: Callable[[], float] = clock
             self.__m_engine: DenoiseEngine | None = None
             self.__m_monitor: LateHopMonitor = LateHopMonitor()
@@ -69,21 +67,11 @@ class DenoiseInferenceWorker:
         finally:
             pass
 
-    def m_configure(
-        self, host_rate: int, engine_id: DenoiseEngineId, adapter_index: int
-    ) -> ServiceResult[bool]:
-        """Create and start the one engine (slow; never on the audio thread)."""
+    def m_configure(self, host_rate: int, engine: DenoiseEngine) -> ServiceResult[bool]:
+        """Take over the one engine, which is started already."""
         try:
             if self.m_is_running():
                 return ServiceResult.s_Err(C.MSG_STILL_RUNNING, StatusCode.ERROR, False)
-            created = self.__m_factory.m_create(engine_id, adapter_index)
-            engine = created.m_get_data()
-            if created.m_is_err() or engine is None:
-                return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR, False)
-            started = engine.m_start()
-            if started.m_is_err():
-                engine.m_close()
-                return ServiceResult.s_Err(started.m_get_message(), StatusCode.ERROR, False)
             self.m_close_engine()
             self.__m_engine = engine
             self.__m_fault = False
@@ -169,10 +157,7 @@ class DenoiseInferenceWorker:
             hop = -(-self.HOP * self.__m_host_rate // self.RATE)
             margin = 0 if self.__m_to_model.m_is_identity() else C.RATE_MARGIN_SAMPLES
             stability = round(stability_ms * self.__m_host_rate / 1000.0)
-            engine = self.__m_engine
-            extra = 0 if engine is None else engine.m_get_headroom_samples()
-            headroom = -(-extra * self.__m_host_rate // self.RATE)
-            return hop + max(block, hop) + headroom + stability + margin
+            return hop + max(block, hop) + stability + margin
         except Exception:
             return 0
         finally:
@@ -364,7 +349,9 @@ class DenoiseInferenceWorker:
 
     def __m_thread_main(self) -> bool:
         """Drain, and sleep a millisecond when nothing is queued."""
+        priority = AudioThreadPriority()
         try:
+            priority.m_raise()
             while not self.__m_stop.is_set():
                 waiting = self.__m_wanted_stream != self.__m_done_stream
                 if self.__m_drain() == 0 and not waiting:
@@ -373,7 +360,7 @@ class DenoiseInferenceWorker:
         except Exception:
             return False
         finally:
-            pass
+            priority.m_restore()
 
     def m_start(self) -> ServiceResult[bool]:
         """Start the thread (idempotent)."""

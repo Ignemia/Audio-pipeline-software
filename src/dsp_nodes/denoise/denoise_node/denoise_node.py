@@ -64,7 +64,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             self.m_parameters.update(self.__m_config.m_get_defaults())
             self.__m_factory: Any = engine_factory or DenoiseEngineFactory()
             self.__m_priority: GpuSchedulingPriority = gpu_priority or GpuSchedulingPriority()
-            self.__m_worker: DenoiseInferenceWorker = DenoiseInferenceWorker(self.__m_factory)
+            self.__m_worker: DenoiseInferenceWorker = DenoiseInferenceWorker()
             self.__m_loader: DenoiseEngineLoader = DenoiseEngineLoader(
                 self.__m_factory, self.__m_worker, self.__m_priority
             )
@@ -87,8 +87,6 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             raise RuntimeError(f"Failed initializing DenoiseNode: {exc}") from exc
         finally:
             pass
-
-    # ------------------------------------------------------------------ parameters
 
     def __m_text(self, key: str) -> str:
         """Return a parameter as text."""
@@ -146,7 +144,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
                 self.__m_new_geometry = True
             elif changed and param_name == P.GPU_PRIORITY:
                 self.__m_apply_priority()
-            elif changed and param_name in (P.MODEL, P.ADAPTER):
+            elif changed and param_name in (P.MODEL, P.DEVICE):
                 self.__m_loader.m_forget_failure()
             self.m_bump_param_version()
             return ServiceResult.s_Ok(True, f"Parameter '{param_name}' updated")
@@ -186,15 +184,13 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         finally:
             pass
 
-    # ------------------------------------------------------------------ engine
-
     def m_load_engine(self) -> ServiceResult[bool]:
         """Choose and load the engine now; blocks until it is warm."""
         try:
             if self.__m_ready:
                 return ServiceResult.s_Ok(True, "")
             loaded = self.__m_loader.m_load(
-                self.__m_text(P.MODEL), self.__m_text(P.ADAPTER), self.m_sample_rate
+                self.__m_text(P.MODEL), self.__m_text(P.DEVICE), self.m_sample_rate
             )
             if loaded.m_is_ok():
                 self.m_on_engine_loaded()
@@ -234,12 +230,21 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         finally:
             pass
 
-    def m_is_restart_required(self, model: str = "", adapter: str = "") -> bool:
+    def m_is_restart_required(self, model: str = "", device: str = "") -> bool:
         """Return True when this choice (default: the current one) is not what runs."""
         try:
             return self.__m_loader.m_is_restart_required(
-                model or self.__m_text(P.MODEL), adapter or self.__m_text(P.ADAPTER)
+                model or self.__m_text(P.MODEL), device or self.__m_text(P.DEVICE)
             )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_on_game_card(self) -> bool:
+        """Return True while the model shares the graphics card with games."""
+        try:
+            return self.__m_loader.m_is_on_game_card()
         except Exception:
             return False
         finally:
@@ -286,8 +291,6 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             return False
         finally:
             pass
-
-    # ------------------------------------------------------------------ copies and resets
 
     def m_create_audition_clone(self) -> AudioNode:
         """Preview copy with its own engine and state."""
@@ -373,8 +376,6 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         finally:
             pass
 
-    # ------------------------------------------------------------------ audio thread
-
     def __m_set_geometry(self, n: int) -> bool:
         """First block, a larger block or a new stability buffer: the delay changes."""
         try:
@@ -424,7 +425,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             if self.__m_async:
                 self.__m_loader.m_request(
                     self.__m_text(P.MODEL),
-                    self.__m_text(P.ADAPTER),
+                    self.__m_text(P.DEVICE),
                     self.m_sample_rate,
                     self.m_on_engine_loaded,
                 )
@@ -473,12 +474,10 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         finally:
             pass
 
-    # ------------------------------------------------------------------ status
-
     def m_get_denoise_status(self) -> dict[str, object]:
         """Status request: what runs, how hard it works, and whether a restart is needed."""
         try:
-            self.__m_loader.m_retry_when_installed(self.__m_text(P.MODEL), self.__m_text(P.ADAPTER))
+            self.__m_loader.m_retry_when_installed(self.__m_text(P.MODEL), self.__m_text(P.DEVICE))
             health = Denoise_Get_Health(
                 self.m_enabled, self.__m_ready, self.__m_worker, self.__m_loader
             )

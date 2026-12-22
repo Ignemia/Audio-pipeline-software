@@ -4,10 +4,12 @@ from enum import StrEnum
 
 
 class InferenceDevice(StrEnum):
-    """Where an ONNX session runs."""
+    """Where a model runs. DIRECTML is any graphics card under Windows."""
 
     CPU = "cpu"
     DIRECTML = "directml"
+    NPU = "npu"
+    APPLE_GPU = "apple_gpu"
 
 
 class GpuVendor(StrEnum):

@@ -9,5 +9,5 @@ class DenoiseParamKeys:
     PRESET: str = "preset"
     FAIL_POLICY: str = "failPolicy"
     STABILITY_MS: str = "stabilityMs"
-    ADAPTER: str = "adapter"
+    DEVICE: str = "device"
     GPU_PRIORITY: str = "gpuPriority"

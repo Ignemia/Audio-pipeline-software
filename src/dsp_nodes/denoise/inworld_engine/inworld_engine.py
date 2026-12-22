@@ -14,6 +14,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import GpuSchedulingPriority, InworldRuntimeLocator, SharedHopChannel
 from src.dsp_inference import InferenceConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 
 
@@ -33,13 +34,18 @@ class InworldEngine(DenoiseEngine):
         python_path: str | None = None,
         block_timeout_ms: float = C.INWORLD_BLOCK_TIMEOUT_MS,
         start_timeout_s: float = C.INWORLD_START_TIMEOUT_S,
+        cuda_index: int = -1,
     ) -> None:
-        """child_script and python_path replace the real process in tests."""
+        """child_script and python_path replace the real process in tests.
+
+        cuda_index is the NVIDIA card to use, counted in bus order; -1 is NVIDIA's own choice.
+        """
         try:
             self.__m_locator: InworldRuntimeLocator = locator or InworldRuntimeLocator()
             default = Path(__file__).resolve().parents[3] / "dsp_inference" / "inworld_child_main"
             self.__m_script: str = child_script or str(default / "__init__.py")
             self.__m_python: str | None = python_path
+            self.__m_cuda_index: int = cuda_index
             self.__m_block_timeout_ms: float = block_timeout_ms
             self.__m_start_timeout_s: float = start_timeout_s
             self.__m_channel: SharedHopChannel = SharedHopChannel(C.INWORLD_BLOCK_SAMPLES)
@@ -107,7 +113,7 @@ class InworldEngine(DenoiseEngine):
                     str(created.m_get_data()),
                     str(os.getpid()),
                 ],
-                env=self.__m_locator.m_child_environment(),
+                env=self.__m_locator.m_child_environment(self.__m_cuda_index),
                 stdout=self.__m_log,
                 stderr=subprocess.STDOUT,
                 creationflags=flags,
@@ -170,6 +176,15 @@ class InworldEngine(DenoiseEngine):
         """Return how fast the child was at start-up (reported, never a reason to refuse)."""
         try:
             return self.__m_channel.m_get_start_p99_ms()
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_get_period_ms(self) -> float:
+        """Return 20 ms: two hops are cleaned together."""
+        try:
+            return DenoiseConstants.INWORLD_BLOCK_MS
         except Exception:
             return 0.0
         finally:

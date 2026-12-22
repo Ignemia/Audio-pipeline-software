@@ -20,9 +20,56 @@ class InferenceConstants:
     MSG_DML_INACTIVE: str = "DirectML did not take the session (it would run on the CPU)"
     MSG_UNKNOWN_MODEL: str = "Model id not found"
 
+    KEY_AUTO: str = "auto"
+    KEY_PROCESSOR: str = "cpu"
+    KEY_ANY_CARD: str = "gpu"
+    KEY_CARD_PREFIX: str = "gpu-"
+    KEY_NPU: str = "npu"
+    KEY_APPLE: str = "apple"
+    NAME_PROCESSOR: str = "Processor"
+    NAME_APPLE: str = "Mac graphics"
+    SEPARATE_CARD_MB: int = 3072  # built-in graphics report less memory of their own
+    WORK_CARD_NAMES: tuple[str, ...] = (
+        "Quadro",
+        "NVIDIA RTX",
+        "NVIDIA T1",
+        "NVIDIA T2",
+        "NVIDIA T4",
+        "NVIDIA T5",
+        "NVIDIA T6",
+        "Radeon Pro",
+        "Arc Pro",
+        "FirePro",
+    )
+
+    NPU_CLASS_KEY: str = (
+        r"SYSTEM\CurrentControlSet\Control\Class\{f01a9d53-3ff6-48d2-9f97-c8a7004be10c}"
+    )
+    NPU_INTEL_MARKER: str = "VEN_8086"
+    NPU_TOO_OLD: tuple[str, ...] = ("DEV_7D1D",)  # Core Ultra 100; Windows ML asks for the 200s
+    NPU_CACHE_DIR: str = "npu-cache"
+    NO_CPU_FALLBACK_KEY: str = "session.disable_cpu_ep_fallback"
+    OPENVINO_PROVIDER: str = "OpenVINOExecutionProvider"
+    WINML_MODULE: str = "winui3.microsoft.windows.ai.machinelearning"
+    WINML_BOOTSTRAP_MODULE: str = (
+        "winui3.microsoft.windows.applicationmodel.dynamicdependency.bootstrap"
+    )
+    NPU_INSTALL_COMMAND: str = "run.ps1 install-npu"
+    MSG_NPU_MISSING: str = "Windows found no usable NPU"
+    MSG_WINML_MISSING: str = "NPU support is not installed"
+    MSG_WINML_UNSUPPORTED: str = "Windows offers no NPU support for this computer"
+    MSG_WINML_NOT_DOWNLOADED: str = "Intel's NPU part has not been downloaded"
+    MSG_WINML_FAILED: str = "Windows could not install Intel's NPU part"
+    MSG_WINML_READY: str = "NPU support is ready"
+
+    AUDIO_THREAD_TASK: str = "Pro Audio"
+    MSG_THREAD_REFUSED: str = "Windows did not allow the audio priority"
+
     ID_SILERO: str = "silero"
     ID_DPDFNET8: str = "dpdfnet8"
     ID_DPDFNET2: str = "dpdfnet2"
+    ID_FASTENHANCER_S: str = "fastenhancer_s"
+    ID_FASTENHANCER_M: str = "fastenhancer_m"
 
     SILERO_FILE_NAME: str = "silero_vad.onnx"
     SILERO_SHA256: str = "F6F4407B41E05E277E7F5CFD9B9AE957B1DFE763C6076A934734C0B448E09B31"
@@ -45,6 +92,20 @@ class InferenceConstants:
     DPDFNET2_FILE_NAME: str = "dpdfnet2_48khz_hr.onnx"
     DPDFNET2_SHA256: str = "7F0575A5CEC0BA4FFD8F8BD657E06D007E4CCDD955D76FAAB922B9D3291DC14B"
     DPDFNET2_SIZE_BYTES: int = 10493337
+
+    FASTENHANCER_URL_PREFIX: str = (
+        "https://github.com/aask1357/fastenhancer/releases/download/onnx-48khz-v1/"
+    )
+    FASTENHANCER_LICENSE_URL: str = (
+        "https://raw.githubusercontent.com/aask1357/fastenhancer/"
+        "85d98a689a85b956dec384f258b075859ca50263/LICENSE"
+    )
+    FASTENHANCER_S_FILE_NAME: str = "fastenhancer_s_spec.onnx"
+    FASTENHANCER_S_SHA256: str = "A47A4AEA48C7BFD053EB83B6B986BBAA518AD26C4979AF3736D8EF963CEFD818"
+    FASTENHANCER_S_SIZE_BYTES: int = 872039
+    FASTENHANCER_M_FILE_NAME: str = "fastenhancer_m_spec.onnx"
+    FASTENHANCER_M_SHA256: str = "12A5FE6A28BD32CA02D2838DBED3C33954C1CA35E1E6440F47121C6B79AEC859"
+    FASTENHANCER_M_SIZE_BYTES: int = 2097348
 
     HOP_SAMPLES: int = 480
     SAMPLE_RATE: int = 48000

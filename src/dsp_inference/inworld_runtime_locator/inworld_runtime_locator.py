@@ -85,8 +85,11 @@ class InworldRuntimeLocator:
         finally:
             pass
 
-    def m_child_environment(self) -> dict[str, str]:
-        """Return the environment of the Inworld process (bundled compiler, offline weights)."""
+    def m_child_environment(self, cuda_index: int = -1) -> dict[str, str]:
+        """Return the environment of the Inworld process (bundled compiler, offline weights).
+
+        cuda_index shows it one NVIDIA card only, counted in bus order; -1 leaves the choice open.
+        """
         try:
             environment = dict(os.environ)
             site = self.__m_dir / "Lib" / "site-packages"
@@ -98,6 +101,9 @@ class InworldRuntimeLocator:
             environment["HF_HUB_OFFLINE"] = "1"
             environment["PYTHONNOUSERSITE"] = "1"
             environment.pop("PYTHONPATH", None)
+            if cuda_index >= 0:
+                environment["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
+                environment["CUDA_VISIBLE_DEVICES"] = str(cuda_index)
             return environment
         except Exception:
             return dict(os.environ)

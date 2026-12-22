@@ -1,0 +1,43 @@
+"""One model on one device."""
+
+from src.dsp_inference import InferenceDevice, InferenceDeviceInfo
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.enums import DenoiseEngineId
+
+
+class DenoiseEngineChoice:
+    """What the factory proposes and the loader starts."""
+
+    def __init__(self, engine_id: DenoiseEngineId, device: InferenceDeviceInfo) -> None:
+        """Pair a model with where it runs."""
+        try:
+            self.m_engine_id: DenoiseEngineId = engine_id
+            self.m_device: InferenceDeviceInfo = device
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize DenoiseEngineChoice") from exc
+        finally:
+            pass
+
+    def m_is_same(self, other: "DenoiseEngineChoice | None") -> bool:
+        """Return True for the same model on the same device."""
+        try:
+            if other is None:
+                return False
+            mine = (self.m_engine_id, self.m_device.m_key)
+            return mine == (other.m_engine_id, other.m_device.m_key)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_describe(self) -> str:
+        """Return a sentence part such as "DPDFNet-8 on the processor"."""
+        try:
+            on_processor = self.m_device.m_kind == InferenceDevice.CPU
+            place = C.NAME_THE_PROCESSOR if on_processor else self.m_device.m_name
+            model = self.m_engine_id.value
+            return f"{C.ENGINE_NAMES.get(model, model)} on {place}"
+        except Exception:
+            return ""
+        finally:
+            pass

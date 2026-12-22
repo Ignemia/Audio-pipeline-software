@@ -21,6 +21,7 @@ class StftFrameProcessor:
             self.__m_fft_size: int = fft_size
             self.__m_hop_size: int = hop_size
             self.__m_win: np.ndarray = np.ones(fft_size, dtype=np.float32)
+            self.__m_synthesis: np.ndarray = self.__m_win
             self.__m_in_hist: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_frame_buf: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_ola_acc: np.ndarray = np.zeros(fft_size, dtype=np.float32)
@@ -36,8 +37,13 @@ class StftFrameProcessor:
         fft_size: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE,
         hop_size: int = DspPrimitiveConstants.DEFAULT_STFT_HOP,
         window: np.ndarray | None = None,
+        is_exact: bool = False,
     ) -> bool:
-        """Set the window (periodic sqrt-Hann when None) and the exact COLA normalization."""
+        """Set the window (periodic sqrt-Hann when None) and the COLA normalization.
+
+        is_exact divides every sample by its own window sum, for windows and hops whose sum is
+        not constant (a Hann window used twice, or a hop that does not divide the frame).
+        """
         try:
             n_fft = max(DspPrimitiveConstants.MIN_STFT_SIZE, fft_size)
             hop = max(1, min(n_fft // 2, hop_size))
@@ -54,6 +60,12 @@ class StftFrameProcessor:
             self.__m_in_hist = np.zeros(n_fft, dtype=np.float32)
             self.__m_frame_buf = np.zeros(n_fft, dtype=np.float32)
             self.__m_ola_acc = np.zeros(n_fft, dtype=np.float32)
+            self.__m_synthesis = self.__m_win
+            if is_exact:
+                total = StftFrameProcessor.s_OverlapSum(win_sq, hop)
+                self.__m_synthesis = (self.__m_win / total).astype(np.float32)
+                self.__m_cola_inv_scale = DspConstants.UNITY
+                return True
             overlap_sum = np.zeros(hop, dtype=np.float64)
             for offset in range(0, n_fft, hop):
                 overlap_sum += win_sq[offset : offset + hop]
@@ -66,6 +78,21 @@ class StftFrameProcessor:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_OverlapSum(squared_window: np.ndarray, hop: int) -> np.ndarray:
+        """Return, for each sample of a frame, the sum of all windows that cover it."""
+        try:
+            size = squared_window.shape[0]
+            total = squared_window.astype(np.float64)
+            for offset in range(hop, size, hop):
+                total[offset:] += squared_window[:-offset]
+                total[:-offset] += squared_window[offset:]
+            return np.maximum(total, DspPrimitiveConstants.EPSILON)
+        except Exception as exc:
+            raise RuntimeError("StftFrameProcessor.s_OverlapSum failed") from exc
         finally:
             pass
 
@@ -125,7 +152,7 @@ class StftFrameProcessor:
             n_fft = self.__m_fft_size
             keep = n_fft - h
             frame_time = FftEngine.s_Irfft(spectrum, n=n_fft).astype(np.float32)
-            np.multiply(frame_time, self.__m_win, out=self.__m_frame_buf)
+            np.multiply(frame_time, self.__m_synthesis, out=self.__m_frame_buf)
             self.__m_ola_acc += self.__m_frame_buf
             np.multiply(
                 self.__m_ola_acc[:h],
