@@ -73,7 +73,7 @@ A simple Python window to follow and steer the evolution. Start it with the comm
 | Keep for N generations | 0 | Protects it from dying out for that long |
 | Replaces | children of the lowest-scoring parents | Can be set to a random child instead |
 
-**By default your network is just one more child:** exactly one copy, no protection, in place of a child of the lowest-scoring parents. The population stays at 1,000.
+**By default your network is just one more child:** exactly one copy, no protection, in place of a child of the lowest-scoring parents. The population stays at 1,024.
 
 Limits still apply: at most 160 neurons, twenty hidden layers and 6,000 trained values. NEAT itself knows no layers; they follow from the links (at most three hidden ones), so adding a layer means adding neurons between two others and connecting them. Networks from HYBRID carry their own layer plan (D29).
 
@@ -213,7 +213,11 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D43**: GRU is a stepping stone for HYBRID and HYBRID one for NEAT (your decision, 2026-12-22). The best GRU is therefore always translated and always the teacher and base of HYBRID, even when other methods rate higher. Before, round 7 would have received nothing from the GRUs.
 - **D44**: GRU works by "go fast and break things" (your decision, 2026-12-22): a high learning rate all the time, and a return to a changed earlier version only after a setback of more than 25 % that lasts for 5 further checks. In round 6 four of five GRUs had their best result within the first 14 of 230 to 750 checks; afterwards the error doubled or tripled and never recovered. Why it rises is not known yet.
 - **D45**: HYBRID simplifies (your decision, 2026-12-22): 60 % of the children lose 10 to 50 % of their links, 15 % grow, 25 % only change values. Nearly equal networks are decided by size, and the winner is cut down at the end while it costs at most 2 rating points. Before, growing and shrinking were equally likely and a cut took about 2 %; the leading network of round 6 had grown from 1,592 to 2,584 connections.
-- **D46**: A designed network can be pretrained before it is sent (your decision, 2026-12-22): 100 to 200 generations of 50 changed copies, mostly other weights and links, at most two neurons more or less, and those only when they are better. The five best are then inserted as if each had been sent by hand. Added by us: the score also uses the rating's own speech score and count of dropped whispers. In three trials without them the NEAT error fell while dropped whispers rose; with them the rating on unseen training scenes rose from 24, 59 and 55 to between 65 and 68. On the test set with its 79 whispers three trials got better (45 to 57, 57 to 69, 56 to 61) and a fourth, with your design, lost one more whisper (45 to 41) although it gained 13 points on 2,000 training scenes. The error of normal NEAT runs is unchanged and still has this weakness.
+- **D46**: A designed network can be pretrained before it is sent (your decision, 2026-12-22): 100 to 200 generations of 50 changed copies, mostly other weights and links, at most two neurons more or less, and those only when they are better. The five best are then inserted as if each had been sent by hand. They are scored more simply than in a real training (your decision, 2026-12-22): a plausible network is enough, because it is bred by force afterwards. Few scenes are used, and size and short openings do not count. Whispers still do: without them the pretrained networks had an error of 3.3 instead of 1.05 in a NEAT run and their descendants would have died out. In two trials the error of a real training went from 1.05 to 1.00 (your design) and from 5.1 to 1.08 (the same design with all weights set to 1).
+- **D47**: Network size is judged by zones (your decision, 2026-12-22), because the old rule was too permissive. Goldilocks, no cost: 12 to 32 hidden neurons and 32 to 256 active connections. Acceptable: 8 to 64 neurons and 24 to 768 connections, with a cost rising evenly to 5 % of the rating at its edge. Outside: 5 % plus 2 x the distance past the edge as a share of the edge, without a cap, so evolution always has a direction (the shown rating keeps at least 1 %). This replaces the size rule of D34. It holds for HYBRID too.
+- **D48**: Standard settings are powers of two or three times one (your decision, 2026-12-22): each value was replaced by the nearest such number by ratio (1000 became 1024, 0.003 became 0.0029296875, 0 stays 0). Times are unchanged (minutes, seconds per network, seconds of a scene, share of the final training). Limits and typed values are not restricted. Numbers named in earlier decisions are the standards of their time.
+- **D49**: A training time such as `-8:00` counts training only (your decision, 2026-12-22): it runs while all runners are at work, not while networks are prepared or runs start. Runs may finish, so 8 hours end between 7:50 and 8:30. A time of day such as `10:45` stays a fixed end.
+- **D50**: The final cutting of a HYBRID winner compares quality without the cut for size (2026-12-22). With the zones of D47 a network above about 1,100 connections has almost no rating left, so any loss of quality would have passed as less than 2 points.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
@@ -306,7 +310,7 @@ Budgets, mixing shares and gate limits.
 
 - `SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)`
 - `MAX_TRAINED_VALUES: int = 800`
-- `POPULATION: int = 1000`
+- `POPULATION: int = 1024`
 - `MINUTES_PER_SEED: int = 60`
 - `BATCH_SCENES: int = 128`
 - `SCENE_SECONDS: float = 10.0`
