@@ -1,4 +1,4 @@
-// Rate limit for updates sent while dragging (M14 skeleton).
+// Rate limit for updates sent while dragging (GUI_SPECIFICATION EQ-U3).
 export interface ThrottleClock {
   now(): number;
   schedule(callback: () => void, delayMs: number): void;
@@ -10,6 +10,32 @@ export interface Throttle<T> {
 }
 
 /** Sends at most once per interval and never drops the last value. */
-export function createThrottle<T>(_send: (value: T) => void, _intervalMs: number, _clock: ThrottleClock): Throttle<T> {
-  return { push: (): void => {}, flush: (): void => {} };
+export function createThrottle<T>(send: (value: T) => void, intervalMs: number, clock: ThrottleClock): Throttle<T> {
+  let pending: { value: T } | null = null;
+  let lastSent = -Infinity;
+  let armed = false;
+  const emit = (): void => {
+    if (!pending) return;
+    const { value } = pending;
+    pending = null;
+    lastSent = clock.now();
+    send(value);
+  };
+  const arm = (): void => {
+    if (armed) return;
+    armed = true;
+    clock.schedule((): void => {
+      armed = false;
+      if (clock.now() - lastSent >= intervalMs) emit();
+      else if (pending) arm();
+    }, Math.max(0, lastSent + intervalMs - clock.now()));
+  };
+  return {
+    push: (value: T): void => {
+      pending = { value };
+      if (clock.now() - lastSent >= intervalMs) emit();
+      else arm();
+    },
+    flush: emit,
+  };
 }
