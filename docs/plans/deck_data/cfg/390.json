@@ -1,1 +1,1 @@
-{"class_id":390,"class_name":"DenoiseGpuTier","file":"src/dsp_nodes/denoise/enums.py","methods":{}}
+{"class_id":390,"class_name":"DenoiseGpuPriority","file":"src/dsp_nodes/denoise/enums.py","methods":{}}

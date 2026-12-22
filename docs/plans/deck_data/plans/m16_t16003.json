@@ -422,7 +422,7 @@
       "change": "new",
       "layer": "app",
       "module": "src/app/game_warning_window/game_warning_window.py",
-      "doc": "A separate always-on-top window with hotkeys. It never draws inside the game.",
+      "doc": "A native always-on-top window with hotkeys and a 30 s countdown. It never takes the focus or draws inside the game.",
       "attributes": [],
       "methods": [
         {
@@ -433,6 +433,27 @@
         {
           "name": "m_close",
           "signature": "() -> bool",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "GameWarningPainter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_warning_painter/game_warning_painter.py",
+      "doc": "Draws the warning in the app's colours at any screen scaling and tells which button is under the mouse.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_paint",
+          "signature": "(target: int, seconds_left: int, hovered: int | None) -> bool",
+          "doc": ""
+        },
+        {
+          "name": "m_find_button",
+          "signature": "(x: int, y: int) -> int | None",
           "doc": ""
         }
       ]
@@ -705,6 +726,12 @@
       "src": "RunningGameDetector",
       "dst": "GameSessionState",
       "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GameWarningWindow",
+      "dst": "GameWarningPainter",
+      "kind": "composes",
       "label": ""
     },
     {
@@ -1059,7 +1086,7 @@
       "name": "denoise_identity vectors",
       "verifies": "Golden vectors for the node with the synthetic engine (append only).",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-16003-15",
@@ -1122,6 +1149,22 @@
       "file": "tests/test_app/test_denoise_supervisor.py",
       "name": "test_saved_change_restarts_and_preview_does_not",
       "verifies": "Only a saved model change restarts the app, once per choice; the warning's buttons store their choice.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-23",
+      "file": "tests/test_app/test_game_warning_window.py",
+      "name": "test_a_button_closes_the_window_and_reports_its_action",
+      "verifies": "Buttons, countdown and closing of the real window; it never takes the keyboard focus.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-24",
+      "file": "tests/test_dsp/test_m16_node.py",
+      "name": "test_preview_runs_the_same_model_on_the_processor",
+      "verifies": "A preview copy uses the processor and never starts a second Inworld process.",
       "threshold": "",
       "status": "written"
     }
