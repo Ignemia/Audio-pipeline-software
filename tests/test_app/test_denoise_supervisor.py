@@ -1,0 +1,143 @@
+"""DenoiseSupervisor: only a saved model change restarts the app, and only once per choice."""
+
+from typing import Any
+
+from src.app import (
+    AppRestartService,
+    DenoiseSupervisor,
+    GameWarningPolicy,
+    GameWarningService,
+    RunningGameDetector,
+)
+from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
+from tests.support.denoise_harness import DenoiseHarness
+from tests.support.fake_denoise_engine import FakeDenoiseEngine
+from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+from tests.support.fake_game_warning_window import FakeGameWarningWindow
+from tests.support.fake_supervised_app import FakeSupervisedApp
+
+
+class TestDenoiseSupervisor:
+    """DPDFNet-8 is loaded; restarts are recorded, no process starts."""
+
+    def setup_method(self) -> bool:
+        """Load the engine Automatic stands for."""
+        try:
+            self.m_launches: int = 0
+            self.m_launch_ok: bool = True
+            self.m_node: Any = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+            self.m_app: Any = FakeSupervisedApp(self.m_node)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_launch(self) -> bool:
+        """Record a start of the new process."""
+        try:
+            self.m_launches += 1
+            return self.m_launch_ok
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_make(self, can_restart: bool = True) -> DenoiseSupervisor:
+        """Build the supervisor around recorded restart steps."""
+        try:
+            warning = GameWarningService(
+                detector=RunningGameDetector(probe=lambda: False),
+                policy=GameWarningPolicy(),
+                window=FakeGameWarningWindow(),
+                engine=lambda: None,
+                enabled=lambda: True,
+                disable_warning=lambda: True,
+                use_smaller_model=lambda: True,
+            )
+            steps = AppRestartService(
+                save=lambda: True, stop=lambda: True, launch=self.m_launch, leave=lambda: True
+            )
+            return DenoiseSupervisor(self.m_app, can_restart, steps, warning)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_choose(self, model: DenoiseEngineId, saved: bool) -> bool:
+        """Set the model on the live node and, when saved, in the settings."""
+        try:
+            params: dict[str, object] = {DenoiseParamKeys.MODEL: model.value}
+            assert self.m_node.m_apply_parameter_batch(params).m_is_ok()
+            if saved:
+                store = self.m_app.m_get_state_store()
+                assert store.m_update_node_settings("denoise", params=params).m_is_ok()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_saved_change_restarts_and_preview_does_not(self) -> None:
+        """An open popup previews its choice on the live node; that must not restart the app."""
+        try:
+            supervisor = self.m_make()
+            assert not supervisor.m_tick()
+            self.m_choose(DenoiseEngineId.DPDFNET_2, saved=False)
+            assert not supervisor.m_tick() and self.m_launches == 0
+            self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)
+            assert supervisor.m_tick() and self.m_launches == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_same_model_by_name_does_not_restart(self) -> None:
+        """Automatic already runs DPDFNet-8, so choosing it by name changes nothing."""
+        try:
+            self.m_choose(DenoiseEngineId.DPDFNET_8, saved=True)
+            assert not self.m_make().m_tick() and self.m_launches == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_failed_restart_is_tried_once_per_choice(self) -> None:
+        """Otherwise the app would try again every two seconds."""
+        try:
+            self.m_launch_ok = False
+            supervisor = self.m_make()
+            self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)
+            assert not supervisor.m_tick() and not supervisor.m_tick()
+            assert self.m_launches == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_unsaved_sessions_never_restart(self) -> None:
+        """With --no-persist the new process would not know the choice."""
+        try:
+            self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)
+            assert not self.m_make(can_restart=False).m_tick() and self.m_launches == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_warning_buttons_store_their_choice(self) -> None:
+        """Smaller model saves DPDFNet-2 and leads to a restart; the other turns warnings off."""
+        try:
+            supervisor = self.m_make()
+            store = self.m_app.m_get_state_store()
+            assert supervisor.m_disable_warning()
+            settings = store.m_get_document_snapshot().m_get_global_settings()
+            assert not settings.m_is_game_warning_enabled()
+            assert supervisor.m_use_smaller_model()
+            saved = store.m_get_document_snapshot().m_get_nodes()["denoise"].m_get_params()
+            assert saved[DenoiseParamKeys.MODEL] == DenoiseEngineId.DPDFNET_2.value
+            assert supervisor.m_tick() and self.m_launches == 1
+        except Exception:
+            raise
+        finally:
+            pass
