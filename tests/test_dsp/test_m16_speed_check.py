@@ -16,12 +16,12 @@ class TestDenoiseSpeedCheck:
     """Times are scripted; nothing real is measured."""
 
     def test_limits(self) -> None:
-        """5 ms of 10 ms, 8 ms when nothing lighter is left, twice that for 20 ms blocks."""
+        """The whole 10 ms of a block, 20 ms for models that work on 20 ms blocks."""
         try:
             fast = DenoiseSpeedCheck.s_IsFastEnough
-            assert fast(4.9, False) and not fast(5.1, False)
-            assert fast(7.9, True) and not fast(8.1, True)
-            assert fast(9.9, False, 20.0) and not fast(float("inf"), True)
+            assert fast(9.9) and not fast(10.1)
+            assert fast(19.9, 20.0) and not fast(20.1, 20.0)
+            assert not fast(float("inf"))
         except Exception:
             raise
         finally:
@@ -42,22 +42,20 @@ class TestDenoiseSpeedCheck:
 
     @pytest.mark.parametrize("model", ["auto", "dpdfnet8"])
     def test_slow_model_gives_way(self, model: str) -> None:
-        """T-16004-01: at 6 ms Automatic moves on; a model picked by hand is kept."""
+        """T-16004-01: above 10 ms the lighter model runs, also when the slow one was picked."""
         try:
             factory = Factory(FakeDenoiseEngine())
             choices = tuple(
                 DenoiseEngineChoice(engine, Factory.PROCESSOR)
                 for engine in (DenoiseEngineId.DPDFNET_8, DenoiseEngineId.DPDFNET_2)
             )
+            times = iter((11.0, 4.0))
             with pytest.MonkeyPatch.context() as patch:
                 patch.setattr(factory, "m_plan", lambda *_: ServiceResult.s_Ok(choices))
-                patch.setattr(DenoiseSpeedCheck, "m_measure", lambda *_: 6.0)
+                patch.setattr(DenoiseSpeedCheck, "m_measure", lambda *_: next(times))
                 node = H.s_Make(factory, {"model": model})
             status = node.m_get_denoise_status()
-            if model == "auto":
-                assert status["engine"] == "dpdfnet2" and "DPDFNet-8" in str(status["message"])
-            else:
-                assert status["engine"] == "dpdfnet8" and status["message"] == ""
+            assert status["engine"] == "dpdfnet2" and "DPDFNet-8" in str(status["message"])
         except Exception:
             raise
         finally:
