@@ -1,6 +1,6 @@
 # Formant Activation VAD: Training and Evaluation (FP #1)
 
-Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. T1, T2 and T3a are done and a 5-generation check run works; the label report awaits review. No long run yet.
+Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. T1, T2 and T3a are done and a 5-generation check run works; T3b (the training window) and T4 are done, T5 is partly done. The label report awaits review.
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_implementation_plan.md`](./fp1_formant_vad_implementation_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
@@ -187,7 +187,7 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D17**: Manual changes are allowed at any time (your decision). A run with at least one manual child is marked GUIDED. It can win and ship like any other, but only untouched runs count when NEAT is compared with normal training. Otherwise that comparison would measure your skill, not NEAT's.
 - **D18**: A manual child is an ordinary child: it is scored, grouped into species and bred like the rest, and it dies out if it scores badly. Only 'keep for N generations' protects it.
 - **D19**: The window shows development scores only. The sealed test is never visible there, so nobody can steer towards it.
-- **D20**: The window uses tkinter, which comes with Python, and runs separately from the trainer.
+- **D20**: The window is a tkinter app that is also shipped to users (your decision, 2026-12-22). It uses customtkinter (CC0) and Pillow (MIT-CMU) for its look, runs separately from the trainers, and also starts, continues and queues runs.
 - **D21**: Five formants and 16 bands (your decision, 2026-12-21). Hand-corrected reference tracks exist only for the first three formants, so labels for the fourth and fifth are checked against Praat alone.
 - **D22**: The tracker's search ranges depend on the speaker's pitch. Without this it took the fourth formant for the third in lower voices.
 - **D23**: A formant above the cut-off of band-limited audio has no label in that scene, so the network is not punished for it.
@@ -466,7 +466,7 @@ Commands: prepare, evolve, monitor, gradient, benchmark, export, smoke.
 | FP1-T-18 | `tests/test_tools/test_formant_genome.py`: `test_high_formants_start_off_and_switch_on` | A new genome has no link to formants 4 and 5 or from the high bands; over many mutations about one child in ten switches one on; ordinary mutation never does. |  |
 | FP1-T-14 | `tests/test_tools/test_guided_reproduction.py`: `test_manual_child_rules` | One request gives exactly one child, in place of a child of the lowest-scoring parents; copies are slightly mutated; kept networks survive the set number of generations; the population size stays the same; no request means exactly normal NEAT. |  |
 | FP1-T-15 | `tests/test_tools/test_genome_editor.py`: `test_edits_undo_and_checks` | Every edit gives a network the trainer can score and cross with others; undo restores it exactly; edits beyond the limits are refused with a reason. |  |
-| FP1-T-16 | `tests/test_tools/test_evolution_run_store.py`: `test_pause_command_and_crash` | Pause takes effect between generations and resume continues identically; closing or crashing the window never disturbs training. |  |
+| FP1-T-16 | `tests/test_tools/test_formant_neat_trainer.py`: `test_pause_child_and_stop_commands` | Pause takes effect between generations and resume continues identically; closing or crashing the window never disturbs training. |  |
 | FP1-T-12 | `tests/test_tools/test_vocal_event_clip_selector.py`: `test_selection_and_marks` | Only releasable clips, no uploader dominates, no clip is in two splits, and silence around a sound is not marked. |  |
 
 ## Sources
