@@ -275,12 +275,18 @@ def Config_Upgrade_V4_Eq_Params(
     """Flatten gains still equal to the old default and backfill the handle lists."""
     try:
         params = Config_Find_Node_Params(raw_nodes, NodeIds.EQ)
+        chosen_preset = any(
+            isinstance(entry, dict)
+            and entry.get(SettingsJsonKeys.PARAMS) is params
+            and entry.get(SettingsJsonKeys.ACTIVE_PRESET)
+            for entry in raw_nodes.values()
+        )
         if params is None:
             return False
         gains = params.get("gains")
         if not isinstance(gains, list):
             return False
-        if len(gains) == len(legacy_gains) and all(
+        if not chosen_preset and len(gains) == len(legacy_gains) and all(
             Config_Param_Value_Matches(value, legacy)
             for value, legacy in zip(gains, legacy_gains, strict=True)
         ):
