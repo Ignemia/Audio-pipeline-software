@@ -7,7 +7,8 @@ import pytest
 
 from src.dsp_core import AudioNode
 from src.dsp_graph.audio_pipeline_service.utils import Pipeline_Evaluate_Chain
-from src.dsp_nodes.denoise import DenoiseConstants, DenoiseSleepController, DenoiseSleepState
+from src.dsp_math import SilenceSleepController, SleepState
+from src.dsp_nodes.denoise import DenoiseConstants
 from src.dsp_nodes.speech_gate import FailPolicy, SpeechGateNode
 from tests.support.denoise_harness import DenoiseHarness as H
 from tests.support.dummy_gain_node import DummyGainNode
@@ -165,12 +166,12 @@ class TestDenoiseSleep:
     def test_controller_states(self) -> None:
         """Silence counts only once it has lasted for the whole drain."""
         try:
-            controller = DenoiseSleepController()
+            controller = SilenceSleepController()
             seen = [controller.m_update(True, True, 100, 250) for _ in range(5)]
-            assert seen == [DenoiseSleepState.DRAINING] * 3 + [DenoiseSleepState.ASLEEP] * 2
-            assert controller.m_update(True, False, 100, 250) == DenoiseSleepState.ACTIVE
-            assert controller.m_update(True, True, 100, 250) == DenoiseSleepState.DRAINING
-            assert controller.m_update(False, True, 100, 250) == DenoiseSleepState.ACTIVE
+            assert seen == [SleepState.DRAINING] * 3 + [SleepState.ASLEEP] * 2
+            assert controller.m_update(True, False, 100, 250) == SleepState.ACTIVE
+            assert controller.m_update(True, True, 100, 250) == SleepState.DRAINING
+            assert controller.m_update(False, True, 100, 250) == SleepState.ACTIVE
             assert DenoiseConstants.CLEAR_MODEL_MEMORY
         except Exception:
             raise

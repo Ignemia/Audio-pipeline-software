@@ -13,11 +13,11 @@ from src.audio import (
     BufferSizePreset,
     DualTrackRecorderService,
     SoundDeviceStreamFactory,
-    WindowsComApartmentScope,
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
+from src.win32 import WindowsComApartmentScope
 from tests.support.fake_sound_device_module import FakeSoundDeviceModule
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 

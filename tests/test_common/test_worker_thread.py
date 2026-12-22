@@ -1,0 +1,166 @@
+"""WorkerThread: one thread at a time, also when a stop takes too long."""
+
+import threading
+import time
+
+import pytest
+
+from src.common import WorkerThread
+
+
+class TestWorkerThread:
+    """The body counts its rounds and can be made to hang."""
+
+    @staticmethod
+    def c_WaitFor(is_true: object, seconds: float = 5.0) -> bool:
+        """Poll a condition."""
+        try:
+            deadline = time.perf_counter() + seconds
+            while time.perf_counter() < deadline:
+                if callable(is_true) and is_true():
+                    return True
+                time.sleep(0.002)
+            return False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_start_stop_start(self) -> None:
+        """prepare runs for every new thread and not for one that already runs."""
+        rounds: list[int] = []
+        prepared: list[int] = []
+
+        def _body() -> None:
+            """Count until told to stop."""
+            try:
+                while worker.m_should_run():
+                    rounds.append(threading.get_ident())
+                    time.sleep(0.001)
+            finally:
+                pass
+
+        worker = WorkerThread("test", _body)
+        try:
+            assert not worker.m_is_running()
+            assert worker.m_stop(1.0).m_is_ok()
+            assert worker.m_start(lambda: prepared.append(1)).m_get_data() is True
+            assert worker.m_start(lambda: prepared.append(1)).m_get_data() is False
+            assert self.c_WaitFor(lambda: len(rounds) > 3)
+            assert worker.m_stop(1.0).m_is_ok() and not worker.m_is_running()
+            seen = len(rounds)
+            assert worker.m_start(lambda: prepared.append(1)).m_get_data() is True
+            assert self.c_WaitFor(lambda: len(rounds) > seen)
+            assert len(prepared) == 2
+        except Exception:
+            raise
+        finally:
+            worker.m_stop(1.0)
+
+    def test_thread_that_was_too_busy_to_stop_goes_on(self) -> None:
+        """The next start takes the stop request back; no second thread appears."""
+        entered = threading.Event()
+        gate = threading.Event()
+        threads: set[int] = set()
+        rounds: list[int] = []
+
+        def _body() -> None:
+            """Hang in the first round."""
+            try:
+                while worker.m_should_run():
+                    threads.add(threading.get_ident())
+                    entered.set()
+                    gate.wait(5.0)
+                    rounds.append(1)
+                    time.sleep(0.001)
+            finally:
+                pass
+
+        worker = WorkerThread("test", _body)
+        try:
+            assert worker.m_start().m_is_ok() and entered.wait(5.0)
+            assert worker.m_stop(0.02).m_is_err() and worker.m_is_running()
+            assert worker.m_start().m_get_data() is False
+            gate.set()
+            assert self.c_WaitFor(lambda: len(rounds) > 5)
+            assert len(threads) == 1
+        except Exception:
+            raise
+        finally:
+            gate.set()
+            worker.m_stop(1.0)
+
+    def test_thread_that_is_leaving_is_replaced(self) -> None:
+        """A body that already saw the stop never comes back; a new thread takes over."""
+        leaving = threading.Event()
+        threads: list[int] = []
+
+        def _body() -> None:
+            """Take a while to leave."""
+            try:
+                threads.append(1)
+                while worker.m_should_run():
+                    time.sleep(0.001)
+                leaving.set()
+                time.sleep(0.1)
+            finally:
+                pass
+
+        worker = WorkerThread("test", _body)
+        try:
+            assert worker.m_start().m_is_ok()
+            assert worker.m_stop(0.02).m_is_err() and leaving.wait(5.0)
+            assert worker.m_start().m_get_data() is True
+            assert self.c_WaitFor(lambda: len(threads) == 2) and worker.m_is_running()
+        except Exception:
+            raise
+        finally:
+            assert worker.m_stop(1.0).m_is_ok()
+
+    def test_body_that_crashed_can_be_started_again(self) -> None:
+        """An error ends the thread; the next start is a fresh one."""
+        runs: list[int] = []
+
+        def _body() -> None:
+            """Fail at once."""
+            try:
+                runs.append(1)
+                raise ValueError("broken")
+            finally:
+                pass
+
+        worker = WorkerThread("test", _body)
+        try:
+            for count in (1, 2):
+                assert worker.m_start().m_is_ok()
+                assert self.c_WaitFor(lambda: not worker.m_is_running())
+                assert len(runs) == count
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_thread_that_never_leaves_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Start fails instead of running two threads."""
+        gate = threading.Event()
+        monkeypatch.setattr(WorkerThread, "LEAVE_TIMEOUT_S", 0.02)
+
+        def _body() -> None:
+            """See the stop, then hang."""
+            try:
+                while worker.m_should_run():
+                    time.sleep(0.001)
+                gate.wait(5.0)
+            finally:
+                pass
+
+        worker = WorkerThread("test", _body)
+        try:
+            assert worker.m_start().m_is_ok()
+            assert worker.m_stop(0.05).m_is_err()
+            assert worker.m_start().m_is_err()
+        except Exception:
+            raise
+        finally:
+            gate.set()
+            assert worker.m_stop(1.0).m_is_ok()

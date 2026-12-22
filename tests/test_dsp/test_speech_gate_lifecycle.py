@@ -5,9 +5,13 @@ import time
 from typing import Any
 
 import numpy as np
+import pytest
 
 from src.app import DefaultPipelineCatalog
 from src.dsp_graph import AudioPipelineService, AuditionShadowPool
+from src.dsp_nodes.speech_gate import SpeechGateConstants
+from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
+from tests.support.blocking_vad_runner import BlockingVadRunner
 from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
@@ -105,3 +109,30 @@ class TestSpeechGateLifecycle:
             raise
         finally:
             pass
+
+    def test_worker_that_was_too_busy_to_stop_goes_on(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """KD-065: after a stop that timed out, the next start must keep speech detection alive."""
+        monkeypatch.setattr(SpeechGateConstants, "WORKER_JOIN_TIMEOUT_S", 0.05)
+        runner = BlockingVadRunner()
+        worker = VadInferenceWorker()
+        block = np.zeros(4800, np.float32)
+        try:
+            assert worker.m_configure(K.RATE, runner).m_is_ok() and worker.m_start().m_is_ok()
+            worker.m_push(block, block.size)
+            assert runner.m_entered.wait(5.0)
+            assert worker.m_stop().m_is_err()
+            assert worker.m_start().m_is_ok()
+            runner.m_open.set()
+            deadline = time.perf_counter() + 5.0
+            before = runner.m_hops
+            while runner.m_hops < before + 20 and time.perf_counter() < deadline:
+                worker.m_push(block, block.size)
+                time.sleep(0.01)
+            assert runner.m_hops >= before + 20
+        except Exception:
+            raise
+        finally:
+            runner.m_open.set()
+            assert worker.m_stop().m_is_ok()
