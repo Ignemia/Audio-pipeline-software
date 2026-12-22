@@ -21,6 +21,8 @@ class DesignStore:
     FOLDER: str = "designs"
     DRAFT: str = "draft.pkl"
     WAITING: str = "waiting"
+    DELIVERED: str = "inserted"  # in the run's own folder
+    HISTORY: str = "history.jsonl"
     LIVE: tuple[str, ...] = ("running", "paused")
 
     def __init__(self, root: Path) -> None:
@@ -38,9 +40,7 @@ class DesignStore:
         """Write a file whole."""
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            partial = path.with_suffix(".tmp")
-            partial.write_bytes(pickle.dumps(value))
-            partial.replace(path)
+            EvolutionRunFolder.s_Write(path, pickle.dumps(value))
             return True
         except OSError:
             return False
@@ -183,12 +183,22 @@ class DesignStore:
             pass
 
     def m_deliver(self, name: str, folder: Path) -> int:
-        """Hand the waiting designs to a runner that is about to start."""
+        """Hand the waiting designs to a runner that is about to start.
+
+        The run keeps them in its folder. When it broke off before its first results were saved
+        and starts again, it gets them once more.
+        """
         try:
             link, count = EvolutionRunFolder(folder), 0
+            kept = Path(folder) / self.DELIVERED
+            lost = kept.is_dir() and not (Path(folder) / self.HISTORY).is_file()
+            again = sorted(kept.glob("*.pkl")) if lost else []
+            for path in again:
+                count += int(link.m_send_command(link.CHILD, pickle.loads(link.s_Read(path))))
             for path in sorted((self.__m_folder / self.WAITING / name).glob("*.pkl")):
-                if link.m_send_command(link.CHILD, pickle.loads(path.read_bytes())):
-                    path.unlink(missing_ok=True)
+                if link.m_send_command(link.CHILD, pickle.loads(link.s_Read(path))):
+                    kept.mkdir(parents=True, exist_ok=True)
+                    link.s_Swap(path, kept / path.name)
                     count += 1
             return count
         except Exception as exc:

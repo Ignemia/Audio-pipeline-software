@@ -52,9 +52,8 @@ class TestTrainingSettings:
             store = EvolutionRunStore(tmp_path)
             queue = TrainingRunQueue(store, tmp_path)
             started: list[list[str]] = []
-            monkeypatch.setattr(
-                queue, "_TrainingRunQueue__m_spawn", lambda command, _: started.append(command)
-            )
+            place = "tools.vad_training.training_run_queue.training_run_queue.Queue_Spawn"
+            monkeypatch.setattr(place, lambda command, *_: started.append(command))
             rows = {row["name"]: row for _, group in store.m_read_phases() for row in group}
             for name, size in sizes.items():
                 queue.m_start_run(rows[name])

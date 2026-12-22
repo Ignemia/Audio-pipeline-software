@@ -24,6 +24,7 @@ class EvolutionRunStore:
     HISTORY_FILE: str = "history.jsonl"
     MODEL_FILES: tuple[str, ...] = ("best_model.json", "best_model_view.json")
     IDLE_SECONDS: float = 120.0
+    FIRST_SECONDS: float = 900.0  # nobody knows yet how long a generation of this run takes
     SEEDS: int = 5
     PLAN: tuple[tuple[str, str, int], ...] = (
         ("NEAT", "neat", 60), ("GRU", "gru", 60), ("HYBRID", "hybrid", 60),
@@ -81,7 +82,7 @@ class EvolutionRunStore:
                 path = Path(folder) / name
                 if not path.is_file():
                     continue
-                document = json.loads(path.read_text(encoding="utf-8"))
+                document = json.loads(EvolutionRunFolder.s_Read(path))
                 if "networks" not in document:
                     return document
                 network = document["networks"]["main"]
@@ -105,6 +106,7 @@ class EvolutionRunStore:
 
     def m_read_run(self, spec: dict[str, Any]) -> dict[str, Any]:
         """Return what the window shows for one planned run."""
+        folder = self.m_root / str(spec.get("folder", spec.get("name", "?")))
         try:
             folder = self.m_folder(spec)
             records = self.m_read_history(folder)
@@ -169,8 +171,9 @@ class EvolutionRunStore:
             return row
         except Exception:
             return {"name": str(spec.get("name", "?")), "state": "failed", "progress": 0.0,
-                    "at": "unreadable", "best": None, "auc": None, "curve": [], "folder": "",
-                    "spec": spec, "status": {}, "seconds_left": 0.0, "facts": {}, "rating": None,
+                    "at": "unreadable", "best": None, "auc": None, "curve": [],
+                    "folder": str(folder), "spec": spec, "status": {}, "seconds_left": 0.0,
+                    "facts": {}, "rating": None,
                     "resonance": None, "size": None, "ended": "", "done": 0}
         finally:
             pass
@@ -181,7 +184,8 @@ class EvolutionRunStore:
             state = str(status.get("state", "waiting"))
             pace = float(records[-1].get("seconds", 0.0)) if records else 0.0
             silent = time.time() - float(status.get("updated", 0.0))
-            if state in ("running", "paused") and silent > max(self.IDLE_SECONDS, 15.0 * pace):
+            limit = max(self.IDLE_SECONDS, 15.0 * pace) if records else self.FIRST_SECONDS
+            if state in ("running", "paused") and silent > limit:
                 return "interrupted"
             return state
         except Exception:
@@ -213,7 +217,7 @@ class EvolutionRunStore:
         try:
             path = self.m_root / self.PHASES_FILE
             if path.is_file():
-                return list(json.loads(path.read_text(encoding="utf-8"))["phases"])
+                return list(json.loads(EvolutionRunFolder.s_Read(path))["phases"])
             return self.__m_fresh_plan("")
         except (OSError, ValueError, KeyError):
             return []
@@ -245,7 +249,7 @@ class EvolutionRunStore:
             path = self.m_root / self.PHASES_FILE
             if not path.is_file():
                 return 1
-            return int(json.loads(path.read_text(encoding="utf-8")).get("round", 1))
+            return int(json.loads(EvolutionRunFolder.s_Read(path)).get("round", 1))
         except (OSError, ValueError):
             return 1
         finally:
@@ -254,7 +258,11 @@ class EvolutionRunStore:
     def m_new_round(self) -> int:
         """File the current round away and plan the next one; returns the new number."""
         try:
-            number, phases = self.m_get_round(), self.m_read_plan()
+            path = self.m_root / self.PHASES_FILE
+            number, phases = 1, self.__m_fresh_plan("")
+            if path.is_file():  # an error here must not count as "round 1": it would be reused
+                known = json.loads(EvolutionRunFolder.s_Read(path))
+                number, phases = int(known.get("round", 1)), list(known["phases"])
             runs = [
                 {"name": run["name"], "folder": run.get("folder", run["name"]),
                  "minutes": run.get("minutes", 0), "method": run.get("kind", "neat")}
@@ -267,10 +275,7 @@ class EvolutionRunStore:
             done = {"name": f"Round {number}", "round": True, "runs": runs}
             plan = self.__m_fresh_plan(f"round{number + 1}/")
             document = {"round": number + 1, "phases": [*plan, done, *earlier]}
-            path = self.m_root / self.PHASES_FILE
-            partial = path.with_suffix(".tmp")
-            partial.write_text(json.dumps(document, indent=1), encoding="utf-8")
-            partial.replace(path)
+            EvolutionRunFolder.s_Write(path, json.dumps(document, indent=1).encode("utf-8"))
             return number + 1
         except ValueError:
             raise

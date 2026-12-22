@@ -131,7 +131,7 @@ class EvolutionRunFolder:
         try:
             if generation >= 0:
                 name = f"{self.WINNERS}/{generation:06d}.pkl"
-                return pickle.loads((self.m_path / name).read_bytes())
+                return pickle.loads(self.s_Read(self.m_path / name))
             return self.m_read_file(self.FRONT_RUNNER)
         except (OSError, pickle.UnpicklingError, EOFError):
             return None
@@ -141,7 +141,7 @@ class EvolutionRunFolder:
     def m_read_file(self, name: str) -> Any:
         """Return the network in one of the run's own files; None when missing."""
         try:
-            stored = pickle.loads((self.m_path / name).read_bytes())
+            stored = pickle.loads(self.s_Read(self.m_path / name))
             return stored[1] if isinstance(stored, tuple) else stored
         except (OSError, pickle.UnpicklingError, EOFError):
             return None
@@ -190,19 +190,41 @@ class EvolutionRunFolder:
         finally:
             pass
 
-    def __m_replace(self, name: str, content: bytes) -> bool:
+    @staticmethod
+    def s_Swap(partial: Path, path: Path) -> Path:
+        """Put a finished file in its final place; waits while the other side is reading there.
+
+        Windows refuses to replace a file that is open, even for a moment.
+        """
+        try:
+            for _ in range(250):
+                try:
+                    return partial.replace(path)
+                except PermissionError:
+                    time.sleep(0.02)
+            return partial.replace(path)
+        except OSError:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Write(path: Path, content: bytes) -> Path:
         """Write a file next to its final place, then swap it in."""
         try:
-            path = self.m_path / name
             partial = path.with_suffix(".tmp")
             partial.write_bytes(content)
-            for _ in range(100):
-                try:
-                    partial.replace(path)
-                    return True
-                except PermissionError:  # the other side is reading it right now
-                    time.sleep(0.02)
-            return False
+            return EvolutionRunFolder.s_Swap(partial, path)
+        except OSError:
+            raise
+        finally:
+            pass
+
+    def __m_replace(self, name: str, content: bytes) -> bool:
+        """Write one of the run's files; False when that is not possible."""
+        try:
+            self.s_Write(self.m_path / name, content)
+            return True
         except OSError:
             return False
         finally:

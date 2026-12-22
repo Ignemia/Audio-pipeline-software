@@ -3,6 +3,7 @@
 import copy
 import json
 import random
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -271,5 +272,28 @@ def Formant_Write_Model(path: Path, weights: SpeechNetworkWeights, note: dict[st
         return path
     except Exception as exc:
         raise RuntimeError(f"cannot write model: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Restore(restore: Callable[[str], Any], newest: Path) -> Any:
+    """Return the population of a checkpoint, or of an earlier one when it is damaged.
+
+    A checkpoint is damaged when the computer was switched off while it was written.
+    """
+    try:
+        def Number(path: Path) -> int:
+            """Return the generation in a checkpoint's name."""
+            return int(path.name.split("-")[1])
+
+        files = sorted(newest.parent.glob("checkpoint-*"), key=Number, reverse=True)
+        for path in [path for path in files if Number(path) <= Number(newest)]:
+            try:
+                return restore(str(path))
+            except Exception as exc:
+                print(f"{path.name} cannot be read, trying an earlier one: {exc}", flush=True)
+        raise RuntimeError("no checkpoint of this run can be read")
+    except Exception:
+        raise
     finally:
         pass

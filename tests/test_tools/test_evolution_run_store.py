@@ -12,7 +12,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.evolution_run_store.utils import Run_End_Reason, Run_Network_Size
 from tools.vad_training.training_run_queue import TrainingRunQueue
-from tools.vad_training.training_run_queue.utils import Queue_Next_Round
+from tools.vad_training.training_run_queue.utils import Queue_Next_Round, Queue_Update_Tried
 
 
 class TestEvolutionRunStore:
@@ -224,16 +224,16 @@ class TestEvolutionRunStore:
             tried = {rows[0]["folder"], rows[5]["folder"], rows[6]["folder"]}
             for row in (rows[0], rows[5], rows[6]):
                 row["state"] = "running"
-            queue.m_update_tried(rows, seen, tried)
+            Queue_Update_Tried(rows, seen, tried)
             rows[5]["state"] = rows[0]["state"] = "stopped"
-            queue.m_update_tried(rows, seen, tried)
+            Queue_Update_Tried(rows, seen, tried)
             assert not queue.m_is_ready(rows[5], rows, tried), "not at once"
             rows[6]["state"] = "finished"
-            queue.m_update_tried(rows, seen, tried)
+            Queue_Update_Tried(rows, seen, tried)
             assert queue.m_is_ready(rows[5], rows, tried)
             assert not queue.m_is_ready(rows[0], rows, tried), "other methods are not concerned"
             tried.add(rows[5]["folder"])
-            queue.m_update_tried(rows, seen, tried)
+            Queue_Update_Tried(rows, seen, tried)
             assert not queue.m_is_ready(rows[5], rows, tried), "one finish counts once"
             assert queue.m_change_slots({"neat": 0, "gru": 0, "hybrid": 0})
             assert queue.m_run({"neat": 0, "gru": 0, "hybrid": 0}) == 0

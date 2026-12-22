@@ -27,22 +27,29 @@ class TestTrainingClock:
             now = [1000.0]
             monkeypatch.setattr(CLOCK, lambda: now[0])
             clock, hour = TrainingClock(-8 * 3600.0), 3600.0
+
+            def Train(seconds: float) -> float:
+                """Let time pass in minutes, as the queue sees it."""
+                for _ in range(round(seconds / 60.0)):
+                    now[0] += 60.0
+                    clock.m_tick(True)
+                return clock.m_get_trained()
+
             now[0] += 500.0
             assert clock.m_tick(False) == 0.0, "a translation does not count"
-            now[0] += 7.8 * hour
-            assert clock.m_tick(True) == pytest.approx(7.8 * hour) and clock.m_may_start()
+            assert Train(7.8 * hour) == pytest.approx(7.8 * hour) and clock.m_may_start()
             assert clock.m_get_end() == pytest.approx(now[0] + 0.2 * hour)
-            now[0] += 0.05 * hour
-            clock.m_tick(True)
+            Train(0.05 * hour)
             assert not clock.m_may_start() and not clock.m_is_over(0.0)
             assert not clock.m_is_too_long(5 * hour), "nothing is cut before the time is up"
-            now[0] += 0.15 * hour
-            clock.m_tick(True)
+            Train(0.15 * hour)
             assert not clock.m_is_too_long(1700.0) and clock.m_is_too_long(1900.0)
             assert not clock.m_is_over(500.0)
-            now[0] += 0.5 * hour
-            clock.m_tick(True)
+            Train(0.5 * hour)
             assert clock.m_is_over(0.0)
+            slept = TrainingClock(-hour)
+            now[0] += 9 * hour
+            assert slept.m_tick(True) <= 600.0, "a night asleep is not training"
             stuck = TrainingClock(-hour)
             for _ in range(30):
                 now[0] += 60.0
@@ -58,7 +65,8 @@ class TestTrainingClock:
         try:
             monkeypatch.setattr(CLOCK, lambda: 1000.0)
             due, free = TrainingClock(1100.0), TrainingClock(0.0)
-            assert not due.m_is_over(10.0) and due.m_is_over(50.0) and due.m_may_start()
+            assert not due.m_is_over(10.0) and due.m_is_over(50.0)
+            assert TrainingClock(1200.0).m_may_start() and not due.m_may_start()
             assert due.m_get_end() == 1100.0 and due.m_get_wanted() == 0.0
             assert not free.m_is_over(1e9) and free.m_get_end() == 0.0
             assert not due.m_is_too_long(1e9)
@@ -115,6 +123,7 @@ class TestTrainingClock:
                     name = f"NEAT {number}"
                     rows.append({
                         "name": name, "folder": str(tmp_path / name), "facts": {},
+                        "status": {"updated": now[0]}, "at": "",
                         "state": states.get(name, "waiting"), "spec": {"kind": "neat"},
                         "seconds_left": left.get(name, 3600.0) - (now[0] - 1e6),
                     })

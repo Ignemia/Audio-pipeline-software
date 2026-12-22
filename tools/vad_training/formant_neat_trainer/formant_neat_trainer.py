@@ -19,6 +19,7 @@ from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Found,
     Formant_Guided_Type,
     Formant_Make_Guided,
+    Formant_Restore,
     Formant_Write_Model,
     Formant_Write_Settings,
 )
@@ -208,8 +209,8 @@ class FormantNeatTrainer:
             if improved:
                 self.__m_best = (score, winners[pick])
                 saved = self.__m_save(self.__m_generation + 1)
-                if saved.m_is_err():
-                    raise RuntimeError(saved.m_get_message())
+                if saved.m_is_err():  # the next improvement, or the end, writes it again
+                    print(saved.m_get_message(), flush=True)
             record: dict[str, Any] = {
                 "generation": float(self.__m_generation),
                 "batch_loss": float(losses[order[0]]),
@@ -269,7 +270,9 @@ class FormantNeatTrainer:
             np.random.seed(seed)
             self.__m_rng = np.random.default_rng(seed)
             if self.__m_checkpoint:
-                population = neat.Checkpointer.restore_checkpoint(self.__m_checkpoint)
+                population = Formant_Restore(
+                    neat.Checkpointer.restore_checkpoint, Path(self.__m_checkpoint)
+                )
                 self.__m_generation = population.generation
                 self.__m_restore_best(Path(self.__m_checkpoint).parent)
                 Formant_Make_Guided(population)
@@ -304,6 +307,7 @@ class FormantNeatTrainer:
             self.__m_link.m_write_status(state=state)
             return saved
         except Exception as exc:
+            self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"Evolution failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -481,12 +485,8 @@ class FormantNeatTrainer:
             self.__m_link.m_write_status(facts=self.__m_facts)
             path = self.__m_folder / self.BEST_MODEL
             partial = path.with_suffix(".tmp")
-            Formant_Write_Model(partial, weights, note).replace(path)
-            stored = self.__m_folder / self.FRONT_RUNNER
-            partial = stored.with_suffix(".tmp")
-            with open(partial, "wb") as handle:
-                pickle.dump(self.__m_best, handle)
-            partial.replace(stored)
+            self.__m_link.s_Swap(Formant_Write_Model(partial, weights, note), path)
+            self.__m_link.s_Write(self.__m_folder / self.FRONT_RUNNER, pickle.dumps(self.__m_best))
             return ServiceResult.s_Ok(str(path), json.dumps(note))
         except Exception as exc:
             return ServiceResult.s_Err(f"Saving failed: {exc}", StatusCode.ERROR)
