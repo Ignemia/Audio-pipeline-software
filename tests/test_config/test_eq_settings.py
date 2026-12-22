@@ -9,7 +9,9 @@ from src.config import (
     SettingsJsonKeys,
     SettingsSchemaConstants,
     SettingsSchemaMigrator,
+    SettingsValueDomainResolver,
 )
+from src.dsp_core import NodeIds
 from tests.support.eq_probe import EqProbe as P
 
 
@@ -90,6 +92,42 @@ class TestEqSettings:
             gains = [float(g) for g in P.OLD_DEFAULT_GAINS]
             gains[index] += 1.0
             assert self.c_Migrated(self.c_Document(gains))["gains"] == gains
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_edited_curve_gains_the_handle_lists(self) -> None:
+        """A migrated curve gets one slope and one manual flag per point."""
+        try:
+            params = self.c_Migrated(self.c_Document([1.0] * 10))
+            assert params["slopes"] == [0.0] * 10
+            assert params["slopeManual"] == [0] * 10
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("version", [5, 6])
+    def test_denoiser_versions_also_upgrade(self, version: int) -> None:
+        """Versions 5 and 6 (M16) still get the flat default."""
+        try:
+            doc = self.c_Document(list(P.OLD_DEFAULT_GAINS))
+            doc[SettingsJsonKeys.SCHEMA_VERSION] = version
+            assert self.c_Migrated(doc)["gains"] == [0.0] * 10
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("key", "bounds"), [("bandCount", (3, 32)), ("outGain", (-18.0, 18.0))]
+    )
+    def test_saved_values_have_the_spec_bounds(self, key: str, bounds: tuple) -> None:
+        """EQ-R5: the settings loader knows the ranges."""
+        try:
+            domain = SettingsValueDomainResolver().m_resolve_node_field(NodeIds.EQ, key)
+            assert domain is not None and domain.m_get_bounds() == bounds
         except Exception:
             raise
         finally:

@@ -123,3 +123,13 @@ Välimäki & Reiss 2016 `doi.org/10.3390/app6050129`; Välimäki & Liski 2017 `d
 (abstract; method via `doi.org/10.1109/TASLP.2019.2935809`); Bolton 1975 `doi.org/10.1016/0010-4485(75)90086-X`
 and Fritsch & Carlson 1980 `doi.org/10.1137/0717021` (not read). Elliptic design: SciPy `ellipord` / `ellip`; a
 literature source is added to the dossier in P0.
+
+## Implementation notes
+
+### Settings (schema 7)
+- New saves start flat: 10 spec bands, `pchip`, one `slopes` and `slopeManual` entry per point.
+- Migration from schema 4 (and M16's 5 and 6): gains still equal to the old factory curve become flat and the
+  curve type `pchip`; any edited curve is kept and only gains the two handle lists.
+- The loader bounds `bandCount` (3-32) and `outGain` (±18 dB); list contents are checked by the node.
+- Tests: `tests/test_config/test_eq_settings.py` (unit).
+
