@@ -682,12 +682,12 @@ Everything below is **not** covered by automated tests and has no dated verified
 ## MILESTONE 14: Multi-Band Graphic EQ Node
 
 ### Task 14-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp_nodes/eq/node.py`)
-- [ ] Implement cascaded Direct Form II Transposed Biquad Peaking EQ bank supporting 7-band, 10-band, 15-band, and Custom band counts ($3\text{–}32$ bands), custom band center `frequencies`, `gains` ($-18\text{ dB}$ to $+18\text{ dB}$), `outGain`, curve interpolation evaluators (`bezier`, `bspline`, `polyline`, `catmull`), and analytical frequency response $|H_{\text{total}}(f)|$, wired to `PUT /api/nodes/eq`
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Flat $0\text{ dB}$ identity test, band boost/cut accuracy, custom frequency spacing stability, analytical curve vs. empirical FFT impulse response match)
+- [ ] Implement the visual equalizer: up to 32 bands, -18 to +18 dB with band removal at the bottom, six curve types, matched bells and shelves fitted to the drawn curve, the actual response reported to the popup (`DSP_SPECIFICATION.md` section 8, plan `docs/plans/m14_visual_eq_plan.md`), wired to `PUT /api/nodes/eq`
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Flat $0\text{ dB}$ identity test, band boost/cut accuracy, custom frequency spacing stability, analytical curve vs. empirical FFT impulse response match)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests

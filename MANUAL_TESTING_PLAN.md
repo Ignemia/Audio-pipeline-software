@@ -643,3 +643,20 @@ Run the DSP contract test suite:
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`, "Finish testing compressor and limiter (M12)").
+
+---
+
+## 🧪 Test Case 27 (BACKLOG.md "Finish testing the visual equalizer (M14)", Task 14-001): Visual Equalizer by Ear and Hand
+
+1. Start the app, connect headphones and open the **Graphic EQ** popup while speaking. All points start at 0 dB.
+2. Drag single points up and down. The sound follows during the drag, without clicks.
+3. Drag the first point to the bottom (tag **HP**), the last (**LP**) and a middle one (**CUT**). Those bands
+   become inaudible and are shaded.
+4. Switch **Bands** between 7, 10, 15 and a typed number from 3 to 32. The curve shape stays.
+5. In Advanced mode try all six curve types; with tangent handles, drag a handle. Unlock **Freq** and move a
+   point sideways. Focus and leave a frequency box: its value does not change.
+6. Move **Output gain**, pick each preset, then Cancel: the earlier sound returns. Apply, restart, reopen: the
+   settings are kept.
+
+### Observed Verification Notes
+- **Live Result**: pending.

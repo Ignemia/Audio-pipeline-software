@@ -8,6 +8,15 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Finish testing the visual equalizer (M14)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented with unit tests on 2026-12-22, **not** marked finished. Integration, smoke and API
+  tests were not run (FP-1 training was running), including `tests/test_api/test_eq_api.py` and the older API
+  and smoke tests edited for the equalizer. The popup has not been opened in a browser.
+- **Manual tests:** Test Case 27
+- **Issues:** none
+
 ## Finish testing settings persistence, offline runner, HPF and the virtual input (M03, M10, M21)
 
 - **Tag:** `Manual testing pending`
