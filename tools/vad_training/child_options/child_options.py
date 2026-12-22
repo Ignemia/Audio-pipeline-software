@@ -15,6 +15,7 @@ class ChildOptions:
     TOTAL: str = "into the whole generation"
     LOWEST: str = "Child of the weakest parents"
     RANDOM: str = "Random child"
+    PRETRAINED_COPIES: int = 6  # per batch: the network itself and five mutations
     EVERY: str = "Every NEAT runner"
     KINDS: tuple[tuple[str, str], ...] = (
         ("change", "Change weights"), ("flip", "Flip weights"),
@@ -150,13 +151,15 @@ class ChildOptions:
             pass
 
     def m_request(
-        self, genome: Any, parent_id: int, population: int, batches: int = 1
+        self, genome: Any, parent_id: int, population: int, batches: int = 1,
+        pretrained: bool = False,
     ) -> ManualChildRequest:
         """Return the request for the trainer; raises ValueError with a readable reason."""
         try:
             copies, keep = self.__m_copies.get().strip(), self.__m_keep.get().strip()
             each = self.__m_place.get() == self.EACH
             most = max(1, population // 10 // (batches if each else 1))
+            most = max(most, self.PRETRAINED_COPIES) if pretrained else most
             if not copies.isdigit() or not 1 <= int(copies) <= most:
                 raise ValueError(f"Copies must be a number from 1 to {most}")
             if not keep.isdigit() or int(keep) > 1000:

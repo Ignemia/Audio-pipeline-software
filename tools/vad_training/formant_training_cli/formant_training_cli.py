@@ -20,6 +20,7 @@ from tools.vad_training.formant_training_cli.utils import (
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.hybrid_trainer import HybridTrainer
+from tools.vad_training.pretrain_job import PretrainJob
 from tools.vad_training.training_run_queue import TrainingRunQueue
 
 
@@ -34,7 +35,8 @@ class FormantTrainingCli:
             parser.add_argument(
                 "command",
                 choices=(
-                    "prepare", "seal", "evolve", "gradient", "translate", "queue", "monitor"
+                    "prepare", "seal", "evolve", "gradient", "translate", "queue", "monitor",
+                    "pretrain",
                 ),
             )
             parser.add_argument("--data", default=K.DATA_DIR)
@@ -155,6 +157,9 @@ class FormantTrainingCli:
                 done = ChampionTranslator(store).m_translate(args.genome, Path(args.run))
                 print(done.m_get_message())
                 return 1 if done.m_is_err() else 0
+            if args.command == "pretrain":  # <runs>/designs/pretraining/<number>
+                folder = Path(args.run).resolve()
+                return PretrainJob(folder.parents[2], Path(args.data)).m_work(folder)
             if args.command == "gradient":
                 return FormantTrainingCli.c_Gradient(args)
             return FormantTrainingCli.c_Evolve(args)

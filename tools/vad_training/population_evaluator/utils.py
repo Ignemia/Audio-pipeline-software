@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.training_rating.utils import SPEECH_FOUND, WHISPER_HEARD, WHISPER_HOPS
 
 
 def Population_Node_Layers(genome: Any, output_count: int) -> dict[int, int]:
@@ -96,5 +97,56 @@ def Population_Trained_Values(genome: Any) -> int:
         return links + 2 * len(genome.nodes)
     except Exception:
         return N.MAX_NODES * N.MAX_NODES
+    finally:
+        pass
+
+
+def Population_Whispers_Dropped(
+    torch: Any, scores: Any, labels: np.ndarray, bands: np.ndarray
+) -> Any:
+    """Return the share of whispers every genome drops, counted like Rating_Whispers_Dropped.
+
+    scores is (genomes, scenes, hops after the burn-in). A whisper is dropped when less than half
+    of it is heard at the setting that finds 90 % of all speech.
+    """
+    try:
+        truth = labels[:, -scores.shape[2] :]
+        spoken = scores[:, torch.from_numpy(truth).to(scores.device)]
+        if spoken.shape[1] == 0:
+            return torch.zeros(scores.shape[0], device=scores.device)
+        place = max(1, round((1.0 - SPEECH_FOUND) * spoken.shape[1]))
+        threshold = spoken.kthvalue(place, dim=1).values
+        shares = []
+        for scene in np.flatnonzero(truth.any(axis=1) & ~np.isfinite(bands).any(axis=1)):
+            edges = np.flatnonzero(np.diff(np.r_[0, truth[scene].astype(np.int8), 0]))
+            heard = (scores[:, scene] > threshold[:, None]).float()
+            for begin, end in zip(edges[::2], edges[1::2], strict=True):
+                if end - begin >= WHISPER_HOPS:
+                    shares.append(heard[:, begin:end].mean(dim=1))
+        if not shares:
+            return torch.zeros(scores.shape[0], device=scores.device)
+        return (torch.stack(shares) < WHISPER_HEARD).float().mean(dim=0)
+    except Exception as exc:
+        raise ValueError(f"whispers cannot be counted: {exc}") from exc
+    finally:
+        pass
+
+
+def Population_Speech_Found(torch: Any, scores: Any, labels: np.ndarray) -> Any:
+    """Return how well every genome separates speech from the rest, like Formant_Activation_Auc.
+
+    scores is (genomes, scenes, hops after the burn-in); 0.5 is guessing and 1 perfect.
+    """
+    try:
+        truth = torch.from_numpy(labels[:, -scores.shape[2] :]).to(scores.device)
+        spoken, other = scores[:, truth].contiguous(), scores[:, ~truth].contiguous()
+        if spoken.shape[1] == 0 or other.shape[1] == 0:
+            return torch.full((scores.shape[0],), 0.5, device=scores.device)
+        order = other.sort(dim=1).values
+        below = torch.searchsorted(order, spoken).double().mean(dim=1)
+        level = torch.searchsorted(order, spoken, right=True).double().mean(dim=1)
+        return ((below + level) / (2.0 * other.shape[1])).float()
+    except Exception as exc:
+        raise ValueError(f"speech cannot be compared: {exc}") from exc
     finally:
         pass
