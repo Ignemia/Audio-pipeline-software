@@ -12,6 +12,7 @@ from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.ui_window_settings import UiWindowSettings
 from src.dsp_core import NodeConfigMode
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
+from src.dsp_nodes.denoise import DenoiseParameterConfig
 
 if TYPE_CHECKING:
     from src.config.user_settings_document import UserSettingsDocument
@@ -136,14 +137,7 @@ class DefaultSettingsFactory:
             "minLevelDb": -50.0,
             "modelPath": "",
         },
-        "denoise": {
-            "model": "RNNoise",
-            "limit": 28,
-            "quality": "float32",
-            "hopSize": "10 ms (480 spl)",
-            "sampleLength": "5 seconds",
-            "vadThresh": 0.50,
-        },
+        "denoise": DenoiseParameterConfig().m_get_defaults(),
         "hpf": {
             "cutoff": 85,
             "slope": "18 dB/oct",

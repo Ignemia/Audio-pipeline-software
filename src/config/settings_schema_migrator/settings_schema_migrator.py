@@ -14,6 +14,7 @@ from src.config.settings_schema_migrator.utils import (
     Config_Matches_V2_Gate_Aec_Coords,
     Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
+    Config_Upgrade_V4_Denoise,
 )
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge
@@ -369,9 +370,21 @@ class SettingsSchemaMigrator:
                     cls.V3_LEGACY_LIMITER_PARAMS,
                 )
 
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = (
-                SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            )
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V4
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @classmethod
+    def c_UpgradeV4ToV5(cls, upgraded: dict[str, object]) -> bool:
+        """Replace the RNNoise / DeepFilterNet denoise parameters with the M16 set."""
+        try:
+            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
+            if isinstance(raw_nodes, dict):
+                Config_Upgrade_V4_Denoise(raw_nodes)
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V5
             return True
         except Exception:
             return False
@@ -419,6 +432,9 @@ class SettingsSchemaMigrator:
                 current_ver = SettingsSchemaConstants.SCHEMA_V3
             if current_ver == SettingsSchemaConstants.SCHEMA_V3:
                 SettingsSchemaMigrator.c_UpgradeV3ToV4(upgraded)
+                current_ver = SettingsSchemaConstants.SCHEMA_V4
+            if current_ver == SettingsSchemaConstants.SCHEMA_V4:
+                SettingsSchemaMigrator.c_UpgradeV4ToV5(upgraded)
                 current_ver = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = current_ver
 

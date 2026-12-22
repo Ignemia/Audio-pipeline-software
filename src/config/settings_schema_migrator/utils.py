@@ -6,6 +6,8 @@ from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.dsp_core import NodeIds
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseParameterConfig, DenoiseParamKeys
 
 
 def Config_Matches_Topology(
@@ -203,6 +205,36 @@ def Config_Upgrade_V3_Node_Params(
                 params[key] = v4_defaults[key]
         for key, default_val in v4_defaults.items():
             params.setdefault(key, deepcopy(default_val))
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Upgrade_V4_Denoise(raw_nodes: dict[str, object]) -> bool:
+    """Old engines become Automatic, "Off" disables the node, the strength is kept and clamped."""
+    try:
+        from src.api import NodeIdNormalizer
+
+        config = DenoiseParameterConfig()
+        for raw_id, entry in raw_nodes.items():
+            if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.DENOISE or not isinstance(
+                entry, dict
+            ):
+                continue
+            old = entry.get(SettingsJsonKeys.PARAMS)
+            old = old if isinstance(old, dict) else {}
+            params = config.m_get_defaults()
+            if old.get(DenoiseParamKeys.MODEL) == DenoiseConstants.LEGACY_OFF_MODEL:
+                entry[SettingsJsonKeys.ENABLED] = False
+            limit = old.get(DenoiseParamKeys.LIMIT)
+            if isinstance(limit, (int, float)) and not isinstance(limit, bool):
+                clamped = min(
+                    max(float(limit), DenoiseConstants.MIN_LIMIT_DB), DenoiseConstants.MAX_LIMIT_DB
+                )
+                config.m_commit(DenoiseParamKeys.LIMIT, clamped, params)
+            entry[SettingsJsonKeys.PARAMS] = params
         return True
     except Exception:
         return False

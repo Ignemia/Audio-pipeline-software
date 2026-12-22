@@ -6,12 +6,14 @@ from src.dsp_core import NodeIds
 class SettingsSchemaConstants:
     """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 4
+    CURRENT_SCHEMA_VERSION: int = 5
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
     SCHEMA_V2: int = 2
     SCHEMA_V3: int = 3
+    SCHEMA_V4: int = 4
+    SCHEMA_V5: int = 5
     PARAM_MATCH_TOLERANCE: float = 1e-3
     COMP_NODE_ID: str = NodeIds.COMP
     LIMITER_NODE_ID: str = NodeIds.LIMITER
@@ -61,6 +63,7 @@ class SettingsSchemaConstants:
     )
     MSG_INVALID_SAMPLE_RATE: str = "Sample rate outside supported DSP bounds"
     MSG_INVALID_APP_MODE: str = "Unsupported app_mode; expected 'basic' or 'adv'"
+    MSG_INVALID_GAME_WARNING: str = "game_warning must be true or false"
     MSG_INVALID_HARDWARE_TIER: str = "Unsupported hardware_tier; expected budget, mid, or high"
     MSG_INVALID_OVERARCHING: str = "Unsupported active_overarching preset identifier"
     MSG_INVALID_DEVICE_INDEX: str = "Invalid 'input_device_index'"

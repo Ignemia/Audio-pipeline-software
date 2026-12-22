@@ -16,6 +16,7 @@ class SettingsJsonKeys:
     APP_MODE: str = "app_mode"
     ACTIVE_OVERARCHING: str = "active_overarching"
     HARDWARE_TIER: str = "hardware_tier"
+    GAME_WARNING: str = "game_warning"
     INPUT_DEVICE_NAME: str = "input_device_name"
     INPUT_DEVICE_HOST_API: str = "input_device_host_api"
     INPUT_DEVICE_INDEX: str = "input_device_index"
