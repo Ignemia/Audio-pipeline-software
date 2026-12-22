@@ -82,7 +82,8 @@ class FormantTrainingConstants:
 
 
     # NEAT.
-    NEAT_HIDDEN_START: int = 2
+    NEAT_HIDDEN_LEAST: int = 8  # random start networks: within the acceptable size
+    NEAT_HIDDEN_MOST: int = 12
     CHECKPOINT_EVERY: int = 10  # generations
     HIGH_FORMANT_FIRST: int = 3  # formants from this index start switched off
     HIGH_BAND_COUNT: int = 4  # the last input bands belong to them

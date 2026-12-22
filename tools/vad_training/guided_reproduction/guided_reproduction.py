@@ -85,8 +85,16 @@ class GuidedReproduction(neat.DefaultReproduction):
     def reproduce(
         self, config: Any, species: Any, pop_size: int, generation: int
     ) -> dict[int, Any]:
-        """Breed normally, then let protected and hand-made networks replace ordinary children."""
+        """Breed normally, then let protected and hand-made networks replace ordinary children.
+
+        Every species keeps its best networks. With very many species those alone would exceed the
+        population, which ends a run in neat-python, so each keeps fewer then.
+        """
+        rules = self.reproduction_config
+        usual = rules.elitism, rules.min_species_size
         try:
+            most = max(1, pop_size // max(1, 2 * len(species.species)))
+            rules.elitism, rules.min_species_size = (min(most, value) for value in usual)
             members = {
                 key: member
                 for group in species.species.values() for key, member in group.members.items()
@@ -115,7 +123,7 @@ class GuidedReproduction(neat.DefaultReproduction):
         except Exception:
             raise
         finally:
-            pass
+            rules.elitism, rules.min_species_size = usual
 
     def m_found(self, genome: Any, generations: int) -> bool:
         """Protect a network of the first generation for a while."""

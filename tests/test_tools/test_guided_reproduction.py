@@ -240,3 +240,23 @@ class TestGuidedReproduction:
             raise
         finally:
             pass
+
+    def test_very_many_species_do_not_end_a_run(self, tmp_path: Path) -> None:
+        """With a species for nearly every network each keeps fewer, for that generation only."""
+        try:
+            population = self.c_Population(tmp_path)
+            config = population.config
+            config.species_set_config.compatibility_threshold = 0.01
+            config.reproduction_config.elitism = 24
+            population.species = neat.DefaultSpeciesSet(
+                config.species_set_config, population.reporters
+            )
+            population.species.speciate(config, population.population, 0)
+            assert len(population.species.species) > 30
+            population.run(self.c_Score, 3)
+            assert len(population.population) == 60
+            assert config.reproduction_config.elitism == 24
+        except Exception:
+            raise
+        finally:
+            pass

@@ -110,7 +110,7 @@ def Formant_Write_Settings(path: Path, population: int) -> Path:
         path.write_text(
             NEAT_SETTINGS.format(
                 population=population,
-                hidden=K.NEAT_HIDDEN_START,
+                hidden=K.NEAT_HIDDEN_LEAST,
                 inputs=K.BAND_COUNT,
                 outputs=N.OUTPUT_COUNT,
             ),
