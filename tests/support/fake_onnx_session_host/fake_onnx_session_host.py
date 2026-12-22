@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult
-from src.dsp_nodes.speech_gate import OnnxSessionHost
+from src.dsp_inference import OnnxSessionHost
 
 
 class FakeOnnxSessionHost(OnnxSessionHost):
@@ -34,7 +34,12 @@ class FakeOnnxSessionHost(OnnxSessionHost):
         finally:
             pass
 
-    def m_load(self, model_path: str) -> ServiceResult[bool]:
+    def m_load(
+        self,
+        model_path: str,
+        device: object = None,  # noqa: ARG002 - signature of the real host
+        adapter_index: int = 0,  # noqa: ARG002
+    ) -> ServiceResult[bool]:
         """Pretend the model loaded."""
         try:
             self.m_loaded = True

@@ -1,0 +1,21 @@
+"""Child process for hop channel tests: python __init__.py <channel> <parent pid> [delay_s].
+
+RA_HOP_SIZE sets the samples per exchange (480 when unset).
+"""
+
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from src.dsp_inference import SharedHopChannel  # noqa: E402
+from tests.support.echo_hop_handler import EchoHopHandler  # noqa: E402
+
+if __name__ == "__main__":
+    channel = SharedHopChannel(int(os.environ.get("RA_HOP_SIZE", "480")))
+    if channel.m_attach(sys.argv[1]).m_is_ok():
+        delay_s = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
+        channel.m_set_status(SharedHopChannel.STATUS_READY, 2944, 13.5)
+        channel.m_serve(EchoHopHandler(delay_s), int(sys.argv[2]))
+        channel.m_close()

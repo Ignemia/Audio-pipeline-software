@@ -41,6 +41,25 @@ class TestArchitectureDependencies:
         finally:
             pass
 
+    def test_dsp_inference_layer(self) -> None:
+        """The inference library uses only core and math; node packages stay independent."""
+        try:
+            allowed = {DependencyRules.CORE, DependencyRules.MATH, "src.dsp_inference"}
+            edges = ImportGraphScanner.s_Scan(
+                REPO, "src.dsp_inference", DependencyRules.LIBRARY_DIRS["src.dsp_inference"]
+            )
+            assert edges
+            bad = [
+                f"{e.m_file} -> {e.m_module}"
+                for e in edges
+                if ImportGraphScanner.s_LibraryOf(e.m_module) not in allowed
+            ]
+            assert bad == []
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_core_has_no_dependencies(self) -> None:
         """Verify src.dsp_core imports no other src.* libraries."""
         try:

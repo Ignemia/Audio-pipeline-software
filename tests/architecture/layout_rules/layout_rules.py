@@ -10,6 +10,7 @@ class LayoutRules:
         "dsp_graph",
         "dsp_nodes",
         "dsp_output_controls",
+        "dsp_inference",
         "dsp_cli",
     )
     ALLOWED_MULTI_CLASS: frozenset = frozenset()

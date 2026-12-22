@@ -55,6 +55,7 @@ class TestSettingsValueDomainResolver:
             assert self.m_resolver.m_get_owned_node_ids() == frozenset(
                 {
                     NodeIds.INPUT,
+                    NodeIds.DENOISE,
                     NodeIds.AEC,
                     NodeIds.GATE,
                     NodeIds.SPEECH_GATE,
@@ -88,15 +89,27 @@ class TestSettingsValueDomainResolver:
     def test_stub_node_params_are_type_checked_without_invented_bounds(self) -> None:
         """Verify stubbed node parameters validate type cleanly without unbounded clamping."""
         try:
-            denoise_model = self.m_resolver.m_resolve_node_field(NodeIds.DENOISE, "model")
-            assert denoise_model is not None
-            assert denoise_model.m_get_kind() == ImportFieldKind.STRING
-            assert denoise_model.m_get_bounds() is None
             eq_gains = self.m_resolver.m_resolve_node_field(NodeIds.EQ, "gains")
             assert eq_gains is not None
             assert eq_gains.m_get_kind() == ImportFieldKind.NUMBER_LIST
             assert eq_gains.m_parse([-14.0, 1]) == [-14.0, 1.0]
             assert eq_gains.m_parse("nope") is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_denoise_domains(self) -> None:
+        """The denoise keys publish exact ranges and choices for tolerant import."""
+        try:
+            limit = self.m_resolver.m_resolve_node_field(NodeIds.DENOISE, "limit")
+            assert limit is not None and limit.m_get_bounds() == (6.0, 60.0)
+            model = self.m_resolver.m_resolve_node_field(NodeIds.DENOISE, "model")
+            assert model is not None
+            assert model.m_parse("dpdfnet8") == "dpdfnet8"
+            assert model.m_parse("RNNoise") is None
+            policy = self.m_resolver.m_resolve_node_field(NodeIds.DENOISE, "failPolicy")
+            assert policy is not None and policy.m_parse("mute") == "mute"
         except Exception:
             raise
         finally:

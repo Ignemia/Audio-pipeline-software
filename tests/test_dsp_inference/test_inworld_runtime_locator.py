@@ -1,0 +1,102 @@
+"""InworldRuntimeLocator and InworldEngine start-up: every unusable state has a clear reason."""
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from src.dsp_inference import InferenceConstants as C
+from src.dsp_inference import InworldRuntimeLocator, SharedHopChannel
+from src.dsp_nodes.denoise import InworldEngine
+from tools.inworld_runtime import InworldRuntimeInstaller
+
+ECHO_CHILD = Path(__file__).resolve().parents[1] / "support" / "hop_child_script" / "__init__.py"
+
+
+class TestInworldRuntimeLocator:
+    """Fake runtime folders only; nothing is installed."""
+
+    @staticmethod
+    def c_Report(folder: Path) -> dict[str, object]:
+        """Probe a folder."""
+        try:
+            report = InworldRuntimeLocator(str(folder)).m_probe().m_get_data()
+            assert report is not None
+            return report
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_runtime_states(self, tmp_path: Path) -> None:
+        """Missing, broken, outdated and ready give the right reason."""
+        try:
+            runtime = tmp_path / C.INWORLD_RUNTIME_DIR
+            assert self.c_Report(runtime)["reason"] == C.MSG_INWORLD_NOT_INSTALLED
+            python = InworldRuntimeLocator(str(runtime)).m_python_path()
+            python.parent.mkdir(parents=True)
+            python.write_bytes(b"")
+            assert self.c_Report(runtime)["reason"] == C.MSG_INWORLD_BROKEN
+            stamp = runtime / C.INWORLD_STAMP_FILE
+            stamp.write_text(json.dumps({"torch": "1.0"}), encoding="utf-8")
+            assert self.c_Report(runtime)["reason"] == C.MSG_INWORLD_OUTDATED
+            stamp.write_text(json.dumps(InworldRuntimeLocator.s_ExpectedStamp()), encoding="utf-8")
+            report = self.c_Report(runtime)
+            assert report["installed"] is True and report["reason"] == ""
+            environment = InworldRuntimeLocator(str(runtime)).m_child_environment()
+            assert environment["HF_HUB_OFFLINE"] == "1" and "PYTHONPATH" not in environment
+            missing = InworldEngine(InworldRuntimeLocator(str(tmp_path / "none")))
+            assert missing.m_start().m_get_message() == C.MSG_INWORLD_NOT_INSTALLED
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_remove_only_touches_its_own_folder(self, tmp_path: Path) -> None:
+        """A folder that is not a runtime is left alone."""
+        try:
+            foreign = tmp_path / "documents"
+            foreign.mkdir()
+            installer = InworldRuntimeInstaller(InworldRuntimeLocator(str(foreign)))
+            assert installer.m_remove().m_is_err() and foreign.is_dir()
+            steps = InworldRuntimeInstaller(
+                InworldRuntimeLocator(str(tmp_path / "x"))
+            ).m_get_steps()
+            text = " ".join(" ".join(step) for step in steps)
+            assert C.INWORLD_COMMIT in text and C.INWORLD_WEIGHTS_REVISION in text
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
+    def test_engine_runs_a_child_process(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Start, pair hops into 20 ms blocks, report delay and speed, stop (echo child)."""
+        monkeypatch.setenv("RA_HOP_SIZE", str(C.INWORLD_BLOCK_SAMPLES))
+        engine = InworldEngine(
+            child_script=str(ECHO_CHILD),
+            python_path=sys.executable,
+            block_timeout_ms=1000.0,
+            start_timeout_s=30.0,
+        )
+        try:
+            started = engine.m_start()
+            assert started.m_is_ok(), started.m_get_message()
+            assert engine.m_get_core_latency_samples() == 2944 + 480
+            assert engine.m_get_start_p99_ms() == 13.5
+            hop_out = np.zeros(480, np.float32)
+            heard = []
+            for value in (1.0, 2.0, 3.0, 4.0, 5.0):
+                assert engine.m_process_hop(np.full(480, value, np.float32), hop_out)
+                assert np.all(hop_out == hop_out[0])
+                heard.append(float(hop_out[0]))
+            assert heard == [0.0, 2.0, 4.0, 6.0, 8.0]
+            assert engine.m_reset()
+            assert engine.m_close() and not engine.m_is_alive()
+            assert not engine.m_process_hop(hop_out, hop_out)
+        except Exception:
+            raise
+        finally:
+            engine.m_close()

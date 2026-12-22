@@ -62,6 +62,7 @@ class StandardsConfig:
         "src/dsp_core",
         "src/dsp_math",
         "src/dsp_output_controls",
+        "src/dsp_inference",
         "src/dsp_graph",
         "src/dsp_cli",
         "src/dsp_nodes",

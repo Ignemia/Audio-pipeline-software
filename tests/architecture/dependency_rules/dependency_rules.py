@@ -13,7 +13,10 @@ class DependencyRules:
         "src.dsp_core": frozenset(),
         "src.dsp_math": frozenset({"src.dsp_core"}),
         "src.dsp_output_controls": frozenset({"src.dsp_core", "src.dsp_math"}),
-        "src.dsp_nodes": frozenset({"src.dsp_core", "src.dsp_math", "src.dsp_output_controls"}),
+        "src.dsp_inference": frozenset({"src.dsp_core", "src.dsp_math"}),
+        "src.dsp_nodes": frozenset(
+            {"src.dsp_core", "src.dsp_math", "src.dsp_output_controls", "src.dsp_inference"}
+        ),
         "src.dsp_graph": frozenset({"src.dsp_core", "src.dsp_math"}),
         "src.dsp_cli": frozenset({"src.dsp_core", "src.dsp_math", "src.dsp_nodes"}),
     }
@@ -32,6 +35,7 @@ class DependencyRules:
         "src.dsp_core": "src/dsp_core",
         "src.dsp_math": "src/dsp_math",
         "src.dsp_output_controls": "src/dsp_output_controls",
+        "src.dsp_inference": "src/dsp_inference",
         "src.dsp_nodes": "src/dsp_nodes",
         "src.dsp_graph": "src/dsp_graph",
         "src.dsp_cli": "src/dsp_cli",
