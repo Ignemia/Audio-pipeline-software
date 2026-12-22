@@ -1,0 +1,96 @@
+"""M14 T08: flat default and one-time flattening of the old default (EQ-R14, R15)."""
+
+from typing import Any
+
+import pytest
+
+from src.config import (
+    DefaultSettingsFactory,
+    SettingsJsonKeys,
+    SettingsSchemaConstants,
+    SettingsSchemaMigrator,
+)
+from tests.support.eq_probe import EqProbe as P
+
+
+class TestEqSettings:
+    """Defaults and schema 7."""
+
+    @staticmethod
+    def c_Document(gains: list[float]) -> dict[str, Any]:
+        """A saved schema 4 document with these EQ gains."""
+        try:
+            doc: Any = DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
+            doc[SettingsJsonKeys.SCHEMA_VERSION] = 4
+            doc[SettingsJsonKeys.NODES]["eq"][SettingsJsonKeys.PARAMS] = {
+                "bandCount": 10,
+                "frequencies": [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
+                "gains": list(gains),
+                "curveType": "bezier",
+                "lockHorizontal": True,
+                "lockVertical": False,
+                "outGain": 0.0,
+            }
+            return doc
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Migrated(doc: dict[str, Any]) -> dict[str, Any]:
+        """EQ parameters after migration."""
+        try:
+            res = SettingsSchemaMigrator.s_Migrate(doc)
+            assert res.m_is_ok(), res.m_get_message()
+            data: Any = res.m_get_data()
+            assert data[SettingsJsonKeys.SCHEMA_VERSION] == 7
+            return data[SettingsJsonKeys.NODES]["eq"][SettingsJsonKeys.PARAMS]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_r14_default_is_flat(self) -> None:
+        """EQ-R14 and R15: flat, 10 spec bands, monotone spline."""
+        try:
+            params: Any = DefaultSettingsFactory.s_CreateDefaultNodes()["eq"].m_get_params()
+            assert params["gains"] == [0.0] * 10
+            assert params["frequencies"] == list(P.BANDS_10)
+            assert params["curveType"] == "pchip"
+            assert params["slopes"] == [0.0] * 10 and params["slopeManual"] == [0] * 10
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_schema_version_is_7(self) -> None:
+        """Versions 5 and 6 belong to M16."""
+        try:
+            assert SettingsSchemaConstants.CURRENT_SCHEMA_VERSION == 7
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_r14_old_default_gains_are_flattened(self) -> None:
+        """EQ-R14: the former default becomes flat."""
+        try:
+            params = self.c_Migrated(self.c_Document(list(P.OLD_DEFAULT_GAINS)))
+            assert params["gains"] == [0.0] * 10
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("index", [0, 5, 9])
+    def test_r14_edited_curves_are_kept(self, index: int) -> None:
+        """EQ-R14: one different value means the user chose it."""
+        try:
+            gains = [float(g) for g in P.OLD_DEFAULT_GAINS]
+            gains[index] += 1.0
+            assert self.c_Migrated(self.c_Document(gains))["gains"] == gains
+        except Exception:
+            raise
+        finally:
+            pass

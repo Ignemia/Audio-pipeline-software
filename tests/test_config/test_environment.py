@@ -139,6 +139,7 @@ class TestRuntimeEnvironmentPolicy:
                 "aec",
                 "hpf",
                 "speech_gate",
+                "eq",
                 "limiter",
                 "comp",
                 "output",
@@ -148,7 +149,8 @@ class TestRuntimeEnvironmentPolicy:
                 ("gate", "aec"),
                 ("aec", "hpf"),
                 ("hpf", "speech_gate"),
-                ("speech_gate", "limiter"),
+                ("speech_gate", "eq"),
+                ("eq", "limiter"),
                 ("limiter", "comp"),
                 ("comp", "output"),
             ]
@@ -161,6 +163,7 @@ class TestRuntimeEnvironmentPolicy:
                 "aec",
                 "hpf",
                 "speech_gate",
+                "eq",
                 "limiter",
                 "comp",
                 "output",
@@ -168,7 +171,7 @@ class TestRuntimeEnvironmentPolicy:
             locked = payload[EnvironmentJsonKeys.LOCKED_NODES]
             assert isinstance(locked, list)
             assert "hpf" not in locked
-            assert "eq" in locked
+            assert "eq" not in locked
             assert "comp" not in locked
             assert "limiter" not in locked
 
