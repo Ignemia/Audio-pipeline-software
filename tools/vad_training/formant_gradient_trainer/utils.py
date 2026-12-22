@@ -1,7 +1,7 @@
 """Loss and genome handling scoped to FormantGradientTrainer."""
 
-import copy
 import math
+import pickle
 from pathlib import Path
 from typing import Any
 
@@ -11,16 +11,18 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import Champion_Variants
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
+from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Model
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.layer_search import LayerSearch
 from tools.vad_training.population_evaluator import PopulationEvaluator
-from tools.vad_training.population_evaluator.utils import Population_Node_Order
+from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import BAND_STRIDE, Rating_Band_Loss
 from tools.vad_training.training_settings import TrainingSettings
 
-WEIGHT_LIMIT: float = 8.0
-BIAS_LIMIT: float = 6.0
-TIME_CONSTANT_MAX: float = 60.0
+BEST_MODEL: str = "best_model.json"
 SOFT_OPEN_HOPS: int = 10
 WARM_UP_STEPS: int = 100
 DRAWN_UNITS: int = 14  # of each GRU layer: the most important ones
@@ -65,14 +67,54 @@ def Formant_Gradient_Loss(
         pass
 
 
-def Formant_Keep_Limits(torch: Any, weights: Any, bias: Any, leak: Any) -> bool:
-    """Keep the tuned values of an evolved network inside the limits evolution has."""
+def Formant_Losses(
+    torch: Any, rating: TrainingRating, answers: Any, truth: Any, targets: Any, hard: bool
+) -> list[Any]:
+    """Return the loss of every network in (networks, scenes, hops, 11) values."""
     try:
-        with torch.no_grad():
-            weights.clamp_(-WEIGHT_LIMIT, WEIGHT_LIMIT)
-            bias.clamp_(-BIAS_LIMIT, BIAS_LIMIT)
-            leak.clamp_(1.0 / TIME_CONSTANT_MAX, 1.0)
-        return True
+        return [
+            Formant_Gradient_Loss(torch, rating, values, truth, targets, hard)
+            for values in answers
+        ]
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Formant_Side_By_Side(
+    torch: Any, plan: TrainingSettings, genome: Any, device: Any
+) -> tuple[EvolvedTorchNetwork, LayerSearch]:
+    """Make an evolved network trainable, once for every number of layers that is allowed."""
+    try:
+        share = plan.m_get("search_share") / 100.0
+        versions = {LayerDepthBuilder.s_Depth(genome): genome}
+        if share > 0.0:
+            builder = LayerDepthBuilder(int(plan.m_get("layer_neurons")), 0)
+            lowest, highest = int(plan.m_get("layers_min")), int(plan.m_get("layers_max"))
+            versions = builder.m_versions(genome, lowest, highest)
+        network = EvolvedTorchNetwork(torch, list(versions.values()), K.BAND_COUNT, device)
+        return network, LayerSearch(list(versions), share)
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Formant_Store_Evolved(
+    folder: Path, tuned: Any, scale: tuple[np.ndarray, np.ndarray], score: float,
+    note: dict[str, Any],
+) -> str:
+    """Write a network for the app and for NEAT, replacing each file whole."""
+    try:
+        weights = Population_Genome_Weights(tuned, *scale, N.OUTPUT_COUNT)
+        path = folder / BEST_MODEL
+        Formant_Write_Model(path.with_suffix(".tmp"), weights, note).replace(path)
+        stored = folder / EvolutionRunFolder.FRONT_RUNNER
+        partial = stored.with_suffix(".tmp")
+        partial.write_bytes(pickle.dumps((score, tuned)))
+        partial.replace(stored)
+        return str(path)
     except Exception:
         raise
     finally:
@@ -141,45 +183,6 @@ def Formant_Teacher_Answers(torch: Any, path: str, features: Any) -> Any:
             )
     except Exception as exc:
         raise RuntimeError(f"teacher cannot be asked: {exc}") from exc
-    finally:
-        pass
-
-
-def Formant_Genome_Links(genome: Any, inputs: int) -> tuple[list[int], np.ndarray]:
-    """Return the app's node order and a mask of the genome's enabled links."""
-    try:
-        order = Population_Node_Order(genome, N.OUTPUT_COUNT)
-        slot = {key: index for index, key in enumerate(order)}
-        mask = np.zeros((len(order), inputs + len(order)), dtype=bool)
-        for (source, target), link in genome.connections.items():
-            if link.enabled and target in slot and (source < 0 or source in slot):
-                column = -source - 1 if source < 0 else inputs + slot[source]
-                mask[slot[target], column] = True
-        return order, mask
-    except Exception as exc:
-        raise ValueError(f"cannot read genome links: {exc}") from exc
-    finally:
-        pass
-
-
-def Formant_Tuned_Genome(
-    genome: Any, order: list[int], weights: np.ndarray, bias: np.ndarray, leak: np.ndarray
-) -> Any:
-    """Return a copy of the genome carrying gradient-tuned weights, biases and time constants."""
-    try:
-        tuned = copy.deepcopy(genome)
-        slot = {key: index for index, key in enumerate(order)}
-        inputs = weights.shape[1] - len(order)
-        for (source, target), link in tuned.connections.items():
-            if link.enabled and target in slot and (source < 0 or source in slot):
-                column = -source - 1 if source < 0 else inputs + slot[source]
-                link.weight = float(weights[slot[target], column])
-        for key, index in slot.items():
-            tuned.nodes[key].bias = float(bias[index])
-            tuned.nodes[key].time_constant = float(1.0 / leak[index])
-        return tuned
-    except Exception as exc:
-        raise ValueError(f"cannot store tuned values: {exc}") from exc
     finally:
         pass
 

@@ -26,8 +26,12 @@ class GenomeEditor:
             self.__m_genome: Any = copy.deepcopy(genome)
             self.__m_past: list[Any] = []
             self.__m_future: list[Any] = []
-            self.__m_next_node: int = self.NEW_NODE_FIRST
-            self.__m_next_link: int = -1
+            links = self.__m_genome.connections.values()
+            # translated and extended networks already hold neurons numbered like new ones
+            self.__m_next_node: int = max(
+                self.NEW_NODE_FIRST, *(key + 1 for key in self.__m_genome.nodes)
+            )
+            self.__m_next_link: int = min([0, *(link.innovation for link in links)]) - 1
         except Exception as exc:
             raise RuntimeError("Failed to initialize GenomeEditor") from exc
         finally:
@@ -105,9 +109,17 @@ class GenomeEditor:
             ]
             if not leaving:
                 return self.s_Refuse("No link leaves that layer")
+            plan = getattr(self.__m_genome, "layer_plan", None)
+            if plan and layers[0] >= N.MAX_LAYERS - 1:
+                return self.s_Refuse(f"At most {N.MAX_LAYERS - 1} hidden layers are possible")
             self.__m_remember()
             chosen = sorted(leaving, reverse=True)[: max(1, nodes)]
-            return self.__m_accept([self.__m_split(*key) for _, key in chosen])
+            fresh = [self.__m_split(*key) for _, key in chosen]
+            if plan:  # these layers do not follow from the links: make room for the new one
+                moved = {key: depth + (depth > after_layer) for key, depth in layers.items()
+                         if key >= N.OUTPUT_COUNT}
+                self.__m_genome.layer_plan = {**moved, **dict.fromkeys(fresh, after_layer + 1)}
+            return self.__m_accept(fresh)
         except Exception as exc:
             return self.s_Refuse(str(exc))
         finally:

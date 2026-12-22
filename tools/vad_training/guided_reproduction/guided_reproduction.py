@@ -185,6 +185,8 @@ class GuidedReproduction(neat.DefaultReproduction):
                 new = settings.get_new_node_key(genome.nodes)
                 node.key, renamed[old] = new, new
                 genome.nodes[new] = node
+            plan = getattr(genome, "layer_plan", None) or {}
+            genome.layer_plan = {renamed.get(key, key): place for key, place in plan.items()}
             links = {}
             for (source, target), link in genome.connections.items():
                 key = (renamed.get(source, source), renamed.get(target, target))

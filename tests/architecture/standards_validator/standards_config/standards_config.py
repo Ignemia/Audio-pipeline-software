@@ -44,6 +44,7 @@ class StandardsConfig:
             "teardown_method",
             # neat-python genome overrides
             "configure_new",
+            "configure_crossover",
             "mutate",
             "mutate_add_connection",
             "reproduce",

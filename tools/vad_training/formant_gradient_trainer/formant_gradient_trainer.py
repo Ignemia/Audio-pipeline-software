@@ -1,7 +1,6 @@
 """Gradient training: the GRU reference, or an evolved network's weights (HYBRID)."""
 
 import json
-import pickle
 import time
 from pathlib import Path
 from typing import Any
@@ -17,24 +16,24 @@ from tools.vad_training.champion_seeder.utils import (
 )
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_gradient_trainer.utils import (
     Formant_First_Genome,
-    Formant_Genome_Links,
-    Formant_Gradient_Loss,
     Formant_Gru_View,
-    Formant_Keep_Limits,
+    Formant_Losses,
     Formant_Pace,
+    Formant_Side_By_Side,
+    Formant_Store_Evolved,
     Formant_Teacher_Answers,
-    Formant_Tuned_Genome,
 )
 from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Activation_Auc,
     Formant_Band_Targets,
-    Formant_Write_Model,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
-from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
+from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.layer_search import LayerSearch
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -45,7 +44,6 @@ class FormantGradientTrainer:
     """One seed, on the same features, loss and dev scenes as the NEAT runs."""
 
     HISTORY: str = "history.jsonl"
-    BEST_MODEL: str = "best_model.json"
     BEST_CHECKPOINT: str = "best_model.pt"
     VIEW: str = "best_model_view.json"
     IMITATION: float = 4.0
@@ -72,9 +70,9 @@ class FormantGradientTrainer:
             self.__m_scale: tuple[np.ndarray, np.ndarray] = (np.zeros(0), np.ones(0))
             self.__m_parameters: list[Any] = []
             self.__m_modules: list[Any] = []
-            self.__m_genome: Any = None
             self.__m_teacher: Any = None
-            self.__m_links: tuple[list[int], Any, list[tuple[int, int]]] = ([], None, [])
+            self.__m_network: EvolvedTorchNetwork | None = None
+            self.__m_search: LayerSearch = LayerSearch([], 0.0)
             self.__m_history: list[dict[str, float]] = []
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
             self.__m_asked: float = 0.0
@@ -129,12 +127,14 @@ class FormantGradientTrainer:
                 self.__m_build_gru()
                 self.__m_seed_gru()
             else:
-                self.__m_build_hybrid(
-                    Formant_First_Genome(
-                        self.__m_link, self.__m_settings, self.__m_rating,
-                        self.__m_data["train"], genome_path, seed,
-                    )
+                first = Formant_First_Genome(
+                    self.__m_link, self.__m_settings, self.__m_rating,
+                    self.__m_data["train"], genome_path, seed,
                 )
+                self.__m_network, self.__m_search = Formant_Side_By_Side(
+                    self.__m_torch, self.__m_settings, first, self.__m_data["train"][0].device
+                )
+                self.__m_parameters = self.__m_network.m_get_parameters()
             if teacher_path:
                 features = self.__m_data["train"][0]
                 self.__m_teacher = Formant_Teacher_Answers(self.__m_torch, teacher_path, features)
@@ -242,66 +242,61 @@ class FormantGradientTrainer:
             features, labels, targets = (part[:count] for part in self.__m_data["train"])
             with torch.no_grad():
                 return float(
-                    Formant_Gradient_Loss(
+                    Formant_Losses(
                         torch, self.__m_rating, self.__m_forward(features.float()), labels,
                         targets, True,
-                    )
+                    )[0]
                 )
         except Exception:
             raise
         finally:
             pass
 
-    def __m_build_hybrid(self, genome: Any) -> bool:
-        """Take the links of an evolved network and make its values trainable."""
+    def __m_forward(self, features: Any) -> Any:
+        """Return (networks, scenes, hops, 11) values in (-1, 1), computed as the app would."""
         try:
             torch = self.__m_torch
-            self.__m_genome = genome
-            mean, std = self.__m_scale
-            weights = Population_Genome_Weights(self.__m_genome, mean, std, N.OUTPUT_COUNT)
-            order, mask = Formant_Genome_Links(self.__m_genome, mean.shape[0])
-            device = self.__m_data["train"][0].device
-            layers = [
-                (int(np.flatnonzero(weights.m_layers == layer)[0]),
-                 int(np.flatnonzero(weights.m_layers == layer)[-1]) + 1)
-                for layer in np.unique(weights.m_layers)
-            ]
-            self.__m_links = (order, torch.from_numpy(mask).to(device), layers)
-            self.__m_parameters = [
-                torch.tensor(value, dtype=torch.float32, device=device, requires_grad=True)
-                for value in (weights.m_weights, weights.m_bias, weights.m_leak)
-            ]
-            return True
+            if self.__m_network is not None:
+                return self.__m_network.m_forward(features)
+            gru, head = self.__m_modules
+            memory = gru(features)[0]
+            if gru.training:
+                drop = self.__m_settings.m_get("dropout") / 100.0
+                memory = torch.nn.functional.dropout(memory, drop)
+            return torch.tanh(head(memory))[None]
         except Exception:
             raise
         finally:
             pass
 
-    def __m_forward(self, features: Any) -> Any:
-        """Return (scenes, hops, 11) values in (-1, 1), computed as the app would."""
+    def __m_step(self, optimiser: Any, losses: list[Any]) -> bool:
+        """Change the values once; networks trained side by side do not affect each other."""
         try:
-            torch = self.__m_torch
-            if self.__m_kind == FormantModelKind.GRU:
-                gru, head = self.__m_modules
-                memory = gru(features)[0]
-                if gru.training:
-                    drop = self.__m_settings.m_get("dropout") / 100.0
-                    memory = torch.nn.functional.dropout(memory, drop)
-                return torch.tanh(head(memory))
-            _, mask, layers = self.__m_links
-            weights, bias, leak = self.__m_parameters
-            linked = weights * mask
-            state = torch.zeros((features.shape[0], bias.shape[0]), device=features.device)
-            steps = []
-            for hop in range(features.shape[1]):
-                for first, last in layers:
-                    values = torch.cat([features[:, hop], state], dim=1)
-                    target = torch.tanh(values @ linked[first:last].T + bias[first:last])
-                    old = state[:, first:last]
-                    new = old + leak[first:last] * (target - old)
-                    state = torch.cat([state[:, :first], new, state[:, last:]], dim=1)
-                steps.append(state[:, -N.OUTPUT_COUNT :])
-            return torch.stack(steps, dim=1)
+            optimiser.zero_grad()
+            self.__m_torch.stack(losses).sum().backward()
+            if self.__m_network is None:
+                self.__m_torch.nn.utils.clip_grad_norm_(self.__m_parameters, 1.0)
+                optimiser.step()
+                return True
+            self.__m_network.m_clip_gradients()
+            optimiser.step()
+            return self.__m_network.m_keep_limits()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_narrow(self, optimiser: Any, scores: list[float], used: float) -> bool:
+        """Drop the weaker numbers of layers when a stage of the search is over."""
+        try:
+            if self.__m_network is None:
+                return False
+            self.__m_search.m_note(scores)
+            staying = self.__m_search.m_drop(used)
+            if staying:
+                self.__m_network.m_keep(staying, optimiser)
+                self.__m_parameters = self.__m_network.m_get_parameters()
+            return self.__m_link.m_write_status(layer_search=self.__m_search.m_table())
         except Exception:
             raise
         finally:
@@ -328,6 +323,8 @@ class FormantGradientTrainer:
             began = time.time()
             while True:
                 count = min(int(plan.m_get("scenes")), features.shape[0])
+                if self.__m_search.m_is_open():
+                    count = max(1, count // 2)  # memory: many networks at once
                 pick = torch.randperm(features.shape[0])[:count].to(features.device)
                 part = slice(None)
                 if excerpt < features.shape[1]:
@@ -340,19 +337,16 @@ class FormantGradientTrainer:
                 heard = features[pick, part].float()
                 heard = heard + variation * torch.randn_like(heard[:, :1])
                 self.__m_practise(True)
-                values = self.__m_forward(heard)
-                loss = Formant_Gradient_Loss(
-                    torch, self.__m_rating, values, labels[pick, part], targets[pick], False
+                answers = self.__m_forward(heard)
+                losses = Formant_Losses(
+                    torch, self.__m_rating, answers, labels[pick, part], targets[pick], False
                 )
                 if self.__m_teacher is not None:
-                    away = values - self.__m_teacher[pick, part]
-                    loss = loss + self.IMITATION * (away[:, K.BURN_IN_HOPS :] ** 2).mean()
-                optimiser.zero_grad()
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.__m_parameters, 1.0)
-                optimiser.step()
-                if self.__m_kind == FormantModelKind.HYBRID:
-                    Formant_Keep_Limits(torch, *self.__m_parameters)
+                    away = answers - self.__m_teacher[pick, part]
+                    away = (away[:, :, K.BURN_IN_HOPS :] ** 2).mean(dim=(1, 2, 3))
+                    losses = [loss + self.IMITATION * gap for loss, gap in
+                              zip(losses, away, strict=True)]
+                self.__m_step(optimiser, losses)
                 step += 1
                 waited = self.__m_obey()
                 if waited < 0.0:
@@ -364,21 +358,23 @@ class FormantGradientTrainer:
                     continue
                 self.__m_practise(False)
                 with torch.no_grad():
-                    outputs = self.__m_forward(dev_features)
-                    score = float(
-                        Formant_Gradient_Loss(
-                            torch, self.__m_rating, outputs, dev_labels, dev_targets, True
-                        )
+                    answers = self.__m_forward(dev_features)
+                    judged = Formant_Losses(
+                        torch, self.__m_rating, answers, dev_labels, dev_targets, True
                     )
+                scores = [float(loss) for loss in judged]
+                leader = int(np.argmin(scores))
+                score, outputs = scores[leader], answers[leader].cpu().numpy()
                 stale = 0 if score < best else stale + 1
-                auc = Formant_Activation_Auc(outputs.cpu().numpy(), dev_labels.cpu().numpy())
+                auc = Formant_Activation_Auc(outputs, dev_labels.cpu().numpy())
                 if score < best:
                     best = score
-                    facts = Rating_Measure(outputs.cpu().numpy(), dev_labels.cpu().numpy(), known)
+                    facts = Rating_Measure(outputs, dev_labels.cpu().numpy(), known)
                     facts["floor"] = self.__m_floor
                     self.__m_link.m_write_status(facts=facts)
-                    path = self.__m_save(seed, step, score, facts)
-                self.__m_record(step, float(loss.detach()), score, best, auc)
+                    path = self.__m_save(seed, step, score, facts, leader)
+                self.__m_narrow(optimiser, scores, used)
+                self.__m_record(step, float(losses[leader].detach()), score, best, auc)
                 over = last or 0 < plan.m_get("patience") <= stale
                 self.__m_link.m_write_status(
                     state="finished" if over else "running", step=step,
@@ -452,7 +448,9 @@ class FormantGradientTrainer:
         finally:
             pass
 
-    def __m_save(self, seed: int, step: int, score: float, facts: dict[str, Any]) -> str:
+    def __m_save(
+        self, seed: int, step: int, score: float, facts: dict[str, Any], leader: int
+    ) -> str:
         """Write the best model so far, replacing the file whole."""
         try:
             note = {
@@ -477,19 +475,11 @@ class FormantGradientTrainer:
                 view = Formant_Gru_View(gru.state_dict(), head.state_dict(), note)
                 (self.__m_folder / self.VIEW).write_text(json.dumps(view), encoding="utf-8")
                 return str(path)
-            order = self.__m_links[0]
-            values = [value.detach().cpu().numpy().astype(np.float64) for value in
-                      self.__m_parameters]
-            tuned = Formant_Tuned_Genome(self.__m_genome, order, *values)
-            weights = Population_Genome_Weights(tuned, mean, std, N.OUTPUT_COUNT)
-            path = self.__m_folder / self.BEST_MODEL
-            partial = path.with_suffix(".tmp")
-            Formant_Write_Model(partial, weights, note).replace(path)
-            stored = self.__m_folder / EvolutionRunFolder.FRONT_RUNNER
-            partial = stored.with_suffix(".tmp")
-            partial.write_bytes(pickle.dumps((score, tuned)))
-            partial.replace(stored)
-            return str(path)
+            if self.__m_network is None:
+                raise RuntimeError("no network was built")
+            tuned = self.__m_network.m_genome(leader)
+            note["hidden_layers"] = LayerDepthBuilder.s_Depth(tuned)
+            return Formant_Store_Evolved(self.__m_folder, tuned, (mean, std), score, note)
         except Exception:
             raise
         finally:
