@@ -34,6 +34,7 @@ class DenoiseConstants:
     WARMUP_HOPS: int = 30
     DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
     MAX_BLOCK_SAMPLES: int = 16384
+    INITIAL_BLOCK_SAMPLES: int = 2048
     RING_CAPACITY: int = 65536
     RATE_MARGIN_SAMPLES: int = 8
     LATE_WINDOW_HOPS: int = 200
@@ -61,4 +62,4 @@ class DenoiseConstants:
     MSG_INVALID_PARAMETER: str = "Unknown denoise parameter"
     MSG_INVALID_VALUE: str = "Invalid denoise value"
     MSG_OUT_OF_RANGE: str = "Denoise value is out of range"
-    MSG_NOT_BUILT: str = "Noise removal is not built yet; audio passes through unchanged"
+    MSG_NOT_BUILT: str = "AI Denoise is not part of this pipeline"

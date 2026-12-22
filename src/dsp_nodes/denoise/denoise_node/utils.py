@@ -1,0 +1,60 @@
+"""Block helpers of DenoiseNode."""
+
+import numpy as np
+
+from src.dsp_math import DspUnitConverter, OnePoleSmoother
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
+from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys as T
+from src.dsp_nodes.denoise.enums import DenoiseHealth
+
+
+def Denoise_Reduction_Db(dry: np.ndarray, out: np.ndarray, previous: float) -> float:
+    """Return how much quieter the output is than the microphone, smoothed; 0 to 60 dB."""
+    try:
+        size = max(1, dry.shape[0])
+        power_in = float(np.dot(dry, dry)) / size
+        if power_in < C.MIN_POWER:
+            return previous
+        power_out = max(float(np.dot(out, out)) / size, C.MIN_POWER * power_in)
+        reduction = float(DspUnitConverter.s_PowerRatioToDb(power_in / power_out))
+        reduction = max(0.0, min(C.MAX_LIMIT_DB, reduction))
+        return OnePoleSmoother.s_Blend(previous, reduction, C.REDUCTION_SMOOTH)
+    except Exception:
+        return previous
+    finally:
+        pass
+
+
+def Denoise_Build_Status(
+    worker: DenoiseInferenceWorker,
+    loader: DenoiseEngineLoader,
+    health: DenoiseHealth,
+    latency_ms: float,
+    reduction_db: float,
+) -> dict[str, object]:
+    """Return the panel's view: the telemetry names without their prefix, plus the reasons."""
+    try:
+        engine_id = loader.m_get_engine_id()
+        engine = worker.m_get_engine()
+        monitor = worker.m_get_monitor()
+        values: dict[str, object] = {
+            T.ENGINE: engine_id.value if engine_id is not None else "",
+            T.DEVICE: "gpu" if engine is not None and engine.m_uses_gpu() else "cpu",
+            T.HEALTH: health.value,
+            T.INFER_MS: monitor.m_get_busy_ms(),
+            T.INFER_P99_MS: monitor.m_get_p99_ms(),
+            T.LATE_PERCENT: 100.0 * monitor.m_get_late_ratio(),
+            T.LATENCY_MS: latency_ms,
+            T.REDUCTION_DB: reduction_db,
+        }
+        status = {key.removeprefix(T.PREFIX): value for key, value in values.items()}
+        status["message"] = loader.m_get_message()
+        status["gpu_priority"] = loader.m_is_priority_on()
+        status["gpu_priority_message"] = loader.m_get_priority_message()
+        return status
+    except Exception as exc:
+        raise RuntimeError(f"Denoise status failed: {exc}") from exc
+    finally:
+        pass

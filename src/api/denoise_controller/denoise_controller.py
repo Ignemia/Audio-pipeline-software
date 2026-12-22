@@ -76,7 +76,7 @@ class DenoiseController(BaseApiController):
             pass
 
     def __m_node(self) -> dict[str, object]:
-        """Return the live node status, or "not built" while the node is still a stub."""
+        """Return the live node status, or a placeholder when the pipeline has no such node."""
         try:
             if self.__m_node_status is not None:
                 return self.__m_node_status()

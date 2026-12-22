@@ -4,6 +4,7 @@
 class DenoiseTelemetryKeys:
     """Names published by the running node and read by the panel."""
 
+    PREFIX: str = "denoise_"
     ENGINE: str = "denoise_engine"
     DEVICE: str = "denoise_device"
     HEALTH: str = "denoise_health"
