@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_settings import TrainingSettings
 
 
 class EvolutionRunStore:
@@ -104,12 +106,21 @@ class EvolutionRunStore:
             folder = self.m_folder(spec)
             records = self.m_read_history(folder)
             status = EvolutionRunFolder(folder).m_read_status()
+            facts = status.get("facts") or {}
+            kind = spec.get("kind")
+            minutes, wanted = float(spec.get("minutes", 0)), 0
+            if kind is not None:
+                own = (folder / TrainingSettings.FILE).is_file()
+                plan = TrainingSettings.s_Load(folder if own else self.m_root, kind)
+                minutes = plan.m_get("minutes")
+                wanted = int(plan.m_get("steps" if kind != "neat" else "generations"))
             row = {
                 "name": spec["name"], "folder": str(folder), "spec": spec, "status": status,
                 "state": "waiting", "progress": 0.0, "at": "not started", "best": None,
-                "auc": None, "curve": [], "seconds_left": 60.0 * float(spec.get("minutes", 0)),
+                "auc": None, "facts": facts, "rating": None, "resonance": None, "curve": [],
+                "seconds_left": 60.0 * minutes,
             }
-            if status:
+            if "state" in status:
                 row.update(state=self.__m_state(status, records), at="starting")
             if not records:
                 return row
@@ -124,19 +135,31 @@ class EvolutionRunStore:
                 auc=model.get("dev_auc") or last.get("best_auc") or last.get("dev_auc"),
                 curve=[record["best_dev_loss"] for record in records if "best_dev_loss" in record],
             )
-            if not status:
+            if facts:
+                rule = TrainingRating.s_Load(self.m_root)
+                row.update(auc=facts["speech"], resonance=rule.m_resonance(facts),
+                           rating=rule.m_rate(facts))
+            if not status or "state" not in status:
                 self.__m_guess(row, spec, folder, done, gradient)
             else:
-                budget = max(1.0, 60.0 * float(spec.get("minutes", 60)))
+                budget = max(1.0, 60.0 * (minutes or 60.0))
                 used = float(status.get("trained_seconds", 0.0))
                 over = row["state"] == "finished"
                 row["progress"] = 1.0 if over else min(0.999, used / budget)
                 row["seconds_left"] = 0.0 if over else max(0.0, budget - used)
+                if wanted:
+                    row["at"] += f" of {wanted:,}"
+                    if not over:
+                        row["progress"] = min(0.999, max(row["progress"], done / wanted))
+                        pace = used / max(1, done)
+                        rest = pace * max(0, wanted - done)
+                        row["seconds_left"] = min(row["seconds_left"], rest)
             return row
         except Exception:
             return {"name": str(spec.get("name", "?")), "state": "failed", "progress": 0.0,
                     "at": "unreadable", "best": None, "auc": None, "curve": [], "folder": "",
-                    "spec": spec, "status": {}, "seconds_left": 0.0}
+                    "spec": spec, "status": {}, "seconds_left": 0.0, "facts": {}, "rating": None,
+                    "resonance": None}
         finally:
             pass
 

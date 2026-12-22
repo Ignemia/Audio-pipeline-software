@@ -8,18 +8,14 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
-from tools.vad_training.formant_neat_trainer.utils import (
-    Formant_Activation_Auc,
-    Formant_Band_Targets,
-)
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.formant_neat_trainer.utils import Formant_Band_Targets
 from tools.vad_training.population_evaluator import PopulationEvaluator
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import Rating_Measure
 
 
 class NetworkTrial:
     """m_start returns at once; m_take gives the result when it is there. One trial at a time."""
-
-    SPEECH_FOUND: float = 0.90
 
     def __init__(self, data_dir: Path) -> None:
         """Bind the folder with the cached features."""
@@ -71,7 +67,7 @@ class NetworkTrial:
             pass
 
     def m_score(self, genomes: list[Any], run_folder: Path) -> list[dict[str, float]]:
-        """Return speech score, noise passed and error of each network."""
+        """Return speech, noise, resonance, rating and error of each network."""
         try:
             if self.__m_dev is None:
                 with np.load(self.__m_features) as stored:
@@ -80,19 +76,21 @@ class NetworkTrial:
             features, labels, targets = self.__m_dev
             text = (Path(run_folder) / "best_model.json").read_text(encoding="utf-8")
             network = json.loads(text)[N.KEY_NETWORKS][N.MAIN_NETWORK]
-            evaluator = PopulationEvaluator(np.array(network["mean"]), np.array(network["std"]))
+            rating = TrainingRating.s_Load(run_folder)
+            evaluator = PopulationEvaluator(
+                np.array(network["mean"]), np.array(network["std"]), rating=rating
+            )
             if not evaluator.m_compile(genomes):
                 raise RuntimeError("the network could not be read")
             losses = evaluator.m_evaluate(features, labels, targets)
             outputs = evaluator.m_outputs(features)
-            truth = labels[:, K.BURN_IN_HOPS :]
             rows = []
             for index in range(len(genomes)):
-                speech = outputs[index][:, K.BURN_IN_HOPS :, 0]
-                threshold = np.quantile(speech[truth], 1.0 - self.SPEECH_FOUND)
+                facts = Rating_Measure(outputs[index], labels, targets)
                 rows.append(
-                    {"score": Formant_Activation_Auc(outputs[index], labels),
-                     "noise": float((speech > threshold)[~truth].mean()),
+                    {"score": facts["speech"], "noise": facts["noise"],
+                     "resonance": rating.m_resonance(facts),
+                     "rating": rating.m_rate(facts),
                      "error": float(losses[index])}
                 )
             return rows

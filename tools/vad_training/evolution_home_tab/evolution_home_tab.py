@@ -1,5 +1,6 @@
 """The first tab: how far everything is, which method leads, and the best network so far."""
 
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -29,15 +30,16 @@ class EvolutionHomeTab:
             side.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
             side.grid_columnconfigure((0, 1), weight=1, uniform="tile")
             self.__m_tiles: dict[str, tuple[Any, Any]] = {}
-            for index, title in enumerate(("Best speech score", "Runs finished", "Time left",
+            for index, title in enumerate(("Best rating", "Runs finished", "Work left",
                                            "Graphics card")):
                 self.__m_tile(side, title, index)
             self.__m_phases: Any = self.__m_card(side, "Training phases", 2)
-            self.__m_methods: Any = self.__m_card(side, "Best speech score per method", 3)
+            self.__m_methods: Any = self.__m_card(side, "Best rating per method", 3)
             self.__m_ui.CTkLabel(
                 side, justify="left", wraplength=390, font=T.s_Font(11), text_color=T.DIM,
-                text="Speech score: how reliably the network ranks speech above other sounds. "
-                     "50 is guessing, 100 is perfect.",
+                text="Rating: speech and resonance together, by the rule in the Rating tab. "
+                     "100 is perfect. Work left: training time the plan still needs, "
+                     "shared between the runners.",
             ).grid(row=4, column=0, columnspan=2, sticky="w", padx=4, pady=(8, 0))
             self.__m_rows: dict[str, tuple[Any, Any, Any]] = {}
             panel = self.__m_ui.CTkFrame(
@@ -151,15 +153,24 @@ class EvolutionHomeTab:
             pass
 
     def m_refresh(self, phases: list[tuple[str, list[dict[str, Any]]]], gpu: tuple[str, str],
-                  workers: int) -> bool:
+                  slots: dict[str, int], deadline: float) -> bool:
         """Show the current numbers and redraw the network when a better one appeared."""
         try:
             rows = [row for _, group in phases for row in group]
             done = sum(1 for row in rows if row["state"] == "finished")
-            left = sum(row["seconds_left"] for row in rows) / max(1, workers)
+            loads: dict[str, float] = {}
+            for row in rows:
+                kind = row["spec"].get("kind")
+                if kind is not None:
+                    loads[kind] = loads.get(kind, 0.0) + row["seconds_left"]
+            left = max([load / max(1, slots.get(k, 1)) for k, load in loads.items()] + [0.0])
             active = sum(1 for row in rows if row["state"] in ("running", "paused"))
             self.__m_set("Runs finished", f"{done} of {len(rows)}", f"{active} training now")
-            self.__m_set("Time left", self.s_Duration(left), f"with {workers} runs at a time")
+            note = f"with {sum(slots.values())} runners"
+            if deadline and time.time() + left > deadline:
+                clock = time.strftime("%H:%M", time.localtime(deadline))
+                note = f"stops at {clock}, before all is done"
+            self.__m_set("Work left", self.s_Duration(left), note)
             self.__m_set("Graphics card", *gpu)
             for name, group in phases:
                 share = sum(row["progress"] for row in group) / max(1, len(group))
@@ -167,16 +178,16 @@ class EvolutionHomeTab:
                 tint = T.SUCCESS if over == len(group) else T.CYAN
                 text = f"{over} of {len(group)} \u00b7 {share:.0%}"
                 self.__m_line(self.__m_phases, "p" + name, name, share, text, tint)
-            scored = [row for row in rows if row["auc"] is not None]
-            top = max(scored, key=lambda row: row["auc"], default=None)
+            scored = [row for row in rows if row["rating"] is not None]
+            top = max(scored, key=lambda row: row["rating"], default=None)
             for name, group in phases:
-                best = max([row["auc"] for row in group if row["auc"] is not None], default=None)
+                best = max([r["rating"] for r in group if r["rating"] is not None], default=None)
                 share = 0.0 if best is None else max(0.0, (best - 0.5) / 0.5)
                 text = "not yet" if best is None else f"{100 * best:.1f}"
-                tint = T.SUCCESS if top is not None and best == top["auc"] else T.ACCENT
+                tint = T.SUCCESS if top is not None and best == top["rating"] else T.ACCENT
                 self.__m_line(self.__m_methods, "m" + name, name, share, text, tint)
             neat = [row for row in scored if row["spec"].get("kind") == "neat"]
-            best = max(neat, key=lambda row: row["auc"], default=None)
+            best = max(neat, key=lambda row: row["rating"], default=None)
             other = best is not None and best is not top
             self.__m_editable = best
             self.__m_modify.configure(
@@ -208,13 +219,14 @@ class EvolutionHomeTab:
                 self.__m_title.configure(text="Best network")
                 self.__m_note.configure(text="Appears once the first run has results")
                 return self.__m_network.m_show(None, "Press Start training to begin")
-            self.__m_set("Best speech score", f"{100 * top['auc']:.1f}", top["name"])
+            self.__m_set("Best rating", f"{100 * top['rating']:.1f}", top["name"])
             self.__m_title.configure(text=f"Best network: {top['name']}")
             title = T.STATES.get(top["state"], ("", ""))[0]
             self.__m_note.configure(
-                text=f"{top['at']} \u00b7 {title} \u00b7 speech score {100 * top['auc']:.1f}"
+                text=f"{top['at']} \u00b7 {title} \u00b7 speech {100 * top['auc']:.1f} "
+                     f"\u00b7 resonance {100 * top['resonance']:.1f}"
             )
-            mark = (top["folder"], top["auc"])
+            mark = (top["folder"], top["best"])
             if mark != self.__m_drawn:
                 model = self.__m_store.m_read_model(Path(top["folder"]))
                 if model is not None:

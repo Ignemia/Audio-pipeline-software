@@ -16,7 +16,9 @@ from tools.vad_training.network_canvas.utils import (
 )
 from tools.vad_training.run_card import RunCard
 from tools.vad_training.score_chart import ScoreChart
+from tools.vad_training.settings_panel import SettingsPanel
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_rating import TrainingRating
 
 
 class EvolutionOverviewTab:
@@ -24,10 +26,13 @@ class EvolutionOverviewTab:
 
     FRONT: str = "Front runner"
     WINNER: str = "Generation winner"
+    RESULTS: str = "Results"
+    SETTINGS: str = "Training settings"
 
     def __init__(
         self, parent: Any, store: EvolutionRunStore, name: str, scale: float,
         on_edit: Callable[[dict[str, Any], int], Any], on_start: Callable[[dict[str, Any]], Any],
+        on_message: Callable[[str], Any],
     ) -> None:
         """Build the page for one phase of the plan."""
         try:
@@ -53,7 +58,7 @@ class EvolutionOverviewTab:
             self.__m_side.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
             self.__m_side.grid_columnconfigure(0, weight=1)
             self.__m_build_middle(scale)
-            self.__m_build_right()
+            self.__m_build_right(on_message)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize EvolutionOverviewTab: {exc}") from exc
         finally:
@@ -95,8 +100,9 @@ class EvolutionOverviewTab:
             self.__m_network: NetworkCanvas = NetworkCanvas(panel, scale)
             self.__m_network.m_widget.grid(row=1, column=0, sticky="nsew", padx=2)
             self.__m_ui.CTkLabel(
-                panel, text="Error on the development scenes \u00b7 lower is better \u00b7 click "
-                "to look at a generation", font=T.s_Font(11), text_color=T.MUTED, anchor="w",
+                panel, text="Error on the development scenes \u00b7 lower is better \u00b7 "
+                "stripes: batches with their own scenes \u00b7 click to look at a generation",
+                font=T.s_Font(11), text_color=T.MUTED, anchor="w",
             ).grid(row=2, column=0, sticky="ew", padx=16, pady=(8, 0))
             self.__m_chart: ScoreChart = ScoreChart(panel, scale)
             self.__m_chart.m_widget.grid(row=3, column=0, sticky="ew", padx=8, pady=(0, 8))
@@ -107,12 +113,12 @@ class EvolutionOverviewTab:
         finally:
             pass
 
-    def __m_build_right(self) -> bool:
-        """Controls, facts and the generation list."""
+    def __m_build_right(self, on_message: Callable[[str], Any]) -> bool:
+        """Controls; below them the results or the training settings."""
         try:
             panel = self.__m_panel()
             panel.grid(row=0, column=2, sticky="nsew", padx=(12, 0))
-            panel.grid_rowconfigure(3, weight=1)
+            panel.grid_rowconfigure(4, weight=1)
             panel.grid_columnconfigure((0, 1), weight=1, uniform="b")
             look = {"height": 34, "corner_radius": 8, "font": T.s_Font(13)}
             self.__m_main: Any = self.__m_ui.CTkButton(
@@ -134,13 +140,26 @@ class EvolutionOverviewTab:
                 panel, text="", justify="left", font=T.s_Font(12), text_color=T.MUTED,
                 anchor="w", wraplength=270,
             )
-            self.__m_facts.grid(row=2, column=0, columnspan=2, sticky="ew", padx=16, pady=12)
+            self.__m_side_view: Any = self.__m_ui.CTkSegmentedButton(
+                panel, values=[self.RESULTS, self.SETTINGS], command=self.__m_switch_side,
+                font=T.s_Font(12), fg_color=T.RAISED, selected_color=T.ACCENT,
+                selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.RAISED,
+            )
+            self.__m_side_view.set(self.RESULTS)
+            self.__m_side_view.grid(
+                row=2, column=0, columnspan=2, sticky="ew", padx=14, pady=(10, 0)
+            )
+            self.__m_facts.grid(row=3, column=0, columnspan=2, sticky="ew", padx=16, pady=10)
+            self.__m_settings: SettingsPanel = SettingsPanel(
+                panel, self.__m_store.m_root, on_message
+            )
             holder = self.__m_ui.CTkFrame(panel, fg_color="transparent")
-            holder.grid(row=3, column=0, columnspan=2, sticky="nsew", padx=(14, 6), pady=(0, 12))
+            holder.grid(row=4, column=0, columnspan=2, sticky="nsew", padx=(14, 6), pady=(0, 12))
+            self.__m_holder: Any = holder
             holder.grid_rowconfigure(0, weight=1)
             holder.grid_columnconfigure(0, weight=1)
-            columns = (("at", "Gen", 62), ("error", "Error", 62), ("size", "Neurons", 66),
-                       ("mark", "", 74))
+            columns = (("at", "Gen", 52), ("error", "Error", 54), ("size", "Neurons", 60),
+                       ("batch", "Batch", 50), ("mark", "", 66))
             self.__m_table: Any = ttk.Treeview(
                 holder, columns=[name for name, _, _ in columns], show="headings",
                 style="Monitor.Treeview", selectmode="browse",
@@ -174,8 +193,10 @@ class EvolutionOverviewTab:
             if shown is None:
                 lively = [row for row in rows if row["state"] in ("running", "paused")]
                 known = [row for row in rows if row["auc"] is not None]
-                shown = max(lively or known or rows, key=lambda row: row["auc"] or 0.0,
-                            default=None)
+                shown = max(
+                    lively or known or rows,
+                    key=lambda row: row["rating"] or row["auc"] or 0.0, default=None,
+                )
             self.__m_row = shown
             for card, row in zip(self.__m_cards, rows, strict=False):
                 card.m_show(row, row is shown)
@@ -184,6 +205,7 @@ class EvolutionOverviewTab:
             self.__m_records = self.__m_store.m_read_history(Path(shown["folder"]))
             self.__m_update_buttons(shown)
             self.__m_update_table(shown)
+            self.__m_settings.m_refresh(shown)
             self.__m_chart.m_show(self.__m_records, self.__m_generation)
             return self.__m_update_network(shown)
         except Exception:
@@ -239,12 +261,14 @@ class EvolutionOverviewTab:
                 mark = "yours" if mine else "new best" if ahead else ""
                 table.insert(
                     "", 0, iid=str(index),
-                    values=(f"{number:,}", f"{record.get('dev_loss', best):.3f}", size, mark),
+                    values=(f"{number:,}", f"{record.get('dev_loss', best):.3f}", size,
+                            record.get("batch", ""), mark),
                     tags=("mine",) if mine else ("front",) if ahead else (),
                 )
             if "step" in (self.__m_records or [{}])[-1]:
                 table.heading("at", text="Step")
                 table.heading("size", text="")
+                table.heading("batch", text="")
             self.__m_listed = (row["folder"], len(self.__m_records))
             return True
         except Exception:
@@ -278,6 +302,9 @@ class EvolutionOverviewTab:
             facts += f", front runner {record['best_dev_loss']:.3f}"
             if "species" in record:
                 facts += f"\n{int(record['species'])} species in this generation"
+            if "batch" in record:
+                scores = ", ".join(f"{value:.3f}" for value in record.get("batches", []))
+                facts += f"\\nBatch {record['batch']}, best on its scenes: {scores}"
             if record.get("hand_made"):
                 facts += "\nDescends from one of your designs"
             self.__m_facts.configure(text=facts)
@@ -300,8 +327,16 @@ class EvolutionOverviewTab:
             hidden = sum(1 for node in view["nodes"] if node["id"] >= model["outputs"])
             unused = len(model["layers"]) - model["outputs"] - hidden
             lines = []
+            if row["rating"] is not None:
+                lines.append(f"Rating {100 * row['rating']:.1f}")
             if row["auc"] is not None:
-                lines.append(f"Speech score {100 * row['auc']:.1f}")
+                lines.append(f"Speech {100 * row['auc']:.1f}")
+            if row["resonance"] is not None:
+                facts, rule = row["facts"], TrainingRating.s_Load(self.__m_store.m_root)
+                lines.append(f"Resonance {100 * row['resonance']:.1f} (average voice: 50)")
+                lines.append(f"Noise let through {facts['noise']:.0%}")
+                problems = rule.m_problems(facts)
+                lines.append("Accepted" if not problems else "Not accepted: " + ", ".join(problems))
             if row["best"] is not None:
                 lines.append(f"Error {row['best']:.3f}")
             if model.get("generation"):
@@ -349,6 +384,25 @@ class EvolutionOverviewTab:
             if not chosen or int(chosen[0]) == self.__m_generation:
                 return False
             return self.m_pick_record(int(chosen[0]))
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_switch_side(self, value: str) -> bool:
+        """Show the results or the training settings."""
+        try:
+            if value == self.SETTINGS:
+                self.__m_facts.grid_remove()
+                self.__m_holder.grid_remove()
+                self.__m_settings.m_frame.grid(
+                    row=3, column=0, rowspan=2, columnspan=2, sticky="nsew", padx=8, pady=(10, 12)
+                )
+            else:
+                self.__m_settings.m_frame.grid_forget()
+                self.__m_facts.grid()
+                self.__m_holder.grid()
+            return True
         except Exception:
             return False
         finally:

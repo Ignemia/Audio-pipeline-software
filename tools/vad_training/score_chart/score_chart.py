@@ -112,6 +112,7 @@ class ScoreChart:
         try:
             best, each, low, top = self.__m_spots(wide, high)
             bottom = high - self.BOTTOM
+            self.__m_paint_batches(brush, best, (12.0 * grow, bottom * grow), grow)
             for part in range(4):
                 y = (12.0 + (bottom - 12.0) * part / 3) * grow
                 value = top - (top - low) * part / 3
@@ -147,6 +148,29 @@ class ScoreChart:
             return True
         except Exception:
             raise
+        finally:
+            pass
+
+    def __m_paint_batches(
+        self, brush: Any, spots: list[Any], span: tuple[float, float], grow: float
+    ) -> bool:
+        """Shade every second batch, so the change of training scenes is visible."""
+        try:
+            start = 0
+            for index in range(1, len(self.__m_records) + 1):
+                here = self.__m_records[start].get("batch")
+                last = index == len(self.__m_records)
+                if not last and self.__m_records[index].get("batch") == here:
+                    continue
+                if here is not None and here % 2:
+                    end = spots[min(index, len(spots) - 1)][0]
+                    brush.rectangle(
+                        (spots[start][0] * grow, span[0], end * grow, span[1]), (119, 137, 242, 20)
+                    )
+                start = index
+            return True
+        except Exception:
+            return False
         finally:
             pass
 

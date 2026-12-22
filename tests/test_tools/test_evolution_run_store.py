@@ -103,7 +103,13 @@ class TestEvolutionRunStore:
             assert hybrid[hybrid.index("--genome") + 1].endswith("front_runner.pkl")
             ready = queue.m_is_ready
             assert ready(rows[0], rows, set()) and not ready(rows[10], rows, set())
+            slots = queue.s_Slots("neat=2,gru=1,hybrid=0")
+            assert queue.m_choose(rows[2:10], rows, {rows[1]["folder"]}, slots) is rows[2]
+            busy = {rows[1]["folder"], rows[2]["folder"]}
+            assert queue.m_choose(rows[3:10], rows, busy, slots) is rows[5]
+            assert queue.m_choose(rows[10:], rows, set(), slots) is None
             rows[0]["state"] = "finished"
+            (folder / "front_runner.pkl").write_bytes(b"")
             assert ready(rows[10], rows, set()) and not queue.m_is_active()
             assert queue.s_Deadline("") == 0.0
             assert 0 < queue.s_Deadline("10:45") - time.time() <= 86_400

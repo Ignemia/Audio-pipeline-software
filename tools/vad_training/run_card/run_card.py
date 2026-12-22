@@ -53,7 +53,8 @@ class RunCard:
             if row["status"].get("kind") == "guided":
                 title += "  \u00b7  edited"
             self.__m_name.configure(text=row["name"])
-            score = "" if row["auc"] is None else f"{100 * row['auc']:.1f}"
+            best = row["rating"] if row["rating"] is not None else row["auc"]
+            score = "" if best is None else f"{100 * best:.1f}"
             self.__m_score.configure(text=score)
             self.__m_state.configure(text=title, text_color=colour)
             self.__m_at.configure(text=row["at"])

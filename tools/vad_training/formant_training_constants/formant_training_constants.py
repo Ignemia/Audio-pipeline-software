@@ -45,8 +45,6 @@ class FormantTrainingConstants:
     GAP_FILL_HOPS: int = 10  # silences under 200 ms are part of the speech
 
     # Loss.
-    OPEN_PENALTY: float = 0.1  # tuned in T4: lighter was better
-    BAND_LOSS_WEIGHT: float = 0.05  # tuned in T4: the bands are hard to learn
     FORMANT_LOSS_OUTPUTS: int = 10
 
     # Formant labels.
@@ -79,11 +77,6 @@ class FormantTrainingConstants:
     LABEL_MARGIN_HZ: float = 50.0
     SPEAKER_UTTERANCES: int = 8
 
-    # Gradient training (GRU reference and HYBRID).
-    GRU_HIDDEN: int = 8  # 723 trained values with 16 inputs and 11 outputs
-    GRADIENT_LEARNING_RATE: float = 0.02
-    GRADIENT_EVAL_EVERY: int = 100
-    GRADIENT_PATIENCE: int = 30  # dev checks without improvement before stopping
 
     # NEAT.
     NEAT_HIDDEN_START: int = 2
