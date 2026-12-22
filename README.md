@@ -29,6 +29,23 @@ ResonantAudio was born out of frustration with the current state of consumer and
 
 ---
 
+## 👥 Who It Is For
+
+If you talk into a microphone, this is for you. Six people keep our decisions honest:
+
+| Person | What they need |
+| :--- | :--- |
+| **The after-work League player** with an old PC and a cheap microphone | to be understood without the game slowing down |
+| **The cinematic streamer** with a great microphone and a fully used graphics card | the last bit of noise gone, the voice untouched |
+| **The Discord streamer** who plays competitively | good sound without losing frames |
+| **The headset gamer** whose friends complain about the noise | whispers kept, shouting tamed, noise gone |
+| **The meeting engineer** who shares CAD models all day | every word understood through a meeting-room microphone |
+| **The therapist** on a Mac Studio with a webcam microphone or earbuds | a calm, natural voice for every client |
+
+They are examples, not a limit. Their full stories, and what is still missing for each, are in [`docs/USER_STORIES.md`](./docs/USER_STORIES.md).
+
+---
+
 ## 🎯 Project Goals
 
 1. **Vocal Enhancement**: Provide studio-grade voice processing tailored for communication, streaming, and gaming.
@@ -104,13 +121,14 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 
 | File | Content |
 | :--- | :--- |
+| [`docs/USER_STORIES.md`](./docs/USER_STORIES.md) | Who the app is for: six people, their needs and when we have succeeded |
 | [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) | Roadmap: 5 phases / 21 milestones, task checklists, hardware verification checklist, session pointer |
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Threads, ring buffers, DAG services, audition matrix, output routing, source tree and library rules |
 | [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) | Algorithms, equations and parameters of every node |
 | [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md) | Workstation UI, node canvas, popups, REST routes used by the webapp |
 | [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) | Research grounding (DOIs/URLs) required before any DSP stage is planned |
 | [`docs/plans/`](./docs/plans/) | Plan documents per milestone/task (as-built and in-review); deck data in `docs/deck_data/plans/` |
-| [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC25) and the `--test-env` guide |
+| [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC28) and the `--test-env` guide |
 | [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-059`) and deferred improvements |
 | [`BACKLOG.md`](./BACKLOG.md) | Finished work whose manual hardware tests were deferred; report bugs in it as GitHub issues |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Change history |
