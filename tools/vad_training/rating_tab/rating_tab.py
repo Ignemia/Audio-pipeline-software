@@ -20,6 +20,9 @@ class RatingTab:
     """
 
     DRAFT: str = "rating_draft"
+    PERCENT: tuple[str, ...] = (
+        "accept_speech", "accept_noise", "accept_whisper", "accept_resonance",
+    )
 
     def __init__(
         self, parent: Any, store: EvolutionRunStore, on_saved: Callable[[str], Any],
@@ -97,6 +100,7 @@ class RatingTab:
             )
             self.__m_slider(main, "speech_power", "Importance of speech", 1.0, 10.0)
             self.__m_slider(main, "opening_penalty", "Penalty for opening on noise", 0.0, 1.0)
+            self.__m_slider(main, "whisper_penalty", "Penalty for dropping a whisper", 0.0, 1.0)
             bands = self.__m_card(
                 side, "Resonance",
                 "Placement: is the band in the right spot? Width: is it as wide as it should be? "
@@ -107,10 +111,14 @@ class RatingTab:
             for number in range(1, TrainingRating.FORMANTS + 1):
                 self.__m_slider(bands, f"formant{number}", f"Importance of F{number}", 0.0, 2.0)
             limits = self.__m_card(
-                side, "Acceptance", "A network is accepted only when it meets all three."
+                side, "Acceptance", "A network is accepted only when it meets all of these. "
+                "A whisper is dropped as noise when less than half of it is heard."
             )
             self.__m_slider(limits, "accept_speech", "Speech at least", 50.0, 100.0)
             self.__m_slider(limits, "accept_noise", "Noise let through at most, %", 0.0, 100.0)
+            self.__m_slider(
+                limits, "accept_whisper", "Whispers dropped as noise at most, %", 0.0, 100.0
+            )
             self.__m_slider(limits, "accept_resonance", "Resonance at least", 0.0, 100.0)
             return True
         except Exception:
@@ -157,7 +165,8 @@ class RatingTab:
             self.__m_note.grid(row=1, column=0, sticky="ew", padx=16, pady=(4, 8))
             columns = (("place", "", 36), ("name", "Network", 210), ("rating", "Rating", 70),
                        ("speech", "Speech", 70), ("resonance", "Resonance", 86),
-                       ("noise", "Noise", 60), ("result", "Accepted", 260))
+                       ("noise", "Noise", 60), ("whisper", "Whispers dropped", 118),
+                       ("result", "Accepted", 260))
             self.__m_table: Any = ttk.Treeview(
                 panel, columns=[name for name, _, _ in columns], show="headings",
                 style="Monitor.Treeview", selectmode="none",
@@ -180,13 +189,12 @@ class RatingTab:
     def __m_fill(self) -> bool:
         """Put the rule's values on the sliders."""
         try:
-            percent = ("accept_speech", "accept_noise", "accept_resonance")
             for name, value in self.__m_rule.m_to_dict().items():
                 if name == "formant_weights":
                     for number, weight in enumerate(value, 1):
                         self.__m_sliders[f"formant{number}"].m_set(weight)
                 else:
-                    self.__m_sliders[name].m_set(100.0 * value if name in percent else value)
+                    self.__m_sliders[name].m_set(100.0 * value if name in self.PERCENT else value)
             return self.__m_rank()
         except Exception:
             return False
@@ -197,7 +205,7 @@ class RatingTab:
         """A slider moved: rank again with the new values."""
         try:
             values: dict[str, Any] = {k: s.m_get() for k, s in self.__m_sliders.items()}
-            for name in ("accept_speech", "accept_noise", "accept_resonance"):
+            for name in self.PERCENT:
                 values[name] /= 100.0
             weights = [values[f"formant{n}"] for n in range(1, TrainingRating.FORMANTS + 1)]
             if sum(weights) <= 0.0:
@@ -231,7 +239,7 @@ class RatingTab:
             floor = next((found for found in floors if found), None)
             if floor is not None:
                 best = max(row["facts"]["speech"] for row in self.__m_rows)
-                mixed = {**floor, "speech": best, "floor": floor}
+                mixed = {**floor, "speech": best, "floor": floor, "whisper": None}
                 entries.append(("Best speech, average voice", mixed, True))
             rated = sorted(
                 ((rule.m_rate(f), name, f, fixed)
@@ -244,11 +252,13 @@ class RatingTab:
                 place += 0 if fixed else 1
                 resonance = rule.m_resonance(facts)
                 result = "comparison only" if fixed else ", ".join(problems) or "yes"
+                missed = facts.get("whisper")
                 table.insert(
                     "", "end", tags=("floor",) if fixed else () if problems else ("good",),
                     values=("" if fixed else place, name, f"{100 * rating:.1f}",
                             f"{100 * facts['speech']:.1f}", f"{100 * resonance:.1f}",
-                            "" if fixed else f"{facts['noise']:.0%}", result),
+                            "" if fixed else f"{facts['noise']:.0%}",
+                            "" if missed is None else f"{missed:.0%}", result),
                 )
             saved = TrainingRating.s_Load(self.__m_store.m_root).m_to_dict()
             same = saved == rule.m_to_dict()

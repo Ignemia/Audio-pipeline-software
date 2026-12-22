@@ -47,6 +47,10 @@ def Formant_Losses(
                 likely = torch.sigmoid(logit[:, quiet])
                 opened = likely.topk(SOFT_OPEN_HOPS, dim=2).values.mean(dim=2)
             loss = loss + rating.m_opening_penalty * opened.mean(dim=1)
+        whispered = speech & ~torch.isfinite(targets).any(dim=1)[:, None]
+        missed = (logit <= 0.0).float() if hard else torch.sigmoid(-logit)
+        dropped = (missed * whispered).sum(dim=(1, 2)) / whispered.sum().clamp(min=1)
+        loss = loss + rating.m_whisper_penalty * dropped
         first = -(-burn // BAND_STRIDE) * BAND_STRIDE
         values = answers[:, :, first::BAND_STRIDE, 1:]
         wanted = targets[:, None, :]

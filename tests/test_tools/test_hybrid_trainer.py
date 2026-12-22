@@ -198,3 +198,52 @@ class TestHybridTrainer:
             raise
         finally:
             pass
+
+    def test_whispers_count_the_same_everywhere(self, tmp_path: Path) -> None:
+        """Both scorers add the penalty; an ended run without the measurement gets it."""
+        try:
+            from tools.vad_training.formant_gradient_trainer.utils import Formant_Losses
+            from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
+            from tools.vad_training.population_evaluator import PopulationEvaluator
+            from tools.vad_training.run_measurer import RunMeasurer
+            from tools.vad_training.training_rating import TrainingRating
+
+            rng, genome = np.random.default_rng(3), self.c_Genome(tmp_path)
+            features = rng.normal(0.0, 1.0, (6, 80, 16)).astype(np.float32)
+            labels = np.zeros((6, 80), dtype=bool)
+            labels[:4, 30:70] = True
+            bands = rng.uniform(-0.5, 0.5, (6, 10)).astype(np.float32)
+            bands[2:] = np.nan  # scenes 2 and 3 are whispered, 4 and 5 quiet
+            found = []
+            for penalty in (0.0, 0.4):
+                rating = TrainingRating()
+                rating.m_from_dict({"whisper_penalty": penalty})
+                judge = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu", rating)
+                assert judge.m_compile([genome])
+                loss = float(judge.m_evaluate(features, labels, bands)[0])
+                answers = torch.from_numpy(judge.m_outputs(features))
+                truth, wanted = torch.from_numpy(labels), torch.from_numpy(bands)
+                same = Formant_Losses(torch, rating, answers, truth, wanted, True)
+                assert loss == pytest.approx(float(same[0]), abs=1e-4)
+                found.append(loss)
+            missed = float((answers[0, 2:4, 30:70, 0] <= 0.0).float().mean())
+            assert found[1] - found[0] == pytest.approx(0.8 * 0.4 * missed, abs=1e-4)
+
+            run = tmp_path / "neat"
+            store = Problem.c_Cache(tmp_path)
+            assert FormantNeatTrainer(store, run, 60, 1).m_evolve(0).m_is_ok()
+            link = EvolutionRunFolder(run)
+            facts = link.m_read_status()["facts"]
+            old = {key: value for key, value in facts.items() if key != "whisper"}
+            link.m_write_status(facts=old)
+            row = {"facts": old, "folder": str(run), "state": "running"}
+            measurer = RunMeasurer(tmp_path)
+            assert measurer.m_update([row]) == 0, "a running run is left alone"
+            assert measurer.m_update([{**row, "state": "finished"}]) == 1
+            again = EvolutionRunFolder(run).m_read_status()["facts"]
+            assert "whisper" in again
+            assert again["speech"] == pytest.approx(facts["speech"], abs=1e-3)
+        except Exception:
+            raise
+        finally:
+            pass

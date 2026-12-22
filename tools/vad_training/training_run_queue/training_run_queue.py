@@ -13,6 +13,7 @@ from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.hybrid_trainer import HybridTrainer
+from tools.vad_training.run_measurer import RunMeasurer
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -295,6 +296,8 @@ class TrainingRunQueue:
             sent: set[tuple[str, str]] = set()
             seen: dict[str, str] = {}
             translator: subprocess.Popen[bytes] | None = None
+            measurer = RunMeasurer(self.__m_data / "features")
+            self.__m_measure_earlier(measurer)
             while True:
                 active = {name: run for name, run in active.items() if run.poll() is None}
                 deadline = self.__m_new_deadline(root, deadline)
@@ -303,6 +306,8 @@ class TrainingRunQueue:
                 if (root / self.STOP_FILE).is_file():
                     return 0
                 rows = [row for _, group in self.__m_store.m_read_phases() for row in group]
+                if measurer.m_update(rows):
+                    continue
                 tried -= {r["folder"] for r in rows if r["state"] == "again"} - set(active)
                 self.m_update_tried(rows, seen, tried)
                 if self.__m_is_late(deadline, rows):
@@ -339,6 +344,19 @@ class TrainingRunQueue:
             return 1
         finally:
             (root / self.STATE_FILE).unlink(missing_ok=True)
+
+    def __m_measure_earlier(self, measurer: RunMeasurer) -> int:
+        """Complete the measurements of earlier rounds and translations, which may lead."""
+        try:
+            rows = [row for _, group in self.__m_store.m_read_rounds()[1:] for row in group]
+            for folder in (self.__m_store.m_root / ChampionSeeder.FOLDER).glob("*/"):
+                rows.append(self.__m_store.m_read_run({"name": folder.name, "folder": str(folder)}))
+            return measurer.m_update(rows)
+        except Exception as exc:
+            print(f"earlier networks were not measured again: {exc}", flush=True)
+            return 0
+        finally:
+            pass
 
     def __m_translate(self) -> subprocess.Popen[bytes] | None:
         """Start translating the leading GRU for NEAT and HYBRID, when that is needed."""

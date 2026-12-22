@@ -103,7 +103,9 @@ class TestPopulationEvaluator:
         """A scene without a label for one formant still trains the others and the activation."""
         try:
             genomes = self.c_Genomes(tmp_path, 4)
-            evaluator = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
+            rating = TrainingRating()
+            rating.m_from_dict({"whisper_penalty": 0.0})  # without bands it would be a whisper
+            evaluator = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu", rating)
             assert evaluator.m_compile(genomes)
             features = np.random.default_rng(2).standard_normal((2, 60, 16))
             labels = np.zeros((2, 60), dtype=bool)
