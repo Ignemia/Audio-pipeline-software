@@ -192,6 +192,8 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D22**: The tracker's search ranges depend on the speaker's pitch. Without this it took the fourth formant for the third in lower voices.
 - **D23**: A formant above the cut-off of band-limited audio has no label in that scene, so the network is not punished for it.
 - **D24**: Formants 4 and 5 start switched off (your decision). Every network is still scored on all five: a switched-off output can only give one fixed band, so switching it on pays only if it follows the voice better than that.
+- **D25**: One rating for every method (your decision, 2026-12-22): speech to the 4th power times resonance, both on a scale where 50 is worthless and 100 perfect. Before, resonance counted so little that GRU networks gave out a fixed average band. The rule can be changed in the window.
+- **D26**: The window gives full control over a run: generations, candidates, batches, generations per batch, mutation rates, runners per method, and how many copies of a hand-made network enter each batch (your decision, 2026-12-22).
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
@@ -291,8 +293,7 @@ Budgets, mixing shares and gate limits.
 - `VOICE_SPLIT_HZ: float = 165.0`
 - `HIGH_FORMANT_ON_PROBABILITY: float = 0.10`
 - `SCENE_MIX: speech 0.50, sounds only 0.25, steady noise only 0.15, whisper 0.10`
-- `OPEN_PENALTY: float = 0.5`
-- `BAND_LOSS_WEIGHT: float = 0.3 (tuned in T4)`
+- `loss weights: see TrainingRating`
 - `GATE_LIMITS: dict[FormantGateId, dict[str, float]] (values in section Gates)`
 
 ### `WordAlignmentReader` (new)
