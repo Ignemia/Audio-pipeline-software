@@ -62,7 +62,7 @@ Nothing under `sealed/` is read by `prepare` or `evolve`. The fetch scripts are 
 .\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py seal      # SHA-256 of sealed/ into sealed_manifest.json
 .\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py prepare   # mix train/dev scenes, cache into <data>\features
 .\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py evolve --seed 0
-.\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py monitor   # progress window; --run <folder>
+.\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py monitor   # training window: start, watch, pause, edit; --run <folder>
 .\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py gradient --kind gru --seed 0
 .\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py gradient --kind hybrid --seed 0 --genome data\vad\fp1\runs\neat_seed0\front_runner.pkl
 ```
@@ -80,8 +80,19 @@ Run `seal` only after the sealed downloads have finished; it hashes whatever is 
 
 `evolve` uses CUDA when available, otherwise the CPU, and writes `best_model.json`, `history.jsonl`, `front_runner.pkl` and one checkpoint per generation into the run folder. The model and front runner are rewritten at every improvement, so an interrupted run keeps its best network; a folder that already holds a run is refused unless `--checkpoint` resumes it (a resumed run gets a new time budget). Only releasable clips (CC0, CC BY) enter the train split; the dev split is not licence-filtered.
 
+### Training window
+
+`monitor` opens it. Without a `phases.json` in the runs folder it offers the standard plan (five seeds each of NEAT, GRU and HYBRID).
+
+- **Overview**: progress of every phase, time left, best network so far, methods compared.
+- **One tab per method**: runs, front runner, error curve, every generation and its winner; start, pause, continue, stop.
+- **Design**: edit a copy of any NEAT network (neurons, layers, links, strength, bias, memory; undo and redo), score it, and send it into the next generation as one child. A run with a hand-made network is marked as edited and does not count when methods are compared.
+
+Runs are separate processes: closing the window does not stop them. Stop saves the population first, so NEAT runs continue where they were; GRU and HYBRID runs start over. The window needs `customtkinter` (CC0) and `pillow` (MIT-CMU).
+
 ## Layout (as built)
-Formant training packages: `formant_training_cli/`, `formant_training_constants/`, `formant_scene_mixer/`, `formant_feature_store/`, `formant_neat_trainer/`, `formant_gradient_trainer/`, `formant_genome/`, `evolution_run_store/`, `evolution_monitor_app/`, `population_evaluator/`, `word_alignment_reader/`, `lpc_formant_tracker/`, `speaker_band_labeler/`.
+Formant training packages: `formant_training_cli/`, `formant_training_constants/`, `formant_scene_mixer/`, `formant_feature_store/`, `formant_neat_trainer/`, `formant_gradient_trainer/`, `formant_genome/`, `guided_reproduction/`, `manual_child_request/`, `genome_editor/`, `network_trial/`, `training_run_queue/`,
+window: `evolution_monitor_app/`, `evolution_home_tab/`, `evolution_overview_tab/`, `network_design_tab/`, `design_inspector/`, `child_options/`, `network_canvas/`, `score_chart/`, `run_card/`, `value_slider/`, `monitor_theme/`, `evolution_run_store/`, `evolution_run_folder/`, `population_evaluator/`, `word_alignment_reader/`, `lpc_formant_tracker/`, `speaker_band_labeler/`.
 
 One directory per class (`tools/` is a STRICT root): `torch_module_host/`, `manifest_entry/`, `dataset_manifest/`, `vad_dataset/`, `vad_augmenter/`, `teacher_labeler/`,
 `separable_conv_block/`, `resonant_vad_cnn/`, `vad_trainer/`, `onnx_exporter/`, `vad_benchmark/`, `synthetic_vad_corpus/`, `synthetic_energy_runner/`, `webrtc_vad_runner/`, `vad_training_cli/`, `vad_training_constants/`; enums in `enums.py`.
