@@ -12,6 +12,7 @@ import TopRibbon from './components/TopRibbon.vue';
 import WorkstationHeader from './components/WorkstationHeader.vue';
 import { WIN_BOUNDS } from './constants/pipelineDefaults';
 import { askOnFirstStart } from './workstation/profilesApi';
+import { showSettingsNotice } from './workstation/settingsNotice';
 import { disposeBridge, initBridge } from './workstation/wsBridge';
 import { cancelGlobalPopup, openGlobalPopup } from './workstation/wsGlobalPopup';
 import { setWindowSize, toggleMaxWindow } from './workstation/wsGraph';
@@ -88,7 +89,7 @@ function onPointerDown(ev: PointerEvent): void {
 onMounted(() => {
   document.addEventListener('keydown', onKeydown);
   document.addEventListener('pointerdown', onPointerDown);
-  void initBridge().then((online) => (online ? askOnFirstStart() : false));
+  void initBridge().then((online) => (online ? askOnFirstStart().then(showSettingsNotice) : false));
 });
 
 onBeforeUnmount(() => {
