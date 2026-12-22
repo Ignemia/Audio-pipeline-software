@@ -194,10 +194,10 @@ class PopulationEvaluator:
                 loss = 0.5 * (positive / speech_hops + negative / other_hops)
                 if bool(quiet.any()):
                     loss += self.__m_rating.m_opening_penalty * opened[:, quiet].mean(dim=1)
-                whispers = max(1.0, float((used & whispered[:, None]).sum()))
-                loss += self.__m_rating.m_whisper_penalty * dropped / whispers
                 power = self.__m_rating.m_speech_power
                 loss = (power * loss + band_sum / max(1e-6, band_count)) / (power + 1.0)
+                whispers = max(1.0, float((used & whispered[:, None]).sum()))
+                loss += self.__m_rating.m_whisper_cut(dropped / whispers)
                 result = loss.cpu().numpy().astype(np.float64)
             if self.__m_valid.any():
                 # Just worse than the worst: a huge value would flatten species selection.

@@ -12,11 +12,17 @@ class TrainingRating:
 
     Both parts use one scale: 0.5 is worthless (speech: guessing; resonance: the fixed bands of an
     average voice), 1 is perfect. As a product, neither part can hide a bad other one. Whispers
-    dropped as noise then cost their share times the penalty.
+    dropped as noise then cut the rating along a cubic curve: nothing up to the accepted share,
+    everything at the most a network can survive.
     """
 
     FILE: str = "rating.json"
     FORMANTS: int = 5
+    # cut = LINEAR x way + (1 - LINEAR) x way^3; way: 0 at the accepted share, 1 at the survivable.
+    # With 2 % and 50 % this LINEAR makes 10 % dropped cost 10 % of the rating.
+    WHISPER_LINEAR: float = 0.589
+    LEAST_SPAN: float = 0.05  # between those two shares
+    LEAST_LEFT: float = 0.01  # of the rating, so that eliminated networks still have an order
     LEAST_FLOOR: float = 0.05  # with a single voice the average is perfect: keep the scale sane
     # placement and width that the average training voice reaches (measured on the dev scenes)
     AVERAGE_VOICE: dict[str, list[float]] = {
@@ -27,7 +33,7 @@ class TrainingRating:
         "speech_power": (1.0, 10.0),
         "placement_share": (0.0, 1.0),
         "opening_penalty": (0.0, 1.0),
-        "whisper_penalty": (0.0, 1.0),
+        "survive_whisper": (0.1, 1.0),
         "accept_speech": (0.5, 1.0),
         "accept_noise": (0.0, 1.0),
         "accept_whisper": (0.0, 1.0),
@@ -40,7 +46,7 @@ class TrainingRating:
             self.m_speech_power: float = 4.0
             self.m_placement_share: float = 0.5
             self.m_opening_penalty: float = 0.1
-            self.m_whisper_penalty: float = 0.4
+            self.m_survive_whisper: float = 0.5
             self.m_formant_weights: list[float] = [1.0] * self.FORMANTS
             self.m_accept_speech: float = 0.90
             self.m_accept_noise: float = 0.25
@@ -136,13 +142,33 @@ class TrainingRating:
         finally:
             pass
 
+    def m_whisper_cut(self, dropped: Any) -> Any:
+        """Return the share of the rating lost for a share of dropped whispers (number or tensor).
+
+        Past the survivable share it keeps rising in a straight line, so training always has a
+        direction to improve in.
+        """
+        try:
+            span = max(self.LEAST_SPAN, self.m_survive_whisper - self.m_accept_whisper)
+            way = (dropped - self.m_accept_whisper) / span
+            way = way * (way > 0.0)
+            over = (way - 1.0) * (way > 1.0)
+            inside, cubic = way - over, 1.0 - self.WHISPER_LINEAR
+            curve = self.WHISPER_LINEAR * inside + cubic * inside**3
+            return curve + (self.WHISPER_LINEAR + 3.0 * cubic) * over
+        except Exception as exc:
+            raise ValueError(f"whispers cannot be weighed: {exc}") from exc
+        finally:
+            pass
+
     def m_rate(self, facts: dict[str, Any]) -> float:
         """Return the overall rating, 0 to 1."""
         try:
             power = self.m_speech_power
             speech = max(0.0, facts["speech"])
             rating = (speech**power * self.m_resonance(facts)) ** (1.0 / (power + 1.0))
-            return float(rating * (1.0 - self.m_whisper_penalty * (facts.get("whisper") or 0.0)))
+            cut = self.m_whisper_cut(facts.get("whisper") or 0.0)
+            return float(rating * max(self.LEAST_LEFT, 1.0 - cut))
         except KeyError:
             return 0.0
         finally:

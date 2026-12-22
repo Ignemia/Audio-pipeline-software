@@ -49,10 +49,18 @@ class TestTrainingRating:
             facts.update(noise=0.1, placement=[0.95] * 5, width=[0.95] * 5)
             facts["whisper"] = None
             assert rating.m_problems(facts) == [], "nothing to test"
-            assert (rating.m_whisper_penalty, rating.m_accept_whisper) == (0.4, 0.02)
+            assert (rating.m_survive_whisper, rating.m_accept_whisper) == (0.5, 0.02)
             before = rating.m_rate(facts)
+            for dropped, left in ((0.0, 1.0), (0.02, 1.0), (0.1, 0.9), (0.5, 0.01), (1.0, 0.01)):
+                facts["whisper"] = dropped
+                assert rating.m_rate(facts) == pytest.approx(left * before, abs=2e-3)
+            cuts = [rating.m_whisper_cut(share / 50.0) for share in range(1, 51)]
+            assert cuts == sorted(set(cuts)), "more dropped always costs more"
+            rating.m_from_dict({"survive_whisper": 0.2, "accept_whisper": 0.1})
+            assert rating.m_whisper_cut(0.1) == 0.0
+            assert rating.m_whisper_cut(0.2) == pytest.approx(1.0)
+            rating.m_from_dict({"accept_whisper": 0.02})
             facts["whisper"] = 0.25
-            assert rating.m_rate(facts) == pytest.approx(0.9 * before)
             assert rating.m_problems(facts) == ["whispers dropped 25% > 2%"]
         except Exception:
             raise

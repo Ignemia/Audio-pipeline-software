@@ -50,7 +50,6 @@ def Formant_Losses(
         whispered = speech & ~torch.isfinite(targets).any(dim=1)[:, None]
         missed = (logit <= 0.0).float() if hard else torch.sigmoid(-logit)
         dropped = (missed * whispered).sum(dim=(1, 2)) / whispered.sum().clamp(min=1)
-        loss = loss + rating.m_whisper_penalty * dropped
         first = -(-burn // BAND_STRIDE) * BAND_STRIDE
         values = answers[:, :, first::BAND_STRIDE, 1:]
         wanted = targets[:, None, :]
@@ -58,7 +57,8 @@ def Formant_Losses(
         error = Rating_Band_Loss(torch, rating, values, torch.nan_to_num(wanted))
         shares = torch.tensor(rating.m_formant_weights, device=answers.device)
         bands = (error * use).sum(dim=(1, 2, 3)) / (use * shares).sum().clamp(min=1e-6)
-        return (rating.m_speech_power * loss + bands) / (rating.m_speech_power + 1.0)
+        loss = (rating.m_speech_power * loss + bands) / (rating.m_speech_power + 1.0)
+        return loss + rating.m_whisper_cut(dropped)  # cuts the whole rating, like m_rate
     except Exception as exc:
         raise RuntimeError(f"loss failed: {exc}") from exc
     finally:
