@@ -1246,6 +1246,10 @@
       "text": "The window gives full control over a run: generations, candidates, batches, generations per batch, mutation rates, runners per method, and how many copies of a hand-made network enter each batch (your decision, 2026-12-22)."
     },
     {
+      "id": "D27",
+      "text": "Between rounds and between phases the best network is passed on to NEAT, GRU and HYBRID: one original and 99 slightly varied copies (your decision, 2026-12-22). A GRU is translated for NEAT and HYBRID by imitation. Runs of one round are therefore no longer independent, so seeds only show how much the last stretch of training varies."
+    },
+    {
       "id": "D14",
       "text": "No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people."
     },
