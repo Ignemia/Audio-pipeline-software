@@ -129,7 +129,7 @@ literature source is added to the dossier in P0.
 ### Settings (schema 7)
 - New saves start flat: 10 spec bands, `pchip`, one `slopes` and `slopeManual` entry per point.
 - Migration from schema 4 (and M16's 5 and 6): gains still equal to the old factory curve become flat and the
-  curve type `pchip`; any edited curve is kept and only gains the two handle lists.
+  curve type `pchip` (unless a preset is selected); any edited curve is kept and only gains the two handle lists.
 - The loader bounds `bandCount` (3-32) and `outGain` (±18 dB); list contents are checked by the node.
 - Tests: `tests/test_config/test_eq_settings.py` (unit).
 
