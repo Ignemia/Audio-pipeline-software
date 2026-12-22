@@ -4,6 +4,8 @@ import json
 import time
 from pathlib import Path
 
+import pytest
+
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.training_run_queue import TrainingRunQueue
@@ -103,6 +105,11 @@ class TestEvolutionRunStore:
             assert ready(rows[0], rows, set()) and not ready(rows[10], rows, set())
             rows[0]["state"] = "finished"
             assert ready(rows[10], rows, set()) and not queue.m_is_active()
+            assert queue.s_Deadline("") == 0.0
+            assert 0 < queue.s_Deadline("10:45") - time.time() <= 86_400
+            for wrong in ("25:00", "soon", "10.45"):
+                with pytest.raises(ValueError):
+                    queue.s_Deadline(wrong)
         except Exception:
             raise
         finally:

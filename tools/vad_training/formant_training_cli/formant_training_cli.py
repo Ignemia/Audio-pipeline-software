@@ -47,6 +47,7 @@ class FormantTrainingCli:
             parser.add_argument("--genome", default="")
             parser.add_argument("--steps", type=int, default=0)
             parser.add_argument("--parallel", type=int, default=4)
+            parser.add_argument("--until", default="", help="finish by this time, e.g. 10:45")
             return parser
         except Exception as exc:
             raise RuntimeError("Failed to build the parser") from exc
@@ -138,7 +139,7 @@ class FormantTrainingCli:
                 return EvolutionMonitorApp().m_run(args.run or K.DEFAULT_RUN_DIR, args.data)
             if args.command == "queue":
                 store = EvolutionRunStore(Path(args.run or K.DEFAULT_RUN_DIR))
-                return TrainingRunQueue(store, Path(args.data)).m_run(args.parallel)
+                return TrainingRunQueue(store, Path(args.data)).m_run(args.parallel, args.until)
             if args.command == "gradient":
                 return FormantTrainingCli.c_Gradient(args)
             return FormantTrainingCli.c_Evolve(args)

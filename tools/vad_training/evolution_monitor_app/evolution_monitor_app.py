@@ -110,7 +110,15 @@ class EvolutionMonitorApp:
                 corner_radius=8, font=T.s_Font(13, True), fg_color=T.ACCENT,
                 hover_color=T.ACCENT_LIGHT,
             )
-            self.__m_go.grid(row=0, column=4)
+            self.__m_go.grid(row=0, column=6)
+            ui.CTkLabel(
+                head, text="Finish by", font=T.s_Font(12), text_color=T.MUTED
+            ).grid(row=0, column=4, padx=(6, 8))
+            self.__m_until: Any = ui.CTkEntry(
+                head, width=74, height=34, placeholder_text="no limit", font=T.s_Font(13),
+                fg_color=T.PANEL, border_color=T.BORDER, justify="center",
+            )
+            self.__m_until.grid(row=0, column=5, padx=(0, 12))
             body = ui.CTkFrame(window, fg_color="transparent")
             body.grid(row=1, column=0, sticky="nsew", padx=20)
             body.grid_columnconfigure(0, weight=1)
@@ -237,8 +245,10 @@ class EvolutionMonitorApp:
             if self.__m_go.cget("text") == "Stop training":
                 self.__m_say("Every run saves itself after its current generation, then stops.")
                 return self.__m_queue.m_stop_all()
+            until = self.__m_until.get().strip()
+            self.__m_queue.s_Deadline(until)  # refuses nonsense before anything starts
             self.__m_say("Training continues even if you close this window.")
-            return self.__m_queue.m_start_queue(int(self.__m_workers.get()))
+            return self.__m_queue.m_start_queue(int(self.__m_workers.get()), until)
         except Exception as exc:
             return not self.__m_say(f"Could not start: {exc}")
         finally:

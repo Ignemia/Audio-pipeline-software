@@ -65,6 +65,7 @@ class FormantGradientTrainer:
             self.__m_links: tuple[list[int], Any, list[tuple[int, int]]] = ([], None, [])
             self.__m_history: list[dict[str, float]] = []
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
+            self.__m_asked: float = 0.0
         except Exception as exc:
             raise RuntimeError("Failed to initialize FormantGradientTrainer") from exc
         finally:
@@ -246,6 +247,10 @@ class FormantGradientTrainer:
                 optimiser.step()
                 self.__m_project()
                 step += 1
+                waited = self.__m_obey()
+                if waited < 0.0:
+                    break
+                began += waited
                 last = self.__m_steps and step >= self.__m_steps
                 last = last or time.time() - began > self.__m_minutes * 60.0
                 if step % K.GRADIENT_EVAL_EVERY and not last:
@@ -268,10 +273,6 @@ class FormantGradientTrainer:
                 )
                 if over:
                     break
-                waited = self.__m_obey()
-                if waited < 0.0:
-                    break
-                began += waited
             if not path:
                 return ServiceResult.s_Err("No usable model was found", StatusCode.ERROR)
             return ServiceResult.s_Ok(path, f"best dev loss {best:.3f} after {step} steps")
@@ -284,6 +285,9 @@ class FormantGradientTrainer:
         """Carry out pause and stop; returns the seconds spent paused, -1 for stop."""
         try:
             link, paused, since = self.__m_link, False, time.time()
+            if since - self.__m_asked < 0.5:
+                return 0.0
+            self.__m_asked = since
             while True:
                 for command, _ in link.m_take_commands():
                     if command == link.STOP:
