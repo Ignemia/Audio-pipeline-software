@@ -204,16 +204,13 @@ class TestEvolutionRunStore:
             ready = queue.m_is_ready
             assert ready(rows[0], rows, set()) and not ready(rows[10], rows, set())
             slots = queue.s_Slots("neat=2,gru=1,hybrid=3")
-            alone, going = rows[5:6], set()
-            for count in range(6):  # only one method has work: all six runners take it
-                spare = {**rows[5], "folder": f"extra{count}"}
-                assert queue.m_choose([spare], rows, going, slots) is spare, count
-                going.add(spare["folder"])
-            assert queue.m_choose(alone, rows, going, slots) is None, "six are six"
-            spare = {**rows[5], "folder": "extra"}
-            assert queue.m_choose([spare], rows, set(), slots, False) is spare
-            mine = [{**rows[5], "state": "running"}]
-            assert queue.m_choose([spare], mine, set(), slots, False) is None, "no helping out"
+            going: set[str] = set()
+            assert queue.m_choose(rows[1:5], rows, going, slots) is rows[1]
+            going |= {rows[1]["folder"], rows[2]["folder"]}
+            assert queue.m_choose(rows[3:5], rows, going, slots) is None, "two NEAT are two"
+            assert queue.m_choose(rows[3:10], rows, going, slots) is rows[5], "GRU has its own"
+            live = [*rows[:5], {**rows[5], "state": "running"}, *rows[6:]]
+            assert queue.m_choose(live[6:10], live, set(), slots) is None, "started by hand counts"
             slots = queue.s_Slots("neat=2,gru=1,hybrid=0")
             assert queue.m_choose(rows[2:10], rows, {rows[1]["folder"]}, slots) is rows[2]
             busy = {rows[1]["folder"], rows[2]["folder"]}
