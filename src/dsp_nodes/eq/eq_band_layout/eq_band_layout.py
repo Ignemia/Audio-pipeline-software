@@ -1,9 +1,9 @@
-# ruff: noqa: ARG002, ARG004  (M14 contract skeleton; removed with the implementation)
 """Qualities, section kinds, band edges and removed regions."""
 
 import numpy as np
 
 from src.dsp_math import EqSectionKind
+from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_settings import EqSettings
 
 
@@ -12,40 +12,70 @@ class EqBandLayout:
 
     @staticmethod
     def s_Qualities(frequencies: np.ndarray) -> np.ndarray:
-        """Return one Q per band."""
+        """Return one Q per band: bells from the mean octave spacing, shelves fixed."""
         try:
-            return np.full(np.shape(frequencies), np.nan)
-        except Exception:
-            return np.full(np.shape(frequencies), np.nan)
+            steps = np.diff(np.log2(np.asarray(frequencies, dtype=np.float64)))
+            spacing = 0.5 * (np.r_[steps[:1], steps] + np.r_[steps, steps[-1:]])
+            few = len(spacing) < EqConstants.FEW_BANDS_LIMIT
+            scale = EqConstants.FEW_BELL_Q_SCALE if few else EqConstants.BELL_Q_SCALE
+            qualities = scale * 2.0 ** (spacing / 2.0) / (2.0**spacing - 1.0)
+            qualities[0] = qualities[-1] = EqConstants.FEW_SHELF_Q if few else EqConstants.SHELF_Q
+            return qualities
+        except Exception as exc:
+            raise RuntimeError("EqBandLayout.s_Qualities failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_SectionCenters(frequencies: np.ndarray) -> np.ndarray:
+        """Bells sit on their band; shelves turn between the end band and its neighbour."""
+        try:
+            f = np.asarray(frequencies, dtype=np.float64)
+            few = len(f) < EqConstants.FEW_BANDS_LIMIT
+            share = EqConstants.FEW_SHELF_CORNER if few else EqConstants.SHELF_CORNER
+            centers = f.copy()
+            centers[0] = f[0] ** (1.0 - share) * f[1] ** share
+            centers[-1] = f[-1] ** (1.0 - share) * f[-2] ** share
+            return centers
+        except Exception as exc:
+            raise RuntimeError("EqBandLayout.s_SectionCenters failed") from exc
         finally:
             pass
 
     @staticmethod
     def s_SectionKinds(count: int) -> tuple[EqSectionKind, ...]:
-        """Shelf or bell per band."""
+        """Low shelf, bells, high shelf."""
         try:
-            return ()
-        except Exception:
-            return ()
+            bells = (EqSectionKind.BELL,) * max(count - 2, 0)
+            return (EqSectionKind.LOW_SHELF, *bells, EqSectionKind.HIGH_SHELF)
+        except Exception as exc:
+            raise RuntimeError("EqBandLayout.s_SectionKinds failed") from exc
         finally:
             pass
 
     @staticmethod
     def s_BandEdges(frequencies: np.ndarray) -> np.ndarray:
-        """Return the edges between bands."""
+        """Return the geometric means of neighbouring bands."""
         try:
-            return np.empty(0, dtype=np.float64)
-        except Exception:
-            return np.empty(0, dtype=np.float64)
+            f = np.asarray(frequencies, dtype=np.float64)
+            return np.sqrt(f[:-1] * f[1:])
+        except Exception as exc:
+            raise RuntimeError("EqBandLayout.s_BandEdges failed") from exc
         finally:
             pass
 
     @staticmethod
     def s_RemovedRanges(settings: EqSettings) -> np.ndarray:
-        """Return merged (low, high) Hz rows."""
+        """Return merged (low, high) Hz rows; 0 and inf stand for the ends of the spectrum."""
         try:
-            return np.empty((0, 2), dtype=np.float64)
-        except Exception:
-            return np.empty((0, 2), dtype=np.float64)
+            removed = np.asarray(settings.m_gains_db) <= EqConstants.REMOVE_GAIN_DB
+            edges = EqBandLayout.s_BandEdges(np.asarray(settings.m_frequencies))
+            lows = np.r_[0.0, edges]
+            highs = np.r_[edges, np.inf]
+            steps = np.diff(np.r_[False, removed, False].astype(np.int8))
+            starts, ends = np.flatnonzero(steps == 1), np.flatnonzero(steps == -1) - 1
+            return np.stack([lows[starts], highs[ends]], axis=1)
+        except Exception as exc:
+            raise RuntimeError("EqBandLayout.s_RemovedRanges failed") from exc
         finally:
             pass
