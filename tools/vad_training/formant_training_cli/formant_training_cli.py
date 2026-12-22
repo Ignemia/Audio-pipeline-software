@@ -19,6 +19,7 @@ from tools.vad_training.formant_training_cli.utils import (
     Formant_Speaker_Bands,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.training_run_queue import TrainingRunQueue
 
 
@@ -89,14 +90,17 @@ class FormantTrainingCli:
 
     @staticmethod
     def c_Gradient(args: argparse.Namespace) -> int:
-        """Train the GRU reference or tune an evolved network, for one seed."""
+        """Train a GRU, or evolve and train networks (HYBRID), for one seed."""
         try:
             store = FormantFeatureStore(Path(args.data).resolve() / "features")
             run = args.run or f"{K.DEFAULT_RUN_DIR}/{args.kind}_seed{args.seed}"
-            trainer = FormantGradientTrainer(
-                store, Path(run).resolve(), minutes=args.minutes, steps=args.steps
-            )
-            result = trainer.m_train(FormantModelKind(args.kind), args.seed, args.genome)
+            if args.kind == "hybrid":
+                result = HybridTrainer(store, Path(run).resolve()).m_evolve(args.seed, args.genome)
+            else:
+                trainer = FormantGradientTrainer(
+                    store, Path(run).resolve(), minutes=args.minutes, steps=args.steps
+                )
+                result = trainer.m_train(FormantModelKind.GRU, args.seed)
             print(result.m_get_message())
             return 1 if result.m_is_err() else 0
         except Exception as exc:

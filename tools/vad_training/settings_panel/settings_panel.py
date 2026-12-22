@@ -1,5 +1,6 @@
 """Every training number of one method, to see and to change."""
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -12,9 +13,10 @@ from tools.vad_training.window_memory import WindowMemory
 
 
 class SettingsPanel:
-    """Shows the picked run's own values, or those for new runs while it has none.
+    """Shows the settings of exactly the picked run, such as NEAT 1; others are not touched.
 
     NEAT takes changes while it runs, between two generations. GRU and HYBRID read them at start.
+    Number 5 of a method is the control with the standard values and cannot be changed.
     """
 
     def __init__(
@@ -28,6 +30,7 @@ class SettingsPanel:
             self.__m_on_message: Callable[[str], Any] = on_message
             self.__m_fields: dict[str, Any] = {}
             self.__m_shown: str = ""
+            self.__m_draft: str = ""
             self.__m_row: dict[str, Any] | None = None
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure(0, weight=1)
@@ -84,33 +87,44 @@ class SettingsPanel:
         try:
             kind = row["spec"].get("kind")
             self.__m_row = row
+            control = TrainingSettings.s_IsControl(row["name"])
             live = row["state"] in ("running", "paused", "stopped", "interrupted")
-            usable = kind == "neat" and live
+            usable = kind == "neat" and live and not control
             self.__m_now.configure(
                 state="normal" if usable else "disabled", fg_color=T.ACCENT if usable else T.RAISED
             )
-            self.__m_new.configure(state="normal" if kind else "disabled")
+            self.__m_new.configure(
+                state="normal" if kind and not control else "disabled",
+                text=f"Save for new {row['name']} runs",
+            )
             if kind is None:
                 self.__m_title.configure(text="This run is from an earlier round.")
                 return False
             if not self.__m_fields:
                 self.__m_build(kind)
-            folder = Path(row["folder"])
+            folder, name = Path(row["folder"]), row["name"]
+            plan = TrainingSettings.s_Load(self.__m_root, kind, name).m_to_dict()
             own = (folder / TrainingSettings.FILE).is_file() and row["state"] != "waiting"
-            source = folder if own else self.__m_root
-            mark = f"{source}|{own}"
+            differs = own and TrainingSettings.s_Load(folder, kind).m_to_dict() != plan
+            if control:
+                text = f"{name} is the control run: always the standard settings, not changeable."
+            else:
+                text = f"Settings of {name} only."
+            if differs and live:
+                text += " The run under way was started with other values."
+            mark = f"{name}|{text}|{json.dumps(plan)}"
             if mark == self.__m_shown:
                 return True
-            self.__m_shown = mark
-            text = f"{row['name']} trains with these values."
-            if not own:
-                text = f"New {kind.upper()} runs start with these values."
+            self.__m_shown, self.__m_draft = mark, f"settings|{name}"
             self.__m_title.configure(text=text)
-            draft = self.__m_memory.m_get(f"settings|{mark}") or {}
-            for name, value in TrainingSettings.s_Load(source, kind).m_to_dict().items():
-                shown = draft.get(name, f"{value:g}" if value < 1e6 else f"{value:.0f}")
-                self.__m_fields[name].delete(0, "end")
-                self.__m_fields[name].insert(0, shown)
+            draft = {} if control else self.__m_memory.m_get(self.__m_draft) or {}
+            for key, value in plan.items():
+                shown = draft.get(key, f"{value:g}" if value < 1e6 else f"{value:.0f}")
+                field = self.__m_fields[key]
+                field.configure(state="normal", text_color=T.MUTED if control else T.TEXT)
+                field.delete(0, "end")
+                field.insert(0, shown)
+                field.configure(state="disabled" if control else "normal")
             if draft:
                 self.__m_title.configure(text=text + " You have unsaved changes.")
             return True
@@ -123,7 +137,7 @@ class SettingsPanel:
         """Remember what is being typed until it is saved or applied."""
         try:
             return self.__m_memory.m_set(
-                f"settings|{self.__m_shown}", {n: f.get() for n, f in self.__m_fields.items()}
+                self.__m_draft, {n: f.get() for n, f in self.__m_fields.items()}
             )
         except Exception:
             return False
@@ -133,7 +147,7 @@ class SettingsPanel:
     def __m_done(self) -> bool:
         """The typed values are stored: forget the draft and show the stored ones."""
         try:
-            self.__m_memory.m_set(f"settings|{self.__m_shown}", None)
+            self.__m_memory.m_set(self.__m_draft, None)
             self.__m_shown = ""
             return True
         except Exception:
@@ -155,12 +169,13 @@ class SettingsPanel:
             pass
 
     def __m_press_new(self) -> bool:
-        """Use the values for every run started from now on."""
+        """Use the values for this run's name from now on, in every later round too."""
         try:
-            settings = self.__m_read()
-            settings.m_save(self.__m_root)
+            settings, name = self.__m_read(), self.__m_row["name"] if self.__m_row else ""
+            if not name or not settings.m_save(self.__m_root, name):
+                return not self.__m_on_message("These settings cannot be saved.")
             self.__m_done()
-            self.__m_on_message(f"Saved: new {settings.m_kind.upper()} runs use these values.")
+            self.__m_on_message(f"Saved: new {name} runs use these values, no other run does.")
             return True
         except ValueError as exc:
             return not self.__m_on_message(str(exc))
@@ -181,8 +196,9 @@ class SettingsPanel:
             else:
                 settings.m_save(link.m_path)
                 when = "when it continues"
+            settings.m_save(self.__m_root, row["name"])
             self.__m_done()
-            self.__m_on_message(f"{row['name']} uses these values {when}.")
+            self.__m_on_message(f"{row['name']} uses these values {when}, and in later rounds.")
             return True
         except ValueError as exc:
             return not self.__m_on_message(str(exc))

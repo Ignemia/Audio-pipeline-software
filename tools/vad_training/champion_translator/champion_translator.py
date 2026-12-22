@@ -40,8 +40,8 @@ class ChampionTranslator:
             folder.mkdir(parents=True, exist_ok=True)
             blank = folder / self.BLANK
             blank.write_bytes(pickle.dumps(self.m_blank(folder)))
-            plan = TrainingSettings("hybrid")
-            plan.m_change({"minutes": minutes, "seeds": 0, "excerpt": 3, "search_share": 0})
+            plan = TrainingSettings("translation")
+            plan.m_change({"minutes": minutes})
             plan.m_save(folder)
             trainer = FormantGradientTrainer(self.__m_store, folder)
             return trainer.m_train(FormantModelKind.HYBRID, 0, str(blank), gru_path)

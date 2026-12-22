@@ -80,7 +80,7 @@ class TestFormantGradientTrainer:
         try:
             store, run = self.c_Cache(tmp_path), tmp_path / "run"
             genome = self.c_Genome(tmp_path) if kind == FormantModelKind.HYBRID else ""
-            settings = TrainingSettings(kind.value)
+            settings = TrainingSettings("gru" if kind == FormantModelKind.GRU else "translation")
             settings.m_change({"steps": 200, "check_every": 40, "learning_rate": 0.05})
             settings.m_save(run)
             trainer = FormantGradientTrainer(store, run)

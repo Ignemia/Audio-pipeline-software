@@ -118,6 +118,35 @@ class TestEvolutionRunStore:
         finally:
             pass
 
+    def test_unfinished_runs_follow_a_finished_one(self, tmp_path: Path) -> None:
+        """A run stopped by hand rests until another run of its method finishes."""
+        try:
+            store = EvolutionRunStore(tmp_path)
+            queue = TrainingRunQueue(store, tmp_path / "data")
+            rows = [row for _, group in store.m_read_phases() for row in group]
+            seen: dict[str, str] = {}
+            tried = {rows[0]["folder"], rows[5]["folder"], rows[6]["folder"]}
+            for row in (rows[0], rows[5], rows[6]):
+                row["state"] = "running"
+            queue.m_update_tried(rows, seen, tried)
+            rows[5]["state"] = rows[0]["state"] = "stopped"
+            queue.m_update_tried(rows, seen, tried)
+            assert not queue.m_is_ready(rows[5], rows, tried), "not at once"
+            rows[6]["state"] = "finished"
+            queue.m_update_tried(rows, seen, tried)
+            assert queue.m_is_ready(rows[5], rows, tried)
+            assert not queue.m_is_ready(rows[0], rows, tried), "other methods are not concerned"
+            tried.add(rows[5]["folder"])
+            queue.m_update_tried(rows, seen, tried)
+            assert not queue.m_is_ready(rows[5], rows, tried), "one finish counts once"
+            assert queue.m_change_slots({"neat": 0, "gru": 0, "hybrid": 0})
+            assert queue.m_run({"neat": 0, "gru": 0, "hybrid": 0}) == 0
+            assert not (tmp_path / queue.SLOTS_FILE).is_file()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_queue_starts_continues_and_waits(self, tmp_path: Path) -> None:
         """A stopped run continues from its checkpoint for its remaining time; HYBRID waits."""
         try:

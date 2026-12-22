@@ -6,9 +6,14 @@ from typing import Any
 
 
 class TrainingSettings:
-    """The runs folder holds the settings for new runs; each run keeps its own copy."""
+    """The runs folder holds the settings for new runs, separately for NEAT 1, NEAT 2, GRU 1, ...
+
+    Number 5 of every method is the control: it always starts with the standard values. Each run
+    keeps its own copy of what it was started with.
+    """
 
     FILE: str = "settings.json"
+    CONTROL: str = " 5"
     # name, title, lowest, highest, standard, whole number
     TIME: tuple[Any, ...] = ("minutes", "Training time per run, minutes", 0.1, 10_000, 20, False)
     SEEDS: tuple[Any, ...] = (
@@ -16,6 +21,9 @@ class TrainingSettings:
     )
     SEED_STEP: tuple[Any, ...] = (
         "seed_step", "How much their variants differ, %", 0, 100, 10, False,
+    )
+    EXCERPT: tuple[Any, ...] = (
+        "excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 3, False,
     )
     SPECS: dict[str, tuple[tuple[Any, ...], ...]] = {
         "neat": (
@@ -50,17 +58,35 @@ class TrainingSettings:
             ("patience", "Stop after checks without progress (0: never)", 0, 100_000, 0, True),
         ),
         "hybrid": (
+            ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
+            ("minutes", "Training time per run, minutes", 0.1, 10_000, 90, False),
+            ("population", "Networks per generation", 4, 2000, 100, True),
+            ("group", "Networks trained at once (more: faster, needs memory)", 1, 500, 50, True),
+            ("train_seconds", "Training per network and generation, seconds", 0.1, 3600, 30, False),
+            ("final_share", "Time for the final training of the winner, %", 0, 90, 25, False),
+            ("survivors", "Best networks that breed, %", 1, 100, 20, False),
+            ("elites", "Best kept unchanged", 0, 100, 5, True),
+            ("crossover", "Children with two parents, %", 0, 100, 30, False),
+            ("add_neuron", "Chance to add neurons, %", 0, 100, 35, False),
+            ("remove_neuron", "Chance to remove neurons, %", 0, 100, 35, False),
+            ("add_link", "Chance to add links, %", 0, 100, 25, False),
+            ("remove_link", "Chance to remove links, %", 0, 100, 25, False),
+            ("change_layers", "Chance to add or remove a layer, %", 0, 100, 15, False),
+            ("layers_min", "Fewest hidden layers", 1, 12, 1, True),
+            ("layers_max", "Most hidden layers", 1, 12, 8, True),
+            ("layer_neurons", "Neurons in each added layer", 1, 64, 8, True),
+            ("seed_step", "Random change of the values of a child, %", 0, 100, 3, False),
+            ("imitation", "Learning from the best GRU (0: not at all)", 0, 100, 4, False),
+            ("scenes", "Sound scenes per batch", 8, 2048, 64, True),
+            ("excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 2, False),
+            ("variation", "Random change of the sound colour", 0, 2, 0.1, False),
+            ("learning_rate", "Learning rate at the start", 0.00001, 0.5, 0.005, False),
+        ),
+        "translation": (  # a GRU into a NEAT-style network; not shown in the window
             ("steps", "Training steps (0: until the time is up)", 0, 10_000_000, 0, True),
             TIME,
-            SEEDS,
-            SEED_STEP,
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
-            ("layers_min", "Fewest hidden layers to try", 1, 12, 1, True),
-            ("layers_max", "Most hidden layers to try", 1, 12, 8, True),
-            ("layer_neurons", "Neurons in each added layer", 1, 64, 8, True),
-            ("search_share", "Time to find the best number of layers, % (0: keep it)", 0, 90, 40,
-             False),
-            ("excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 3, False),
+            EXCERPT,
             ("variation", "Random change of the sound colour", 0, 2, 0.1, False),
             ("learning_rate", "Learning rate at the start", 0.00001, 0.5, 0.005, False),
             ("check_every", "Steps between checks", 1, 10_000, 25, True),
@@ -81,23 +107,39 @@ class TrainingSettings:
             pass
 
     @staticmethod
-    def s_Load(folder: Path, kind: str) -> "TrainingSettings":
-        """Return the settings stored in a folder; standard values where nothing is stored."""
+    def s_IsControl(name: str) -> bool:
+        """True for the run of a method whose settings cannot be changed."""
+        try:
+            return name.endswith(TrainingSettings.CONTROL)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_Load(folder: Path, kind: str, name: str = "") -> "TrainingSettings":
+        """Return stored settings; standard values where nothing is stored.
+
+        With a name (NEAT 1) those for new runs of exactly that name, else a run's own copy.
+        """
         try:
             settings = TrainingSettings(kind)
             path = Path(folder) / TrainingSettings.FILE
-            if path.is_file():
+            if path.is_file() and not TrainingSettings.s_IsControl(name):
                 stored = json.loads(path.read_text(encoding="utf-8"))
-                settings.m_change(stored.get(settings.m_kind, {}))
+                shared = stored.get(settings.m_kind, {})  # from before settings had names
+                settings.m_change(stored.get(name, shared))
             return settings
         except (OSError, ValueError, AttributeError):
             return TrainingSettings(kind)
         finally:
             pass
 
-    def m_save(self, folder: Path) -> bool:
-        """Store the values; other methods in the same file are kept."""
+    def m_save(self, folder: Path, name: str = "") -> bool:
+        """Store the values, for one name or as a run's own copy; the rest of the file is kept."""
         try:
+            if self.s_IsControl(name):
+                return False
             path = Path(folder) / self.FILE
             path.parent.mkdir(parents=True, exist_ok=True)
             stored: dict[str, Any] = {}
@@ -106,7 +148,7 @@ class TrainingSettings:
                     stored = dict(json.loads(path.read_text(encoding="utf-8")))
                 except ValueError:
                     stored = {}
-            stored[self.m_kind] = self.__m_values
+            stored[name or self.m_kind] = self.__m_values
             path.write_text(json.dumps(stored, indent=1), encoding="utf-8")
             return True
         except OSError:

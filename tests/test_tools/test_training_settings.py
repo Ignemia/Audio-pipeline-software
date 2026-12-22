@@ -6,7 +6,9 @@ import pytest
 
 from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.manual_child_request import ManualChildRequest
+from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_settings import TrainingSettings
 
 
@@ -26,6 +28,39 @@ class TestTrainingSettings:
                 with pytest.raises(ValueError):
                     neat.m_change({"keep": 99, **wrong})
             assert neat.m_get("keep") == 8
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_run_has_its_own_settings(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEAT 1 keeps its values to itself; number 5 always has the standard values."""
+        try:
+            (tmp_path / TrainingSettings.FILE).write_text('{"neat": {"population": 700}}')
+            plan = TrainingSettings("neat")
+            plan.m_change({"population": 500})
+            assert plan.m_save(tmp_path, "NEAT 1") and not plan.m_save(tmp_path, "NEAT 5")
+            sizes = {
+                name: TrainingSettings.s_Load(tmp_path, "neat", name).m_get("population")
+                for name in ("NEAT 1", "NEAT 2", "NEAT 5")
+            }
+            assert sizes == {"NEAT 1": 500, "NEAT 2": 700, "NEAT 5": 1000}
+            store = EvolutionRunStore(tmp_path)
+            queue = TrainingRunQueue(store, tmp_path)
+            started: list[list[str]] = []
+            monkeypatch.setattr(
+                queue, "_TrainingRunQueue__m_spawn", lambda command, _: started.append(command)
+            )
+            rows = {row["name"]: row for _, group in store.m_read_phases() for row in group}
+            for name, size in sizes.items():
+                queue.m_start_run(rows[name])
+                own = TrainingSettings.s_Load(Path(rows[name]["folder"]), "neat")
+                assert own.m_get("population") == size
+            assert len(started) == 3
+            with pytest.raises(ValueError):
+                TrainingSettings("hybrid").m_change({"layers_min": 5, "layers_max": 3})
         except Exception:
             raise
         finally:

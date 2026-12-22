@@ -112,9 +112,11 @@ class EvolutionRunStore:
             minutes, wanted = float(spec.get("minutes", 0)), 0
             if kind is not None:
                 own = (folder / TrainingSettings.FILE).is_file()
-                plan = TrainingSettings.s_Load(folder if own else self.m_root, kind)
+                plan = TrainingSettings.s_Load(self.m_root, kind, str(spec["name"]))
+                if own:
+                    plan = TrainingSettings.s_Load(folder, kind)
                 minutes = plan.m_get("minutes")
-                wanted = int(plan.m_get("steps" if kind != "neat" else "generations"))
+                wanted = int(plan.m_get("steps" if kind == "gru" else "generations"))
             row = {
                 "name": spec["name"], "folder": str(folder), "spec": spec, "status": status,
                 "state": "waiting", "progress": 0.0, "at": "not started", "best": None,
