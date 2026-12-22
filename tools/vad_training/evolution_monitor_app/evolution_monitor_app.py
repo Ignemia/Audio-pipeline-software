@@ -3,6 +3,7 @@
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ class EvolutionMonitorApp:
     TITLE: str = "Voice network training"
     HOME: str = "Overview"
     DESIGN: str = "Design"
+    HINT: str = "Finish by: 10:45 stops at that time \u00b7 -1:30 trains for 1 h 30 min"
 
     def __init__(self) -> None:
         """Nothing is opened until m_run."""
@@ -115,10 +117,15 @@ class EvolutionMonitorApp:
                 head, text="Finish by", font=T.s_Font(12), text_color=T.MUTED
             ).grid(row=0, column=4, padx=(6, 8))
             self.__m_until: Any = ui.CTkEntry(
-                head, width=74, height=34, placeholder_text="no limit", font=T.s_Font(13),
+                head, width=78, height=34, placeholder_text="no limit", font=T.s_Font(13),
                 fg_color=T.PANEL, border_color=T.BORDER, justify="center",
             )
             self.__m_until.grid(row=0, column=5, padx=(0, 12))
+            self.__m_until.bind("<KeyRelease>", lambda _: self.__m_explain())
+            self.__m_hint: Any = ui.CTkLabel(
+                head, text=self.HINT, font=T.s_Font(11), text_color=T.MUTED, height=16
+            )
+            self.__m_hint.grid(row=1, column=1, columnspan=6, sticky="e", pady=(4, 0))
             body = ui.CTkFrame(window, fg_color="transparent")
             body.grid(row=1, column=0, sticky="nsew", padx=20)
             body.grid_columnconfigure(0, weight=1)
@@ -205,6 +212,7 @@ class EvolutionMonitorApp:
                 hover_color=T.BORDER if busy else T.ACCENT_LIGHT,
                 state="normal" if busy or unfinished else "disabled",
             )
+            self.__m_explain()
             if self.__m_shown == self.HOME and self.__m_home is not None:
                 workers = int(self.__m_workers.get())
                 return self.__m_home.m_refresh(self.__m_phases, self.__m_gpu, workers)
@@ -231,6 +239,32 @@ class EvolutionMonitorApp:
             self.__m_fading = self.m_window.after(
                 self.MESSAGE_MS, lambda: self.__m_status.configure(text="")
             )
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_explain(self) -> bool:
+        """Say in words when training stops: of the working queue, or for what is typed."""
+        try:
+            if self.__m_queue is None:
+                return False
+            deadline, colour = self.__m_queue.m_get_deadline(), T.CYAN
+            text = "This training stops at"
+            if not deadline:
+                try:
+                    deadline = self.__m_queue.s_Deadline(self.__m_until.get())
+                except ValueError as exc:
+                    self.__m_hint.configure(text=str(exc), text_color=T.WARNING)
+                    return False
+                text, colour = "Will stop at", T.SUCCESS
+            if not deadline:
+                self.__m_hint.configure(text=self.HINT, text_color=T.MUTED)
+                return True
+            clock = time.strftime("%H:%M", time.localtime(deadline))
+            left = EvolutionHomeTab.s_Duration(deadline - time.time())
+            self.__m_hint.configure(text=f"{text} {clock}, {left} from now", text_color=colour)
             return True
         except Exception:
             return False

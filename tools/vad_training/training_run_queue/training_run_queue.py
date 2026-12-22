@@ -83,7 +83,7 @@ class TrainingRunQueue:
             command = [
                 self.s_Python(), str(self.__m_repo / self.CLI), "queue",
                 "--data", str(self.__m_data), "--run", str(self.__m_store.m_root.resolve()),
-                "--parallel", str(workers), "--until", until,
+                "--parallel", str(workers), f"--until={until}",
             ]
             with open(self.__m_store.m_root / "queue.log", "ab") as log:
                 self.__m_spawn(command, log)
@@ -108,6 +108,18 @@ class TrainingRunQueue:
         finally:
             pass
 
+    def m_get_deadline(self) -> float:
+        """Return when the working queue stops everything, 0 for never or no queue."""
+        try:
+            if not self.m_is_active():
+                return 0.0
+            path = self.__m_store.m_root / self.STATE_FILE
+            return float(json.loads(path.read_text(encoding="utf-8")).get("deadline", 0.0))
+        except (OSError, ValueError):
+            return 0.0
+        finally:
+            pass
+
     def m_is_active(self) -> bool:
         """Return True while a queue process is working."""
         try:
@@ -121,16 +133,30 @@ class TrainingRunQueue:
 
     @staticmethod
     def s_Deadline(until: str) -> float:
-        """Return the next moment the clock shows until ("10:45"), 0 for no limit."""
+        """Return the moment to stop, 0 for no limit.
+
+        "10:45" is the next time the clock shows that; "-1:30" is 90 minutes from now.
+        """
         try:
-            if not until.strip():
+            text = until.strip().replace("\u2212", "-").replace("\u2013", "-")
+            if not text:
                 return 0.0
             now = datetime.now()
-            clock = datetime.strptime(until.strip(), "%H:%M")
+            if text.startswith("-"):
+                hours, minutes = text[1:].split(":")
+                if not (hours.isdigit() and minutes.isdigit() and int(minutes) < 60):
+                    raise ValueError(text)
+                left = timedelta(hours=int(hours), minutes=int(minutes))
+                if not left:
+                    raise ValueError(text)
+                return (now + left).timestamp()
+            clock = datetime.strptime(text, "%H:%M")
             moment = now.replace(hour=clock.hour, minute=clock.minute, second=0, microsecond=0)
             return (moment if moment > now else moment + timedelta(days=1)).timestamp()
         except ValueError as exc:
-            raise ValueError("The time must look like 10:45") from exc
+            raise ValueError(
+                "Enter a time like 10:45, or a training time like -1:30"
+            ) from exc
         finally:
             pass
 
@@ -162,7 +188,7 @@ class TrainingRunQueue:
             tried: set[str] = set()
             while True:
                 active = {name: run for name, run in active.items() if run.poll() is None}
-                self.__m_beat(root, active)
+                self.__m_beat(root, active, deadline)
                 if (root / self.STOP_FILE).is_file():
                     return 0
                 rows = [row for _, group in self.__m_store.m_read_phases() for row in group]
@@ -216,10 +242,11 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def __m_beat(self, root: Path, active: dict[str, Any]) -> bool:
+    def __m_beat(self, root: Path, active: dict[str, Any], deadline: float) -> bool:
         """Tell the window that the queue is alive."""
         try:
-            state = {"updated": time.time(), "pid": os.getpid(), "active": sorted(active)}
+            state = {"updated": time.time(), "pid": os.getpid(), "active": sorted(active),
+                     "deadline": deadline}
             (root / self.STATE_FILE).write_text(json.dumps(state), encoding="utf-8")
             return True
         except OSError:
