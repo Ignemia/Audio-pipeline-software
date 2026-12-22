@@ -215,9 +215,9 @@ class TestHybridTrainer:
             bands = rng.uniform(-0.5, 0.5, (6, 10)).astype(np.float32)
             bands[2:] = np.nan  # scenes 2 and 3 are whispered, 4 and 5 quiet
             found = []
-            for penalty in (0.0, 0.4):
+            for accepted in (1.0, 0.02):
                 rating = TrainingRating()
-                rating.m_from_dict({"whisper_penalty": penalty})
+                rating.m_from_dict({"accept_whisper": accepted})
                 judge = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu", rating)
                 assert judge.m_compile([genome])
                 loss = float(judge.m_evaluate(features, labels, bands)[0])
@@ -227,7 +227,8 @@ class TestHybridTrainer:
                 assert loss == pytest.approx(float(same[0]), abs=1e-4)
                 found.append(loss)
             missed = float((answers[0, 2:4, 30:70, 0] <= 0.0).float().mean())
-            assert found[1] - found[0] == pytest.approx(0.8 * 0.4 * missed, abs=1e-4)
+            assert missed > 0.0, "the example must drop something"
+            assert found[1] - found[0] == pytest.approx(rating.m_whisper_cut(missed), abs=1e-4)
 
             run = tmp_path / "neat"
             store = Problem.c_Cache(tmp_path)

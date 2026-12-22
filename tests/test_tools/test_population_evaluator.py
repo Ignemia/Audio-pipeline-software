@@ -104,7 +104,7 @@ class TestPopulationEvaluator:
         try:
             genomes = self.c_Genomes(tmp_path, 4)
             rating = TrainingRating()
-            rating.m_from_dict({"whisper_penalty": 0.0})  # without bands it would be a whisper
+            rating.m_from_dict({"accept_whisper": 1.0})  # without bands it would be a whisper
             evaluator = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu", rating)
             assert evaluator.m_compile(genomes)
             features = np.random.default_rng(2).standard_normal((2, 60, 16))

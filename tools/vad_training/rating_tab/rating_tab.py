@@ -21,7 +21,7 @@ class RatingTab:
 
     DRAFT: str = "rating_draft"
     PERCENT: tuple[str, ...] = (
-        "accept_speech", "accept_noise", "accept_whisper", "accept_resonance",
+        "accept_speech", "accept_noise", "accept_whisper", "accept_resonance", "survive_whisper",
     )
 
     def __init__(
@@ -96,11 +96,15 @@ class RatingTab:
             main = self.__m_card(
                 side, "Speech against resonance",
                 "Speech enters the rating with this power. At 4, one percent better speech is "
-                "worth about four percent better resonance. Neither can hide a bad other part.",
+                "worth about four percent better resonance. Neither can hide a bad other part. "
+                "Dropped whispers cut the whole rating: nothing up to the accepted share (below), "
+                "then more and more, and all of it at the most a network survives.",
             )
             self.__m_slider(main, "speech_power", "Importance of speech", 1.0, 10.0)
             self.__m_slider(main, "opening_penalty", "Penalty for opening on noise", 0.0, 1.0)
-            self.__m_slider(main, "whisper_penalty", "Penalty for dropping a whisper", 0.0, 1.0)
+            self.__m_slider(
+                main, "survive_whisper", "Most dropped whispers a network survives, %", 10.0, 100.0
+            )
             bands = self.__m_card(
                 side, "Resonance",
                 "Placement: is the band in the right spot? Width: is it as wide as it should be? "
