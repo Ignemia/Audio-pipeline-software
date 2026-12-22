@@ -34,7 +34,7 @@ export const nodeStates = reactive(createDefaultNodeStates());
 export const globalState = reactive(createDefaultGlobalState());
 export const nodePositions = reactive<NodePositionMap>(createDefaultNodePositions());
 export const activeNodes = reactive<Set<NodeId>>(
-  new Set<NodeId>(['input', 'gate', 'aec', 'denoise', 'hpf', 'speech_gate', 'eq', 'limiter', 'comp', 'output'])
+  new Set<NodeId>(['input', 'gate', 'aec', 'hpf', 'speech_gate', 'denoise', 'eq', 'limiter', 'comp', 'output'])
 );
 export const graphEdges = ref<GraphEdge[]>(createDefaultGraphEdges());
 
@@ -104,7 +104,7 @@ export const ALL_CANVAS_NODES: readonly NodeId[] = [
 ];
 
 export const CANONICAL_MAIN_CHAIN: readonly NodeId[] = [
-  'input', 'anc_filter', 'gate', 'aec', 'denoise', 'hpf', 'speech_gate', 'eq', 'limiter', 'comp', 'output',
+  'input', 'anc_filter', 'gate', 'aec', 'hpf', 'speech_gate', 'denoise', 'eq', 'limiter', 'comp', 'output',
 ];
 
 export function toDomNodeId(canonicalId: string): string {
