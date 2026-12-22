@@ -22,6 +22,7 @@ class DpdfNetEngine(DenoiseEngine):
         device: InferenceDevice,
         adapter_index: int = 0,
         session_host: OnnxSessionHost | None = None,
+        headroom_samples: int = 0,
     ) -> None:
         """session_host replaces onnxruntime in tests."""
         try:
@@ -39,6 +40,7 @@ class DpdfNetEngine(DenoiseEngine):
             self.__m_spec_name: str = ""
             self.__m_state_name: str = ""
             self.__m_alive: bool = False
+            self.__m_headroom: int = headroom_samples
         except Exception as exc:
             raise RuntimeError("Failed to initialize DpdfNetEngine") from exc
         finally:
@@ -120,6 +122,15 @@ class DpdfNetEngine(DenoiseEngine):
             return False
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_headroom_samples(self) -> int:
+        """Return the extra delay asked for by the factory."""
+        try:
+            return self.__m_headroom
+        except Exception:
+            return 0
         finally:
             pass
 

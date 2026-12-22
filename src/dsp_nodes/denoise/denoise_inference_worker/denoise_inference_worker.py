@@ -168,7 +168,10 @@ class DenoiseInferenceWorker:
             hop = -(-self.HOP * self.__m_host_rate // self.RATE)
             margin = 0 if self.__m_to_model.m_is_identity() else C.RATE_MARGIN_SAMPLES
             stability = round(stability_ms * self.__m_host_rate / 1000.0)
-            return hop + max(block, hop) + stability + margin
+            engine = self.__m_engine
+            extra = 0 if engine is None else engine.m_get_headroom_samples()
+            headroom = -(-extra * self.__m_host_rate // self.RATE)
+            return hop + max(block, hop) + headroom + stability + margin
         except Exception:
             return 0
         finally:

@@ -126,7 +126,13 @@ class DenoiseEngineFactory:
             if path.m_is_err():
                 return ServiceResult.s_Err(path.m_get_message(), StatusCode.ERROR)
             device = InferenceDevice.CPU if on_cpu else InferenceDevice.DIRECTML
-            engine = DpdfNetEngine(str(path.m_get_data()), device, adapter_index)
+            slow = engine_id == DenoiseEngineId.DPDFNET_8
+            engine = DpdfNetEngine(
+                str(path.m_get_data()),
+                device,
+                adapter_index,
+                headroom_samples=C.DPDFNET_8_HEADROOM_SAMPLES if slow else 0,
+            )
             return ServiceResult.s_Ok(engine, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)

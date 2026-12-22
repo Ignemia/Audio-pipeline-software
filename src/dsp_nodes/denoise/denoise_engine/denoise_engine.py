@@ -26,6 +26,15 @@ class DenoiseEngine(ABC):
     def m_is_alive(self) -> bool:
         """False once the engine has died and needs a restart."""
 
+    def m_get_headroom_samples(self) -> int:
+        """Extra delay this model needs because one hop fills most of its 10 ms."""
+        try:
+            return 0
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_uses_gpu(self) -> bool:
         """Return True when the engine runs on the graphics card."""
         try:
