@@ -1,4 +1,4 @@
-"""sqrt-Hann STFT analysis and COLA synthesis."""
+"""STFT analysis and COLA synthesis, sqrt-Hann unless another window is given."""
 
 import numpy as np
 
@@ -35,19 +35,25 @@ class StftFrameProcessor:
         self,
         fft_size: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE,
         hop_size: int = DspPrimitiveConstants.DEFAULT_STFT_HOP,
+        window: np.ndarray | None = None,
     ) -> bool:
-        """Configure periodic sqrt-Hann window and exact COLA normalization factor."""
+        """Set the window (periodic sqrt-Hann when None) and the exact COLA normalization."""
         try:
             n_fft = max(DspPrimitiveConstants.MIN_STFT_SIZE, fft_size)
             hop = max(1, min(n_fft // 2, hop_size))
             self.__m_fft_size = n_fft
             self.__m_hop_size = hop
-            hann_periodic = WindowFactory.s_HannPeriodic(n_fft)
-            self.__m_win = np.sqrt(np.maximum(DspConstants.ZERO, hann_periodic)).astype(np.float32)
+            if window is None:
+                win_sq = WindowFactory.s_HannPeriodic(n_fft).astype(np.float64)
+                self.__m_win = np.sqrt(np.maximum(DspConstants.ZERO, win_sq)).astype(np.float32)
+            else:
+                if window.shape != (n_fft,):
+                    return False
+                win_sq = np.square(window.astype(np.float64))
+                self.__m_win = window.astype(np.float32)
             self.__m_in_hist = np.zeros(n_fft, dtype=np.float32)
             self.__m_frame_buf = np.zeros(n_fft, dtype=np.float32)
             self.__m_ola_acc = np.zeros(n_fft, dtype=np.float32)
-            win_sq = hann_periodic.astype(np.float64)
             overlap_sum = np.zeros(hop, dtype=np.float64)
             for offset in range(0, n_fft, hop):
                 overlap_sum += win_sq[offset : offset + hop]
