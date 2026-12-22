@@ -59,8 +59,17 @@ class DenoiseEngineLoader:
         finally:
             pass
 
-    def m_load(self, model: str, device: str, host_rate: int) -> ServiceResult[bool]:
-        """Choose, start and time the engine; takes seconds, a first NPU start up to a minute."""
+    def m_load(
+        self,
+        model: str,
+        device: str,
+        host_rate: int,
+        on_loaded: Callable[[], bool] | None = None,
+    ) -> ServiceResult[bool]:
+        """Choose, start and time the engine; takes seconds, a first NPU start up to a minute.
+
+        It counts as loading until on_loaded is through, so no false fault shows in between.
+        """
         try:
             with self.__m_lock:
                 self.__m_attempted = True
@@ -69,12 +78,13 @@ class DenoiseEngineLoader:
                 result = self.__m_load_locked(model, device, host_rate)
                 if result.m_is_err():
                     self.__m_message = result.m_get_message()
-                self.__m_loading = False
-                return result
+            if result.m_is_ok() and on_loaded is not None:
+                on_loaded()
+            return result
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
-            pass
+            self.__m_loading = False
 
     def __m_load_locked(self, model: str, device: str, host_rate: int) -> ServiceResult[bool]:
         """Body of m_load: take the first choice that starts and is fast enough."""
@@ -214,7 +224,7 @@ class DenoiseEngineLoader:
     ) -> bool:
         """Thread body of m_request."""
         try:
-            return self.m_load(model, device, host_rate).m_is_ok() and on_loaded()
+            return self.m_load(model, device, host_rate, on_loaded).m_is_ok()
         except Exception:
             return False
         finally:

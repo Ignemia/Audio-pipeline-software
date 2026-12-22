@@ -33,6 +33,7 @@ class SharedHopChannel:
     WORD_RESET: int = 4
     WORD_START_P99_US: int = 5
     WORD_CHILD_PID: int = 6
+    WORD_RESET_DONE: int = 7
     US_PER_MS: float = 1000.0
     HEADER_WORDS: int = 8
     WAIT_SIGNALLED: int = 0
@@ -199,9 +200,25 @@ class SharedHopChannel:
             pass
 
     def m_request_reset(self) -> bool:
-        """Parent: ask for a fresh stream before the next hop."""
+        """Parent: ask for a fresh stream now, so that the next hop does not wait for it."""
         try:
             self.__m_words[self.WORD_RESET] += 1
+            self.__m_kernel.SetEvent(self.__m_request)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_wait_for_reset(self, timeout_ms: float) -> bool:
+        """Parent: wait until the requested fresh stream is ready; False when it takes longer."""
+        try:
+            deadline = time.perf_counter() + timeout_ms / 1000.0
+            while int(self.__m_words[self.WORD_RESET_DONE]) != int(self.__m_words[self.WORD_RESET]):
+                left = deadline - time.perf_counter()
+                if left <= 0.0 or self.m_get_status() != self.STATUS_READY:
+                    return False
+                self.__m_kernel.WaitForSingleObject(self.__m_reply, int(left * 1000 + 0.999))
             return True
         except Exception:
             return False
@@ -243,6 +260,7 @@ class SharedHopChannel:
                 return served
             handles = (ctypes.c_void_p * 2)(self.__m_request, parent)
             seen_reset = int(self.__m_words[self.WORD_RESET])
+            answered = int(self.__m_words[self.WORD_REPLY])
             incoming = np.zeros(self.__m_hop, np.float32)
             outgoing = np.zeros(self.__m_hop, np.float32)
             while True:
@@ -254,11 +272,16 @@ class SharedHopChannel:
                 if int(self.__m_words[self.WORD_RESET]) != seen_reset:
                     seen_reset = int(self.__m_words[self.WORD_RESET])
                     handler.m_reset()
+                    self.__m_words[self.WORD_RESET_DONE] = seen_reset
+                    self.__m_kernel.SetEvent(self.__m_reply)
+                if sequence == answered:
+                    continue  # woken for the reset only
                 if not handler.m_handle(incoming, outgoing):
                     self.m_set_status(self.STATUS_FAILED)
                     return served
                 self.__m_output[:] = outgoing
                 self.__m_words[self.WORD_REPLY] = sequence
+                answered = sequence
                 self.__m_kernel.SetEvent(self.__m_reply)
                 served += 1
         except Exception:

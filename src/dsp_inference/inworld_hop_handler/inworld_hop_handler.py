@@ -117,11 +117,13 @@ class InworldHopHandler(IHopHandler):
             pass
 
     def m_reset(self) -> bool:
-        """Start a fresh stream."""
+        """Start a fresh stream and get its slow first blocks over with, on silence."""
         try:
             self.__m_session = self.__m_open_session()
             self.__m_queue = np.zeros(self.__m_delay, np.float32)
-            return True
+            silence = np.zeros(C.INWORLD_BLOCK_SAMPLES, np.float32)
+            ignored = np.zeros(C.INWORLD_BLOCK_SAMPLES, np.float32)
+            return all(self.m_handle(silence, ignored) for _ in range(C.INWORLD_RESET_BLOCKS))
         except Exception:
             return False
         finally:

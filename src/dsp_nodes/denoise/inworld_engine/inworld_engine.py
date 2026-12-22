@@ -218,12 +218,14 @@ class InworldEngine(DenoiseEngine):
             pass
 
     def m_reset(self) -> bool:
-        """Ask the child for a fresh stream."""
+        """Worker thread: get a fresh stream from the child and wait until it is ready."""
         try:
             self.__m_second_half = False
             self.__m_block_ok = True
             self.__m_block_out.fill(0.0)
-            return self.__m_channel.m_request_reset()
+            return self.__m_channel.m_request_reset() and self.__m_channel.m_wait_for_reset(
+                C.INWORLD_RESET_TIMEOUT_MS
+            )
         except Exception:
             return False
         finally:

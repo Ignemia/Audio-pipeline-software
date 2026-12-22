@@ -134,6 +134,8 @@ class InferenceConstants:
     INWORLD_BLOCK_SAMPLES: int = 960
     INWORLD_WARMUP_BLOCKS: int = 150
     INWORLD_WARMUP_SKIP: int = 50
+    INWORLD_RESET_TIMEOUT_MS: float = 100.0
+    INWORLD_RESET_BLOCKS: int = 4  # the first blocks of a fresh stream take up to 23 ms
     INWORLD_SLOW_P99_MS: float = 12.0
     INWORLD_START_TIMEOUT_S: float = 120.0
     INWORLD_BLOCK_TIMEOUT_MS: float = 18.0
