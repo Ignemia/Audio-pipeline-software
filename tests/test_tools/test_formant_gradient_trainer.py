@@ -12,7 +12,7 @@ from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.training_settings import TrainingSettings
 
 neat = pytest.importorskip("neat")
 torch = pytest.importorskip("torch")
@@ -74,14 +74,16 @@ class TestFormantGradientTrainer:
 
     @pytest.mark.parametrize("kind", [FormantModelKind.GRU, FormantModelKind.HYBRID])
     def test_learns_and_saves(
-        self, tmp_path: Path, kind: FormantModelKind, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, kind: FormantModelKind
     ) -> None:
         """The dev loss falls and the best model is on disk."""
         try:
-            monkeypatch.setattr(K, "GRADIENT_EVAL_EVERY", 10)
             store, run = self.c_Cache(tmp_path), tmp_path / "run"
             genome = self.c_Genome(tmp_path) if kind == FormantModelKind.HYBRID else ""
-            trainer = FormantGradientTrainer(store, run, steps=60)
+            settings = TrainingSettings(kind.value)
+            settings.m_change({"steps": 60, "check_every": 10, "learning_rate": 0.02})
+            settings.m_save(run)
+            trainer = FormantGradientTrainer(store, run)
             result = trainer.m_train(kind, 0, genome)
             assert result.m_is_ok(), result.m_get_message()
             history = trainer.m_get_history()

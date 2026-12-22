@@ -22,12 +22,14 @@ class EvolutionRunFolder:
     RESUME: str = "resume"
     STOP: str = "stop"
     CHILD: str = "child"
+    SETTINGS: str = "settings"
 
     def __init__(self, folder: Path) -> None:
         """Bind the folder; it may not exist yet."""
         try:
             self.m_path: Path = Path(folder)
             self.__m_own: dict[str, Any] = {}
+            self.__m_sent: int = 0
         except Exception as exc:
             raise RuntimeError("Failed to initialize EvolutionRunFolder") from exc
         finally:
@@ -58,7 +60,8 @@ class EvolutionRunFolder:
         """Window: ask the trainer for something; it answers between two generations."""
         try:
             (self.m_path / self.COMMANDS).mkdir(parents=True, exist_ok=True)
-            name = f"{self.COMMANDS}/{time.time_ns()}.cmd"
+            self.__m_sent += 1  # two commands may share one clock tick
+            name = f"{self.COMMANDS}/{time.time_ns():020d}-{self.__m_sent:06d}-{os.getpid()}.cmd"
             return self.__m_replace(name, pickle.dumps((command, payload)))
         except OSError:
             return False

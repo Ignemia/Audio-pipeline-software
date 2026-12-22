@@ -14,6 +14,7 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_design_tab import NetworkDesignTab
 from tools.vad_training.network_trial import NetworkTrial
+from tools.vad_training.rating_tab import RatingTab
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_run_queue import TrainingRunQueue
 
@@ -26,6 +27,8 @@ class EvolutionMonitorApp:
     TITLE: str = "Voice network training"
     HOME: str = "Overview"
     DESIGN: str = "Design"
+    RATING: str = "Rating"
+    KINDS: tuple[str, ...] = ("neat", "gru", "hybrid")
     HINT: str = "Finish by: 10:45 stops at that time \u00b7 -1:30 trains for 1 h 30 min"
 
     def __init__(self) -> None:
@@ -36,6 +39,7 @@ class EvolutionMonitorApp:
             self.__m_queue: TrainingRunQueue | None = None
             self.__m_home: EvolutionHomeTab | None = None
             self.__m_design: NetworkDesignTab | None = None
+            self.__m_rating: RatingTab | None = None
             self.__m_methods: dict[str, EvolutionOverviewTab] = {}
             self.__m_phases: list[tuple[str, list[dict[str, Any]]]] = []
             self.__m_gpu: tuple[str, str] = ("\u2013", "")
@@ -58,7 +62,7 @@ class EvolutionMonitorApp:
             window = ui.CTk(fg_color=T.APP)
             window.title(self.TITLE)
             window.geometry("1440x880")
-            window.minsize(1180, 720)
+            window.minsize(1240, 740)
             icon = Path(__file__).with_name("icon.ico")
             if icon.is_file() and sys.platform == "win32":
                 window.iconbitmap(str(icon))
@@ -91,41 +95,59 @@ class EvolutionMonitorApp:
                 head, text=self.TITLE, font=T.s_Font(20, True), text_color=T.TEXT
             ).grid(row=0, column=0, padx=(2, 26))
             self.__m_tabs: Any = ui.CTkSegmentedButton(
-                head, values=[self.HOME, *plan, self.DESIGN], command=self.m_show_tab, height=34,
+                head, values=[self.HOME, *plan, self.DESIGN, self.RATING], command=self.m_show_tab,
+                height=34,
                 font=T.s_Font(13), fg_color=T.PANEL, selected_color=T.ACCENT, corner_radius=8,
                 selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.PANEL,
                 unselected_hover_color=T.RAISED, text_color=T.TEXT,
             )
             self.__m_tabs.grid(row=0, column=1, sticky="w")
+            bar = ui.CTkFrame(head, fg_color="transparent")
+            bar.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(12, 0))
+            bar.grid_columnconfigure(1, weight=1)
+            box = ui.CTkFrame(bar, fg_color="transparent")
+            box.grid(row=0, column=0, padx=(2, 0))
             ui.CTkLabel(
-                head, text="Runs at a time", font=T.s_Font(12), text_color=T.MUTED
-            ).grid(row=0, column=2, padx=(0, 8))
-            self.__m_workers: Any = ui.CTkOptionMenu(
-                head, values=[str(count) for count in range(1, 9)], width=62, height=34,
-                fg_color=T.PANEL, button_color=T.BORDER, button_hover_color=T.ACCENT,
-                font=T.s_Font(13), dropdown_fg_color=T.RAISED,
-            )
-            self.__m_workers.set("4")
-            self.__m_workers.grid(row=0, column=3, padx=(0, 10))
+                box, text="Runners", font=T.s_Font(12), text_color=T.MUTED
+            ).pack(side="left", padx=(0, 8))
+            self.__m_slots: dict[str, Any] = {}
+            for kind in self.KINDS:
+                ui.CTkLabel(
+                    box, text=kind.upper(), font=T.s_Font(11), text_color=T.MUTED
+                ).pack(side="left", padx=(0, 4))
+                menu = ui.CTkOptionMenu(
+                    box, values=[str(count) for count in range(7)], width=48, height=30,
+                    fg_color=T.PANEL, button_color=T.PANEL, button_hover_color=T.ACCENT,
+                    font=T.s_Font(13), dropdown_fg_color=T.RAISED,
+                )
+                menu.set("2")
+                menu.pack(side="left", padx=(0, 6))
+                self.__m_slots[kind] = menu
             self.__m_go: Any = ui.CTkButton(
-                head, text="Start training", command=self.__m_press_go, height=34, width=150,
+                head, text="Start training", command=self.__m_press_go, height=34, width=126,
                 corner_radius=8, font=T.s_Font(13, True), fg_color=T.ACCENT,
                 hover_color=T.ACCENT_LIGHT,
             )
-            self.__m_go.grid(row=0, column=6)
+            self.__m_go.grid(row=0, column=2)
             ui.CTkLabel(
-                head, text="Finish by", font=T.s_Font(12), text_color=T.MUTED
-            ).grid(row=0, column=4, padx=(6, 8))
+                bar, text="Finish by", font=T.s_Font(12), text_color=T.MUTED
+            ).grid(row=0, column=2, padx=(6, 8))
             self.__m_until: Any = ui.CTkEntry(
-                head, width=78, height=34, placeholder_text="no limit", font=T.s_Font(13),
+                bar, width=78, height=30, placeholder_text="no limit", font=T.s_Font(13),
                 fg_color=T.PANEL, border_color=T.BORDER, justify="center",
             )
-            self.__m_until.grid(row=0, column=5, padx=(0, 12))
+            self.__m_until.grid(row=0, column=3, padx=(0, 6))
+            self.__m_until.bind("<Return>", lambda _: self.__m_press_apply())
+            self.__m_apply: Any = ui.CTkButton(
+                bar, text="Apply", command=self.__m_press_apply, width=58, height=30,
+                corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
+            )
+            self.__m_apply.grid(row=0, column=4)
             self.__m_until.bind("<KeyRelease>", lambda _: self.__m_explain())
             self.__m_hint: Any = ui.CTkLabel(
-                head, text=self.HINT, font=T.s_Font(11), text_color=T.MUTED, height=16
+                bar, text=self.HINT, font=T.s_Font(11), text_color=T.MUTED
             )
-            self.__m_hint.grid(row=1, column=1, columnspan=6, sticky="e", pady=(4, 0))
+            self.__m_hint.grid(row=0, column=1, sticky="e", padx=(12, 12))
             body = ui.CTkFrame(window, fg_color="transparent")
             body.grid(row=1, column=0, sticky="nsew", padx=20)
             body.grid_columnconfigure(0, weight=1)
@@ -135,9 +157,10 @@ class EvolutionMonitorApp:
             self.__m_home = EvolutionHomeTab(body, store, scale, self.__m_edit)
             for name in plan:
                 self.__m_methods[name] = EvolutionOverviewTab(
-                    body, store, name, scale, self.__m_edit, self.__m_start_one
+                    body, store, name, scale, self.__m_edit, self.__m_start_one, self.__m_say
                 )
             self.__m_design = NetworkDesignTab(body, NetworkTrial(data_dir), scale)
+            self.__m_rating = RatingTab(body, store, self.__m_say)
             self.__m_status: Any = ui.CTkLabel(
                 window, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w"
             )
@@ -164,6 +187,8 @@ class EvolutionMonitorApp:
             if self.__m_home is not None and self.__m_design is not None:
                 pages[self.HOME] = self.__m_home.m_frame
                 pages[self.DESIGN] = self.__m_design.m_frame
+            if self.__m_rating is not None:
+                pages[self.RATING] = self.__m_rating.m_frame
             return pages
         except Exception:
             return {}
@@ -214,8 +239,11 @@ class EvolutionMonitorApp:
             )
             self.__m_explain()
             if self.__m_shown == self.HOME and self.__m_home is not None:
-                workers = int(self.__m_workers.get())
-                return self.__m_home.m_refresh(self.__m_phases, self.__m_gpu, workers)
+                deadline = self.__m_queue.m_get_deadline()
+                slots = self.__m_get_slots()
+                return self.__m_home.m_refresh(self.__m_phases, self.__m_gpu, slots, deadline)
+            if self.__m_shown == self.RATING and self.__m_rating is not None:
+                return self.__m_rating.m_refresh(rows)
             if self.__m_design is not None:
                 folder = self.__m_design.m_get_folder()
                 mine = next((row for row in rows if row["folder"] == folder), None)
@@ -245,6 +273,36 @@ class EvolutionMonitorApp:
         finally:
             pass
 
+    def __m_get_slots(self) -> dict[str, int]:
+        """Return the chosen number of runners per method."""
+        try:
+            return {kind: int(menu.get()) for kind, menu in self.__m_slots.items()}
+        except Exception:
+            return dict.fromkeys(self.KINDS, 2)
+        finally:
+            pass
+
+    def __m_press_apply(self) -> bool:
+        """Give the running training the finish time in the field."""
+        try:
+            if self.__m_queue is None:
+                return False
+            text = self.__m_until.get().strip()
+            if not self.__m_queue.m_is_active():
+                self.__m_queue.s_Deadline(text)
+                return self.__m_say("The time is used when you press Start training.")
+            deadline = self.__m_queue.m_change_deadline(text)
+            self.__m_until.delete(0, "end")
+            clock = time.strftime("%H:%M", time.localtime(deadline))
+            return self.__m_say(
+                f"Changed: training now stops at {clock}." if deadline
+                else "Changed: training runs until everything is done."
+            )
+        except ValueError as exc:
+            return not self.__m_say(str(exc))
+        finally:
+            pass
+
     def __m_explain(self) -> bool:
         """Say in words when training stops: of the working queue, or for what is typed."""
         try:
@@ -252,13 +310,15 @@ class EvolutionMonitorApp:
                 return False
             deadline, colour = self.__m_queue.m_get_deadline(), T.CYAN
             text = "This training stops at"
-            if not deadline:
+            if not deadline or self.__m_until.get().strip():
                 try:
                     deadline = self.__m_queue.s_Deadline(self.__m_until.get())
                 except ValueError as exc:
                     self.__m_hint.configure(text=str(exc), text_color=T.WARNING)
                     return False
-                text, colour = "Will stop at", T.SUCCESS
+                busy = self.__m_queue.m_is_active()
+                text = "Press Apply to stop at" if busy else "Will stop at"
+                colour = T.SUCCESS
             if not deadline:
                 self.__m_hint.configure(text=self.HINT, text_color=T.MUTED)
                 return True
@@ -282,7 +342,7 @@ class EvolutionMonitorApp:
             until = self.__m_until.get().strip()
             self.__m_queue.s_Deadline(until)  # refuses nonsense before anything starts
             self.__m_say("Training continues even if you close this window.")
-            return self.__m_queue.m_start_queue(int(self.__m_workers.get()), until)
+            return self.__m_queue.m_start_queue(self.__m_get_slots(), until)
         except Exception as exc:
             return not self.__m_say(f"Could not start: {exc}")
         finally:

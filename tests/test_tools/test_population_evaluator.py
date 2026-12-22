@@ -9,12 +9,13 @@ import pytest
 from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
     Population_Node_Layers,
 )
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import BAND_STRIDE, Rating_Band_Loss
 
 neat = pytest.importorskip("neat")
 torch = pytest.importorskip("torch")
@@ -114,8 +115,10 @@ class TestPopulationEvaluator:
             outputs = evaluator.m_outputs(features)[:, 0, 30:, 1:]
             for bands, columns in ((all_known, 10), (partly, 8)):
                 extra = evaluator.m_evaluate(features, labels, bands) - activation
-                expected = ((outputs[:, :, :columns] - 0.5) ** 2).mean(axis=(1, 2))
-                np.testing.assert_allclose(extra, K.BAND_LOSS_WEIGHT * expected, atol=1e-5)
+                wanted = np.full((1, 1, 10), 0.5)
+                loss = Rating_Band_Loss(np, TrainingRating(), outputs[:, ::BAND_STRIDE], wanted)
+                expected = loss[:, :, : columns // 2].mean(axis=(1, 2)) / 5.0
+                np.testing.assert_allclose(extra, expected, rtol=1e-3)
         except Exception:
             raise
         finally:

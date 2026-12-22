@@ -1,0 +1,162 @@
+"""What counts as a good network: the one rule every method is trained and compared by."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+
+class TrainingRating:
+    """Rating = (speech ^ power x resonance) ^ (1 / (power + 1)).
+
+    Both parts use one scale: 0.5 is worthless (speech: guessing; resonance: the fixed bands of an
+    average voice), 1 is perfect. As a product, neither part can hide a bad other one.
+    """
+
+    FILE: str = "rating.json"
+    FORMANTS: int = 5
+    # placement and width that the average training voice reaches (measured on the dev scenes)
+    AVERAGE_VOICE: dict[str, list[float]] = {
+        "placement": [0.836, 0.892, 0.852, 0.699, 0.702],
+        "width": [0.829, 0.901, 0.872, 0.878, 0.893],
+    }
+    LIMITS: dict[str, tuple[float, float]] = {
+        "speech_power": (1.0, 10.0),
+        "placement_share": (0.0, 1.0),
+        "opening_penalty": (0.0, 1.0),
+        "accept_speech": (0.5, 1.0),
+        "accept_noise": (0.0, 1.0),
+        "accept_resonance": (0.0, 1.0),
+    }
+
+    def __init__(self) -> None:
+        """Start with the standard rule."""
+        try:
+            self.m_speech_power: float = 4.0
+            self.m_placement_share: float = 0.5
+            self.m_opening_penalty: float = 0.1
+            self.m_formant_weights: list[float] = [1.0] * self.FORMANTS
+            self.m_accept_speech: float = 0.90
+            self.m_accept_noise: float = 0.25
+            self.m_accept_resonance: float = 0.55
+            self.m_floor: dict[str, Any] = self.AVERAGE_VOICE
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize TrainingRating") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Load(folder: Path) -> "TrainingRating":
+        """Return the rule stored in a folder; the standard one when there is none."""
+        try:
+            rating = TrainingRating()
+            path = Path(folder) / TrainingRating.FILE
+            if path.is_file():
+                rating.m_from_dict(json.loads(path.read_text(encoding="utf-8")))
+            return rating
+        except (OSError, ValueError, TypeError):
+            return TrainingRating()
+        finally:
+            pass
+
+    def m_save(self, folder: Path) -> bool:
+        """Store the rule in a folder."""
+        try:
+            Path(folder).mkdir(parents=True, exist_ok=True)
+            text = json.dumps(self.m_to_dict(), indent=1)
+            (Path(folder) / self.FILE).write_text(text, encoding="utf-8")
+            return True
+        except OSError:
+            return False
+        finally:
+            pass
+
+    def m_to_dict(self) -> dict[str, Any]:
+        """Return every value by name."""
+        try:
+            values: dict[str, Any] = {name: getattr(self, f"m_{name}") for name in self.LIMITS}
+            values["formant_weights"] = list(self.m_formant_weights)
+            return values
+        except Exception:
+            return {}
+        finally:
+            pass
+
+    def m_from_dict(self, raw: dict[str, Any]) -> bool:
+        """Take over values; each is kept within its limits, unknown names are ignored."""
+        try:
+            for name, (low, high) in self.LIMITS.items():
+                if name in raw:
+                    setattr(self, f"m_{name}", min(high, max(low, float(raw[name]))))
+            weights = [min(2.0, max(0.0, float(w))) for w in raw.get("formant_weights", [])]
+            if len(weights) == self.FORMANTS and sum(weights) > 0.0:
+                self.m_formant_weights = weights
+            return True
+        except (TypeError, ValueError):
+            raise
+        finally:
+            pass
+
+    def m_band_error(self, facts: dict[str, Any]) -> float:
+        """Return the weighted band error: 0 is perfect."""
+        try:
+            weights, share = np.array(self.m_formant_weights), self.m_placement_share
+            parts = [np.log(np.maximum(1e-6, facts[name])) for name in ("placement", "width")]
+            each = -(share * parts[0] + (1.0 - share) * parts[1])
+            return float((weights * each).sum() / weights.sum())
+        except Exception as exc:
+            raise ValueError(f"bands were not measured: {exc}") from exc
+        finally:
+            pass
+
+    def m_floor_error(self) -> float:
+        """Return the band error of the average voice under this rule."""
+        try:
+            return max(1e-3, self.m_band_error(self.m_floor))
+        except ValueError:
+            return max(1e-3, self.m_band_error(self.AVERAGE_VOICE))
+        finally:
+            pass
+
+    def m_resonance(self, facts: dict[str, Any]) -> float:
+        """Return the resonance score: 0.5 like an average voice, 1 perfect."""
+        try:
+            floor = facts.get("floor") or self.AVERAGE_VOICE
+            return float(0.5 ** (self.m_band_error(facts) / max(1e-3, self.m_band_error(floor))))
+        except ValueError:
+            return 0.0
+        finally:
+            pass
+
+    def m_rate(self, facts: dict[str, Any]) -> float:
+        """Return the overall rating, 0 to 1."""
+        try:
+            power = self.m_speech_power
+            speech = max(0.0, facts["speech"])
+            return float((speech**power * self.m_resonance(facts)) ** (1.0 / (power + 1.0)))
+        except KeyError:
+            return 0.0
+        finally:
+            pass
+
+    def m_problems(self, facts: dict[str, Any]) -> list[str]:
+        """Return what keeps a measured network from being accepted; empty when it passes."""
+        try:
+            resonance = self.m_resonance(facts)
+            problems = []
+            if facts["speech"] < self.m_accept_speech:
+                problems.append(
+                    f"speech {100 * facts['speech']:.1f} < {100 * self.m_accept_speech:.0f}"
+                )
+            if facts["noise"] > self.m_accept_noise:
+                problems.append(f"noise {facts['noise']:.0%} > {self.m_accept_noise:.0%}")
+            if resonance < self.m_accept_resonance:
+                problems.append(
+                    f"resonance {100 * resonance:.1f} < {100 * self.m_accept_resonance:.0f}"
+                )
+            return problems
+        except Exception:
+            return ["not measured"]
+        finally:
+            pass

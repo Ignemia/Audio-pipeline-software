@@ -10,6 +10,7 @@ from scipy.stats import rankdata
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.training_settings import TrainingSettings
 
 NEAT_SETTINGS: str = """
 [NEAT]
@@ -109,6 +110,25 @@ def Formant_Write_Settings(path: Path, population: int) -> Path:
         return path
     except Exception as exc:
         raise RuntimeError(f"cannot write NEAT settings: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
+    """Put a run's settings into neat-python's own configuration; works between generations."""
+    try:
+        config.pop_size = int(settings.m_get("population"))
+        config.reproduction_config.survival_threshold = settings.m_get("survivors") / 100.0
+        config.reproduction_config.elitism = int(settings.m_get("elites"))
+        genes = config.genome_config
+        genes.weight_mutate_rate = settings.m_get("weight_rate") / 100.0
+        genes.weight_mutate_power = settings.m_get("weight_step")
+        genes.conn_add_prob = settings.m_get("add_link") / 100.0
+        genes.node_add_prob = settings.m_get("add_neuron") / 100.0
+        K.HIGH_FORMANT_ON_PROBABILITY = settings.m_get("high_formant") / 100.0
+        return True
+    except Exception as exc:
+        raise ValueError(f"settings cannot be used: {exc}") from exc
     finally:
         pass
 

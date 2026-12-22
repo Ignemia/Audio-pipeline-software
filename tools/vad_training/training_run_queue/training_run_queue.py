@@ -11,6 +11,8 @@ from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_settings import TrainingSettings
 
 
 class TrainingRunQueue:
@@ -18,6 +20,7 @@ class TrainingRunQueue:
 
     STATE_FILE: str = "queue.json"
     STOP_FILE: str = "queue.stop"
+    UNTIL_FILE: str = "queue.until"
     CLI: str = "tools/vad_training/formant_training_cli/__init__.py"
     CHECK_SECONDS: float = 2.0
     SAVE_SECONDS: float = 12.0
@@ -39,7 +42,7 @@ class TrainingRunQueue:
         try:
             spec, folder = row["spec"], Path(row["folder"])
             kind = spec.get("kind", "neat")
-            minutes = max(0.2, float(row["seconds_left"]) / 60.0)
+            minutes = max(0.2, float(row["seconds_left"]) / 60.0)  # the run's settings come first
             command = [
                 self.s_Python(), str(self.__m_repo / self.CLI),
                 "evolve" if kind == "neat" else "gradient",
@@ -68,6 +71,11 @@ class TrainingRunQueue:
                 history = folder / EvolutionRunStore.HISTORY_FILE
                 if history.is_file():  # gradient runs start over
                     history.replace(history.with_suffix(".old"))
+            fresh = row["state"] == "waiting" or row["spec"].get("kind", "neat") != "neat"
+            if fresh:  # a continued run keeps the rule it was started with
+                TrainingRating.s_Load(self.__m_store.m_root).m_save(folder)
+                kind = row["spec"].get("kind", "neat")
+                TrainingSettings.s_Load(self.__m_store.m_root, kind).m_save(folder)
             EvolutionRunFolder(folder).m_take_commands()  # nothing old may stop a new start
             with open(folder.with_suffix(".log"), "ab") as log:
                 return self.__m_spawn(self.m_command(row), log)
@@ -76,14 +84,16 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def m_start_queue(self, workers: int, until: str = "") -> bool:
+    def m_start_queue(self, slots: dict[str, int], until: str = "") -> bool:
         """Window: start a background process that works through everything still open."""
         try:
-            (self.__m_store.m_root / self.STOP_FILE).unlink(missing_ok=True)
+            for name in (self.STOP_FILE, self.UNTIL_FILE):
+                (self.__m_store.m_root / name).unlink(missing_ok=True)
             command = [
                 self.s_Python(), str(self.__m_repo / self.CLI), "queue",
                 "--data", str(self.__m_data), "--run", str(self.__m_store.m_root.resolve()),
-                "--parallel", str(workers), f"--until={until}",
+                "--slots", ",".join(f"{kind}={count}" for kind, count in slots.items()),
+                f"--until={until}",
             ]
             with open(self.__m_store.m_root / "queue.log", "ab") as log:
                 self.__m_spawn(command, log)
@@ -105,6 +115,32 @@ class TrainingRunQueue:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_change_deadline(self, until: str) -> float:
+        """Window: give the working queue another finish time; returns it (0: no limit)."""
+        try:
+            deadline = self.s_Deadline(until)
+            path = self.__m_store.m_root / self.UNTIL_FILE
+            path.write_text(str(deadline), encoding="utf-8")
+            return deadline
+        except ValueError:
+            raise
+        finally:
+            pass
+
+    def __m_new_deadline(self, root: Path, deadline: float) -> float:
+        """Queue process: take over a changed finish time."""
+        try:
+            path = root / self.UNTIL_FILE
+            if not path.is_file():
+                return deadline
+            changed = float(path.read_text(encoding="utf-8"))
+            path.unlink(missing_ok=True)
+            return changed
+        except (OSError, ValueError):
+            return deadline
         finally:
             pass
 
@@ -176,7 +212,7 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def m_run(self, workers: int, until: str = "") -> int:
+    def m_run(self, slots: dict[str, int], until: str = "") -> int:
         """Queue process: start open runs until none is left, the stop file or the deadline."""
         root = self.__m_store.m_root
         try:
@@ -188,6 +224,7 @@ class TrainingRunQueue:
             tried: set[str] = set()
             while True:
                 active = {name: run for name, run in active.items() if run.poll() is None}
+                deadline = self.__m_new_deadline(root, deadline)
                 self.__m_beat(root, active, deadline)
                 if (root / self.STOP_FILE).is_file():
                     return 0
@@ -199,16 +236,47 @@ class TrainingRunQueue:
                 ready = [row for row in rows if self.m_is_ready(row, rows, tried)]
                 if not ready and not active and not self.__m_is_blocked(rows, tried):
                     return 0
-                busy = sum(1 for row in rows if row["state"] in ("running", "paused"))
-                if ready and max(busy, len(active)) < workers:
-                    tried.add(ready[0]["folder"])
-                    active[ready[0]["folder"]] = self.m_start_run(ready[0])
+                chosen = self.m_choose(ready, rows, set(active), slots)
+                if chosen is not None:
+                    tried.add(chosen["folder"])
+                    active[chosen["folder"]] = self.m_start_run(chosen)
                 time.sleep(self.CHECK_SECONDS)
         except Exception as exc:
             print(f"queue failed: {exc}")
             return 1
         finally:
             (root / self.STATE_FILE).unlink(missing_ok=True)
+
+    def m_choose(
+        self, ready: list[dict[str, Any]], rows: list[dict[str, Any]], active: set[str],
+        slots: dict[str, int],
+    ) -> dict[str, Any] | None:
+        """Return the next run whose method has a free runner."""
+        try:
+            for row in ready:
+                kind = row["spec"]["kind"]
+                busy = sum(
+                    1 for other in rows if other["spec"].get("kind") == kind
+                    and (other["state"] in ("running", "paused") or other["folder"] in active)
+                )
+                if busy < slots.get(kind, 0):
+                    return row
+            return None
+        except Exception:
+            return None
+        finally:
+            pass
+
+    @staticmethod
+    def s_Slots(text: str) -> dict[str, int]:
+        """Read "neat=2,gru=2,hybrid=2"."""
+        try:
+            pairs = (part.split("=") for part in text.split(",") if part)
+            return {kind.strip(): max(0, int(count)) for kind, count in pairs}
+        except ValueError as exc:
+            raise ValueError("Runners must look like neat=2,gru=2,hybrid=2") from exc
+        finally:
+            pass
 
     def m_is_ready(
         self, row: dict[str, Any], rows: list[dict[str, Any]], tried: set[str]
@@ -222,8 +290,12 @@ class TrainingRunQueue:
             source = row["spec"].get("source")
             if source is None:
                 return True
-            wanted = str(self.__m_store.m_folder({"name": source}))
-            return any(r["folder"] == wanted and r["state"] == "finished" for r in rows)
+            folder = self.__m_store.m_folder({"name": source})
+            if not (folder / EvolutionRunFolder.FRONT_RUNNER).is_file():
+                return False
+            origin = next((r for r in rows if r["folder"] == str(folder)), None)
+            closed = origin is None or "kind" not in origin["spec"]  # an earlier round
+            return closed or (origin is not None and origin["state"] == "finished")
         except Exception:
             return False
         finally:

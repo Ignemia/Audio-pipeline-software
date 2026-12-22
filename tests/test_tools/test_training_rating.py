@@ -1,0 +1,72 @@
+"""TrainingRating: speech leads, resonance still counts, and every method uses one number."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
+
+
+class TestTrainingRating:
+    """The rule itself, its file, and the measurements."""
+
+    def test_speech_leads_but_cannot_hide_bad_bands(self) -> None:
+        """One point of speech is worth about four of resonance; bad bands always cost."""
+        try:
+            rating = TrainingRating()
+
+            def Facts(speech: float, quality: float) -> dict:
+                """A network whose bands all have one quality."""
+                return {"speech": speech, "placement": [quality] * 5, "width": [quality] * 5}
+
+            assert rating.m_resonance(rating.AVERAGE_VOICE) == pytest.approx(0.5)
+            assert rating.m_resonance(Facts(1.0, 1.0)) == 1.0
+            base = rating.m_rate(Facts(0.9, 0.9))
+            assert rating.m_rate(Facts(0.99, 0.9)) / base == pytest.approx(1.1**0.8)
+            assert rating.m_rate(Facts(1.0, 0.3)) < rating.m_rate(Facts(0.85, 0.9))
+            rating.m_from_dict({"formant_weights": [1, 0, 0, 0, 0], "placement_share": 1.0})
+            only_first = {"placement": [1.0, 0.1, 0.1, 0.1, 0.1], "width": [0.1] * 5}
+            assert rating.m_resonance(only_first) == 1.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_file_limits_and_acceptance(self, tmp_path: Path) -> None:
+        """Values survive saving, stay within limits; acceptance names each failed limit."""
+        try:
+            rating = TrainingRating.s_Load(tmp_path)
+            rating.m_from_dict({"speech_power": 99, "accept_noise": 0.2, "unknown": 1})
+            assert rating.m_speech_power == 10.0 and rating.m_save(tmp_path)
+            assert TrainingRating.s_Load(tmp_path).m_to_dict() == rating.m_to_dict()
+            facts = {"speech": 0.95, "noise": 0.3, "placement": [0.5] * 5, "width": [0.5] * 5}
+            assert len(rating.m_problems(facts)) == 2
+            facts.update(noise=0.1, placement=[0.95] * 5, width=[0.95] * 5)
+            assert rating.m_problems(facts) == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_measurements(self) -> None:
+        """Perfect outputs score 1, unlabelled formants are skipped, fixed bands score less."""
+        try:
+            rng = np.random.default_rng(0)
+            labels = np.zeros((6, 80), dtype=bool)
+            labels[:3, 30:60] = True
+            targets = rng.uniform(-0.5, 0.5, (6, 10))
+            targets[1, 8:] = np.nan
+            outputs = np.zeros((6, 80, 11))
+            outputs[:, :, 0] = np.where(labels, 0.9, -0.9)
+            outputs[:, :, 1:] = np.nan_to_num(targets)[:, None, :]
+            facts = Rating_Measure(outputs, labels, targets)
+            assert facts["speech"] == 1.0 and facts["noise"] == 0.0
+            assert facts["placement"] == [1.0] * 5 and facts["width"] == [1.0] * 5
+            floor = Rating_Average_Voice(targets, labels, targets)
+            assert max(floor["placement"]) < 1.0 and floor["speech"] == pytest.approx(0.5)
+        except Exception:
+            raise
+        finally:
+            pass

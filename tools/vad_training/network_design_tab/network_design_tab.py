@@ -225,7 +225,10 @@ class NetworkDesignTab:
                 )
             population = int(self.__m_row["status"].get("population", 1000))
             genome = self.__m_editor.m_get_genome()
-            request = self.__m_options.m_request(genome, self.__m_original.key, population)
+            batches = int(self.__m_row["status"].get("batches", 1))
+            request = self.__m_options.m_request(
+                genome, self.__m_original.key, population, batches
+            )
             link = EvolutionRunFolder(Path(self.__m_row["folder"]))
             if not link.m_send_command(link.CHILD, request):
                 return self.__m_say("The run's folder could not be written.", T.DANGER)
@@ -466,6 +469,7 @@ class NetworkDesignTab:
                 verdict, tint = "No real difference to the original.", T.MUTED
             self.__m_verdict.configure(
                 text=f"Speech score {100 * new['score']:.1f} ({gain:+.1f})\n"
+                     f"Resonance {100 * new['resonance']:.1f} (was {100 * old['resonance']:.1f})\n"
                      f"Noise let through {new['noise']:.0%} (was {old['noise']:.0%})\n"
                      f"Error {new['error']:.3f} (was {old['error']:.3f})\n{verdict}",
                 text_color=tint,

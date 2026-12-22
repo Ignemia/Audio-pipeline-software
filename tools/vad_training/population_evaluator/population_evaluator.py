@@ -11,6 +11,8 @@ from tools.vad_training.population_evaluator.utils import (
     Population_Trained_Values,
 )
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import BAND_STRIDE, Rating_Band_Loss
 
 
 class PopulationEvaluator:
@@ -23,9 +25,16 @@ class PopulationEvaluator:
     INVALID_LOSS: float = 1e9
     INVALID_MARGIN: float = 0.1
 
-    def __init__(self, mean: np.ndarray, std: np.ndarray, device: str = "") -> None:
-        """Bind the feature standardisation and pick the GPU when there is one."""
+    def __init__(
+        self,
+        mean: np.ndarray,
+        std: np.ndarray,
+        device: str = "",
+        rating: TrainingRating | None = None,
+    ) -> None:
+        """Bind the feature standardisation and the rating; pick the GPU when there is one."""
         try:
+            self.__m_rating: TrainingRating = rating if rating is not None else TrainingRating()
             self.__m_torch: Any = TorchModuleHost().m_require("torch")
             chosen = device or ("cuda" if self.__m_torch.cuda.is_available() else "cpu")
             self.__m_device: str = chosen
@@ -140,7 +149,7 @@ class PopulationEvaluator:
     def m_evaluate(
         self, features: np.ndarray, labels: np.ndarray, bands: np.ndarray
     ) -> np.ndarray:
-        """Return one loss per genome: activation, band error and wrong openings.
+        """Return one loss per genome: the rating's speech and resonance parts, 0 is perfect.
 
         labels is (scenes, hops); bands is (scenes, 10) targets in (-1, 1). A NaN target is left
         out on its own, so one unlabelled formant does not silence the others.
@@ -150,8 +159,9 @@ class PopulationEvaluator:
             with torch.no_grad():
                 truth = torch.from_numpy(labels).to(self.__m_device)
                 targets = torch.from_numpy(np.nan_to_num(bands).astype(np.float32))
-                targets = targets.to(self.__m_device).T.unsqueeze(0)
-                known = torch.from_numpy(np.isfinite(bands)).to(self.__m_device).T.unsqueeze(0)
+                targets = targets.to(self.__m_device).unsqueeze(0)
+                known = torch.from_numpy(np.isfinite(bands[:, 0::2])).to(self.__m_device)
+                shares = torch.tensor(self.__m_rating.m_formant_weights, device=self.__m_device)
                 quiet = ~truth.any(dim=1)
                 genomes = self.__m_valid.shape[0]
                 positive = torch.zeros(genomes, device=self.__m_device)
@@ -167,10 +177,12 @@ class PopulationEvaluator:
                     speech = truth[:, hop]
                     positive += (torch.nn.functional.softplus(-logit) * speech).sum(dim=1)
                     negative += (torch.nn.functional.softplus(logit) * ~speech).sum(dim=1)
-                    use = known & speech
-                    error = (step[:, 1:, :] - targets) ** 2
-                    band_sum += (error * use).sum(dim=(1, 2))
-                    band_count += float(use.sum())
+                    if hop % BAND_STRIDE == 0:
+                        use = known & speech[:, None]
+                        values = step[:, 1:, :].permute(0, 2, 1)
+                        error = Rating_Band_Loss(torch, self.__m_rating, values, targets)
+                        band_sum += (error * use).sum(dim=(1, 2))
+                        band_count += float((use * shares).sum())
                     now = (logit > 0.0).float()
                     opened = torch.maximum(opened, now * above)
                     above = now
@@ -178,9 +190,10 @@ class PopulationEvaluator:
                 speech_hops = max(1.0, float(used.sum()))
                 other_hops = max(1.0, float((~used).sum()))
                 loss = 0.5 * (positive / speech_hops + negative / other_hops)
-                loss += K.BAND_LOSS_WEIGHT * band_sum / max(1.0, band_count)
                 if bool(quiet.any()):
-                    loss += K.OPEN_PENALTY * opened[:, quiet].mean(dim=1)
+                    loss += self.__m_rating.m_opening_penalty * opened[:, quiet].mean(dim=1)
+                power = self.__m_rating.m_speech_power
+                loss = (power * loss + band_sum / max(1e-6, band_count)) / (power + 1.0)
                 result = loss.cpu().numpy().astype(np.float64)
             if self.__m_valid.any():
                 # Just worse than the worst: a huge value would flatten species selection.

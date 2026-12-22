@@ -26,6 +26,7 @@ class GuidedReproduction(neat.DefaultReproduction):
         try:
             super().__init__(config, reporters, stagnation)
             self.__m_queue: list[ManualChildRequest] = []
+            self.__m_newest: list[int] = []
             for name, empty in ((self.LINEAGE, set()), (self.KEPT, [])):
                 if not hasattr(config, name):
                     setattr(config, name, empty)
@@ -41,6 +42,15 @@ class GuidedReproduction(neat.DefaultReproduction):
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_newest(self) -> list[int]:
+        """Return the hand-made networks that joined with the latest generation."""
+        try:
+            return list(self.__m_newest)
+        except Exception:
+            return []
         finally:
             pass
 
@@ -80,6 +90,7 @@ class GuidedReproduction(neat.DefaultReproduction):
                         lineage.add(key)
             order = self.__m_replaceable(children, fitness)
             self.__m_insert_kept(children, order)
+            self.__m_newest = []
             for request in self.__m_queue:
                 self.__m_insert(config.genome_config, children, order, request)
             self.__m_queue.clear()
@@ -145,6 +156,7 @@ class GuidedReproduction(neat.DefaultReproduction):
                 del children[gone]
                 children[key] = genome
                 self.ancestors[key] = (request.m_parent_id,)
+                self.__m_newest.append(key)
                 getattr(self.reproduction_config, self.LINEAGE).add(key)
                 if request.m_keep_generations:
                     getattr(self.reproduction_config, self.KEPT).append(

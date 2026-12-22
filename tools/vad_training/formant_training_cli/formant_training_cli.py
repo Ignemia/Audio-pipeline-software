@@ -46,7 +46,7 @@ class FormantTrainingCli:
             parser.add_argument("--kind", choices=("gru", "hybrid"), default="gru")
             parser.add_argument("--genome", default="")
             parser.add_argument("--steps", type=int, default=0)
-            parser.add_argument("--parallel", type=int, default=4)
+            parser.add_argument("--slots", default="neat=2,gru=2,hybrid=2")
             parser.add_argument(
                 "--until", default="", help="stop at a time (10:45) or after one (--until=-1:30)"
             )
@@ -141,7 +141,8 @@ class FormantTrainingCli:
                 return EvolutionMonitorApp().m_run(args.run or K.DEFAULT_RUN_DIR, args.data)
             if args.command == "queue":
                 store = EvolutionRunStore(Path(args.run or K.DEFAULT_RUN_DIR))
-                return TrainingRunQueue(store, Path(args.data)).m_run(args.parallel, args.until)
+                slots = TrainingRunQueue.s_Slots(args.slots)
+                return TrainingRunQueue(store, Path(args.data)).m_run(slots, args.until)
             if args.command == "gradient":
                 return FormantTrainingCli.c_Gradient(args)
             return FormantTrainingCli.c_Evolve(args)

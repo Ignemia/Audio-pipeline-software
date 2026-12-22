@@ -14,7 +14,7 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
-    Formant_Activation_Auc,
+    Formant_Apply_Settings,
     Formant_Band_Targets,
     Formant_Write_Model,
     Formant_Write_Settings,
@@ -23,6 +23,9 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
+from tools.vad_training.training_settings import TrainingSettings
 
 
 class FormantNeatTrainer:
@@ -32,7 +35,6 @@ class FormantNeatTrainer:
     FRONT_RUNNER: str = "front_runner.pkl"
     HISTORY: str = "history.jsonl"
     CHECKPOINT_PREFIX: str = "checkpoint-"
-    BATCH_KEEP_GENERATIONS: int = 5
 
     def __init__(
         self,
@@ -55,22 +57,30 @@ class FormantNeatTrainer:
             self.__m_checkpoint: str = checkpoint
             self.__m_data: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
             self.__m_rng: np.random.Generator = np.random.default_rng(0)
-            self.__m_batch: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
+            self.__m_batches: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+            self.__m_batch_number: int = 0
+            self.__m_batch_since: int = 0
             self.__m_best: tuple[float, Any] = (float("inf"), None)
-            self.__m_history: list[dict[str, float]] = []
+            self.__m_history: list[dict[str, Any]] = []
             self.__m_evaluator: PopulationEvaluator | None = None
             self.__m_generation: int = 0
             self.__m_seed: int = 0
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
             self.__m_living: Any = None
             self.__m_auc: float = 0.0
+            self.__m_rating: TrainingRating = TrainingRating()
+            self.__m_floor: dict[str, Any] = {}
+            self.__m_group_best: list[float] = []
+            self.__m_settings: TrainingSettings = TrainingSettings("neat")
+            self.__m_total: bool = False
+            self.__m_facts: dict[str, Any] = {}
             self.__m_trained: float = 0.0
         except Exception as exc:
             raise RuntimeError("Failed to initialize FormantNeatTrainer") from exc
         finally:
             pass
 
-    def m_get_history(self) -> list[dict[str, float]]:
+    def m_get_history(self) -> list[dict[str, Any]]:
         """Return one record per generation of this process."""
         try:
             return list(self.__m_history)
@@ -91,7 +101,11 @@ class FormantNeatTrainer:
                 self.__m_data[split] = (features, labels, Formant_Band_Targets(bands))
             flat = self.__m_data["train"][0].reshape(-1, K.BAND_COUNT)
             mean, std = flat.mean(axis=0), flat.std(axis=0) + 1e-3
-            self.__m_evaluator = PopulationEvaluator(mean, std)
+            self.__m_rating = TrainingRating.s_Load(self.__m_folder)
+            _, labels, bands = self.__m_data["dev"]
+            self.__m_floor = Rating_Average_Voice(self.__m_data["train"][2], labels, bands)
+            self.__m_rating.m_floor = self.__m_floor
+            self.__m_evaluator = PopulationEvaluator(mean, std, rating=self.__m_rating)
             self.__m_data["standard"] = (mean, std, np.zeros(0))
             return ServiceResult.s_Ok(True, "data ready")
         except Exception as exc:
@@ -110,14 +124,32 @@ class FormantNeatTrainer:
         finally:
             pass
 
-    def __m_draw_batch(self) -> bool:
-        """Pick a new random batch of training scenes."""
+    def __m_draw_batches(self) -> bool:
+        """Give every batch of candidates a new random set of training scenes."""
         try:
             features, labels, bands = self.__m_data["train"]
-            count = min(self.__m_batch_scenes, features.shape[0])
-            pick = self.__m_rng.choice(features.shape[0], count, replace=False)
-            self.__m_batch = (features[pick], labels[pick], bands[pick])
+            count = min(int(self.__m_settings.m_get("scenes")), features.shape[0])
+            self.__m_batches = []
+            for _ in range(int(self.__m_settings.m_get("batches"))):
+                pick = self.__m_rng.choice(features.shape[0], count, replace=False)
+                self.__m_batches.append((features[pick], labels[pick], bands[pick]))
+            self.__m_batch_number += 1
+            self.__m_batch_since = self.__m_generation
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_split(self, members: list[Any]) -> list[np.ndarray]:
+        """Deal the candidates into batches at random, new hand-made ones evenly."""
+        try:
+            count = len(self.__m_batches)
+            fresh = self.__m_living.reproduction.m_get_newest()
+            mine = [i for i, genome in enumerate(members) if genome.key in fresh]
+            rest = [i for i in range(len(members)) if i not in set(mine)]
+            order = mine + list(self.__m_rng.permutation(rest)) if count > 1 else mine + rest
+            return [np.array(order[start::count], dtype=np.int64) for start in range(count)]
         except Exception:
             raise
         finally:
@@ -128,16 +160,23 @@ class FormantNeatTrainer:
         try:
             del config
             started = time.perf_counter()
-            if self.__m_batch is None or self.__m_generation % self.BATCH_KEEP_GENERATIONS == 0:
-                self.__m_draw_batch()
+            settings = self.__m_settings
+            stale = self.__m_generation - self.__m_batch_since >= settings.m_get("keep")
+            if stale or len(self.__m_batches) != int(settings.m_get("batches")):
+                self.__m_draw_batches()
             evaluator = self.__m_scorer()
-            batch = self.__m_batch
-            if batch is None:
-                raise RuntimeError("no training batch")
             members = [genome for _, genome in genomes]
-            if not evaluator.m_compile(members):
-                raise RuntimeError("population could not be compiled")
-            losses = evaluator.m_evaluate(*batch)
+            losses = np.zeros(len(members))
+            groups = self.__m_split(members)
+            for group, batch in zip(groups, self.__m_batches, strict=True):
+                if not evaluator.m_compile([members[index] for index in group]):
+                    raise RuntimeError("population could not be compiled")
+                losses[group] = evaluator.m_evaluate(*batch)
+            self.__m_group_best = [round(float(losses[group].min()), 4) for group in groups]
+            if len(groups) > 1:  # batches differ in difficulty: compare within, not across
+                middles = [float(np.median(losses[group])) for group in groups]
+                for group, middle in zip(groups, middles, strict=True):
+                    losses[group] += float(np.mean(middles)) - middle
             for genome, loss in zip(members, losses, strict=True):
                 genome.fitness = -float(loss)
             self.__m_judge(members, losses, time.perf_counter() - started)
@@ -165,7 +204,7 @@ class FormantNeatTrainer:
                 saved = self.__m_save(self.__m_generation + 1)
                 if saved.m_is_err():
                     raise RuntimeError(saved.m_get_message())
-            record = {
+            record: dict[str, Any] = {
                 "generation": float(self.__m_generation),
                 "batch_loss": float(losses[order[0]]),
                 "dev_loss": float(dev_losses[pick]),
@@ -175,6 +214,8 @@ class FormantNeatTrainer:
                 "species": float(len(self.__m_living.species.species)),
                 "best_auc": self.__m_auc,
                 "improved": improved,
+                "batch": self.__m_batch_number,
+                "batches": self.__m_group_best,
                 "hand_made": self.__m_living.reproduction.m_is_descendant(members[order[0]].key),
             }
             self.__m_link.m_save_winner(self.__m_generation, members[order[0]])
@@ -208,6 +249,14 @@ class FormantNeatTrainer:
                 )
             self.__m_folder.mkdir(parents=True, exist_ok=True)
             self.__m_seed = seed
+            self.__m_total = (self.__m_folder / TrainingSettings.FILE).is_file()
+            if self.__m_total:
+                self.__m_settings = TrainingSettings.s_Load(self.__m_folder, "neat")
+            else:
+                self.__m_settings.m_change(
+                    {"population": self.__m_population, "scenes": self.__m_batch_scenes,
+                     "minutes": self.__m_minutes, "generations": self.__m_generations}
+                )
             random.seed(seed)
             np.random.seed(seed)
             self.__m_rng = np.random.default_rng(seed)
@@ -219,7 +268,7 @@ class FormantNeatTrainer:
                 self.__m_trained = float(self.__m_link.m_read_status().get("trained_seconds", 0))
             else:
                 settings = Formant_Write_Settings(
-                    self.__m_folder / "neat.cfg", self.__m_population
+                    self.__m_folder / "neat.cfg", int(self.__m_settings.m_get("population"))
                 )
                 genomes = TorchModuleHost().m_require("tools.vad_training.formant_genome")
                 config = neat.Config(
@@ -237,6 +286,7 @@ class FormantNeatTrainer:
                 )
             )
             self.__m_living = population
+            Formant_Apply_Settings(population.config, self.__m_settings)
             state = self.__m_run(population)
             saved = self.__m_save(self.__m_generation)
             self.__m_link.m_write_status(state=state)
@@ -291,11 +341,23 @@ class FormantNeatTrainer:
         finally:
             pass
 
+    def __m_is_over(self, done: int, seconds: float) -> bool:
+        """True at the generation or time limit; a run with its own settings counts in total."""
+        try:
+            wanted = int(self.__m_settings.m_get("generations"))
+            budget = 60.0 * self.__m_settings.m_get("minutes")
+            if self.__m_total:
+                return self.__m_trained >= budget or bool(wanted and self.__m_generation >= wanted)
+            return seconds > budget or bool(wanted and done >= wanted)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def __m_run(self, population: Any) -> str:
         """Run until a limit or a stop command; returns the final state for the window."""
         try:
-            done, budget = 0, self.__m_minutes * 60.0
-            earlier = self.__m_trained
+            done, earlier = 0, self.__m_trained
             self.__m_tell("running")
             while True:
                 if not self.__m_obey(population):
@@ -305,8 +367,7 @@ class FormantNeatTrainer:
                 self.__m_trained += time.time() - began
                 self.__m_tell("running")
                 done += 1
-                out_of_time = self.__m_trained - earlier > budget
-                if out_of_time or (self.__m_generations and done >= self.__m_generations):
+                if self.__m_is_over(done, self.__m_trained - earlier):
                     self.__m_checkpoint_now(population)
                     return "finished"
         except Exception:
@@ -325,8 +386,9 @@ class FormantNeatTrainer:
                 seed=self.__m_seed,
                 generation=self.__m_generation,
                 trained_seconds=round(self.__m_trained, 1),
-                budget_seconds=self.__m_minutes * 60.0,
+                budget_seconds=self.__m_settings.m_get("minutes") * 60.0,
                 population=self.__m_living.config.pop_size,
+                batches=int(self.__m_settings.m_get("batches")),
             )
         except Exception:
             return False
@@ -342,7 +404,16 @@ class FormantNeatTrainer:
                     if command == link.STOP:
                         self.__m_checkpoint_now(population)
                         return False
-                    if command == link.CHILD:
+                    if command == link.SETTINGS:
+                        self.__m_settings.m_change(payload)
+                        self.__m_settings.m_save(self.__m_folder)
+                        self.__m_total = True
+                        Formant_Apply_Settings(population.config, self.__m_settings)
+                        self.__m_batches = []
+                        print(f"new settings: {payload}", flush=True)
+                    elif command == link.CHILD:
+                        if payload.m_per_batch:
+                            payload.m_copies *= int(self.__m_settings.m_get("batches"))
                         population.reproduction.m_queue(payload)
                         print("a hand-made network joins the next generation", flush=True)
                     elif command in (link.PAUSE, link.RESUME):
@@ -383,10 +454,12 @@ class FormantNeatTrainer:
                 return ServiceResult.s_Err("No usable network was found", StatusCode.ERROR)
             mean, std, _ = self.__m_data["standard"]
             weights = Population_Genome_Weights(genome, mean, std, N.OUTPUT_COUNT)
-            features, labels, _ = self.__m_data["dev"]
+            features, labels, bands = self.__m_data["dev"]
             evaluator = self.__m_scorer()
             evaluator.m_compile([genome])
-            score = Formant_Activation_Auc(evaluator.m_outputs(features)[0], labels)
+            self.__m_facts = Rating_Measure(evaluator.m_outputs(features)[0], labels, bands)
+            self.__m_facts["floor"] = self.__m_floor
+            score = self.__m_facts["speech"]
             self.__m_auc = round(score, 4)
             guided = self.__m_living.reproduction.m_is_guided()
             note = {
@@ -396,6 +469,7 @@ class FormantNeatTrainer:
                 "dev_auc": round(score, 4),
                 "kind": "guided" if guided else "neat",
             }
+            self.__m_link.m_write_status(facts=self.__m_facts)
             path = self.__m_folder / self.BEST_MODEL
             partial = path.with_suffix(".tmp")
             Formant_Write_Model(partial, weights, note).replace(path)

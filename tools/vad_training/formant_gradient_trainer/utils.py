@@ -8,6 +8,8 @@ import numpy as np
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator.utils import Population_Node_Order
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import BAND_STRIDE, Rating_Band_Loss
 
 WEIGHT_LIMIT: float = 8.0
 BIAS_LIMIT: float = 6.0
@@ -16,7 +18,7 @@ SOFT_OPEN_HOPS: int = 10
 
 
 def Formant_Gradient_Loss(
-    torch: Any, outputs: Any, truth: Any, targets: Any, hard: bool
+    torch: Any, rating: TrainingRating, outputs: Any, truth: Any, targets: Any, hard: bool
 ) -> Any:
     """The NEAT loss on (scenes, hops, 11) network values.
 
@@ -32,10 +34,6 @@ def Formant_Gradient_Loss(
         loss = 0.5 * (
             positive / speech.sum().clamp(min=1) + negative / (~speech).sum().clamp(min=1)
         )
-        wanted = targets[:, None, :]
-        use = torch.isfinite(wanted) & speech[:, :, None]
-        error = (outputs[:, burn:, 1:] - torch.nan_to_num(wanted)) ** 2
-        loss = loss + K.BAND_LOSS_WEIGHT * (error * use).sum() / use.sum().clamp(min=1)
         quiet = ~truth.any(dim=1)
         if bool(quiet.any()):
             if hard:
@@ -43,8 +41,15 @@ def Formant_Gradient_Loss(
                 opened = (now[:, 1:] & now[:, :-1]).any(dim=1).float()
             else:
                 opened = torch.sigmoid(logit[quiet]).topk(SOFT_OPEN_HOPS, dim=1).values.mean(1)
-            loss = loss + K.OPEN_PENALTY * opened.mean()
-        return loss
+            loss = loss + rating.m_opening_penalty * opened.mean()
+        first = -(-burn // BAND_STRIDE) * BAND_STRIDE
+        values = outputs[:, first::BAND_STRIDE, 1:]
+        wanted = targets[:, None, :]
+        use = torch.isfinite(wanted[..., 0::2]) & truth[:, first::BAND_STRIDE, None]
+        error = Rating_Band_Loss(torch, rating, values, torch.nan_to_num(wanted))
+        shares = torch.tensor(rating.m_formant_weights, device=outputs.device)
+        bands = (error * use).sum() / (use * shares).sum().clamp(min=1e-6)
+        return (rating.m_speech_power * loss + bands) / (rating.m_speech_power + 1.0)
     except Exception as exc:
         raise RuntimeError(f"loss failed: {exc}") from exc
     finally:
@@ -90,7 +95,9 @@ def Formant_Tuned_Genome(
         pass
 
 
-def Formant_Gru_View(gru: dict[str, Any], head: dict[str, Any], auc: float) -> dict[str, Any]:
+def Formant_Gru_View(
+    gru: dict[str, Any], head: dict[str, Any], note: dict[str, Any]
+) -> dict[str, Any]:
     """Describe a GRU for the monitor: each unit's main (candidate) links and the output links.
 
     The two gates that decide how much a unit remembers are left out of the drawing.
@@ -112,14 +119,18 @@ def Formant_Gru_View(gru: dict[str, Any], head: dict[str, Any], auc: float) -> d
             links += [
                 [hidden + row, inputs + unit, float(outward[row, unit])] for unit in range(hidden)
             ]
-        strong = np.quantile([abs(link[2]) for link in links], 0.6)
+        kept = []
+        for node in range(hidden + outward.shape[0]):  # the strongest links of every node
+            mine = sorted((x for x in links if x[0] == node), key=lambda x: -abs(x[2]))
+            kept += mine[: max(3, round(0.4 * len(mine)))]
         return {
             "inputs": inputs,
             "outputs": outward.shape[0],
             "layers": [0] * hidden + [1] * outward.shape[0],
-            "links": [link for link in links if abs(link[2]) >= strong],
+            "links": kept,
             "kind": "gru",
-            "dev_auc": float(auc),
+            "dev_auc": note["dev_auc"],
+            "facts": note["facts"],
         }
     except Exception as exc:
         raise ValueError(f"cannot describe the GRU: {exc}") from exc

@@ -30,6 +30,9 @@ from tools.vad_training.formant_neat_trainer.utils import (
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
+from tools.vad_training.training_settings import TrainingSettings
 
 
 class FormantGradientTrainer:
@@ -66,6 +69,9 @@ class FormantGradientTrainer:
             self.__m_history: list[dict[str, float]] = []
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
             self.__m_asked: float = 0.0
+            self.__m_rating: TrainingRating = TrainingRating.s_Load(self.__m_folder)
+            self.__m_floor: dict[str, Any] = {}
+            self.__m_settings: TrainingSettings = TrainingSettings("gru")
         except Exception as exc:
             raise RuntimeError("Failed to initialize FormantGradientTrainer") from exc
         finally:
@@ -97,6 +103,14 @@ class FormantGradientTrainer:
                 )
             self.__m_torch = TorchModuleHost().m_require("torch")
             self.__m_kind = kind
+            if (self.__m_folder / TrainingSettings.FILE).is_file():
+                self.__m_settings = TrainingSettings.s_Load(self.__m_folder, kind.value)
+            else:
+                self.__m_settings = TrainingSettings(kind.value)
+                self.__m_settings.m_change(
+                    {"steps": self.__m_steps, "minutes": self.__m_minutes,
+                     "scenes": self.__m_batch_scenes}
+                )
             self.__m_torch.manual_seed(seed)
             self.__m_load_data()
             if kind == FormantModelKind.GRU:
@@ -106,10 +120,11 @@ class FormantGradientTrainer:
             self.__m_folder.mkdir(parents=True, exist_ok=True)
             self.__m_link.m_write_status(
                 state="running", kind=kind.value, seed=seed, step=0,
-                budget_seconds=self.__m_minutes * 60.0, trained_seconds=0.0,
+                budget_seconds=self.__m_settings.m_get("minutes") * 60.0, trained_seconds=0.0,
             )
             result = self.__m_fit(seed)
-            if result.m_is_err():
+            stopped = self.__m_link.m_read_status().get("state") == "stopped"
+            if result.m_is_err() and not stopped:
                 self.__m_link.m_write_status(state="failed")
             return result
         except Exception as exc:
@@ -148,8 +163,9 @@ class FormantGradientTrainer:
         try:
             torch = self.__m_torch
             device = self.__m_data["train"][0].device
-            gru = torch.nn.GRU(K.BAND_COUNT, K.GRU_HIDDEN, batch_first=True).to(device)
-            head = torch.nn.Linear(K.GRU_HIDDEN, N.OUTPUT_COUNT).to(device)
+            units = int(self.__m_settings.m_get("units"))
+            gru = torch.nn.GRU(K.BAND_COUNT, units, batch_first=True).to(device)
+            head = torch.nn.Linear(units, N.OUTPUT_COUNT).to(device)
             self.__m_modules = [gru, head]
             self.__m_parameters = [*gru.parameters(), *head.parameters()]
             return True
@@ -232,14 +248,22 @@ class FormantGradientTrainer:
             torch = self.__m_torch
             features, labels, targets = self.__m_data["train"]
             dev_features, dev_labels, dev_targets = self.__m_data["dev"]
-            optimiser = torch.optim.Adam(self.__m_parameters, K.GRADIENT_LEARNING_RATE)
+            plan = self.__m_settings
+            optimiser = torch.optim.Adam(self.__m_parameters, plan.m_get("learning_rate"))
             best, stale, step, path = float("inf"), 0, 0, ""
+            known = dev_targets.cpu().numpy()
+            wanted, every = int(plan.m_get("steps")), int(plan.m_get("check_every"))
+            self.__m_floor = Rating_Average_Voice(
+                targets.cpu().numpy(), dev_labels.cpu().numpy(), known
+            )
+            self.__m_rating.m_floor = self.__m_floor
             began = time.time()
             while True:
-                count = min(self.__m_batch_scenes, features.shape[0])
+                count = min(int(plan.m_get("scenes")), features.shape[0])
                 pick = torch.randperm(features.shape[0])[:count].to(features.device)
                 loss = Formant_Gradient_Loss(
-                    torch, self.__m_forward(features[pick]), labels[pick], targets[pick], False
+                    torch, self.__m_rating, self.__m_forward(features[pick]), labels[pick],
+                    targets[pick], False,
                 )
                 optimiser.zero_grad()
                 loss.backward()
@@ -251,22 +275,27 @@ class FormantGradientTrainer:
                 if waited < 0.0:
                     break
                 began += waited
-                last = self.__m_steps and step >= self.__m_steps
-                last = last or time.time() - began > self.__m_minutes * 60.0
-                if step % K.GRADIENT_EVAL_EVERY and not last:
+                last = bool(wanted and step >= wanted)
+                last = last or time.time() - began > 60.0 * plan.m_get("minutes")
+                if step % every and step > 1 and not last:
                     continue
                 with torch.no_grad():
                     outputs = self.__m_forward(dev_features)
                     score = float(
-                        Formant_Gradient_Loss(torch, outputs, dev_labels, dev_targets, True)
+                        Formant_Gradient_Loss(
+                            torch, self.__m_rating, outputs, dev_labels, dev_targets, True
+                        )
                     )
                 stale = 0 if score < best else stale + 1
                 auc = Formant_Activation_Auc(outputs.cpu().numpy(), dev_labels.cpu().numpy())
                 if score < best:
                     best = score
-                    path = self.__m_save(seed, step, score, auc)
-                self.__m_record(step, float(loss), score, best, auc)
-                over = last or stale >= K.GRADIENT_PATIENCE
+                    facts = Rating_Measure(outputs.cpu().numpy(), dev_labels.cpu().numpy(), known)
+                    facts["floor"] = self.__m_floor
+                    self.__m_link.m_write_status(facts=facts)
+                    path = self.__m_save(seed, step, score, facts)
+                self.__m_record(step, float(loss.detach()), score, best, auc)
+                over = last or stale >= plan.m_get("patience")
                 self.__m_link.m_write_status(
                     state="finished" if over else "running", step=step,
                     trained_seconds=round(time.time() - began, 1),
@@ -326,14 +355,15 @@ class FormantGradientTrainer:
         finally:
             pass
 
-    def __m_save(self, seed: int, step: int, score: float, auc: float) -> str:
+    def __m_save(self, seed: int, step: int, score: float, facts: dict[str, Any]) -> str:
         """Write the best model so far, replacing the file whole."""
         try:
             note = {
                 "seed": seed,
                 "steps": step,
                 "dev_loss": round(score, 4),
-                "dev_auc": round(auc, 4),
+                "dev_auc": round(facts["speech"], 4),
+                "facts": facts,
                 "kind": self.__m_kind.value,
             }
             mean, std = self.__m_scale
@@ -347,7 +377,7 @@ class FormantGradientTrainer:
                     partial,
                 )
                 partial.replace(path)
-                view = Formant_Gru_View(gru.state_dict(), head.state_dict(), auc)
+                view = Formant_Gru_View(gru.state_dict(), head.state_dict(), note)
                 (self.__m_folder / self.VIEW).write_text(json.dumps(view), encoding="utf-8")
                 return str(path)
             order = self.__m_links[0]
