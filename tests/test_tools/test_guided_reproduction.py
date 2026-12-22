@@ -224,6 +224,85 @@ class TestGuidedReproduction:
         finally:
             pass
 
+    @pytest.mark.parametrize("joined_before", [False, True])
+    def test_network_of_another_run_does_not_end_this_one(
+        self, tmp_path: Path, joined_before: bool
+    ) -> None:
+        """Its neuron numbers lie ahead of the counter: they must never be given out twice."""
+        try:
+            population = self.c_Population(tmp_path)
+            settings = population.config.genome_config
+            settings.node_add_prob = 1.0
+            population.run(self.c_Score, 1)
+            design = pickle.loads(pickle.dumps(next(iter(population.population.values()))))
+            first = settings.get_new_node_key({}) + 5
+            hidden = sorted(key for key in design.nodes if key > 10)
+            names = {key: first + 3 * place for place, key in enumerate(hidden)}
+            design.nodes = {names.get(key, key): node for key, node in design.nodes.items()}
+            for key, node in design.nodes.items():
+                node.key = key
+            links = list(design.connections.values())
+            for place, link in enumerate(links):
+                link.key = tuple(names.get(end, end) for end in link.key)
+                link.innovation = 5_000_000 + place
+            design.connections = {link.key: link for link in links}
+            if joined_before:  # a run that was saved before foreign networks got new numbers
+                for key in sorted(population.population)[-30:]:
+                    population.population[key].nodes = pickle.loads(pickle.dumps(design.nodes))
+                    population.population[key].connections = pickle.loads(
+                        pickle.dumps(design.connections)
+                    )
+            else:
+                request = ManualChildRequest(design, 1, copies=30, keep_generations=3)
+                assert population.reproduction.m_queue(request)
+            population.run(self.c_Score, 1)
+            if not joined_before:
+                mine = population.population[population.reproduction.m_get_newest()[0]]
+                assert len(mine.nodes) == len(design.nodes), "the design itself is unchanged"
+                assert sorted(link.weight for link in mine.connections.values()) == sorted(
+                    link.weight for link in links
+                )
+                assert not set(names.values()) & set(mine.nodes), "it has numbers of this run"
+            population.run(self.c_Score, 4)
+            assert len(population.population) == 60
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_inserted_design_has_no_loose_neurons(self, tmp_path: Path) -> None:
+        """A neuron stays with a way from an input or to an output, also over other neurons."""
+        try:
+            population = self.c_Population(tmp_path)
+            editor = GenomeEditor(population.population[1])
+            for _ in range(6):
+                ends = next(key for key in editor.m_get_genome().connections if key[0] < 0)
+                assert editor.m_split_link(*ends).m_is_ok()
+            design = editor.m_get_genome()
+            fed, behind, speaks, lonely, pair, other = sorted(design.nodes)[-6:]
+            sample = next(iter(design.connections.values()))
+            for ends in [e for e in design.connections if set(e) & set(sorted(design.nodes)[-6:])]:
+                del design.connections[ends]
+            for place, (ends, enabled) in enumerate({
+                (-1, fed): True, (fed, behind): True, (speaks, 0): True, (-2, lonely): False,
+                (pair, other): True, (other, pair): True,
+            }.items()):
+                link = pickle.loads(pickle.dumps(sample))
+                link.key, link.enabled, link.innovation = ends, enabled, -100 - place
+                design.connections[ends] = link
+            size = len(design.nodes)
+            assert population.reproduction.m_queue(ManualChildRequest(design, 1))
+            population.run(self.c_Score, 1)
+            child = population.population[population.reproduction.m_get_newest()[0]]
+            assert len(child.nodes) == size - 3, "the lonely one and the closed pair are gone"
+            assert all(end < 0 or end in child.nodes for ends in child.connections for end in ends)
+            assert len(design.nodes) == size, "the saved design stays as it is"
+            assert GenomeEditor.s_RemoveLoose(child) == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_no_request_is_normal_neat(self, tmp_path: Path) -> None:
         """Same seed, no request: the same networks as neat-python's own reproduction."""
         try:

@@ -1,6 +1,7 @@
 """neat-python's reproduction plus manual children and likes; the population size stays."""
 
 import copy
+import itertools
 import random
 from typing import Any
 
@@ -99,6 +100,7 @@ class GuidedReproduction(neat.DefaultReproduction):
                 key: member
                 for group in species.species.values() for key, member in group.members.items()
             }
+            self.__m_skip_taken(config.genome_config, members)
             fitness = {key: member.fitness for key, member in members.items()}
             children = super().reproduce(config, species, pop_size, generation)
             lineage = getattr(self.reproduction_config, self.LINEAGE)
@@ -109,7 +111,7 @@ class GuidedReproduction(neat.DefaultReproduction):
                 if getattr(request, "m_mate", None) is not None:
                     self.__m_insert_bred(config.genome_config, children, order, members, request)
                     continue
-                self.__m_insert(config.genome_config, children, order, request)
+                self.__m_insert(config.genome_config, children, order, members, request)
             self.__m_queue.clear()
             self.m_likes.m_breed(
                 self, config.genome_config, children, order, members, self.__m_adopt
@@ -196,12 +198,15 @@ class GuidedReproduction(neat.DefaultReproduction):
         settings: Any,
         children: dict[int, Any],
         order: list[int],
+        members: dict[int, Any],
         request: ManualChildRequest,
     ) -> bool:
         """Put the copies of one request in place of ordinary children."""
         try:
             base = copy.deepcopy(request.m_genome)
-            self.__m_adopt(settings, base)  # once: all copies share their genes' numbers
+            # once: all copies share their genes' numbers; it may come from another run
+            PairBreeder.s_Settle(base, members, settings, self.innovation_tracker)
+            self.__m_adopt(settings, base)
             dice = np.random.default_rng(random.getrandbits(32))
             for number in range(request.m_copies):
                 if not order:
@@ -217,6 +222,8 @@ class GuidedReproduction(neat.DefaultReproduction):
                     request.m_mutation.m_apply(genome, settings)
                 elif number and request.m_mutate_copies:
                     genome.mutate(settings)
+                if request.m_hand_made:  # also a changed copy may have lost its last link
+                    GenomeEditor.s_RemoveLoose(genome)
                 del children[gone]
                 children[key] = genome
                 self.ancestors[key] = (request.m_parent_id,)
@@ -230,6 +237,20 @@ class GuidedReproduction(neat.DefaultReproduction):
                         (genome, request.m_keep_generations)
                     )
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_skip_taken(self, settings: Any, members: dict[int, Any]) -> bool:
+        """Never hand out a neuron number that a network already has: neat ends the run then."""
+        try:
+            if settings.node_indexer is None:
+                return False
+            highest = max((key for genome in members.values() for key in genome.nodes), default=0)
+            following = next(settings.node_indexer)
+            settings.node_indexer = itertools.count(max(following, highest + 1))
+            return highest >= following
         except Exception:
             raise
         finally:

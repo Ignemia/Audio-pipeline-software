@@ -38,6 +38,42 @@ class GenomeEditor:
         finally:
             pass
 
+    @staticmethod
+    def s_RemoveLoose(genome: Any) -> int:
+        """Remove neurons that no input reaches and that reach no output; returns how many.
+
+        Only links that are switched on count, over any number of other neurons.
+        """
+        try:
+            onward: dict[int, list[int]] = {}
+            backward: dict[int, list[int]] = {}
+            for (source, target), link in genome.connections.items():
+                if link.enabled:
+                    onward.setdefault(source, []).append(target)
+                    backward.setdefault(target, []).append(source)
+            joined: set[int] = set()
+            for starts, ways in (
+                ([key for key in onward if key < 0], onward), (range(N.OUTPUT_COUNT), backward)
+            ):
+                seen, ahead = set(starts), list(starts)
+                while ahead:
+                    fresh = set(ways.get(ahead.pop(), ())) - seen
+                    seen |= fresh
+                    ahead += fresh
+                joined |= seen
+            loose = {key for key in genome.nodes if key >= N.OUTPUT_COUNT and key not in joined}
+            for key in loose:
+                del genome.nodes[key]
+            for ends in [ends for ends in genome.connections if loose & set(ends)]:
+                del genome.connections[ends]
+            plan = getattr(genome, "layer_plan", None) or {}
+            genome.layer_plan = {key: place for key, place in plan.items() if key not in loose}
+            return len(loose)
+        except Exception as exc:
+            raise ValueError(f"loose neurons cannot be removed: {exc}") from exc
+        finally:
+            pass
+
     def m_get_genome(self) -> Any:
         """Return the edited network (live object)."""
         try:
