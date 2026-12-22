@@ -1,5 +1,4 @@
-# ruff: noqa: ARG002, ARG004  (M14 contract skeleton; removed with the implementation)
-"""Butterworth filter design to second-order sections."""
+"""Butterworth and elliptic filter design to second-order sections."""
 
 import numpy as np
 from scipy import signal
@@ -8,7 +7,7 @@ from src.dsp_math.enums import FilterKind
 
 
 class BiquadDesigner:
-    """Designs Butterworth SOS cascades."""
+    """Designs Butterworth and elliptic SOS cascades."""
 
     @staticmethod
     def s_ButterSos(kind: FilterKind, order: int, normalized_cutoff: float) -> np.ndarray:
@@ -34,10 +33,24 @@ class BiquadDesigner:
         attenuation_db: float,
         sample_rate: int,
     ) -> np.ndarray:
-        """Return an elliptic SOS cascade meeting the pass and stop edges."""
+        """Return the lowest-order elliptic SOS cascade meeting the pass and stop edges."""
         try:
-            return np.empty((0, 6), dtype=np.float64)
-        except Exception:
-            return np.empty((0, 6), dtype=np.float64)
+            wp = list(pass_hz) if len(pass_hz) > 1 else pass_hz[0]
+            ws = list(stop_hz) if len(stop_hz) > 1 else stop_hz[0]
+            order, natural = signal.ellipord(wp, ws, ripple_db, attenuation_db, fs=sample_rate)
+            return np.asarray(
+                signal.ellip(
+                    order,
+                    ripple_db,
+                    attenuation_db,
+                    natural,
+                    btype=kind.value,
+                    output="sos",
+                    fs=sample_rate,
+                ),
+                dtype=np.float64,
+            )
+        except Exception as exc:
+            raise RuntimeError("BiquadDesigner.s_EllipticSos failed") from exc
         finally:
             pass

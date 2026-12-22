@@ -1,4 +1,3 @@
-# ruff: noqa: ARG002, ARG004  (M14 contract skeleton; removed with the implementation)
 """Streaming SOS biquad cascade with persistent state."""
 
 import numpy as np
@@ -65,7 +64,10 @@ class BiquadSosCascade:
     def m_copy_state_from(self, source: "BiquadSosCascade") -> bool:
         """Copy the filter state of a cascade with the same section count."""
         try:
-            return False
+            if source is None or source.m_get_section_count() != self.__m_sections:
+                return False
+            np.copyto(self.__m_zi, source.__m_zi)
+            return True
         except Exception:
             return False
         finally:
