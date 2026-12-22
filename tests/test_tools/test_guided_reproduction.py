@@ -73,8 +73,8 @@ class TestGuidedReproduction:
             mine = breeding.m_get_newest()
             assert len(mine) == 1 and breeding.m_is_descendant(mine[0])
             bred = [key for key in population.population if mine[0] in breeding.ancestors[key]]
-            assert len(bred) == 6 and all(map(breeding.m_is_descendant, bred)), "it breeds at once"
-            assert sum(len(breeding.ancestors[key]) == 2 for key in bred) == 3, "with the winner"
+            assert len(bred) == 7 and all(map(breeding.m_is_descendant, bred)), "it breeds at once"
+            assert sum(len(breeding.ancestors[key]) == 2 for key in bred) == 4, "with the winner"
             assert not breeding.m_likes.m_is_family(bred[0]), "inserted is not liked"
             child = population.population[mine[0]]
             assert len(child.nodes) == len(design.nodes)

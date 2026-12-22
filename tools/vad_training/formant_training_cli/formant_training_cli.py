@@ -54,7 +54,8 @@ class FormantTrainingCli:
             parser.add_argument("--steps", type=int, default=0)
             parser.add_argument("--slots", default="neat=2,gru=2,hybrid=2")
             parser.add_argument(
-                "--until", default="", help="stop at a time (10:45) or after one (--until=-1:30)"
+                "--until", default="",
+                help="stop at a time (10:45) or after so much training (--until=-1:30)"
             )
             return parser
         except Exception as exc:

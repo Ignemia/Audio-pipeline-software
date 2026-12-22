@@ -10,7 +10,9 @@ class NetworkPruner:
     """Cut, train again, judge: a smaller version stays when it costs few rating points.
 
     The points are counted from the best rating seen, so many small losses do not add up. After a
-    refusal the next cut is half as large; when cuts become tiny the rest of the time is training.
+    refusal the next cut is half as large. Ratings are those without the cut for size: for a network
+    far too large that cut hides everything else, and any loss of quality would pass. When cuts
+    become tiny the rest of the time is training.
     """
 
     CUT: float = 0.2

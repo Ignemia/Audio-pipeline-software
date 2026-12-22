@@ -116,19 +116,24 @@ class RatingTab:
                 self.__m_slider(bands, f"formant{number}", f"Importance of F{number}", 0.0, 2.0)
             size = self.__m_card(
                 side, "Size of NEAT and HYBRID networks",
-                "Too small costs a little: at most this share of the rating. Too large costs with "
-                "the square of the excess: twice the most costs the full penalty, half as much "
-                "too large a quarter of it. The size of a GRU is a setting and is not rated.",
+                "Inside the goldilocks zone a size costs nothing. In the acceptable zone around "
+                "it the cost rises slowly, up to the small penalty at its edge. Outside that it "
+                "rises very steeply: at 2, a network half again as large as acceptable loses "
+                "everything. The size of a GRU is a setting and is not rated.",
             )
-            for key, title, low, high in (
-                ("neurons_low", "Hidden neurons, at least", 0.0, 50.0),
-                ("neurons_high", "Hidden neurons, at most", 10.0, 200.0),
-                ("links_low", "Connections, at least", 0.0, 500.0),
-                ("links_high", "Connections, at most", 100.0, 8000.0),
-                ("small_penalty", "Penalty for too small", 0.0, 0.5),
-                ("large_penalty", "Penalty for too large", 0.0, 2.0),
+            for key, title in (
+                ("neurons_goldilocks_min", "Neurons: goldilocks from"),
+                ("neurons_goldilocks_max", "Neurons: goldilocks up to"),
+                ("neurons_acceptable_min", "Neurons: acceptable from"),
+                ("neurons_acceptable_max", "Neurons: acceptable up to"),
+                ("links_goldilocks_min", "Connections: goldilocks from"),
+                ("links_goldilocks_max", "Connections: goldilocks up to"),
+                ("links_acceptable_min", "Connections: acceptable from"),
+                ("links_acceptable_max", "Connections: acceptable up to"),
+                ("small_penalty", "Small penalty, at the acceptable edge"),
+                ("steep_penalty", "Steep penalty, outside acceptable"),
             ):
-                self.__m_slider(size, key, title, low, high)
+                self.__m_slider(size, key, title, *TrainingRating.LIMITS[key])
             limits = self.__m_card(
                 side, "Acceptance", "A network is accepted only when it meets all of these. "
                 "A whisper is dropped as noise when less than half of it is heard."

@@ -5,6 +5,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -67,10 +69,10 @@ class SettingsPanel:
             for index, (name, title, *_) in enumerate(TrainingSettings.SPECS[kind]):
                 self.__m_ui.CTkLabel(
                     self.__m_area, text=title, font=T.s_Font(12), text_color=T.TEXT, anchor="w",
-                    justify="left", wraplength=176,
+                    justify="left", wraplength=158,
                 ).grid(row=index, column=0, sticky="w", pady=3)
                 field = self.__m_ui.CTkEntry(
-                    self.__m_area, width=70, height=28, font=T.s_Font(12), justify="right",
+                    self.__m_area, width=92, height=28, font=T.s_Font(12), justify="right",
                     fg_color=T.RAISED, border_color=T.BORDER, text_color=T.TEXT,
                 )
                 field.grid(row=index, column=1, sticky="e", padx=(6, 4), pady=3)
@@ -119,7 +121,7 @@ class SettingsPanel:
             self.__m_title.configure(text=text, text_color=T.MUTED)
             draft = {} if control else self.__m_memory.m_get(self.__m_draft) or {}
             for key, value in plan.items():
-                shown = draft.get(key, f"{value:g}" if value < 1e6 else f"{value:.0f}")
+                shown = draft.get(key, np.format_float_positional(value, trim="-"))
                 field = self.__m_fields[key]
                 field.configure(state="normal", text_color=T.MUTED if control else T.TEXT)
                 field.delete(0, "end")

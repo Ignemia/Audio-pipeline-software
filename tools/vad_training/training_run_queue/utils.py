@@ -1,6 +1,8 @@
 """Finish time and following rounds, scoped to TrainingRunQueue."""
 
+import json
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evolution_run_store import EvolutionRunStore
@@ -37,7 +39,7 @@ def Queue_Next_Round(
 
 
 def Queue_Deadline(until: str) -> float:
-    """Return the moment meant by "10:45" or "-1:30", 0 for an empty text."""
+    """Return the moment meant by "10:45", minus the seconds of "-1:30", 0 for an empty text."""
     try:
         text = until.strip().replace("\u2212", "-").replace("\u2013", "-")
         if not text:
@@ -50,11 +52,68 @@ def Queue_Deadline(until: str) -> float:
             left = timedelta(hours=int(hours), minutes=int(minutes))
             if not left:
                 raise ValueError(text)
-            return (now + left).timestamp()
+            return -left.total_seconds()
         clock = datetime.strptime(text, "%H:%M")
         moment = now.replace(hour=clock.hour, minute=clock.minute, second=0, microsecond=0)
         return (moment if moment > now else moment + timedelta(days=1)).timestamp()
     except ValueError:
         raise
+    finally:
+        pass
+
+
+def Queue_Take(path: Path) -> Any:
+    """Return what the window left for the queue in a file and remove it; None without one."""
+    try:
+        if not path.is_file():
+            return None
+        value = json.loads(path.read_text(encoding="utf-8"))
+        path.unlink(missing_ok=True)
+        return value
+    except (OSError, ValueError):
+        return None
+    finally:
+        pass
+
+
+def Queue_Pace(store: EvolutionRunStore, rows: list[dict[str, Any]]) -> float:
+    """Return the seconds of the slowest latest generation of the NEAT runs under way."""
+    try:
+        pace = 0.0
+        for row in rows:
+            if row["state"] == "running" and row["spec"].get("kind", "neat") == "neat":
+                last = store.m_read_history(Path(row["folder"]))[-1:]
+                pace = max([pace] + [float(record.get("seconds", 0.0)) for record in last])
+        return pace
+    except Exception:
+        return 30.0
+    finally:
+        pass
+
+
+def Queue_Is_Training(
+    rows: list[dict[str, Any]], ready: list[dict[str, Any]], active: set[str],
+    slots: dict[str, int],
+) -> bool:
+    """True while every runner that has something to do is at work.
+
+    False while a run is starting and while a runner is free although a run could take it: at the
+    start of a round, or when HYBRID waits for its translated GRU.
+    """
+    try:
+        if not any(row["state"] == "running" for row in rows):
+            return False
+        waits = {row["folder"] for row in ready}
+        still = ("waiting", "again", "stopped", "interrupted")
+        if any(row["folder"] in active and row["state"] in still for row in rows):
+            return False
+        for kind, count in slots.items():
+            mine = [row for row in rows if row["spec"].get("kind") == kind]
+            busy = sum(row["state"] in ("running", "paused") for row in mine)
+            if busy < count and any(row["folder"] in waits for row in mine):
+                return False
+        return True
+    except Exception:
+        return True
     finally:
         pass

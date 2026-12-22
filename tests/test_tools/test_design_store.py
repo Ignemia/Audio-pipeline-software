@@ -37,7 +37,7 @@ class TestDesignStore:
             live = {"name": "NEAT 1", "folder": str(tmp_path / "a"), "state": "running",
                     "status": {"population": 200, "batches": 2}}
             over = {**live, "name": "NEAT 2", "folder": str(run), "state": "finished"}
-            assert store.m_measure(live) == (200, 2) and store.m_measure(over)[0] == 1000
+            assert store.m_measure(live) == (200, 2) and store.m_measure(over)[0] == 1024
             assert store.m_send(live, request) and not store.m_send(over, request)
             sent = EvolutionRunFolder(tmp_path / "a").m_take_commands()
             assert [name for name, _ in sent] == [EvolutionRunFolder.CHILD]

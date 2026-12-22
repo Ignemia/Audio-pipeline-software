@@ -282,8 +282,7 @@ class TestEvolutionRunStore:
             assert ready(rows[10], rows, set()) and not queue.m_is_active()
             assert queue.s_Deadline("") == 0.0
             assert 0 < queue.s_Deadline("10:45") - time.time() <= 86_400
-            assert queue.s_Deadline("-1:30") - time.time() == pytest.approx(5400, abs=2)
-            assert queue.s_Deadline(" -0:05") - time.time() == pytest.approx(300, abs=2)
+            assert queue.s_Deadline("-1:30") == -5400.0 and queue.s_Deadline(" -0:05") == -300.0
             for wrong in ("25:00", "soon", "10.45", "-90", "-0:00", "-1:75", "-"):
                 with pytest.raises(ValueError):
                     queue.s_Deadline(wrong)

@@ -359,7 +359,7 @@ class HybridTrainer:
             if pruner is None:
                 better = loss < self.__m_lowest or self.__m_is_smaller(winner, loss)
             else:
-                better = pruner.m_offer(winner, self.__m_rating.m_rate(facts))
+                better = pruner.m_offer(winner, self.__m_rating.m_quality(facts))
                 if not better:
                     print(f"refused: {size}, dev loss {loss:.4f}", flush=True)
                     return self.__m_tell("running")
@@ -418,7 +418,7 @@ class HybridTrainer:
             if length <= 0.0 or self.__m_best[1] is None:
                 return False
             pruner = NetworkPruner(self.__m_best[1], self.__m_plan.m_get("prune_loss"))
-            pruner.m_start_from(self.__m_rating.m_rate(self.__m_facts) if self.__m_facts else 0.0)
+            pruner.m_start_from(self.__m_rating.m_quality(self.__m_facts))
             end = self.__m_trained + length
             while self.__m_trained < end:
                 self.__m_tune(pruner, min(end - self.__m_trained, length / self.FINAL_PARTS))
