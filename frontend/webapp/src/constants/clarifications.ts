@@ -279,10 +279,10 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
   },
 
   denoise_model: {
-    title: 'Noise removal engine',
-    desc: 'The AI model that separates your voice from the noise. Automatic picks the best one for your graphics card when the app starts. The model stays the same until you change it; changing it restarts the app.',
-    higher: 'Inworld and DPDFNet-8: better quality, more graphics card work.',
-    lower: 'DPDFNet-2: nearly as good, much lighter.',
+    title: 'Noise removal model',
+    desc: 'The AI model that separates your voice from the noise. The list shows the models that suit the device above. Automatic tests the speed when the app starts and keeps the best one that is fast enough. Another model restarts the app.',
+    higher: 'Inworld, DPDFNet-8 and FastEnhancer-M: cleaner voice, more work.',
+    lower: 'DPDFNet-2 and FastEnhancer-S: lighter.',
     suggestions: 'Leave it on Automatic.'
   },
   denoise_limit: {
@@ -306,12 +306,12 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     lower: 'Less delay.',
     suggestions: '0 ms unless the status shows late frames.'
   },
-  denoise_adapter: {
-    title: 'Graphics card',
-    desc: 'Which graphics card runs the noise remover.',
-    higher: 'Pick a specific card if Automatic chooses the wrong one.',
-    lower: 'Automatic uses the card with the most memory.',
-    suggestions: 'Automatic.'
+  denoise_device: {
+    title: 'Run noise removal on',
+    desc: 'The part of your computer that does the work. Automatic uses the processor, so your games keep the whole graphics card. On a Mac it uses the graphics part once Inworld is installed.',
+    higher: 'Graphics card or AI processor (NPU): takes the work off the processor. A second card is best, because games do not use it.',
+    lower: 'Processor: works on every computer.',
+    suggestions: 'Automatic; or your second graphics card or NPU if you have one.'
   },
   lim_ceiling: {
     title: 'Brickwall Ceiling',

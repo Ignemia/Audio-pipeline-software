@@ -16,14 +16,24 @@ export interface DenoiseModel {
   error: string;
 }
 
+// One thing in this computer that can run a model, with the models it may run (the preselected one first).
+export interface DenoiseDevice {
+  key: string;
+  kind: string;
+  name: string;
+  memory_mb: number;
+  used_by_games: boolean;
+  untried: boolean;
+  models: string[];
+}
+
 export interface DenoiseStatus {
-  gpu: { name: string; vendor: string; vram_mb: number } | null;
-  adapters: { index: number; name: string }[];
-  tier: string;
-  recommended: string[];
+  devices: DenoiseDevice[];
+  recommended_device: string;
+  npu: { present: boolean; installed: boolean; install_command: string };
   models: DenoiseModel[];
   inworld: { installed: boolean; usable: boolean; reason: string; version: string; install_command: string };
-  node: { health: string; message: string; engine: string; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority: boolean; gpu_priority_message: string; restart_required: boolean };
+  node: { health: string; message: string; engine: string; device: string; device_name: string; on_game_card: boolean; asleep: boolean; speech_gate_first: boolean; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority: boolean; gpu_priority_message: string; restart_required: boolean };
 }
 
 export const denoiseStore = reactive({
@@ -38,14 +48,17 @@ const record = (value: unknown): Record<string, unknown> =>
 const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);
 
 function parseStatus(data: Record<string, unknown>): DenoiseStatus {
-  const gpu = data.gpu ? record(data.gpu) : null;
+  const npu = record(data.npu);
   const inworld = record(data.inworld);
   const node = record(data.node);
   return {
-    gpu: gpu ? { name: text(gpu.name), vendor: text(gpu.vendor), vram_mb: num(gpu.vram_mb) } : null,
-    adapters: list(data.adapters).map((item) => ({ index: num(item.index), name: text(item.name) })),
-    tier: text(data.tier),
-    recommended: Array.isArray(data.recommended) ? data.recommended.map(text) : [],
+    devices: list(data.devices).map((item) => ({
+      key: text(item.key), kind: text(item.kind), name: text(item.name), memory_mb: num(item.memory_mb),
+      used_by_games: Boolean(item.used_by_games), untried: Boolean(item.untried),
+      models: Array.isArray(item.models) ? item.models.map(text) : [],
+    })),
+    recommended_device: text(data.recommended_device),
+    npu: { present: Boolean(npu.present), installed: Boolean(npu.installed), install_command: text(npu.install_command) },
     models: list(data.models).map((item) => ({
       id: text(item.id), title: text(item.title), license: text(item.license),
       download_bytes: num(item.download_bytes), installed: Boolean(item.installed),
@@ -57,6 +70,8 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
     },
     node: {
       health: text(node.health), message: text(node.message), engine: text(node.engine),
+      device: text(node.device), device_name: text(node.device_name), on_game_card: Boolean(node.on_game_card),
+      asleep: Boolean(node.asleep), speech_gate_first: Boolean(node.speech_gate_first),
       infer_ms: num(node.infer_ms), late_percent: num(node.late_percent),
       latency_ms: num(node.latency_ms), reduction_db: num(node.reduction_db),
       gpu_priority: Boolean(node.gpu_priority), gpu_priority_message: text(node.gpu_priority_message),

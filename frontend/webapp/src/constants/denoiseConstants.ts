@@ -6,13 +6,15 @@ export const DENOISE_STABILITY_MAX_MS = 40;
 
 export const DENOISE_ENGINES: { value: string; label: string }[] = [
   { value: 'auto', label: 'Automatic (recommended)' },
-  { value: 'inworld', label: 'Inworld Voice Isolator (high-end NVIDIA)' },
-  { value: 'dpdfnet8', label: 'DPDFNet-8 (best for AMD and mid-range cards)' },
-  { value: 'dpdfnet2', label: 'DPDFNet-2 (lightest)' },
+  { value: 'inworld', label: 'Inworld Voice Isolator (best quality, heavy)' },
+  { value: 'dpdfnet8', label: 'DPDFNet-8 (best on the processor)' },
+  { value: 'dpdfnet2', label: 'DPDFNet-2 (for slower computers)' },
+  { value: 'fastenhancer_s', label: 'FastEnhancer-S (lightest on a graphics card)' },
+  { value: 'fastenhancer_m', label: 'FastEnhancer-M (cleaner, still light)' },
 ];
 
 // Heavy enough to need priority on the graphics card and a warning when a game starts.
-export const DENOISE_DEMANDING: string[] = ['inworld', 'dpdfnet8'];
+export const DENOISE_DEMANDING: string[] = ['inworld', 'fastenhancer_m'];
 
 export const DENOISE_PRESETS: { id: string; label: string; limit: number }[] = [
   { id: 'natural', label: 'Natural', limit: 12 },
@@ -28,7 +30,7 @@ export function denoisePresetFor(limit: number): string {
 export function denoiseEngineName(engine: string): string {
   const names: Record<string, string> = {
     auto: 'Automatic', inworld: 'Inworld', dpdfnet8: 'DPDFNet-8', dpdfnet2: 'DPDFNet-2',
-    dpdfnet2_cpu: 'DPDFNet-2 (CPU)',
+    fastenhancer_s: 'FastEnhancer-S', fastenhancer_m: 'FastEnhancer-M',
   };
   return names[engine] ?? engine;
 }

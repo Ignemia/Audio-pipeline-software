@@ -84,7 +84,7 @@ export function createDefaultNodeStates(): NodeStateMap {
     },
     denoise: {
       mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 0,
-      adapter: 'auto', gpuPriority: 'auto', bypassed: false,
+      device: 'auto', gpuPriority: 'auto', bypassed: false,
     },
     hpf: { mode: 'basic', cutoff: 85, slope: '18 dB/oct', qFactor: 0.707, bypassed: false },
     comp: {

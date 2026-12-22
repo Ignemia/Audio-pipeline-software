@@ -59,7 +59,8 @@ function denoiseView(s: NodeBaseState): CardView {
   const built = Boolean(node && node.health !== 'not_built');
   const engine = node?.engine ? denoiseEngineName(node.engine) : denoiseEngineName(String(s.model ?? 'auto'));
   const troubled = node?.health === 'dry' || node?.health === 'fault';
-  const state = !node ? '--' : !built ? 'Not built yet' : node.health.replace('_', ' ');
+  const resting = node?.health === 'running' && node.asleep;
+  const state = !node ? '--' : !built ? 'Not built yet' : resting ? 'resting' : node.health.replace('_', ' ');
   return {
     badge: built && node?.health === 'running' ? 'AI' : built ? 'CHECK' : 'PASS',
     badgeClass: s.bypassed || !built ? 'ra-badge-bypassed' : troubled ? 'ra-badge-warning' : 'ra-badge-active',
