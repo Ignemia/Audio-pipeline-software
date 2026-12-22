@@ -21,6 +21,6 @@ class RegistryTestConstants:
     )
     OPTIONAL: tuple = ("anc_input", "anc_filter")
     IMPLEMENTED: frozenset = frozenset(
-        {"input", "aec", "gate", "hpf", "comp", "limiter", "output", "speech_gate"}
+        {"input", "aec", "gate", "hpf", "comp", "limiter", "output", "speech_gate", "denoise"}
     )
     LOW_RATE: int = 16000

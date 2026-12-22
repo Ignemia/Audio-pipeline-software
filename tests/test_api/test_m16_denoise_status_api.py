@@ -1,4 +1,4 @@
-"""GET /api/denoise/status (M16): what runs, why, and what is not built yet."""
+"""GET /api/denoise/status (M16): what runs, why, and how hard it works."""
 
 from typing import Any
 
@@ -60,13 +60,13 @@ class TestDenoiseStatusApi:
             pass
 
     def test_stub_is_reported_honestly(self) -> None:
-        """Until the node exists, the status says so and claims no noise removal."""
+        """Without a denoise node the status says so and claims no noise removal."""
         try:
             data = self.c_Status(self.c_Probe("x", GpuVendor.OTHER, 8000), False)
             node = data["node"]
             assert isinstance(node, dict)
             assert node["health"] == "not_built"
-            assert "not built" in str(node["message"])
+            assert "not part" in str(node["message"])
         except Exception:
             raise
         finally:
