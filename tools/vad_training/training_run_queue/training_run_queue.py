@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ class TrainingRunQueue:
     STOP_FILE: str = "queue.stop"
     CLI: str = "tools/vad_training/formant_training_cli/__init__.py"
     CHECK_SECONDS: float = 2.0
+    SAVE_SECONDS: float = 12.0
     OPEN_STATES: tuple[str, ...] = ("waiting", "stopped", "interrupted")
 
     def __init__(self, store: EvolutionRunStore, data_dir: Path) -> None:
@@ -74,14 +76,14 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def m_start_queue(self, workers: int) -> bool:
+    def m_start_queue(self, workers: int, until: str = "") -> bool:
         """Window: start a background process that works through everything still open."""
         try:
             (self.__m_store.m_root / self.STOP_FILE).unlink(missing_ok=True)
             command = [
                 self.s_Python(), str(self.__m_repo / self.CLI), "queue",
                 "--data", str(self.__m_data), "--run", str(self.__m_store.m_root.resolve()),
-                "--parallel", str(workers),
+                "--parallel", str(workers), "--until", until,
             ]
             with open(self.__m_store.m_root / "queue.log", "ab") as log:
                 self.__m_spawn(command, log)
@@ -117,10 +119,42 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def m_run(self, workers: int) -> int:
-        """Queue process: start open runs until none is left or the stop file appears."""
+    @staticmethod
+    def s_Deadline(until: str) -> float:
+        """Return the next moment the clock shows until ("10:45"), 0 for no limit."""
+        try:
+            if not until.strip():
+                return 0.0
+            now = datetime.now()
+            clock = datetime.strptime(until.strip(), "%H:%M")
+            moment = now.replace(hour=clock.hour, minute=clock.minute, second=0, microsecond=0)
+            return (moment if moment > now else moment + timedelta(days=1)).timestamp()
+        except ValueError as exc:
+            raise ValueError("The time must look like 10:45") from exc
+        finally:
+            pass
+
+    def __m_is_late(self, deadline: float, rows: list[dict[str, Any]]) -> bool:
+        """True when the slowest run needs the remaining time to finish what it is doing."""
+        try:
+            if not deadline:
+                return False
+            pace = 0.0
+            for row in rows:
+                if row["state"] == "running":
+                    last = self.__m_store.m_read_history(Path(row["folder"]))[-1:]
+                    pace = max([pace] + [float(record.get("seconds", 0.0)) for record in last])
+            return time.time() > deadline - self.SAVE_SECONDS - 2.0 * pace
+        except Exception:
+            return time.time() > deadline - 60.0
+        finally:
+            pass
+
+    def m_run(self, workers: int, until: str = "") -> int:
+        """Queue process: start open runs until none is left, the stop file or the deadline."""
         root = self.__m_store.m_root
         try:
+            deadline = self.s_Deadline(until)
             if self.m_is_active():
                 print("a queue is already working on these runs")
                 return 1
@@ -132,6 +166,10 @@ class TrainingRunQueue:
                 if (root / self.STOP_FILE).is_file():
                     return 0
                 rows = [row for _, group in self.__m_store.m_read_phases() for row in group]
+                if self.__m_is_late(deadline, rows):
+                    print(time.strftime("%H:%M:%S"), "time is up, every run saves and stops")
+                    self.m_stop_all()
+                    return 0
                 ready = [row for row in rows if self.m_is_ready(row, rows, tried)]
                 if not ready and not active and not self.__m_is_blocked(rows, tried):
                     return 0
