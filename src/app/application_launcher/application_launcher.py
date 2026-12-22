@@ -30,6 +30,7 @@ from src.api import (
 )
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
+from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.launcher_constants import LauncherConstants
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
@@ -233,6 +234,7 @@ class ApplicationLauncher:
                 engine=self.__m_engine,
                 vad_reporter=VadHealthReporter(self.__m_pipeline.m_get_voice_activity_sources),
             ).m_register_routes(self.__m_api_router)
+            DenoiseApiWiring.s_Register(self.__m_api_router)
             SpeechGateApiWiring.s_Register(
                 self.__m_api_router,
                 self.__m_pipeline,

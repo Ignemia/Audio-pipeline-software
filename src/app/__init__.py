@@ -5,6 +5,7 @@ from src.app.app_package_info import AppPackageInfo
 from src.app.application_launcher import ApplicationLauncher
 from src.app.cli_argument_parser_service import CliArgumentParserService
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
+from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import MainEntryPoint
@@ -19,5 +20,6 @@ __all__ = [
     "DiagnosticsBootstrapper",
     "LauncherConstants",
     "MainEntryPoint",
+    "DenoiseApiWiring",
     "SpeechGateApiWiring",
 ]

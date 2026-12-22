@@ -48,3 +48,8 @@ class ApiRouteConstants:
     MSG_ENDPOINT_NOT_FOUND: str = "API endpoint not found"
     NOT_FOUND_TOKEN: str = "not found"
     ROUTE_MODEL_PREFIX: str = "/api/models"
+    ROUTE_MODELS: str = "/api/models"
+    ROUTE_MODEL_BY_ID: str = "/api/models/<id>"
+    ROUTE_MODEL_DOWNLOAD_BY_ID: str = "/api/models/<id>/download"
+    ROUTE_DENOISE_STATUS: str = "/api/denoise/status"
+    PARAM_MODEL_ID: str = "id"

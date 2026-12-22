@@ -1,4 +1,4 @@
-"""Single-flight background download of the pinned Silero VAD model (explicit user action only)."""
+"""Single-flight background download of pinned models (explicit user action only)."""
 
 import threading
 from collections.abc import Callable
@@ -6,7 +6,12 @@ from pathlib import Path
 
 from src.api.model_download_service.enums import ModelDownloadState
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import ModelAssetLocator
+from src.dsp_inference import (
+    InferenceConstants,
+    ModelAssetCatalog,
+    ModelAssetLocator,
+    ModelAssetSpec,
+)
 
 
 class ModelDownloadService:
@@ -15,73 +20,107 @@ class ModelDownloadService:
     MSG_RUNNING: str = "A model download is already running"
     MSG_STARTED: str = "Model download started"
     MSG_NOT_LOADED: str = "Model downloaded; it loads at the next start"
-    MSG_STATUS: str = "Silero model status"
+    MSG_NO_FETCHER: str = "This model cannot be downloaded here"
+    MSG_STATUS: str = "Model status"
 
     def __init__(
         self,
         fetch_fn: Callable[[Path], ServiceResult[str]],
         model_path: str | None = None,
         on_complete: Callable[[], ServiceResult[bool]] | None = None,
+        spec_fetch_fn: Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None = None,
     ) -> None:
-        """Bind the injected fetcher (verified, atomic), the model path and a reload hook."""
+        """Bind the Silero fetcher, its path and reload hook, and the fetcher for other models."""
         try:
             self.__m_on_complete: Callable[[], ServiceResult[bool]] | None = on_complete
             self.__m_fetch: Callable[[Path], ServiceResult[str]] = fetch_fn
-            self.__m_model_path: str = (
-                model_path if model_path is not None else ModelAssetLocator.s_DefaultModelPath()
+            self.__m_spec_fetch: Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None = (
+                spec_fetch_fn
             )
+            self.__m_silero_path: str = model_path or ""
+            self.__m_locator: ModelAssetLocator = ModelAssetLocator()
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_thread: threading.Thread | None = None
-            self.m_state: ModelDownloadState = ModelDownloadState.IDLE
-            self.m_error: str = ""
-            self.m_loaded: bool = False
+            self.__m_states: dict[str, ModelDownloadState] = {}
+            self.__m_errors: dict[str, str] = {}
+            self.__m_loaded: set[str] = set()
         except Exception:
             raise
         finally:
             pass
 
-    def m_start(self) -> ServiceResult[bool]:
-        """Start the download thread; ERROR ('already running', HTTP 409) while one is active."""
+    def __m_path_for(self, spec: ModelAssetSpec) -> str:
+        """Return the file location of a model (Silero may be overridden)."""
         try:
+            if spec.m_model_id == InferenceConstants.ID_SILERO and self.__m_silero_path:
+                return self.__m_silero_path
+            return ModelAssetLocator.s_PathFor(spec)
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def m_start(self, model_id: str = InferenceConstants.ID_SILERO) -> ServiceResult[bool]:
+        """Start the download thread; CONFLICT while any download is running."""
+        try:
+            found = ModelAssetCatalog.s_Get(model_id)
+            spec = found.m_get_data()
+            if spec is None:
+                return ServiceResult.s_Err(
+                    found.m_get_message(), StatusCode.INVALID_PARAMETER, False
+                )
+            if model_id != InferenceConstants.ID_SILERO and self.__m_spec_fetch is None:
+                return ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, False)
             with self.__m_lock:
-                if self.m_state == ModelDownloadState.RUNNING:
+                if ModelDownloadState.RUNNING in self.__m_states.values():
                     return ServiceResult.s_Err(self.MSG_RUNNING, StatusCode.CONFLICT, False)
-                self.m_state = ModelDownloadState.RUNNING
-                self.m_error = ""
-                self.m_loaded = False
+                self.__m_states[model_id] = ModelDownloadState.RUNNING
+                self.__m_errors[model_id] = ""
+                self.__m_loaded.discard(model_id)
                 self.__m_thread = threading.Thread(
-                    target=self.__m_run, name="ResonantModelDownload", daemon=True
+                    target=self.__m_run, args=(spec,), name="ResonantModelDownload", daemon=True
                 )
                 self.__m_thread.start()
             return ServiceResult.s_Ok(True, self.MSG_STARTED)
         except Exception as exc:
             with self.__m_lock:
-                self.m_state = ModelDownloadState.FAILED
-                self.m_error = str(exc)
+                self.__m_states[model_id] = ModelDownloadState.FAILED
+                self.__m_errors[model_id] = str(exc)
             return ServiceResult.s_Err(
                 f"Model download start failed: {exc}", StatusCode.ERROR, False
             )
         finally:
             pass
 
-    def __m_run(self) -> bool:
+    def __m_run(self, spec: ModelAssetSpec) -> bool:
         """Worker: fetch into the model directory and record DONE or FAILED."""
+        model_id = spec.m_model_id
         try:
-            res = self.__m_fetch(Path(self.__m_model_path).parent)
-            reload_res = self.__m_reload() if res.m_is_ok() else res
+            directory = Path(self.__m_path_for(spec)).parent
+            if model_id == InferenceConstants.ID_SILERO:
+                res = self.__m_fetch(directory)
+            elif self.__m_spec_fetch is not None:
+                res = self.__m_spec_fetch(spec, directory)
+            else:
+                res = ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, "")
+            reload_res = None
+            if res.m_is_ok() and model_id == InferenceConstants.ID_SILERO:
+                reload_res = self.__m_reload()
             with self.__m_lock:
-                if res.m_is_ok():
-                    self.m_state = ModelDownloadState.DONE
-                    self.m_loaded = reload_res.m_is_ok()
-                    self.m_error = "" if self.m_loaded else reload_res.m_get_message()
+                if res.m_is_err():
+                    self.__m_states[model_id] = ModelDownloadState.FAILED
+                    self.__m_errors[model_id] = res.m_get_message()
                 else:
-                    self.m_state = ModelDownloadState.FAILED
-                    self.m_error = res.m_get_message()
+                    self.__m_states[model_id] = ModelDownloadState.DONE
+                    if reload_res is not None and reload_res.m_is_ok():
+                        self.__m_loaded.add(model_id)
+                    elif reload_res is not None:
+                        self.__m_errors[model_id] = reload_res.m_get_message()
             return res.m_is_ok()
         except Exception as exc:
             with self.__m_lock:
-                self.m_state = ModelDownloadState.FAILED
-                self.m_error = str(exc)
+                self.__m_states[model_id] = ModelDownloadState.FAILED
+                self.__m_errors[model_id] = str(exc)
             return False
         finally:
             pass
@@ -119,17 +158,23 @@ class ModelDownloadService:
         finally:
             pass
 
-    def m_get_status_dict(self) -> dict[str, object]:
-        """Return state, present, sha256_ok, size_bytes, error, loaded and path."""
+    def m_get_status_dict(
+        self, model_id: str = InferenceConstants.ID_SILERO
+    ) -> dict[str, object]:
+        """Return the model facts plus state, presence, hash check, error and path."""
         try:
-            path = Path(self.__m_model_path)
+            spec = ModelAssetCatalog.s_Get(model_id).m_get_data()
+            if spec is None:
+                return {}
+            path = Path(self.__m_path_for(spec))
             present = path.is_file()
-            sha_ok = present and ModelAssetLocator().m_resolve(str(path)).m_is_ok()
+            sha_ok = present and self.__m_locator.m_resolve(spec, str(path)).m_is_ok()
             with self.__m_lock:
-                state = self.m_state
-                error = self.m_error
-                loaded = self.m_loaded
+                state = self.__m_states.get(model_id, ModelDownloadState.IDLE)
+                error = self.__m_errors.get(model_id, "")
+                loaded = model_id in self.__m_loaded
             return {
+                **spec.m_to_dict(),
                 "state": state.value,
                 "present": present,
                 "sha256_ok": sha_ok,
