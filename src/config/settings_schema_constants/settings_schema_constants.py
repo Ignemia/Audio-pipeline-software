@@ -6,12 +6,13 @@ from src.dsp_core import NodeIds
 class SettingsSchemaConstants:
     """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 4
+    CURRENT_SCHEMA_VERSION: int = 7
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
     SCHEMA_V2: int = 2
     SCHEMA_V3: int = 3
+    SCHEMA_V4: int = 4
     PARAM_MATCH_TOLERANCE: float = 1e-3
     COMP_NODE_ID: str = NodeIds.COMP
     LIMITER_NODE_ID: str = NodeIds.LIMITER

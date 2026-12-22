@@ -9,8 +9,10 @@ from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
+from src.dsp_math import CurveType
 from src.dsp_nodes.aec import AecConstants, AecDelayMode, AecParamKeys
 from src.dsp_nodes.compressor import CompressorConstants, CompressorDetectMode, CompressorParamKeys
+from src.dsp_nodes.eq import EqConstants, EqParamKeys
 from src.dsp_nodes.gate import GateConstants, GateDetectMode, GateParamKeys
 from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
@@ -270,12 +272,28 @@ class SettingsValueDomainConstants:
         ),
         IoNodeParamKeys.GAIN_SMOOTH_MS: IO_SMOOTH_DOMAIN,
     }
+    EQ_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+        EqParamKeys.BAND_COUNT: ImportFieldDomain.s_IntRange(
+            EqConstants.MIN_BANDS, EqConstants.MAX_BANDS
+        ),
+        EqParamKeys.FREQUENCIES: ImportFieldDomain.s_NumberList(),
+        EqParamKeys.GAINS: ImportFieldDomain.s_NumberList(),
+        EqParamKeys.CURVE_TYPE: ImportFieldDomain.s_OfEnum(CurveType),
+        EqParamKeys.SLOPES: ImportFieldDomain.s_NumberList(),
+        EqParamKeys.SLOPE_MANUAL: ImportFieldDomain.s_NumberList(),
+        EqParamKeys.LOCK_HORIZONTAL: ImportFieldDomain.s_Boolean(),
+        EqParamKeys.LOCK_VERTICAL: ImportFieldDomain.s_Boolean(),
+        EqParamKeys.OUT_GAIN: ImportFieldDomain.s_FloatRange(
+            EqConstants.MIN_GAIN_DB, EqConstants.MAX_GAIN_DB
+        ),
+    }
     OWNED_NODE_FIELDS: ClassVar[dict[str, dict[str, ImportFieldDomain]]] = {
         NodeIds.INPUT: INPUT_FIELDS,
         NodeIds.AEC: AEC_FIELDS,
         NodeIds.GATE: GATE_FIELDS,
         NodeIds.SPEECH_GATE: SPEECH_GATE_FIELDS,
         NodeIds.HPF: HPF_FIELDS,
+        NodeIds.EQ: EQ_FIELDS,
         NodeIds.COMP: COMPRESSOR_FIELDS,
         NodeIds.LIMITER: LIMITER_FIELDS,
         NodeIds.OUTPUT: OUTPUT_FIELDS,

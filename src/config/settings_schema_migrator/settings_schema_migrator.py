@@ -14,6 +14,7 @@ from src.config.settings_schema_migrator.utils import (
     Config_Matches_V2_Gate_Aec_Coords,
     Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
+    Config_Upgrade_V4_Eq_Params,
 )
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge
@@ -143,6 +144,18 @@ class SettingsSchemaMigrator:
         "node-limiter": (510.0, 380.0),
         "node-output": (740.0, 380.0),
     }
+    V4_LEGACY_EQ_GAINS: ClassVar[tuple[float, ...]] = (
+        -14.0,
+        -8.0,
+        -5.0,
+        -6.0,
+        -2.0,
+        1.0,
+        4.0,
+        6.0,
+        2.5,
+        0.0,
+    )
     COORD_MATCH_TOLERANCE: ClassVar[float] = 1e-3
 
     @staticmethod
@@ -369,6 +382,20 @@ class SettingsSchemaMigrator:
                     cls.V3_LEGACY_LIMITER_PARAMS,
                 )
 
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V4
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @classmethod
+    def c_UpgradeV4ToV7(cls, upgraded: dict[str, object]) -> bool:
+        """Flatten the untouched old EQ curve; versions 5 and 6 belong to the denoiser."""
+        try:
+            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
+            if isinstance(raw_nodes, dict):
+                Config_Upgrade_V4_Eq_Params(raw_nodes, cls.V4_LEGACY_EQ_GAINS)
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = (
                 SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             )
@@ -419,6 +446,9 @@ class SettingsSchemaMigrator:
                 current_ver = SettingsSchemaConstants.SCHEMA_V3
             if current_ver == SettingsSchemaConstants.SCHEMA_V3:
                 SettingsSchemaMigrator.c_UpgradeV3ToV4(upgraded)
+                current_ver = SettingsSchemaConstants.SCHEMA_V4
+            if current_ver < SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
+                SettingsSchemaMigrator.c_UpgradeV4ToV7(upgraded)
                 current_ver = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = current_ver
 
