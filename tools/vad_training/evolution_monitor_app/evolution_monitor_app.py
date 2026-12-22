@@ -355,6 +355,14 @@ class EvolutionMonitorApp:
         try:
             if self.__m_queue is None:
                 return False
+            left = ChampionSeeder(self.__m_store).m_translating() if self.__m_store else 0.0
+            if left and self.__m_queue.m_is_active():
+                wait = EvolutionHomeTab.s_Duration(max(60.0, left))
+                self.__m_hint.configure(
+                    text=f"Preparing the best GRU for NEAT and HYBRID: they start in {wait}",
+                    text_color=T.CYAN,
+                )
+                return True
             deadline, colour = self.__m_queue.m_get_deadline(), T.CYAN
             text = "This training stops at"
             if not deadline or self.__m_until.get().strip():

@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ class ChampionSeeder:
     GRU: str = "champion.pt"
     FOLDER: str = "champions"
     PROTECTED: int = 10
+    SILENT_SECONDS: float = 90.0  # a translation that says nothing for so long has ended
     ENDED: tuple[str, ...] = ("finished", "stopped", "interrupted")
 
     def __init__(self, store: EvolutionRunStore) -> None:
@@ -115,6 +117,21 @@ class ChampionSeeder:
             return None if done else leader
         except Exception:
             return None
+        finally:
+            pass
+
+    def m_translating(self) -> float:
+        """Return how many seconds a translation under way still needs, 0 when there is none."""
+        try:
+            for folder in (self.__m_store.m_root / self.FOLDER).glob("*/"):
+                status = EvolutionRunFolder(folder).m_read_status()
+                silent = time.time() - float(status.get("updated", 0.0))
+                if status.get("state") == "running" and silent < self.SILENT_SECONDS:
+                    whole = float(status.get("budget_seconds", 480.0))
+                    return max(1.0, whole - float(status.get("trained_seconds", 0.0)))
+            return 0.0
+        except (OSError, TypeError, ValueError):
+            return 0.0
         finally:
             pass
 
