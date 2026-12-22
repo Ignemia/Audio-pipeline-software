@@ -325,7 +325,8 @@ class TrainingRunQueue:
                 if not ready and not active and not self.__m_is_blocked(rows, tried):
                     return 0
                 ready.sort(key=lambda row: row["state"] in ("stopped", "interrupted"))
-                chosen = self.m_choose(ready, rows, set(active), slots)
+                # nobody helps out while NEAT and HYBRID wait for the translation
+                chosen = self.m_choose(ready, rows, set(active), slots, translator is None)
                 if chosen is not None:
                     tried.add(chosen["folder"])
                     active[chosen["folder"]] = self.m_start_run(chosen)
@@ -375,11 +376,11 @@ class TrainingRunQueue:
 
     def m_choose(
         self, ready: list[dict[str, Any]], rows: list[dict[str, Any]], active: set[str],
-        slots: dict[str, int],
+        slots: dict[str, int], help_out: bool = True,
     ) -> dict[str, Any] | None:
         """Return the next run. Each method gets its own runners first; a runner whose method has
-        nothing left to do helps out elsewhere, so the total is always used. A method set to 0
-        stays at 0.
+        nothing left to do helps out elsewhere (with help_out), so the total is always used. A
+        method set to 0 stays at 0.
         """
         try:
             live = {
@@ -397,6 +398,8 @@ class TrainingRunQueue:
                 )
                 if busy < slots.get(kind, 0):
                     return row
+            if not help_out:
+                return None
             wanted = (row for row in ready if slots.get(row["spec"]["kind"], 0) > 0)
             return next(wanted, None)
         except Exception:

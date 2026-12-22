@@ -210,6 +210,10 @@ class TestEvolutionRunStore:
                 assert queue.m_choose([spare], rows, going, slots) is spare, count
                 going.add(spare["folder"])
             assert queue.m_choose(alone, rows, going, slots) is None, "six are six"
+            spare = {**rows[5], "folder": "extra"}
+            assert queue.m_choose([spare], rows, set(), slots, False) is spare
+            mine = [{**rows[5], "state": "running"}]
+            assert queue.m_choose([spare], mine, set(), slots, False) is None, "no helping out"
             slots = queue.s_Slots("neat=2,gru=1,hybrid=0")
             assert queue.m_choose(rows[2:10], rows, {rows[1]["folder"]}, slots) is rows[2]
             busy = {rows[1]["folder"], rows[2]["folder"]}
