@@ -141,6 +141,8 @@ $$y[n] = g \cdot x[n - D] + (1 - g) \cdot \hat{s}[n], \qquad g = 10^{-L/20} \;\;
 
 ### Sleep while the speech gate is closed
 
+The default place of AI Denoise is directly after the speech gate and before the EQ, limiter and compressor (user decision, 2026-12-22), so this rest applies without rewiring.
+
 Active only when a speech gate sits before AI Denoise in the running chain, is on, works as a gate (not "observe") and closes to -80 dB or lower. `Pipeline_Inject_Gate_State` hands the gate's state (`IGateStateSource`) to the node (`IUpstreamGateAware`) for every block.
 
 | State | Meaning |

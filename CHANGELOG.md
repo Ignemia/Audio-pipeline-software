@@ -20,6 +20,8 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 - **Run noise removal on** the processor, any graphics card (also a second one) or an Intel NPU. The panel lists what the computer has and only the models that work there.
 - **DPDFNet runs on the processor only**, because it filled graphics cards. **FastEnhancer-S and -M** (MIT, 1 and 2 MB) are new for graphics cards of any brand and NPUs. Inworld can use a chosen second NVIDIA card.
 - **Automatic** uses the processor on Windows and times the model for a second at startup, so a weak PC gets the lighter DPDFNet-2.
+- **AI Denoise sits directly after the speech gate by default**, before the EQ, limiter and compressor. Saved chains keep their order.
+- Wires no longer end beside their sockets after a node is added (`KD-062`).
 - **Noise removal rests while you are silent** when a speech gate comes before it.
 - **First start asks "What do you mostly do?"** and sets up the whole chain for one of six kinds of users.
 - **Hint for microphones at 24 kHz or less**, such as Bluetooth earbuds in a call.

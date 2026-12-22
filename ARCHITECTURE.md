@@ -200,12 +200,12 @@ To avoid audio dropouts (glitches, pops, xruns), data moving between threads use
 The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 workstation in [`frontend/webapp/`](./frontend/webapp) (legacy HTML mockup archived in `design/mockup_legacy/`) connected directly to the Python **HTTP Control API Server** (`src/api/`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees. Complete UI/UX interactions, socket shapes, docking algorithms, and cable routing physics are specified in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 
 ```
- [Mic Input] ──────► [ANC Filter] ──► [Noise Gate] ──► [AI Denoise] ──► [High Pass] ──► [Compressor] ──► [Graphic EQ] ──► [Limiter] ──► [Output]
-      │                   ▲                │                │               │              │               │              │            │
-      │   [ANC Mic In] ───┘                │                │               │              │               │              │            │
-      ▼                                    ▼                ▼               ▼              ▼               ▼              ▼            ▼
-   (Audition                            (Audition        (Audition       (Audition      (Audition       (Audition      (Audition    (Master Out)
-   Raw Mic)                              Gate Solo)       AI Solo)        HighPass)      Comp Solo)      EQ+RTA)        Limiter)
+ [Mic Input] ─► [ANC Filter] ─► [Noise Gate] ─► [Echo Canc.] ─► [High Pass] ─► [Speech Gate] ─► [AI Denoise] ─► [Graphic EQ] ─► [Limiter] ─► [Compressor] ─► [Output]
+      │              ▲               │               │              │               │                │                │             │              │             │
+      │ [ANC Mic In] ┘               │               │              │               │                │                │             │              │             │
+      ▼                              ▼               ▼              ▼               ▼                ▼                ▼             ▼              ▼             ▼
+  (Audition                      (Audition       (Audition      (Audition       (Audition        (Audition        (Audition     (Audition      (Audition    (Master Out)
+   Raw Mic)                      Gate Solo)      AEC Solo)      HighPass)      Speech Gate)      AI Solo)         EQ+RTA)       Limiter)      Comp Solo)
 ```
 
 ### Graph Components & Socket Architecture
@@ -228,8 +228,8 @@ The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 w
    - The audio graph is represented as a Directed Acyclic Graph (DAG).
    - Any link connection, disconnection, or rearrangement automatically re-computes the execution order via topological sort:
      $$\text{DAG} \rightarrow \text{Topological Order} \rightarrow [N_1, N_2, \dots, N_k]$$
-   - Default graph (Settings Schema V4, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Echo Cancellation} \rightarrow \text{Noise Gate} \rightarrow \text{AI Denoise} \rightarrow \text{High Pass} \rightarrow \text{Compressor} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Output}$.
-   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`eq`, `anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (user-requested base flow, 2026-12-08; the full workstation chain is `input -> gate -> aec -> denoise -> hpf -> speech_gate -> eq -> limiter -> comp -> output`. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
+   - Default graph (Settings Schema V4, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{Echo Cancellation} \rightarrow \text{High Pass} \rightarrow \text{Speech Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{Output}$.
+   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`eq`, `anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (user-requested base flow, 2026-12-08; the full workstation chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output`, with `denoise` directly after the speech gate since 2026-12-22. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
 
 ### 4.1 Basic vs. Advanced Mode Inheritance & Override Rules
 

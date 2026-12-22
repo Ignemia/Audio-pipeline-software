@@ -83,7 +83,7 @@ This document provides step-by-step manual testing verification procedures cover
 - The full ResonantAudio dark DAW workbench renders smoothly:
   - Desktop ribbon at the top with resolution pills (`720x480`, `1200x800`, `1600x900`).
   - Simulated PC setup pills (`Budget PC`, `Mid-Tier PC`, `High-Tier Rig`).
-  - Interactive connected audio nodes (`Mic Input` $\rightarrow$ `Noise Gate` $\rightarrow$ `AI Denoise` $\rightarrow$ `High-Pass` $\rightarrow$ `Compressor` $\rightarrow$ `Graphic EQ` $\rightarrow$ `Limiter` $\rightarrow$ `Virtual Cable`).
+  - Interactive connected audio nodes (`Mic Input` $\rightarrow$ `Noise Gate` $\rightarrow$ `Echo Cancellation` $\rightarrow$ `High-Pass` $\rightarrow$ `Speech Gate` $\rightarrow$ `AI Denoise` $\rightarrow$ `Graphic EQ` $\rightarrow$ `Limiter` $\rightarrow$ `Compressor` $\rightarrow$ `Virtual Cable`).
   - Smooth Bezier cables connecting the geometric sockets ($\square$ Square Inputs, $\bigcirc$ Circle Outputs).
 4. Click on any node (e.g. `Graphic EQ` or `Compressor`):
    - The centered glassmorphic settings modal opens with backdrop blur, parameter sliders, and presets.
@@ -657,7 +657,7 @@ Run the DSP contract test suite:
 4. Optional, NVIDIA only: `.\run.ps1 install-inworld`, then reopen the panel (Advanced): Inworld shows as installed. `.\run.ps1 remove-inworld` removes it.
 
 **Part B (noise removal)**
-1. Put **AI Denoise** after the echo filter and download a model. Within a few seconds the panel says **Running DPDFNet-8** (or the model you chose) without a restart.
+1. Add **AI Denoise** with **+ Add Filter** (it lands directly after the speech gate) and download a model. Within a few seconds the panel says **Running DPDFNet-8** (or the model you chose) without a restart.
 2. Speak with a fan or keyboard running and listen on headphones. Compare **Natural** and **Maximum**, switch the node off and on: no clicks, and your voice keeps its level.
 3. Note **Frame time**, **Late** and **Added delay** in the panel. Late should stay near 0%.
 4. Pick another engine and press **OK**. The app restarts by itself, the page says **The app restarted**, and the new model runs. Pick another engine and press **Cancel**: nothing restarts.

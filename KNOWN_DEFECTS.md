@@ -1388,6 +1388,25 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
+### `KD-062` — Wires Miss Their Sockets After a Card Changes Side
+
+- **Status**: `Resolved` (2026-12-22)
+- **Severity**: `Low`
+- **Component**: `frontend/webapp/src/styles/ws-1-shell-canvas-nodes.styl`
+- **Reported During**: M16, move of AI Denoise behind the speech gate, 2026-12-22
+
+#### Observed Behavior
+- After loading the page or adding a node, a wire could end up to 60 px beside its socket until a card was moved.
+
+#### Technical Root Cause
+- Sockets slid to their new edge in 0.2 s, but the wires were measured once, at the start of the slide.
+
+#### Resolution
+- Sockets jump to their edge. Only their colour and glow are animated.
+- Tests: checked with screenshots of a fresh full chain and after **+ Add Filter**.
+
+---
+
 ## Defect Log Template
 
 ```markdown
