@@ -3,7 +3,7 @@
     Start, stop and restart the ResonantAudio server in the background (Windows).
 
 .DESCRIPTION
-    Usage: .\run.ps1 [start|stop|restart|status|logs|install-inworld|remove-inworld] [options] [-- extra main.py args]
+    Usage: .\run.ps1 [start|stop|restart|status|logs|install-inworld|remove-inworld|install-npu|remove-npu] [options] [-- extra main.py args]
 
     Commands
       start     (default) start the server in the background and wait until it answers
@@ -14,6 +14,8 @@
       logs      show the last 60 log lines; --follow keeps streaming
       install-inworld  download the optional Inworld noise remover (NVIDIA only, several GB) into
                        .venv-inworld; remove-inworld deletes that folder again
+      install-npu      let noise removal use an Intel NPU (Core Ultra 200 or newer, Windows 11
+                       24H2; not tried yet); remove-npu goes back to the normal packages
 
     Options
       --test-env      the usual test setup: main.py -w 8765 -hl --test-env
@@ -41,7 +43,7 @@ $ErrLog = Join-Path $StateDir 'server.err.log'
 $SetupHashFile = Join-Path $StateDir 'setup.hash'
 $DefaultPort = 8765
 $StartTimeoutS = 45
-$Commands = @('start', 'stop', 'restart', 'status', 'logs', 'install-inworld', 'remove-inworld')
+$Commands = @('start', 'stop', 'restart', 'status', 'logs', 'install-inworld', 'remove-inworld', 'install-npu', 'remove-npu')
 $ValueFlags = @('--config-dir', '--debug-dir')
 
 function Write-Info([string]$Text) { Write-Host $Text -ForegroundColor Cyan }
@@ -209,6 +211,12 @@ try {
         { $_ -in 'install-inworld', 'remove-inworld' } {
             if (-not (Test-Path $VenvPython)) { throw 'Run setup.ps1 first.' }
             & $VenvPython (Join-Path $Root 'tools\inworld_runtime\__init__.py') $Command.Split('-')[0]
+            if ($LASTEXITCODE -ne 0) { throw "$Command failed." }
+        }
+        { $_ -in 'install-npu', 'remove-npu' } {
+            if (-not (Test-Path $VenvPython)) { throw 'Run setup.ps1 first.' }
+            if (Get-ServerProcesses) { throw 'Stop the server first (run.ps1 stop); its packages are replaced.' }
+            & $VenvPython (Join-Path $Root 'tools\npu_runtime\__init__.py') $Command.Split('-')[0]
             if ($LASTEXITCODE -ne 0) { throw "$Command failed." }
         }
         'logs' {

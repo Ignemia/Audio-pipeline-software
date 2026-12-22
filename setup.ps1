@@ -171,7 +171,16 @@ try {
         & $VenvPython -m pip uninstall --disable-pip-version-check -q -y onnxruntime onnxruntime-directml
         if ($LASTEXITCODE -ne 0) { throw 'Removing the old onnxruntime package failed.' }
     }
-    & $VenvPython -m pip install --disable-pip-version-check -q -r (Join-Path $Root 'requirements.txt')
+    # "run.ps1 install-npu" swapped in onnxruntime-windowsml, which shares those files as well: keep it.
+    $npu = Invoke-Captured $VenvPython @('-m', 'pip', 'show', 'onnxruntime-windowsml')
+    $requirements = Join-Path $Root 'requirements.txt'
+    if ($npu.Code -eq 0) {
+        $lines = Get-Content $requirements | Where-Object { $_ -notmatch '^onnxruntime' }
+        $requirements = Join-Path $StateDir 'requirements-without-onnxruntime.txt'
+        New-Item -ItemType Directory -Force $StateDir | Out-Null
+        Set-Content $requirements $lines
+    }
+    & $VenvPython -m pip install --disable-pip-version-check -q -r $requirements
     if ($LASTEXITCODE -ne 0) { throw 'Installing requirements.txt failed (see pip output above).' }
     if ($WantDev) {
         & $VenvPython -m pip install --disable-pip-version-check -q -r (Join-Path $Root 'requirements-dev.txt')
