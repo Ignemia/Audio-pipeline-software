@@ -55,6 +55,7 @@ class PipelineStateStoreService:
             )
             self.__m_origin: StorageOrigin = StorageOrigin.FACTORY_DEFAULTS
             self.__m_warnings: list[str] = []
+            self.__m_notice: str = ""
             self.__m_dirty: bool = False
             self.__m_revision: int = 0
             self.__m_save_count: int = 0
@@ -91,6 +92,7 @@ class PipelineStateStoreService:
                     self.__m_document = outcome.m_get_document().m_clone()
                 self.__m_origin = outcome.m_get_origin()
                 self.__m_warnings = list(outcome.m_get_warnings())
+                self.__m_notice = outcome.m_get_notice()
                 self.__m_last_saved_iso = self.__m_document.m_get_saved_at_iso()
                 self.__m_dirty = False
 
@@ -149,6 +151,7 @@ class PipelineStateStoreService:
                     revision=self.__m_revision,
                     save_count=self.__m_save_count,
                     warnings=tuple(self.__m_warnings),
+                    notice=self.__m_notice,
                 )
         except Exception as exc:
             raise RuntimeError("Failed to read sync status") from exc

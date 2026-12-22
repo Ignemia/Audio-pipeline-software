@@ -18,6 +18,7 @@ class StorageConstants:
     FILE_WRITE_MODE: str = "w"
     LINE_NEWLINE: str = "\n"
     QUARANTINE_TIME_FMT: str = "%Y%m%dT%H%M%SZ"
+    VERSIONED_TIME_FMT: str = "%Y%m%dT%H%M%S%fZ"
     QUARANTINE_COUNTER_START: int = 1
     ATOMIC_REPLACE_RETRIES: int = 3
     ATOMIC_REPLACE_RETRY_SEC: float = 0.02
@@ -31,6 +32,20 @@ class StorageConstants:
     MSG_LOADED_BACKUP_PRIMARY_MISSING: str = "Primary settings missing; recovered from backup"
     MSG_LOADED_DEFAULTS: str = "Initialized with factory default settings"
     MSG_LOADED_MEMORY: str = "Loaded settings from in-memory store"
+    MSG_UPGRADED: str = (
+        "Your settings were updated for this version. The old file is kept as {name}."
+    )
+    MSG_UPGRADED_NO_COPY: str = (
+        "Your settings were updated for this version, but the old file could not be copied."
+    )
+    MSG_NEWER_OLD_USED: str = (
+        "Your settings were saved by a newer version of the app and are kept as {name}. "
+        "Your last settings from before that are used."
+    )
+    MSG_NEWER_DEFAULTS_USED: str = (
+        "Your settings were saved by a newer version of the app and are kept as {name}. "
+        "This version starts with the default settings."
+    )
     MSG_SAVED_OK: str = "Settings saved atomically to local storage"
     MSG_DELETED_OK: str = "Settings files deleted"
     MSG_DELETE_ERR: str = "Failed deleting settings files"

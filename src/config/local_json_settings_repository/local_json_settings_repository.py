@@ -8,7 +8,10 @@ from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.local_json_settings_repository.utils import (
+    Config_Keep_Before_Upgrade,
+    Config_List_Kept_Copies,
     Config_Quarantine_Corrupt_Primary,
+    Config_Set_Newer_Aside,
     Config_Try_Parse_Settings_File,
     Config_Write_Atomic_Text,
 )
@@ -108,7 +111,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     )
                     primary_data = primary_res.m_get_data()
                     if primary_res.m_is_ok() and primary_data is not None:
-                        doc, migrated, _raw = primary_data
+                        doc, migrated, raw = primary_data
                         return ServiceResult.s_Ok(
                             SettingsLoadOutcome(
                                 document=doc,
@@ -116,15 +119,19 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                                 source_path=self.__m_settings_path,
                                 migrated=migrated,
                                 warnings=(),
+                                notice=self.__m_keep_old(raw) if migrated else "",
                             ),
                             StorageConstants.MSG_LOADED_PRIMARY,
                         )
 
-                    primary_was_corrupt = True
                     warnings.append(
                         f"{StorageConstants.PREFIX_PRIMARY_REJECTED}: "
                         f"{primary_res.m_get_message()}"
                     )
+                    newer = Config_Set_Newer_Aside(self.__m_settings_path)
+                    if newer:
+                        return self.__m_load_from_before(newer, warnings)
+                    primary_was_corrupt = True
                     quarantined = Config_Quarantine_Corrupt_Primary(self.__m_settings_path)
                     if quarantined is not None:
                         warnings.append(f"{StorageConstants.PREFIX_QUARANTINED} '{quarantined}'")
@@ -135,7 +142,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     )
                     bak_data = bak_res.m_get_data()
                     if bak_res.m_is_ok() and bak_data is not None:
-                        doc, migrated, _raw = bak_data
+                        doc, migrated, raw = bak_data
                         recovery_msg = (
                             StorageConstants.MSG_LOADED_BACKUP_AFTER_CORRUPT
                             if primary_was_corrupt
@@ -149,6 +156,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                                 source_path=self.__m_backup_path,
                                 migrated=migrated,
                                 warnings=tuple(warnings),
+                                notice=self.__m_keep_old(raw) if migrated else "",
                             ),
                             recovery_msg,
                         )
@@ -167,6 +175,51 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     ),
                     StorageConstants.MSG_LOADED_DEFAULTS,
                 )
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
+            )
+        finally:
+            pass
+
+    def __m_keep_old(self, raw_text: str) -> str:
+        """Copy the file from before an upgrade; return the note for the user."""
+        try:
+            return Config_Keep_Before_Upgrade(self.__m_settings_path, raw_text)
+        except Exception:
+            return StorageConstants.MSG_UPGRADED_NO_COPY
+        finally:
+            pass
+
+    def __m_load_from_before(
+        self, newer: str, warnings: list[str]
+    ) -> ServiceResult[SettingsLoadOutcome]:
+        """After going back to this version: use its own last file, else the defaults."""
+        try:
+            for path in (self.__m_backup_path, *Config_List_Kept_Copies(self.__m_settings_path)):
+                parsed = Config_Try_Parse_Settings_File(path, self.__m_migrator).m_get_data()
+                if parsed is None:
+                    continue
+                return ServiceResult.s_Ok(
+                    SettingsLoadOutcome(
+                        document=parsed[0],
+                        origin=StorageOrigin.DISK_BACKUP,
+                        source_path=path,
+                        migrated=parsed[1],
+                        warnings=tuple(warnings),
+                        notice=StorageConstants.MSG_NEWER_OLD_USED.format(name=newer),
+                    ),
+                    StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING,
+                )
+            return ServiceResult.s_Ok(
+                SettingsLoadOutcome(
+                    document=self.__m_defaults.s_CreateDefaultDocument(),
+                    origin=StorageOrigin.FACTORY_DEFAULTS,
+                    warnings=tuple(warnings),
+                    notice=StorageConstants.MSG_NEWER_DEFAULTS_USED.format(name=newer),
+                ),
+                StorageConstants.MSG_LOADED_DEFAULTS,
+            )
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
@@ -202,6 +255,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                                 self.__m_backup_path,
                                 existing_text,
                             )
+                        else:
+                            Config_Set_Newer_Aside(self.__m_settings_path)
 
                     Config_Write_Atomic_Text(
                         self.__m_temp_path, self.__m_settings_path, serialized

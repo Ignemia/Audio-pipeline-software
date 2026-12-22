@@ -6,6 +6,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.storage_constants import StorageConstants
@@ -95,6 +96,70 @@ def Config_Quarantine_Corrupt_Primary(settings_path: Path) -> str | None:
         return str(candidate)
     except OSError:
         return None
+    finally:
+        pass
+
+
+def Config_Free_Versioned_Path(settings_path: Path, version: object) -> Path:
+    """Return settings.v<version>.json, or a name with the time when that one is taken."""
+    try:
+        plain = settings_path.with_name(f"{settings_path.stem}.v{version}{settings_path.suffix}")
+        if not plain.exists():
+            return plain
+        stamp = datetime.now(timezone.utc).strftime(StorageConstants.VERSIONED_TIME_FMT)
+        return settings_path.with_name(
+            f"{settings_path.stem}.v{version}-{stamp}{settings_path.suffix}"
+        )
+    except Exception as exc:
+        raise ValueError("Failed to name the settings copy") from exc
+    finally:
+        pass
+
+
+def Config_Keep_Before_Upgrade(settings_path: Path, raw_text: str) -> str:
+    """Copy the file as it was before the upgrade and return what to tell the user.
+
+    The rotating backup is upgraded too from the second save on; this copy is never touched.
+    """
+    try:
+        version = json.loads(raw_text).get(SettingsJsonKeys.SCHEMA_VERSION, 0)
+        target = Config_Free_Versioned_Path(settings_path, version)
+        temp = Path(f"{target}{SettingsSchemaConstants.TEMP_SUFFIX}")
+        Config_Write_Atomic_Text(temp, target, raw_text)
+        return StorageConstants.MSG_UPGRADED.format(name=target.name)
+    except Exception:
+        return StorageConstants.MSG_UPGRADED_NO_COPY
+    finally:
+        pass
+
+
+def Config_Set_Newer_Aside(settings_path: Path) -> str:
+    """Rename a file that a newer app version wrote; return its new name, "" for any other."""
+    try:
+        if settings_path.stat().st_size > SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES:
+            return ""
+        raw = json.loads(settings_path.read_text(encoding=StorageConstants.UTF8_ENCODING))
+        version = raw.get(SettingsJsonKeys.SCHEMA_VERSION) if isinstance(raw, dict) else None
+        newest = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        if not isinstance(version, int) or version <= newest:
+            return ""
+        target = Config_Free_Versioned_Path(settings_path, version)
+        os.replace(settings_path, target)
+        return target.name
+    except Exception:
+        return ""
+    finally:
+        pass
+
+
+def Config_List_Kept_Copies(settings_path: Path) -> list[Path]:
+    """Return the copies from before upgrades, newest first."""
+    try:
+        pattern = f"{settings_path.stem}.v*{settings_path.suffix}"
+        found = [item for item in settings_path.parent.glob(pattern) if item.is_file()]
+        return sorted(found, key=lambda item: item.stat().st_mtime, reverse=True)
+    except Exception:
+        return []
     finally:
         pass
 
