@@ -7,6 +7,7 @@ is created.
 from src.dsp_inference.enums import GpuVendor, InferenceDevice
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_adapter_probe import GpuAdapterProbe
+from src.dsp_inference.gpu_scheduling_priority import GpuSchedulingPriority
 from src.dsp_inference.i_hop_handler import IHopHandler
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_hop_handler import InworldHopHandler
@@ -20,6 +21,7 @@ from src.dsp_inference.shared_hop_channel import SharedHopChannel
 __all__ = [
     "GpuAdapterInfo",
     "GpuAdapterProbe",
+    "GpuSchedulingPriority",
     "GpuVendor",
     "IHopHandler",
     "InferenceConstants",

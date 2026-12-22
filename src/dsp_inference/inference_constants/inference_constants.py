@@ -86,6 +86,8 @@ class InferenceConstants:
     MSG_INWORLD_START_FAILED: str = "Inworld did not start"
     MSG_INWORLD_READY: str = "Inworld is ready"
 
+    MSG_PRIORITY_REFUSED: str = "Windows did not allow this, so your game goes first."
+
     PCI_VENDOR_NVIDIA: int = 0x10DE
     PCI_VENDOR_AMD: int = 0x1002
     PCI_VENDOR_INTEL: int = 0x8086
