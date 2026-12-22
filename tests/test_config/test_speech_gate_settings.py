@@ -23,10 +23,10 @@ class TestSpeechGateSettings:
             pass
 
     def test_schema_version_unchanged_unless_needed(self) -> None:
-        """D8: no schema bump; speech_gate rides on the generic V4 node settings."""
+        """D8: speech_gate needed no bump of its own; version 7 comes from the equalizer (M14)."""
         try:
             M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
-            assert SettingsSchemaConstants.CURRENT_SCHEMA_VERSION == 4
+            assert SettingsSchemaConstants.CURRENT_SCHEMA_VERSION == 7
         except Exception:
             raise
         finally:

@@ -56,7 +56,7 @@ class V4MigrationTestData:
     }
     COMP_DEFAULTS: dict[str, object] = DefaultSettingsFactory.DEFAULT_NODE_PARAMS["comp"]
     LIMITER_DEFAULTS: dict[str, object] = DefaultSettingsFactory.DEFAULT_NODE_PARAMS["limiter"]
-    FUTURE_VERSION: int = 5
+    FUTURE_VERSION: int = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION + 1
 
     @classmethod
     def c_V3Doc(
