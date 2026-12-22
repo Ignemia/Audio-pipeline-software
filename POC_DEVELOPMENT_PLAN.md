@@ -717,6 +717,8 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md) · research: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md)
 
+Plan v2.0 for Tasks 16-004 to 16-006 (awaiting approval): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
+
 ### Task 16-001: Denoise settings, GUI, API and shared model library
 - [x] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Built before the node (Task 16-003).
   - [x] Plan
@@ -755,6 +757,45 @@ Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m
     - [x] Smoke tests
     - [x] Black box testing
     - [ ] Manual testing (Test Case 27, parts B and C: listening and a real game)
+
+### Task 16-004: Noise removal on the processor (awaiting approval)
+- [ ] DPDFNet-8 for decent PCs and DPDFNet-2 for weak ones, both on the processor, chosen by a one-second speed check at startup. Inworld becomes an extra that is only used when picked by hand, and DirectML is removed.
+  - [x] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Test Case 28)
+
+### Task 16-005: Sleep while the speech gate is closed (awaiting approval)
+- [ ] When a speech gate comes before AI Denoise and closes to silence, the last words are played out, the denoise buffers and the model's memory are cleared, and no work is done until the gate opens.
+  - [x] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Test Case 28)
+
+### Task 16-006: Six people: stories, profiles and scenarios (awaiting approval)
+- [ ] User stories in `docs/USER_STORIES.md`, one question at first start that sets up the chain for six kinds of users, a hint for Bluetooth microphones, and Test Case 28.
+  - [x] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Test Case 28)
 
 ---
 
