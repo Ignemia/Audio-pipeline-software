@@ -8,10 +8,14 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 
 
 class ValueSlider:
-    """The change is reported when the mouse is released or Enter is pressed, not in between."""
+    """The change is reported when the mouse is released or Enter is pressed, not in between.
+
+    A live slider also reports every possible number while it is typed.
+    """
 
     def __init__(
-        self, parent: Any, title: str, low: float, high: float, on_change: Callable[[float], Any]
+        self, parent: Any, title: str, low: float, high: float, on_change: Callable[[float], Any],
+        live: bool = False,
     ) -> None:
         """Build title, number field and slider."""
         try:
@@ -37,6 +41,8 @@ class ValueSlider:
             self.__m_slider.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(2, 8))
             self.__m_slider.bind("<ButtonRelease-1>", lambda _: self.__m_report(False))
             self.__m_field.bind("<Return>", lambda _: self.__m_report(True))
+            if live:
+                self.__m_field.bind("<KeyRelease>", lambda _: self.__m_typing())
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize ValueSlider: {exc}") from exc
         finally:
@@ -66,8 +72,35 @@ class ValueSlider:
         try:
             self.__m_field.delete(0, "end")
             self.__m_field.insert(0, f"{float(value):.2f}")
+            self.__m_field.configure(border_color=T.BORDER)
             return True
         except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_read(self) -> float:
+        """Return the typed number; "7,5" and "75 %" are understood too."""
+        try:
+            return float(self.__m_field.get().replace(",", ".").replace("%", "").strip())
+        except ValueError:
+            raise
+        finally:
+            pass
+
+    def __m_typing(self) -> bool:
+        """Report a number while it is typed; the frame shows one that is not possible."""
+        try:
+            value = self.__m_read()
+            if not self.__m_low <= value <= self.__m_high:
+                raise ValueError(f"{value} is not possible")
+            self.__m_field.configure(border_color=T.BORDER)
+            if f"{value:.2f}" != f"{self.m_get():.2f}":  # moving the cursor changes nothing
+                self.__m_slider.set(value)
+                self.__m_on_change(value)
+            return True
+        except ValueError:
+            self.__m_field.configure(border_color=T.WARNING)
             return False
         finally:
             pass
@@ -75,7 +108,7 @@ class ValueSlider:
     def __m_report(self, typed: bool) -> bool:
         """Hand over the new value; nonsense in the field is ignored."""
         try:
-            value = float(self.__m_field.get() if typed else self.__m_slider.get())
+            value = self.__m_read() if typed else float(self.__m_slider.get())
             value = max(self.__m_low, min(self.__m_high, value))
             self.m_set(value)
             self.__m_on_change(value)

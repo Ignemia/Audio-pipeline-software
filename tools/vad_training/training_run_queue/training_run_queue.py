@@ -15,7 +15,7 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.run_measurer import RunMeasurer
 from tools.vad_training.training_rating import TrainingRating
-from tools.vad_training.training_run_queue.utils import Queue_Deadline
+from tools.vad_training.training_run_queue.utils import Queue_Deadline, Queue_Next_Round
 from tools.vad_training.training_settings import TrainingSettings
 
 
@@ -275,7 +275,7 @@ class TrainingRunQueue:
             pass
 
     def m_run(self, slots: dict[str, int], until: str = "") -> int:
-        """Queue process: start open runs until none is left, the stop file or the deadline."""
+        """Queue process: round after round until a network is accepted, a stop or the deadline."""
         root = self.__m_store.m_root
         try:
             deadline = self.s_Deadline(until)
@@ -323,7 +323,10 @@ class TrainingRunQueue:
                 if self.__m_seeder.m_share(rows, sent):
                     print("a better network was sent into running NEAT runs", flush=True)
                 if not ready and not active and not self.__m_is_blocked(rows, tried):
-                    return 0
+                    if not Queue_Next_Round(self.__m_store, rows, slots):
+                        return 0
+                    time.sleep(self.CHECK_SECONDS)
+                    continue
                 ready.sort(key=lambda row: row["state"] in ("stopped", "interrupted"))
                 chosen = self.m_choose(ready, rows, set(active), slots)
                 if chosen is not None:

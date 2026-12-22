@@ -1,6 +1,7 @@
 """Every number a run is trained with, per method: limits, meaning, defaults and files."""
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,7 @@ class TrainingSettings:
     SPECS: dict[str, tuple[tuple[Any, ...], ...]] = {
         "neat": (
             ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
-            ("minutes", "Training time per run, minutes", 0.1, 10_000, 60, False),
+            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 60, False),
             ("population", "Candidate networks per generation", 60, 20_000, 1000, True),
             SEEDS,
             SEED_STEP,
@@ -45,7 +46,7 @@ class TrainingSettings:
         ),
         "gru": (
             ("steps", "Training steps (0: until the time is up)", 0, 10_000_000, 0, True),
-            TIME,
+            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 20, False),
             SEEDS,
             SEED_STEP,
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
@@ -72,8 +73,8 @@ class TrainingSettings:
             ("add_link", "Chance to add links, %", 0, 100, 25, False),
             ("remove_link", "Chance to remove links, %", 0, 100, 25, False),
             ("change_layers", "Chance to add or remove a layer, %", 0, 100, 15, False),
-            ("layers_min", "Fewest hidden layers", 1, 12, 1, True),
-            ("layers_max", "Most hidden layers", 1, 12, 8, True),
+            ("layers_min", "Fewest hidden layers", 1, 20, 1, True),
+            ("layers_max", "Most hidden layers", 1, 20, 8, True),
             ("layer_neurons", "Neurons in each added layer", 1, 64, 8, True),
             ("seed_step", "Random change of the values of a child, %", 0, 100, 3, False),
             ("imitation", "Learning from the best GRU (0: not at all)", 0, 100, 4, False),
@@ -165,6 +166,15 @@ class TrainingSettings:
         finally:
             pass
 
+    def m_seconds(self) -> float:
+        """Return the training time in seconds; infinite when only steps or generations count."""
+        try:
+            return 60.0 * self.__m_values["minutes"] or math.inf
+        except KeyError as exc:
+            raise ValueError(f"{self.m_kind} has no training time") from exc
+        finally:
+            pass
+
     def m_to_dict(self) -> dict[str, float]:
         """Return every value by name."""
         try:
@@ -192,6 +202,9 @@ class TrainingSettings:
             whole_set = {**self.__m_values, **checked}
             if whole_set.get("layers_min", 0) > whole_set.get("layers_max", 0):
                 raise ValueError("Fewest hidden layers: must not be more than the most")
+            ends = whole_set.get("steps", whole_set.get("generations", 0))
+            if not whole_set["minutes"] and not ends:
+                raise ValueError("No time limit: set a number of steps or generations then")
             self.__m_values.update(checked)
             return True
         except ValueError:

@@ -344,7 +344,7 @@ class FormantNeatTrainer:
         """True at the generation or time limit; a run with its own settings counts in total."""
         try:
             wanted = int(self.__m_settings.m_get("generations"))
-            budget = 60.0 * self.__m_settings.m_get("minutes")
+            budget = self.__m_settings.m_seconds()
             if self.__m_total:
                 return self.__m_trained >= budget or bool(wanted and self.__m_generation >= wanted)
             return seconds > budget or bool(wanted and done >= wanted)

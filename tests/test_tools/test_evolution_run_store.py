@@ -3,6 +3,7 @@
 import json
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -11,6 +12,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.evolution_run_store.utils import Run_End_Reason, Run_Network_Size
 from tools.vad_training.training_run_queue import TrainingRunQueue
+from tools.vad_training.training_run_queue.utils import Queue_Next_Round
 
 
 class TestEvolutionRunStore:
@@ -107,6 +109,65 @@ class TestEvolutionRunStore:
             queue = TrainingRunQueue(EvolutionRunStore(tmp_path), tmp_path / "data")
             assert queue.m_run({"neat": 0, "gru": 0, "hybrid": 0}) == 0
             assert not queue.m_is_active() and not list(tmp_path.glob("*_seed*"))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("good_round", [3, 0])
+    def test_rounds_follow_until_one_is_accepted(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, good_round: int
+    ) -> None:
+        """New rounds start by themselves; an accepted network or the finish time ends them."""
+        try:
+            store = EvolutionRunStore(tmp_path)
+            queue = TrainingRunQueue(store, tmp_path / "data")
+            monkeypatch.setattr(TrainingRunQueue, "CHECK_SECONDS", 0.001)
+            started: list[tuple[int, str]] = []
+
+            def Finish(row: dict[str, Any]) -> Any:
+                """Pretend that the run has trained and finished at once."""
+                number = store.m_get_round()
+                started.append((number, row["name"]))
+                good = number == good_round and row["name"] == "NEAT 2"
+                folder = self.c_History(
+                    Path(row["folder"]), [{"generation": 1, "best_dev_loss": 1.0}]
+                )
+                facts = {"speech": 0.99 if good else 0.6, "noise": 0.01, "whisper": 0.0,
+                         "placement": [0.99] * 5, "width": [0.99] * 5, "links": 60,
+                         "neurons": 10}
+                EvolutionRunFolder(folder).m_write_status(
+                    state="finished", kind="neat", trained_seconds=1.0, facts=facts
+                )
+                if number == 4 and not good_round:  # the finish time comes in round 4
+                    (tmp_path / queue.UNTIL_FILE).write_text("1.0", encoding="utf-8")
+                return SimpleNamespace(poll=lambda: 0)
+
+            monkeypatch.setattr(queue, "m_start_run", Finish)
+            assert queue.m_run({"neat": 2, "gru": 0, "hybrid": 0}) == 0
+            last = good_round or 4
+            assert store.m_get_round() == last
+            assert {number for number, _ in started} == set(range(1, last + 1))
+            whole = [name for number, name in started if number == 1]
+            assert whole == [f"NEAT {number}" for number in range(1, 6)], "a round is completed"
+            if good_round:
+                assert len(started) == 5 * last, "the round with the accepted one as well"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_rounds_end_when_nothing_finishes(self, tmp_path: Path) -> None:
+        """Failing runs do not start round after round; a run started by hand is awaited."""
+        try:
+            store = EvolutionRunStore(tmp_path)
+            rows = [row for _, group in store.m_read_phases() for row in group]
+            for row in rows:
+                row["state"] = "failed"
+            slots = {"neat": 1, "gru": 1, "hybrid": 1}
+            assert not Queue_Next_Round(store, rows, slots)
+            rows[0]["state"] = "running"
+            assert Queue_Next_Round(store, rows, slots) and store.m_get_round() == 1
         except Exception:
             raise
         finally:

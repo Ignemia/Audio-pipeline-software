@@ -45,7 +45,7 @@ def Run_End_Reason(
             return ""
         short = f" before {wanted:,} {unit}" if wanted else ""
         budget = float(status.get("budget_seconds") or 60.0 * minutes)
-        if float(status["trained_seconds"]) >= 0.97 * budget:
+        if budget and float(status["trained_seconds"]) >= 0.97 * budget:
             return f"Time limit of {budget / 60.0:g} min reached{short}"
         if patience and status.get("kind") == "gru":
             return f"No improvement in {patience} checks{short}"
