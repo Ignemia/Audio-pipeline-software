@@ -139,3 +139,8 @@ literature source is added to the dossier in P0.
 - Tests: `tests/test_dsp/test_eq_availability.py` (unit). `tests/test_api/test_eq_api.py` needs a server and is
   left for the full test pass.
 
+### Popup rules (pure modules)
+- `eqMath.bandFrequencies` (named 7/10/15 lists, else log-spaced, 0.01 Hz), `eqGeometry.snapGain` / `gainTag`,
+  `eqThrottle.createThrottle` (at most one send per interval, last value never lost, `flush` on release).
+- Tests: `frontend/webapp/tests/eq.test.ts`, run with `npm --workspace=webapp run test`.
+
