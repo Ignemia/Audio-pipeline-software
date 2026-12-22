@@ -132,3 +132,15 @@ class TestEqSettings:
             raise
         finally:
             pass
+
+    def test_r14_a_chosen_preset_is_not_flattened(self) -> None:
+        """EQ-R14: picking the close-mic preset is a user choice, even with the old values."""
+        try:
+            doc = self.c_Document(list(P.OLD_DEFAULT_GAINS))
+            doc[SettingsJsonKeys.NODES]["eq"][SettingsJsonKeys.ACTIVE_PRESET] = "close"
+            assert self.c_Migrated(doc)["gains"] == [float(g) for g in P.OLD_DEFAULT_GAINS]
+        except Exception:
+            raise
+        finally:
+            pass
+
