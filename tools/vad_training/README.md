@@ -95,7 +95,7 @@ Run `seal` only after the sealed downloads have finished; it hashes whatever is 
 
 **Passing on the best model.** Every new run starts from the best network of the previous round or of a run of this round that has ended: the original and 99 slightly varied copies (both numbers are training settings). NEAT gets them as candidates, with the original protected for 10 generations; GRU and HYBRID start from the best of the hundred. A better network found meanwhile is also sent into NEAT runs under way. A GRU cannot be copied into NEAT or HYBRID, so a NEAT-style network is first taught to imitate it (`translate`, about 5 minutes, kept in `champions/`).
 
-**Runners.** Each method gets its own runners first; a runner whose method has nothing left to do helps another one, so 2-1-3 always means six runs while there is enough work.
+**Runners.** Each method gets its own runners first; a runner whose method has nothing left to do helps another one, so 2-1-3 always means six runs while there is enough work. A method set to 0 is not trained.
 
 The runs folder keeps everything: `rating.json` and `settings.json` hold what new runs use, `window.json` the runners, finish time, open tab and unsaved changes. Each run has its own copy of rule and settings. "Apply to started runs" moves NEAT runs to a new rule; GRU and HYBRID runs train again.
 
