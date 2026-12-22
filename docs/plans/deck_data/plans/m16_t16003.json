@@ -927,7 +927,8 @@
         "T-16003-18",
         "T-16003-19",
         "T-16003-20",
-        "T-16003-21"
+        "T-16003-21",
+        "T-16003-22"
       ],
       "gate": "pytest tests/test_app -q"
     },
@@ -1113,6 +1114,14 @@
       "file": "tests/test_config/test_game_warning_setting.py",
       "name": "test_round_trip",
       "verifies": "The game_warning setting is on by default, saved and reversible.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-22",
+      "file": "tests/test_app/test_denoise_supervisor.py",
+      "name": "test_saved_change_restarts_and_preview_does_not",
+      "verifies": "Only a saved model change restarts the app, once per choice; the warning's buttons store their choice.",
       "threshold": "",
       "status": "written"
     }
