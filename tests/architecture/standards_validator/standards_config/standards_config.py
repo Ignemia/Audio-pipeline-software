@@ -46,6 +46,7 @@ class StandardsConfig:
             "configure_new",
             "mutate",
             "mutate_add_connection",
+            "reproduce",
         }
     )
 

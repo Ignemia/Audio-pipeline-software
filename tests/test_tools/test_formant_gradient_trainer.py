@@ -51,11 +51,12 @@ class TestFormantGradientTrainer:
         """Save one random network with hidden nodes and recurrent links."""
         try:
             from tools.vad_training.formant_genome import FormantGenome
+            from tools.vad_training.guided_reproduction import GuidedReproduction
 
             random.seed(4)
             config = neat.Config(
                 FormantGenome,
-                neat.DefaultReproduction,
+                GuidedReproduction,
                 neat.DefaultSpeciesSet,
                 neat.DefaultStagnation,
                 str(Formant_Write_Settings(folder / "neat.cfg", 8)),
