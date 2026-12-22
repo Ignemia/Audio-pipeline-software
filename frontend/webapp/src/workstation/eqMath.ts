@@ -65,7 +65,15 @@ export function clampBandFrequency(freqs: number[], index: number, parsed: numbe
   return Math.max(fMin, Math.min(fMax, parsed));
 }
 
-/** Band frequencies for a band count (DSP_SPECIFICATION 8.1). M14 skeleton. */
-export function bandFrequencies(_count: number): number[] {
-  return [];
+const NAMED_BANDS: Record<number, number[]> = {
+  7: [60, 150, 400, 1000, 2400, 6000, 15000],
+  10: [31.25, 62.5, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
+  15: [25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000],
+};
+
+/** Band frequencies for a band count (DSP_SPECIFICATION 8.1). */
+export function bandFrequencies(count: number): number[] {
+  const named = NAMED_BANDS[count];
+  if (named) return [...named];
+  return Array.from({ length: count }, (_, i) => Math.round(20 * Math.pow(1000, i / (count - 1)) * 100) / 100);
 }
