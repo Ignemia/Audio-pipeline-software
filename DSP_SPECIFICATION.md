@@ -118,7 +118,7 @@ Research and measurements: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_resear
 - **Speed check** (`DenoiseSpeedCheck`): one second of quiet noise at the pace of real audio before the model is used. 95% of the blocks must be done within 10 ms, for every model; decided by the user on 2026-12-22, before that 5 and 8 ms. Above that, DPDFNet-8 gives way to DPDFNet-2. If nothing is fast enough, noise removal stays off and says so.
 - **Fallback:** a device that is missing, too slow or wrong at startup is replaced by the processor for that session, with a message. Nothing changes while audio runs.
 - **NPU output check** (`DenoiseOutputCheck`): speech-like sound at -20 and -55 dBFS must match the processor's result by at least 20 dB, because 16-bit NPUs can turn quiet speech into silence without an error.
-- The worker thread asks Windows for the "Pro Audio" class (`AudioThreadPriority`).
+- The worker thread asks Windows for the "Pro Audio" class (`AudioThreadPriority`, `src/win32`).
 
 All engines take 480-sample hops at 48 kHz. Weights are Apache-2.0 (DPDFNet, Inworld) or MIT (FastEnhancer), downloaded only on request and hash-checked. One engine is chosen at startup and stays loaded; changing it restarts the app, and nothing switches while audio runs. Inworld works in 20 ms blocks.
 

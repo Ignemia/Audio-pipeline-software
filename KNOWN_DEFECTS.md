@@ -1437,6 +1437,47 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
+### `KD-064` — Inworld Answers Late a Few Times After It Starts
+
+- **Status**: `Deferred` (2026-12-22, maintainer decision: keep it in mind for the Rust rewrite)
+- **Severity**: `Low`
+- **Component**: `src/dsp_nodes/denoise/inworld_engine/`, `src/dsp_inference/inworld_child_main/`
+- **Reported During**: live Inworld test (`tests/validation/test_m16_inworld_live.py`, run by hand with `RA_LIVE_GPU=1`), 2026-12-22
+
+#### Observed Behavior
+- In the first 6 seconds after Inworld starts, one block comes late about every 2 seconds. After that it runs clean (half of the blocks are ready within 6.2 to 6.5 ms).
+- AI Denoise plays the fail policy for a late block: the untouched microphone, or silence. The live test failed on it several times (2 late blocks) and passed once later the same day.
+
+#### Technical Root-Cause Hypotheses
+- Unknown. The code before the M16 review shows the same pattern, so it is not a regression. It is probably the short graphics card stall seen earlier.
+
+#### Workaround
+- None needed: it is over a few seconds after the start.
+
+#### Planned Resolution Path
+- Look for the cause in the Rust port, where the child process and its warm-up are written anew. A longer warm-up is the first thing to try.
+
+---
+
+### `KD-065` — Speech Detection Stays Off After an Audio Restart
+
+- **Status**: `Resolved` (2026-12-22)
+- **Severity**: `Medium` (rare: the detector must be busy for more than 2 seconds while audio stops)
+- **Component**: `src/dsp_nodes/speech_gate/vad_inference_worker/`
+- **Reported During**: review of the M16 code for reusable parts, 2026-12-22
+
+#### Observed Behavior
+- When the detector thread was too busy to stop in time, the next start reported success, but no new decisions arrived.
+
+#### Technical Root Cause
+- The start saw the old thread still running and did nothing, while the stop request stayed set. The thread then left. AI Denoise had the same fault in its own copy of the code.
+
+#### Resolution
+- Both workers use `WorkerThread` (`src/common`). A start takes back the stop request, or waits for a thread that is already leaving and starts a new one.
+- Tests: `tests/test_common/test_worker_thread.py`, `tests/test_dsp/test_speech_gate_lifecycle.py`.
+
+---
+
 ## Defect Log Template
 
 ```markdown

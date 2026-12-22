@@ -737,3 +737,14 @@ Panel texts:
 - The listening test (Test Case 27, part B).
 - A real game: the warning over it, and whether the GPU priority helps (part C, S12).
 - An AMD or a mid-range NVIDIA card.
+
+## 16. Moved after the review (2026-12-22)
+
+These classes are general and moved out of `src/dsp_nodes/denoise`; older sections keep the original places.
+
+| Class | Now in |
+|---|---|
+| `LateHopMonitor`, `DryWetMixer` | `src/dsp_math` |
+| `DenoiseSleepController` (now `SilenceSleepController`), `DenoiseSleepState` (now `SleepState`) | `src/dsp_math` |
+| `AudioThreadPriority` | `src/win32` |
+| Thread start and stop of `DenoiseInferenceWorker` | `WorkerThread` in `src/common` |

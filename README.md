@@ -114,7 +114,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
    /api/devices, /api/output-routing, …
 ```
 
-Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` ← `dsp_output_controls` ← `dsp_nodes`; `dsp_graph` and `dsp_cli` on top; host code (`api`, `audio`, `config`, `visualizer`, `app`, `main.py`) reaches nodes only through `NodeRegistry` and capability interfaces. Details: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` ← `dsp_output_controls` ← `dsp_nodes`; `dsp_graph` and `dsp_cli` on top; `common` and `win32` hold general helpers and Windows calls; host code (`api`, `audio`, `config`, `visualizer`, `app`, `main.py`) reaches nodes only through `NodeRegistry` and capability interfaces. Details: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ---
 

@@ -13,6 +13,15 @@ once Phase 3 is fully implemented.
 
 Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
 
+## Shared helpers instead of copies (2026-12-22)
+
+- **New libraries:** `src/common` (background thread, safe file writing, checked downloads, tool commands) and `src/win32` (Windows calls). AI Denoise, the speech gate, audio input and output, settings and the installers use them instead of their own copies.
+- **`src/dsp_math`** now holds the click-free dry/wet mixer, the rest-while-silent controller and the load monitor from AI Denoise, and one conversion from milliseconds to samples for all filters.
+- **Web app:** one place each for model downloads, reading server values and regular refreshes.
+- Fixed: speech detection could stay off after an audio restart while the detector was busy (`KD-065`).
+- Known: Inworld can answer late a few times in the first 6 seconds (`KD-064`).
+- The sound is unchanged: all golden vectors are identical.
+
 ## M16 AI Denoise: choose the device, rest while silent, first-start question (2026-12-22, Tasks 16-004 to 16-007)
 
 The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics. Listening and game tests are open. Intel NPU and Mac have never been tried.
