@@ -15,6 +15,7 @@ from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_design_tab import NetworkDesignTab
 from tools.vad_training.network_trial import NetworkTrial
 from tools.vad_training.rating_tab import RatingTab
+from tools.vad_training.rounds_tab import RoundsTab
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.window_memory import WindowMemory
@@ -29,6 +30,7 @@ class EvolutionMonitorApp:
     HOME: str = "Overview"
     DESIGN: str = "Design"
     RATING: str = "Rating"
+    ROUNDS: str = "Rounds"
     KINDS: tuple[str, ...] = ("neat", "gru", "hybrid")
     HINT: str = "Finish by: 10:45 stops at that time \u00b7 -1:30 trains for 1 h 30 min"
 
@@ -41,6 +43,7 @@ class EvolutionMonitorApp:
             self.__m_home: EvolutionHomeTab | None = None
             self.__m_design: NetworkDesignTab | None = None
             self.__m_rating: RatingTab | None = None
+            self.__m_rounds: RoundsTab | None = None
             self.__m_methods: dict[str, EvolutionOverviewTab] = {}
             self.__m_phases: list[tuple[str, list[dict[str, Any]]]] = []
             self.__m_gpu: tuple[str, str] = ("\u2013", "")
@@ -92,7 +95,9 @@ class EvolutionMonitorApp:
         """Header with tabs and training buttons, pages below."""
         try:
             memory = self.__m_memory
-            store, plan = self.__m_store, [phase["name"] for phase in self.__m_plan()]
+            store, plan = self.__m_store, [
+                phase["name"] for phase in self.__m_plan() if not phase.get("round")
+            ]
             head = ui.CTkFrame(window, fg_color="transparent")
             head.grid(row=0, column=0, sticky="ew", padx=20, pady=(14, 12))
             head.grid_columnconfigure(1, weight=1)
@@ -100,7 +105,8 @@ class EvolutionMonitorApp:
                 head, text=self.TITLE, font=T.s_Font(20, True), text_color=T.TEXT
             ).grid(row=0, column=0, padx=(2, 26))
             self.__m_tabs: Any = ui.CTkSegmentedButton(
-                head, values=[self.HOME, *plan, self.DESIGN, self.RATING], command=self.m_show_tab,
+                head, values=[self.HOME, *plan, self.ROUNDS, self.DESIGN, self.RATING],
+                command=self.m_show_tab,
                 height=34,
                 font=T.s_Font(13), fg_color=T.PANEL, selected_color=T.ACCENT, corner_radius=8,
                 selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.PANEL,
@@ -170,6 +176,9 @@ class EvolutionMonitorApp:
                     memory,
                 )
             self.__m_design = NetworkDesignTab(body, NetworkTrial(data_dir), scale)
+            self.__m_rounds = RoundsTab(
+                body, store, scale, self.__m_edit, self.__m_start_one, self.__m_say, memory
+            )
             self.__m_rating = RatingTab(body, store, self.__m_say, memory)
             self.__m_status: Any = ui.CTkLabel(
                 window, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w"
@@ -199,6 +208,8 @@ class EvolutionMonitorApp:
                 pages[self.DESIGN] = self.__m_design.m_frame
             if self.__m_rating is not None:
                 pages[self.RATING] = self.__m_rating.m_frame
+            if self.__m_rounds is not None:
+                pages[self.ROUNDS] = self.__m_rounds.m_frame
             return pages
         except Exception:
             return {}
@@ -252,9 +263,18 @@ class EvolutionMonitorApp:
             if self.__m_shown == self.HOME and self.__m_home is not None:
                 deadline = self.__m_queue.m_get_deadline()
                 slots = self.__m_get_slots()
-                return self.__m_home.m_refresh(self.__m_phases, self.__m_gpu, slots, deadline)
+                earlier = [row for _, group in self.__m_store.m_read_rounds()[1:] for row in group]
+                return self.__m_home.m_refresh(
+                    self.__m_phases, self.__m_gpu, slots, deadline, earlier
+                )
+            if self.__m_shown == self.ROUNDS and self.__m_rounds is not None:
+                return self.__m_rounds.m_refresh(busy)
             if self.__m_shown == self.RATING and self.__m_rating is not None:
-                return self.__m_rating.m_refresh(rows)
+                named = []
+                for number, (name, group) in enumerate(self.__m_store.m_read_rounds()):
+                    tail = "" if number == 0 else f" \u00b7 {name}"
+                    named += [{**row, "name": row["name"] + tail} for row in group]
+                return self.__m_rating.m_refresh(named)
             if self.__m_design is not None:
                 folder = self.__m_design.m_get_folder()
                 mine = next((row for row in rows if row["folder"] == folder), None)

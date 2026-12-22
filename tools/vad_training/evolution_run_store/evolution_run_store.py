@@ -14,7 +14,8 @@ class EvolutionRunStore:
     """Phases come from <root>/phases.json; without one, the standard plan is offered.
 
     Each run is a folder with a history.jsonl and, for runs of this version, a status.json.
-    Reading never writes, so the window cannot disturb training.
+    Reading never writes, so the window cannot disturb training. Earlier rounds stay in the same
+    file, marked with "round": they are shown but never trained.
     """
 
     PHASES_FILE: str = "phases.json"
@@ -202,28 +203,90 @@ class EvolutionRunStore:
             path = self.m_root / self.PHASES_FILE
             if path.is_file():
                 return list(json.loads(path.read_text(encoding="utf-8"))["phases"])
-            plan = []
-            for title, kind, minutes in self.PLAN:
-                runs = []
-                for seed in range(self.SEEDS):
-                    run = {"name": f"{title} {seed + 1}", "folder": f"{kind}_seed{seed}",
-                           "kind": kind, "seed": seed, "minutes": minutes}
-                    if kind == "hybrid":
-                        run["source"] = f"neat_seed{seed}"
-                    runs.append(run)
-                plan.append({"name": title, "runs": runs})
-            return plan
+            return self.__m_fresh_plan("")
         except (OSError, ValueError, KeyError):
             return []
         finally:
             pass
 
+    def __m_fresh_plan(self, prefix: str) -> list[dict[str, Any]]:
+        """Return the standard plan with its runs in folders under prefix."""
+        try:
+            plan = []
+            for title, kind, minutes in self.PLAN:
+                runs = []
+                for seed in range(self.SEEDS):
+                    run = {"name": f"{title} {seed + 1}", "folder": f"{prefix}{kind}_seed{seed}",
+                           "kind": kind, "seed": seed, "minutes": minutes}
+                    if kind == "hybrid":
+                        run["source"] = f"{prefix}neat_seed{seed}"
+                    runs.append(run)
+                plan.append({"name": title, "runs": runs})
+            return plan
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_round(self) -> int:
+        """Return the number of the current round."""
+        try:
+            path = self.m_root / self.PHASES_FILE
+            if not path.is_file():
+                return 1
+            return int(json.loads(path.read_text(encoding="utf-8")).get("round", 1))
+        except (OSError, ValueError):
+            return 1
+        finally:
+            pass
+
+    def m_new_round(self) -> int:
+        """File the current round away and plan the next one; returns the new number."""
+        try:
+            number, phases = self.m_get_round(), self.m_read_plan()
+            runs = [
+                {"name": run["name"], "folder": run.get("folder", run["name"]),
+                 "minutes": run.get("minutes", 0), "method": run.get("kind", "neat")}
+                for phase in phases if not phase.get("round") for run in phase["runs"]
+                if (self.m_folder(run) / self.HISTORY_FILE).is_file()
+            ]
+            if not runs:
+                raise ValueError("This round has no results yet, so there is nothing to file away")
+            earlier = [phase for phase in phases if phase.get("round")]
+            done = {"name": f"Round {number}", "round": True, "runs": runs}
+            plan = self.__m_fresh_plan(f"round{number + 1}/")
+            document = {"round": number + 1, "phases": [*plan, done, *earlier]}
+            path = self.m_root / self.PHASES_FILE
+            partial = path.with_suffix(".tmp")
+            partial.write_text(json.dumps(document, indent=1), encoding="utf-8")
+            partial.replace(path)
+            return number + 1
+        except ValueError:
+            raise
+        finally:
+            pass
+
+    def m_read_rounds(self) -> list[tuple[str, list[dict[str, Any]]]]:
+        """Return every round, newest first: the current one as a whole, then the filed ones."""
+        try:
+            phases = self.m_read_plan()
+            current = [self.m_read_run(spec) for phase in phases if not phase.get("round")
+                       for spec in phase["runs"]]
+            rounds = [(f"Round {self.m_get_round()} (current)", current)]
+            rounds += [(phase["name"], [self.m_read_run(spec) for spec in phase["runs"]])
+                       for phase in phases if phase.get("round")]
+            return rounds
+        except Exception:
+            return []
+        finally:
+            pass
+
     def m_read_phases(self) -> list[tuple[str, list[dict[str, Any]]]]:
-        """Return (phase name, run rows) in order."""
+        """Return (phase name, run rows) of the current round."""
         try:
             return [
                 (phase["name"], [self.m_read_run(spec) for spec in phase["runs"]])
-                for phase in self.m_read_plan()
+                for phase in self.m_read_plan() if not phase.get("round")
             ]
         except Exception:
             return []

@@ -153,7 +153,7 @@ class EvolutionHomeTab:
             pass
 
     def m_refresh(self, phases: list[tuple[str, list[dict[str, Any]]]], gpu: tuple[str, str],
-                  slots: dict[str, int], deadline: float) -> bool:
+                  slots: dict[str, int], deadline: float, earlier: list[dict[str, Any]]) -> bool:
         """Show the current numbers and redraw the network when a better one appeared."""
         try:
             rows = [row for _, group in phases for row in group]
@@ -178,9 +178,9 @@ class EvolutionHomeTab:
                 tint = T.SUCCESS if over == len(group) else T.CYAN
                 text = f"{over} of {len(group)} \u00b7 {share:.0%}"
                 self.__m_line(self.__m_phases, "p" + name, name, share, text, tint)
-            scored = [row for row in rows if row["rating"] is not None]
+            scored = [row for row in (*rows, *earlier) if row["rating"] is not None]
             top = max(scored, key=lambda row: row["rating"], default=None)
-            for name, group in phases:
+            for name, group in (*phases, ("Earlier rounds", earlier)):
                 best = max([r["rating"] for r in group if r["rating"] is not None], default=None)
                 share = 0.0 if best is None else max(0.0, (best - 0.5) / 0.5)
                 text = "not yet" if best is None else f"{100 * best:.1f}"
@@ -220,7 +220,9 @@ class EvolutionHomeTab:
                 self.__m_note.configure(text="Appears once the first run has results")
                 return self.__m_network.m_show(None, "Press Start training to begin")
             self.__m_set("Best rating", f"{100 * top['rating']:.1f}", top["name"])
-            self.__m_title.configure(text=f"Best network: {top['name']}")
+            mine = "kind" in top["spec"]
+            origin = "" if mine else " (earlier round)"
+            self.__m_title.configure(text=f"Best network: {top['name']}{origin}")
             title = T.STATES.get(top["state"], ("", ""))[0]
             self.__m_note.configure(
                 text=f"{top['at']} \u00b7 {title} \u00b7 speech {100 * top['auc']:.1f} "

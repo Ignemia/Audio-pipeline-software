@@ -203,6 +203,9 @@ class EvolutionOverviewTab:
             self.__m_row = shown
             for card, row in zip(self.__m_cards, rows, strict=False):
                 card.m_show(row, row is shown)
+                card.m_frame.grid()
+            for card in self.__m_cards[len(rows) :]:
+                card.m_frame.grid_remove()
             if shown is None:
                 return False
             self.__m_records = self.__m_store.m_read_history(Path(shown["folder"]))
@@ -230,7 +233,8 @@ class EvolutionOverviewTab:
             )
             live = state in ("running", "paused") and not legacy
             self.__m_stop.configure(state="normal" if live else "disabled")
-            neat = row["spec"].get("kind", "neat") == "neat"
+            method = row["spec"].get("kind") or row["spec"].get("method", "neat")
+            neat = method == "neat"
             editable = neat and row["auc"] is not None
             self.__m_edit.configure(state="normal" if editable else "disabled")
             for widget in (self.__m_edit, self.__m_view):
@@ -350,6 +354,17 @@ class EvolutionOverviewTab:
             return "\n".join(lines)
         except Exception:
             return ""
+        finally:
+            pass
+
+    def m_forget(self) -> bool:
+        """Drop the picked run and generation: other runs are shown from now on."""
+        try:
+            self.__m_picked, self.__m_generation = "", -1
+            self.__m_view.set(self.FRONT)
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
