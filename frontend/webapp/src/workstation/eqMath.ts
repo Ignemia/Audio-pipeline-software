@@ -53,18 +53,6 @@ export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: 
   return out;
 }
 
-export function clampBandFrequency(freqs: number[], index: number, parsed: number): number {
-  const n = freqs.length;
-  let fMin = index > 0 ? Math.round(freqs[index - 1] * 1.05 + 1) : 20;
-  let fMax = index < n - 1 ? Math.round(freqs[index + 1] * 0.95 - 1) : 20000;
-  if (fMin >= fMax) {
-    fMin = index > 0 ? freqs[index - 1] + 1 : 20;
-    fMax = index < n - 1 ? freqs[index + 1] - 1 : 20000;
-    if (fMin >= fMax) fMin = fMax;
-  }
-  return Math.max(fMin, Math.min(fMax, parsed));
-}
-
 const NAMED_BANDS: Record<number, number[]> = {
   7: [60, 150, 400, 1000, 2400, 6000, 15000],
   10: [31.25, 62.5, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
@@ -76,4 +64,43 @@ export function bandFrequencies(count: number): number[] {
   const named = NAMED_BANDS[count];
   if (named) return [...named];
   return Array.from({ length: count }, (_, i) => Math.round(20 * Math.pow(1000, i / (count - 1)) * 100) / 100);
+}
+
+const MIN_BANDS = 3;
+const MAX_BANDS = 32;
+const SPACING_HZ = 4.91; // just above the backend minimum of 4.9 Hz (EQ-R13)
+
+/** The per-band parameters, which the backend only accepts with one common length. */
+export interface EqBandLists {
+  bandCount: number;
+  frequencies: number[];
+  gains: number[];
+  slopes: number[];
+  slopeManual: number[];
+}
+
+function listsFor(frequencies: number[], gains: number[]): EqBandLists {
+  const none = new Array<number>(frequencies.length).fill(0);
+  return { bandCount: frequencies.length, frequencies, gains, slopes: none, slopeManual: [...none] };
+}
+
+/** The current curve resampled to a new band count. */
+export function bandLists(oldFreqs: number[], oldGains: number[], count: number): EqBandLists {
+  const next = bandFrequencies(Math.max(MIN_BANDS, Math.min(MAX_BANDS, count)));
+  return listsFor(next, resampleGains(oldFreqs, oldGains, next));
+}
+
+/** A ten-band preset curve at the current band count. */
+export function presetLists(presetGains: number[], count: number): EqBandLists {
+  const reference = bandFrequencies(presetGains.length);
+  if (count === presetGains.length) return listsFor(reference, [...presetGains]);
+  return bandLists(reference, presetGains, count);
+}
+
+/** A typed or dragged frequency kept inside the range and between its neighbours. */
+export function clampBandFrequency(freqs: number[], index: number, wanted: number): number {
+  const low = index > 0 ? Math.ceil((freqs[index - 1] + SPACING_HZ) * 100) / 100 : 20;
+  const high = index < freqs.length - 1 ? Math.floor((freqs[index + 1] - SPACING_HZ) * 100) / 100 : 20000;
+  if (low > high) return freqs[index];
+  return Math.max(low, Math.min(high, wanted));
 }
