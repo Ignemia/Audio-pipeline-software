@@ -1,0 +1,80 @@
+"""Fetch Inworld for a Mac with an Apple chip: MLX and four pinned files (user command only)."""
+
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable
+
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import InferenceConstants as C
+from src.dsp_inference import MlxRuntimeLocator
+from tools.model_fetcher.silero_model_fetcher import SileroModelFetcher
+
+
+class MlxRuntimeInstaller:
+    """About 120 MB; not tried on a Mac yet."""
+
+    MSG_STEP_FAILED: str = "Installation step failed"
+    MSG_INSTALLED: str = "Inworld installed"
+    MSG_REMOVED: str = "Inworld removed"
+
+    def __init__(
+        self,
+        locator: MlxRuntimeLocator | None = None,
+        run_command: Callable[[list[str]], int] | None = None,
+        opener: Callable[[str], bytes] | None = None,
+    ) -> None:
+        """run_command and opener are replaced in tests."""
+        try:
+            self.__m_locator: MlxRuntimeLocator = locator or MlxRuntimeLocator()
+            self.__m_run: Callable[[list[str]], int] = run_command or subprocess.call
+            self.__m_opener: Callable[[str], bytes] | None = opener
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize MlxRuntimeInstaller") from exc
+        finally:
+            pass
+
+    def m_install(self) -> ServiceResult[bool]:
+        """Install MLX, then the licence, the program file and the weights."""
+        try:
+            package = f"mlx=={C.MLX_VERSION}"
+            if self.__m_run([sys.executable, "-m", "pip", "install", package]) != 0:
+                message = f"{self.MSG_STEP_FAILED}: {package}"
+                return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+            folder = self.__m_locator.m_get_dir()
+            wanted = [("", name, "") for name in C.MLX_LICENSE_FILES]
+            wanted += [(C.MLX_BUILD, name, digest) for name, digest in C.MLX_FILES]
+            for place, name, digest in wanted:
+                url = f"{C.MLX_URL_PREFIX}{C.MLX_REVISION}/{place}{name}"
+                fetched = SileroModelFetcher(url, digest, self.__m_opener, name).m_fetch(folder)
+                if fetched.m_is_err():
+                    message = f"{self.MSG_STEP_FAILED}: {fetched.m_get_message()}"
+                    return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+            return ServiceResult.s_Ok(True, self.MSG_INSTALLED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{self.MSG_STEP_FAILED}: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_verify(self) -> ServiceResult[bool]:
+        """Check the files against their pins."""
+        try:
+            return self.__m_locator.m_check_files()
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_remove(self) -> ServiceResult[bool]:
+        """Delete the downloaded files; the mlx package stays."""
+        try:
+            folder = self.__m_locator.m_get_dir()
+            if folder.is_dir():
+                if folder.name != C.MLX_DIR:
+                    return ServiceResult.s_Err(f"Not removing {folder}", StatusCode.ERROR, False)
+                shutil.rmtree(folder)
+            return ServiceResult.s_Ok(True, self.MSG_REMOVED)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass

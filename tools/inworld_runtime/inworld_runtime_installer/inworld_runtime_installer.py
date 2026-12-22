@@ -1,6 +1,7 @@
 """Build .venv-inworld with pinned packages and weights (user command only, several GB)."""
 
 import json
+import platform
 import shutil
 import subprocess
 import sys
@@ -10,6 +11,7 @@ from pathlib import Path
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants as C
 from src.dsp_inference import InworldRuntimeLocator, ModelAssetLocator
+from tools.inworld_runtime.mlx_runtime_installer import MlxRuntimeInstaller
 
 
 class InworldRuntimeInstaller:
@@ -17,7 +19,7 @@ class InworldRuntimeInstaller:
 
     ACTIONS: tuple[str, ...] = ("install", "verify", "remove")
     MSG_USAGE: str = "usage: inworld_runtime install | verify | remove"
-    MSG_PLATFORM: str = "Inworld is supported on Windows with an NVIDIA card only"
+    MSG_PLATFORM: str = "Inworld needs Windows with an NVIDIA card, or a Mac with an Apple chip"
     MSG_NO_GPU: str = "No NVIDIA graphics card found (nvidia-smi is missing)"
     MSG_NO_SPACE: str = "Not enough free disk space (10 GB needed)"
     MSG_STEP_FAILED: str = "Installation step failed"
@@ -168,7 +170,8 @@ class InworldRuntimeInstaller:
     def s_Main(argv: list[str]) -> int:
         """CLI entry point."""
         try:
-            installer = InworldRuntimeInstaller()
+            apple = sys.platform == "darwin" and platform.machine() == "arm64"
+            installer = MlxRuntimeInstaller() if apple else InworldRuntimeInstaller()
             if len(argv) != 1 or argv[0] not in InworldRuntimeInstaller.ACTIONS:
                 print(InworldRuntimeInstaller.MSG_USAGE, file=sys.stderr)
                 return 1
