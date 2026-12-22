@@ -23,6 +23,8 @@ class EvolutionRunFolder:
     STOP: str = "stop"
     CHILD: str = "child"
     SETTINGS: str = "settings"
+    RATING: str = "rating"
+    AGAIN: str = "again"
 
     def __init__(self, folder: Path) -> None:
         """Bind the folder; it may not exist yet."""

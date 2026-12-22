@@ -19,6 +19,7 @@ from tools.vad_training.score_chart import ScoreChart
 from tools.vad_training.settings_panel import SettingsPanel
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.window_memory import WindowMemory
 
 
 class EvolutionOverviewTab:
@@ -32,7 +33,7 @@ class EvolutionOverviewTab:
     def __init__(
         self, parent: Any, store: EvolutionRunStore, name: str, scale: float,
         on_edit: Callable[[dict[str, Any], int], Any], on_start: Callable[[dict[str, Any]], Any],
-        on_message: Callable[[str], Any],
+        on_message: Callable[[str], Any], memory: WindowMemory,
     ) -> None:
         """Build the page for one phase of the plan."""
         try:
@@ -58,7 +59,7 @@ class EvolutionOverviewTab:
             self.__m_side.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
             self.__m_side.grid_columnconfigure(0, weight=1)
             self.__m_build_middle(scale)
-            self.__m_build_right(on_message)
+            self.__m_build_right(on_message, memory)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize EvolutionOverviewTab: {exc}") from exc
         finally:
@@ -113,7 +114,9 @@ class EvolutionOverviewTab:
         finally:
             pass
 
-    def __m_build_right(self, on_message: Callable[[str], Any]) -> bool:
+    def __m_build_right(
+        self, on_message: Callable[[str], Any], memory: WindowMemory
+    ) -> bool:
         """Controls; below them the results or the training settings."""
         try:
             panel = self.__m_panel()
@@ -151,7 +154,7 @@ class EvolutionOverviewTab:
             )
             self.__m_facts.grid(row=3, column=0, columnspan=2, sticky="ew", padx=16, pady=10)
             self.__m_settings: SettingsPanel = SettingsPanel(
-                panel, self.__m_store.m_root, on_message
+                panel, self.__m_store.m_root, on_message, memory
             )
             holder = self.__m_ui.CTkFrame(panel, fg_color="transparent")
             holder.grid(row=4, column=0, columnspan=2, sticky="nsew", padx=(14, 6), pady=(0, 12))

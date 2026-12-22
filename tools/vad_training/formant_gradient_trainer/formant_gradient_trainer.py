@@ -123,7 +123,7 @@ class FormantGradientTrainer:
                 budget_seconds=self.__m_settings.m_get("minutes") * 60.0, trained_seconds=0.0,
             )
             result = self.__m_fit(seed)
-            stopped = self.__m_link.m_read_status().get("state") == "stopped"
+            stopped = self.__m_link.m_read_status().get("state") in ("stopped", "again")
             if result.m_is_err() and not stopped:
                 self.__m_link.m_write_status(state="failed")
             return result
@@ -319,8 +319,10 @@ class FormantGradientTrainer:
             self.__m_asked = since
             while True:
                 for command, _ in link.m_take_commands():
-                    if command == link.STOP:
-                        link.m_write_status(state="stopped")
+                    if command in (link.STOP, link.AGAIN):
+                        link.m_write_status(
+                            state="stopped" if command == link.STOP else "again"
+                        )
                         return -1.0
                     paused = command == link.PAUSE
                 if not paused:

@@ -17,6 +17,7 @@ from tools.vad_training.network_trial import NetworkTrial
 from tools.vad_training.rating_tab import RatingTab
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_run_queue import TrainingRunQueue
+from tools.vad_training.window_memory import WindowMemory
 
 
 class EvolutionMonitorApp:
@@ -45,6 +46,7 @@ class EvolutionMonitorApp:
             self.__m_gpu: tuple[str, str] = ("\u2013", "")
             self.__m_shown: str = self.HOME
             self.__m_fading: str = ""
+            self.__m_memory: WindowMemory = WindowMemory(Path("."))
         except Exception as exc:
             raise RuntimeError("Failed to initialize EvolutionMonitorApp") from exc
         finally:
@@ -58,6 +60,7 @@ class EvolutionMonitorApp:
             root = Path(run_folder)
             root.mkdir(parents=True, exist_ok=True)
             self.__m_store = EvolutionRunStore(root)
+            self.__m_memory = WindowMemory(root)
             self.__m_queue = TrainingRunQueue(self.__m_store, Path(data_dir))
             window = ui.CTk(fg_color=T.APP)
             window.title(self.TITLE)
@@ -72,7 +75,8 @@ class EvolutionMonitorApp:
             scale = float(ui.ScalingTracker.get_window_scaling(window))
             T.s_StyleTables(window, scale)
             self.__m_build(ui, window, scale, Path(data_dir))
-            self.m_show_tab(self.HOME)
+            last = str(self.__m_memory.m_get("tab", self.HOME))
+            self.m_show_tab(last if last in self.__m_pages() else self.HOME)
             self.__m_tick()
             if close_after_ms:
                 window.after(close_after_ms, window.destroy)
@@ -87,6 +91,7 @@ class EvolutionMonitorApp:
     def __m_build(self, ui: Any, window: Any, scale: float, data_dir: Path) -> bool:
         """Header with tabs and training buttons, pages below."""
         try:
+            memory = self.__m_memory
             store, plan = self.__m_store, [phase["name"] for phase in self.__m_plan()]
             head = ui.CTkFrame(window, fg_color="transparent")
             head.grid(row=0, column=0, sticky="ew", padx=20, pady=(14, 12))
@@ -120,7 +125,8 @@ class EvolutionMonitorApp:
                     fg_color=T.PANEL, button_color=T.PANEL, button_hover_color=T.ACCENT,
                     font=T.s_Font(13), dropdown_fg_color=T.RAISED,
                 )
-                menu.set("2")
+                menu.set(str(memory.m_get(f"runners_{kind}", 2)))
+                menu.configure(command=lambda _: self.__m_remember())
                 menu.pack(side="left", padx=(0, 6))
                 self.__m_slots[kind] = menu
             self.__m_go: Any = ui.CTkButton(
@@ -144,6 +150,9 @@ class EvolutionMonitorApp:
             )
             self.__m_apply.grid(row=0, column=4)
             self.__m_until.bind("<KeyRelease>", lambda _: self.__m_explain())
+            self.__m_until.bind("<KeyRelease>", lambda _: self.__m_remember(), add="+")
+            if memory.m_get("finish_by"):
+                self.__m_until.insert(0, memory.m_get("finish_by"))
             self.__m_hint: Any = ui.CTkLabel(
                 bar, text=self.HINT, font=T.s_Font(11), text_color=T.MUTED
             )
@@ -157,10 +166,11 @@ class EvolutionMonitorApp:
             self.__m_home = EvolutionHomeTab(body, store, scale, self.__m_edit)
             for name in plan:
                 self.__m_methods[name] = EvolutionOverviewTab(
-                    body, store, name, scale, self.__m_edit, self.__m_start_one, self.__m_say
+                    body, store, name, scale, self.__m_edit, self.__m_start_one, self.__m_say,
+                    memory,
                 )
             self.__m_design = NetworkDesignTab(body, NetworkTrial(data_dir), scale)
-            self.__m_rating = RatingTab(body, store, self.__m_say)
+            self.__m_rating = RatingTab(body, store, self.__m_say, memory)
             self.__m_status: Any = ui.CTkLabel(
                 window, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w"
             )
@@ -205,6 +215,7 @@ class EvolutionMonitorApp:
                     page.grid_forget()
             self.__m_shown = name
             self.__m_tabs.set(name)
+            self.__m_memory.m_set("tab", name)
             return self.__m_refresh()
         except Exception:
             return False
@@ -273,6 +284,17 @@ class EvolutionMonitorApp:
         finally:
             pass
 
+    def __m_remember(self) -> bool:
+        """Keep runners and finish time for the next opening."""
+        try:
+            for kind, count in self.__m_get_slots().items():
+                self.__m_memory.m_set(f"runners_{kind}", count)
+            return self.__m_memory.m_set("finish_by", self.__m_until.get().strip() or None)
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_get_slots(self) -> dict[str, int]:
         """Return the chosen number of runners per method."""
         try:
@@ -293,6 +315,7 @@ class EvolutionMonitorApp:
                 return self.__m_say("The time is used when you press Start training.")
             deadline = self.__m_queue.m_change_deadline(text)
             self.__m_until.delete(0, "end")
+            self.__m_remember()
             clock = time.strftime("%H:%M", time.localtime(deadline))
             return self.__m_say(
                 f"Changed: training now stops at {clock}." if deadline

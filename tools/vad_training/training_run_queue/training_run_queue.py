@@ -24,7 +24,7 @@ class TrainingRunQueue:
     CLI: str = "tools/vad_training/formant_training_cli/__init__.py"
     CHECK_SECONDS: float = 2.0
     SAVE_SECONDS: float = 12.0
-    OPEN_STATES: tuple[str, ...] = ("waiting", "stopped", "interrupted")
+    OPEN_STATES: tuple[str, ...] = ("waiting", "stopped", "interrupted", "again")
 
     def __init__(self, store: EvolutionRunStore, data_dir: Path) -> None:
         """Bind the runs and the folder with the training data."""
@@ -42,6 +42,8 @@ class TrainingRunQueue:
         try:
             spec, folder = row["spec"], Path(row["folder"])
             kind = spec.get("kind", "neat")
+            if row["state"] == "again":
+                row = {**row, "seconds_left": 60.0 * float(spec.get("minutes", 20))}
             minutes = max(0.2, float(row["seconds_left"]) / 60.0)  # the run's settings come first
             command = [
                 self.s_Python(), str(self.__m_repo / self.CLI),
@@ -229,6 +231,7 @@ class TrainingRunQueue:
                 if (root / self.STOP_FILE).is_file():
                     return 0
                 rows = [row for _, group in self.__m_store.m_read_phases() for row in group]
+                tried -= {r["folder"] for r in rows if r["state"] == "again"} - set(active)
                 if self.__m_is_late(deadline, rows):
                     print(time.strftime("%H:%M:%S"), "time is up, every run saves and stops")
                     self.m_stop_all()

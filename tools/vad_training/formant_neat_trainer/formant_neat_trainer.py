@@ -16,6 +16,8 @@ from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Apply_Settings,
     Formant_Band_Targets,
+    Formant_Guided_Type,
+    Formant_Make_Guided,
     Formant_Write_Model,
     Formant_Write_Settings,
 )
@@ -264,7 +266,7 @@ class FormantNeatTrainer:
                 population = neat.Checkpointer.restore_checkpoint(self.__m_checkpoint)
                 self.__m_generation = population.generation
                 self.__m_restore_best(Path(self.__m_checkpoint).parent)
-                self.__m_make_guided(population)
+                Formant_Make_Guided(population)
                 self.__m_trained = float(self.__m_link.m_read_status().get("trained_seconds", 0))
             else:
                 settings = Formant_Write_Settings(
@@ -273,7 +275,7 @@ class FormantNeatTrainer:
                 genomes = TorchModuleHost().m_require("tools.vad_training.formant_genome")
                 config = neat.Config(
                     genomes.FormantGenome,
-                    self.s_GuidedType(),
+                    Formant_Guided_Type(),
                     neat.DefaultSpeciesSet,
                     neat.DefaultStagnation,
                     str(settings),
@@ -287,6 +289,7 @@ class FormantNeatTrainer:
             )
             self.__m_living = population
             Formant_Apply_Settings(population.config, self.__m_settings)
+            self.__m_rescore()
             state = self.__m_run(population)
             saved = self.__m_save(self.__m_generation)
             self.__m_link.m_write_status(state=state)
@@ -312,30 +315,16 @@ class FormantNeatTrainer:
         finally:
             pass
 
-    @staticmethod
-    def s_GuidedType() -> Any:
-        """Return GuidedReproduction; loaded late because it needs neat-python."""
+    def __m_rescore(self) -> bool:
+        """Judge the front runner again: the rule may have changed since it was found."""
         try:
-            name = "tools.vad_training.guided_reproduction"
-            return TorchModuleHost().m_require(name).GuidedReproduction
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_make_guided(self, population: Any) -> bool:
-        """Let a checkpoint from before manual children existed accept them."""
-        try:
-            guided, old = self.s_GuidedType(), population.reproduction
-            if isinstance(old, guided):
+            genome = self.__m_best[1]
+            if genome is None:
                 return False
-            config = population.config
-            config.reproduction_type = guided
-            new = guided(config.reproduction_config, population.reporters, old.stagnation)
-            new.genome_indexer, new.ancestors = old.genome_indexer, old.ancestors
-            new.innovation_tracker = old.innovation_tracker
-            population.reproduction = new
-            return True
+            evaluator = self.__m_scorer()
+            evaluator.m_compile([genome])
+            self.__m_best = (float(evaluator.m_evaluate(*self.__m_data["dev"])[0]), genome)
+            return self.__m_save(self.__m_generation).m_is_ok()
         except Exception:
             raise
         finally:
@@ -411,6 +400,10 @@ class FormantNeatTrainer:
                         Formant_Apply_Settings(population.config, self.__m_settings)
                         self.__m_batches = []
                         print(f"new settings: {payload}", flush=True)
+                    elif command == link.RATING:
+                        self.__m_rating.m_from_dict(payload)
+                        self.__m_rating.m_save(self.__m_folder)
+                        self.__m_rescore()
                     elif command == link.CHILD:
                         if payload.m_per_batch:
                             payload.m_copies *= int(self.__m_settings.m_get("batches"))
