@@ -36,8 +36,8 @@
         },
         {
           "name": "s_IsFastEnough",
-          "signature": "(p95_ms: float, is_last: bool) -> bool",
-          "doc": "5 ms for DPDFNet-8 on Automatic, 8 ms for DPDFNet-2 and any device picked by hand."
+          "signature": "(p95_ms: float, period_ms: float) -> bool",
+          "doc": "95% of the blocks within 10 ms, for every model and device (20 ms for Inworld)."
         }
       ]
     },
@@ -280,7 +280,7 @@
       "file": "tests/test_dsp/test_m16_speed_check.py",
       "name": "test_slow_model_gives_way",
       "verifies": "Fast PC gets DPDFNet-8, slower one DPDFNet-2, too slow gets a clear message.",
-      "threshold": "5 ms and 8 ms",
+      "threshold": "10 ms",
       "status": "written"
     },
     {
