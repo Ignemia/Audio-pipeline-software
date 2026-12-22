@@ -706,6 +706,8 @@ Panel texts:
 
 **Added classes:** `DenoiseEngineLoader` (loading, failure, GPU priority), `IFixedModelNode` (what the app may ask the node), `DenoiseSupervisor` (one look every 2 s: warning and restart), `GameActivityProbe` (the Windows checks), `GlobalHotkeyListener`, `IGameWarningWindow`, `GameWarningConstants`.
 
+**Added test:** T-16003-22 (`tests/test_app/test_denoise_supervisor.py`): only a saved model change restarts the app, once per choice.
+
 **What counts as a game:** a Direct3D full-screen program, a borderless window as large as its screen, or a game Steam reports. Browsers, video players, PowerPoint, Remote Desktop and Wallpaper Engine are left out. A found game is followed by its process, so Alt+Tab does not end the session.
 
 **Measured (processor, one 3 s clip, during development):** DPDFNet delays the voice by 2,400 samples (50 ms). DPDFNet-2 took 1.3 ms and DPDFNet-8 4.2 ms per 10 ms hop.
