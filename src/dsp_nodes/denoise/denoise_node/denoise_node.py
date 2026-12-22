@@ -71,7 +71,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             capacity = C.INITIAL_BLOCK_SAMPLES
             self.__m_mixer: DryWetMixer = DryWetMixer(sample_rate, capacity)
             self.__m_delay_line: CircularDelayLine = CircularDelayLine(1)
-            self.__m_scratch: np.ndarray = np.zeros((4, capacity), np.float32)
+            self.__m_scratch: np.ndarray = np.zeros((4, C.MAX_BLOCK_SAMPLES), np.float32)
             self.__m_sleep: DenoiseSleepController = DenoiseSleepController()
             self.__m_upstream: tuple[bool, bool, int] = (False, False, 0)
             self.__m_ready: bool = False
@@ -447,8 +447,6 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             n = int(audio_buffer.shape[0])
             if n <= 0 or n > C.MAX_BLOCK_SAMPLES:
                 return audio_buffer
-            if self.__m_scratch.shape[1] < n:  # only for a block larger than ever before
-                self.__m_scratch = np.zeros((4, n), np.float32)
             if not self.__m_ready:
                 return self.__m_play_without_engine(audio_buffer, n)
             if self.__m_new_geometry or n > self.__m_block:
