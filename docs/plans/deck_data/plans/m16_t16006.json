@@ -3,7 +3,7 @@
   "milestone_id": "m16",
   "task_id": "16-006",
   "version": "2.3",
-  "status": "plan_review",
+  "status": "implementing",
   "title": "Six people: stories, profiles and scenarios",
   "summary": "One question at first start sets up the chain for six kinds of users. Includes the user stories, a hint for Bluetooth microphones and Test Case 28.",
   "source_md": "docs/plans/m16_people_first_denoise_plan.md",
@@ -25,7 +25,7 @@
       "stereotype": "enum",
       "change": "new",
       "layer": "config",
-      "module": "src/config/usage_profile/usage_profile.py",
+      "module": "src/config/enums.py",
       "doc": "LIGHT_GAMING, STUDIO_STREAMING, GAME_STREAMING, NOISY_HEADSET, MEETINGS, CALLS_AND_CARE.",
       "attributes": [],
       "methods": []
@@ -57,10 +57,20 @@
       "methods": [
         {
           "name": "m_apply",
-          "signature": "(profile: UsageProfile) -> ServiceResult[bool]",
+          "signature": "(profile: UsageProfile, has_earbuds: bool = False) -> ServiceResult[dict[str, object]]",
           "doc": "Validates first; changes nothing on failure."
         }
       ]
+    },
+    {
+      "name": "ProfileController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/profile_controller/profile_controller.py",
+      "doc": "GET /api/profiles and POST /api/profiles/apply.",
+      "attributes": [],
+      "methods": []
     }
   ],
   "relations": [
@@ -73,6 +83,12 @@
     {
       "src": "UsageProfileCatalog",
       "dst": "UsageProfile",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ProfileController",
+      "dst": "UsageProfileService",
       "kind": "uses",
       "label": ""
     }
@@ -134,7 +150,7 @@
       "name": "test_every_profile_valid",
       "verifies": "Every profile is valid and applies as one change.",
       "threshold": "6 of 6",
-      "status": "pending"
+      "status": "written"
     }
   ],
   "decisions": [
@@ -149,6 +165,14 @@
     {
       "id": "D3",
       "text": "Built now with these six only; general presets stay in M21 (question Q4)."
+    },
+    {
+      "id": "D4",
+      "text": "As built: the code is finished and the tests are written, but nothing has been run; the user paused testing on 2026-12-22."
+    },
+    {
+      "id": "D5",
+      "text": "As built: the sound devices, the noise removal model and its device stay when a profile is applied; people with saved settings are not asked."
     }
   ]
 }

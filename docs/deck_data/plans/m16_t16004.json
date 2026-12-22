@@ -3,7 +3,7 @@
   "milestone_id": "m16",
   "task_id": "16-004",
   "version": "2.3",
-  "status": "plan_review",
+  "status": "implementing",
   "title": "Choose where noise removal runs",
   "summary": "One setting for processor, any graphics card or NPU, showing only the models that work there. Automatic uses the processor on Windows and picks DPDFNet-8 or DPDFNet-2 by a speed check at startup.",
   "source_md": "docs/plans/m16_people_first_denoise_plan.md",
@@ -277,35 +277,35 @@
   "tests": [
     {
       "id": "T-16004-01",
-      "file": "tests/test_nodes/test_denoise_speed_check.py",
-      "name": "test_speed_check_picks_model",
+      "file": "tests/test_dsp/test_m16_speed_check.py",
+      "name": "test_slow_model_gives_way",
       "verifies": "Fast PC gets DPDFNet-8, slower one DPDFNet-2, too slow gets a clear message.",
       "threshold": "5 ms and 8 ms",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-16004-02",
-      "file": "tests/test_nodes/test_denoise_devices.py",
-      "name": "test_missing_or_slow_device_uses_processor",
+      "file": "tests/test_dsp/test_m16_devices.py",
+      "name": "test_removed_device_falls_back_with_a_reason",
       "verifies": "A missing or slow device leads to the processor at startup, never later.",
       "threshold": "exact",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-16004-03",
-      "file": "tests/test_nodes/test_denoise_devices.py",
-      "name": "test_device_identity",
+      "file": "tests/test_dsp_inference/test_inference_device_catalog.py",
+      "name": "test_new_card_keeps_saved_choices",
       "verifies": "Two cards of the same name stay apart; a new card does not change the choice.",
       "threshold": "exact",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-16004-04",
-      "file": "tests/test_nodes/test_denoise_devices.py",
-      "name": "test_warning_only_on_game_card",
+      "file": "tests/test_app/test_denoise_supervisor.py",
+      "name": "test_node_knows_the_card_of_the_game",
       "verifies": "The game warning appears only when noise removal runs on the game's card.",
       "threshold": "exact",
-      "status": "pending"
+      "status": "written"
     }
   ],
   "decisions": [
@@ -324,6 +324,10 @@
     {
       "id": "D4",
       "text": "The game warning and GPU priority apply only to the card the game uses."
+    },
+    {
+      "id": "D5",
+      "text": "As built: the code is finished and the tests are written, but nothing has been run; the user paused testing on 2026-12-22."
     }
   ]
 }
