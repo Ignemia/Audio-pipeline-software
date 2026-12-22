@@ -120,6 +120,10 @@
     {
       "milestone_id": "m16",
       "file": "plans/m16_t16006.json"
+    },
+    {
+      "milestone_id": "m16",
+      "file": "plans/m16_t16007.json"
     }
   ]
 }

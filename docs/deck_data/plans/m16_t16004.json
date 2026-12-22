@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m16",
   "task_id": "16-004",
-  "version": "2.0",
+  "version": "2.1",
   "status": "plan_review",
-  "title": "Noise removal on the processor",
-  "summary": "DPDFNet-8 for decent PCs and DPDFNet-2 for weak ones, both on the processor, chosen by a speed check at startup. Inworld only when picked by hand; DirectML is removed.",
+  "title": "Choose where noise removal runs",
+  "summary": "One setting for processor, any graphics card or NPU, showing only the models that work there. Automatic uses the processor on Windows and picks DPDFNet-8 or DPDFNet-2 by a speed check at startup.",
   "source_md": "docs/plans/m16_people_first_denoise_plan.md",
   "research": [
     {
@@ -37,7 +37,7 @@
         {
           "name": "s_IsFastEnough",
           "signature": "(p95_ms: float, is_last: bool) -> bool",
-          "doc": "5 ms for DPDFNet-8, 8 ms for DPDFNet-2, the last candidate."
+          "doc": "5 ms for DPDFNet-8 on Automatic, 8 ms for DPDFNet-2 and any device picked by hand."
         }
       ]
     },
@@ -68,9 +68,15 @@
       "change": "edit",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_hardware_advisor/denoise_hardware_advisor.py",
-      "doc": "Candidates are DPDFNet-8, then DPDFNet-2; Inworld only on request.",
+      "doc": "Automatic uses the processor on Windows and recommends a free second card or NPU.",
       "attributes": [],
-      "methods": []
+      "methods": [
+        {
+          "name": "s_Recommend",
+          "signature": "(devices: tuple[InferenceDeviceInfo, ...]) -> InferenceDeviceInfo | None",
+          "doc": "A free second card or NPU, or None."
+        }
+      ]
     },
     {
       "name": "DenoiseEngineLoader",
@@ -88,7 +94,7 @@
       "change": "edit",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_engine_factory/denoise_engine_factory.py",
-      "doc": "DPDFNet always on the processor.",
+      "doc": "Creates the chosen model on the chosen device.",
       "attributes": [],
       "methods": []
     },
@@ -101,6 +107,53 @@
       "doc": "Raises its thread priority.",
       "attributes": [],
       "methods": []
+    },
+    {
+      "name": "InferenceDeviceInfo",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/inference_device_info/inference_device_info.py",
+      "doc": "Kind, name, stable key, memory and whether it drives the main screen.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "InferenceDeviceCatalog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/inference_device_catalog/inference_device_catalog.py",
+      "doc": "Lists what the computer really has.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_list",
+          "signature": "() -> tuple[InferenceDeviceInfo, ...]",
+          "doc": "Processor first."
+        },
+        {
+          "name": "m_find",
+          "signature": "(key: str) -> InferenceDeviceInfo | None",
+          "doc": "None when the device is gone."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseModelMatrix",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_model_matrix/denoise_model_matrix.py",
+      "doc": "Which model works on which device.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ModelsFor",
+          "signature": "(device: InferenceDeviceInfo) -> tuple[DenoiseEngineId, ...]",
+          "doc": "Best first; empty hides the device."
+        }
+      ]
     }
   ],
   "relations": [
@@ -127,6 +180,24 @@
       "dst": "AudioThreadPriority",
       "kind": "composes",
       "label": ""
+    },
+    {
+      "src": "InferenceDeviceCatalog",
+      "dst": "InferenceDeviceInfo",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "InferenceDeviceCatalog",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "DenoiseModelMatrix",
+      "kind": "uses",
+      "label": ""
     }
   ],
   "sequences": [
@@ -137,9 +208,16 @@
         "DenoiseEngineLoader",
         "DenoiseHardwareAdvisor",
         "DenoiseEngineFactory",
-        "DenoiseSpeedCheck"
+        "DenoiseSpeedCheck",
+        "InferenceDeviceCatalog"
       ],
       "messages": [
+        {
+          "from": "DenoiseEngineLoader",
+          "to": "InferenceDeviceCatalog",
+          "text": "m_find(key)",
+          "note": "chosen device; the processor when it is gone"
+        },
         {
           "from": "DenoiseEngineLoader",
           "to": "DenoiseHardwareAdvisor",
@@ -170,27 +248,30 @@
   "steps": [
     {
       "id": "S15",
-      "title": "Processor-only DPDFNet, speed check, thread class",
+      "title": "Device list, model table, speed check, thread class",
       "layer": "dsp_nodes",
       "files": [
+        "src/dsp_inference/inference_device_catalog/inference_device_catalog.py",
+        "src/dsp_nodes/denoise/denoise_model_matrix/denoise_model_matrix.py",
         "src/dsp_nodes/denoise/denoise_speed_check/denoise_speed_check.py",
         "src/dsp_inference/audio_thread_priority/audio_thread_priority.py"
       ],
       "tests": [
         "T-16004-01",
-        "T-16004-02"
+        "T-16004-02",
+        "T-16004-03"
       ],
-      "gate": "no graphics card use"
+      "gate": "old settings carried over"
     },
     {
       "id": "S16",
-      "title": "GPU priority and game warning only for Inworld",
+      "title": "GPU priority and game warning only on the game's card",
       "layer": "app",
       "files": [],
       "tests": [
-        "T-16004-02"
+        "T-16004-04"
       ],
-      "gate": "no warning while DPDFNet runs"
+      "gate": "no warning on a second card, NPU or processor"
     }
   ],
   "tests": [
@@ -204,9 +285,25 @@
     },
     {
       "id": "T-16004-02",
-      "file": "tests/test_nodes/test_denoise_speed_check.py",
-      "name": "test_manual_choice_kept",
-      "verifies": "A model picked by hand is never replaced for speed; Automatic never picks Inworld.",
+      "file": "tests/test_nodes/test_denoise_devices.py",
+      "name": "test_missing_or_slow_device_uses_processor",
+      "verifies": "A missing or slow device leads to the processor at startup, never later.",
+      "threshold": "exact",
+      "status": "pending"
+    },
+    {
+      "id": "T-16004-03",
+      "file": "tests/test_nodes/test_denoise_devices.py",
+      "name": "test_device_identity",
+      "verifies": "Two cards of the same name stay apart; a new card does not change the choice.",
+      "threshold": "exact",
+      "status": "pending"
+    },
+    {
+      "id": "T-16004-04",
+      "file": "tests/test_nodes/test_denoise_devices.py",
+      "name": "test_warning_only_on_game_card",
+      "verifies": "The game warning appears only when noise removal runs on the game's card.",
       "threshold": "exact",
       "status": "pending"
     }
@@ -214,19 +311,19 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "Both DPDFNet models run on the processor (0% graphics card)."
+      "text": "The processor must not be the only way (user, 2026-12-22)."
     },
     {
       "id": "D2",
-      "text": "Inworld stays as an extra that is only used when picked by hand."
+      "text": "Automatic uses the processor on Windows; it recommends other devices but does not move by itself (question Q2)."
     },
     {
       "id": "D3",
-      "text": "DirectML is removed (question Q2)."
+      "text": "Device and model never change while audio runs."
     },
     {
       "id": "D4",
-      "text": "One model per session, as decided before."
+      "text": "The game warning and GPU priority apply only to the card the game uses."
     }
   ]
 }

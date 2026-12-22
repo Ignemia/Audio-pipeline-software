@@ -1,0 +1,291 @@
+{
+  "schema": 1,
+  "milestone_id": "m16",
+  "task_id": "16-007",
+  "version": "2.1",
+  "status": "plan_review",
+  "title": "Graphics cards and NPUs",
+  "summary": "Windows ML instead of the DirectML package, FastEnhancer-S as light graphics card model, Inworld on a chosen second NVIDIA card, DeepFilterNet3 on the Intel NPU, and Inworld on Mac graphics.",
+  "source_md": "docs/plans/m16_people_first_denoise_plan.md",
+  "research": [
+    {
+      "id": "MIC",
+      "label": "mic-denoise: DeepFilterNet3 on the Intel NPU",
+      "url": "https://github.com/ahambidg/mic-denoise"
+    },
+    {
+      "id": "MLX",
+      "label": "Inworld on Apple graphics (MLX)",
+      "url": "https://github.com/starkdmi/VoiceIsolatorMLX"
+    },
+    {
+      "id": "DFN3",
+      "label": "DeepFilterNet3 (Schröter et al. 2023)",
+      "url": "https://arxiv.org/abs/2305.08227"
+    },
+    {
+      "id": "FE",
+      "label": "FastEnhancer (Ahn et al. 2026)",
+      "url": "https://arxiv.org/abs/2509.21867"
+    },
+    {
+      "id": "WML",
+      "label": "Windows ML execution providers",
+      "url": "https://learn.microsoft.com/windows/ai/new-windows-ml/supported-execution-providers"
+    }
+  ],
+  "classes": [
+    {
+      "name": "WindowsMlCatalog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/windows_ml_catalog/windows_ml_catalog.py",
+      "doc": "Finds and installs vendor parts through Windows.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_find",
+          "signature": "(name: str) -> ServiceResult[str]",
+          "doc": "Path of an installed part."
+        },
+        {
+          "name": "m_install",
+          "signature": "(name: str) -> ServiceResult[bool]",
+          "doc": "Only after the user agrees."
+        }
+      ]
+    },
+    {
+      "name": "OnnxSessionHost",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/onnx_session_host/onnx_session_host.py",
+      "doc": "Opens a session on a given InferenceDeviceInfo.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "FastEnhancerEngine",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/fast_enhancer_engine/fast_enhancer_engine.py",
+      "doc": "Light model for a gaming card (MIT).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DeepFilterNetEngine",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/deep_filter_net_engine/deep_filter_net_engine.py",
+      "doc": "DeepFilterNet3, one frame per call.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DeepFilterNetGraphRewriter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/deep_filter_net_graph_rewriter/deep_filter_net_graph_rewriter.py",
+      "doc": "Fixed graph that is safe in 16 bits.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_build",
+          "signature": "(source: Path, target: Path) -> ServiceResult[Path]",
+          "doc": "Checks its result against the original."
+        }
+      ]
+    },
+    {
+      "name": "InworldEngine",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/inworld_engine/inworld_engine.py",
+      "doc": "Runs on the chosen NVIDIA card, or through MLX on a Mac.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "MlxHopHandler",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/mlx_hop_handler/mlx_hop_handler.py",
+      "doc": "Inworld on Apple graphics without PyTorch.",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "FastEnhancerEngine",
+      "dst": "OnnxSessionHost",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DeepFilterNetEngine",
+      "dst": "OnnxSessionHost",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DeepFilterNetEngine",
+      "dst": "DeepFilterNetGraphRewriter",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "OnnxSessionHost",
+      "dst": "WindowsMlCatalog",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "InworldEngine",
+      "dst": "MlxHopHandler",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "npu",
+      "title": "First start on the Intel NPU",
+      "participants": [
+        "DeepFilterNetEngine",
+        "DeepFilterNetGraphRewriter",
+        "OnnxSessionHost",
+        "WindowsMlCatalog"
+      ],
+      "messages": [
+        {
+          "from": "DeepFilterNetEngine",
+          "to": "DeepFilterNetGraphRewriter",
+          "text": "m_build(source, target)",
+          "note": "once"
+        },
+        {
+          "from": "DeepFilterNetEngine",
+          "to": "OnnxSessionHost",
+          "text": "open(target, NPU)",
+          "note": ""
+        },
+        {
+          "from": "OnnxSessionHost",
+          "to": "WindowsMlCatalog",
+          "text": "m_find(OpenVINO)",
+          "note": ""
+        },
+        {
+          "from": "OnnxSessionHost",
+          "to": "DeepFilterNetEngine",
+          "text": "ready",
+          "note": "first compile 10 to 60 s, then cached"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S17",
+      "title": "Windows ML, FastEnhancer-S, Inworld on a chosen card",
+      "layer": "dsp_inference",
+      "files": [
+        "src/dsp_inference/windows_ml_catalog/windows_ml_catalog.py",
+        "src/dsp_nodes/denoise/fast_enhancer_engine/fast_enhancer_engine.py"
+      ],
+      "tests": [
+        "T-16007-01",
+        "T-16007-03",
+        "T-16007-04"
+      ],
+      "gate": "Silero and DPDFNet unchanged on the new package"
+    },
+    {
+      "id": "S18",
+      "title": "DeepFilterNet3 on the Intel NPU and built-in graphics",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/denoise/deep_filter_net_engine/deep_filter_net_engine.py",
+        "src/dsp_inference/deep_filter_net_graph_rewriter/deep_filter_net_graph_rewriter.py"
+      ],
+      "tests": [
+        "T-16007-01",
+        "T-16007-02"
+      ],
+      "gate": "no NaN on quiet speech"
+    },
+    {
+      "id": "S20",
+      "title": "Mac: Inworld through MLX, DPDFNet-8 through Core ML",
+      "layer": "dsp_inference",
+      "files": [
+        "src/dsp_inference/mlx_hop_handler/mlx_hop_handler.py"
+      ],
+      "tests": [
+        "T-16007-01"
+      ],
+      "gate": "needs a Mac"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-16007-01",
+      "file": "tests/test_nodes/test_denoise_device_parity.py",
+      "name": "test_output_matches_processor",
+      "verifies": "Every model matches its processor output on each listed device.",
+      "threshold": "set per device",
+      "status": "pending"
+    },
+    {
+      "id": "T-16007-02",
+      "file": "tests/test_dsp_inference/test_deep_filter_net_graph_rewriter.py",
+      "name": "test_rewrite_matches_and_is_16_bit_safe",
+      "verifies": "The rewritten graph matches the original and stays correct in 16 bits on very quiet speech.",
+      "threshold": "1e-5; no NaN",
+      "status": "pending"
+    },
+    {
+      "id": "T-16007-03",
+      "file": "tests/test_dsp_inference/test_windows_ml_catalog.py",
+      "name": "test_missing_part_hides_npu",
+      "verifies": "Without Intel's part or on older Windows the NPU is not offered.",
+      "threshold": "exact",
+      "status": "pending"
+    },
+    {
+      "id": "T-16007-04",
+      "file": "tests/test_nodes/test_denoise_devices.py",
+      "name": "test_inworld_opens_chosen_card",
+      "verifies": "Inworld opens on the chosen card, not the first.",
+      "threshold": "exact",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Only pairs of model and device with public or own evidence are offered."
+    },
+    {
+      "id": "D2",
+      "text": "Windows downloads the vendor parts; we ship none of them."
+    },
+    {
+      "id": "D3",
+      "text": "The Mac part is marked as not tried until it runs on a Mac (question Q3)."
+    },
+    {
+      "id": "D4",
+      "text": "AMD NPUs and plug-in NPU cards are not promised: no real-time noise remover was found for them."
+    }
+  ]
+}
