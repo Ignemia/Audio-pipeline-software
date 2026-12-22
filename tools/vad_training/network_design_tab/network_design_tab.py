@@ -19,6 +19,8 @@ from tools.vad_training.network_design_tab.utils import (
     Design_Verdict,
 )
 from tools.vad_training.network_trial import NetworkTrial
+from tools.vad_training.pretrain_job import PretrainJob
+from tools.vad_training.pretrain_panel import PretrainPanel
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 
@@ -32,9 +34,10 @@ class NetworkDesignTab:
         "Drag from one neuron to another to connect them. Click a neuron or link to change it. "
         "Hold Shift and drag to move a neuron."
     )
+    SEND: str = "Send to next generation"
 
     def __init__(
-        self, parent: Any, trial: NetworkTrial, scale: float, store: DesignStore
+        self, parent: Any, trial: NetworkTrial, scale: float, store: DesignStore, job: PretrainJob
     ) -> None:
         """Build the workspace inside parent."""
         try:
@@ -53,7 +56,7 @@ class NetworkDesignTab:
             self.m_frame.grid_rowconfigure(0, weight=1)
             self.m_frame.grid_columnconfigure(1, minsize=int(312 * scale))
             self.__m_build_canvas(scale)
-            self.__m_build_side()
+            self.__m_build_side(job)
             draft = store.m_read_draft()
             if draft is None or not self.__m_take(draft, "Your last design is back."):
                 self.__m_update()
@@ -114,7 +117,7 @@ class NetworkDesignTab:
         finally:
             pass
 
-    def __m_build_side(self) -> bool:
+    def __m_build_side(self, job: PretrainJob) -> bool:
         """Inspector, trial and sending."""
         try:
             side = self.__m_ui.CTkScrollableFrame(
@@ -141,8 +144,11 @@ class NetworkDesignTab:
             bottom = self.__m_section(side, 3, "Send into the training")
             self.__m_options: ChildOptions = ChildOptions(bottom)
             self.__m_options.m_frame.pack(fill="x")
-            self.__m_send: Any = Design_Button(self.__m_ui, bottom, "Send to next generation",
-                                                 self.m_send, True)
+            self.__m_send: Any = Design_Button(self.__m_ui, bottom, self.SEND, self.m_send, True)
+            self.__m_pretrain: PretrainPanel = PretrainPanel(bottom, job, lambda on: (
+                self.__m_send.configure(text="Pretrain and send" if on else self.SEND)
+            ))
+            self.__m_pretrain.m_frame.pack(fill="x")
             self.__m_send.pack(fill="x", pady=(12, 0))
             self.__m_note: Any = Design_Text(self.__m_ui, bottom)
             self.__m_note.pack_configure(pady=(8, 0))
@@ -235,6 +241,7 @@ class NetworkDesignTab:
             self.__m_rows = rows
             self.__m_options.m_set_runners([row["name"] for row in rows])
             self.__m_library.m_refresh()
+            self.__m_pretrain.m_refresh()
             result = self.__m_trial.m_take()
             if result is not None:
                 self.__m_try.configure(state="normal", text="Try it out")
@@ -267,16 +274,19 @@ class NetworkDesignTab:
             plan = []
             for row in (row for row in self.__m_rows if row["name"] in chosen):
                 size = self.__m_store.m_measure(row)
-                plan.append(
-                    (row, self.__m_options.m_request(genome, self.__m_original.key, *size))
-                )
+                plan.append((row, self.__m_options.m_request(
+                    genome, self.__m_original.key, *size, self.__m_pretrain.m_is_on()
+                )))
             if not plan:
                 return self.__m_say("There is no NEAT runner to send it to.", T.WARNING)
+            if not self.__m_saved:
+                self.m_save()
+            if self.__m_pretrain.m_is_on():
+                started = self.__m_pretrain.m_start(self.__m_store.m_read_draft(), plan)
+                return self.__m_say(started, T.SUCCESS)
             now, later = [], []
             for row, request in plan:
                 (now if self.__m_store.m_send(row, request) else later).append(row["name"])
-            if not self.__m_saved:
-                self.m_save()
             self.__m_library.m_refresh()
             text = f"Sent. It joins the next generation of {', '.join(now)}. " if now else ""
             text += f"It waits for the next start of {', '.join(later)}." if later else ""

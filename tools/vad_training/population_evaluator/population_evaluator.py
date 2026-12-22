@@ -9,7 +9,9 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
     Population_Size,
+    Population_Speech_Found,
     Population_Trained_Values,
+    Population_Whispers_Dropped,
 )
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
@@ -153,12 +155,15 @@ class PopulationEvaluator:
             pass
 
     def m_evaluate(
-        self, features: np.ndarray, labels: np.ndarray, bands: np.ndarray
+        self, features: np.ndarray, labels: np.ndarray, bands: np.ndarray, *,
+        by_rating: bool = False,
     ) -> np.ndarray:
         """Return one loss per genome: the rating's speech and resonance parts, 0 is perfect.
 
         labels is (scenes, hops); bands is (scenes, 10) targets in (-1, 1). A NaN target is left
-        out on its own, so one unlabelled formant does not silence the others.
+        out on its own, so one unlabelled formant does not silence the others. by_rating also
+        adds the rating's own speech score and its count of dropped whispers, which the smooth
+        training loss only follows roughly.
         """
         try:
             torch = self.__m_torch
@@ -177,11 +182,14 @@ class PopulationEvaluator:
                 band_count, dropped = 0.0, torch.zeros(genomes, device=self.__m_device)
                 opened = torch.zeros((genomes, labels.shape[0]), device=self.__m_device)
                 above = opened.clone()
+                scores: list[Any] = []
                 for hop, step in enumerate(self.__m_walk(features)):
                     if hop < K.BURN_IN_HOPS:
                         continue
                     logit = N.LOGIT_GAIN * step[:, 0, :]
                     speech = truth[:, hop]
+                    if by_rating:
+                        scores.append(step[:, 0, :].clone())
                     positive += (torch.nn.functional.softplus(-logit) * speech).sum(dim=1)
                     negative += (torch.nn.functional.softplus(logit) * ~speech).sum(dim=1)
                     dropped += ((logit <= 0.0) & (speech & whispered)).sum(dim=1)
@@ -204,6 +212,12 @@ class PopulationEvaluator:
                 loss = (power * loss + band_sum / max(1e-6, band_count)) / (power + 1.0)
                 whispers = max(1.0, float((used & whispered[:, None]).sum()))
                 loss += self.__m_rating.m_whisper_cut(dropped / whispers)
+                if by_rating:
+                    heard = torch.stack(scores, dim=2)
+                    missed = Population_Whispers_Dropped(torch, heard, labels, bands)
+                    loss += self.__m_rating.m_whisper_cut(missed)
+                    found = Population_Speech_Found(torch, heard, labels).clamp(min=1e-3)
+                    loss -= power / (power + 1.0) * torch.log(found)
                 result = loss.cpu().numpy().astype(np.float64) + self.__m_size_cuts
             if self.__m_valid.any():
                 # Just worse than the worst: a huge value would flatten species selection.

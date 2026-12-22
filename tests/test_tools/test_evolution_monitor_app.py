@@ -19,6 +19,7 @@ from tools.vad_training.network_canvas.utils import (
     Network_Trim,
 )
 from tools.vad_training.network_trial import NetworkTrial
+from tools.vad_training.pretrain_job import PretrainJob
 
 ui = pytest.importorskip("customtkinter")
 pytest.importorskip("neat")
@@ -50,6 +51,15 @@ class TestEvolutionMonitorApp:
         try:
             runs = self.c_Run(tmp_path)
             app, seen = EvolutionMonitorApp(), []
+            jobs: list[int] = []
+
+            def Start(_: Any, design: dict[str, Any], orders: list[Any], count: int) -> bool:
+                """Remember a pretraining instead of starting its process."""
+                assert design["genome"] is not None and len(orders) == 5
+                jobs.append(count)
+                return True
+
+            monkeypatch.setattr(PretrainJob, "m_start", Start)
             original = ui.CTk.mainloop
 
             def Visit() -> bool:
@@ -64,6 +74,15 @@ class TestEvolutionMonitorApp:
                 design._NetworkDesignTab__m_add_neuron()
                 seen.append(design.m_save())
                 seen.append(design.m_send())  # nothing trains: it waits for every NEAT runner
+                panel = design._NetworkDesignTab__m_pretrain
+                panel.m_switch.select()
+                panel.m_generations.delete(0, "end")
+                panel.m_generations.insert(0, "99")  # too few: refused
+                seen.append(not design.m_send())
+                panel.m_generations.delete(0, "end")
+                panel.m_generations.insert(0, "120")
+                seen.append(design.m_send() and jobs == [120])
+                panel.m_switch.deselect()
                 seen.append(design.m_open(DesignStore(runs).m_list()[-1][1]))
                 seen.append(app.m_show_tab("Overview"))
                 return True
@@ -78,7 +97,7 @@ class TestEvolutionMonitorApp:
             code = app.m_run(str(runs), str(tmp_path), close_after_ms=2500)
             if code and not seen:
                 pytest.skip("no display")
-            assert seen == [True] * 8
+            assert seen == [True] * 10
             assert not EvolutionRunFolder(runs / "neat_seed0").m_take_commands()
             store = DesignStore(runs)
             assert store.m_count_waiting() == {f"NEAT {n}": 1 for n in range(1, 6)}

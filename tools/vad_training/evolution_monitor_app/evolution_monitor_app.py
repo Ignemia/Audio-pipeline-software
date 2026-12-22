@@ -16,6 +16,7 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_design_tab import NetworkDesignTab
 from tools.vad_training.network_trial import NetworkTrial
+from tools.vad_training.pretrain_job import PretrainJob
 from tools.vad_training.rating_tab import RatingTab
 from tools.vad_training.rounds_tab import RoundsTab
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -178,7 +179,8 @@ class EvolutionMonitorApp:
                     memory,
                 )
             self.__m_design = NetworkDesignTab(
-                body, NetworkTrial(data_dir), scale, DesignStore(store.m_root)
+                body, NetworkTrial(data_dir), scale, DesignStore(store.m_root),
+                PretrainJob(store.m_root, Path(data_dir)),
             )
             self.__m_rounds = RoundsTab(
                 body, store, scale, self.__m_edit, self.__m_start_one, self.__m_say, memory
