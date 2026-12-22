@@ -18,7 +18,7 @@ class TestGameWarning:
         """Start without a game, with DPDFNet-8 loaded and warnings on."""
         try:
             self.m_game: bool = False
-            self.m_engine: DenoiseEngineId = DenoiseEngineId.DPDFNET_8
+            self.m_engine: DenoiseEngineId | None = DenoiseEngineId.INWORLD
             self.m_enabled: bool = True
             self.m_calls: list[str] = []
             self.m_window: FakeGameWarningWindow = FakeGameWarningWindow()
@@ -119,13 +119,13 @@ class TestGameWarning:
             pass
 
     def test_warns_once_per_game_for_demanding_models(self) -> None:
-        """One warning per game for Inworld and DPDFNet-8, none for DPDFNet-2 or when off."""
+        """One warning per game for Inworld and FastEnhancer-M, none for small ones or when off."""
         try:
             for engine, enabled, expected in (
                 (DenoiseEngineId.INWORLD, True, 2),
-                (DenoiseEngineId.DPDFNET_8, True, 2),
-                (DenoiseEngineId.DPDFNET_2, True, 0),
-                (DenoiseEngineId.DPDFNET_2_CPU, True, 0),
+                (DenoiseEngineId.FASTENHANCER_M, True, 2),
+                (DenoiseEngineId.FASTENHANCER_S, True, 0),
+                (None, True, 0),
                 (DenoiseEngineId.INWORLD, False, 0),
             ):
                 self.m_window = FakeGameWarningWindow()

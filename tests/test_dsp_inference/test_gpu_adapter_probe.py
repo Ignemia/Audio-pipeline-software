@@ -1,12 +1,11 @@
 """GpuAdapterProbe: vendor mapping, best-adapter choice and safe behaviour off Windows (M16)."""
 
 from src.dsp_inference import GpuAdapterInfo, GpuAdapterProbe, GpuVendor
-from src.dsp_nodes.denoise import DenoiseGpuTier, DenoiseHardwareAdvisor
 from tests.support.stub_gpu_adapter_probe import StubGpuAdapterProbe
 
 
 class TestGpuAdapterProbe:
-    """Hardware detection drives which model the app recommends."""
+    """Hardware detection drives which devices the app offers."""
 
     def test_adapters_and_best_pick(self) -> None:
         """A discrete card beats an integrated GPU; no adapter gives None."""
@@ -24,26 +23,18 @@ class TestGpuAdapterProbe:
         finally:
             pass
 
-    def test_tiers_follow_the_card_names(self) -> None:
-        """RTX 5060 is medium, 5060 Ti and RX 9070 XT are high, laptops and tiny GPUs are not."""
+    def test_one_card_listed_twice_is_one_card(self) -> None:
+        """The same slot is one card; another slot, or another name, is another card."""
         try:
-            cases = (
-                ("NVIDIA GeForce RTX 5060", GpuVendor.NVIDIA, 8000, DenoiseGpuTier.MEDIUM),
-                ("NVIDIA GeForce RTX 5060 Ti", GpuVendor.NVIDIA, 8000, DenoiseGpuTier.HIGH_NVIDIA),
-                ("AMD Radeon RX 9060", GpuVendor.AMD, 8000, DenoiseGpuTier.MEDIUM),
-                ("AMD Radeon RX 9070 XT", GpuVendor.AMD, 16000, DenoiseGpuTier.HIGH),
-                (
-                    "NVIDIA GeForce RTX 4080 Laptop GPU",
-                    GpuVendor.NVIDIA,
-                    12000,
-                    DenoiseGpuTier.MEDIUM,
-                ),
-                ("AMD Radeon(TM) Graphics", GpuVendor.AMD, 2000, DenoiseGpuTier.ENTRY),
-            )
-            for name, vendor, memory, tier in cases:
-                adapter = GpuAdapterInfo(0, name, vendor, memory)
-                assert DenoiseHardwareAdvisor.s_Tier(adapter) == tier, name
-            assert DenoiseHardwareAdvisor.s_Tier(None) == DenoiseGpuTier.NONE
+
+            def card(name: str, bus: tuple[int, int, int] | None) -> GpuAdapterInfo:
+                return GpuAdapterInfo(0, name, GpuVendor.NVIDIA, 8000, bus=bus)
+
+            same = GpuAdapterProbe.s_IsSameCard
+            assert same(card("A", (1, 0, 0)), card("A", (1, 0, 0)))
+            assert not same(card("A", (1, 0, 0)), card("A", (2, 0, 0)))
+            assert same(card("A", None), card("A", (2, 0, 0)))
+            assert not same(card("A", None), card("B", None))
         except Exception:
             raise
         finally:

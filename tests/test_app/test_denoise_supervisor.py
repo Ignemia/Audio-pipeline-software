@@ -9,12 +9,14 @@ from src.app import (
     GameWarningService,
     RunningGameDetector,
 )
+from src.dsp_inference import ModelAssetLocator
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 from tests.support.fake_game_warning_window import FakeGameWarningWindow
 from tests.support.fake_supervised_app import FakeSupervisedApp
+from tests.support.stub_model_asset_locator import StubModelAssetLocator
 
 
 class TestDenoiseSupervisor:
@@ -43,7 +45,9 @@ class TestDenoiseSupervisor:
         finally:
             pass
 
-    def m_make(self, can_restart: bool = True) -> DenoiseSupervisor:
+    def m_make(
+        self, can_restart: bool = True, models: ModelAssetLocator | None = None
+    ) -> DenoiseSupervisor:
         """Build the supervisor around recorded restart steps."""
         try:
             warning = GameWarningService(
@@ -58,7 +62,7 @@ class TestDenoiseSupervisor:
             steps = AppRestartService(
                 save=lambda: True, stop=lambda: True, launch=self.m_launch, leave=lambda: True
             )
-            return DenoiseSupervisor(self.m_app, can_restart, steps, warning)
+            return DenoiseSupervisor(self.m_app, can_restart, steps, warning, models)
         except Exception:
             raise
         finally:
@@ -125,18 +129,52 @@ class TestDenoiseSupervisor:
         finally:
             pass
 
-    def test_warning_buttons_store_their_choice(self) -> None:
-        """Smaller model saves DPDFNet-2 and leads to a restart; the other turns warnings off."""
+    def m_use_game_card(self) -> bool:
+        """Rebuild the app around Inworld on the card the game uses."""
         try:
-            supervisor = self.m_make()
-            store = self.m_app.m_get_state_store()
-            assert supervisor.m_disable_warning()
-            settings = store.m_get_document_snapshot().m_get_global_settings()
-            assert not settings.m_is_game_warning_enabled()
-            assert supervisor.m_use_smaller_model()
-            saved = store.m_get_document_snapshot().m_get_nodes()["denoise"].m_get_params()
-            assert saved[DenoiseParamKeys.MODEL] == DenoiseEngineId.DPDFNET_2.value
-            assert supervisor.m_tick() and self.m_launches == 1
+            factory = FakeDenoiseEngineFactory(
+                FakeDenoiseEngine(), DenoiseEngineId.INWORLD, FakeDenoiseEngineFactory.GAME_CARD
+            )
+            self.m_node = DenoiseHarness.s_Make(factory)
+            self.m_app = FakeSupervisedApp(self.m_node)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_warning_buttons_store_their_choice(self) -> None:
+        """Smaller model saves FastEnhancer-S when it is here, else the processor; then restart."""
+        try:
+            for installed, model, device in (
+                (("fastenhancer_s",), "fastenhancer_s", "auto"),
+                ((), "auto", "cpu"),
+            ):
+                self.m_launches = 0
+                self.m_use_game_card()
+                supervisor = self.m_make(models=StubModelAssetLocator(installed))
+                store = self.m_app.m_get_state_store()
+                assert supervisor.m_disable_warning()
+                settings = store.m_get_document_snapshot().m_get_global_settings()
+                assert not settings.m_is_game_warning_enabled()
+                assert supervisor.m_use_smaller_model()
+                saved = store.m_get_document_snapshot().m_get_nodes()["denoise"].m_get_params()
+                assert saved[DenoiseParamKeys.MODEL] == model
+                assert saved.get(DenoiseParamKeys.DEVICE, "auto") == device
+                assert supervisor.m_tick() and self.m_launches == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_node_knows_the_card_of_the_game(self) -> None:
+        """T-16004-04: only a model beside the game counts for warning and priority."""
+        try:
+            assert not self.m_node.m_is_on_game_card()
+            assert self.m_node.m_get_denoise_status()["on_game_card"] is False
+            self.m_use_game_card()
+            assert self.m_node.m_is_on_game_card()
+            assert self.m_node.m_get_denoise_status()["device"] == "gpu-game"
         except Exception:
             raise
         finally:

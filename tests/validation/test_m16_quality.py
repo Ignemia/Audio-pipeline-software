@@ -7,7 +7,6 @@ from scipy.signal import butter, sosfilt
 
 from src.dsp_inference import (
     InferenceConstants,
-    InferenceDevice,
     ModelAssetCatalog,
     ModelAssetLocator,
     OnnxSessionHost,
@@ -59,7 +58,7 @@ class TestDenoiseQuality:
             path = ModelAssetLocator().m_resolve(spec)
             if path.m_is_err() or not OnnxSessionHost.s_IsRuntimeAvailable():
                 pytest.skip("DPDFNet-8 or onnxruntime is not installed")
-            engine = engine_class(str(path.m_get_data()), InferenceDevice.CPU)
+            engine = engine_class(str(path.m_get_data()))
             assert engine.m_start().m_is_ok()
             gains = []
             for speaker in (1, 2, 3):

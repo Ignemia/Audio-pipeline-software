@@ -23,11 +23,11 @@ class TestSpeechGateSettings:
             pass
 
     def test_schema_version_unchanged_unless_needed(self) -> None:
-        """D8: the speech gate added no schema bump; V5 comes from the M16 denoise parameters."""
+        """D8: the speech gate added no schema bump; V5 and V6 come from M16 denoise."""
         try:
             M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
             current = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            assert current == SettingsSchemaConstants.SCHEMA_V5
+            assert current == SettingsSchemaConstants.SCHEMA_V6
         except Exception:
             raise
         finally:

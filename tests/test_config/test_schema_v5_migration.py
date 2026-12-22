@@ -1,4 +1,4 @@
-"""Settings V4 to V5: the RNNoise / DeepFilterNet denoise values become the M16 set."""
+"""Settings V4 to V6: old denoise values become the M16 set, and the card becomes a device."""
 
 from src.config import SettingsSchemaConstants, SettingsSchemaMigrator
 
@@ -7,11 +7,13 @@ class TestSchemaV4ToV5Migration:
     """Old engine names, "Off", limits and dead keys are migrated; other nodes are untouched."""
 
     @staticmethod
-    def c_Migrate(params: dict[str, object]) -> dict[str, dict[str, object]]:
-        """Migrate a V4 document holding these denoise params plus one other node."""
+    def c_Migrate(
+        params: dict[str, object], version: int = SettingsSchemaConstants.SCHEMA_V4
+    ) -> dict[str, dict[str, object]]:
+        """Migrate a document holding these denoise params plus one other node."""
         try:
             document: dict[str, object] = {
-                "schema_version": SettingsSchemaConstants.SCHEMA_V4,
+                "schema_version": version,
                 "nodes": {
                     "denoise": {"enabled": True, "params": dict(params)},
                     "hpf": {"enabled": True, "params": {"cutoff": 99}},
@@ -20,7 +22,7 @@ class TestSchemaV4ToV5Migration:
             result = SettingsSchemaMigrator.s_Migrate(document)
             assert result.m_is_ok()
             data = result.m_get_data()
-            assert data is not None and data["schema_version"] == 5
+            assert data is not None and data["schema_version"] == 6
             nodes = data["nodes"]
             assert isinstance(nodes, dict)
             return nodes
@@ -51,7 +53,7 @@ class TestSchemaV4ToV5Migration:
                 "preset",
                 "failPolicy",
                 "stabilityMs",
-                "adapter",
+                "device",
                 "gpuPriority",
             }
             assert nodes["denoise"]["enabled"] is True
@@ -69,6 +71,19 @@ class TestSchemaV4ToV5Migration:
             params = nodes["denoise"]["params"]
             assert isinstance(params, dict)
             assert params["model"] == "auto" and params["limit"] == 60.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_v5_card_becomes_a_device(self) -> None:
+        """T-16007-05: Inworld keeps a graphics card; DPDFNet moves to the processor."""
+        try:
+            for model, expected in (("auto", "auto"), ("dpdfnet8", "auto"), ("inworld", "gpu")):
+                old: dict[str, object] = {"model": model, "adapter": "1", "limit": 28.0}
+                nodes = self.c_Migrate(old, SettingsSchemaConstants.SCHEMA_V5)
+                params = nodes["denoise"]["params"]
+                assert params == {"model": model, "limit": 28.0, "device": expected}
         except Exception:
             raise
         finally:

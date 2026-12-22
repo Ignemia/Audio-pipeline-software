@@ -1,11 +1,7 @@
 """One model per session: chosen at startup, kept when late, changed only by a restart."""
 
-import pytest
-
 from src.dsp_nodes.denoise import (
     DenoiseEngineId,
-    DenoiseGpuTier,
-    DenoiseHardwareAdvisor,
     DenoiseHealth,
     DenoiseParameterConfig,
 )
@@ -14,57 +10,21 @@ from tests.support.denoise_harness import DenoiseHarness as H
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
-BOTH = frozenset({"dpdfnet8", "dpdfnet2"})
-SMALL = frozenset({"dpdfnet2"})
-NOTHING: frozenset[str] = frozenset()
-
 
 class TestDenoiseFixedModel:
     """No automatic switching (user decision, 2026-12-22)."""
-
-    @pytest.mark.parametrize(
-        ("tier", "requested", "inworld", "installed", "expected"),
-        [
-            (DenoiseGpuTier.HIGH_NVIDIA, "auto", True, BOTH, DenoiseEngineId.INWORLD),
-            (DenoiseGpuTier.HIGH_NVIDIA, "auto", False, BOTH, DenoiseEngineId.DPDFNET_8),
-            (DenoiseGpuTier.HIGH, "auto", False, BOTH, DenoiseEngineId.DPDFNET_8),
-            (DenoiseGpuTier.HIGH, "auto", False, SMALL, DenoiseEngineId.DPDFNET_2),
-            (DenoiseGpuTier.MEDIUM, "auto", False, BOTH, DenoiseEngineId.DPDFNET_8),
-            (DenoiseGpuTier.ENTRY, "auto", False, BOTH, DenoiseEngineId.DPDFNET_2),
-            (DenoiseGpuTier.ENTRY, "dpdfnet8", False, BOTH, DenoiseEngineId.DPDFNET_8),
-            (DenoiseGpuTier.NONE, "auto", False, BOTH, DenoiseEngineId.DPDFNET_2_CPU),
-            (DenoiseGpuTier.NONE, "dpdfnet8", False, BOTH, DenoiseEngineId.DPDFNET_2_CPU),
-            (DenoiseGpuTier.HIGH_NVIDIA, "dpdfnet2", True, BOTH, DenoiseEngineId.DPDFNET_2),
-            (DenoiseGpuTier.HIGH, "inworld", False, BOTH, DenoiseEngineId.DPDFNET_8),
-            (DenoiseGpuTier.MEDIUM, "auto", False, NOTHING, None),
-        ],
-    )
-    def test_pick_table(
-        self,
-        tier: DenoiseGpuTier,
-        requested: str,
-        inworld: bool,
-        installed: frozenset[str],
-        expected: DenoiseEngineId | None,
-    ) -> None:
-        """Every tier, manual choice and set of installed models gives one engine or none."""
-        try:
-            assert DenoiseHardwareAdvisor.s_Pick(tier, requested, inworld, installed) == expected
-        except Exception:
-            raise
-        finally:
-            pass
 
     def test_gpu_priority_follows_the_model(self) -> None:
         """Automatic: on for the two demanding models only; on and off always win."""
         try:
             resolve = DenoiseParameterConfig.s_IsPriorityOn
-            assert [resolve("auto", e) for e in ("inworld", "dpdfnet8", "dpdfnet2")] == [
+            engines = ("inworld", "fastenhancer_m", "fastenhancer_s")
+            assert [resolve("auto", engine) for engine in engines] == [
                 True,
                 True,
                 False,
             ]
-            assert resolve("on", "dpdfnet2") and not resolve("off", "inworld")
+            assert resolve("on", "fastenhancer_s") and not resolve("off", "inworld")
         except Exception:
             raise
         finally:
@@ -76,7 +36,7 @@ class TestDenoiseFixedModel:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(), DenoiseEngineId.DPDFNET_2)
             node = H.s_Make(factory)
             H.s_Run(node, H.s_Tone(1.0), 512)
-            assert factory.m_selected == ["auto@auto"]
+            assert factory.m_planned == ["auto@auto"]
             assert factory.m_created == [DenoiseEngineId.DPDFNET_2]
             assert node.m_get_denoise_status()["engine"] == "dpdfnet2"
         except Exception:
@@ -113,12 +73,12 @@ class TestDenoiseFixedModel:
             pass
 
     def test_model_change_restarts_app(self) -> None:
-        """Another model or graphics card asks for a restart; the running engine stays."""
+        """Another model or device asks for a restart; the running engine stays."""
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
             node = H.s_Make(factory)
             assert node.m_is_restart_required() is False
-            for key, other in ((P.MODEL, "dpdfnet2"), (P.ADAPTER, "1")):
+            for key, other in ((P.MODEL, "dpdfnet2"), (P.DEVICE, "gpu-other-0")):
                 assert node.m_set_parameter(key, other).m_is_ok()
                 assert node.m_is_restart_required() is True
                 H.s_Run(node, H.s_Tone(0.2), 480)

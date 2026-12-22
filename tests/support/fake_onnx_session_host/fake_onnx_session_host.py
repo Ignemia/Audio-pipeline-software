@@ -38,7 +38,6 @@ class FakeOnnxSessionHost(OnnxSessionHost):
         self,
         model_path: str,
         device: object = None,  # noqa: ARG002 - signature of the real host
-        adapter_index: int = 0,  # noqa: ARG002
     ) -> ServiceResult[bool]:
         """Pretend the model loaded."""
         try:

@@ -7,7 +7,6 @@ import pytest
 
 from src.dsp_inference import (
     InferenceConstants,
-    InferenceDevice,
     ModelAssetCatalog,
     ModelAssetLocator,
     OnnxSessionHost,
@@ -19,7 +18,7 @@ from tests.support.fake_dpdf_net_session_host import FakeDpdfNetSessionHost
 
 
 class TestDpdfNetEngine:
-    """The processor device is used here: same graph, no graphics card needed."""
+    """DPDFNet runs on the processor only."""
 
     @staticmethod
     def c_ModelPath(model_id: str) -> str:
@@ -61,7 +60,7 @@ class TestDpdfNetEngine:
             path = self.c_ModelPath(model_id)
             signal = SampleAudio.s_Seconds(2.0, 2.0)
             signal = signal[: signal.size // H.HOP * H.HOP]
-            engine = engine_class(path, InferenceDevice.CPU)
+            engine = engine_class(path)
             assert engine.m_start().m_is_ok()
             out = self.c_Hops(engine, signal)
             reference = DpdfNetReferenceLoop.s_Run(path, signal)
@@ -80,7 +79,7 @@ class TestDpdfNetEngine:
         """A NaN frame returns False with a finite hop, clears the state, then recovers."""
         try:
             host = FakeDpdfNetSessionHost()
-            engine = H.s_Class("DpdfNetEngine")("x.onnx", InferenceDevice.CPU, session_host=host)
+            engine = H.s_Class("DpdfNetEngine")("x.onnx", session_host=host)
             assert engine.m_start().m_is_ok()
             hop_in = H.s_Tone(0.01)
             hop_out = np.zeros(H.HOP, np.float32)
@@ -103,7 +102,7 @@ class TestDpdfNetEngine:
         """A broken microphone block is refused before inference and leaves no trace."""
         try:
             host = FakeDpdfNetSessionHost()
-            engine = H.s_Class("DpdfNetEngine")("x.onnx", InferenceDevice.CPU, session_host=host)
+            engine = H.s_Class("DpdfNetEngine")("x.onnx", session_host=host)
             assert engine.m_start().m_is_ok()
             hop_out = np.zeros(H.HOP, np.float32)
             assert not engine.m_process_hop(np.full(H.HOP, np.nan, np.float32), hop_out)
@@ -121,7 +120,7 @@ class TestDpdfNetEngine:
         try:
             host = FakeDpdfNetSessionHost()
             host.m_can_load = False
-            engine = H.s_Class("DpdfNetEngine")("x.onnx", InferenceDevice.CPU, session_host=host)
+            engine = H.s_Class("DpdfNetEngine")("x.onnx", session_host=host)
             started = engine.m_start()
             assert started.m_is_err() and "scripted load failure" in started.m_get_message()
         except Exception:

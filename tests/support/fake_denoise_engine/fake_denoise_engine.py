@@ -11,14 +11,11 @@ from src.dsp_nodes.denoise import DenoiseEngine
 class FakeDenoiseEngine(DenoiseEngine):
     """Output = gain * input, core_latency samples later."""
 
-    def __init__(
-        self, core_latency: int = 1440, gain: float = 1.0, headroom: int = 0
-    ) -> None:
+    def __init__(self, core_latency: int = 1440, gain: float = 1.0) -> None:
         """Start healthy and unblocked."""
         try:
             self.m_core_latency: int = core_latency
             self.m_gain: float = gain
-            self.m_headroom: int = headroom
             self.m_history: np.ndarray = np.zeros(core_latency, np.float32)
             self.m_late: bool = False
             self.m_alive: bool = False
@@ -65,15 +62,6 @@ class FakeDenoiseEngine(DenoiseEngine):
         """Return the scripted delay."""
         try:
             return self.m_core_latency
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_get_headroom_samples(self) -> int:
-        """Return the scripted extra delay."""
-        try:
-            return self.m_headroom
         except Exception:
             raise
         finally:

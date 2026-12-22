@@ -45,6 +45,9 @@ class DenoiseHarness:
             assert applied.m_is_ok(), applied.m_get_message()
             loaded = node.m_load_engine()
             assert loaded.m_is_ok() == (factory.m_engine is not None), loaded.m_get_message()
+            if factory.m_engine is not None:
+                factory.m_engine.m_hops = 0  # the speed check at startup does not count
+                factory.m_engine.m_entered.clear()
             return node
         except Exception:
             raise

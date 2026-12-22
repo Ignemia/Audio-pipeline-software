@@ -3,28 +3,30 @@
 from typing import Any
 
 from src.api import ApiRouter, DenoiseController, HttpMethod
-from src.dsp_inference import GpuAdapterInfo, GpuAdapterProbe, GpuVendor
+from src.dsp_inference import GpuVendor, InferenceDeviceCatalog
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
-from tests.support.stub_gpu_adapter_probe import StubGpuAdapterProbe
+from tests.support.stub_device_catalog import StubDeviceCatalog
 
 
 class TestDenoiseStatusApi:
     """The panel shows only what the server reports."""
 
     @staticmethod
-    def c_Probe(name: str, vendor: GpuVendor, memory: int) -> GpuAdapterProbe:
-        """One scripted adapter."""
+    def c_Probe(name: str, vendor: GpuVendor, memory: int) -> InferenceDeviceCatalog:
+        """One scripted card."""
         try:
-            return StubGpuAdapterProbe((GpuAdapterInfo(0, name, vendor, memory),))
+            return StubDeviceCatalog((StubDeviceCatalog.s_Card(0, name, vendor, memory),))
         except Exception:
             raise
         finally:
             pass
 
     @staticmethod
-    def c_Status(probe: GpuAdapterProbe, installed: bool, reason: str = "") -> dict[str, Any]:
+    def c_Status(
+        probe: InferenceDeviceCatalog, installed: bool, reason: str = ""
+    ) -> dict[str, Any]:
         """Dispatch the status route for a scripted PC."""
         try:
             router = ApiRouter()
@@ -40,20 +42,43 @@ class TestDenoiseStatusApi:
         finally:
             pass
 
-    def test_status_reports_reason(self) -> None:
-        """Inworld is recommended only on a high-end NVIDIA card with a working runtime."""
+    def test_devices_come_with_their_models(self) -> None:
+        """DPDFNet only on the processor; Inworld only on NVIDIA; the small model first."""
         try:
             nvidia = self.c_Probe("NVIDIA GeForce RTX 5070", GpuVendor.NVIDIA, 12000)
-            data = self.c_Status(nvidia, True)
-            assert data["tier"] == "high_nvidia" and data["recommended"][0] == "inworld"
             data = self.c_Status(nvidia, False, "not installed")
-            assert data["recommended"][0] == "dpdfnet8"
-            assert data["inworld"]["reason"] == "not installed"
-            amd = self.c_Probe("AMD Radeon RX 9070 XT", GpuVendor.AMD, 16000)
-            data = self.c_Status(amd, True)
+            processor, card = data["devices"]
+            assert processor["key"] == "cpu" and processor["models"] == ["dpdfnet8", "dpdfnet2"]
+            assert card["used_by_games"] is True
+            assert card["models"] == ["fastenhancer_s", "fastenhancer_m", "inworld"]
             assert data["inworld"]["usable"] is False
-            assert data["recommended"] == ["dpdfnet8", "dpdfnet2"]
-            assert [m["id"] for m in data["models"]] == ["dpdfnet8", "dpdfnet2"]
+            assert data["inworld"]["reason"] == "not installed"
+            assert data["recommended_device"] == "" and data["npu"]["present"] is False
+            assert [m["id"] for m in data["models"]] == [
+                "dpdfnet8",
+                "dpdfnet2",
+                "fastenhancer_s",
+                "fastenhancer_m",
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_free_card_and_npu_are_recommended(self) -> None:
+        """A second card first, else a supported NPU; Automatic itself does not move there."""
+        try:
+            make = StubDeviceCatalog.s_Card
+            first = make(0, "AMD Radeon RX 9070 XT", GpuVendor.AMD, 16000, 1)
+            second = make(1, "NVIDIA GeForce RTX 3060", GpuVendor.NVIDIA, 12000, 2)
+            built_in = make(1, "AMD Radeon(TM) Graphics", GpuVendor.AMD, 512, 3)
+            npus = (StubDeviceCatalog.INTEL_NPU,)
+            data = self.c_Status(StubDeviceCatalog((first, second), npus), True)
+            assert data["recommended_device"] == data["devices"][2]["key"]
+            assert data["devices"][2]["models"][0] == "inworld"
+            data = self.c_Status(StubDeviceCatalog((first, built_in), npus), True)
+            assert data["recommended_device"] == "npu" and data["npu"]["present"] is True
+            assert data["devices"][-1]["untried"] is True
         except Exception:
             raise
         finally:
