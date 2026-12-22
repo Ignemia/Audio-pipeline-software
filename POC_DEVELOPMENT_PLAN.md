@@ -717,7 +717,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md) · research: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md)
 
-Plan v2.1 for Tasks 16-004 to 16-007 (awaiting approval): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
+Plan v2.2 for Tasks 16-004 to 16-007 (awaiting approval): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
 
 ### Task 16-001: Denoise settings, GUI, API and shared model library
 - [x] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Built before the node (Task 16-003).
@@ -798,7 +798,7 @@ Plan v2.1 for Tasks 16-004 to 16-007 (awaiting approval): [`docs/plans/m16_peopl
     - [ ] Manual testing (Test Case 28)
 
 ### Task 16-007: Graphics cards and NPUs (awaiting approval)
-- [ ] Windows ML instead of the DirectML package, FastEnhancer-S as light graphics card model, Inworld on a chosen second NVIDIA card, DeepFilterNet3 on the Intel NPU, and Inworld on Mac graphics.
+- [ ] Windows ML instead of the DirectML package, FastEnhancer (S, M, L) instead of DPDFNet on every graphics card, Inworld on a chosen second NVIDIA card, DeepFilterNet3 on the Intel NPU, and Inworld on Mac graphics.
   - [x] Plan
   - [ ] Plan review
   - [ ] Implement
