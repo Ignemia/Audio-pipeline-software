@@ -1126,7 +1126,7 @@
       "name": "test_manual_child_rules",
       "verifies": "One request gives exactly one child, in place of a child of the lowest-scoring parents; copies are slightly mutated; kept networks survive the set number of generations; the population size stays the same; no request means exactly normal NEAT.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-15",
@@ -1134,15 +1134,15 @@
       "name": "test_edits_undo_and_checks",
       "verifies": "Every edit gives a network the trainer can score and cross with others; undo restores it exactly; edits beyond the limits are refused with a reason.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-16",
-      "file": "tests/test_tools/test_evolution_run_store.py",
-      "name": "test_pause_command_and_crash",
+      "file": "tests/test_tools/test_formant_neat_trainer.py",
+      "name": "test_pause_child_and_stop_commands",
       "verifies": "Pause takes effect between generations and resume continues identically; closing or crashing the window never disturbs training.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-12",
@@ -1220,7 +1220,7 @@
     },
     {
       "id": "D20",
-      "text": "The window uses tkinter, which comes with Python, and runs separately from the trainer."
+      "text": "The window is a tkinter app that is also shipped to users (your decision, 2026-12-22). It uses customtkinter (CC0) and Pillow (MIT-CMU) for its look, runs separately from the trainers, and also starts, continues and queues runs."
     },
     {
       "id": "D21",
@@ -1251,5 +1251,5 @@
       "text": "The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4."
     }
   ],
-  "progress": "Five formants and 16 bands. T1, T2 and T3a are done and a 5-generation check run works; the label report awaits review. No long run yet."
+  "progress": "Five formants and 16 bands. T1, T2 and T3a are done and a 5-generation check run works; T3b (the training window) and T4 are done, T5 is partly done. The label report awaits review."
 }
