@@ -3,7 +3,7 @@
   "milestone_id": "m16",
   "task_id": "16-003",
   "version": "1.3",
-  "status": "approved",
+  "status": "implementing",
   "title": "AI Denoise node, DSP, GPU priority and game warning",
   "summary": "One engine chosen at startup and kept loaded, DPDFNet through DirectML or the Inworld process, delay-aligned mixing, GPU scheduling priority, restart on model change, a warning when a game starts, and the final documentation.",
   "source_md": "docs/plans/m16_ai_denoise_plan.md",
@@ -493,6 +493,121 @@
           "doc": "Used when the chosen model changes."
         }
       ]
+    },
+    {
+      "name": "DenoiseEngineLoader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_loader/denoise_engine_loader.py",
+      "doc": "Chooses and loads the session's model, in the background in the running app; remembers failures and applies the GPU priority.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_request",
+          "signature": "(model: str, adapter: str, host_rate: int, on_loaded: Callable[[], bool]) -> bool",
+          "doc": "Loads once, in the background."
+        },
+        {
+          "name": "m_is_restart_required",
+          "signature": "(model: str, adapter: str) -> bool",
+          "doc": "True when this choice would run something else."
+        }
+      ]
+    },
+    {
+      "name": "IFixedModelNode",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_fixed_model_node/i_fixed_model_node.py",
+      "doc": "What the app may ask a node that keeps one model loaded.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_engine_id",
+          "signature": "() -> Enum | None",
+          "doc": "The loaded model."
+        },
+        {
+          "name": "m_is_restart_required",
+          "signature": "(model: str = \"\", adapter: str = \"\") -> bool",
+          "doc": "True when this choice is not what runs."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseSupervisor",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/denoise_supervisor/denoise_supervisor.py",
+      "doc": "One look every 2 s: game warning, and an app restart when a saved choice differs from the loaded model.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Starts the non-daemon thread."
+        },
+        {
+          "name": "m_tick",
+          "signature": "() -> bool",
+          "doc": "One look; True when the app restarted."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Ends the thread after its current step."
+        }
+      ]
+    },
+    {
+      "name": "GameActivityProbe",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_activity_probe/game_activity_probe.py",
+      "doc": "Windows checks for a game: Direct3D full screen, a borderless screen-sized window, or Steam. Follows the game's process.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_is_game_running",
+          "signature": "() -> bool",
+          "doc": "True while a game runs."
+        }
+      ]
+    },
+    {
+      "name": "GlobalHotkeyListener",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/global_hotkey_listener/global_hotkey_listener.py",
+      "doc": "System-wide hotkeys while the warning is open.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Registers the keys."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Frees them."
+        }
+      ]
+    },
+    {
+      "name": "IGameWarningWindow",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/i_game_warning_window/i_game_warning_window.py",
+      "doc": "What the warning service needs from a window.",
+      "attributes": [],
+      "methods": []
     }
   ],
   "relations": [
@@ -581,12 +696,6 @@
       "label": ""
     },
     {
-      "src": "DenoiseNode",
-      "dst": "GpuSchedulingPriority",
-      "kind": "uses",
-      "label": ""
-    },
-    {
       "src": "GameWarningPolicy",
       "dst": "GameSessionState",
       "kind": "uses",
@@ -605,18 +714,6 @@
       "label": ""
     },
     {
-      "src": "GameWarningPolicy",
-      "dst": "RunningGameDetector",
-      "kind": "uses",
-      "label": ""
-    },
-    {
-      "src": "AppRestartService",
-      "dst": "DenoiseNode",
-      "kind": "uses",
-      "label": ""
-    },
-    {
       "src": "GameWarningService",
       "dst": "RunningGameDetector",
       "kind": "composes",
@@ -629,14 +726,68 @@
       "label": ""
     },
     {
-      "src": "GameWarningService",
-      "dst": "GameWarningWindow",
+      "src": "DenoiseNode",
+      "dst": "DenoiseEngineLoader",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "GameWarningService",
+      "src": "DenoiseNode",
+      "dst": "IFixedModelNode",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "DenoiseInferenceWorker",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "GpuSchedulingPriority",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseSupervisor",
+      "dst": "IFixedModelNode",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseSupervisor",
+      "dst": "GameWarningService",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseSupervisor",
       "dst": "AppRestartService",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "RunningGameDetector",
+      "dst": "GameActivityProbe",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GameWarningWindow",
+      "dst": "IGameWarningWindow",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "GameWarningService",
+      "dst": "IGameWarningWindow",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GameWarningWindow",
+      "dst": "GlobalHotkeyListener",
       "kind": "uses",
       "label": ""
     }

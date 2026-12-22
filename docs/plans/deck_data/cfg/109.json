@@ -1,1 +1,1 @@
-{"class_id":109,"class_name":"WasapiLoopbackConstants","file":"src/audio/wasapi_loopback_constants/wasapi_loopback_constants.py","methods":{}}
+{"class_id":109,"class_name":"MasterOutputConstants","file":"src/audio/master_output_constants/master_output_constants.py","methods":{}}
