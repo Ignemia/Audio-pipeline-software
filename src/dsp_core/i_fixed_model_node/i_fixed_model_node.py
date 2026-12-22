@@ -1,0 +1,23 @@
+"""Capability: nodes that keep one neural model loaded for the whole session."""
+
+from abc import ABC, abstractmethod
+from enum import Enum
+
+
+class IFixedModelNode(ABC):
+    """A node whose model is chosen once; another choice needs an app restart."""
+
+    @abstractmethod
+    def m_get_engine_id(self) -> Enum | None:
+        """Return the model that is loaded, or None."""
+        ...
+
+    @abstractmethod
+    def m_is_restart_required(self, model: str = "", adapter: str = "") -> bool:
+        """Return True when this choice (default: the current one) is not what runs."""
+        ...
+
+    @abstractmethod
+    def m_get_denoise_status(self) -> dict[str, object]:
+        """Return what runs, how hard it works, and whether a restart is needed."""
+        ...

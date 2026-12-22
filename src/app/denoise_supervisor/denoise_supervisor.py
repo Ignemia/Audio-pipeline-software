@@ -13,7 +13,8 @@ from src.app.game_warning_service import GameWarningService
 from src.app.game_warning_window import GameWarningWindow
 from src.app.running_game_detector import RunningGameDetector
 from src.config import SettingsJsonKeys
-from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseNode, DenoiseParamKeys
+from src.dsp_core import AudioNode, IFixedModelNode
+from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 
 
 class DenoiseSupervisor:
@@ -116,11 +117,10 @@ class DenoiseSupervisor:
         finally:
             pass
 
-    def __m_get_node(self) -> DenoiseNode | None:
+    def __m_get_node(self) -> AudioNode | None:
         """Return the live denoise node."""
         try:
-            node = self.__m_launcher.m_get_graph().m_get_node(self.NODE_ID).m_get_data()
-            return node if isinstance(node, DenoiseNode) else None
+            return self.__m_launcher.m_get_graph().m_get_node(self.NODE_ID).m_get_data()
         except Exception:
             return None
         finally:
@@ -130,7 +130,8 @@ class DenoiseSupervisor:
         """Return the model that runs."""
         try:
             node = self.__m_get_node()
-            return node.m_get_engine_id() if node is not None else None
+            engine = node.m_get_engine_id() if isinstance(node, IFixedModelNode) else None
+            return engine if isinstance(engine, DenoiseEngineId) else None
         except Exception:
             return None
         finally:
@@ -143,14 +144,14 @@ class DenoiseSupervisor:
         """
         try:
             node = self.__m_get_node()
-            if not self.__m_can_restart or node is None:
+            if not self.__m_can_restart or not isinstance(node, IFixedModelNode):
                 return None
             document = self.__m_launcher.m_get_state_store().m_get_document_snapshot()
             settings = document.m_get_nodes().get(self.NODE_ID)
             if settings is None:
                 return None
             saved = settings.m_get_params()
-            live = node.m_get_all_parameters()
+            live = node.m_get_all_parameters() if isinstance(node, AudioNode) else {}
             choice = tuple(saved.get(key, live.get(key)) for key in self.CHOICES)
             needed = node.m_is_restart_required(str(choice[0]), str(choice[1]))
             return choice if needed else None

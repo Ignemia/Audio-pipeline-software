@@ -8,6 +8,7 @@ from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
     IAsyncWorkerNode,
+    IFixedModelNode,
     NodeIds,
     NodeImplementationStatus,
     ServiceResult,
@@ -27,7 +28,7 @@ from src.dsp_nodes.denoise.dry_wet_mixer import DryWetMixer
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
 
 
-class DenoiseNode(AudioNode, IAsyncWorkerNode):
+class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
     """Without a loaded model the microphone passes through unchanged and undelayed.
 
     m_load_engine loads at once (offline use, tests). In the running app the first block that

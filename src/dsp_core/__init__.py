@@ -25,6 +25,7 @@ from src.dsp_core.i_audio_tap_sink import IAudioTapSink
 from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.i_calibratable import ICalibratable
 from src.dsp_core.i_dsp_log_sink import IDspLogSink
+from src.dsp_core.i_fixed_model_node import IFixedModelNode
 from src.dsp_core.i_loopback_consumer import ILoopbackConsumer
 from src.dsp_core.i_node_factory import INodeFactory
 from src.dsp_core.i_reference_aware_node import IReferenceAwareNode
@@ -75,6 +76,7 @@ __all__ = [
     "IBypassTransition",
     "IReferenceAwareNode",
     "IAsyncWorkerNode",
+    "IFixedModelNode",
     "IVoiceActivitySource",
     "VadStatusKeys",
     "VoiceActivityEvent",
