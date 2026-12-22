@@ -33,6 +33,7 @@ class DenoiseInferenceWorker:
         try:
             self.__m_clock: Callable[[], float] = clock
             self.__m_engine: DenoiseEngine | None = None
+            self.__m_on_restart: Callable[[], bool] | None = None
             self.__m_monitor: LateHopMonitor = LateHopMonitor()
             self.__m_input: SpscRingBuffer = SpscRingBuffer(C.RING_CAPACITY)
             self.__m_output: SpscRingBuffer = SpscRingBuffer(C.RING_CAPACITY)
@@ -64,6 +65,16 @@ class DenoiseInferenceWorker:
             self.__m_stop: threading.Event = threading.Event()
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseInferenceWorker") from exc
+        finally:
+            pass
+
+    def m_set_on_restart(self, on_restart: Callable[[], bool]) -> bool:
+        """on_restart runs on the worker thread after a dead engine was started again."""
+        try:
+            self.__m_on_restart = on_restart
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -328,7 +339,10 @@ class DenoiseInferenceWorker:
                 return False
             self.__m_restarts.append(now)
             engine.m_close()
-            return engine.m_start().m_is_ok()
+            started = engine.m_start().m_is_ok()
+            if started and self.__m_on_restart is not None:
+                self.__m_on_restart()
+            return started
         except Exception:
             return False
         finally:
@@ -363,8 +377,11 @@ class DenoiseInferenceWorker:
             priority.m_restore()
 
     def m_start(self) -> ServiceResult[bool]:
-        """Start the thread (idempotent)."""
+        """Start the thread (idempotent), or keep one that was too busy to stop."""
         try:
+            if self.__m_stop.is_set() and self.__m_thread is not None:
+                self.__m_stop.clear()
+                self.__m_thread.join(C.WORKER_LEAVE_S)  # it may have been leaving already
             if self.m_is_running():
                 return ServiceResult.s_Ok(True, "")
             self.m_restart_stream()

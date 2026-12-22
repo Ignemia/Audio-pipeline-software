@@ -169,14 +169,14 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
     def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Rebuild the resamplers and fades; the engine stays loaded."""
         try:
-            result = super().m_set_sample_rate(sample_rate)
+            stopped = self.__m_worker.m_stop() if self.__m_ready else ServiceResult.s_Ok(True, "")
+            result = super().m_set_sample_rate(sample_rate) if stopped.m_is_ok() else stopped
             if result.m_is_err():
                 return result
             self.__m_mixer.m_configure(sample_rate)
             self.__m_apply_parameters(True)
             if self.__m_ready:
                 self.__m_ready = False
-                self.__m_worker.m_stop()
                 self.m_on_engine_loaded()
             return result
         except Exception as exc:

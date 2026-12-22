@@ -23,13 +23,13 @@ class DenoiseSpeedCheck:
             pass
 
     @staticmethod
-    def s_IsFastEnough(p95_ms: float, period_ms: float = C.HOP_MS) -> bool:
+    def s_IsFastEnough(p95_ms: float) -> bool:
         """Compare the slow blocks with the time available.
 
-        period_ms is longer for models that work on several blocks at once.
+        Models that pair two hops have no more: their output is due as soon after the second hop.
         """
         try:
-            return p95_ms <= C.SPEED_LIMIT_P95_MS * period_ms / C.HOP_MS
+            return p95_ms <= C.SPEED_LIMIT_P95_MS
         except Exception:
             return False
         finally:

@@ -40,8 +40,10 @@ class DenoiseEngineLoader:
             self.__m_loading: bool = False
             self.__m_no_model: bool = False
             self.__m_message: str = C.MSG_WAITING
+            self.__m_priority_setting: str = ""
             self.__m_priority_on: bool = False
             self.__m_priority_message: str = ""
+            worker.m_set_on_restart(self.__m_renew_priority)
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseEngineLoader") from exc
         finally:
@@ -160,12 +162,11 @@ class DenoiseEngineLoader:
         try:
             check = self.__m_factory.m_create_speed_check()
             p95_ms = check.m_measure(engine)
-            period_ms = engine.m_get_period_ms()
-            if check.s_IsFastEnough(p95_ms, period_ms):
+            if check.s_IsFastEnough(p95_ms):
                 return ""
             if not math.isfinite(p95_ms):
                 return C.MSG_UNSTABLE
-            return C.MSG_TOO_SLOW.format(ms=p95_ms, period=period_ms)
+            return C.MSG_TOO_SLOW.format(ms=p95_ms, limit=C.SPEED_LIMIT_P95_MS)
         except Exception as exc:
             return str(exc)
         finally:
@@ -175,9 +176,7 @@ class DenoiseEngineLoader:
         """Return why the engine cannot be trusted, or an empty string."""
         reference: DenoiseEngine | None = None
         try:
-            processor = InferenceDeviceInfo(
-                InferenceDevice.CPU, InferenceConstants.KEY_PROCESSOR, C.NAME_THE_PROCESSOR
-            )
+            processor = InferenceDeviceInfo.s_Processor(C.NAME_THE_PROCESSOR)
             created = self.__m_factory.m_create(DenoiseEngineChoice(choice.m_engine_id, processor))
             reference = created.m_get_data()
             if created.m_is_err() or reference is None:
@@ -336,6 +335,7 @@ class DenoiseEngineLoader:
         On any other device nobody competes with a game, so nothing is changed.
         """
         try:
+            self.__m_priority_setting = setting
             engine = self.__m_worker.m_get_engine()
             choice = self.__m_choice
             if engine is None or choice is None or not self.m_is_on_game_card():
@@ -345,6 +345,15 @@ class DenoiseEngineLoader:
             self.__m_priority_on = wanted and applied.m_is_ok()
             self.__m_priority_message = applied.m_get_message() if wanted else ""
             return self.__m_priority_on
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_renew_priority(self) -> bool:
+        """Worker thread: a restarted engine is a new process with the normal priority."""
+        try:
+            return self.m_apply_priority(self.__m_priority_setting)
         except Exception:
             return False
         finally:

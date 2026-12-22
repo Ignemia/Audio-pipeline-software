@@ -35,7 +35,6 @@ class DenoiseConstants:
     FASTENHANCER_S_HOP: int = 512
     FASTENHANCER_M_HOP: int = 320
     HOP_MS: float = 10.0
-    INWORLD_BLOCK_MS: float = 20.0
     SPEED_CHECK_HOPS: int = 100
     SPEED_CHECK_LEVEL_DB: float = -40.0
     SPEED_CHECK_PERCENTILE: float = 95.0
@@ -56,6 +55,7 @@ class DenoiseConstants:
     RESTART_WINDOW_S: float = 60.0
     WORKER_IDLE_S: float = 0.001
     WORKER_JOIN_S: float = 2.0
+    WORKER_LEAVE_S: float = 0.05
     WORKER_THREAD_NAME: str = "ra-denoise"
     LOADER_THREAD_NAME: str = "ra-denoise-load"
     FADE_MS: float = 10.0
@@ -77,12 +77,11 @@ class DenoiseConstants:
     MSG_PROCESSOR_ONLY: str = "DPDFNet runs on the processor, because it would fill a graphics card"
     MSG_DEVICE_GONE: str = "The chosen device is not in this computer"
     MSG_NO_CARD_MODEL: str = "No model for this device is downloaded yet"
-    MSG_TOO_SLOW: str = "it needs {ms:.1f} ms for every {period:.0f} ms of sound"
+    MSG_TOO_SLOW: str = "it needs {ms:.1f} ms, more than the {limit:.0f} ms there are"
     MSG_UNSTABLE: str = "it fails while running"
     MSG_STAYS_OFF: str = "Noise removal stays off"
     MSG_WRONG_OUTPUT: str = "it changes the sound differently from the processor"
     MSG_WAITING: str = "Noise removal starts as soon as audio runs through it"
-    MSG_PREVIEW_NO_MODEL: str = "Previews need a downloaded DPDFNet model"
     MSG_LOADING: str = "Loading the noise removal model"
     MSG_STILL_RUNNING: str = "Stop the worker first"
     MSG_CRASHED: str = "The noise removal model keeps failing"

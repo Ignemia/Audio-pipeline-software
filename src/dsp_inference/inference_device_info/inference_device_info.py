@@ -1,6 +1,7 @@
 """One thing in this computer that can run a model."""
 
 from src.dsp_inference.enums import GpuVendor, InferenceDevice
+from src.dsp_inference.inference_constants import InferenceConstants as C
 
 
 class InferenceDeviceInfo:
@@ -29,6 +30,16 @@ class InferenceDeviceInfo:
             self.m_cuda_index: int = cuda_index
         except Exception as exc:
             raise RuntimeError("Failed to initialize InferenceDeviceInfo") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Processor(name: str = C.NAME_PROCESSOR) -> "InferenceDeviceInfo":
+        """Return the processor, which every computer has."""
+        try:
+            return InferenceDeviceInfo(InferenceDevice.CPU, C.KEY_PROCESSOR, name)
+        except Exception as exc:
+            raise RuntimeError("Failed to describe the processor") from exc
         finally:
             pass
 
