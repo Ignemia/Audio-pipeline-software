@@ -2,7 +2,7 @@
   "schema": 1,
   "milestone_id": "m16",
   "task_id": "16-004",
-  "version": "2.2",
+  "version": "2.3",
   "status": "plan_review",
   "title": "Choose where noise removal runs",
   "summary": "One setting for processor, any graphics card or NPU, showing only the models that work there. Automatic uses the processor on Windows and picks DPDFNet-8 or DPDFNet-2 by a speed check at startup.",

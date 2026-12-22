@@ -2,26 +2,16 @@
   "schema": 1,
   "milestone_id": "m16",
   "task_id": "16-007",
-  "version": "2.2",
+  "version": "2.3",
   "status": "plan_review",
   "title": "Graphics cards and NPUs",
-  "summary": "Windows ML instead of the DirectML package, FastEnhancer (S, M, L) instead of DPDFNet on every graphics card, Inworld on a chosen second NVIDIA card, DeepFilterNet3 on the Intel NPU, and Inworld on Mac graphics.",
+  "summary": "Windows ML instead of the DirectML package, FastEnhancer (S, M) instead of DPDFNet on every graphics card and on the Intel NPU, Inworld on a chosen second NVIDIA card and on Mac graphics.",
   "source_md": "docs/plans/m16_people_first_denoise_plan.md",
   "research": [
-    {
-      "id": "MIC",
-      "label": "mic-denoise: DeepFilterNet3 on the Intel NPU",
-      "url": "https://github.com/ahambidg/mic-denoise"
-    },
     {
       "id": "MLX",
       "label": "Inworld on Apple graphics (MLX)",
       "url": "https://github.com/starkdmi/VoiceIsolatorMLX"
-    },
-    {
-      "id": "DFN3",
-      "label": "DeepFilterNet3 (Schröter et al. 2023)",
-      "url": "https://arxiv.org/abs/2305.08227"
     },
     {
       "id": "FE",
@@ -32,6 +22,16 @@
       "id": "WML",
       "label": "Windows ML execution providers",
       "url": "https://learn.microsoft.com/windows/ai/new-windows-ml/supported-execution-providers"
+    },
+    {
+      "id": "AX",
+      "label": "FastEnhancer on an Axera NPU",
+      "url": "https://huggingface.co/HY-2012/fastenhancer-students.AXERA"
+    },
+    {
+      "id": "MIC",
+      "label": "mic-denoise: 16-bit pitfall of the Intel NPU",
+      "url": "https://github.com/ahambidg/mic-denoise"
     }
   ],
   "classes": [
@@ -72,35 +72,9 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/fast_enhancer_engine/fast_enhancer_engine.py",
-      "doc": "S for a gaming card, M for built-in and professional graphics, L for a free second card (MIT).",
+      "doc": "S for a gaming card; M for built-in, professional and second cards and the NPU (MIT).",
       "attributes": [],
       "methods": []
-    },
-    {
-      "name": "DeepFilterNetEngine",
-      "stereotype": "class",
-      "change": "new",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/denoise/deep_filter_net_engine/deep_filter_net_engine.py",
-      "doc": "DeepFilterNet3, one frame per call.",
-      "attributes": [],
-      "methods": []
-    },
-    {
-      "name": "DeepFilterNetGraphRewriter",
-      "stereotype": "class",
-      "change": "new",
-      "layer": "dsp_inference",
-      "module": "src/dsp_inference/deep_filter_net_graph_rewriter/deep_filter_net_graph_rewriter.py",
-      "doc": "Fixed graph that is safe in 16 bits.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_build",
-          "signature": "(source: Path, target: Path) -> ServiceResult[Path]",
-          "doc": "Checks its result against the original."
-        }
-      ]
     },
     {
       "name": "InworldEngine",
@@ -121,6 +95,22 @@
       "doc": "Inworld on Apple graphics without PyTorch.",
       "attributes": [],
       "methods": []
+    },
+    {
+      "name": "DenoiseOutputCheck",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_output_check/denoise_output_check.py",
+      "doc": "Compares an NPU engine with the processor before it may run.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_matches",
+          "signature": "(engine: DenoiseEngine, reference: DenoiseEngine) -> ServiceResult[bool]",
+          "doc": "Normal and very quiet speech; silence and NaN fail."
+        }
+      ]
     }
   ],
   "relations": [
@@ -128,18 +118,6 @@
       "src": "FastEnhancerEngine",
       "dst": "OnnxSessionHost",
       "kind": "composes",
-      "label": ""
-    },
-    {
-      "src": "DeepFilterNetEngine",
-      "dst": "OnnxSessionHost",
-      "kind": "composes",
-      "label": ""
-    },
-    {
-      "src": "DeepFilterNetEngine",
-      "dst": "DeepFilterNetGraphRewriter",
-      "kind": "uses",
       "label": ""
     },
     {
@@ -153,29 +131,29 @@
       "dst": "MlxHopHandler",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "DenoiseOutputCheck",
+      "dst": "FastEnhancerEngine",
+      "kind": "uses",
+      "label": ""
     }
   ],
   "sequences": [
     {
       "id": "npu",
-      "title": "First start on the Intel NPU",
+      "title": "Start on the Intel NPU",
       "participants": [
-        "DeepFilterNetEngine",
-        "DeepFilterNetGraphRewriter",
+        "FastEnhancerEngine",
         "OnnxSessionHost",
-        "WindowsMlCatalog"
+        "WindowsMlCatalog",
+        "DenoiseOutputCheck"
       ],
       "messages": [
         {
-          "from": "DeepFilterNetEngine",
-          "to": "DeepFilterNetGraphRewriter",
-          "text": "m_build(source, target)",
-          "note": "once"
-        },
-        {
-          "from": "DeepFilterNetEngine",
+          "from": "FastEnhancerEngine",
           "to": "OnnxSessionHost",
-          "text": "open(target, NPU)",
+          "text": "open(FastEnhancer-M, NPU)",
           "note": ""
         },
         {
@@ -186,9 +164,15 @@
         },
         {
           "from": "OnnxSessionHost",
-          "to": "DeepFilterNetEngine",
+          "to": "FastEnhancerEngine",
           "text": "ready",
-          "note": "first compile 10 to 60 s, then cached"
+          "note": "the first compile takes longer, then cached"
+        },
+        {
+          "from": "DenoiseOutputCheck",
+          "to": "FastEnhancerEngine",
+          "text": "m_matches(NPU, processor)",
+          "note": "on a mismatch the processor takes over with DPDFNet"
         }
       ]
     }
@@ -196,7 +180,7 @@
   "steps": [
     {
       "id": "S17",
-      "title": "Windows ML, FastEnhancer S/M/L, DPDFNet off the graphics card, Inworld on a chosen card",
+      "title": "Windows ML, FastEnhancer S and M, DPDFNet off the graphics card, Inworld on a chosen card",
       "layer": "dsp_inference",
       "files": [
         "src/dsp_inference/windows_ml_catalog/windows_ml_catalog.py",
@@ -212,17 +196,16 @@
     },
     {
       "id": "S18",
-      "title": "DeepFilterNet3 on the Intel NPU",
+      "title": "FastEnhancer on the Intel NPU, with output check",
       "layer": "dsp_nodes",
       "files": [
-        "src/dsp_nodes/denoise/deep_filter_net_engine/deep_filter_net_engine.py",
-        "src/dsp_inference/deep_filter_net_graph_rewriter/deep_filter_net_graph_rewriter.py"
+        "src/dsp_nodes/denoise/denoise_output_check/denoise_output_check.py"
       ],
       "tests": [
         "T-16007-01",
         "T-16007-02"
       ],
-      "gate": "no NaN on quiet speech"
+      "gate": "same sound as on the processor, also for quiet speech"
     },
     {
       "id": "S20",
@@ -248,10 +231,10 @@
     },
     {
       "id": "T-16007-02",
-      "file": "tests/test_dsp_inference/test_deep_filter_net_graph_rewriter.py",
-      "name": "test_rewrite_matches_and_is_16_bit_safe",
-      "verifies": "The rewritten graph matches the original and stays correct in 16 bits on very quiet speech.",
-      "threshold": "1e-5; no NaN",
+      "file": "tests/test_nodes/test_denoise_output_check.py",
+      "name": "test_refuses_wrong_output",
+      "verifies": "The output check refuses silence, NaN or a different sound, also for very quiet speech.",
+      "threshold": "exact",
       "status": "pending"
     },
     {
@@ -282,11 +265,11 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "DPDFNet runs on the processor only: 15% and 53% load on an RTX 4070 Ti is too much (user, 2026-12-22). FastEnhancer needs 4, 9 or 17%."
+      "text": "Decided by the user (2026-12-22): DPDFNet on the processor only; FastEnhancer S and M and Inworld on graphics cards and NPUs."
     },
     {
       "id": "D2",
-      "text": "Only pairs of model and device with public or own evidence are offered."
+      "text": "FastEnhancer-L is out: 17% load for 0.6 dB more than M. DeepFilterNet3 is out: it loses 23% of whispers."
     },
     {
       "id": "D3",
@@ -294,11 +277,15 @@
     },
     {
       "id": "D4",
-      "text": "The Mac part is marked as not tried until it runs on a Mac (question Q3)."
+      "text": "Intel NPU and Mac are marked as not tried until someone runs them (question Q3)."
     },
     {
       "id": "D5",
-      "text": "AMD NPUs and plug-in NPU cards are not promised: no real-time noise remover was found for them."
+      "text": "AMD NPUs and plug-in NPU cards are added only after someone has tried them."
+    },
+    {
+      "id": "D6",
+      "text": "FastEnhancer Students are a candidate to replace the files later; the code stays the same."
     }
   ]
 }
