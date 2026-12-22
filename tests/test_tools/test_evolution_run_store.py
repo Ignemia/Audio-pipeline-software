@@ -66,6 +66,17 @@ class TestEvolutionRunStore:
         finally:
             pass
 
+    def test_queue_ends_when_only_excluded_methods_are_left(self, tmp_path: Path) -> None:
+        """With no runner for any open method the queue stops instead of waiting forever."""
+        try:
+            queue = TrainingRunQueue(EvolutionRunStore(tmp_path), tmp_path / "data")
+            assert queue.m_run({"neat": 0, "gru": 0, "hybrid": 0}) == 0
+            assert not queue.m_is_active() and not list(tmp_path.glob("*_seed*"))
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_rounds_are_filed_and_kept(self, tmp_path: Path) -> None:
         """A new round moves runs with results into history; nothing filed can be trained."""
         try:

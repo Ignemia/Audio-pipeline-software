@@ -252,7 +252,10 @@ class TrainingRunQueue:
                     return 0
                 if translator is None or translator.poll() is not None:
                     translator = self.__m_translate()
-                ready = [row for row in rows if self.m_is_ready(row, rows, tried)]
+                ready = [
+                    row for row in rows
+                    if self.m_is_ready(row, rows, tried) and slots.get(row["spec"]["kind"], 0) > 0
+                ]
                 if translator is not None:  # NEAT and HYBRID wait for the translated champion
                     self.__m_seeder.m_share(rows, sent)
                     ready = [
@@ -306,7 +309,8 @@ class TrainingRunQueue:
         slots: dict[str, int],
     ) -> dict[str, Any] | None:
         """Return the next run. Each method gets its own runners first; a runner whose method has
-        nothing left to do helps out elsewhere, so the total is always used.
+        nothing left to do helps out elsewhere, so the total is always used. A method set to 0
+        stays at 0.
         """
         try:
             live = {
@@ -324,7 +328,8 @@ class TrainingRunQueue:
                 )
                 if busy < slots.get(kind, 0):
                     return row
-            return ready[0] if ready else None
+            wanted = (row for row in ready if slots.get(row["spec"]["kind"], 0) > 0)
+            return next(wanted, None)
         except Exception:
             return None
         finally:
