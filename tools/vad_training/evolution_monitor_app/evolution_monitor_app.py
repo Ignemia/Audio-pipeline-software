@@ -388,7 +388,10 @@ class EvolutionMonitorApp:
                 return self.__m_queue.m_stop_all()
             until = self.__m_until.get().strip()
             self.__m_queue.s_Deadline(until)  # refuses nonsense before anything starts
-            self.__m_say("Training continues even if you close this window.")
+            self.__m_say(
+                "Round follows round until a network is accepted or the finish time is reached, "
+                "even if you close this window."
+            )
             return self.__m_queue.m_start_queue(self.__m_get_slots(), until)
         except Exception as exc:
             return not self.__m_say(f"Could not start: {exc}")

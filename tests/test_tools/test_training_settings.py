@@ -1,5 +1,6 @@
 """TrainingSettings, batches of candidates, and copies placed into each batch."""
 
+import math
 from pathlib import Path
 
 import pytest
@@ -61,6 +62,17 @@ class TestTrainingSettings:
             assert len(started) == 3
             with pytest.raises(ValueError):
                 TrainingSettings("hybrid").m_change({"layers_min": 5, "layers_max": 3})
+            gru = TrainingSettings("gru")
+            with pytest.raises(ValueError, match="No time limit"):
+                gru.m_change({"minutes": 0})
+            assert gru.m_seconds() == 1200.0
+            assert gru.m_change({"minutes": 0, "steps": 40000}) and gru.m_seconds() == math.inf
+            with pytest.raises(ValueError):
+                TrainingSettings("hybrid").m_change({"minutes": 0, "generations": 5})
+            assert TrainingSettings("hybrid").m_change({"layers_max": 20})
+            gru.m_save(tmp_path, "GRU 1")
+            row = {r["name"]: r for _, group in store.m_read_phases() for r in group}["GRU 1"]
+            assert row["state"] == "waiting" and row["seconds_left"] == 3600.0
         except Exception:
             raise
         finally:
@@ -75,8 +87,8 @@ class TestTrainingSettings:
 
             store, run = Problem.c_Cache(tmp_path), tmp_path / "run"
             settings = TrainingSettings("neat")
-            settings.m_change({"generations": 5, "population": 90, "batches": 3, "keep": 2,
-                               "scenes": 8})
+            settings.m_change({"generations": 5, "minutes": 0, "population": 90, "batches": 3,
+                               "keep": 2, "scenes": 8})
             settings.m_save(run)
             trainer = FormantNeatTrainer(store, run)
             assert trainer.m_evolve(0).m_is_ok()

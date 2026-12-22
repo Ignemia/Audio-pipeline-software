@@ -116,7 +116,7 @@ class SettingsPanel:
             if mark == self.__m_shown:
                 return True
             self.__m_shown, self.__m_draft = mark, f"settings|{name}"
-            self.__m_title.configure(text=text)
+            self.__m_title.configure(text=text, text_color=T.MUTED)
             draft = {} if control else self.__m_memory.m_get(self.__m_draft) or {}
             for key, value in plan.items():
                 shown = draft.get(key, f"{value:g}" if value < 1e6 else f"{value:.0f}")
@@ -133,9 +133,21 @@ class SettingsPanel:
         finally:
             pass
 
+    def __m_refuse(self, reason: str) -> bool:
+        """Say next to the fields why nothing was saved; it stays until something is typed."""
+        try:
+            self.__m_title.configure(text=f"Not saved. {reason}", text_color=T.WARNING)
+            self.__m_on_message(f"Not saved. {reason}")
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_typed(self) -> bool:
         """Remember what is being typed until it is saved or applied."""
         try:
+            self.__m_title.configure(text="You have unsaved changes.", text_color=T.MUTED)
             return self.__m_memory.m_set(
                 self.__m_draft, {n: f.get() for n, f in self.__m_fields.items()}
             )
@@ -173,12 +185,12 @@ class SettingsPanel:
         try:
             settings, name = self.__m_read(), self.__m_row["name"] if self.__m_row else ""
             if not name or not settings.m_save(self.__m_root, name):
-                return not self.__m_on_message("These settings cannot be saved.")
+                return self.__m_refuse("The settings file cannot be written.")
             self.__m_done()
             self.__m_on_message(f"Saved: new {name} runs use these values, no other run does.")
             return True
         except ValueError as exc:
-            return not self.__m_on_message(str(exc))
+            return self.__m_refuse(str(exc))
         finally:
             pass
 
@@ -201,6 +213,6 @@ class SettingsPanel:
             self.__m_on_message(f"{row['name']} uses these values {when}, and in later rounds.")
             return True
         except ValueError as exc:
-            return not self.__m_on_message(str(exc))
+            return self.__m_refuse(str(exc))
         finally:
             pass

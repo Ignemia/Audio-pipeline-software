@@ -81,7 +81,7 @@ class RatingTab:
     def __m_slider(self, area: Any, key: str, title: str, low: float, high: float) -> bool:
         """Add one slider bound to a value of the rule."""
         try:
-            slider = ValueSlider(area, title, low, high, lambda _: self.__m_changed())
+            slider = ValueSlider(area, title, low, high, lambda _: self.__m_changed(), live=True)
             slider.m_frame.pack(fill="x")
             self.__m_sliders[key] = slider
             return True

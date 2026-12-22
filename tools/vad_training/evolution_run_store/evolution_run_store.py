@@ -1,6 +1,7 @@
 """Reads what training runs write, for the training window."""
 
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any
@@ -123,7 +124,7 @@ class EvolutionRunStore:
                 "name": spec["name"], "folder": str(folder), "spec": spec, "status": status,
                 "state": "waiting", "progress": 0.0, "at": "not started", "best": None,
                 "auc": None, "facts": facts, "rating": None, "resonance": None, "curve": [],
-                "seconds_left": 60.0 * minutes, "size": None, "ended": "", "done": 0,
+                "seconds_left": 60.0 * (minutes or 60.0), "size": None, "ended": "", "done": 0,
             }
             origin = folder / "champion.json"
             if origin.is_file():
@@ -151,7 +152,8 @@ class EvolutionRunStore:
             if not status or "state" not in status:
                 self.__m_guess(row, spec, folder, done, gradient)
             else:
-                budget = max(1.0, 60.0 * (minutes or 60.0))
+                endless = kind is not None and not minutes  # only steps or generations count
+                budget = math.inf if endless else max(1.0, 60.0 * (minutes or 60.0))
                 used = float(status.get("trained_seconds", 0.0))
                 over = row["state"] == "finished"
                 row["ended"] = Run_End_Reason(row, minutes, wanted, patience)

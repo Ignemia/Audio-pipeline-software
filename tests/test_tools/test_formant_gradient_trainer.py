@@ -82,6 +82,8 @@ class TestFormantGradientTrainer:
             genome = self.c_Genome(tmp_path) if kind == FormantModelKind.HYBRID else ""
             settings = TrainingSettings("gru" if kind == FormantModelKind.GRU else "translation")
             settings.m_change({"steps": 200, "check_every": 40, "learning_rate": 0.05})
+            if kind == FormantModelKind.GRU:
+                settings.m_change({"minutes": 0})  # the steps alone end it
             settings.m_save(run)
             trainer = FormantGradientTrainer(store, run)
             result = trainer.m_train(kind, 0, genome)

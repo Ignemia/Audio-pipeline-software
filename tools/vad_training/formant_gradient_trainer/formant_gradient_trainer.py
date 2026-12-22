@@ -282,7 +282,7 @@ class FormantGradientTrainer:
                 if excerpt < features.shape[1]:
                     begin = int(torch.randint(0, features.shape[1] - excerpt + 1, (1,)))
                     part = slice(begin, begin + excerpt)
-                used = (time.time() - began) / (60.0 * plan.m_get("minutes"))
+                used = (time.time() - began) / plan.m_seconds()
                 used = max(used, step / wanted if wanted else 0.0)
                 for group in optimiser.param_groups:
                     group["lr"] = Formant_Pace(plan.m_get("learning_rate"), step, used)
@@ -304,7 +304,7 @@ class FormantGradientTrainer:
                     break
                 began += waited
                 last = bool(wanted and step >= wanted)
-                last = last or time.time() - began > 60.0 * plan.m_get("minutes")
+                last = last or time.time() - began > plan.m_seconds()
                 if step % every and step > 1 and not last:
                     continue
                 self.__m_practise(False)
