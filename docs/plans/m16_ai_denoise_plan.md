@@ -2,6 +2,7 @@
 
 > **Status: approved; 16-001 and 16-002 implemented (section 13), 16-003 implemented to revision 1.3 (sections 14 and 15). All automated tests pass; the listening test and a real game are open.** v1.1 swaps Tasks 16-001 and 16-003 as the user asked: 16-001 (settings, GUI, API), 16-002 (Inworld), 16-003 (node, DSP, final docs).
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m16&tab=plan` (data: `docs/deck_data/plans/m16.json`, `m16_t16002.json`, `m16_t16003.json`).
+> **Models changed (user, 2026-12-22):** DPDFNet on the processor only; FastEnhancer S and M and Inworld on graphics cards and NPUs. See [`m16_people_first_denoise_plan.md`](./m16_people_first_denoise_plan.md); this file describes what is built today.
 > **Research**: [`../dsp_research/ai_denoise.md`](../dsp_research/ai_denoise.md).
 
 ## 0. Requirement recap

@@ -82,7 +82,7 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 3** | **13** | Neural Speech Gate & Multi-Client API Hook Node | `speech_gate` node (Silero v5 → own causal CNN), level gate, onset protection, lookahead, and multi-client SSE hook (`/api/hooks/vad/stream`) for external Push-to-Talk | 🟢 Completed 2026-12-21 for Phases 1-3 (13-001/13-001b/13-001c/13-001d/13-003 implemented; manual TC21/TC23 in backlog). Deferred to the late prototype stage by the user: 13-002 training run, 13-004 speaker recognition, 13-005 push-to-talk scanner |
 | **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
 | **Phase 4** | **15** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
-| **Phase 4** | **16** | AI Denoise: DPDFNet & Inworld on the GPU | DPDFNet-8/-2 through DirectML, Inworld in its own process, late-frame fallback, settings & GUI | ⚪ Pending |
+| **Phase 4** | **16** | AI Denoise: DPDFNet, FastEnhancer & Inworld | DPDFNet on the processor, FastEnhancer and Inworld on graphics cards and NPUs, Inworld in its own process, late-frame fallback, settings & GUI | ⚪ Pending |
 | **Phase 4** | **17** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **18** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
 | **Phase 5** | **19** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
@@ -713,11 +713,11 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 ---
 
-## MILESTONE 16: AI Denoise: DPDFNet & Inworld on the GPU
+## MILESTONE 16: AI Denoise: DPDFNet, FastEnhancer & Inworld
 
 Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md) · research: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md)
 
-Plan v2.2 for Tasks 16-004 to 16-007 (awaiting approval): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
+Plan v2.3 for Tasks 16-004 to 16-007 (models decided 2026-12-22, start of coding awaiting approval): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
 
 ### Task 16-001: Denoise settings, GUI, API and shared model library
 - [x] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Built before the node (Task 16-003).
@@ -798,7 +798,7 @@ Plan v2.2 for Tasks 16-004 to 16-007 (awaiting approval): [`docs/plans/m16_peopl
     - [ ] Manual testing (Test Case 28)
 
 ### Task 16-007: Graphics cards and NPUs (awaiting approval)
-- [ ] Windows ML instead of the DirectML package, FastEnhancer (S, M, L) instead of DPDFNet on every graphics card, Inworld on a chosen second NVIDIA card, DeepFilterNet3 on the Intel NPU, and Inworld on Mac graphics.
+- [ ] Windows ML instead of the DirectML package, FastEnhancer (S, M) instead of DPDFNet on every graphics card and on the Intel NPU, Inworld on a chosen second NVIDIA card, and Inworld on Mac graphics.
   - [x] Plan
   - [ ] Plan review
   - [ ] Implement

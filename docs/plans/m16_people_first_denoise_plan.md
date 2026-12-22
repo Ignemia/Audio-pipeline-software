@@ -1,13 +1,24 @@
-# M16 Plan v2.2: noise removal for six real people
+# M16 Plan v2.3: noise removal for six real people
 
-> **Status: awaiting approval.** No code has been written. Nothing was measured for this plan, as the user asked: the choices rest on published figures, and predictions are marked as such.
+> **Status: models decided by the user (2026-12-22); the start of coding awaits approval.** No code has been written. Nothing was measured for this plan, as the user asked: the choices rest on published figures, and predictions are marked as such.
 > **v2.1 (2026-12-22):** the user rejected "processor only". Everyone now chooses where noise removal runs: processor, any graphics card (also a second one), or NPU. New Task 16-007.
 > **v2.2 (2026-12-22):** DPDFNet no longer runs on graphics cards, because it loads them too much (user). FastEnhancer takes its place there.
+> **v2.3 (2026-12-22):** the user decided the models: DPDFNet on the processor, FastEnhancer S and M and Inworld on graphics cards and NPUs. FastEnhancer-L and DeepFilterNet3 are out.
 > **Tasks:** 16-004 (choosing the device, processor models), 16-005 (sleep while the speech gate is closed), 16-006 (people, profiles, scenarios), 16-007 (graphics cards and NPUs).
 > **People:** [`../USER_STORIES.md`](../USER_STORIES.md). **Evidence:** [`../dsp_research/ai_denoise.md`](../dsp_research/ai_denoise.md) sections 9 and 10.
 > Where this differs from [`m16_ai_denoise_plan.md`](./m16_ai_denoise_plan.md), this plan applies once approved.
 
 ## 1. Decision in short
+
+**Decided by the user:**
+
+| Where | Models |
+|---|---|
+| Processor | DPDFNet-8, DPDFNet-2 for weak PCs |
+| Graphics card | FastEnhancer-S or M on any brand; Inworld on NVIDIA and Mac |
+| NPU | FastEnhancer-S or M |
+
+**Proposed with it:**
 
 1. **One setting, "Run noise removal on",** lists what the computer really has: processor, each graphics card by name, NPU. Below it, only the models that work there.
 2. **Automatic uses the processor** on Windows, because it is the only choice that never competes with a game. When a free second card or an NPU is found, the panel recommends it. On a Mac, Automatic uses the graphics part.
@@ -22,10 +33,10 @@
 | Person | Automatic | Graphics card option | NPU option |
 |---|---|---|---|
 | 1 League player | processor, DPDFNet-2 | FastEnhancer-S, if the card has room | none expected in an old PC |
-| 2 Cinematic streamer | processor, DPDFNet-8 | **second NVIDIA card: Inworld. Any other second card: FastEnhancer-L** | Intel Core Ultra 200 or newer: DeepFilterNet3 |
+| 2 Cinematic streamer | processor, DPDFNet-8 | **second NVIDIA card: Inworld. Any other second card: FastEnhancer-M** | **FastEnhancer-M** on an Intel Core Ultra 200 or newer |
 | 3 Discord streamer | processor, DPDFNet-8 | FastEnhancer-M on the processor's built-in graphics, or FastEnhancer-S on the gaming card | same as 2 |
 | 4 Headset gamer | processor, DPDFNet-8 | **FastEnhancer-M on the built-in graphics of the Ryzen 5 7600X**, so the RX 7600 stays free; or FastEnhancer-S on the RX 7600 | none in this processor |
-| 5 Meeting engineer | processor, DPDFNet-8 | **FastEnhancer-M on Intel's built-in graphics or the professional card** | **DeepFilterNet3 on the Intel NPU** |
+| 5 Meeting engineer | processor, DPDFNet-8 | **FastEnhancer-M on Intel's built-in graphics or the professional card** | **FastEnhancer-M on the Intel NPU** |
 | 6 Therapist | **Mac graphics, Inworld** | the same | none; the processor with DPDFNet-8 is the second choice |
 
 Strength per person: Natural (12 dB) for 2, Strong (42 dB) for 5, Balanced (28 dB) for the others.
@@ -36,8 +47,7 @@ Strength per person: Natural (12 dB) for 2, Strong (42 dB) for 5, Balanced (28 d
 |---|---|---|---|---|---|
 | DPDFNet-2 | **yes** | no, too heavy | no | processor | 10 MB |
 | DPDFNet-8 | **yes** | no, far too heavy | no | processor | 15 MB |
-| FastEnhancer S, M, L | not offered, DPDFNet is better there | **yes, any brand** | not planned | not planned | about 5 to 9 MB |
-| DeepFilterNet3 | not offered | no | **yes, the only one with a public example** | not planned | 16 MB |
+| FastEnhancer S, M | not offered, DPDFNet is better there | **yes, any brand** | **yes, first one we build for it** | not planned | 1 MB (S), 2 MB (M) |
 | Inworld | no, far too slow | NVIDIA only | no | **yes, without PyTorch** | 233 MB plus runtime on Windows; 117 MB on a Mac |
 
 A model is only downloaded when someone chooses it. Nobody downloads more than one or two.
@@ -46,8 +56,8 @@ A model is only downloaded when someone chooses it. Nobody downloads more than o
 
 - **Second graphics card:** a card that draws nothing has all its time free, so the failures we saw under full load do not apply. Inworld lost the fewest whispers in our earlier benchmark (0.6%) and had the best SI-SDR.
 - **Mac graphics:** on a basic M4, a 20 ms piece takes 7.7 ms (8.7 ms at the 95th percentile) in the MLX port by starkdmi. A Mac Studio has a much larger graphics part. The Moonbox version needs only `mlx` and `numpy` from Python.
-- **Intel NPU:** the open project mic-denoise runs DeepFilterNet3 there for Teams calls. It documents two needed changes: a fixed graph without branches, and 256 times larger spectrum values, because the NPU calculates in 16 bits and otherwise returns silence. It publishes no timings and is one month old. DeepFilterNet3 loses whispers, which matters less in a meeting, and removes keyboard noise very well (45 dB in WorkAdventure's test).
-- **FastEnhancer on graphics cards:** designed for streaming with little work per piece. The sizes share the same code, and the device decides which one is preselected (table below).
+- **NPU:** a public port runs FastEnhancer models of size M on an Axera AX650N NPU in about 0.7 ms per 6.7 ms piece, and size S in 0.58 ms per 10.7 ms. Our S and M files already have fixed shapes and no branches, which NPUs require. Nobody has published a run on an Intel NPU, so this is likely but unproven. The project mic-denoise found that Intel's NPU calculates in 16 bits and can turn very quiet sound into silence; therefore every NPU start is compared with the processor's result (`DenoiseOutputCheck`).
+- **FastEnhancer on graphics cards:** designed for streaming with little work per piece. S and M share the same code, and the device decides which one is preselected (table below).
 - **Built-in graphics:** in our earlier measurement FastEnhancer-M needed 3.6 ms (4.2 ms for the slowest 1%) of its 6.7 ms on the small built-in graphics of a Ryzen 9 9900X. The Ryzen 5 7600X has the same kind. That is about half of what this small part can do, and it leaves the gaming card alone. It was not measured with a game running, and built-in graphics can be switched off in the BIOS.
 - **Processor:** DPDFNet scores best in hard noise and keeps whispers.
 
@@ -56,15 +66,15 @@ A model is only downloaded when someone chooses it. Nobody downloads more than o
 | Model | Graphics load | Delay of the model | SI-SDR | Whispers lost | Noise lowered by | Preselected for |
 |---|---|---|---|---|---|---|
 | FastEnhancer-S | **4%** | **21 ms** | 16.0 dB | 6.3% | 19 dB | a card that also runs a game |
-| FastEnhancer-M | 9% | **21 ms** | 17.8 dB | 5.2% | 23 dB | built-in graphics, professional card |
-| FastEnhancer-L | 17% | **21 ms** | 18.4 dB | 5.6% | 25 dB | a second card with nothing else to do |
+| FastEnhancer-M | 9% | **21 ms** | 17.8 dB | 5.2% | 23 dB | built-in graphics, professional card, second card, NPU |
+| FastEnhancer-L, dropped | 17% | **21 ms** | 18.4 dB | 5.6% | 25 dB | – |
 | Inworld | 15% | 71 ms | 20.7 dB (54 clips) | 0.6% (54 clips) | not measured | second NVIDIA card |
 | DPDFNet-2, dropped here | 15% | 60 ms | 18.9 dB | 1.7% | 52 dB | processor only |
 | DPDFNet-8, dropped here | 53% | 60 ms | 19.5 dB | 1.4% | 59 dB | processor only |
 
 - **What FastEnhancer costs:** it leaves more noise than DPDFNet and loses more whispers. The Strong setting (42 dB) cannot be reached with it. That is why Automatic stays on the processor.
 - **What it gains:** about 40 ms less delay and almost no load.
-- **Why L is not the choice everywhere:** it needs nearly twice the load of M for 0.6 dB, and 2.6% of its pieces were late on built-in graphics.
+- **Why L is out:** it needs nearly twice the load of M for 0.6 dB, and 2.6% of its pieces were late on built-in graphics.
 - **In a fully loaded game** FastEnhancer-S still cost about 7% of the frame rate. Built-in graphics or the processor avoid that.
 
 | Published evidence | DPDFNet-2 | DPDFNet-8 | Others |
@@ -77,13 +87,14 @@ A model is only downloaded when someone chooses it. Nobody downloads more than o
 
 | Device | Reason |
 |---|---|
-| AMD NPU (Ryzen AI) | Windows ML offers AMD's part, but we found no real-time noise remover running on it |
-| Plug-in NPU cards (Hailo, MemryX) | no published noise remover found |
+| AMD NPU (Ryzen AI) | Windows ML offers AMD's part. FastEnhancer may run there, but nobody has published it; added only after someone has tried it |
+| Plug-in NPU cards | the M5Stack LLM-8850 card has an AX8850 NPU, a platform the FastEnhancer port names as supported. It needs its own runtime, and we have not found Windows support. Candidate for the streamer later |
 | Intel NPU before Core Ultra 200 | Windows ML asks for Arrow Lake or newer |
 | Inworld on AMD or Intel cards under Windows | the fast version needs NVIDIA; the ONNX version needs 80 ms pieces and about 210 ms of delay |
 | Inworld on a small professional card | an ordinary RTX 3080 laptop card needs 0.76 s per second of sound with the ONNX version. The start check refuses cards that are too slow |
 | Windows Voice Focus (NPU) | only for built-in microphones |
 | Apple Sound Isolation | built into macOS, 92.5 ms delay. Kept as a candidate for the Mac version |
+| FastEnhancer Students | the same small network taught by Inworld, MIT, also removes room sound, which would help person 5. SI-SDR 18.3 dB against 18.1 dB for Inworld in the makers' own test on 431 clips, but weaker on naturalness in rooms, and no whisper figures. **Candidate to replace the files later without new code paths** |
 | VoxLock, Scicom voice isolator | remove other people's voices, but only up to 8 kHz of sound. Candidate for a later "only my voice" option |
 
 ### Predicted processor load (estimates, not measurements)
@@ -120,9 +131,9 @@ Constants: `SPEED_CHECK_HOPS = 100`, `SPEED_LIMIT_P95_MS = 5.0` (DPDFNet-8), `SP
 
 | Part | What is built | Proof available |
 |---|---|---|
-| Any Windows graphics, built-in, first or second card | FastEnhancer S, M and L through DirectML | our earlier measurements |
+| Any Windows graphics, built-in, first or second card | FastEnhancer S and M through DirectML | our earlier measurements |
 | Second NVIDIA card | the existing Inworld process, bound to the chosen card | runs on our RTX 4070 Ti; no published figures for smaller cards |
-| Intel NPU | DeepFilterNet3 as a fixed, 16-bit-safe graph, through OpenVINO from Windows ML | mic-denoise (MIT) |
+| Intel NPU | FastEnhancer S and M through OpenVINO from Windows ML | the same models on an Axera NPU; not yet on Intel |
 | Mac graphics | the Inworld process with the MLX version instead of PyTorch | published M4 and M5 timings |
 
 - **Windows ML** (`onnxruntime-windowsml`, 26 MB) replaces `onnxruntime-directml`. Intel's part comes through Windows and needs Windows 11 24H2; its licence terms are shown before the first download. Older Windows keeps processor and DirectML. Microsoft lists Python 3.10 to 3.13, so on 3.14 we keep the current package.
@@ -133,9 +144,8 @@ Constants: `SPEED_CHECK_HOPS = 100`, `SPEED_LIMIT_P95_MS = 5.0` (DPDFNet-8), `SP
 |---|---|
 | `WindowsMlCatalog` (`dsp_inference`) | new: `m_find(name: str) -> ServiceResult[str]`, `m_install(name: str) -> ServiceResult[bool]` |
 | `OnnxSessionHost` | accepts an `InferenceDeviceInfo` |
-| `FastEnhancerEngine` (`dsp_nodes/denoise`) | new `DenoiseEngine` for S, M and L; transform in `StftFrameProcessor` |
-| `DeepFilterNetEngine` (`dsp_nodes/denoise`) | new `DenoiseEngine`; one frame per call |
-| `DeepFilterNetGraphRewriter` (`dsp_inference`) | new: `m_build(source: Path, target: Path) -> ServiceResult[Path]`; checks its result against the original |
+| `FastEnhancerEngine` (`dsp_nodes/denoise`) | new `DenoiseEngine` for S and M; transform in `StftFrameProcessor` |
+| `DenoiseOutputCheck` (`dsp_nodes/denoise`) | new: `m_matches(engine: DenoiseEngine, reference: DenoiseEngine) -> ServiceResult[bool]`; normal and very quiet speech, at startup on an NPU |
 | `InworldRuntimeLocator`, `InworldEngine` | chosen NVIDIA card; MLX variant on a Mac |
 | `MlxHopHandler` (`dsp_inference`) | new `IHopHandler` next to `InworldHopHandler` |
 
@@ -201,8 +211,8 @@ First start asks **"What do you mostly do?"**. The answer fills in existing sett
 | S14 | Speech gate and denoise node use them; panel line | 16-005 |
 | S15 | Device list, model table, speed check, thread class, setting `device` | 16-004 |
 | S16 | GPU priority and game warning only on the card the game uses; panel | 16-004 |
-| S17 | Windows ML package; FastEnhancer S, M, L; DPDFNet's graphics card path removed; Inworld on a chosen NVIDIA card | 16-007 |
-| S18 | DeepFilterNet3 on the Intel NPU | 16-007 |
+| S17 | Windows ML package; FastEnhancer S and M; DPDFNet's graphics card path removed; Inworld on a chosen NVIDIA card | 16-007 |
+| S18 | FastEnhancer on the Intel NPU, with the output check | 16-007 |
 | S19 | Profiles, API, first-start question, Bluetooth hint | 16-006 |
 | S20 | Mac: Inworld through MLX | 16-007 |
 | S21 | Specifications, docs deck, scenarios | all |
@@ -224,7 +234,7 @@ Tests are written with the code but run only when the user allows testing again.
 | T-16004-03 | device list: two cards of the same name stay apart; a new card does not change the choice |
 | T-16004-04 | the game warning appears only when noise removal runs on the game's card |
 | T-16007-01 | every model in the table matches its processor output on each device it is listed for |
-| T-16007-02 | the rewritten DeepFilterNet3 matches the original and stays correct in 16 bits on very quiet speech |
+| T-16007-02 | the output check refuses an engine that returns silence, NaN or a different sound, also for very quiet speech |
 | T-16007-03 | without Windows ML's Intel part or on older Windows, the NPU is not offered and nothing breaks |
 | T-16007-05 | DPDFNet is never offered on a graphics card; a saved choice of it moves to the processor |
 | T-16007-04 | Inworld opens on the chosen card, not the first |
@@ -244,9 +254,9 @@ Tests are written with the code but run only when the user allows testing again.
 
 | Risk | Answer |
 |---|---|
-| The load on person 1's PC is an estimate, and up to half a core on a four-core laptop is not nothing | sleep removes it while they are silent; the speed check decides on the real machine; DeepFilterNet3 is the next candidate |
+| The load on person 1's PC is an estimate, and up to half a core on a four-core laptop is not nothing | sleep removes it while they are silent; the speed check decides on the real machine |
 | The speech gate misses a whisper, so nothing reaches noise removal | whisper preset in profile 4; 60 ms or more lookahead |
 | Loud keyboard noise opens the gate | noise removal is awake then and removes it |
-| Intel's NPU path has one public example and no timings | the speed check decides on each PC; the processor takes over at startup |
+| No published run of FastEnhancer on an Intel NPU | output check and speed check at startup; the processor takes over; marked "not tried" until someone runs it. If it fails for good, DeepFilterNet3 is the only model with a public example there |
 | More devices mean more combinations to support | the model table allows only the pairs listed; everything else is hidden |
 | Person 6 has to wait for the Rust version for full Mac support | stated openly in the user stories |
