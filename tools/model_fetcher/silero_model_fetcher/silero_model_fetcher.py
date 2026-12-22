@@ -8,7 +8,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import ModelAssetLocator, SpeechGateConstants
+from src.dsp_inference import ModelAssetLocator
+from src.dsp_nodes.speech_gate import SpeechGateConstants
 
 
 class SileroModelFetcher:
@@ -106,7 +107,7 @@ class SileroModelFetcher:
     def s_Main() -> int:
         """CLI: fetch silero_vad.onnx + its MIT LICENSE into the git-ignored assets/models."""
         try:
-            dest = Path(ModelAssetLocator.s_DefaultModelPath()).parent
+            dest = Path(ModelAssetLocator.s_ModelDir())
             result = SileroModelFetcher.s_FetchModelAndLicense(dest)
             print(result.m_get_message(), result.m_get_data())
             return 0 if result.m_is_ok() else 1

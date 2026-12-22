@@ -6,10 +6,9 @@ from pathlib import Path
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import ModelAssetLocator, OnnxSessionHost
 from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate.enums import VadBackendId
-from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator
-from src.dsp_nodes.speech_gate.onnx_session_host import OnnxSessionHost
 from src.dsp_nodes.speech_gate.resonant_cnn_constants import ResonantCnnConstants as R
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.streaming_cmvn import StreamingCmvn
@@ -45,7 +44,7 @@ class ResonantCnnRunner(VadModelRunner):
     def s_DefaultModelPath() -> str:
         """Return <repo>/assets/models/resonant_vad_cnn.onnx next to the Silero default."""
         try:
-            return str(Path(ModelAssetLocator.s_DefaultModelPath()).parent / R.MODEL_FILE_NAME)
+            return str(Path(ModelAssetLocator.s_ModelDir()) / R.MODEL_FILE_NAME)
         except Exception:
             return R.MODEL_FILE_NAME
         finally:

@@ -24,8 +24,6 @@ from src.dsp_nodes.speech_gate.enums import (
 )
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
-from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator
-from src.dsp_nodes.speech_gate.onnx_session_host import OnnxSessionHost
 from src.dsp_nodes.speech_gate.resonant_cnn_constants import ResonantCnnConstants
 from src.dsp_nodes.speech_gate.resonant_cnn_runner import ResonantCnnRunner
 from src.dsp_nodes.speech_gate.silero_vad_runner import SileroVadRunner
@@ -65,8 +63,6 @@ __all__ = [
     "SpeechGateEventRing",
     "VadEdgePublisher",
     "VadModelRunner",
-    "OnnxSessionHost",
-    "ModelAssetLocator",
     "ResonantCnnConstants",
     "ResonantCnnRunner",
     "SileroVadRunner",

@@ -14,7 +14,7 @@ from src.audio import AudioEngineService, AudioEngineStatus, INodeCommandExecuto
 from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.speech_gate import VadBackendId
-from tools.model_fetcher import SileroModelFetcher
+from tools.model_fetcher import PinnedModelFetcher, SileroModelFetcher
 
 
 class SpeechGateApiWiring:
@@ -91,6 +91,7 @@ class SpeechGateApiWiring:
                 fetch_fn,
                 model_path,
                 on_complete=lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
+                spec_fetch_fn=PinnedModelFetcher().m_fetch,
             )
             models_ok = ModelController(downloads).m_register_routes(router)
             return VadHookController(hook).m_register_routes(router) and models_ok

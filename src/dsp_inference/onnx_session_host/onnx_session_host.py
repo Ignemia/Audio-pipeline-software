@@ -5,11 +5,12 @@ import importlib.util
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_inference.enums import InferenceDevice
+from src.dsp_inference.inference_constants import InferenceConstants as C
 
 
 class OnnxSessionHost:
-    """Single-threaded CPU inference session loaded on demand via importlib."""
+    """Single-threaded sequential inference session, on the CPU or one DirectML adapter."""
 
     def __init__(self) -> None:
         """Start without a session."""
@@ -33,27 +34,38 @@ class OnnxSessionHost:
         finally:
             pass
 
-    def m_load(self, model_path: str) -> ServiceResult[bool]:
-        """Create a 1-thread sequential CPU session; errors are returned, never raised."""
+    def m_load(
+        self,
+        model_path: str,
+        device: InferenceDevice = InferenceDevice.CPU,
+        adapter_index: int = 0,
+    ) -> ServiceResult[bool]:
+        """Create a session on the device; errors are returned, never raised."""
         try:
             if not OnnxSessionHost.s_IsRuntimeAvailable():
                 return ServiceResult.s_Err(C.MSG_ONNX_MISSING, StatusCode.ERROR, False)
             ort = importlib.import_module(C.ONNX_MODULE)
-            opts = ort.SessionOptions()
-            opts.intra_op_num_threads = 1
-            opts.inter_op_num_threads = 1
-            opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-            opts.enable_cpu_mem_arena = False
-            session = ort.InferenceSession(
-                model_path, sess_options=opts, providers=["CPUExecutionProvider"]
-            )
+            options = ort.SessionOptions()
+            options.intra_op_num_threads = 1
+            options.inter_op_num_threads = 1
+            options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+            options.enable_cpu_mem_arena = False
+            providers: list[Any] = [C.CPU_PROVIDER]
+            if device == InferenceDevice.DIRECTML:
+                if C.DML_PROVIDER not in ort.get_available_providers():
+                    return ServiceResult.s_Err(C.MSG_DML_MISSING, StatusCode.ERROR, False)
+                options.enable_mem_pattern = False
+                providers = [(C.DML_PROVIDER, {"device_id": adapter_index}), C.CPU_PROVIDER]
+            session = ort.InferenceSession(model_path, sess_options=options, providers=providers)
+            if device == InferenceDevice.DIRECTML and session.get_providers()[0] != C.DML_PROVIDER:
+                return ServiceResult.s_Err(C.MSG_DML_INACTIVE, StatusCode.ERROR, False)
             self.__m_session = session
-            self.__m_input_names = tuple(i.name for i in session.get_inputs())
+            self.__m_input_names = tuple(node.name for node in session.get_inputs())
             self.__m_input_shapes = {
-                i.name: tuple(d if isinstance(d, int) else 1 for d in i.shape)
-                for i in session.get_inputs()
+                node.name: tuple(dim if isinstance(dim, int) else 1 for dim in node.shape)
+                for node in session.get_inputs()
             }
-            self.__m_output_names = tuple(o.name for o in session.get_outputs())
+            self.__m_output_names = tuple(node.name for node in session.get_outputs())
             return ServiceResult.s_Ok(True, C.MSG_ONNX_LOADED)
         except Exception as exc:
             self.__m_session = None
@@ -95,6 +107,17 @@ class OnnxSessionHost:
             return self.__m_output_names
         except Exception:
             return ()
+        finally:
+            pass
+
+    def m_get_metadata(self) -> dict[str, str]:
+        """Return the model's custom metadata (empty when not loaded)."""
+        try:
+            if self.__m_session is None:
+                return {}
+            return dict(self.__m_session.get_modelmeta().custom_metadata_map)
+        except Exception:
+            return {}
         finally:
             pass
 

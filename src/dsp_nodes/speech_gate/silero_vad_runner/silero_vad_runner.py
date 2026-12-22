@@ -5,9 +5,13 @@ import math
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import (
+    InferenceConstants,
+    ModelAssetCatalog,
+    ModelAssetLocator,
+    OnnxSessionHost,
+)
 from src.dsp_nodes.speech_gate.enums import VadBackendId
-from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator
-from src.dsp_nodes.speech_gate.onnx_session_host import OnnxSessionHost
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
@@ -33,7 +37,10 @@ class SileroVadRunner(VadModelRunner):
     def m_load(self, model_path: str) -> ServiceResult[bool]:
         """Verify the pinned model, open the session and validate the I/O names."""
         try:
-            resolved = ModelAssetLocator().m_resolve(model_path)
+            spec = ModelAssetCatalog.s_Get(InferenceConstants.ID_SILERO).m_get_data()
+            if spec is None:
+                return ServiceResult.s_Err(C.MSG_MODEL_UNKNOWN, StatusCode.ERROR, False)
+            resolved = ModelAssetLocator().m_resolve(spec, model_path)
             path = resolved.m_get_data()
             if resolved.m_is_err() or not path:
                 return ServiceResult.s_Err(resolved.m_get_message(), StatusCode.ERROR, False)
@@ -46,7 +53,7 @@ class SileroVadRunner(VadModelRunner):
             name_in, name_state, name_sr = C.SILERO_INPUT_NAMES
             self.__m_feeds = {name_in: self.__m_x, name_state: self.__m_state, name_sr: self.__m_sr}
             self.m_reset()
-            return ServiceResult.s_Ok(True, C.MSG_MODEL_OK)
+            return ServiceResult.s_Ok(True, InferenceConstants.MSG_MODEL_OK)
         except Exception as exc:
             return ServiceResult.s_Err(f"Silero load failed: {exc}", StatusCode.ERROR, False)
         finally:

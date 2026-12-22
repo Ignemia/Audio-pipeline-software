@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import OnnxSessionHost
+from src.dsp_inference import OnnxSessionHost
 from src.dsp_nodes.speech_gate import ResonantCnnConstants as R
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
