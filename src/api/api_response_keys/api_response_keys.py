@@ -7,6 +7,7 @@ class ApiResponseKeys:
     NAME: str = "name"
     VERSION: str = "version"
     UPTIME_SEC: str = "uptime_sec"
+    INSTANCE: str = "instance"
     ENGINE_STATUS: str = "engine_status"
     ENGINE_CONFIG: str = "engine_config"
     DSP_ERRORS: str = "dsp_errors"

@@ -1,5 +1,7 @@
 """Global engine state, device/buffer reconfiguration, monitor, and loopback controller."""
 
+import os
+
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
@@ -101,6 +103,7 @@ class EngineControlController(BaseApiController):
         try:
             result: dict[str, object] = {
                 ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
+                ApiResponseKeys.INSTANCE: os.getpid(),
                 ApiResponseKeys.ENGINE_CONFIG: self.__m_engine.m_get_config().m_to_dict(),
                 ApiResponseKeys.DSP_ERRORS: {
                     ApiResponseKeys.COUNT: self.__m_engine.m_get_dsp_error_count(),
