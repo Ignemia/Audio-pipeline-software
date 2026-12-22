@@ -8,7 +8,7 @@ from src.dsp_inference import IHopHandler
 
 
 class EchoHopHandler(IHopHandler):
-    """A hop whose first sample is negative takes delay_s to answer."""
+    """A hop whose first sample is negative, and a reset, take delay_s."""
 
     def __init__(self, delay_s: float = 0.0) -> None:
         """Store the slow path duration."""
@@ -32,8 +32,9 @@ class EchoHopHandler(IHopHandler):
             pass
 
     def m_reset(self) -> bool:
-        """Nothing to reset."""
+        """As slow as a model that prepares a fresh stream."""
         try:
+            time.sleep(self.m_delay_s)
             return True
         except Exception:
             return False

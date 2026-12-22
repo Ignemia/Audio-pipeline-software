@@ -1,8 +1,11 @@
 """One model per session: chosen at startup, kept when late, changed only by a restart."""
 
+from src.dsp_inference import GpuSchedulingPriority
 from src.dsp_nodes.denoise import (
     DenoiseEngineId,
+    DenoiseEngineLoader,
     DenoiseHealth,
+    DenoiseInferenceWorker,
     DenoiseParameterConfig,
 )
 from src.dsp_nodes.denoise import DenoiseParamKeys as P
@@ -39,6 +42,26 @@ class TestDenoiseFixedModel:
             assert factory.m_planned == ["auto@auto"]
             assert factory.m_created == [DenoiseEngineId.DPDFNET_2]
             assert node.m_get_denoise_status()["engine"] == "dpdfnet2"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_loading_lasts_until_the_node_is_ready(self) -> None:
+        """No "keeps failing" between the loaded model and the first clean block."""
+        try:
+            worker = DenoiseInferenceWorker()
+            factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
+            loader = DenoiseEngineLoader(factory, worker, GpuSchedulingPriority())
+            seen: list[DenoiseHealth] = []
+
+            def on_loaded() -> bool:
+                """Look at the state while the node gets ready."""
+                seen.append(loader.m_get_idle_health())
+                return True
+
+            assert loader.m_load("auto", "auto", 48000, on_loaded).m_is_ok()
+            assert seen == [DenoiseHealth.WARMING_UP] and not loader.m_is_loading()
         except Exception:
             raise
         finally:

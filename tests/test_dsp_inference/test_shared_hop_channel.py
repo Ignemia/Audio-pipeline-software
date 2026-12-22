@@ -45,6 +45,11 @@ class TestSharedHopChannel:
             assert not channel.m_exchange(slow, hop_out, 20.0)
             assert channel.m_exchange(np.full(480, 7.0, np.float32), hop_out, 2000.0)
             assert hop_out[0] == 14.0
+            assert channel.m_request_reset()
+            assert not channel.m_wait_for_reset(20.0)  # the reset takes 0.3 s
+            assert channel.m_wait_for_reset(2000.0)
+            assert channel.m_exchange(np.full(480, 8.0, np.float32), hop_out, 100.0)
+            assert hop_out[0] == 16.0
             assert channel.m_request_stop()
             assert child.wait(timeout=10.0) == 0
         except Exception:
