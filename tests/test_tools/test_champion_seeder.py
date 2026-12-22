@@ -135,6 +135,23 @@ class TestChampionSeeder:
         finally:
             pass
 
+    def test_translation_under_way_is_reported(self, tmp_path: Path) -> None:
+        """The window can say how long NEAT and HYBRID still wait."""
+        try:
+            seeder = ChampionSeeder(EvolutionRunStore(tmp_path))
+            assert seeder.m_translating() == 0.0
+            folder = tmp_path / ChampionSeeder.FOLDER / "one"
+            folder.mkdir(parents=True)
+            link = EvolutionRunFolder(folder)
+            link.m_write_status(state="running", budget_seconds=480.0, trained_seconds=60.0)
+            assert seeder.m_translating() == 420.0
+            link.m_write_status(state="finished")
+            assert seeder.m_translating() == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_better_network_joins_a_running_run(self, tmp_path: Path) -> None:
         """Between phases a NEAT run under way gets the new champion, once."""
         try:
