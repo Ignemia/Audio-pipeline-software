@@ -32,7 +32,7 @@ They stream story games in 4K with every graphics setting at maximum. The room i
 > As a streamer with a good room, I want the last bit of noise gone without anyone hearing that software touched my voice, and without giving up graphics quality.
 
 - **Needs:** nothing extra on the main graphics card, because the game and the video encoder take all of it. A light touch. A delay they can set once in OBS.
-- **We give them:** the choice of the processor, a **second graphics card** (Inworld, the strongest model, on NVIDIA; FastEnhancer on others) or an Intel NPU (*both planned*). **Natural** strength, which only lowers noise by 12 dB.
+- **We give them:** the choice of the processor, a **second graphics card** (Inworld, the strongest model, on NVIDIA; FastEnhancer on others) or an NPU with FastEnhancer (*all planned*). **Natural** strength, which only lowers noise by 12 dB.
 - **Done when:** viewers cannot tell which clip was processed, the stream drops no frames, and quiet or emotional speech survives.
 
 ## 3. The Discord streamer

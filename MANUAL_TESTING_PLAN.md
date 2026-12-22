@@ -693,10 +693,10 @@ Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plan
 
 | Device | Scenario | Passes when |
 |---|---|---|
-| Second graphics card | 28.2 with Inworld or FastEnhancer-L on it | the main card's load is the same as without the app; no game warning appears |
+| Second graphics card | 28.2 with Inworld or FastEnhancer-M on it | the main card's load is the same as without the app; no game warning appears |
 | Gaming card, light model | 28.3 with FastEnhancer-S | graphics load for noise removal at most 5%; note the frame rate next to the processor result |
 | Built-in graphics while a game runs | 28.4 with FastEnhancer-M | the game's frame rate stays within 2%; Late stays below 0.1% |
-| Professional card, Intel built-in graphics, Intel NPU | 28.5 on each | Late stays below 0.1%; turning the 3D model feels the same; keyboard noise is gone |
+| Professional card, Intel built-in graphics, Intel NPU | 28.5 with FastEnhancer-M on each | Late stays below 0.1%; turning the 3D model feels the same; keyboard noise is gone |
 | Mac graphics | 28.6 with Inworld | Late stays below 0.1% for 50 minutes; the Mac stays quiet |
 | Device removed | choose the second card or NPU, take it away or disable it, start the app | the processor takes over and the panel says so |
 
