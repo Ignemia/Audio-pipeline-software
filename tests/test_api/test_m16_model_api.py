@@ -42,7 +42,13 @@ class TestModelApi:
             status, body = router.m_dispatch(HttpMethod.GET, "/api/models")
             assert status == 200
             listed = cast(dict[str, Any], body["data"])["models"]
-            assert [m["id"] for m in listed] == ["dpdfnet8", "dpdfnet2", "silero"]
+            assert [m["id"] for m in listed] == [
+                "dpdfnet8",
+                "dpdfnet2",
+                "fastenhancer_s",
+                "fastenhancer_m",
+                "silero",
+            ]
             status, body = router.m_dispatch(HttpMethod.GET, "/api/models/dpdfnet2")
             assert status == 200
             assert cast(dict[str, Any], body["data"])["license"] == "Apache-2.0"

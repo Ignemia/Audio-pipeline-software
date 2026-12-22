@@ -1,6 +1,7 @@
 """GpuAdapterProbe: vendor mapping, best-adapter choice and safe behaviour off Windows (M16)."""
 
 from src.dsp_inference import GpuAdapterInfo, GpuAdapterProbe, GpuVendor
+from src.dsp_inference.gpu_bus_locator import GpuBusLocator
 from tests.support.stub_gpu_adapter_probe import StubGpuAdapterProbe
 
 
@@ -35,6 +36,11 @@ class TestGpuAdapterProbe:
             assert not same(card("A", (1, 0, 0)), card("A", (2, 0, 0)))
             assert same(card("A", None), card("A", (2, 0, 0)))
             assert not same(card("A", None), card("B", None))
+            # A virtual display (SuperDisplay) copies the card's name but has no slot.
+            assert GpuBusLocator.s_ToSlot(0, 0xFFFF, 0xFFFF) is None
+            real, twin, copy = card("A", (1, 0, 0)), card("A", (2, 0, 0)), card("A", None)
+            assert GpuAdapterProbe.s_WithoutCopies([copy, real]) == (real,)
+            assert GpuAdapterProbe.s_WithoutCopies([real, copy, twin]) == (real, twin)
         except Exception:
             raise
         finally:
