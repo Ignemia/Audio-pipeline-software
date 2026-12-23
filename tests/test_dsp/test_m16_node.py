@@ -16,6 +16,7 @@ from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
 BLOCK = 480
 ALLOC_BUDGET_BYTES = 2048
+LARGE_BLOCKS = (2048, 4096, 8192, 16384)
 FORBIDDEN = (
     "np.zeros(",
     "np.empty(",
@@ -103,6 +104,32 @@ class TestDenoiseNode:
         finally:
             engine.m_open.set()
             node.m_stop_async_worker()
+
+    def test_first_large_block_grows_no_array(self) -> None:
+        """A host block above every earlier one finds all audio-path arrays already sized."""
+        try:
+            node = H.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+            node.m_process(np.full(BLOCK, 0.1, np.float32))
+            blocks = [np.full(size, 0.1, np.float32) for size in LARGE_BLOCKS]
+            tracemalloc.start()
+            try:
+                before = tracemalloc.take_snapshot()
+                for block in blocks:
+                    node.m_process(block)
+                after = tracemalloc.take_snapshot()
+            finally:
+                tracemalloc.stop()
+            grown = {
+                str(stat.traceback): stat.size_diff
+                for stat in after.compare_to(before, "filename")
+                if stat.size_diff > ALLOC_BUDGET_BYTES
+                and re.search(r"src[\\/](dsp_nodes[\\/]denoise|dsp_math)", str(stat.traceback))
+            }
+            assert grown == {}
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_preview_runs_the_same_model_on_the_processor(self) -> None:
         """A preview copy must not take the graphics card away from the live voice."""

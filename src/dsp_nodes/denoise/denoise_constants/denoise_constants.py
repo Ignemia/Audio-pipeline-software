@@ -46,7 +46,6 @@ class DenoiseConstants:
     OUTPUT_CHECK_MIN_SNR_DB: float = 20.0
     OUTPUT_CHECK_MIN_POWER: float = 1e-12
     MAX_BLOCK_SAMPLES: int = 16384
-    INITIAL_BLOCK_SAMPLES: int = 2048
     RING_CAPACITY: int = 65536
     RATE_MARGIN_SAMPLES: int = 8
     LATE_WINDOW_HOPS: int = 200  # two seconds

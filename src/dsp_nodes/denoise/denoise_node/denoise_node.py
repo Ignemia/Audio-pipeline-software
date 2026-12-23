@@ -69,8 +69,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             self.__m_loader: DenoiseEngineLoader = DenoiseEngineLoader(
                 self.__m_factory, self.__m_worker, self.__m_priority
             )
-            capacity = C.INITIAL_BLOCK_SAMPLES
-            self.__m_mixer: DryWetMixer = DryWetMixer(sample_rate, capacity)
+            self.__m_mixer: DryWetMixer = DryWetMixer(sample_rate, C.MAX_BLOCK_SAMPLES)
             self.__m_delay_line: CircularDelayLine = CircularDelayLine(1)
             self.__m_scratch: np.ndarray = np.zeros((4, C.MAX_BLOCK_SAMPLES), np.float32)
             self.__m_sleep: SilenceSleepController = SilenceSleepController()
@@ -206,7 +205,9 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         try:
             self.__m_worker.m_set_host_rate(self.m_sample_rate)
             lag = self.__m_worker.m_get_lag(C.MAX_BLOCK_SAMPLES, C.MAX_STABILITY_MS)
-            self.__m_delay_line.m_configure(self.__m_worker.m_get_core_delay() + lag)
+            self.__m_delay_line.m_configure(
+                self.__m_worker.m_get_core_delay() + lag, C.MAX_BLOCK_SAMPLES
+            )
             self.__m_block = 0
             self.__m_new_geometry = True
             self.__m_sleep.m_reset()
