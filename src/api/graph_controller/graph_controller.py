@@ -14,14 +14,13 @@ from src.api.graph_controller.utils import (
     Api_Parse_Node_Update_Inputs,
     Api_Serialize_Node_State,
 )
-from src.api.node_id_normalizer import NodeIdNormalizer
 from src.audio import (
     AudioEngineService,
     InlineCommandExecutor,
     INodeCommandExecutor,
     LoopbackTargetResolver,
 )
-from src.common import JsonNumber
+from src.common import JsonNumber, NodeIdNormalizer
 from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy, SettingsJsonKeys
 from src.dsp_core import (
     AudioNode,

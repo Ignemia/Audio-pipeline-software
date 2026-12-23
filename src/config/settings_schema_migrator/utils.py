@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from src.common import JsonNumber
+from src.common import JsonNumber, NodeIdNormalizer
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -175,8 +175,6 @@ def Config_Find_Node_Params(
 ) -> dict[str, object] | None:
     """Return the live params dict of a node entry, matching canonical or DOM-style ids."""
     try:
-        from src.api import NodeIdNormalizer
-
         for raw_id, entry in raw_nodes.items():
             if NodeIdNormalizer.s_Normalize(raw_id) != node_id or not isinstance(entry, dict):
                 continue
@@ -220,8 +218,6 @@ def Config_Upgrade_V3_Node_Params(
 def Config_Upgrade_V4_Denoise(raw_nodes: dict[str, object]) -> bool:
     """Old engines become Automatic, "Off" disables the node, the strength is kept and clamped."""
     try:
-        from src.api import NodeIdNormalizer
-
         config = DenoiseParameterConfig()
         for raw_id, entry in raw_nodes.items():
             if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.DENOISE or not isinstance(
@@ -253,8 +249,6 @@ def Config_Upgrade_V5_Denoise(raw_nodes: dict[str, object]) -> bool:
     DPDFNet, which used to run on the card, now runs on the processor.
     """
     try:
-        from src.api import NodeIdNormalizer
-
         for raw_id, entry in raw_nodes.items():
             if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.DENOISE or not isinstance(
                 entry, dict
