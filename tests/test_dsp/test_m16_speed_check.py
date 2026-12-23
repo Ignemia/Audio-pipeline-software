@@ -7,7 +7,7 @@ import pytest
 
 from src.dsp_core import ServiceResult
 from src.dsp_nodes.denoise import DenoiseEngineChoice, DenoiseEngineId, DenoiseSpeedCheck
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory as Factory
 
@@ -52,7 +52,7 @@ class TestDenoiseSpeedCheck:
             with pytest.MonkeyPatch.context() as patch:
                 patch.setattr(factory, "m_plan", lambda *_: ServiceResult.s_Ok(choices))
                 patch.setattr(DenoiseSpeedCheck, "m_measure", lambda *_: next(times))
-                node = H.s_Make(factory, {"model": model})
+                node = DenoiseHarness.s_Make(factory, {"model": model})
             status = node.m_publish_denoise_status()
             assert status["engine"] == "dpdfnet2" and "DPDFNet-8" in str(status["message"])
         except Exception:

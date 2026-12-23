@@ -55,7 +55,8 @@ class TestUsageProfiles:
             chain = document.m_get_active_nodes()
             assert chain[0] == "input" and chain[-1] == "output"
             assert chain.index("speech_gate") < chain.index("denoise")
-            links = [(e.m_get_source_id(), e.m_get_target_id()) for e in document.m_get_edges()]
+            edges = document.m_get_edges()
+            links = [(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges]
             assert links == list(zip(chain, chain[1:], strict=False))
             nodes = document.m_get_nodes()
             defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
@@ -64,7 +65,8 @@ class TestUsageProfiles:
                 assert set(nodes[node_id].m_get_params()) == set(defaults[node_id])
             lookahead = nodes["speech_gate"].m_get_params()["lookaheadMs"]
             assert lookahead == (120 if profile == UsageProfile.STUDIO_STREAMING else 60)
-            places = [(p.m_get_x(), p.m_get_y()) for p in document.m_get_node_positions().values()]
+            spots = document.m_get_node_positions().values()
+            places = [(spot.m_get_x(), spot.m_get_y()) for spot in spots]
             assert len(set(places)) == len(places)
             assert document.m_get_global_settings().m_get_usage_profile() == profile
         except Exception:

@@ -21,6 +21,7 @@ const sizeText = computed(() => modelSize(status.value.sizeBytes));
 
 // The file only changes during a download, but it is read again each time the panel opens.
 let isFirst = true;
+/** Read the model file state: once on opening, then only during a download. */
 async function refreshModel(): Promise<void> {
   if (!isFirst && !running.value && speechGateModel.known) return;
   isFirst = false;

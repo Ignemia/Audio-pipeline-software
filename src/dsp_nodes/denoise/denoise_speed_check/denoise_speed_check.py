@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_inference import InferenceConstants
 from src.dsp_math import DspUnitConverter
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.win32 import AudioThreadPriority
 
@@ -30,7 +30,7 @@ class DenoiseSpeedCheck:
         Models that pair two hops have no more: their output is due as soon after the second hop.
         """
         try:
-            return p95_ms <= C.SPEED_LIMIT_P95_MS
+            return p95_ms <= DenoiseConstants.SPEED_LIMIT_P95_MS
         except Exception:
             return False
         finally:
@@ -42,8 +42,11 @@ class DenoiseSpeedCheck:
         try:
             priority.m_raise()
             hop = InferenceConstants.HOP_SAMPLES
-            level = float(DspUnitConverter.s_DbToLinear(C.SPEED_CHECK_LEVEL_DB))
-            noise = np.random.default_rng(0).standard_normal((C.SPEED_CHECK_HOPS, hop)) * level
+            level = float(DspUnitConverter.s_DbToLinear(DenoiseConstants.SPEED_CHECK_LEVEL_DB))
+            noise = (
+                np.random.default_rng(0).standard_normal((DenoiseConstants.SPEED_CHECK_HOPS, hop))
+                * level
+            )
             blocks = noise.astype(np.float32)
             out = np.zeros(hop, np.float32)
             times: list[float] = []
@@ -53,12 +56,12 @@ class DenoiseSpeedCheck:
                 began = time.perf_counter()
                 failed += 0 if engine.m_process_hop(block, out) else 1
                 times.append((time.perf_counter() - began) * 1000.0)
-                pause = start + (index + 1) * C.HOP_MS / 1000.0 - time.perf_counter()
+                pause = start + (index + 1) * DenoiseConstants.HOP_MS / 1000.0 - time.perf_counter()
                 if self.__m_is_paced and pause > 0.0:
                     time.sleep(pause)
-            if failed > C.SPEED_CHECK_MAX_FAILED:
+            if failed > DenoiseConstants.SPEED_CHECK_MAX_FAILED:
                 return float("inf")
-            return float(np.percentile(times, C.SPEED_CHECK_PERCENTILE))
+            return float(np.percentile(times, DenoiseConstants.SPEED_CHECK_PERCENTILE))
         except Exception:
             return float("inf")
         finally:

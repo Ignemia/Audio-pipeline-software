@@ -6,12 +6,15 @@ export interface Poller {
   stop: () => void;
 }
 
+/** A timer that runs the task until it is stopped. */
 export function createPoller(task: () => unknown, intervalMs: number): Poller {
   let timer: number | null = null;
+  /** Stop the timer, if one runs. */
   const stop = (): void => {
     if (timer !== null) window.clearInterval(timer);
     timer = null;
   };
+  /** Start a fresh timer. */
   const start = (): void => {
     stop();
     timer = window.setInterval(() => void task(), intervalMs);

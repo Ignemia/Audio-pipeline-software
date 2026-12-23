@@ -27,6 +27,7 @@ export const profileStore = reactive({
 });
 const delayPoller = createPoller(() => loadProfiles(), DELAY_POLL_MS);
 
+/** Read the choices, the saved answer and the chain delay into the store. */
 async function loadProfiles(): Promise<boolean> {
   try {
     const res = await apiCall('GET', PROFILES_URL);
@@ -41,12 +42,14 @@ async function loadProfiles(): Promise<boolean> {
   }
 }
 
+/** Show or hide the question; the delay is only polled while it shows. */
 function setOpen(open: boolean): void {
   profileStore.open = open;
   if (open) delayPoller.start();
   else delayPoller.stop();
 }
 
+/** Show the question, or a message when the app does not answer. */
 export async function openProfiles(): Promise<boolean> {
   if (!(await loadProfiles())) {
     showToast('The app is not running. Start it to choose a profile.', 'error');
@@ -72,6 +75,7 @@ export async function closeProfiles(): Promise<boolean> {
   return isSuccess(res);
 }
 
+/** Apply a profile and show the settings it brought. */
 export async function applyProfile(id: string, earbuds: boolean): Promise<boolean> {
   if (profileStore.busy) return false;
   profileStore.busy = true;

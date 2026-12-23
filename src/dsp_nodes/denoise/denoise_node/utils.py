@@ -3,8 +3,8 @@
 import numpy as np
 
 from src.dsp_math import DryWetMixer, DspUnitConverter
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
-from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
+from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.enums import DenoiseFailPolicy
 
@@ -12,7 +12,7 @@ from src.dsp_nodes.denoise.enums import DenoiseFailPolicy
 def Denoise_Dry_Gain(limit_db: float) -> float:
     """Return how much microphone stays: 10^(-limit/20), and nothing at the maximum."""
     try:
-        if limit_db >= C.MAX_LIMIT_DB:
+        if limit_db >= DenoiseConstants.MAX_LIMIT_DB:
             return 0.0
         return float(DspUnitConverter.s_DbToLinear(-limit_db))
     except Exception:
@@ -24,9 +24,9 @@ def Denoise_Dry_Gain(limit_db: float) -> float:
 def Denoise_Apply_Mix(mixer: DryWetMixer, parameters: dict[str, object], immediate: bool) -> bool:
     """Hand the mix settings to the mixer."""
     try:
-        limit = DenoiseParameterConfig.s_Number(parameters, P.LIMIT)
+        limit = DenoiseParameterConfig.s_Number(parameters, DenoiseParamKeys.LIMIT)
         mixer.m_set_dry_gain(Denoise_Dry_Gain(limit), immediate)
-        policy = DenoiseParameterConfig.s_Text(parameters, P.FAIL_POLICY)
+        policy = DenoiseParameterConfig.s_Text(parameters, DenoiseParamKeys.FAIL_POLICY)
         return mixer.m_set_mute(policy == DenoiseFailPolicy.MUTE.value)
     except Exception:
         return False

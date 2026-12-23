@@ -55,9 +55,9 @@ class TestArchitectureDependencies:
             )
             assert edges
             bad = [
-                f"{e.m_file} -> {e.m_module}"
-                for e in edges
-                if ImportGraphScanner.s_LibraryOf(e.m_module) not in allowed
+                f"{edge.m_file} -> {edge.m_module}"
+                for edge in edges
+                if ImportGraphScanner.s_LibraryOf(edge.m_module) not in allowed
             ]
             assert bad == []
         except Exception:

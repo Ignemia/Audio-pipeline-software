@@ -6,7 +6,7 @@ import sys
 from src.dsp_inference.enums import GpuVendor, InferenceDevice, InferenceDeviceKey
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_adapter_probe import GpuAdapterProbe
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inference_device_info import InferenceDeviceInfo
 from src.dsp_inference.npu_probe import NpuProbe
 
@@ -54,7 +54,7 @@ class InferenceDeviceCatalog:
             if not playing:
                 return None
             first = min(playing, key=lambda card: card.m_index)
-            if first.m_vram_mb >= C.SEPARATE_CARD_MB:
+            if first.m_vram_mb >= InferenceConstants.SEPARATE_CARD_MB:
                 return first
             return max(playing, key=lambda card: card.m_vram_mb)
         except Exception:
@@ -66,7 +66,10 @@ class InferenceDeviceCatalog:
     def s_IsWorkCard(card: GpuAdapterInfo) -> bool:
         """Return True for professional cards, which are bought for work and not for games."""
         try:
-            return any(marker.lower() in card.m_name.lower() for marker in C.WORK_CARD_NAMES)
+            return any(
+                marker.lower() in card.m_name.lower()
+                for marker in InferenceConstants.WORK_CARD_NAMES
+            )
         except Exception:
             return False
         finally:
@@ -101,7 +104,7 @@ class InferenceDeviceCatalog:
                 cards.append(
                     InferenceDeviceInfo(
                         InferenceDevice.DIRECTML,
-                        f"{C.KEY_CARD_PREFIX}{card.m_model_key}-{equal.index(card)}",
+                        f"{InferenceConstants.KEY_CARD_PREFIX}{card.m_model_key}-{equal.index(card)}",
                         name,
                         card.m_vendor,
                         card.m_vram_mb,
@@ -125,7 +128,7 @@ class InferenceDeviceCatalog:
                     InferenceDeviceInfo(
                         InferenceDevice.APPLE_GPU,
                         InferenceDeviceKey.APPLE.value,
-                        C.NAME_APPLE,
+                        InferenceConstants.NAME_APPLE,
                     )
                 )
                 return tuple(found)

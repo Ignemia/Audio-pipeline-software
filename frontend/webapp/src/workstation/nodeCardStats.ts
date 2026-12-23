@@ -65,26 +65,34 @@ const DENOISE_CARD_WORDS: Record<DenoiseHealth, { badge: string; status: string 
   fault: { badge: 'PROBLEM', status: 'Problem' },
 };
 
-function denoiseView(s: NodeBaseState): CardView {
+/** Badge colour: muted when nothing runs, a warning when something is wrong. */
+function denoiseBadgeClass(isInactive: boolean, isTroubled: boolean): string {
+  if (isInactive) return 'ra-badge-bypassed';
+  return isTroubled ? 'ra-badge-warning' : 'ra-badge-active';
+}
+
+/** The denoise card: badge, engine, state and strength. */
+function denoiseView(nodeState: NodeBaseState): CardView {
   const node = denoiseStore.status?.node;
   const built = Boolean(node && node.health !== 'not_built');
-  const engine = node?.engine ? denoiseEngineName(node.engine) : denoiseEngineName(String(s.model ?? 'auto'));
+  const engine = node?.engine ? denoiseEngineName(node.engine) : denoiseEngineName(String(nodeState.model ?? 'auto'));
   const troubled = node?.health === 'dry' || node?.health === 'fault';
   const resting = node?.health === 'running' && node.asleep;
   const words = node?.health ? DENOISE_CARD_WORDS[node.health] : null;
-  const state = !words ? '--' : resting ? 'Resting' : words.status;
+  const liveStatus = resting ? 'Resting' : words?.status;
   return {
     badge: words?.badge ?? '--',
-    badgeClass: s.bypassed || !built ? 'ra-badge-bypassed' : troubled ? 'ra-badge-warning' : 'ra-badge-active',
+    badgeClass: denoiseBadgeClass(Boolean(nodeState.bypassed) || !built, troubled),
     badgeId: 'stat-denoise-badge',
     rows: [
       { label: 'Engine:', value: engine, id: 'stat-denoise-model' },
-      { label: 'Status:', value: state, id: 'stat-denoise-state' },
-      { label: 'Strength:', value: Number(s.limit) >= DENOISE_LIMIT_MAX_DB ? 'Full' : `${s.limit} dB`, id: 'stat-denoise-limit' },
+      { label: 'Status:', value: liveStatus ?? '--', id: 'stat-denoise-state' },
+      { label: 'Strength:', value: Number(nodeState.limit) >= DENOISE_LIMIT_MAX_DB ? 'Full' : `${nodeState.limit} dB`, id: 'stat-denoise-limit' },
     ],
   };
 }
 
+/** What the graph card of a node shows. */
 export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
   switch (type) {
     case 'input': {

@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.model_asset_locator import ModelAssetLocator
 
 
@@ -16,7 +16,10 @@ class InworldRuntimeLocator:
     def __init__(self, runtime_dir: str | None = None) -> None:
         """Default to <repo>/.venv-inworld."""
         try:
-            default = Path(ModelAssetLocator.s_ModelDir()).parents[1] / C.INWORLD_RUNTIME_DIR
+            default = (
+                Path(ModelAssetLocator.s_ModelDir()).parents[1]
+                / InferenceConstants.INWORLD_RUNTIME_DIR
+            )
             self.__m_dir: Path = Path(runtime_dir) if runtime_dir else default
         except Exception as exc:
             raise RuntimeError("Failed to initialize InworldRuntimeLocator") from exc
@@ -59,10 +62,10 @@ class InworldRuntimeLocator:
         """Return the versions this build of the app needs."""
         try:
             return {
-                "inworld_commit": C.INWORLD_COMMIT,
-                "torch": C.INWORLD_TORCH,
-                "triton_windows": C.INWORLD_TRITON_WINDOWS,
-                "weights_revision": C.INWORLD_WEIGHTS_REVISION,
+                "inworld_commit": InferenceConstants.INWORLD_COMMIT,
+                "torch": InferenceConstants.INWORLD_TORCH,
+                "triton_windows": InferenceConstants.INWORLD_TRITON_WINDOWS,
+                "weights_revision": InferenceConstants.INWORLD_WEIGHTS_REVISION,
             }
         except Exception:
             return {}
@@ -74,25 +77,27 @@ class InworldRuntimeLocator:
         try:
             report: dict[str, object] = {
                 "installed": False,
-                "reason": C.MSG_INWORLD_NOT_INSTALLED,
+                "reason": InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
                 "version": "",
-                "install_command": C.INWORLD_INSTALL_COMMAND,
+                "install_command": InferenceConstants.INWORLD_INSTALL_COMMAND,
             }
             if not self.__m_dir.is_dir() or not self.m_python_path().is_file():
                 return ServiceResult.s_Ok(report, "")
-            stamp_path = self.__m_dir / C.INWORLD_STAMP_FILE
+            stamp_path = self.__m_dir / InferenceConstants.INWORLD_STAMP_FILE
             if not stamp_path.is_file():
-                report["reason"] = C.MSG_INWORLD_BROKEN
+                report["reason"] = InferenceConstants.MSG_INWORLD_BROKEN
                 return ServiceResult.s_Ok(report, "")
             stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
             expected = InworldRuntimeLocator.s_ExpectedStamp()
             if any(stamp.get(key) != value for key, value in expected.items()):
-                report["reason"] = C.MSG_INWORLD_OUTDATED
+                report["reason"] = InferenceConstants.MSG_INWORLD_OUTDATED
                 return ServiceResult.s_Ok(report, "")
-            report.update(installed=True, reason="", version=C.INWORLD_COMMIT[:7])
+            report.update(installed=True, reason="", version=InferenceConstants.INWORLD_COMMIT[:7])
             return ServiceResult.s_Ok(report, "")
         except Exception as exc:
-            return ServiceResult.s_Err(f"{C.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR
+            )
         finally:
             pass
 

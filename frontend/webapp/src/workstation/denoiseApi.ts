@@ -48,6 +48,7 @@ export const denoiseStore = reactive({
   offline: false,
 });
 
+/** Turn the server answer into a status, with safe values for anything missing. */
 function parseStatus(data: Record<string, unknown>): DenoiseStatus {
   const npu = record(data.npu);
   const inworld = record(data.inworld);
@@ -83,6 +84,7 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
   };
 }
 
+/** Add each model file's download state to the status. */
 async function withDownloadState(status: DenoiseStatus): Promise<DenoiseStatus> {
   const files = await fetchModelFiles();
   for (const model of status.models) {
@@ -95,6 +97,7 @@ async function withDownloadState(status: DenoiseStatus): Promise<DenoiseStatus> 
   return status;
 }
 
+/** Read the status into the store; false when the server does not answer. */
 export async function fetchDenoiseStatus(): Promise<boolean> {
   try {
     const res = await apiCall('GET', DENOISE_STATUS_URL);
@@ -109,6 +112,7 @@ export async function fetchDenoiseStatus(): Promise<boolean> {
   }
 }
 
+/** Start a model download and keep what went wrong in the store. */
 export async function startDenoiseDownload(modelId: string): Promise<boolean> {
   denoiseStore.message = await requestModelDownload(modelId);
   await fetchDenoiseStatus();

@@ -28,15 +28,15 @@ class ModelDownloadService:
         fetch_fn: Callable[[Path], ServiceResult[str]],
         model_path: str | None = None,
         on_complete: Callable[[], ServiceResult[bool]] | None = None,
-        spec_fetch_fn: Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None = None,
+        fetch_spec_file: Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None = None,
     ) -> None:
         """Bind the Silero fetcher, its path and reload hook, and the fetcher for other models."""
         try:
             self.__m_on_complete: Callable[[], ServiceResult[bool]] | None = on_complete
             self.__m_fetch: Callable[[Path], ServiceResult[str]] = fetch_fn
-            self.__m_spec_fetch: Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None = (
-                spec_fetch_fn
-            )
+            self.__m_fetch_spec_file: (
+                Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None
+            ) = fetch_spec_file
             self.__m_silero_path: str = model_path or ""
             self.__m_locator: ModelAssetLocator = ModelAssetLocator()
             self.__m_lock: threading.Lock = threading.Lock()
@@ -69,7 +69,7 @@ class ModelDownloadService:
                 return ServiceResult.s_Err(
                     found.m_get_message(), StatusCode.INVALID_PARAMETER, False
                 )
-            if model_id != ModelAssetId.SILERO.value and self.__m_spec_fetch is None:
+            if model_id != ModelAssetId.SILERO.value and self.__m_fetch_spec_file is None:
                 return ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, False)
             with self.__m_lock:
                 if ModelDownloadState.RUNNING in self.__m_states.values():
@@ -99,8 +99,8 @@ class ModelDownloadService:
             directory = Path(self.__m_path_for(spec)).parent
             if model_id == ModelAssetId.SILERO.value:
                 res = self.__m_fetch(directory)
-            elif self.__m_spec_fetch is not None:
-                res = self.__m_spec_fetch(spec, directory)
+            elif self.__m_fetch_spec_file is not None:
+                res = self.__m_fetch_spec_file(spec, directory)
             else:
                 res = ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, "")
             reload_res = None

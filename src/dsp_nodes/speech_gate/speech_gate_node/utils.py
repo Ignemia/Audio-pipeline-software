@@ -242,7 +242,7 @@ def Sgate_Finish_Block(
     """Advance hook and telemetry; condition = enabled, faulted; block = n, gain, delay, rate."""
     try:
         enabled, faulted = condition
-        n, gain, latency, sample_rate = block
+        sample_count, gain, latency, sample_rate = block
         warmup = engine.m_get_warmup()
         hook_active = enabled and not faulted and warmup == 0 and engine.m_is_open()
         backend = Sgate_Backend_Name(engine.m_get_runner())
@@ -252,14 +252,16 @@ def Sgate_Finish_Block(
             publisher.m_force_inactive(reason)
         else:
             release = Sgate_Release_Samples(cfg, latency, sample_rate)
-            publisher.m_update(hook_active, engine.m_get_probability(), state, n, release, backend)
+            publisher.m_update(
+                hook_active, engine.m_get_probability(), state, sample_count, release, backend
+            )
         return Sgate_Publish_Block(
             telemetry,
             engine,
             cfg,
             (hook_active, faulted, state, backend),
             (latency, gain, warmup),
-            C.MS_PER_S * n / sample_rate,
+            C.MS_PER_S * sample_count / sample_rate,
         )
     except Exception:
         return False

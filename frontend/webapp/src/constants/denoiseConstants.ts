@@ -23,10 +23,12 @@ export const DENOISE_PRESETS: { id: string; label: string; limit: number }[] = [
   { id: 'maximum', label: 'Maximum', limit: 60 },
 ];
 
+/** The preset with this strength, or 'custom'. */
 export function denoisePresetFor(limit: number): string {
   return DENOISE_PRESETS.find((preset) => Math.abs(preset.limit - limit) <= 0.5)?.id ?? 'custom';
 }
 
+/** The display name of an engine id. */
 export function denoiseEngineName(engine: string): string {
   const names: Record<string, string> = {
     auto: 'Automatic', inworld: 'Inworld', dpdfnet8: 'DPDFNet-8', dpdfnet2: 'DPDFNet-2',

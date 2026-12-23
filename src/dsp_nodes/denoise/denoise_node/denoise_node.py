@@ -25,7 +25,7 @@ from src.dsp_math import (
     SilenceSleepController,
     SleepState,
 )
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
@@ -33,7 +33,7 @@ from src.dsp_nodes.denoise.denoise_node.utils import (
     Denoise_Apply_Mix,
     Denoise_Play_Without_Engine,
 )
-from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
+from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
 from src.dsp_nodes.denoise.denoise_priority_controller import DenoisePriorityController
@@ -60,7 +60,7 @@ class DenoiseNode(
     def __init__(
         self,
         node_id: str = NodeIds.DENOISE,
-        name: str = C.DEFAULT_NAME,
+        name: str = DenoiseConstants.DEFAULT_NAME,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
         engine_factory: IDenoiseEngineFactory | None = None,
@@ -81,7 +81,9 @@ class DenoiseNode(
             self.__m_boost: DenoisePriorityController = DenoisePriorityController(
                 self.__m_worker, self.__m_priority, self.__m_loader.m_get_choice
             )
-            self.__m_mixer: DryWetMixer = DryWetMixer(sample_rate, C.MAX_BLOCK_SAMPLES)
+            self.__m_mixer: DryWetMixer = DryWetMixer(
+                sample_rate, DenoiseConstants.MAX_BLOCK_SAMPLES
+            )
             self.__m_stream: DenoiseStreamAligner = DenoiseStreamAligner(
                 self.__m_worker, self.__m_mixer
             )
@@ -105,7 +107,9 @@ class DenoiseNode(
         """Return the model and device the settings ask for."""
         try:
             text = DenoiseParameterConfig.s_Text
-            return text(self.m_parameters, P.MODEL), text(self.m_parameters, P.DEVICE)
+            return text(self.m_parameters, DenoiseParamKeys.MODEL), text(
+                self.m_parameters, DenoiseParamKeys.DEVICE
+            )
         except Exception:
             return "", ""
         finally:
@@ -133,11 +137,11 @@ class DenoiseNode(
             self.__m_config.m_commit(param_name, value, self.m_parameters)
             changed = self.m_parameters.get(param_name) != before
             Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, self.__m_stream.m_is_unstarted())
-            if changed and param_name == P.STABILITY_MS:
+            if changed and param_name == DenoiseParamKeys.STABILITY_MS:
                 self.__m_stream.m_request_geometry()
-            elif changed and param_name == P.GPU_PRIORITY:
+            elif changed and param_name == DenoiseParamKeys.GPU_PRIORITY:
                 self.__m_apply_priority()
-            elif changed and param_name in (P.MODEL, P.DEVICE):
+            elif changed and param_name in (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE):
                 self.__m_loader.m_forget_failure()
             self.m_bump_param_version()
             return ServiceResult.s_Ok(True, f"Parameter '{param_name}' updated")
@@ -212,7 +216,7 @@ class DenoiseNode(
         """Set the GPU priority; previews leave it alone."""
         try:
             return not self.__m_is_shadow and self.__m_boost.m_apply(
-                DenoiseParameterConfig.s_Text(self.m_parameters, P.GPU_PRIORITY)
+                DenoiseParameterConfig.s_Text(self.m_parameters, DenoiseParamKeys.GPU_PRIORITY)
             )
         except Exception:
             return False
@@ -371,7 +375,7 @@ class DenoiseNode(
     def __m_stability_ms(self) -> float:
         """Return the stability buffer the settings ask for."""
         try:
-            return DenoiseParameterConfig.s_Number(self.m_parameters, P.STABILITY_MS)
+            return DenoiseParameterConfig.s_Number(self.m_parameters, DenoiseParamKeys.STABILITY_MS)
         except Exception:
             return 0.0
         finally:
@@ -387,13 +391,15 @@ class DenoiseNode(
         finally:
             pass
 
-    def __m_update_sleep(self, n: int) -> SleepState:
+    def __m_update_sleep(self, sample_count: int) -> SleepState:
         """Advance the sleep state by one block and return it."""
         try:
             is_present, is_silent, between = self.__m_upstream
-            margin = DspUnitConverter.s_MsToSamples(C.SLEEP_MARGIN_MS, self.m_sample_rate)
+            margin = DspUnitConverter.s_MsToSamples(
+                DenoiseConstants.SLEEP_MARGIN_MS, self.m_sample_rate
+            )
             drain = self.__m_stream.m_get_delay_samples() + between + margin
-            return self.__m_sleep.m_update(is_present, is_silent, n, drain)
+            return self.__m_sleep.m_update(is_present, is_silent, sample_count, drain)
         except Exception:
             return SleepState.ACTIVE
         finally:
@@ -410,14 +416,14 @@ class DenoiseNode(
         finally:
             pass
 
-    def __m_play_without_engine(self, audio_buffer: np.ndarray, n: int) -> np.ndarray:
+    def __m_play_without_engine(self, audio_buffer: np.ndarray, sample_count: int) -> np.ndarray:
         """Nothing loaded: play what the fail policy says."""
         try:
-            policy = DenoiseParameterConfig.s_Text(self.m_parameters, P.FAIL_POLICY)
+            policy = DenoiseParameterConfig.s_Text(self.m_parameters, DenoiseParamKeys.FAIL_POLICY)
             mute = policy == DenoiseFailPolicy.MUTE.value
             silent = mute and self.__m_loader.m_is_loading()
             return Denoise_Play_Without_Engine(
-                audio_buffer, self.__m_stream.m_get_spare(n), self.__m_mixer, silent
+                audio_buffer, self.__m_stream.m_get_spare(sample_count), self.__m_mixer, silent
             )
         except Exception:
             return audio_buffer
@@ -427,20 +433,20 @@ class DenoiseNode(
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Queue the block, take what is clean, mix. Never waits for the engine."""
         try:
-            n = int(audio_buffer.shape[0])
-            if n <= 0 or n > C.MAX_BLOCK_SAMPLES:
+            sample_count = int(audio_buffer.shape[0])
+            if sample_count <= 0 or sample_count > DenoiseConstants.MAX_BLOCK_SAMPLES:
                 return audio_buffer
             if not self.__m_ready:
                 self.__m_request_engine()
-                return self.__m_play_without_engine(audio_buffer, n)
-            if self.__m_stream.m_needs_geometry(n):
-                self.__m_stream.m_set_geometry(n, self.__m_stability_ms())
+                return self.__m_play_without_engine(audio_buffer, sample_count)
+            if self.__m_stream.m_needs_geometry(sample_count):
+                self.__m_stream.m_set_geometry(sample_count, self.__m_stability_ms())
             before = self.__m_sleep.m_get_state()
-            if self.__m_update_sleep(n) == SleepState.ASLEEP:
+            if self.__m_update_sleep(sample_count) == SleepState.ASLEEP:
                 if before != SleepState.ASLEEP:  # clear everything once, on falling asleep
-                    self.__m_stream.m_restart_stream(C.CLEAR_MODEL_MEMORY)
-                return self.__m_stream.m_get_silence(n)
-            out = self.__m_stream.m_process(audio_buffer, n, self.__m_async)
+                    self.__m_stream.m_restart_stream(DenoiseConstants.CLEAR_MODEL_MEMORY)
+                return self.__m_stream.m_get_silence(sample_count)
+            out = self.__m_stream.m_process(audio_buffer, sample_count, self.__m_async)
             self.__m_reporter.m_publish_block(
                 self.m_telemetry, self.__m_stream.m_get_reduction_db()
             )

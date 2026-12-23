@@ -5,7 +5,7 @@ import importlib.util
 from typing import Any, ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 
 
 class WindowsMlCatalog:
@@ -27,7 +27,7 @@ class WindowsMlCatalog:
     def s_IsInstalled() -> bool:
         """Return True when the optional packages are there."""
         try:
-            return importlib.util.find_spec(C.WINML_MODULE) is not None
+            return importlib.util.find_spec(InferenceConstants.WINML_MODULE) is not None
         except Exception:
             return False
         finally:
@@ -37,13 +37,13 @@ class WindowsMlCatalog:
         """Connect to the Windows App SDK once per process and return the catalog."""
         try:
             if WindowsMlCatalog.__m_session is None:
-                bootstrap = self.__m_import(C.WINML_BOOTSTRAP_MODULE)
+                bootstrap = self.__m_import(InferenceConstants.WINML_BOOTSTRAP_MODULE)
                 session = bootstrap.initialize(options=bootstrap.InitializeOptions.NONE)
                 session.__enter__()  # kept open until the process ends
                 WindowsMlCatalog.__m_session = session
-            return self.__m_import(C.WINML_MODULE)
+            return self.__m_import(InferenceConstants.WINML_MODULE)
         except Exception as exc:
-            raise RuntimeError(f"{C.MSG_WINML_MISSING}: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_WINML_MISSING}: {exc}") from exc
         finally:
             pass
 
@@ -54,13 +54,19 @@ class WindowsMlCatalog:
             providers = winml.ExecutionProviderCatalog.get_default().find_all_providers()
             part = next((item for item in providers if item.name == name), None)
             if part is None:
-                return ServiceResult.s_Err(C.MSG_WINML_UNSUPPORTED, StatusCode.ERROR, "")
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_WINML_UNSUPPORTED, StatusCode.ERROR, ""
+                )
             missing = part.ready_state == winml.ExecutionProviderReadyState.NOT_PRESENT
             if missing and not may_download:
-                return ServiceResult.s_Err(C.MSG_WINML_NOT_DOWNLOADED, StatusCode.ERROR, "")
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_WINML_NOT_DOWNLOADED, StatusCode.ERROR, ""
+                )
             result = part.ensure_ready_async().get()
             if result.status != winml.ExecutionProviderReadyResultState.SUCCESS:
-                return ServiceResult.s_Err(C.MSG_WINML_FAILED, StatusCode.ERROR, "")
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_WINML_FAILED, StatusCode.ERROR, ""
+                )
             return ServiceResult.s_Ok(str(part.library_path), "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, "")
@@ -82,7 +88,7 @@ class WindowsMlCatalog:
             found = self.__m_ready(name, True)
             if found.m_is_err():
                 return ServiceResult.s_Err(found.m_get_message(), StatusCode.ERROR, False)
-            return ServiceResult.s_Ok(True, C.MSG_WINML_READY)
+            return ServiceResult.s_Ok(True, InferenceConstants.MSG_WINML_READY)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

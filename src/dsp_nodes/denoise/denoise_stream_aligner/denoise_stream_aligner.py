@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_math import CircularDelayLine, DryWetMixer, DspUnitConverter
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_stream_aligner.utils import Denoise_Reduction_Db
 
@@ -17,7 +17,9 @@ class DenoiseStreamAligner:
             self.__m_worker: DenoiseInferenceWorker = worker
             self.__m_mixer: DryWetMixer = mixer
             self.__m_delay_line: CircularDelayLine = CircularDelayLine(1)
-            self.__m_scratch: np.ndarray = np.zeros((4, C.MAX_BLOCK_SAMPLES), np.float32)
+            self.__m_scratch: np.ndarray = np.zeros(
+                (4, DenoiseConstants.MAX_BLOCK_SAMPLES), np.float32
+            )
             self.__m_block: int = 0
             self.__m_lag: int = 0
             self.__m_delay: int = 0
@@ -32,9 +34,11 @@ class DenoiseStreamAligner:
         """An engine is loaded: size the delay line for the longest delay it can need."""
         try:
             self.__m_worker.m_set_host_rate(host_rate)
-            lag = self.__m_worker.m_get_lag(C.MAX_BLOCK_SAMPLES, C.MAX_STABILITY_MS)
+            lag = self.__m_worker.m_get_lag(
+                DenoiseConstants.MAX_BLOCK_SAMPLES, DenoiseConstants.MAX_STABILITY_MS
+            )
             self.__m_delay_line.m_configure(
-                self.__m_worker.m_get_core_delay() + lag, C.MAX_BLOCK_SAMPLES
+                self.__m_worker.m_get_core_delay() + lag, DenoiseConstants.MAX_BLOCK_SAMPLES
             )
             self.__m_block = 0
             self.__m_new_geometry = True

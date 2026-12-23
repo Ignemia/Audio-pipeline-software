@@ -10,12 +10,12 @@ from src.dsp_graph.audio_pipeline_service.utils import Pipeline_Evaluate_Chain
 from src.dsp_math import SilenceSleepController, SleepState
 from src.dsp_nodes.denoise import DenoiseConstants
 from src.dsp_nodes.speech_gate import FailPolicy, SpeechGateNode
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 from tests.support.scripted_vad_runner import ScriptedVadRunner
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 from tests.support.stub_delay_node import StubDelayNode
 from tests.support.stub_gate_node import StubGateNode
 
@@ -33,7 +33,7 @@ class TestDenoiseSleep:
         """Return a loaded node and its engine."""
         try:
             engine = FakeDenoiseEngine()
-            return H.s_Make(FakeDenoiseEngineFactory(engine)), engine
+            return DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine)), engine
         except Exception:
             raise
         finally:
@@ -77,7 +77,7 @@ class TestDenoiseSleep:
         try:
             node, _ = self.c_Node()
             gate = StubGateNode()
-            signal = H.s_Tone(TOTAL / 48000)
+            signal = DenoiseHarness.s_Tone(TOTAL / 48000)
             out = self.c_Run((gate, node), gate, signal)
             delay = node.m_get_latency_samples()
             expected = self.c_Expected(signal, delay, (CLOSE_AT, OPEN_AT))
@@ -94,7 +94,7 @@ class TestDenoiseSleep:
         try:
             node, engine = self.c_Node()
             gate = StubGateNode()
-            self.c_Run((gate, node), gate, H.s_Tone(2.0), (CLOSE_AT, 2 * CLOSE_AT))
+            self.c_Run((gate, node), gate, DenoiseHarness.s_Tone(2.0), (CLOSE_AT, 2 * CLOSE_AT))
             hops = engine.m_hops
             assert node.m_publish_denoise_status()["asleep"] is True
             hum = np.full(BLOCK, 1e-5, np.float32)
@@ -110,7 +110,7 @@ class TestDenoiseSleep:
         """T-16005-04: a short pause sounds as if the node had never thought of resting."""
         try:
             pause = (CLOSE_AT, CLOSE_AT + 2 * BLOCK)
-            signal = H.s_Tone(2.0)
+            signal = DenoiseHarness.s_Tone(2.0)
             node, engine = self.c_Node()
             gate = StubGateNode()
             out = self.c_Run((gate, node), gate, signal, pause)
@@ -137,9 +137,9 @@ class TestDenoiseSleep:
             }
             if case == "gate off":
                 gate.m_set_enabled(False)
-            signal = H.s_Tone(2.0)
+            signal = DenoiseHarness.s_Tone(2.0)
             self.c_Run(chains[case], gate, signal, (0, signal.size))
-            assert engine.m_hops == signal.size // H.HOP
+            assert engine.m_hops == signal.size // DenoiseHarness.HOP
             status = node.m_publish_denoise_status()
             assert status["asleep"] is False and status["speech_gate_first"] is False
         except Exception:
@@ -155,7 +155,7 @@ class TestDenoiseSleep:
                 node, engine = self.c_Node()
                 gate = StubGateNode()
                 chain = (gate, DummyGainNode(default_gain=1.0), StubDelayNode(between), node)
-                self.c_Run(chain, gate, H.s_Tone(2.0), (CLOSE_AT, 2 * CLOSE_AT))
+                self.c_Run(chain, gate, DenoiseHarness.s_Tone(2.0), (CLOSE_AT, 2 * CLOSE_AT))
                 counts.append(engine.m_hops)
             assert counts[1] - counts[0] == 4800 // BLOCK
         except Exception:
@@ -182,17 +182,22 @@ class TestDenoiseSleep:
         ("changes", "silent"),
         [
             ({}, True),
-            ({K.KEY_FLOOR: -80.0}, True),
-            ({K.KEY_FLOOR: -40.0}, False),
-            ({K.KEY_GATE_MODE: K.MODE_OBSERVE}, False),
+            ({SpeechGateTestConstants.KEY_FLOOR: -80.0}, True),
+            ({SpeechGateTestConstants.KEY_FLOOR: -40.0}, False),
+            ({SpeechGateTestConstants.KEY_GATE_MODE: SpeechGateTestConstants.MODE_OBSERVE}, False),
         ],
     )
     def test_speech_gate_reports_silence(self, changes: dict[str, object], silent: bool) -> None:
         """Only a closed gate that really mutes counts as silence; bypassing it wakes the node."""
         try:
             quiet = np.zeros(200, np.float32)
-            gate = SpeechGateNode(runner=ScriptedVadRunner(quiet, K.HOP_SILERO))
-            params: dict[str, object] = {K.KEY_FAIL_POLICY: FailPolicy.FAIL_CLOSED.value, **changes}
+            gate = SpeechGateNode(
+                runner=ScriptedVadRunner(quiet, SpeechGateTestConstants.HOP_SILERO)
+            )
+            params: dict[str, object] = {
+                SpeechGateTestConstants.KEY_FAIL_POLICY: FailPolicy.FAIL_CLOSED.value,
+                **changes,
+            }
             applied = gate.m_apply_parameter_batch(params)
             assert applied.m_is_ok(), applied.m_get_message()
             for _ in range(200):

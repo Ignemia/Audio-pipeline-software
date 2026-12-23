@@ -9,8 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.dsp_inference import InferenceConstants as C
-from src.dsp_inference import InworldRuntimeLocator, SharedHopChannel
+from src.dsp_inference import InferenceConstants, InworldRuntimeLocator, SharedHopChannel
 from src.dsp_nodes.denoise import InworldEngine
 from tools.inworld_runtime import InworldRuntimeInstaller
 
@@ -35,22 +34,22 @@ class TestInworldRuntimeLocator:
     def test_runtime_states(self, tmp_path: Path) -> None:
         """Missing, broken, outdated and ready give the right reason."""
         try:
-            runtime = tmp_path / C.INWORLD_RUNTIME_DIR
-            assert self.c_Report(runtime)["reason"] == C.MSG_INWORLD_NOT_INSTALLED
+            runtime = tmp_path / InferenceConstants.INWORLD_RUNTIME_DIR
+            assert self.c_Report(runtime)["reason"] == InferenceConstants.MSG_INWORLD_NOT_INSTALLED
             python = InworldRuntimeLocator(str(runtime)).m_python_path()
             python.parent.mkdir(parents=True)
             python.write_bytes(b"")
-            assert self.c_Report(runtime)["reason"] == C.MSG_INWORLD_BROKEN
-            stamp = runtime / C.INWORLD_STAMP_FILE
+            assert self.c_Report(runtime)["reason"] == InferenceConstants.MSG_INWORLD_BROKEN
+            stamp = runtime / InferenceConstants.INWORLD_STAMP_FILE
             stamp.write_text(json.dumps({"torch": "1.0"}), encoding="utf-8")
-            assert self.c_Report(runtime)["reason"] == C.MSG_INWORLD_OUTDATED
+            assert self.c_Report(runtime)["reason"] == InferenceConstants.MSG_INWORLD_OUTDATED
             stamp.write_text(json.dumps(InworldRuntimeLocator.s_ExpectedStamp()), encoding="utf-8")
             report = self.c_Report(runtime)
             assert report["installed"] is True and report["reason"] == ""
             environment = InworldRuntimeLocator(str(runtime)).m_child_environment()
             assert environment["HF_HUB_OFFLINE"] == "1" and "PYTHONPATH" not in environment
             missing = InworldEngine(InworldRuntimeLocator(str(tmp_path / "none")))
-            assert missing.m_start().m_get_message() == C.MSG_INWORLD_NOT_INSTALLED
+            assert missing.m_start().m_get_message() == InferenceConstants.MSG_INWORLD_NOT_INSTALLED
         except Exception:
             raise
         finally:
@@ -67,7 +66,10 @@ class TestInworldRuntimeLocator:
                 InworldRuntimeLocator(str(tmp_path / "x"))
             ).m_get_steps()
             text = " ".join(" ".join(step) for step in steps)
-            assert C.INWORLD_COMMIT in text and C.INWORLD_WEIGHTS_REVISION in text
+            assert (
+                InferenceConstants.INWORLD_COMMIT in text
+                and InferenceConstants.INWORLD_WEIGHTS_REVISION in text
+            )
         except Exception:
             raise
         finally:
@@ -76,7 +78,7 @@ class TestInworldRuntimeLocator:
     @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
     def test_engine_runs_a_child_process(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Start, pair hops into 20 ms blocks, report the delay, stop (echo child)."""
-        monkeypatch.setenv("RA_HOP_SIZE", str(C.INWORLD_BLOCK_SAMPLES))
+        monkeypatch.setenv("RA_HOP_SIZE", str(InferenceConstants.INWORLD_BLOCK_SAMPLES))
         engine = InworldEngine(
             child_script=str(ECHO_CHILD),
             python_path=sys.executable,

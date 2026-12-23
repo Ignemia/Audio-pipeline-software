@@ -29,6 +29,7 @@ export const LOW_QUALITY_MIC_HINT =
   'This microphone only delivers telephone quality. Bluetooth headsets do that during calls. A wired or USB microphone, or the one of your webcam, sounds much better.';
 const LOW_QUALITY_MAX_HZ = 24000;
 
+/** True when the microphone offers only telephone sample rates. */
 export function isLowQualityMic(dev: AudioDeviceItem | undefined): boolean {
   const rates = dev?.supported_rates ?? dev?.rates ?? [];
   return rates.length > 0 && Math.max(...rates) <= LOW_QUALITY_MAX_HZ;

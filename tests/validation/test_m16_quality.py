@@ -13,7 +13,7 @@ from src.dsp_inference import (
 )
 from src.dsp_nodes.denoise import DpdfNetEngine
 from tests.support import SampleAudioConstants
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 
 SECONDS = 10
 
@@ -26,10 +26,10 @@ class TestDenoiseQuality:
         """Read a sample and remove rumble below 100 Hz, as the high-pass node would."""
         try:
             rate, data = wavfile.read(SampleAudioConstants.PATH.parent / name)
-            assert rate == H.RATE
+            assert rate == DenoiseHarness.RATE
             filtered = sosfilt(
-                butter(4, 100.0, "highpass", fs=H.RATE, output="sos"),
-                data[: SECONDS * H.RATE].astype(np.float64) / 32768.0,
+                butter(4, 100.0, "highpass", fs=DenoiseHarness.RATE, output="sos"),
+                data[: SECONDS * DenoiseHarness.RATE].astype(np.float64) / 32768.0,
             )
             return np.asarray(filtered, np.float32)
         except Exception:
@@ -66,9 +66,10 @@ class TestDenoiseQuality:
                 noisy = self.c_Load(f"speaker_{speaker}_noisy_48k.wav")
                 assert engine.m_reset()
                 out = np.zeros_like(noisy)
-                for start in range(0, noisy.size, H.HOP):
+                for start in range(0, noisy.size, DenoiseHarness.HOP):
                     assert engine.m_process_hop(
-                        noisy[start : start + H.HOP], out[start : start + H.HOP]
+                        noisy[start : start + DenoiseHarness.HOP],
+                        out[start : start + DenoiseHarness.HOP],
                     )
                 delay = engine.m_get_core_latency_samples()
                 gain = self.c_SiSdr(out[delay:], clean[:-delay]) - self.c_SiSdr(noisy, clean)

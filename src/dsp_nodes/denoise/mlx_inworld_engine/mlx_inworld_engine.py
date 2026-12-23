@@ -5,8 +5,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants as C
-from src.dsp_inference import MlxHopHandler
+from src.dsp_inference import InferenceConstants, MlxHopHandler
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
 
@@ -17,7 +16,7 @@ class MlxInworldEngine(PairedHopEngine):
     def __init__(
         self,
         handler: MlxHopHandler | None = None,
-        block_timeout_ms: float = C.INWORLD_BLOCK_TIMEOUT_MS,
+        block_timeout_ms: float = InferenceConstants.INWORLD_BLOCK_TIMEOUT_MS,
     ) -> None:
         """handler replaces the real model in tests."""
         try:
@@ -37,7 +36,7 @@ class MlxInworldEngine(PairedHopEngine):
             self.m_close()
             self.__m_thread = ThreadPoolExecutor(1, DenoiseConstants.MLX_THREAD_NAME)
             warmed = self.__m_thread.submit(self.__m_handler.m_warm_up).result(
-                timeout=C.INWORLD_START_TIMEOUT_S
+                timeout=InferenceConstants.INWORLD_START_TIMEOUT_S
             )
             if warmed.m_is_err():
                 self.m_close()
@@ -45,7 +44,7 @@ class MlxInworldEngine(PairedHopEngine):
         except Exception as exc:
             self.m_close()
             return ServiceResult.s_Err(
-                f"{C.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
+                f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
             )
         finally:
             pass
@@ -104,7 +103,7 @@ class MlxInworldEngine(PairedHopEngine):
             if self.__m_thread is None:
                 return False
             return self.__m_thread.submit(self.__m_handler.m_reset).result(
-                timeout=C.INWORLD_START_TIMEOUT_S
+                timeout=InferenceConstants.INWORLD_START_TIMEOUT_S
             )
         except Exception:
             return False

@@ -8,9 +8,14 @@ import tracemalloc
 import numpy as np
 import pytest
 
-from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth, DenoiseNode
-from src.dsp_nodes.denoise import DenoiseParamKeys as P
-from tests.support.denoise_harness import DenoiseHarness as H
+from src.dsp_nodes.denoise import (
+    DenoiseEngineId,
+    DenoiseFailPolicy,
+    DenoiseHealth,
+    DenoiseNode,
+    DenoiseParamKeys,
+)
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
@@ -40,8 +45,10 @@ class TestDenoiseNode:
         """Clean voice, then raw microphone or silence, then clean voice, without a click."""
         try:
             engine = FakeDenoiseEngine(gain=0.25)
-            node = H.s_Make(FakeDenoiseEngineFactory(engine), {P.FAIL_POLICY: policy.value})
-            signal = H.s_Tone(3.0)
+            node = DenoiseHarness.s_Make(
+                FakeDenoiseEngineFactory(engine), {DenoiseParamKeys.FAIL_POLICY: policy.value}
+            )
+            signal = DenoiseHarness.s_Tone(3.0)
             out = np.zeros_like(signal)
             for index in range(0, signal.size, BLOCK):
                 engine.m_late = 48000 <= index < 96000
@@ -64,10 +71,10 @@ class TestDenoiseNode:
     def test_no_allocation_no_wait(self) -> None:
         """A frozen engine never holds up the audio thread, and nothing piles up in memory."""
         engine = FakeDenoiseEngine()
-        node = H.s_Make(FakeDenoiseEngineFactory(engine))
+        node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
         try:
             assert node.m_start_async_worker().m_is_ok()
-            tone = H.s_Tone(1.0)
+            tone = DenoiseHarness.s_Tone(1.0)
             blocks = [tone[i : i + BLOCK].copy() for i in range(0, tone.size, BLOCK)]
             node.m_process(blocks[0])
             assert engine.m_entered.wait(timeout=5.0)
@@ -108,7 +115,7 @@ class TestDenoiseNode:
     def test_first_large_block_grows_no_array(self) -> None:
         """A host block above every earlier one finds all audio-path arrays already sized."""
         try:
-            node = H.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+            node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
             node.m_process(np.full(BLOCK, 0.1, np.float32))
             blocks = [np.full(size, 0.1, np.float32) for size in LARGE_BLOCKS]
             tracemalloc.start()
@@ -141,7 +148,7 @@ class TestDenoiseNode:
                 factory = FakeDenoiseEngineFactory(
                     FakeDenoiseEngine(), running, FakeDenoiseEngineFactory.GAME_CARD
                 )
-                node = H.s_Make(factory)
+                node = DenoiseHarness.s_Make(factory)
                 assert node.m_create_audition_clone().m_load_engine().m_is_ok()
                 assert factory.m_created == [running, expected]
                 assert factory.m_places == ["gpu-game", "cpu"]
@@ -154,7 +161,7 @@ class TestDenoiseNode:
         """Without a DPDFNet model a preview passes the microphone instead."""
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(), DenoiseEngineId.INWORLD)
-            clone = H.s_Make(factory).m_create_audition_clone()
+            clone = DenoiseHarness.s_Make(factory).m_create_audition_clone()
             factory.m_engine = None
             assert clone.m_load_engine().m_is_err()
             assert factory.m_created == [DenoiseEngineId.INWORLD]
@@ -176,14 +183,14 @@ class TestDenoiseNode:
 
     def test_worker_thread_delivers_the_clean_voice(self) -> None:
         """Paced like a sound card, the threaded path plays the engine's output."""
-        node = H.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=0.25)), {})
+        node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=0.25)), {})
         try:
             assert node.m_start_async_worker().m_is_ok()
-            tone = H.s_Tone(1.0)
+            tone = DenoiseHarness.s_Tone(1.0)
             out = np.zeros_like(tone)
             began = time.perf_counter()
             for index in range(0, tone.size, BLOCK):
-                time.sleep(max(began + index / H.RATE - time.perf_counter(), 0.0))
+                time.sleep(max(began + index / DenoiseHarness.RATE - time.perf_counter(), 0.0))
                 out[index : index + BLOCK] = node.m_process(tone[index : index + BLOCK].copy())
             half = tone.size // 2
             ratio = float(np.sqrt(np.mean(out[half:] ** 2) / np.mean(tone[half:] ** 2)))
@@ -198,10 +205,10 @@ class TestDenoiseNode:
     def test_bad_microphone_samples_stay_out_of_the_engine(self) -> None:
         """NaN blocks give finite output and the node recovers."""
         try:
-            node = H.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
-            tone = H.s_Tone(1.0)
+            node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+            tone = DenoiseHarness.s_Tone(1.0)
             tone[4800:5280] = np.nan
-            out = H.s_Run(node, tone, BLOCK)
+            out = DenoiseHarness.s_Run(node, tone, BLOCK)
             assert np.all(np.isfinite(out)) and float(np.max(np.abs(out[24000:]))) > 0.4
         except Exception:
             raise

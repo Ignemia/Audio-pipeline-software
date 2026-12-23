@@ -61,7 +61,7 @@ class TestDenoiseStatusApi:
             assert data["inworld"]["installed"] is False
             assert data["inworld"]["reason"] == "not installed"
             assert data["recommended_device"] == "" and data["npu"]["present"] is False
-            assert [m["id"] for m in data["models"]] == [
+            assert [item["id"] for item in data["models"]] == [
                 "dpdfnet8",
                 "dpdfnet2",
                 "fastenhancer_s",

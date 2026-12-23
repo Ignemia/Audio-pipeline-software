@@ -16,6 +16,7 @@ function claimNotice(notice: string): boolean {
   }
 }
 
+/** Show the server's settings notice once; true when it was shown. */
 export async function showSettingsNotice(): Promise<boolean> {
   try {
     const res = await apiCall('GET', '/api/settings');

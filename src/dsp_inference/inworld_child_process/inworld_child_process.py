@@ -12,7 +12,7 @@ from typing import IO
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_runtime_locator import InworldRuntimeLocator
 from src.dsp_inference.shared_hop_channel import SharedHopChannel
 from src.win32 import ProcessHandle
@@ -29,7 +29,7 @@ class InworldChildProcess:
         locator: InworldRuntimeLocator | None = None,
         child_script: str | None = None,
         python_path: str | None = None,
-        start_timeout_s: float = C.INWORLD_START_TIMEOUT_S,
+        start_timeout_s: float = InferenceConstants.INWORLD_START_TIMEOUT_S,
         cuda_index: int = -1,
     ) -> None:
         """child_script and python_path replace the real process in tests.
@@ -42,7 +42,9 @@ class InworldChildProcess:
             self.__m_python: str | None = python_path
             self.__m_cuda_index: int = cuda_index
             self.__m_start_timeout_s: float = start_timeout_s
-            self.__m_channel: SharedHopChannel = SharedHopChannel(C.INWORLD_BLOCK_SAMPLES)
+            self.__m_channel: SharedHopChannel = SharedHopChannel(
+                InferenceConstants.INWORLD_BLOCK_SAMPLES
+            )
             self.__m_process: subprocess.Popen | None = None
             self.__m_log: IO[bytes] | None = None
             self.__m_delay: int = 0
@@ -60,7 +62,7 @@ class InworldChildProcess:
                 return ServiceResult.s_Ok(self.__m_python, "")
             report = self.__m_locator.m_probe().m_get_data() or {}
             if not report.get("installed"):
-                reason = str(report.get("reason", C.MSG_INWORLD_NOT_INSTALLED))
+                reason = str(report.get("reason", InferenceConstants.MSG_INWORLD_NOT_INSTALLED))
                 return ServiceResult.s_Err(reason, StatusCode.ERROR, "")
             return ServiceResult.s_Ok(str(self.__m_locator.m_python_path()), "")
         except Exception as exc:
@@ -94,7 +96,7 @@ class InworldChildProcess:
             log_dir = self.__m_locator.m_get_dir()
             log_dir = log_dir if log_dir.is_dir() else Path(tempfile.gettempdir())
             # Held open for the child's lifetime and closed in m_close.
-            self.__m_log = open(log_dir / C.INWORLD_LOG_FILE, "wb")  # noqa: SIM115
+            self.__m_log = open(log_dir / InferenceConstants.INWORLD_LOG_FILE, "wb")  # noqa: SIM115
             flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
             self.__m_process = subprocess.Popen(
                 [
@@ -114,7 +116,7 @@ class InworldChildProcess:
                     break
                 time.sleep(0.02)
             if self.__m_channel.m_get_status() != SharedHopChannel.STATUS_READY:
-                reason = f"{C.MSG_INWORLD_START_FAILED}: {self.__m_log_tail()}"
+                reason = f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {self.__m_log_tail()}"
                 self.m_close()
                 return ServiceResult.s_Err(reason, StatusCode.ERROR, False)
             self.__m_delay = self.__m_channel.m_get_delay_samples()
@@ -122,11 +124,11 @@ class InworldChildProcess:
             self.__m_gpu_process = ProcessHandle(
                 self.__m_child_pid, ProcessHandle.ACCESS_SET_AND_QUERY
             )
-            return ServiceResult.s_Ok(True, C.MSG_INWORLD_READY)
+            return ServiceResult.s_Ok(True, InferenceConstants.MSG_INWORLD_READY)
         except Exception as exc:
             self.m_close()
             return ServiceResult.s_Err(
-                f"{C.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
+                f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
             )
         finally:
             pass
@@ -153,7 +155,7 @@ class InworldChildProcess:
         """Worker thread: get a fresh stream from the child and wait until it is ready."""
         try:
             return self.__m_channel.m_request_reset() and self.__m_channel.m_wait_for_reset(
-                C.INWORLD_RESET_TIMEOUT_MS
+                InferenceConstants.INWORLD_RESET_TIMEOUT_MS
             )
         except Exception:
             return False

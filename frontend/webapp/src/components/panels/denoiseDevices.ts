@@ -3,8 +3,15 @@ import type { DenoiseDevice, DenoiseStatus } from '../../workstation/denoiseApi'
 
 const PROCESSOR_MODELS: string[] = ['dpdfnet8', 'dpdfnet2'];
 
+/** Words in front of a device name; the processor needs none. */
+function kindPrefix(kind: DenoiseDevice['kind']): string {
+  if (kind === 'cpu') return '';
+  return kind === 'npu' ? 'AI processor (NPU): ' : 'Graphics card: ';
+}
+
+/** The device's line in the device list: what it is, its name and its caveats. */
 export function deviceLabel(device: DenoiseDevice): string {
-  const kind = device.kind === 'cpu' ? '' : device.kind === 'npu' ? 'AI processor (NPU): ' : 'Graphics card: ';
+  const kind = kindPrefix(device.kind);
   const notes = [device.used_by_games ? 'used by your games' : '', device.untried ? 'not tried yet' : ''].filter(Boolean);
   return `${kind}${device.name}${notes.length ? ` (${notes.join(', ')})` : ''}`;
 }
@@ -14,9 +21,10 @@ export function missingDeviceLabel(key: string): string {
   return key === 'gpu' ? 'The strongest graphics card' : 'A device that is not connected';
 }
 
+/** The device saved under this key; the old key "gpu" means the graphics card with the most memory. */
 export function findDevice(status: DenoiseStatus | null, key: string): DenoiseDevice | null {
   const devices = status?.devices ?? [];
-  if (key === 'gpu') return devices.filter((item) => item.kind === 'directml').sort((a, b) => b.memory_mb - a.memory_mb)[0] ?? null;
+  if (key === 'gpu') return devices.filter((item) => item.kind === 'directml').sort((first, second) => second.memory_mb - first.memory_mb)[0] ?? null;
   return devices.find((item) => item.key === key) ?? null;
 }
 
@@ -27,6 +35,7 @@ export function modelsFor(status: DenoiseStatus | null, key: string): string[] {
   return apple && status?.inworld.installed ? apple.models : findDevice(status, 'cpu')?.models ?? PROCESSOR_MODELS;
 }
 
+/** True when the model can run without a download or install; also true while the status is unknown. */
 export function isInstalled(status: DenoiseStatus | null, model: string): boolean {
   if (!status) return true;
   if (model === 'inworld') return status.inworld.installed;

@@ -88,6 +88,7 @@ class TestWindowsMlCatalog:
             commands: list[str] = []
 
             def run(command: list[str]) -> int:
+                """Record the command; fail the install of the NPU requirements."""
                 text = " ".join(command)
                 commands.append(text)
                 return 1 if "requirements-npu.txt" in text else 0

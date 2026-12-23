@@ -5,7 +5,7 @@ import sys
 from collections.abc import Callable
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 
 
 class GpuSchedulingPriority:
@@ -67,7 +67,9 @@ class GpuSchedulingPriority:
             level = self.LEVEL_HIGH if enabled else self.LEVEL_NORMAL
             if self.__m_set(handle, level) == 0 and self.__m_get(handle) == level:
                 return ServiceResult.s_Ok(enabled, "")
-            return ServiceResult.s_Err(C.MSG_PRIORITY_REFUSED, StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                InferenceConstants.MSG_PRIORITY_REFUSED, StatusCode.ERROR, False
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

@@ -16,6 +16,7 @@ export interface ModelFileStatus {
   loaded: boolean;
 }
 
+/** The download state in a server value; unknown values count as idle. */
 export function downloadStateOf(value: unknown): DownloadState {
   return (DOWNLOAD_STATES as readonly string[]).includes(text(value)) ? (value as DownloadState) : 'idle';
 }
@@ -25,6 +26,7 @@ export function modelSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Turn one server entry into a model file status. */
 function parseModelFile(data: Record<string, unknown>): ModelFileStatus {
   return {
     state: downloadStateOf(data.state),
@@ -36,6 +38,7 @@ function parseModelFile(data: Record<string, unknown>): ModelFileStatus {
   };
 }
 
+/** One model file by its id; null when the server does not answer. */
 export async function fetchModelFile(modelId: string): Promise<ModelFileStatus | null> {
   try {
     const res = await apiCall('GET', `${MODELS_URL}/${modelId}`);

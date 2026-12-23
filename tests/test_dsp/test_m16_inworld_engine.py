@@ -1,7 +1,7 @@
 """Inworld in the node: a crash restarts the same model."""
 
 from src.dsp_nodes.denoise import DenoiseHealth, DenoiseInferenceWorker
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.virtual_clock import VirtualClock
 
@@ -16,8 +16,8 @@ class TestInworldInNode:
             engine = FakeDenoiseEngine()
             worker = DenoiseInferenceWorker(clock=clock.m_now)
             assert engine.m_start().m_is_ok()
-            assert worker.m_configure(H.RATE, engine).m_is_ok()
-            hop = H.s_Tone(0.01)
+            assert worker.m_configure(DenoiseHarness.RATE, engine).m_is_ok()
+            hop = DenoiseHarness.s_Tone(0.01)
             for crash in range(1, 4):
                 clock.m_set(float(crash))
                 engine.m_alive = False

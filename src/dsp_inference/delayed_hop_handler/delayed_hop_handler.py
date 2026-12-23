@@ -7,7 +7,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.i_hop_handler import IHopHandler
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 
 
 class DelayedHopHandler(IHopHandler):
@@ -55,20 +55,30 @@ class DelayedHopHandler(IHopHandler):
             shortfall = 0
             times: list[float] = []
             for index in range(blocks):
-                block = (noise.standard_normal(C.INWORLD_BLOCK_SAMPLES) * 0.02).astype(np.float32)
+                block = (
+                    noise.standard_normal(InferenceConstants.INWORLD_BLOCK_SAMPLES) * 0.02
+                ).astype(np.float32)
                 began = time.perf_counter()
                 out = self.m_push(block)
                 times.append((time.perf_counter() - began) * 1000.0)
                 if not np.isfinite(out).all():
-                    return ServiceResult.s_Err(C.MSG_INWORLD_NOT_FINITE, StatusCode.ERROR)
+                    return ServiceResult.s_Err(
+                        InferenceConstants.MSG_INWORLD_NOT_FINITE, StatusCode.ERROR
+                    )
                 produced += out.size
-                shortfall = max(shortfall, (index + 1) * C.INWORLD_BLOCK_SAMPLES - produced)
+                shortfall = max(
+                    shortfall, (index + 1) * InferenceConstants.INWORLD_BLOCK_SAMPLES - produced
+                )
             self.__m_delay = shortfall
             if not self.m_reset():
-                return ServiceResult.s_Err(C.MSG_INWORLD_START_FAILED, StatusCode.ERROR)
-            return ServiceResult.s_Ok(times, C.MSG_INWORLD_READY)
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_START_FAILED, StatusCode.ERROR
+                )
+            return ServiceResult.s_Ok(times, InferenceConstants.MSG_INWORLD_READY)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{C.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR
+            )
         finally:
             pass
 
@@ -78,8 +88,8 @@ class DelayedHopHandler(IHopHandler):
             if not self.m_open_stream():
                 return False
             self.__m_queue = np.zeros(self.__m_delay, np.float32)
-            silence = np.zeros(C.INWORLD_BLOCK_SAMPLES, np.float32)
-            ignored = np.zeros(C.INWORLD_BLOCK_SAMPLES, np.float32)
+            silence = np.zeros(InferenceConstants.INWORLD_BLOCK_SAMPLES, np.float32)
+            ignored = np.zeros(InferenceConstants.INWORLD_BLOCK_SAMPLES, np.float32)
             return all(self.m_handle(silence, ignored) for _ in range(self.RESET_BLOCKS))
         except Exception:
             return False
@@ -93,10 +103,10 @@ class DelayedHopHandler(IHopHandler):
             if not np.isfinite(out).all():
                 return False
             self.__m_queue = np.concatenate((self.__m_queue, out))
-            if self.__m_queue.size < C.INWORLD_BLOCK_SAMPLES:
+            if self.__m_queue.size < InferenceConstants.INWORLD_BLOCK_SAMPLES:
                 return False
-            hop_out[:] = self.__m_queue[: C.INWORLD_BLOCK_SAMPLES]
-            self.__m_queue = self.__m_queue[C.INWORLD_BLOCK_SAMPLES :]
+            hop_out[:] = self.__m_queue[: InferenceConstants.INWORLD_BLOCK_SAMPLES]
+            self.__m_queue = self.__m_queue[InferenceConstants.INWORLD_BLOCK_SAMPLES :]
             return True
         except Exception:
             return False

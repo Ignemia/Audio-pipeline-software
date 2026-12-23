@@ -6,7 +6,7 @@ from typing import ClassVar
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import OverarchingPresetId, UsageProfile
 from src.config.pipeline_state_store_service import PipelineStateStoreService
-from src.config.settings_json_keys import SettingsJsonKeys as K
+from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.usage_profile_catalog import UsageProfileCatalog
 from src.config.user_settings_document import UserSettingsDocument
@@ -88,9 +88,9 @@ class UsageProfileService:
             raw = self.__m_store.m_get_state_dict()
             UsageProfileService.c_WriteNodes(raw, nodes)
             UsageProfileService.c_WriteGraph(raw, list(nodes))
-            shared = section(raw, K.GLOBAL)
-            shared[K.USAGE_PROFILE] = profile.value
-            shared[K.ACTIVE_OVERARCHING] = OverarchingPresetId.CUSTOM.value
+            shared = section(raw, SettingsJsonKeys.GLOBAL)
+            shared[SettingsJsonKeys.USAGE_PROFILE] = profile.value
+            shared[SettingsJsonKeys.ACTIVE_OVERARCHING] = OverarchingPresetId.CUSTOM.value
             return UserSettingsDocument.s_FromDict(raw, strict=True)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
@@ -102,18 +102,18 @@ class UsageProfileService:
         """Switch the profile's nodes on with its parameters, keeping the KEPT ones."""
         try:
             section = UsageProfileService.c_Section
-            saved = section(raw, K.NODES)
+            saved = section(raw, SettingsJsonKeys.NODES)
             for node_id, params in nodes.items():
                 entry = section(saved, node_id)
-                before = section(entry, K.PARAMS)
+                before = section(entry, SettingsJsonKeys.PARAMS)
                 for key in UsageProfileService.KEPT.get(node_id, ()):
                     params[key] = before.get(key, params.get(key))
                 entry.update(
                     {
-                        K.ENABLED: True,
-                        K.BYPASSED: False,
-                        K.ACTIVE_PRESET: None,
-                        K.PARAMS: params,
+                        SettingsJsonKeys.ENABLED: True,
+                        SettingsJsonKeys.BYPASSED: False,
+                        SettingsJsonKeys.ACTIVE_PRESET: None,
+                        SettingsJsonKeys.PARAMS: params,
                     }
                 )
             return True
@@ -128,16 +128,18 @@ class UsageProfileService:
         try:
             section = UsageProfileService.c_Section
             chain = [GraphConstants.INPUT_NODE_ID, *node_ids, GraphConstants.OUTPUT_NODE_ID]
-            graph = section(raw, K.GRAPH)
-            graph[K.ACTIVE_NODES] = chain
-            graph[K.EDGES] = [
+            graph = section(raw, SettingsJsonKeys.GRAPH)
+            graph[SettingsJsonKeys.ACTIVE_NODES] = chain
+            graph[SettingsJsonKeys.EDGES] = [
                 GraphEdge(source, target).m_to_dict()
                 for source, target in zip(chain, chain[1:], strict=False)
             ]
             output = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
-            graph[K.AUDITION] = output.m_to_dict()
+            graph[SettingsJsonKeys.AUDITION] = output.m_to_dict()
             places = UsageProfileService.c_Places(chain)
-            section(section(raw, K.LAYOUT), K.NODE_POSITIONS).update(places)
+            section(section(raw, SettingsJsonKeys.LAYOUT), SettingsJsonKeys.NODE_POSITIONS).update(
+                places
+            )
             return True
         except Exception as exc:
             raise ValueError(f"Profile wiring failed: {exc}") from exc
@@ -187,7 +189,7 @@ class UsageProfileService:
         """Remember that the question was answered with "keep my settings"."""
         try:
             saved = self.__m_store.m_update_global_settings(
-                {K.USAGE_PROFILE: UsageProfile.SKIPPED.value}, propagate_mode=False
+                {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}, propagate_mode=False
             )
             if saved.m_is_err():
                 return ServiceResult.s_Err(saved.m_get_message(), saved.m_get_code())

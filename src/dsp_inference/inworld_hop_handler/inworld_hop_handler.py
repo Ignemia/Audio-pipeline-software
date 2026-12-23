@@ -7,13 +7,13 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.delayed_hop_handler import DelayedHopHandler
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 
 
 class InworldHopHandler(DelayedHopHandler):
     """The PyTorch model on an NVIDIA card, one 20 ms block at a time."""
 
-    RESET_BLOCKS: int = C.INWORLD_RESET_BLOCKS
+    RESET_BLOCKS: int = InferenceConstants.INWORLD_RESET_BLOCKS
 
     def __init__(self) -> None:
         """Nothing is loaded until m_warm_up."""
@@ -41,9 +41,9 @@ class InworldHopHandler(DelayedHopHandler):
         """Open a windowed stream that replays CUDA graphs."""
         try:
             self.__m_session = self.__m_model.stream(
-                block_frames=C.INWORLD_BLOCK_HOPS,
+                block_frames=InferenceConstants.INWORLD_BLOCK_HOPS,
                 cuda_graphs=True,
-                window_frames=C.INWORLD_WINDOW_FRAMES,
+                window_frames=InferenceConstants.INWORLD_WINDOW_FRAMES,
             )
             return True
         except Exception as exc:
@@ -67,26 +67,32 @@ class InworldHopHandler(DelayedHopHandler):
             self.__m_torch = importlib.import_module("torch")
             isolation = importlib.import_module("inworld.voice_isolation")
             if not self.__m_torch.cuda.is_available():
-                return ServiceResult.s_Err(C.MSG_INWORLD_NO_CUDA, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_NO_CUDA, StatusCode.ERROR, False
+                )
             self.__m_torch.set_grad_enabled(False)
             self.__m_model = isolation.VoiceIsolator(
-                C.INWORLD_REPO_ID,
+                InferenceConstants.INWORLD_REPO_ID,
                 mode="streaming",
-                lookahead_frames=C.INWORLD_LOOKAHEAD_FRAMES,
+                lookahead_frames=InferenceConstants.INWORLD_LOOKAHEAD_FRAMES,
                 device="cuda",
             )
-            measured = self.m_measure(C.INWORLD_WARMUP_BLOCKS)
+            measured = self.m_measure(InferenceConstants.INWORLD_WARMUP_BLOCKS)
             times = measured.m_get_data()
             if measured.m_is_err() or times is None:
                 return ServiceResult.s_Err(measured.m_get_message(), StatusCode.ERROR, False)
-            self.__m_p99_ms = float(np.percentile(times[C.INWORLD_WARMUP_SKIP :], 99))
-            if self.__m_p99_ms > C.INWORLD_SLOW_P99_MS:
+            self.__m_p99_ms = float(
+                np.percentile(times[InferenceConstants.INWORLD_WARMUP_SKIP :], 99)
+            )
+            if self.__m_p99_ms > InferenceConstants.INWORLD_SLOW_P99_MS:
                 # A game may be running already: load anyway and only report it.
-                return ServiceResult.s_Ok(True, f"{C.MSG_INWORLD_SLOW} ({self.__m_p99_ms:.1f} ms)")
-            return ServiceResult.s_Ok(True, C.MSG_INWORLD_READY)
+                return ServiceResult.s_Ok(
+                    True, f"{InferenceConstants.MSG_INWORLD_SLOW} ({self.__m_p99_ms:.1f} ms)"
+                )
+            return ServiceResult.s_Ok(True, InferenceConstants.MSG_INWORLD_READY)
         except Exception as exc:
             return ServiceResult.s_Err(
-                f"{C.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
+                f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
             )
         finally:
             pass

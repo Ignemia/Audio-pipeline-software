@@ -1,7 +1,7 @@
 """One model on one device."""
 
 from src.dsp_inference import InferenceDevice, InferenceDeviceInfo
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.enums import DenoiseEngineId
 
 
@@ -34,9 +34,9 @@ class DenoiseEngineChoice:
         """Return a sentence part such as "DPDFNet-8 on the processor"."""
         try:
             on_processor = self.m_device.m_kind == InferenceDevice.CPU
-            place = C.NAME_THE_PROCESSOR if on_processor else self.m_device.m_name
+            place = DenoiseConstants.NAME_THE_PROCESSOR if on_processor else self.m_device.m_name
             model = self.m_engine_id.value
-            return f"{C.ENGINE_NAMES.get(model, model)} on {place}"
+            return f"{DenoiseConstants.ENGINE_NAMES.get(model, model)} on {place}"
         except Exception:
             return ""
         finally:

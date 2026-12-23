@@ -5,9 +5,9 @@ from typing import Any, ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceDeviceKey
-from src.dsp_math import DspValueValidator as V
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
-from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
+from src.dsp_math import DspValueValidator
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
+from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_preset_catalog import DenoisePresetCatalog
 from src.dsp_nodes.denoise.enums import (
     DenoiseEngineId,
@@ -28,28 +28,31 @@ class DenoiseParameterConfig:
     )
 
     CHOICES: ClassVar[dict[str, tuple[str, ...]]] = {
-        P.MODEL: USER_ENGINES,
-        P.PRESET: tuple(item.value for item in DenoisePresetId),
-        P.FAIL_POLICY: tuple(item.value for item in DenoiseFailPolicy),
-        P.GPU_PRIORITY: tuple(item.value for item in DenoiseGpuPriority),
+        DenoiseParamKeys.MODEL: USER_ENGINES,
+        DenoiseParamKeys.PRESET: tuple(item.value for item in DenoisePresetId),
+        DenoiseParamKeys.FAIL_POLICY: tuple(item.value for item in DenoiseFailPolicy),
+        DenoiseParamKeys.GPU_PRIORITY: tuple(item.value for item in DenoiseGpuPriority),
     }
 
     RANGES: ClassVar[dict[str, tuple[float, float]]] = {
-        P.LIMIT: (C.MIN_LIMIT_DB, C.MAX_LIMIT_DB),
-        P.STABILITY_MS: (C.MIN_STABILITY_MS, C.MAX_STABILITY_MS),
+        DenoiseParamKeys.LIMIT: (DenoiseConstants.MIN_LIMIT_DB, DenoiseConstants.MAX_LIMIT_DB),
+        DenoiseParamKeys.STABILITY_MS: (
+            DenoiseConstants.MIN_STABILITY_MS,
+            DenoiseConstants.MAX_STABILITY_MS,
+        ),
     }
 
     def __init__(self) -> None:
         """Stateless apart from the defaults."""
         try:
             self.__m_defaults: dict[str, object] = {
-                P.MODEL: DenoiseEngineId.AUTO.value,
-                P.LIMIT: C.DEFAULT_LIMIT_DB,
-                P.PRESET: DenoisePresetId.BALANCED.value,
-                P.FAIL_POLICY: DenoiseFailPolicy.DRY.value,
-                P.STABILITY_MS: C.DEFAULT_STABILITY_MS,
-                P.DEVICE: InferenceDeviceKey.AUTO.value,
-                P.GPU_PRIORITY: DenoiseGpuPriority.AUTO.value,
+                DenoiseParamKeys.MODEL: DenoiseEngineId.AUTO.value,
+                DenoiseParamKeys.LIMIT: DenoiseConstants.DEFAULT_LIMIT_DB,
+                DenoiseParamKeys.PRESET: DenoisePresetId.BALANCED.value,
+                DenoiseParamKeys.FAIL_POLICY: DenoiseFailPolicy.DRY.value,
+                DenoiseParamKeys.STABILITY_MS: DenoiseConstants.DEFAULT_STABILITY_MS,
+                DenoiseParamKeys.DEVICE: InferenceDeviceKey.AUTO.value,
+                DenoiseParamKeys.GPU_PRIORITY: DenoiseGpuPriority.AUTO.value,
             }
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseParameterConfig") from exc
@@ -101,14 +104,22 @@ class DenoiseParameterConfig:
         """Side-effect-free check; data is the normalized value."""
         try:
             if name in self.CHOICES:
-                return V.s_ParseStrChoice(value, self.CHOICES[name], C.MSG_INVALID_VALUE)
+                return DspValueValidator.s_ParseStrChoice(
+                    value, self.CHOICES[name], DenoiseConstants.MSG_INVALID_VALUE
+                )
             if name in self.RANGES:
-                return V.s_ParseFiniteFloat(value, *self.RANGES[name], C.MSG_OUT_OF_RANGE)
-            if name == P.DEVICE:
-                known = isinstance(value, str) and re.fullmatch(C.DEVICE_PATTERN, value)
-                return V.s_ParseStrChoice(value, (value,) if known else (), C.MSG_INVALID_VALUE)
+                return DspValueValidator.s_ParseFiniteFloat(
+                    value, *self.RANGES[name], DenoiseConstants.MSG_OUT_OF_RANGE
+                )
+            if name == DenoiseParamKeys.DEVICE:
+                known = isinstance(value, str) and re.fullmatch(
+                    DenoiseConstants.DEVICE_PATTERN, value
+                )
+                return DspValueValidator.s_ParseStrChoice(
+                    value, (value,) if known else (), DenoiseConstants.MSG_INVALID_VALUE
+                )
             return ServiceResult.s_Err(
-                f"{C.MSG_INVALID_PARAMETER}: {name}", StatusCode.INVALID_PARAMETER
+                f"{DenoiseConstants.MSG_INVALID_PARAMETER}: {name}", StatusCode.INVALID_PARAMETER
             )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
@@ -122,13 +133,13 @@ class DenoiseParameterConfig:
             if checked.m_is_err():
                 return False
             parameters[name] = checked.m_get_data()
-            if name == P.PRESET:
+            if name == DenoiseParamKeys.PRESET:
                 preset = DenoisePresetCatalog.s_Get(str(checked.m_get_data()))
                 if preset.m_is_ok():
                     parameters.update(preset.m_get_data() or {})
-            if name == P.LIMIT:
+            if name == DenoiseParamKeys.LIMIT:
                 match = DenoisePresetCatalog.s_Match(float(str(checked.m_get_data())))
-                parameters[P.PRESET] = match.value
+                parameters[DenoiseParamKeys.PRESET] = match.value
             return True
         except Exception:
             return False

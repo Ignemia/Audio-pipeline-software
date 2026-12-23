@@ -44,7 +44,8 @@ class TestDenoiseGuiDefaults:
             ):
                 union = re.search(rf"type {name} = ([^;]+);", api)
                 assert union is not None, name
-                assert set(re.findall(r"'(\w+)'", union.group(1))) == {m.value for m in enum}, name
+                listed = set(re.findall(r"'(\w+)'", union.group(1)))
+                assert listed == {member.value for member in enum}, name
         except Exception:
             raise
         finally:
@@ -62,8 +63,8 @@ class TestDenoiseGuiDefaults:
                 found = re.search(rf"{name} = (\d+);", constants)
                 assert found is not None and float(found.group(1)) == value, name
             presets = dict(re.findall(r"id: '(\w+)', label: '\w+', limit: (\d+)", constants))
-            assert {k: float(v) for k, v in presets.items()} == {
-                k.value: v for k, v in DenoisePresetCatalog.LIMITS_DB.items()
+            assert {key: float(value) for key, value in presets.items()} == {
+                preset.value: limit for preset, limit in DenoisePresetCatalog.LIMITS_DB.items()
             }
             engines = re.findall(r"\{ value: '(\w+)', label:", constants)
             assert tuple(engines) == DenoiseParameterConfig.USER_ENGINES

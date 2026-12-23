@@ -6,9 +6,9 @@ from src.dsp_nodes.denoise import (
     DenoiseHealth,
     DenoiseInferenceWorker,
     DenoiseParameterConfig,
+    DenoiseParamKeys,
 )
-from src.dsp_nodes.denoise import DenoiseParamKeys as P
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
@@ -36,8 +36,8 @@ class TestDenoiseFixedModel:
         """The factory is asked once, and the status names the engine that runs."""
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(), DenoiseEngineId.DPDFNET_2)
-            node = H.s_Make(factory)
-            H.s_Run(node, H.s_Tone(1.0), 512)
+            node = DenoiseHarness.s_Make(factory)
+            DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(1.0), 512)
             assert factory.m_planned == ["auto@auto"]
             assert factory.m_created == [DenoiseEngineId.DPDFNET_2]
             assert node.m_publish_denoise_status()["engine"] == "dpdfnet2"
@@ -71,19 +71,19 @@ class TestDenoiseFixedModel:
         try:
             engine = FakeDenoiseEngine()
             factory = FakeDenoiseEngineFactory(engine)
-            node = H.s_Make(factory)
-            tone = H.s_Tone(1.0)
-            H.s_Run(node, tone, 480)
+            node = DenoiseHarness.s_Make(factory)
+            tone = DenoiseHarness.s_Tone(1.0)
+            DenoiseHarness.s_Run(node, tone, 480)
             assert node.m_publish_denoise_status()["health"] == DenoiseHealth.RUNNING.value
             engine.m_late = True
             for _ in range(10):
-                H.s_Run(node, tone, 480)
+                DenoiseHarness.s_Run(node, tone, 480)
             status = node.m_publish_denoise_status()
             assert status["health"] == DenoiseHealth.DRY.value and status["engine"] == "dpdfnet8"
             assert float(str(status["late_percent"])) > 90.0
             engine.m_late = False
             for _ in range(3):
-                H.s_Run(node, tone, 480)
+                DenoiseHarness.s_Run(node, tone, 480)
             status = node.m_publish_denoise_status()
             assert (
                 status["health"] == DenoiseHealth.RUNNING.value and status["engine"] == "dpdfnet8"
@@ -98,16 +98,23 @@ class TestDenoiseFixedModel:
         """Another model or device asks for a restart; the running engine stays."""
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
-            node = H.s_Make(factory)
+            node = DenoiseHarness.s_Make(factory)
             assert node.m_is_restart_required() is False
-            for key, other in ((P.MODEL, "dpdfnet2"), (P.DEVICE, "gpu-other-0")):
+            for key, other in (
+                (DenoiseParamKeys.MODEL, "dpdfnet2"),
+                (DenoiseParamKeys.DEVICE, "gpu-other-0"),
+            ):
                 assert node.m_set_parameter(key, other).m_is_ok()
                 assert node.m_is_restart_required() is True
-                H.s_Run(node, H.s_Tone(0.2), 480)
+                DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(0.2), 480)
                 assert node.m_publish_denoise_status()["engine"] == "dpdfnet8"
                 assert node.m_set_parameter(key, "auto").m_is_ok()
                 assert node.m_is_restart_required() is False
-            for key, value in ((P.LIMIT, 12.0), (P.FAIL_POLICY, "mute"), (P.GPU_PRIORITY, "off")):
+            for key, value in (
+                (DenoiseParamKeys.LIMIT, 12.0),
+                (DenoiseParamKeys.FAIL_POLICY, "mute"),
+                (DenoiseParamKeys.GPU_PRIORITY, "off"),
+            ):
                 assert node.m_set_parameter(key, value).m_is_ok()
                 assert node.m_is_restart_required() is False
             assert len(factory.m_created) == 1
@@ -119,8 +126,8 @@ class TestDenoiseFixedModel:
     def test_choosing_what_already_runs_needs_no_restart(self) -> None:
         """Automatic running DPDFNet-8, then DPDFNet-8 picked by hand: nothing changes."""
         try:
-            node = H.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
-            assert node.m_set_parameter(P.MODEL, "dpdfnet8").m_is_ok()
+            node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+            assert node.m_set_parameter(DenoiseParamKeys.MODEL, "dpdfnet8").m_is_ok()
             assert node.m_is_restart_required() is False
         except Exception:
             raise

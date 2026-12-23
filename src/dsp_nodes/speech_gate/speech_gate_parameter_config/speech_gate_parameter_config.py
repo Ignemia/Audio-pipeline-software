@@ -174,14 +174,14 @@ class SpeechGateParameterConfig:
     def c_ParseLookahead(value: object) -> ServiceResult[object]:
         """Accept an integral number of ms in [MIN_LOOKAHEAD_MS, MAX_LOOKAHEAD_MS]."""
         try:
-            ms = JsonNumber.s_Float(value)
+            milliseconds = JsonNumber.s_Float(value)
             if (
-                ms is None
-                or not ms.is_integer()
-                or not C.MIN_LOOKAHEAD_MS <= ms <= C.MAX_LOOKAHEAD_MS
+                milliseconds is None
+                or not milliseconds.is_integer()
+                or not C.MIN_LOOKAHEAD_MS <= milliseconds <= C.MAX_LOOKAHEAD_MS
             ):
                 return ServiceResult.s_Err(C.MSG_INVALID_LOOKAHEAD, StatusCode.INVALID_PARAMETER)
-            return ServiceResult.s_Ok(int(ms))
+            return ServiceResult.s_Ok(int(milliseconds))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:

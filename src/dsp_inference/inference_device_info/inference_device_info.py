@@ -1,7 +1,7 @@
 """One thing in this computer that can run a model."""
 
 from src.dsp_inference.enums import GpuVendor, InferenceDevice, InferenceDeviceKey
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 
 
 class InferenceDeviceInfo:
@@ -34,7 +34,7 @@ class InferenceDeviceInfo:
             pass
 
     @staticmethod
-    def s_Processor(name: str = C.NAME_PROCESSOR) -> "InferenceDeviceInfo":
+    def s_Processor(name: str = InferenceConstants.NAME_PROCESSOR) -> "InferenceDeviceInfo":
         """Return the processor, which every computer has."""
         try:
             return InferenceDeviceInfo(InferenceDevice.CPU, InferenceDeviceKey.CPU.value, name)

@@ -97,7 +97,7 @@ class TestTelemetryStreamService:
             assert not svc.m_stop() and svc.m_start()
             release.set()
             time.sleep(0.1)
-            names = [t.name for t in threading.enumerate()]
+            names = [thread.name for thread in threading.enumerate()]
             assert names.count(TelemetryStreamConstants.THREAD_NAME) == 1
             assert svc.m_get_status_dict()["running"] is True
         except Exception:

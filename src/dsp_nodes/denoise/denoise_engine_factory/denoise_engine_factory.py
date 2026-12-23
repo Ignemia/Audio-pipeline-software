@@ -9,7 +9,7 @@ from src.dsp_inference import (
     ModelAssetId,
     ModelAssetLocator,
 )
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_planner import DenoiseEnginePlanner
@@ -70,7 +70,11 @@ class DenoiseEngineFactory(IDenoiseEngineFactory):
             if DenoiseModelMatrix.s_IsProcessorModel(engine_id.value):
                 return ServiceResult.s_Ok(DpdfNetEngine(file))
             small = engine_id == DenoiseEngineId.FASTENHANCER_S
-            hop = C.FASTENHANCER_S_HOP if small else C.FASTENHANCER_M_HOP
+            hop = (
+                DenoiseConstants.FASTENHANCER_S_HOP
+                if small
+                else DenoiseConstants.FASTENHANCER_M_HOP
+            )
             return ServiceResult.s_Ok(FastEnhancerEngine(file, hop, choice.m_device))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)

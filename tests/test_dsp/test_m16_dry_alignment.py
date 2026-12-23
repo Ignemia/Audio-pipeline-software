@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from src.dsp_nodes.denoise import DenoiseParamKeys as P
-from tests.support.denoise_harness import DenoiseHarness as H
+from src.dsp_nodes.denoise import DenoiseParamKeys
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
@@ -20,13 +20,18 @@ class TestDenoiseDryAlignment:
         """Wet + g * dry on delayed input: any misalignment shows as an error above -80 dB."""
         try:
             engine = FakeDenoiseEngine(core_latency=1440)
-            node = H.s_Make(FakeDenoiseEngineFactory(engine), {P.LIMIT: limit})
+            node = DenoiseHarness.s_Make(
+                FakeDenoiseEngineFactory(engine), {DenoiseParamKeys.LIMIT: limit}
+            )
             noise = np.random.default_rng(5).standard_normal(96000).astype(np.float32) * 0.1
-            out = H.s_Run(node, noise, block)
+            out = DenoiseHarness.s_Run(node, noise, block)
             end = noise.size // block * block
             delay = node.m_get_latency_samples()
-            assert delay == 1440 + H.HOP + max(block, H.HOP)
-            assert H.s_ErrorDb(out[SETTLE:end], noise[SETTLE - delay : end - delay]) < -80.0
+            assert delay == 1440 + DenoiseHarness.HOP + max(block, DenoiseHarness.HOP)
+            assert (
+                DenoiseHarness.s_ErrorDb(out[SETTLE:end], noise[SETTLE - delay : end - delay])
+                < -80.0
+            )
         except Exception:
             raise
         finally:
@@ -37,10 +42,11 @@ class TestDenoiseDryAlignment:
         try:
             noise = np.random.default_rng(6).standard_normal(96000).astype(np.float32) * 0.1
             for limit, gain in ((6.0, 10 ** (-6 / 20)), (28.0, 10 ** (-28 / 20)), (60.0, 0.0)):
-                node = H.s_Make(
-                    FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=0.0)), {P.LIMIT: limit}
+                node = DenoiseHarness.s_Make(
+                    FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=0.0)),
+                    {DenoiseParamKeys.LIMIT: limit},
                 )
-                out = H.s_Run(node, noise, 512)
+                out = DenoiseHarness.s_Run(node, noise, 512)
                 delay = node.m_get_latency_samples()
                 end = noise.size // 512 * 512
                 expected = noise[SETTLE - delay : end - delay] * gain
@@ -55,13 +61,16 @@ class TestDenoiseDryAlignment:
         try:
             delays = []
             for stability in (0.0, 20.0):
-                node = H.s_Make(
-                    FakeDenoiseEngineFactory(FakeDenoiseEngine()), {P.STABILITY_MS: stability}
+                node = DenoiseHarness.s_Make(
+                    FakeDenoiseEngineFactory(FakeDenoiseEngine()),
+                    {DenoiseParamKeys.STABILITY_MS: stability},
                 )
                 noise = np.random.default_rng(7).standard_normal(48000).astype(np.float32) * 0.1
-                out = H.s_Run(node, noise, 480)
+                out = DenoiseHarness.s_Run(node, noise, 480)
                 delay = node.m_get_latency_samples()
-                assert H.s_ErrorDb(out[SETTLE:], noise[SETTLE - delay : -delay]) < -80.0
+                assert (
+                    DenoiseHarness.s_ErrorDb(out[SETTLE:], noise[SETTLE - delay : -delay]) < -80.0
+                )
                 delays.append(delay)
             assert delays[1] - delays[0] == 960
         except Exception:
@@ -73,13 +82,17 @@ class TestDenoiseDryAlignment:
     def test_other_rates_stay_aligned(self, rate: int) -> None:
         """Away from 48 kHz the resamplers' delay is part of the reported delay."""
         try:
-            node = H.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()), {P.LIMIT: 6.0}, rate)
-            tones = sum(H.s_Tone(2.0, hz, 0.1, rate) for hz in (130.0, 410.0, 970.0))
+            node = DenoiseHarness.s_Make(
+                FakeDenoiseEngineFactory(FakeDenoiseEngine()), {DenoiseParamKeys.LIMIT: 6.0}, rate
+            )
+            tones = sum(DenoiseHarness.s_Tone(2.0, hz, 0.1, rate) for hz in (130.0, 410.0, 970.0))
             signal = np.asarray(tones, np.float32)
-            out = H.s_Run(node, signal, 512)
+            out = DenoiseHarness.s_Run(node, signal, 512)
             end = signal.size // 512 * 512
             delay = node.m_get_latency_samples()
-            assert H.s_ErrorDb(out[rate:end], signal[rate - delay : end - delay]) < -30.0
+            assert (
+                DenoiseHarness.s_ErrorDb(out[rate:end], signal[rate - delay : end - delay]) < -30.0
+            )
         except Exception:
             raise
         finally:
@@ -88,9 +101,9 @@ class TestDenoiseDryAlignment:
     def test_no_model_means_no_delay(self) -> None:
         """Without an installed model the microphone passes through unchanged and undelayed."""
         try:
-            node = H.s_Make(FakeDenoiseEngineFactory(None))
+            node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(None))
             noise = np.random.default_rng(8).standard_normal(4800).astype(np.float32) * 0.1
-            assert np.array_equal(H.s_Run(node, noise, 480), noise)
+            assert np.array_equal(DenoiseHarness.s_Run(node, noise, 480), noise)
             assert node.m_get_latency_samples() == 0
         except Exception:
             raise

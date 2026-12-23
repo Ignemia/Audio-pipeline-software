@@ -16,7 +16,9 @@ class SilenceSleepController:
         finally:
             pass
 
-    def m_update(self, is_present: bool, is_silent: bool, n: int, delay_samples: int) -> SleepState:
+    def m_update(
+        self, is_present: bool, is_silent: bool, sample_count: int, delay_samples: int
+    ) -> SleepState:
         """Advance by one block; delay_samples is how long sound needs to leave the filter.
 
         The current block is silent itself, so only the silence before it counts as drained.
@@ -27,7 +29,7 @@ class SilenceSleepController:
                 self.__m_state = SleepState.ACTIVE
             elif self.__m_state != SleepState.ASLEEP:
                 drained = self.__m_silent_samples >= delay_samples
-                self.__m_silent_samples += n
+                self.__m_silent_samples += sample_count
                 self.__m_state = SleepState.ASLEEP if drained else SleepState.DRAINING
             return self.__m_state
         except Exception:

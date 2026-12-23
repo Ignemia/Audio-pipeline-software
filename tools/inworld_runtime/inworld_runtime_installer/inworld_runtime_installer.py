@@ -7,8 +7,7 @@ from collections.abc import Callable
 
 from src.common import FileDigest, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants as C
-from src.dsp_inference import InworldRuntimeLocator
+from src.dsp_inference import InferenceConstants, InworldRuntimeLocator
 from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
 
 
@@ -51,7 +50,10 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             if shutil.which("nvidia-smi") is None:
                 return ServiceResult.s_Err(self.MSG_NO_GPU, StatusCode.ERROR, False)
             free = shutil.disk_usage(self.__m_locator.m_get_dir().parent).free
-            if free < C.INWORLD_REQUIRED_FREE_BYTES and not self.__m_locator.m_get_dir().is_dir():
+            if (
+                free < InferenceConstants.INWORLD_REQUIRED_FREE_BYTES
+                and not self.__m_locator.m_get_dir().is_dir()
+            ):
                 return ServiceResult.s_Err(self.MSG_NO_SPACE, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
@@ -65,19 +67,23 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             runtime = self.__m_locator.m_get_dir()
             python = str(self.__m_locator.m_python_path())
             pip = [python, "-m", "pip", "install", "--disable-pip-version-check"]
-            torch = [f"torch=={C.INWORLD_TORCH}", f"torchaudio=={C.INWORLD_TORCH}"]
+            torch = [
+                f"torch=={InferenceConstants.INWORLD_TORCH}",
+                f"torchaudio=={InferenceConstants.INWORLD_TORCH}",
+            ]
             fetch = (
                 "from huggingface_hub import hf_hub_download as get; "
-                f"print(get('{C.INWORLD_REPO_ID}', '{C.INWORLD_WEIGHTS_FILE}', "
-                f"revision='{C.INWORLD_WEIGHTS_REVISION}'))"
+                f"print(get('{InferenceConstants.INWORLD_REPO_ID}', "
+                f"'{InferenceConstants.INWORLD_WEIGHTS_FILE}', "
+                f"revision='{InferenceConstants.INWORLD_WEIGHTS_REVISION}'))"
             )
             return [
                 [sys.executable, "-m", "venv", str(runtime)],
                 [*pip, "--upgrade", "pip"],
-                [*pip, *torch, "--index-url", C.INWORLD_TORCH_INDEX],
+                [*pip, *torch, "--index-url", InferenceConstants.INWORLD_TORCH_INDEX],
                 [*pip, "numpy", "safetensors", "soundfile", "huggingface_hub", "setuptools"],
-                [*pip, f"triton-windows=={C.INWORLD_TRITON_WINDOWS}"],
-                [*pip, "--no-deps", C.INWORLD_PACKAGE_URL],
+                [*pip, f"triton-windows=={InferenceConstants.INWORLD_TRITON_WINDOWS}"],
+                [*pip, "--no-deps", InferenceConstants.INWORLD_PACKAGE_URL],
                 [python, "-c", fetch],
             ]
         except Exception:
@@ -92,7 +98,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             if checked.m_is_err():
                 return checked
             runtime = self.__m_locator.m_get_dir()
-            stamp = runtime / C.INWORLD_STAMP_FILE
+            stamp = runtime / InferenceConstants.INWORLD_STAMP_FILE
             stamp.unlink(missing_ok=True)
             online = self.__m_locator.m_child_environment()
             online.pop("HF_HUB_OFFLINE", None)
@@ -101,8 +107,11 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                     return ServiceResult.s_Err(
                         f"{self.MSG_STEP_FAILED}: {' '.join(command[:5])}", StatusCode.ERROR, False
                     )
-            weights = list((runtime / "hf").rglob(C.INWORLD_WEIGHTS_FILE))
-            if not weights or FileDigest.s_OfFile(str(weights[0])) != C.INWORLD_WEIGHTS_SHA256:
+            weights = list((runtime / "hf").rglob(InferenceConstants.INWORLD_WEIGHTS_FILE))
+            if (
+                not weights
+                or FileDigest.s_OfFile(str(weights[0])) != InferenceConstants.INWORLD_WEIGHTS_SHA256
+            ):
                 return ServiceResult.s_Err(self.MSG_WEIGHTS, StatusCode.ERROR, False)
             stamp.write_text(
                 json.dumps(InworldRuntimeLocator.s_ExpectedStamp(), indent=2), encoding="utf-8"
@@ -125,8 +134,10 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             ]
             code = self.__m_run(command, self.__m_locator.m_child_environment())
             if code != 0:
-                return ServiceResult.s_Err(C.MSG_INWORLD_START_FAILED, StatusCode.ERROR, False)
-            return ServiceResult.s_Ok(True, C.MSG_INWORLD_READY)
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_START_FAILED, StatusCode.ERROR, False
+                )
+            return ServiceResult.s_Ok(True, InferenceConstants.MSG_INWORLD_READY)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -138,7 +149,10 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             runtime = self.__m_locator.m_get_dir()
             if not runtime.is_dir():
                 return ServiceResult.s_Ok(True, self.MSG_REMOVED)
-            if runtime.name != C.INWORLD_RUNTIME_DIR or not (runtime / "pyvenv.cfg").is_file():
+            if (
+                runtime.name != InferenceConstants.INWORLD_RUNTIME_DIR
+                or not (runtime / "pyvenv.cfg").is_file()
+            ):
                 return ServiceResult.s_Err(f"Not removing {runtime}", StatusCode.ERROR, False)
             shutil.rmtree(runtime)
             return ServiceResult.s_Ok(True, self.MSG_REMOVED)

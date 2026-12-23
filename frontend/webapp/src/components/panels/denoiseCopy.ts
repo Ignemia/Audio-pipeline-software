@@ -2,6 +2,7 @@
 import type { DenoiseDevice, DenoiseStatus } from '../../workstation/denoiseApi';
 import { denoiseEngineName } from '../../constants/denoiseConstants';
 
+/** The text with exactly one full stop at its end. */
 const sentence = (text: string): string => `${text.replace(/\.$/, '')}.`;
 
 /** One sentence about what happens now; isMuted is the "can't keep up" choice Mute. */
@@ -20,6 +21,7 @@ export function statusHeadline(status: DenoiseStatus | null, isMuted: boolean, i
   return message || 'Noise removal is off.';
 }
 
+/** Which model runs on which device. */
 export function deviceLine(status: DenoiseStatus | null): string {
   if (!status || !status.node.engine) return '';
   const where = status.node.device === 'cpu' || !status.node.device_name ? 'the processor' : status.node.device_name;
@@ -27,35 +29,41 @@ export function deviceLine(status: DenoiseStatus | null): string {
   return `${denoiseEngineName(status.node.engine)} on ${where}${games}.`;
 }
 
+/** Advice to add a Speech Gate so that the model can rest. */
 export function restLine(status: DenoiseStatus | null): string {
   if (!status || status.node.health !== 'running' || status.node.speech_gate_first) return '';
   return 'Put a Speech Gate before AI Denoise and the model rests while you are silent.';
 }
 
+/** Why the suggested device is a good choice. */
 export function recommendation(device: DenoiseDevice): string {
   return device.kind === 'npu'
     ? `This computer has an AI processor (${device.name}). It can remove noise without using your processor or graphics card.`
     : `${device.name} is not used by your games. It can run a noise remover without slowing them down.`;
 }
 
+/** Whether Inworld is installed, and if not, why. */
 export function inworldLine(status: DenoiseStatus): string {
   if (status.inworld.installed) return `Installed${status.inworld.version ? ` (${status.inworld.version})` : ''}.`;
   const reason = sentence(status.inworld.reason || 'Not installed');
   return status.inworld.install_command ? `${reason} To install it, run this command in the app folder:` : reason;
 }
 
+/** Why GPU priority is on or off by default. */
 export function priorityWhy(demanding: boolean): string {
   return demanding
     ? 'On by default because this model needs the graphics card many times a second. If it has to wait behind your game, your voice arrives late.'
     : 'Off by default because this model is light enough to rarely need it.';
 }
 
-export function priorityEffect(on: boolean): string {
-  return on
+/** What the current GPU priority choice does. */
+export function priorityEffect(isPrioritized: boolean): string {
+  return isPrioritized
     ? 'Noise removal goes first. Your voice has the best chance of staying clean while you play, but your game and other programs using the graphics card may lose some frame rate or stutter.'
     : 'Your game goes first. When it keeps the card fully busy, parts of your voice may come through unfiltered, or be muted (see "When the PC can\'t keep up" in Advanced).';
 }
 
+/** Whether the choice needs a restart, or why the restart was refused. */
 export function restartHint(needed: boolean, problem: string): string {
   if (problem) return `${sentence(problem)} The new choice is not running yet.`;
   return needed

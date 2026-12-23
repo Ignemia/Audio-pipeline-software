@@ -7,7 +7,7 @@ import pytest
 
 from src.dsp_inference import GpuVendor, InferenceDevice, InferenceDeviceInfo
 from src.dsp_nodes.denoise import DenoiseOutputCheck, FastEnhancerEngine
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_fast_enhancer_session_host import FakeFastEnhancerSessionHost
 
@@ -35,9 +35,10 @@ class TestFastEnhancerEngine:
         """Feed whole blocks; every block must succeed."""
         try:
             out = np.zeros_like(signal)
-            for start in range(0, signal.size, H.HOP):
+            for start in range(0, signal.size, DenoiseHarness.HOP):
                 assert engine.m_process_hop(
-                    signal[start : start + H.HOP], out[start : start + H.HOP]
+                    signal[start : start + DenoiseHarness.HOP],
+                    out[start : start + DenoiseHarness.HOP],
                 )
             return out
         except Exception:
@@ -52,10 +53,15 @@ class TestFastEnhancerEngine:
             engine, host = self.c_Start(hop)
             assert host.m_device_seen is CARD
             assert engine.m_get_core_latency_samples() == delay
-            noise = np.random.default_rng(3).standard_normal(100 * H.HOP).astype(np.float32) * 0.1
+            noise = (
+                np.random.default_rng(3)
+                .standard_normal(100 * DenoiseHarness.HOP)
+                .astype(np.float32)
+                * 0.1
+            )
             for _ in range(2):
                 out = self.c_Run(engine, noise)
-                assert H.s_ErrorDb(out[4800:], noise[4800 - delay : -delay]) < -80.0
+                assert DenoiseHarness.s_ErrorDb(out[4800:], noise[4800 - delay : -delay]) < -80.0
                 assert engine.m_reset()
         except Exception:
             raise
@@ -66,8 +72,8 @@ class TestFastEnhancerEngine:
         """NaN from the model or the microphone gives silence; then the stream starts anew."""
         try:
             engine, host = self.c_Start(512)
-            tone, out = H.s_Tone(0.01), np.ones(H.HOP, np.float32)
-            assert not engine.m_process_hop(np.full(H.HOP, np.nan, np.float32), out)
+            tone, out = DenoiseHarness.s_Tone(0.01), np.ones(DenoiseHarness.HOP, np.float32)
+            assert not engine.m_process_hop(np.full(DenoiseHarness.HOP, np.nan, np.float32), out)
             assert not out.any()
             host.m_bad_calls = 1
             results = [engine.m_process_hop(tone, out) for _ in range(8)]

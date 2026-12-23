@@ -16,7 +16,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.i_hop_handler import IHopHandler
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 from src.win32 import ProcessHandle
 
 
@@ -39,7 +39,7 @@ class SharedHopChannel:
     INFINITE: int = 0xFFFFFFFF
     EVENT_ACCESS: int = 0x001F0003
 
-    def __init__(self, hop_size: int = C.HOP_SAMPLES) -> None:
+    def __init__(self, hop_size: int = InferenceConstants.HOP_SAMPLES) -> None:
         """Start unopened."""
         try:
             self.__m_hop: int = hop_size
@@ -110,7 +110,9 @@ class SharedHopChannel:
         """Parent: create the memory and events; data is the channel name."""
         try:
             if not SharedHopChannel.s_IsSupported():
-                return ServiceResult.s_Err(C.MSG_CHANNEL_UNSUPPORTED, StatusCode.ERROR, "")
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_CHANNEL_UNSUPPORTED, StatusCode.ERROR, ""
+                )
             self.__m_kernel = self.__m_load_kernel()
             self.__m_name = f"ra_hop_{uuid.uuid4().hex}"
             size = self.HEADER_WORDS * 8 + 2 * self.__m_hop * 4
@@ -121,10 +123,14 @@ class SharedHopChannel:
             self.__m_request = self.__m_kernel.CreateEventW(None, 0, 0, self.__m_name + "_req")
             self.__m_reply = self.__m_kernel.CreateEventW(None, 0, 0, self.__m_name + "_rsp")
             if not self.__m_request or not self.__m_reply:
-                return ServiceResult.s_Err(C.MSG_CHANNEL_FAILED, StatusCode.ERROR, "")
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_CHANNEL_FAILED, StatusCode.ERROR, ""
+                )
             return ServiceResult.s_Ok(self.__m_name, "")
         except Exception as exc:
-            return ServiceResult.s_Err(f"{C.MSG_CHANNEL_FAILED}: {exc}", StatusCode.ERROR, "")
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_CHANNEL_FAILED}: {exc}", StatusCode.ERROR, ""
+            )
         finally:
             pass
 
@@ -137,10 +143,14 @@ class SharedHopChannel:
             self.__m_request = self.__m_kernel.OpenEventW(self.EVENT_ACCESS, 0, name + "_req")
             self.__m_reply = self.__m_kernel.OpenEventW(self.EVENT_ACCESS, 0, name + "_rsp")
             if not self.__m_request or not self.__m_reply:
-                return ServiceResult.s_Err(C.MSG_CHANNEL_FAILED, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_CHANNEL_FAILED, StatusCode.ERROR, False
+                )
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
-            return ServiceResult.s_Err(f"{C.MSG_CHANNEL_FAILED}: {exc}", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_CHANNEL_FAILED}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 

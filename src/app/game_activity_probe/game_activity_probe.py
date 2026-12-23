@@ -4,7 +4,7 @@ import ctypes
 import os
 import sys
 
-from src.app.game_warning_constants import GameWarningConstants as C
+from src.app.game_warning_constants import GameWarningConstants
 from src.win32 import ProcessHandle
 
 
@@ -69,7 +69,8 @@ class GameActivityProbe:
             if style & GameActivityProbe.STYLE_CAPTION == GameActivityProbe.STYLE_CAPTION:
                 return False
             area = (ctypes.c_long * 4)()
-            info = (ctypes.c_long * 10)()  # MONITORINFO: size, monitor, work area, flags
+            # MONITORINFO: size, monitor RECT, work RECT, flags; a RECT is left, top, right, bottom
+            info = (ctypes.c_long * 10)()
             info[0] = ctypes.sizeof(info)
             monitor = user.MonitorFromWindow(
                 ctypes.c_void_p(window), GameActivityProbe.MONITOR_NEAREST
@@ -78,8 +79,10 @@ class GameActivityProbe:
                 return False
             if not user.GetMonitorInfoW(ctypes.c_void_p(monitor), ctypes.byref(info)):
                 return False
-            left, top, right, bottom = info[1], info[2], info[3], info[4]
-            return area[0] <= left and area[1] <= top and area[2] >= right and area[3] >= bottom
+            screen_left, screen_top, screen_right, screen_bottom = info[1:5]
+            left, top, right, bottom = area[:]
+            covers_left_top = left <= screen_left and top <= screen_top
+            return covers_left_top and right >= screen_right and bottom >= screen_bottom
         except Exception:
             return False
         finally:
@@ -114,7 +117,7 @@ class GameActivityProbe:
                 return False
             state = ctypes.c_int(0)
             asked = ctypes.WinDLL("shell32").SHQueryUserNotificationState(ctypes.byref(state))
-            return asked == 0 and state.value == C.NOTIFY_D3D_FULL_SCREEN
+            return asked == 0 and state.value == GameWarningConstants.NOTIFY_D3D_FULL_SCREEN
         except Exception as exc:
             raise OSError(f"Full-screen query failed: {exc}") from exc
         finally:
@@ -128,12 +131,12 @@ class GameActivityProbe:
                 return False
             name = ctypes.create_unicode_buffer(256)
             ctypes.WinDLL("user32").GetClassNameW(ctypes.c_void_p(window), name, 256)
-            if name.value.lower() in C.IGNORED_WINDOW_CLASSES:
+            if name.value.lower() in GameWarningConstants.IGNORED_WINDOW_CLASSES:
                 return False
             if not GameActivityProbe.s_CoversMonitor(window):
                 return False
             with ProcessHandle(pid) as program:
-                return program.m_get_program_name() not in C.IGNORED_PROGRAMS
+                return program.m_get_program_name() not in GameWarningConstants.IGNORED_PROGRAMS
         except Exception:
             return False
         finally:
@@ -164,9 +167,9 @@ class GameActivityProbe:
                 return False
             import winreg
 
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, C.STEAM_KEY) as key:
-                app_id = int(winreg.QueryValueEx(key, C.STEAM_VALUE)[0])
-            return app_id != 0 and app_id not in C.STEAM_IGNORED_APPS
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, GameWarningConstants.STEAM_KEY) as key:
+                app_id = int(winreg.QueryValueEx(key, GameWarningConstants.STEAM_VALUE)[0])
+            return app_id != 0 and app_id not in GameWarningConstants.STEAM_IGNORED_APPS
         except Exception:
             return False
         finally:

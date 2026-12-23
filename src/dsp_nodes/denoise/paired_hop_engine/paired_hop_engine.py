@@ -4,7 +4,7 @@ from abc import abstractmethod
 
 import numpy as np
 
-from src.dsp_inference import InferenceConstants as C
+from src.dsp_inference import InferenceConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 
 
@@ -17,8 +17,12 @@ class PairedHopEngine(DenoiseEngine):
     def __init__(self) -> None:
         """Start with an empty pair."""
         try:
-            self.__m_block_in: np.ndarray = np.zeros(C.INWORLD_BLOCK_SAMPLES, np.float32)
-            self.__m_block_out: np.ndarray = np.zeros(C.INWORLD_BLOCK_SAMPLES, np.float32)
+            self.__m_block_in: np.ndarray = np.zeros(
+                InferenceConstants.INWORLD_BLOCK_SAMPLES, np.float32
+            )
+            self.__m_block_out: np.ndarray = np.zeros(
+                InferenceConstants.INWORLD_BLOCK_SAMPLES, np.float32
+            )
             self.__m_second_half: bool = False
             self.__m_block_ok: bool = True
         except Exception as exc:
@@ -44,7 +48,7 @@ class PairedHopEngine(DenoiseEngine):
             if not self.m_is_alive():
                 hop_out.fill(0.0)
                 return False
-            hop = C.HOP_SAMPLES
+            hop = InferenceConstants.HOP_SAMPLES
             if not self.__m_second_half:
                 self.__m_block_in[:hop] = hop_in
                 hop_out[:] = self.__m_block_out[hop:]
@@ -65,7 +69,7 @@ class PairedHopEngine(DenoiseEngine):
     def m_get_core_latency_samples(self) -> int:
         """Return the delay of the model plus the hop spent on pairing."""
         try:
-            return self.m_get_block_delay_samples() + C.HOP_SAMPLES
+            return self.m_get_block_delay_samples() + InferenceConstants.HOP_SAMPLES
         except Exception:
             return 0
         finally:

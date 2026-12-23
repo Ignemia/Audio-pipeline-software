@@ -4,7 +4,7 @@ import math
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceDevice, InferenceDeviceInfo
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_output_check import DenoiseOutputCheck
@@ -59,8 +59,10 @@ class DenoiseEngineQualifier:
             if check.s_IsFastEnough(p95_ms):
                 return ""
             if not math.isfinite(p95_ms):
-                return C.MSG_UNSTABLE
-            return C.MSG_TOO_SLOW.format(ms=p95_ms, limit=C.SPEED_LIMIT_P95_MS)
+                return DenoiseConstants.MSG_UNSTABLE
+            return DenoiseConstants.MSG_TOO_SLOW.format(
+                ms=p95_ms, limit=DenoiseConstants.SPEED_LIMIT_P95_MS
+            )
         except Exception as exc:
             return str(exc)
         finally:
@@ -70,7 +72,7 @@ class DenoiseEngineQualifier:
         """Return why the engine cannot be trusted, or an empty string."""
         reference: DenoiseEngine | None = None
         try:
-            processor = InferenceDeviceInfo.s_Processor(C.NAME_THE_PROCESSOR)
+            processor = InferenceDeviceInfo.s_Processor(DenoiseConstants.NAME_THE_PROCESSOR)
             created = self.__m_factory.m_create(DenoiseEngineChoice(choice.m_engine_id, processor))
             reference = created.m_get_data()
             if created.m_is_err() or reference is None:

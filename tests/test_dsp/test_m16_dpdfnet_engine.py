@@ -13,7 +13,7 @@ from src.dsp_inference import (
 )
 from src.dsp_nodes.denoise import DpdfNetEngine
 from tests.support import SampleAudio
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.dpdf_net_reference_loop import DpdfNetReferenceLoop
 from tests.support.fake_dpdf_net_session_host import FakeDpdfNetSessionHost
 
@@ -41,9 +41,10 @@ class TestDpdfNetEngine:
         """Feed whole hops; every hop must succeed."""
         try:
             out = np.zeros_like(signal)
-            for start in range(0, signal.size - H.HOP + 1, H.HOP):
+            for start in range(0, signal.size - DenoiseHarness.HOP + 1, DenoiseHarness.HOP):
                 assert engine.m_process_hop(
-                    signal[start : start + H.HOP], out[start : start + H.HOP]
+                    signal[start : start + DenoiseHarness.HOP],
+                    out[start : start + DenoiseHarness.HOP],
                 )
             return out
         except Exception:
@@ -59,12 +60,12 @@ class TestDpdfNetEngine:
         try:
             path = self.c_ModelPath(model_id)
             signal = SampleAudio.s_Seconds(2.0, 2.0)
-            signal = signal[: signal.size // H.HOP * H.HOP]
+            signal = signal[: signal.size // DenoiseHarness.HOP * DenoiseHarness.HOP]
             engine = DpdfNetEngine(path)
             assert engine.m_start().m_is_ok()
             out = self.c_Hops(engine, signal)
             reference = DpdfNetReferenceLoop.s_Run(path, signal)
-            assert H.s_ErrorDb(out, reference) < -60.0
+            assert DenoiseHarness.s_ErrorDb(out, reference) < -60.0
             lags = np.correlate(out[4800:].astype(np.float64), signal[4800:-7200], "valid")
             assert abs(int(np.argmax(lags)) - engine.m_get_core_latency_samples()) <= 1
             assert engine.m_reset()
@@ -81,8 +82,8 @@ class TestDpdfNetEngine:
             host = FakeDpdfNetSessionHost()
             engine = DpdfNetEngine("x.onnx", session_host=host)
             assert engine.m_start().m_is_ok()
-            hop_in = H.s_Tone(0.01)
-            hop_out = np.zeros(H.HOP, np.float32)
+            hop_in = DenoiseHarness.s_Tone(0.01)
+            hop_out = np.zeros(DenoiseHarness.HOP, np.float32)
             for _ in range(5):
                 assert engine.m_process_hop(hop_in, hop_out)
             host.m_bad_calls = 1
@@ -104,10 +105,12 @@ class TestDpdfNetEngine:
             host = FakeDpdfNetSessionHost()
             engine = DpdfNetEngine("x.onnx", session_host=host)
             assert engine.m_start().m_is_ok()
-            hop_out = np.zeros(H.HOP, np.float32)
-            assert not engine.m_process_hop(np.full(H.HOP, np.nan, np.float32), hop_out)
+            hop_out = np.zeros(DenoiseHarness.HOP, np.float32)
+            assert not engine.m_process_hop(
+                np.full(DenoiseHarness.HOP, np.nan, np.float32), hop_out
+            )
             for _ in range(3):
-                assert engine.m_process_hop(H.s_Tone(0.01), hop_out)
+                assert engine.m_process_hop(DenoiseHarness.s_Tone(0.01), hop_out)
                 assert np.all(np.isfinite(hop_out))
             assert all(np.all(np.isfinite(state)) for state in host.m_states_seen)
         except Exception:

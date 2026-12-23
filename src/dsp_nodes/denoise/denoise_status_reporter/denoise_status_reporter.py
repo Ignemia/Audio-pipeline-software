@@ -1,11 +1,11 @@
 """Turns the state of the worker and the loader into telemetry and the panel's status."""
 
 from src.dsp_core import NodeTelemetry
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_priority_controller import DenoisePriorityController
-from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys as T
+from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys
 from src.dsp_nodes.denoise.enums import DenoiseHealth
 
 
@@ -42,8 +42,10 @@ class DenoiseStatusReporter:
     def m_publish_block(self, telemetry: NodeTelemetry, reduction_db: float) -> bool:
         """Audio thread: the two values that change with every block."""
         try:
-            telemetry.m_set_custom_metric(T.HEALTH, self.__m_worker.m_get_health().value)
-            telemetry.m_set_custom_metric(T.REDUCTION_DB, reduction_db)
+            telemetry.m_set_custom_metric(
+                DenoiseTelemetryKeys.HEALTH, self.__m_worker.m_get_health().value
+            )
+            telemetry.m_set_custom_metric(DenoiseTelemetryKeys.REDUCTION_DB, reduction_db)
             return True
         except Exception:
             return False
@@ -70,18 +72,21 @@ class DenoiseStatusReporter:
             choice = loader.m_get_choice()
             monitor = self.__m_worker.m_get_monitor()
             values: dict[str, object] = {
-                T.ENGINE: choice.m_engine_id.value if choice is not None else "",
-                T.DEVICE: choice.m_device.m_key if choice is not None else "",
-                T.HEALTH: health.value,
-                T.INFER_MS: monitor.m_get_busy_ms(),
-                T.INFER_P99_MS: monitor.m_get_p99_ms(),
-                T.LATE_PERCENT: 100.0 * monitor.m_get_late_ratio(),
-                T.LATENCY_MS: latency_ms,
-                T.REDUCTION_DB: reduction_db,
+                DenoiseTelemetryKeys.ENGINE: choice.m_engine_id.value if choice is not None else "",
+                DenoiseTelemetryKeys.DEVICE: choice.m_device.m_key if choice is not None else "",
+                DenoiseTelemetryKeys.HEALTH: health.value,
+                DenoiseTelemetryKeys.INFER_MS: monitor.m_get_busy_ms(),
+                DenoiseTelemetryKeys.INFER_P99_MS: monitor.m_get_p99_ms(),
+                DenoiseTelemetryKeys.LATE_PERCENT: 100.0 * monitor.m_get_late_ratio(),
+                DenoiseTelemetryKeys.LATENCY_MS: latency_ms,
+                DenoiseTelemetryKeys.REDUCTION_DB: reduction_db,
             }
-            status = {key.removeprefix(T.PREFIX): value for key, value in values.items()}
+            status = {
+                key.removeprefix(DenoiseTelemetryKeys.PREFIX): value
+                for key, value in values.items()
+            }
             crashed = health == DenoiseHealth.FAULT and choice is not None
-            status["message"] = C.MSG_CRASHED if crashed else loader.m_get_message()
+            status["message"] = DenoiseConstants.MSG_CRASHED if crashed else loader.m_get_message()
             status["device_name"] = choice.m_device.m_name if choice is not None else ""
             status["on_game_card"] = loader.m_is_on_game_card()
             status["gpu_priority"] = self.__m_priority.m_is_on()
@@ -100,7 +105,7 @@ class DenoiseStatusReporter:
         try:
             for key, value in status.items():
                 if isinstance(value, (float, str, bool)):
-                    telemetry.m_set_custom_metric(f"{T.PREFIX}{key}", value)
+                    telemetry.m_set_custom_metric(f"{DenoiseTelemetryKeys.PREFIX}{key}", value)
             return status
         except Exception:
             return status

@@ -30,19 +30,19 @@ class TestModelApi:
         try:
             fetched: list[str] = []
 
-            def spec_fetch(spec: ModelAssetSpec, _dest: Path) -> ServiceResult[str]:
+            def record_spec_fetch(spec: ModelAssetSpec, _dest: Path) -> ServiceResult[str]:
                 """Record the model instead of downloading it."""
                 fetched.append(spec.m_model_id)
                 return ServiceResult.s_Ok(str(tmp_path / spec.m_file_name), "ok")
 
             service = ModelDownloadService(
-                lambda dest: ServiceResult.s_Ok(str(dest), "ok"), spec_fetch_fn=spec_fetch
+                lambda dest: ServiceResult.s_Ok(str(dest), "ok"), fetch_spec_file=record_spec_fetch
             )
             router = self.c_Router(service)
             status, body = router.m_dispatch(HttpMethod.GET, "/api/models")
             assert status == 200
             listed = cast(dict[str, Any], body["data"])["models"]
-            assert [m["id"] for m in listed] == [
+            assert [item["id"] for item in listed] == [
                 "dpdfnet8",
                 "dpdfnet2",
                 "fastenhancer_s",

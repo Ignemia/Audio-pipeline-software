@@ -110,10 +110,10 @@ class DspUnitConverter:
             pass
 
     @staticmethod
-    def s_MsToSamples(ms: float, sample_rate: int) -> int:
+    def s_MsToSamples(time_ms: float, sample_rate: int) -> int:
         """Return the nearest whole number of samples for a time; never negative."""
         try:
-            return max(0, round(float(ms) * float(sample_rate) / DspConstants.MS_PER_SEC))
+            return max(0, round(float(time_ms) * float(sample_rate) / DspConstants.MS_PER_SEC))
         except Exception:
             return 0
         finally:

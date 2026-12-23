@@ -5,7 +5,7 @@ from typing import ClassVar
 
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import UsageProfile
-from src.config.settings_json_keys import SettingsJsonKeys as K
+from src.config.settings_json_keys import SettingsJsonKeys
 from src.dsp_core import NodeIds
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.compressor import CompressorParamKeys, CompressorPresetCatalog
@@ -177,10 +177,12 @@ class UsageProfileCatalog:
         try:
             return [
                 {
-                    K.PROFILE_ID: profile.value,
-                    K.PROFILE_TITLE: title,
-                    K.PROFILE_TEXT: text,
-                    K.PROFILE_ASKS_EARBUDS: UsageProfileCatalog.s_AsksForEarbuds(profile),
+                    SettingsJsonKeys.PROFILE_ID: profile.value,
+                    SettingsJsonKeys.PROFILE_TITLE: title,
+                    SettingsJsonKeys.PROFILE_TEXT: text,
+                    SettingsJsonKeys.PROFILE_ASKS_EARBUDS: UsageProfileCatalog.s_AsksForEarbuds(
+                        profile
+                    ),
                 }
                 for profile, (title, text) in UsageProfileCatalog.TEXTS.items()
             ]

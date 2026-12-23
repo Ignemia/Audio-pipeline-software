@@ -33,16 +33,16 @@ class WindowsComApartmentScope:
                 return False
             ole32 = ctypes.windll.ole32
             ole32.CoInitializeEx.restype = ctypes.c_long
-            hr = int(ole32.CoInitializeEx(None, self.__m_coinit_flags))
-            self.__m_last_hr = hr
-            if hr in (
+            com_result = int(ole32.CoInitializeEx(None, self.__m_coinit_flags))
+            self.__m_last_hr = com_result
+            if com_result in (
                 ComGuardConstants.S_OK_HRESULT,
                 ComGuardConstants.S_FALSE_HRESULT,
             ):
                 self.__m_should_uninit = True
                 self.__m_changed_mode = False
                 return True
-            if hr == ComGuardConstants.RPC_E_CHANGED_MODE_HRESULT:
+            if com_result == ComGuardConstants.RPC_E_CHANGED_MODE_HRESULT:
                 self.__m_should_uninit = False
                 self.__m_changed_mode = True
                 return False

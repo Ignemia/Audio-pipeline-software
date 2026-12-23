@@ -3,8 +3,7 @@
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants as C
-from src.dsp_inference import InworldChildProcess, InworldRuntimeLocator
+from src.dsp_inference import InferenceConstants, InworldChildProcess, InworldRuntimeLocator
 from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
 
 
@@ -16,8 +15,8 @@ class InworldEngine(PairedHopEngine):
         locator: InworldRuntimeLocator | None = None,
         child_script: str | None = None,
         python_path: str | None = None,
-        block_timeout_ms: float = C.INWORLD_BLOCK_TIMEOUT_MS,
-        start_timeout_s: float = C.INWORLD_START_TIMEOUT_S,
+        block_timeout_ms: float = InferenceConstants.INWORLD_BLOCK_TIMEOUT_MS,
+        start_timeout_s: float = InferenceConstants.INWORLD_START_TIMEOUT_S,
         cuda_index: int = -1,
     ) -> None:
         """child_script and python_path replace the real process in tests.
@@ -45,7 +44,7 @@ class InworldEngine(PairedHopEngine):
         except Exception as exc:
             self.m_close()
             return ServiceResult.s_Err(
-                f"{C.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
+                f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
             )
         finally:
             pass

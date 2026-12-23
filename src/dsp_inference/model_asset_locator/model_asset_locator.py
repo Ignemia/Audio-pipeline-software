@@ -4,7 +4,7 @@ from pathlib import Path
 
 from src.common import FileDigest
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.model_asset_spec import ModelAssetSpec
 
 
@@ -25,10 +25,17 @@ class ModelAssetLocator:
         """Return <repo>/assets/models (repo = the folder with pyproject.toml)."""
         try:
             here = Path(__file__).resolve()
-            root = next((p for p in here.parents if (p / C.REPO_MARKER_FILE).is_file()), Path.cwd())
-            return str(root / C.MODEL_DIR_REL)
+            root = next(
+                (
+                    folder
+                    for folder in here.parents
+                    if (folder / InferenceConstants.REPO_MARKER_FILE).is_file()
+                ),
+                Path.cwd(),
+            )
+            return str(root / InferenceConstants.MODEL_DIR_REL)
         except Exception:
-            return str(Path(C.MODEL_DIR_REL))
+            return str(Path(InferenceConstants.MODEL_DIR_REL))
         finally:
             pass
 
@@ -64,10 +71,14 @@ class ModelAssetLocator:
             if not path:
                 path = ModelAssetLocator.s_PathFor(spec)
             if not Path(path).is_file():
-                return ServiceResult.s_Err(f"{C.MSG_MODEL_MISSING}: {path}", StatusCode.ERROR, "")
+                return ServiceResult.s_Err(
+                    f"{InferenceConstants.MSG_MODEL_MISSING}: {path}", StatusCode.ERROR, ""
+                )
             if self.m_get_sha256(path) != spec.m_sha256:
-                return ServiceResult.s_Err(f"{C.MSG_MODEL_HASH}: {path}", StatusCode.ERROR, "")
-            return ServiceResult.s_Ok(str(Path(path).resolve()), C.MSG_MODEL_OK)
+                return ServiceResult.s_Err(
+                    f"{InferenceConstants.MSG_MODEL_HASH}: {path}", StatusCode.ERROR, ""
+                )
+            return ServiceResult.s_Ok(str(Path(path).resolve()), InferenceConstants.MSG_MODEL_OK)
         except Exception as exc:
             return ServiceResult.s_Err(f"Model resolve failed: {exc}", StatusCode.ERROR, "")
         finally:

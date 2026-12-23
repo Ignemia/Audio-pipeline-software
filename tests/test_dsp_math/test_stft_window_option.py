@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_math import StftFrameProcessor, WindowFactory
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 
 
 class TestStftWindowOption:
@@ -52,7 +52,7 @@ class TestStftWindowOption:
             assert stft.m_configure(960, 480, window)
             noise = np.random.default_rng(4).standard_normal(48000).astype(np.float32) * 0.2
             out = self.c_RoundTrip(stft, noise, 480)
-            assert H.s_ErrorDb(out[480:], noise[:-480]) < -120.0
+            assert DenoiseHarness.s_ErrorDb(out[480:], noise[:-480]) < -120.0
         except Exception:
             raise
         finally:

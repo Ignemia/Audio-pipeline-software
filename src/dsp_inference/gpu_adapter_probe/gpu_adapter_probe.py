@@ -7,7 +7,7 @@ from typing import Any
 from src.dsp_inference.enums import GpuVendor
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 from src.win32 import ComMethodCaller, GuidStruct
 
 
@@ -31,9 +31,9 @@ class GpuAdapterProbe:
         """Map a PCI vendor id."""
         try:
             known = {
-                C.PCI_VENDOR_NVIDIA: GpuVendor.NVIDIA,
-                C.PCI_VENDOR_AMD: GpuVendor.AMD,
-                C.PCI_VENDOR_INTEL: GpuVendor.INTEL,
+                InferenceConstants.PCI_VENDOR_NVIDIA: GpuVendor.NVIDIA,
+                InferenceConstants.PCI_VENDOR_AMD: GpuVendor.AMD,
+                InferenceConstants.PCI_VENDOR_INTEL: GpuVendor.INTEL,
             }
             return known.get(vendor_id, GpuVendor.OTHER)
         except Exception:
@@ -72,13 +72,16 @@ class GpuAdapterProbe:
             )
             if got != 0:
                 return None
-            if desc.Flags & C.DXGI_FLAG_SOFTWARE or desc.VendorId == C.PCI_VENDOR_MICROSOFT:
+            if (
+                desc.Flags & InferenceConstants.DXGI_FLAG_SOFTWARE
+                or desc.VendorId == InferenceConstants.PCI_VENDOR_MICROSOFT
+            ):
                 return None
             return GpuAdapterInfo(
                 index,
                 str(desc.Description).strip(),
                 GpuAdapterProbe.s_VendorFromPciId(desc.VendorId),
-                int(desc.DedicatedVideoMemory // C.BYTES_PER_MB),
+                int(desc.DedicatedVideoMemory // InferenceConstants.BYTES_PER_MB),
                 f"{desc.VendorId:04x}-{desc.DeviceId:04x}-{desc.SubSysId:08x}",
                 GpuBusLocator.s_Locate(desc.LuidLow, desc.LuidHigh),
             )
@@ -121,10 +124,10 @@ class GpuAdapterProbe:
             if self.__m_platform != "win32":
                 return ()
             dxgi = ctypes.windll.dxgi
-            guid = GuidStruct.s_FromUuidStr(C.DXGI_IID_FACTORY1)
+            guid = GuidStruct.s_FromUuidStr(InferenceConstants.DXGI_IID_FACTORY1)
             if dxgi.CreateDXGIFactory1(ctypes.byref(guid), ctypes.byref(factory)) != 0:
                 return ()
-            for index in range(C.DXGI_MAX_ADAPTERS):
+            for index in range(InferenceConstants.DXGI_MAX_ADAPTERS):
                 adapter = ctypes.c_void_p()
                 listed = ComMethodCaller.s_CallHr(
                     factory,

@@ -85,7 +85,7 @@ class TestGameWarningWindow:
                 ctypes.WinDLL("user32").PostMessageW(handle, self.MESSAGE_COMMAND, button, 0)
             assert self.m_done.wait(5.0)
             assert self.s_WaitClosed()
-            assert self.m_seen == [GameWarningConstants.BUTTONS[index][0]]
+            assert self.m_seen == [GameWarningConstants.BUTTONS[index].m_action]
             assert not window.m_close()
         except Exception:
             raise

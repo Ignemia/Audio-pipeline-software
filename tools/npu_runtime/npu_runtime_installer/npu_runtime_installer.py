@@ -6,8 +6,7 @@ from pathlib import Path
 
 from src.common import ServiceActionCli, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants as C
-from src.dsp_inference import NpuProbe
+from src.dsp_inference import InferenceConstants, NpuProbe
 
 
 class NpuRuntimeInstaller:
@@ -28,7 +27,7 @@ class NpuRuntimeInstaller:
     MSG_REMOVED: str = "NPU support removed"
     FETCH: str = (
         "import sys; sys.path.insert(0, r'{root}'); "
-        "from src.dsp_inference import InferenceConstants as C, WindowsMlCatalog; "
+        "from src.dsp_inference import InferenceConstants, WindowsMlCatalog; "
         "r = WindowsMlCatalog().m_install(C.OPENVINO_PROVIDER); print(r.m_get_message()); "
         "sys.exit(0 if r.m_is_ok() else 1)"
     )
@@ -97,7 +96,7 @@ class NpuRuntimeInstaller:
                         StatusCode.ERROR,
                         False,
                     )
-            return ServiceResult.s_Ok(True, C.MSG_WINML_READY)
+            return ServiceResult.s_Ok(True, InferenceConstants.MSG_WINML_READY)
         except Exception as exc:
             return ServiceResult.s_Err(f"{self.MSG_STEP_FAILED}: {exc}", StatusCode.ERROR, False)
         finally:

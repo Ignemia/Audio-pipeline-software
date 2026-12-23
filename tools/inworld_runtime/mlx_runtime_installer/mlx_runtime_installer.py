@@ -6,8 +6,7 @@ from collections.abc import Callable
 
 from src.common import VerifiedFileFetcher, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants as C
-from src.dsp_inference import MlxRuntimeLocator
+from src.dsp_inference import InferenceConstants, MlxRuntimeLocator
 from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
 
 
@@ -37,15 +36,19 @@ class MlxRuntimeInstaller(IRuntimeInstaller):
     def m_install(self) -> ServiceResult[bool]:
         """Install MLX, then the licence, the program file and the weights."""
         try:
-            package = f"mlx=={C.MLX_VERSION}"
+            package = f"mlx=={InferenceConstants.MLX_VERSION}"
             if self.__m_run([sys.executable, "-m", "pip", "install", package]) != 0:
                 message = f"{self.MSG_STEP_FAILED}: {package}"
                 return ServiceResult.s_Err(message, StatusCode.ERROR, False)
             folder = self.__m_locator.m_get_dir()
-            wanted = [("", name, "") for name in C.MLX_LICENSE_FILES]
-            wanted += [(C.MLX_BUILD, name, digest) for name, digest in C.MLX_FILES]
+            wanted = [("", name, "") for name in InferenceConstants.MLX_LICENSE_FILES]
+            wanted += [
+                (InferenceConstants.MLX_BUILD, name, digest)
+                for name, digest in InferenceConstants.MLX_FILES
+            ]
             for place, name, digest in wanted:
-                url = f"{C.MLX_URL_PREFIX}{C.MLX_REVISION}/{place}{name}"
+                base = f"{InferenceConstants.MLX_URL_PREFIX}{InferenceConstants.MLX_REVISION}"
+                url = f"{base}/{place}{name}"
                 fetched = self.__m_fetcher.m_fetch(url, digest, folder / name)
                 if fetched.m_is_err():
                     message = f"{self.MSG_STEP_FAILED}: {fetched.m_get_message()}"
@@ -70,7 +73,7 @@ class MlxRuntimeInstaller(IRuntimeInstaller):
         try:
             folder = self.__m_locator.m_get_dir()
             if folder.is_dir():
-                if folder.name != C.MLX_DIR:
+                if folder.name != InferenceConstants.MLX_DIR:
                     return ServiceResult.s_Err(f"Not removing {folder}", StatusCode.ERROR, False)
                 shutil.rmtree(folder)
             return ServiceResult.s_Ok(True, self.MSG_REMOVED)

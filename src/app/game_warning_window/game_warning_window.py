@@ -6,7 +6,7 @@ import threading
 from collections.abc import Callable
 
 from src.app.enums import GameWarningAction
-from src.app.game_warning_constants import GameWarningConstants as C
+from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_message_handler import GameWarningMessageHandler
 from src.app.game_warning_painter import GameWarningPainter
 from src.app.global_hotkey_listener import GlobalHotkeyListener
@@ -36,7 +36,7 @@ class GameWarningWindow:
     FIRST_BUTTON_ID: int = GameWarningMessageHandler.FIRST_BUTTON_ID
     MARGIN_PX: int = 16
 
-    def __init__(self, auto_dismiss_s: float = C.AUTO_DISMISS_S) -> None:
+    def __init__(self, auto_dismiss_s: float = GameWarningConstants.AUTO_DISMISS_S) -> None:
         """Nothing is shown yet."""
         try:
             self.__m_auto_dismiss_s: float = auto_dismiss_s
@@ -107,10 +107,10 @@ class GameWarningWindow:
             handler = GameWarningMessageHandler(user, window, painter, self.__m_auto_dismiss_s)
             attached = handler.m_attach()
             hotkeys = GlobalHotkeyListener(
-                C.HOTKEY_MODIFIERS,
+                GameWarningConstants.HOTKEY_MODIFIERS,
                 {
-                    key: self.__m_make_command(window, index)
-                    for index, (_, _, _, key) in enumerate(C.BUTTONS)
+                    button.m_key_code: self.__m_make_command(window, index)
+                    for index, button in enumerate(GameWarningConstants.BUTTONS)
                 },
             )
             hotkeys.m_start()
@@ -153,7 +153,15 @@ class GameWarningWindow:
             user.CreateWindowExW.restype = pointer
             place = (0, 0, 1, 1)
             window = user.CreateWindowExW(
-                self.EX_STYLE, self.CLASS_NAME, C.TITLE, self.STYLE, *place, None, None, None, None
+                self.EX_STYLE,
+                self.CLASS_NAME,
+                GameWarningConstants.TITLE,
+                self.STYLE,
+                *place,
+                None,
+                None,
+                None,
+                None,
             )
             if not window:
                 raise RuntimeError("Windows refused the window")

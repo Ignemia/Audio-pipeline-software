@@ -13,6 +13,7 @@ from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.enums import GameSessionState, GameWarningAction
 from src.app.game_activity_probe import GameActivityProbe
 from src.app.game_warning_actions import GameWarningActions
+from src.app.game_warning_button import GameWarningButton
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_message_handler import GameWarningMessageHandler
 from src.app.game_warning_painter import GameWarningPainter
@@ -44,6 +45,7 @@ __all__ = [
     "DenoiseSupervisor",
     "GameActivityProbe",
     "GameWarningActions",
+    "GameWarningButton",
     "GameWarningConstants",
     "GameWarningMessageHandler",
     "GameWarningPainter",

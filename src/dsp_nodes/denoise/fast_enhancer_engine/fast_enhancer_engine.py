@@ -7,7 +7,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, InferenceDeviceInfo, OnnxSessionHost
 from src.dsp_math import MonoHopFramer, SpscRingBuffer, StftFrameProcessor, WindowFactory
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 
 
@@ -19,8 +19,8 @@ class FastEnhancerEngine(DenoiseEngine):
     """
 
     HOP: int = InferenceConstants.HOP_SAMPLES
-    WINDOW: int = C.FASTENHANCER_WINDOW
-    BINS: int = C.FASTENHANCER_WINDOW // 2 + 1
+    WINDOW: int = DenoiseConstants.FASTENHANCER_WINDOW
+    BINS: int = DenoiseConstants.FASTENHANCER_WINDOW // 2 + 1
     SPEC_NAME: str = "spec_in"
 
     def __init__(
@@ -68,7 +68,10 @@ class FastEnhancerEngine(DenoiseEngine):
         try:
             self.__m_alive = False
             loaded = self.__m_host.m_load_checked(
-                self.__m_path, self.__m_has_expected_inputs, C.MSG_WRONG_MODEL, self.__m_device
+                self.__m_path,
+                self.__m_has_expected_inputs,
+                DenoiseConstants.MSG_WRONG_MODEL,
+                self.__m_device,
             )
             if loaded.m_is_err():
                 return loaded

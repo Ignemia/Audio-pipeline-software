@@ -16,7 +16,7 @@ from src.dsp_math import (
     SpscRingBuffer,
     StreamingResampler,
 )
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.enums import DenoiseHealth
 from src.win32 import AudioThreadPriority
@@ -40,14 +40,18 @@ class DenoiseInferenceWorker:
             self.__m_clock: Callable[[], float] = clock
             self.__m_engine: DenoiseEngine | None = None
             self.__m_on_restart: Callable[[], bool] | None = None
-            self.__m_monitor: LateHopMonitor = LateHopMonitor(C.LATE_WINDOW_HOPS, C.BUSY_PERCENTILE)
-            self.__m_input: SpscRingBuffer = SpscRingBuffer(C.RING_CAPACITY)
-            self.__m_output: SpscRingBuffer = SpscRingBuffer(C.RING_CAPACITY)
-            self.__m_marks: SpscRingBuffer = SpscRingBuffer(C.RING_CAPACITY)
-            self.__m_drained: np.ndarray = np.zeros(C.RING_CAPACITY, np.float32)
-            self.__m_mark_block: np.ndarray = np.zeros(C.MAX_BLOCK_SAMPLES, np.float32)
+            self.__m_monitor: LateHopMonitor = LateHopMonitor(
+                DenoiseConstants.LATE_WINDOW_HOPS, DenoiseConstants.BUSY_PERCENTILE
+            )
+            self.__m_input: SpscRingBuffer = SpscRingBuffer(DenoiseConstants.RING_CAPACITY)
+            self.__m_output: SpscRingBuffer = SpscRingBuffer(DenoiseConstants.RING_CAPACITY)
+            self.__m_marks: SpscRingBuffer = SpscRingBuffer(DenoiseConstants.RING_CAPACITY)
+            self.__m_drained: np.ndarray = np.zeros(DenoiseConstants.RING_CAPACITY, np.float32)
+            self.__m_mark_block: np.ndarray = np.zeros(
+                DenoiseConstants.MAX_BLOCK_SAMPLES, np.float32
+            )
             self.__m_mark_hop: np.ndarray = np.zeros(
-                4 * self.HOP + C.RATE_MARGIN_SAMPLES, np.float32
+                4 * self.HOP + DenoiseConstants.RATE_MARGIN_SAMPLES, np.float32
             )
             self.__m_to_model: StreamingResampler = StreamingResampler()
             self.__m_to_host: StreamingResampler = StreamingResampler()
@@ -66,8 +70,10 @@ class DenoiseInferenceWorker:
             self.__m_hop_ok: bool = True
             self.__m_clear_model: bool = True
             self.__m_fault: bool = False
-            self.__m_restarts: deque[float] = deque(maxlen=C.MAX_RESTARTS)
-            self.__m_thread: WorkerThread = WorkerThread(C.WORKER_THREAD_NAME, self.__m_thread_main)
+            self.__m_restarts: deque[float] = deque(maxlen=DenoiseConstants.MAX_RESTARTS)
+            self.__m_thread: WorkerThread = WorkerThread(
+                DenoiseConstants.WORKER_THREAD_NAME, self.__m_thread_main
+            )
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseInferenceWorker") from exc
         finally:
@@ -87,7 +93,9 @@ class DenoiseInferenceWorker:
         """Take over the one engine, which is started already."""
         try:
             if self.m_is_running():
-                return ServiceResult.s_Err(C.MSG_STILL_RUNNING, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    DenoiseConstants.MSG_STILL_RUNNING, StatusCode.ERROR, False
+                )
             self.m_close_engine()
             self.__m_engine = engine
             self.__m_fault = False
@@ -104,7 +112,9 @@ class DenoiseInferenceWorker:
         """Resample between the audio device's rate and 48 kHz; only while stopped."""
         try:
             if self.m_is_running():
-                return ServiceResult.s_Err(C.MSG_STILL_RUNNING, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    DenoiseConstants.MSG_STILL_RUNNING, StatusCode.ERROR, False
+                )
             for resampler, source, target in (
                 (self.__m_to_model, host_rate, self.RATE),
                 (self.__m_to_host, self.RATE, host_rate),
@@ -156,7 +166,9 @@ class DenoiseInferenceWorker:
         """Return how far behind the input the output is read, so that it is ready in time."""
         try:
             hop = -(-self.HOP * self.__m_host_rate // self.RATE)
-            margin = 0 if self.__m_to_model.m_is_identity() else C.RATE_MARGIN_SAMPLES
+            margin = (
+                0 if self.__m_to_model.m_is_identity() else DenoiseConstants.RATE_MARGIN_SAMPLES
+            )
             stability = DspUnitConverter.s_MsToSamples(stability_ms, self.__m_host_rate)
             return hop + max(block, hop) + stability + margin
         except Exception:
@@ -200,7 +212,7 @@ class DenoiseInferenceWorker:
         finally:
             pass
 
-    def m_push(self, buf: np.ndarray, n: int) -> int:
+    def m_push(self, buf: np.ndarray, sample_count: int) -> int:
         """Audio thread: queue one block; 0 while a new stream is being prepared."""
         try:
             if self.__m_wanted_stream != self.__m_done_stream:
@@ -211,25 +223,25 @@ class DenoiseInferenceWorker:
                 self.__m_marks.m_skip_to(self.__m_base)
                 self.__m_position = 0
                 self.__m_paused = False
-            if self.__m_input.m_available_write() < n:
+            if self.__m_input.m_available_write() < sample_count:
                 self.m_restart_stream()
                 self.__m_missing = True
                 return 0
-            self.__m_position += n
-            return self.__m_input.m_write(buf[:n])
+            self.__m_position += sample_count
+            return self.__m_input.m_write(buf[:sample_count])
         except Exception:
             return 0
         finally:
             pass
 
-    def m_pull(self, out: np.ndarray, n: int, lag: int) -> int:
+    def m_pull(self, out: np.ndarray, sample_count: int, lag: int) -> int:
         """Audio thread: write the block that is lag samples old; returns its usable length."""
         try:
-            start = self.__m_position - n - lag
+            start = self.__m_position - sample_count - lag
             if self.__m_paused or start < 0:
                 return 0
             target = self.__m_base + start
-            ready = min(n, self.__m_output.m_get_write_position() - target)
+            ready = min(sample_count, self.__m_output.m_get_write_position() - target)
             self.__m_output.m_skip_to(target)
             self.__m_marks.m_skip_to(target)
             if ready <= 0:
@@ -239,7 +251,7 @@ class DenoiseInferenceWorker:
             marks = self.__m_mark_block[:ready]
             self.__m_output.m_read_into(out[:ready])
             self.__m_marks.m_read_into(marks)
-            self.__m_missing = ready < n
+            self.__m_missing = ready < sample_count
             if self.__m_missing:
                 self.__m_missed += 1
             return ready if marks.min() > 0.0 else int(marks.argmin())
@@ -248,10 +260,10 @@ class DenoiseInferenceWorker:
         finally:
             pass
 
-    def m_step_sync(self, buf: np.ndarray, n: int) -> int:
+    def m_step_sync(self, buf: np.ndarray, sample_count: int) -> int:
         """Offline and tests: push and run inline; returns the hops run."""
         try:
-            self.m_push(buf, n)
+            self.m_push(buf, sample_count)
             return self.__m_drain()
         except Exception:
             return 0
@@ -353,8 +365,8 @@ class DenoiseInferenceWorker:
         """Start the same model again, a limited number of times per minute."""
         try:
             now = self.__m_clock()
-            full = len(self.__m_restarts) == C.MAX_RESTARTS
-            if full and now - self.__m_restarts[0] < C.RESTART_WINDOW_S:
+            full = len(self.__m_restarts) == DenoiseConstants.MAX_RESTARTS
+            if full and now - self.__m_restarts[0] < DenoiseConstants.RESTART_WINDOW_S:
                 self.__m_fault = True
                 return False
             self.__m_restarts.append(now)
@@ -389,7 +401,7 @@ class DenoiseInferenceWorker:
             while self.__m_thread.m_should_run():
                 waiting = self.__m_wanted_stream != self.__m_done_stream
                 if self.__m_drain() == 0 and not waiting:
-                    time.sleep(C.WORKER_IDLE_S)
+                    time.sleep(DenoiseConstants.WORKER_IDLE_S)
             return True
         except Exception:
             return False
@@ -408,7 +420,7 @@ class DenoiseInferenceWorker:
     def m_stop(self) -> ServiceResult[bool]:
         """Join the thread within two seconds; the engine stays loaded."""
         try:
-            return self.__m_thread.m_stop(C.WORKER_JOIN_S)
+            return self.__m_thread.m_stop(DenoiseConstants.WORKER_JOIN_S)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

@@ -6,7 +6,7 @@ import sys
 import time
 
 from src.app.enums import GameWarningAction
-from src.app.game_warning_constants import GameWarningConstants as C
+from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_painter import GameWarningPainter
 
 
@@ -105,9 +105,9 @@ class GameWarningMessageHandler:
     def m_choose(self, index: int | None) -> int:
         """Remember the first choice and close; a place beside the buttons does nothing."""
         try:
-            if index is not None and 0 <= index < len(C.BUTTONS):
+            if index is not None and 0 <= index < len(GameWarningConstants.BUTTONS):
                 if self.__m_choice is None:
-                    self.__m_choice = C.BUTTONS[index][0]
+                    self.__m_choice = GameWarningConstants.BUTTONS[index].m_action
                 self.__m_user.DestroyWindow(ctypes.c_void_p(self.__m_window))
             return 0
         except Exception:

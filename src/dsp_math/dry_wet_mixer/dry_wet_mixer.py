@@ -52,14 +52,14 @@ class DryWetMixer:
         finally:
             pass
 
-    def __m_ensure(self, n: int) -> bool:
+    def __m_ensure(self, sample_count: int) -> bool:
         """Grow the scratch arrays only when a block is larger than ever before."""
         try:
-            if self.__m_steps.shape[0] < n:
-                self.__m_steps = np.arange(1, n + 1, dtype=np.float32)
-            self.__m_ramp = ScratchBuffer.s_Ensure(self.__m_ramp, n)
-            self.__m_clean = ScratchBuffer.s_Ensure(self.__m_clean, n)
-            self.__m_policy = ScratchBuffer.s_Ensure(self.__m_policy, n)
+            if self.__m_steps.shape[0] < sample_count:
+                self.__m_steps = np.arange(1, sample_count + 1, dtype=np.float32)
+            self.__m_ramp = ScratchBuffer.s_Ensure(self.__m_ramp, sample_count)
+            self.__m_clean = ScratchBuffer.s_Ensure(self.__m_clean, sample_count)
+            self.__m_policy = ScratchBuffer.s_Ensure(self.__m_policy, sample_count)
             return True
         except Exception:
             return False
@@ -122,47 +122,49 @@ class DryWetMixer:
         finally:
             pass
 
-    def __m_mix_clean(self, dry: np.ndarray, wet: np.ndarray, out: np.ndarray, n: int) -> bool:
+    def __m_mix_clean(
+        self, dry: np.ndarray, wet: np.ndarray, out: np.ndarray, sample_count: int
+    ) -> bool:
         """out = mix, blended with the policy while the processed signal fades in."""
         try:
-            gain = self.__m_ramp[:n]
-            clean = self.__m_clean[:n]
-            self.__m_gain.m_fill_ramp(gain, n)
-            np.subtract(dry[:n], wet[:n], out=clean)
+            gain = self.__m_ramp[:sample_count]
+            clean = self.__m_clean[:sample_count]
+            self.__m_gain.m_fill_ramp(gain, sample_count)
+            np.subtract(dry[:sample_count], wet[:sample_count], out=clean)
             np.multiply(clean, gain, out=clean)
-            np.add(clean, wet[:n], out=clean)
+            np.add(clean, wet[:sample_count], out=clean)
             if self.__m_presence >= 1.0:
-                np.copyto(out[:n], clean)
+                np.copyto(out[:sample_count], clean)
                 return True
-            np.multiply(self.__m_steps[:n], 1.0 / self.__m_fade, out=gain)
+            np.multiply(self.__m_steps[:sample_count], 1.0 / self.__m_fade, out=gain)
             np.add(gain, self.__m_presence, out=gain)
             np.minimum(gain, 1.0, out=gain)
-            self.__m_presence = float(gain[n - 1])
-            policy = self.__m_policy[:n]
+            self.__m_presence = float(gain[sample_count - 1])
+            policy = self.__m_policy[:sample_count]
             np.subtract(clean, policy, out=clean)
             np.multiply(clean, gain, out=clean)
-            np.add(policy, clean, out=out[:n])
+            np.add(policy, clean, out=out[:sample_count])
             return True
         except Exception as exc:
             raise RuntimeError("DryWetMixer mix failed") from exc
         finally:
             pass
 
-    def __m_apply_offset(self, out: np.ndarray, start: int, n: int) -> bool:
+    def __m_apply_offset(self, out: np.ndarray, start: int, sample_count: int) -> bool:
         """Join out[start] to the sample played before it and let the difference decay."""
         try:
             if self.__m_declick:
                 self.__m_offset = self.__m_last - float(out[start])
                 self.__m_offset_left = self.__m_fade
                 self.__m_declick = False
-            count = min(n - start, self.__m_offset_left)
+            count = min(sample_count - start, self.__m_offset_left)
             if count > 0:
                 ramp = self.__m_ramp[:count]
                 np.subtract(self.__m_offset_left + 1.0, self.__m_steps[:count], out=ramp)
                 np.multiply(ramp, self.__m_offset / self.__m_fade, out=ramp)
                 np.add(out[start : start + count], ramp, out=out[start : start + count])
                 self.__m_offset_left -= count
-            self.__m_last = float(out[n - 1])
+            self.__m_last = float(out[sample_count - 1])
             return True
         except Exception as exc:
             raise RuntimeError("DryWetMixer declick failed") from exc
@@ -170,25 +172,30 @@ class DryWetMixer:
             pass
 
     def m_mix_into(
-        self, dry_delayed: np.ndarray, wet: np.ndarray, wet_valid: int, out: np.ndarray, n: int
+        self,
+        dry_delayed: np.ndarray,
+        wet: np.ndarray,
+        wet_valid: int,
+        out: np.ndarray,
+        sample_count: int,
     ) -> bool:
         """Write n samples; only the first wet_valid samples of wet exist."""
         try:
-            self.__m_ensure(n)
-            valid = max(0, min(wet_valid, n))
+            self.__m_ensure(sample_count)
+            valid = max(0, min(wet_valid, sample_count))
             if self.__m_mute:
-                self.__m_policy[:n] = 0.0
+                self.__m_policy[:sample_count] = 0.0
             else:
-                np.copyto(self.__m_policy[:n], dry_delayed[:n])
+                np.copyto(self.__m_policy[:sample_count], dry_delayed[:sample_count])
             if valid > 0:
                 self.__m_mix_clean(dry_delayed, wet, out, valid)
                 self.__m_apply_offset(out, 0, valid)
-            if valid < n:
-                np.copyto(out[valid:n], self.__m_policy[valid:n])
+            if valid < sample_count:
+                np.copyto(out[valid:sample_count], self.__m_policy[valid:sample_count])
                 if self.__m_presence > 0.0:
                     self.__m_presence = 0.0
                     self.__m_declick = True
-                self.__m_apply_offset(out, valid, n)
+                self.__m_apply_offset(out, valid, sample_count)
             return True
         except Exception as exc:
             raise RuntimeError("DryWetMixer.m_mix_into failed") from exc

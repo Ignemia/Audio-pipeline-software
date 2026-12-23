@@ -5,7 +5,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants
 from src.dsp_math import DspUnitConverter, LevelMeter
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 
 
@@ -17,12 +17,12 @@ class DenoiseOutputCheck:
         """Return a voice-like sound: a gliding tone with overtones, in syllables."""
         try:
             rate = InferenceConstants.SAMPLE_RATE
-            count = C.OUTPUT_CHECK_HOPS * InferenceConstants.HOP_SAMPLES
+            count = DenoiseConstants.OUTPUT_CHECK_HOPS * InferenceConstants.HOP_SAMPLES
             seconds = np.arange(count, dtype=np.float64) / rate
             pitch = 120.0 + 40.0 * np.sin(2.0 * np.pi * 1.5 * seconds)
             phase = 2.0 * np.pi * np.cumsum(pitch) / rate
             voice = np.zeros(count)
-            for harmonic in range(1, C.OUTPUT_CHECK_HARMONICS + 1):
+            for harmonic in range(1, DenoiseConstants.OUTPUT_CHECK_HARMONICS + 1):
                 voice += np.sin(harmonic * phase) / harmonic
             syllables = 0.5 - 0.5 * np.cos(2.0 * np.pi * 4.0 * seconds)
             hiss = np.random.default_rng(0).standard_normal(count) * 0.01
@@ -54,11 +54,11 @@ class DenoiseOutputCheck:
         """Return True when the difference is far below the expected sound."""
         try:
             wanted = LevelMeter.s_MeanSquare(expected.astype(np.float64), expected.size)
-            if wanted <= C.OUTPUT_CHECK_MIN_POWER:
+            if wanted <= DenoiseConstants.OUTPUT_CHECK_MIN_POWER:
                 return True  # the model itself removes this sound: nothing to compare
             error = LevelMeter.s_MeanSquare(result.astype(np.float64) - expected, expected.size)
             ratio_db = float(DspUnitConverter.s_PowerRatioToDb(wanted / max(error, 1e-30)))
-            return ratio_db >= C.OUTPUT_CHECK_MIN_SNR_DB
+            return ratio_db >= DenoiseConstants.OUTPUT_CHECK_MIN_SNR_DB
         except Exception:
             return False
         finally:
@@ -68,15 +68,19 @@ class DenoiseOutputCheck:
         """Run normal and very quiet speech through both."""
         try:
             signal = DenoiseOutputCheck.s_TestSignal()
-            for level_db in C.OUTPUT_CHECK_LEVELS_DB:
+            for level_db in DenoiseConstants.OUTPUT_CHECK_LEVELS_DB:
                 gain = float(DspUnitConverter.s_DbToLinear(level_db))
                 block = (signal * gain).astype(np.float32)
                 expected = DenoiseOutputCheck.c_Run(reference, block)
                 result = DenoiseOutputCheck.c_Run(engine, block)
                 if expected is None or result is None:
-                    return ServiceResult.s_Err(C.MSG_WRONG_OUTPUT, StatusCode.ERROR, False)
+                    return ServiceResult.s_Err(
+                        DenoiseConstants.MSG_WRONG_OUTPUT, StatusCode.ERROR, False
+                    )
                 if not DenoiseOutputCheck.s_IsAlike(result, expected):
-                    return ServiceResult.s_Err(C.MSG_WRONG_OUTPUT, StatusCode.ERROR, False)
+                    return ServiceResult.s_Err(
+                        DenoiseConstants.MSG_WRONG_OUTPUT, StatusCode.ERROR, False
+                    )
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)

@@ -91,7 +91,7 @@ class SpeechGateApiWiring:
                 fetch_fn,
                 model_path,
                 on_complete=lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
-                spec_fetch_fn=PinnedModelFetcher().m_fetch,
+                fetch_spec_file=PinnedModelFetcher().m_fetch,
             )
             models_ok = ModelController(downloads).m_register_routes(router)
             return VadHookController(hook).m_register_routes(router) and models_ok

@@ -13,7 +13,7 @@ from src.dsp_nodes.denoise import (
     DenoiseNode,
     DenoiseParamKeys,
 )
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
@@ -29,7 +29,9 @@ class TestAudioRestart:
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=GAIN))
             node = DenoiseNode(engine_factory=factory)
-            assert node.m_apply_parameter_batch({DenoiseParamKeys.LIMIT: H.WET_ONLY_DB}).m_is_ok()
+            assert node.m_apply_parameter_batch(
+                {DenoiseParamKeys.LIMIT: DenoiseHarness.WET_ONLY_DB}
+            ).m_is_ok()
             return node
         except Exception:
             raise
@@ -39,7 +41,7 @@ class TestAudioRestart:
     def m_hears_clean_voice(self, node: Any) -> bool:
         """Play a tone until the engine's quieter output comes back."""
         try:
-            tone = H.s_Tone(0.01)
+            tone = DenoiseHarness.s_Tone(0.01)
             deadline = time.perf_counter() + TIMEOUT_S
             while time.perf_counter() < deadline:
                 out = node.m_process(tone.copy())
@@ -107,7 +109,7 @@ class TestAudioRestart:
             previews = [node.m_create_audition_clone(), node.m_create_audition_clone()]
             assert previews[0] is not previews[1]
             for part in (node, *previews):
-                part.m_process(H.s_Tone(0.01))
+                part.m_process(DenoiseHarness.s_Tone(0.01))
             assert done == []
             monkeypatch.undo()
             assert self.m_hears_clean_voice(node) and self.m_hears_clean_voice(previews[0])

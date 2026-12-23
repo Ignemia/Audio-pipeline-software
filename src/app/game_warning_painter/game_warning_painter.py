@@ -3,7 +3,7 @@
 import ctypes
 import sys
 
-from src.app.game_warning_constants import GameWarningConstants as C
+from src.app.game_warning_constants import GameWarningConstants
 
 
 class GameWarningPainter:
@@ -46,7 +46,7 @@ class GameWarningPainter:
     SMOOTH_SHAPES: int = 4
     SMOOTH_TEXT: int = 3
 
-    def __init__(self, scale: float = 1.0, message: str = C.MESSAGE) -> None:
+    def __init__(self, scale: float = 1.0, message: str = GameWarningConstants.MESSAGE) -> None:
         """scale is the monitor's scaling (1.5 at 150 %)."""
         try:
             self.__m_scale: float = scale
@@ -100,7 +100,7 @@ class GameWarningPainter:
     def s_Label(index: int, seconds_left: int) -> str:
         """The dismiss button also counts down."""
         try:
-            label = C.BUTTONS[index][1]
+            label = GameWarningConstants.BUTTONS[index].m_label
             return f"{label}  ({seconds_left}s)" if index == 0 else label
         except Exception:
             return ""
@@ -142,10 +142,15 @@ class GameWarningPainter:
             self.__m_call("GdipGraphicsClear", canvas, ctypes.c_uint32(self.BACKGROUND))
             self.__m_box(canvas, self.HEADER, 0, self.HEADER_COLOR)
             self.__m_box(canvas, self.HEADER_LINE, 0, self.BORDER)
-            self.__m_box(canvas, self.DOT, self.DOT[2] // 2, self.WARNING)
-            self.__m_text(canvas, C.HEADING, self.HEADING, 12, self.TEXT_MUTED, True, False)
+            _, _, dot_width, _ = self.DOT
+            self.__m_box(canvas, self.DOT, dot_width // 2, self.WARNING)
+            self.__m_text(
+                canvas, GameWarningConstants.HEADING, self.HEADING, 12, self.TEXT_MUTED, True, False
+            )
             self.__m_text(canvas, self.__m_message, self.MESSAGE, 14, self.TEXT, False, False)
-            self.__m_text(canvas, C.NOTE, self.NOTE, 12, self.TEXT_MUTED, False, False)
+            self.__m_text(
+                canvas, GameWarningConstants.NOTE, self.NOTE, 12, self.TEXT_MUTED, False, False
+            )
             for index, box in enumerate(self.BUTTONS):
                 fill, hover, outline, text, dim = self.BUTTON_COLORS[index]
                 left, top, width, height = box
@@ -156,7 +161,8 @@ class GameWarningPainter:
                 row = (left, top + self.LABEL_TOP, width, 20)
                 self.__m_text(canvas, label, row, 14, text, True, True)
                 row = (left, top + self.HOTKEY_TOP, width, 16)
-                self.__m_text(canvas, C.BUTTONS[index][2], row, 11, dim, False, True)
+                hotkey_label = GameWarningConstants.BUTTONS[index].m_hotkey_label
+                self.__m_text(canvas, hotkey_label, row, 11, dim, False, True)
             return True
         except Exception as exc:
             raise RuntimeError(f"Warning drawing failed: {exc}") from exc

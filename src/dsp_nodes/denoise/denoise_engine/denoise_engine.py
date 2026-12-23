@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 
 
 class DenoiseEngine(ABC):
@@ -33,7 +33,9 @@ class DenoiseEngine(ABC):
         try:
             silence = np.zeros(InferenceConstants.HOP_SAMPLES, np.float32)
             ignored = np.zeros(InferenceConstants.HOP_SAMPLES, np.float32)
-            return all(self.m_process_hop(silence, ignored) for _ in range(C.WARMUP_HOPS))
+            return all(
+                self.m_process_hop(silence, ignored) for _ in range(DenoiseConstants.WARMUP_HOPS)
+            )
         except Exception:
             return False
         finally:
@@ -45,7 +47,9 @@ class DenoiseEngine(ABC):
             self.m_reset()
             if not self.m_run_silence():
                 self.m_close()
-                return ServiceResult.s_Err(C.MSG_WARMUP_FAILED, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    DenoiseConstants.MSG_WARMUP_FAILED, StatusCode.ERROR, False
+                )
             self.m_reset()
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:

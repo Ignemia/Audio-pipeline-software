@@ -24,6 +24,7 @@ class TestGpuAdapterProbe:
         try:
 
             def card(name: str, bus: tuple[int, int, int] | None) -> GpuAdapterInfo:
+                """Return an NVIDIA card with this name in this slot."""
                 return GpuAdapterInfo(0, name, GpuVendor.NVIDIA, 8000, bus=bus)
 
             same = GpuAdapterProbe.s_IsSameCard

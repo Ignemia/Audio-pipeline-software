@@ -83,6 +83,7 @@ function onMicChange(ev: Event): void {
   onSelectGlobalMic((ev.target as HTMLSelectElement).value);
 }
 
+/** Close the settings and open the usage question. */
 function showProfiles(): void {
   cancelGlobalPopup();
   void openProfiles();

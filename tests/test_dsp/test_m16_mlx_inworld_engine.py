@@ -7,7 +7,7 @@ import numpy as np
 
 from src.dsp_inference import InferenceConstants, MlxHopHandler, MlxRuntimeLocator
 from src.dsp_nodes.denoise import MlxInworldEngine
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_mlx_model import FakeMlxModel
 from tests.support.stub_mlx_runtime_locator import StubMlxRuntimeLocator
 from tools.inworld_runtime.mlx_runtime_installer import MlxRuntimeInstaller
@@ -34,13 +34,17 @@ class TestMlxInworldEngine:
         """The voice comes out unchanged after the reported delay, also after a reset."""
         try:
             engine, model = self.m_make()
-            noise = np.random.default_rng(4).standard_normal(60 * H.HOP).astype(np.float32) * 0.1
+            noise = (
+                np.random.default_rng(4).standard_normal(60 * DenoiseHarness.HOP).astype(np.float32)
+                * 0.1
+            )
             delay = engine.m_get_core_latency_samples()
             for _ in range(2):
                 out = np.zeros_like(noise)
-                for start in range(0, noise.size, H.HOP):
+                for start in range(0, noise.size, DenoiseHarness.HOP):
                     assert engine.m_process_hop(
-                        noise[start : start + H.HOP], out[start : start + H.HOP]
+                        noise[start : start + DenoiseHarness.HOP],
+                        out[start : start + DenoiseHarness.HOP],
                     )
                 assert np.array_equal(out[delay:], noise[:-delay])
                 assert engine.m_reset()
@@ -55,7 +59,7 @@ class TestMlxInworldEngine:
         """A blocked model never holds the worker longer than the time limit."""
         try:
             engine, model = self.m_make(timeout_ms=20.0)
-            tone, out = H.s_Tone(0.01), np.ones(H.HOP, np.float32)
+            tone, out = DenoiseHarness.s_Tone(0.01), np.ones(DenoiseHarness.HOP, np.float32)
             assert engine.m_process_hop(tone, out)
             model.m_gate.clear()
             assert not engine.m_process_hop(tone, out) and not out.any()

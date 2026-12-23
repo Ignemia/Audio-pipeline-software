@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.model_asset_locator import ModelAssetLocator
 
 
@@ -17,7 +17,7 @@ class MlxRuntimeLocator:
     def __init__(self, folder: str | None = None, has_mlx: bool | None = None) -> None:
         """Default to <repo>/assets/models/inworld-mlx; has_mlx replaces the package check."""
         try:
-            default = Path(ModelAssetLocator.s_ModelDir()) / C.MLX_DIR
+            default = Path(ModelAssetLocator.s_ModelDir()) / InferenceConstants.MLX_DIR
             self.__m_dir: Path = Path(folder) if folder else default
             self.__m_has_mlx: bool | None = has_mlx
         except Exception as exc:
@@ -37,12 +37,16 @@ class MlxRuntimeLocator:
     def m_check_files(self) -> ServiceResult[bool]:
         """Return Ok when every file is there and unchanged."""
         try:
-            for name, digest in C.MLX_FILES:
+            for name, digest in InferenceConstants.MLX_FILES:
                 path = self.__m_dir / name
                 if not path.is_file():
-                    return ServiceResult.s_Err(C.MSG_INWORLD_NOT_INSTALLED, StatusCode.ERROR, False)
+                    return ServiceResult.s_Err(
+                        InferenceConstants.MSG_INWORLD_NOT_INSTALLED, StatusCode.ERROR, False
+                    )
                 if self.__m_hashes.m_get_sha256(str(path)) != digest.upper():
-                    return ServiceResult.s_Err(C.MSG_INWORLD_BROKEN, StatusCode.ERROR, False)
+                    return ServiceResult.s_Err(
+                        InferenceConstants.MSG_INWORLD_BROKEN, StatusCode.ERROR, False
+                    )
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -54,9 +58,9 @@ class MlxRuntimeLocator:
         try:
             report: dict[str, object] = {
                 "installed": False,
-                "reason": C.MSG_INWORLD_NOT_INSTALLED,
+                "reason": InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
                 "version": "",
-                "install_command": C.MLX_INSTALL_COMMAND,
+                "install_command": InferenceConstants.MLX_INSTALL_COMMAND,
             }
             has_mlx = self.__m_has_mlx
             if has_mlx is None:
@@ -65,9 +69,13 @@ class MlxRuntimeLocator:
             if checked.m_is_err():
                 report["reason"] = checked.m_get_message()
             elif has_mlx:
-                report.update(installed=True, reason="", version=C.MLX_REVISION[:7])
+                report.update(
+                    installed=True, reason="", version=InferenceConstants.MLX_REVISION[:7]
+                )
             return ServiceResult.s_Ok(report, "")
         except Exception as exc:
-            return ServiceResult.s_Err(f"{C.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR
+            )
         finally:
             pass

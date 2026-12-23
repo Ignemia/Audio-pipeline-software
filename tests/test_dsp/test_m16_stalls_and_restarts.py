@@ -20,7 +20,7 @@ from src.dsp_nodes.denoise import (
     DenoisePriorityController,
     MlxInworldEngine,
 )
-from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 from tests.support.fake_gpu_priority_api import FakeGpuPriorityApi
@@ -75,7 +75,10 @@ class TestStallsAndRestarts:
         engine = MlxInworldEngine(handler, 50.0)
         try:
             assert engine.m_start().m_is_ok()
-            noise = np.random.default_rng(7).standard_normal(60 * H.HOP).astype(np.float32) * 0.1
+            noise = (
+                np.random.default_rng(7).standard_normal(60 * DenoiseHarness.HOP).astype(np.float32)
+                * 0.1
+            )
             out = np.zeros_like(noise)
             for index in range(60):
                 if index == 11:
@@ -83,10 +86,10 @@ class TestStallsAndRestarts:
                 if index == 16:
                     model.m_gate.set()
                     time.sleep(0.05)
-                part = slice(index * H.HOP, (index + 1) * H.HOP)
+                part = slice(index * DenoiseHarness.HOP, (index + 1) * DenoiseHarness.HOP)
                 engine.m_process_hop(noise[part], out[part])
             delay = engine.m_get_core_latency_samples()
-            settled = 30 * H.HOP
+            settled = 30 * DenoiseHarness.HOP
             assert np.array_equal(out[settled:], noise[settled - delay : -delay])
         except Exception:
             raise
@@ -100,17 +103,17 @@ class TestStallsAndRestarts:
         """Audio restarts while the engine still works on something: the thread must survive."""
         monkeypatch.setattr(DenoiseConstants, "WORKER_JOIN_S", 0.05)
         engine = FakeDenoiseEngine()
-        node = H.s_Make(FakeDenoiseEngineFactory(engine))
+        node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
         try:
             assert node.m_start_async_worker().m_is_ok()
-            tone = H.s_Tone(0.01)
+            tone = DenoiseHarness.s_Tone(0.01)
             engine.m_open.clear()
             node.m_process(tone.copy())
             node.m_process(tone.copy())
             assert engine.m_entered.wait(5.0)
             assert node.m_stop_async_worker().m_is_err()
             assert node.m_set_sample_rate(44100).m_is_err()  # refused, not half done
-            assert node.m_get_sample_rate() == H.RATE
+            assert node.m_get_sample_rate() == DenoiseHarness.RATE
             assert node.m_start_async_worker().m_is_ok()
             engine.m_open.set()
             deadline = time.perf_counter() + 5.0
@@ -136,11 +139,11 @@ class TestStallsAndRestarts:
             boost = DenoisePriorityController(
                 worker, GpuSchedulingPriority(api.m_set, api.m_get), loader.m_get_choice
             )
-            assert loader.m_load("inworld", "auto", H.RATE).m_is_ok()
+            assert loader.m_load("inworld", "auto", DenoiseHarness.RATE).m_is_ok()
             assert boost.m_apply("on") and len(api.m_requested) == 1
             engine.m_alive = False
             for _ in range(2):
-                worker.m_step_sync(H.s_Tone(0.01), H.HOP)
+                worker.m_step_sync(DenoiseHarness.s_Tone(0.01), DenoiseHarness.HOP)
             assert engine.m_starts == 2
             assert api.m_requested == [GpuSchedulingPriority.LEVEL_HIGH] * 2
         except Exception:

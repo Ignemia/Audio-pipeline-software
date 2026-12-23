@@ -6,7 +6,7 @@ from collections.abc import Callable
 from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceDeviceKey
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
@@ -30,10 +30,12 @@ class DenoiseEngineLoader:
             self.__m_attempted: bool = False
             self.__m_loading: bool = False
             self.__m_no_model: bool = False
-            self.__m_message: str = C.MSG_WAITING
+            self.__m_message: str = DenoiseConstants.MSG_WAITING
             self.__m_wake: threading.Event = threading.Event()
             self.__m_job: tuple[str, str, int, Callable[[], bool]] | None = None
-            self.__m_thread: WorkerThread = WorkerThread(C.LOADER_THREAD_NAME, self.__m_serve)
+            self.__m_thread: WorkerThread = WorkerThread(
+                DenoiseConstants.LOADER_THREAD_NAME, self.__m_serve
+            )
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseEngineLoader") from exc
         finally:
@@ -66,7 +68,7 @@ class DenoiseEngineLoader:
             with self.__m_lock:
                 self.__m_attempted = True
                 self.__m_loading = True
-                self.__m_message = C.MSG_LOADING
+                self.__m_message = DenoiseConstants.MSG_LOADING
                 result = self.__m_load_locked(model, device, host_rate)
                 if result.m_is_err():
                     self.__m_message = result.m_get_message()
@@ -90,7 +92,9 @@ class DenoiseEngineLoader:
             if self.__m_no_model:
                 return ServiceResult.s_Err(planned.m_get_message(), StatusCode.ERROR, False)
             if self.__m_worker.m_is_running():
-                return ServiceResult.s_Err(C.MSG_STILL_RUNNING, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    DenoiseConstants.MSG_STILL_RUNNING, StatusCode.ERROR, False
+                )
             problems: list[str] = []
             for choice in choices:
                 started = self.__m_qualifier.m_start(choice, is_preview)
@@ -98,7 +102,9 @@ class DenoiseEngineLoader:
                 if started.m_is_err() or engine is None:
                     reason = started.m_get_message()
                     problems.append(
-                        C.MSG_NOT_USABLE.format(choice=choice.m_describe(), reason=reason)
+                        DenoiseConstants.MSG_NOT_USABLE.format(
+                            choice=choice.m_describe(), reason=reason
+                        )
                     )
                     continue
                 taken = self.__m_worker.m_configure(host_rate, engine)
@@ -109,10 +115,10 @@ class DenoiseEngineLoader:
                 self.__m_request = (model, device)
                 self.__m_message = planned.m_get_message()
                 if problems:
-                    used = C.MSG_USED.format(choice=choice.m_describe())
+                    used = DenoiseConstants.MSG_USED.format(choice=choice.m_describe())
                     self.__m_message = f"{problems[0]}. {used}"
                 return ServiceResult.s_Ok(True, self.__m_message)
-            message = f"{C.MSG_STAYS_OFF}. {problems[-1]}"
+            message = f"{DenoiseConstants.MSG_STAYS_OFF}. {problems[-1]}"
             return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -131,7 +137,7 @@ class DenoiseEngineLoader:
     def m_disarm(self) -> bool:
         """Audio stopped: end the waiting thread; a load that is under way still finishes."""
         try:
-            return self.__m_thread.m_stop(C.LOADER_STOP_WAIT_S).m_is_ok()
+            return self.__m_thread.m_stop(DenoiseConstants.LOADER_STOP_WAIT_S).m_is_ok()
         except Exception:
             return False
         finally:
@@ -158,7 +164,7 @@ class DenoiseEngineLoader:
         """Thread body: load whatever was requested, also a request made just before a stop."""
         try:
             while self.__m_thread.m_should_run():
-                if self.__m_wake.wait(C.LOADER_IDLE_S):
+                if self.__m_wake.wait(DenoiseConstants.LOADER_IDLE_S):
                     self.__m_load_requested()
             return self.__m_load_requested()
         except Exception:
@@ -183,7 +189,7 @@ class DenoiseEngineLoader:
             if self.__m_choice is None and not self.__m_loading:
                 self.__m_attempted = False
                 self.__m_no_model = False
-                self.__m_message = C.MSG_WAITING
+                self.__m_message = DenoiseConstants.MSG_WAITING
             return not self.__m_attempted
         except Exception:
             return False

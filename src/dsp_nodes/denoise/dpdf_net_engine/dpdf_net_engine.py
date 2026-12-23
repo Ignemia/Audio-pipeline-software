@@ -5,7 +5,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, OnnxSessionHost
 from src.dsp_math import StftFrameProcessor, WindowFactory
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 
 
@@ -46,8 +46,12 @@ class DpdfNetEngine(DenoiseEngine):
             names = self.__m_host.m_get_input_names()
             meta = self.__m_host.m_get_metadata()
             state = np.zeros(int(meta["state_size"]), np.float32)
-            erb = np.array([float(x) for x in meta["erb_norm_init"].split(",")], np.float32)
-            spec = np.array([float(x) for x in meta["spec_norm_init"].split(",")], np.float32)
+            erb = np.array(
+                [float(value_text) for value_text in meta["erb_norm_init"].split(",")], np.float32
+            )
+            spec = np.array(
+                [float(value_text) for value_text in meta["spec_norm_init"].split(",")], np.float32
+            )
             state[: erb.size] = erb
             state[erb.size : erb.size + spec.size] = spec
             self.__m_spec_name, self.__m_state_name = names[0], names[1]
@@ -63,7 +67,7 @@ class DpdfNetEngine(DenoiseEngine):
         try:
             self.__m_alive = False
             loaded = self.__m_host.m_load_checked(
-                self.__m_path, self.__m_load_first_state, C.MSG_WRONG_MODEL
+                self.__m_path, self.__m_load_first_state, DenoiseConstants.MSG_WRONG_MODEL
             )
             if loaded.m_is_err():
                 return loaded
@@ -114,7 +118,7 @@ class DpdfNetEngine(DenoiseEngine):
     def m_get_core_latency_samples(self) -> int:
         """Return the overlap hop plus the model's look-ahead."""
         try:
-            return C.DPDFNET_CORE_LATENCY_SAMPLES
+            return DenoiseConstants.DPDFNET_CORE_LATENCY_SAMPLES
         except Exception:
             return 0
         finally:

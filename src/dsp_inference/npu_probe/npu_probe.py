@@ -4,7 +4,7 @@ import importlib
 import sys
 from collections.abc import Callable
 
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 
 
 class NpuProbe:
@@ -29,7 +29,9 @@ class NpuProbe:
             if sys.platform != "win32":
                 return ()
             registry = importlib.import_module("winreg")
-            with registry.OpenKey(registry.HKEY_LOCAL_MACHINE, C.NPU_CLASS_KEY) as devices:
+            with registry.OpenKey(
+                registry.HKEY_LOCAL_MACHINE, InferenceConstants.NPU_CLASS_KEY
+            ) as devices:
                 for index in range(registry.QueryInfoKey(devices)[0]):
                     name = registry.EnumKey(devices, index)
                     if not name.isdigit():
@@ -48,8 +50,8 @@ class NpuProbe:
         """Return the name of a supported NPU, or an empty string."""
         try:
             for name, hardware in self.__m_reader():
-                intel = C.NPU_INTEL_MARKER in hardware
-                if intel and not any(old in hardware for old in C.NPU_TOO_OLD):
+                intel = InferenceConstants.NPU_INTEL_MARKER in hardware
+                if intel and not any(old in hardware for old in InferenceConstants.NPU_TOO_OLD):
                     return name
             return ""
         except Exception:

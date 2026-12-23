@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from src.dsp_core import AudioNode, IAsyncWorkerNode
-from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 
 
 class DenoisePreviewCopies:
@@ -26,7 +26,7 @@ class DenoisePreviewCopies:
     def m_start(self, sample_rate: int) -> bool:
         """Audio starts: build the missing copies and put every copy on its threads."""
         try:
-            while len(self.__m_copies) < C.PREVIEW_COPIES:
+            while len(self.__m_copies) < DenoiseConstants.PREVIEW_COPIES:
                 self.__m_copies.append(self.__m_build())
             for copy in self.__m_copies:
                 if copy.m_get_sample_rate() != sample_rate:

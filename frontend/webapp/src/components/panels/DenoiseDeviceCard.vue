@@ -9,22 +9,24 @@ import { deviceLabel, findDevice, isInstalled, missingDeviceLabel, modelsFor } f
 import HelpBtn from './HelpBtn.vue';
 
 // Where noise removal runs, and with which model. Only pairs that the server lists are offered.
-const props = defineProps<{ s: NodeBaseState }>();
+const props = defineProps<{ nodeState: NodeBaseState }>();
 const status = computed(() => denoiseStore.status);
-const device = computed(() => String(props.s.device ?? 'auto'));
+const device = computed(() => String(props.nodeState.device ?? 'auto'));
 const listed = computed(() => device.value === 'auto' || (status.value?.devices ?? []).some((item) => item.key === device.value));
 const engines = computed(() => {
   const models = modelsFor(status.value, device.value);
-  return DENOISE_ENGINES.filter((item) => item.value === 'auto' || item.value === props.s.model || models.includes(item.value));
+  return DENOISE_ENGINES.filter((item) => item.value === 'auto' || item.value === props.nodeState.model || models.includes(item.value));
 });
 const suggested = computed(() => (device.value === 'auto' ? findDevice(status.value, status.value?.recommended_device ?? '') : null));
 const npuNeedsInstall = computed(() => Boolean(status.value?.npu.present && !status.value.npu.installed) && (device.value === 'npu' || suggested.value?.kind === 'npu'));
 const restartNeeded = computed(() => Boolean(status.value?.node.restart_required));
 const restartProblem = computed(() => status.value?.node.restart_problem ?? '');
-const val = (ev: Event): string => (ev.target as HTMLSelectElement).value;
+/** The value of the list that raised the event. */
+const selectedValue = (ev: Event): string => (ev.target as HTMLSelectElement).value;
 
+/** Choose a device; a model it cannot run goes back to automatic. */
 function setDevice(key: string): void {
-  if (props.s.model !== 'auto' && !modelsFor(status.value, key).includes(String(props.s.model))) applyPopupToggle('model', 'auto');
+  if (props.nodeState.model !== 'auto' && !modelsFor(status.value, key).includes(String(props.nodeState.model))) applyPopupToggle('model', 'auto');
   applyPopupToggle('device', key);
 }
 </script>
@@ -34,7 +36,7 @@ function setDevice(key: string): void {
     <div class="ra-param-label-row">
       <span class="ra-param-name-wrap"><span>Run noise removal on</span><HelpBtn k="denoise_device" /></span>
     </div>
-    <select id="denoise-device-select" class="ra-form-select" aria-label="Run noise removal on" :value="device" @change="setDevice(val($event))">
+    <select id="denoise-device-select" class="ra-form-select" aria-label="Run noise removal on" :value="device" @change="setDevice(selectedValue($event))">
       <option value="auto">Automatic (recommended)</option>
       <option v-if="!listed" :value="device">{{ missingDeviceLabel(device) }}</option>
       <option v-for="item in status?.devices ?? []" :key="item.key" :value="item.key">{{ deviceLabel(item) }}</option>
@@ -50,7 +52,7 @@ function setDevice(key: string): void {
     <div class="ra-param-label-row ra-param-label-row--spaced">
       <span class="ra-param-name-wrap"><span>Noise removal model</span><HelpBtn k="denoise_model" /></span>
     </div>
-    <select id="denoise-engine-select" class="ra-form-select" aria-label="Noise removal model" :value="s.model" @change="applyPopupToggle('model', val($event))">
+    <select id="denoise-engine-select" class="ra-form-select" aria-label="Noise removal model" :value="nodeState.model" @change="applyPopupToggle('model', selectedValue($event))">
       <option v-for="engine in engines" :key="engine.value" :value="engine.value">
         {{ engine.label }}{{ engine.value === 'auto' || isInstalled(status, engine.value) ? '' : ' · not installed' }}
       </option>

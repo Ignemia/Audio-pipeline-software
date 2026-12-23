@@ -10,7 +10,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.delayed_hop_handler import DelayedHopHandler
-from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.mlx_runtime_locator import MlxRuntimeLocator
 
 
@@ -41,22 +41,24 @@ class MlxHopHandler(DelayedHopHandler):
     def s_LoadCode(path: Path) -> Any:
         """Import the program file that belongs to the weights; its hash was checked before."""
         try:
-            spec = importlib.util.spec_from_file_location(C.MLX_MODULE_NAME, path)
+            spec = importlib.util.spec_from_file_location(InferenceConstants.MLX_MODULE_NAME, path)
             if spec is None or spec.loader is None:
                 raise ImportError(str(path))
             module = importlib.util.module_from_spec(spec)
-            sys.modules[C.MLX_MODULE_NAME] = module
+            sys.modules[InferenceConstants.MLX_MODULE_NAME] = module
             spec.loader.exec_module(module)
             return module
         except Exception as exc:
-            raise RuntimeError(f"{C.MSG_INWORLD_START_FAILED}: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {exc}") from exc
         finally:
             pass
 
     def m_open_stream(self) -> bool:
         """Open a fresh stream."""
         try:
-            self.__m_stream = self.__m_model.stream(block_frames=C.INWORLD_BLOCK_HOPS)
+            self.__m_stream = self.__m_model.stream(
+                block_frames=InferenceConstants.INWORLD_BLOCK_HOPS
+            )
             return True
         except Exception as exc:
             raise RuntimeError(f"Inworld stream failed: {exc}") from exc
@@ -79,15 +81,15 @@ class MlxHopHandler(DelayedHopHandler):
             if checked.m_is_err():
                 return checked
             folder = self.__m_locator.m_get_dir()
-            code = self.__m_load_code(folder / C.MLX_CODE_FILE)
-            self.__m_model = code.VoiceIsolator(folder, C.INWORLD_LOOKAHEAD_FRAMES)
-            measured = self.m_measure(C.MLX_WARMUP_BLOCKS)
+            code = self.__m_load_code(folder / InferenceConstants.MLX_CODE_FILE)
+            self.__m_model = code.VoiceIsolator(folder, InferenceConstants.INWORLD_LOOKAHEAD_FRAMES)
+            measured = self.m_measure(InferenceConstants.MLX_WARMUP_BLOCKS)
             if measured.m_is_err():
                 return ServiceResult.s_Err(measured.m_get_message(), StatusCode.ERROR, False)
-            return ServiceResult.s_Ok(True, C.MSG_INWORLD_READY)
+            return ServiceResult.s_Ok(True, InferenceConstants.MSG_INWORLD_READY)
         except Exception as exc:
             return ServiceResult.s_Err(
-                f"{C.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
+                f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {exc}", StatusCode.ERROR, False
             )
         finally:
             pass
