@@ -231,7 +231,7 @@ The sources define an attenuation limit (DeepFilterNet `--atten-lim-db`, DPDFNet
 - Fixed hop framing: `MonoHopFramer`. STFT: `StftFrameProcessor` and `WindowFactory` in `src/dsp_math` (DPDFNet needs the Vorbis window; FastEnhancer a Hann window with overlap normalisation at a 320-sample hop).
 - Threading: `IAsyncWorkerNode` and `LatestValueSlot`, as used by `speech_gate`.
 - Runtime: `onnxruntime` is already a dependency, but GPU use needs the `onnxruntime-directml` build instead (both install the same module, so Silero must be retested on it). DirectML is in maintenance mode; Windows ML is Microsoft's successor. Pick the adapter explicitly: device 0 is not always the strong GPU.
-- `POC_DEVELOPMENT_PLAN.md` M16 names RNNoise and DeepFilterNet and a `denoise_fifo`; the plan should follow this selection instead and reuse `MonoHopFramer`.
+- `POC_DEVELOPMENT_PLAN.md` M16 follows this selection (no RNNoise, DeepFilterNet or `denoise_fifo`); the denoise worker and the FastEnhancer engine reuse `MonoHopFramer`.
 
 ## 9. Published evidence for the revised selection (2026-12-22)
 

@@ -405,6 +405,9 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the
 | Developer debug probes (only with `--dev` / `--telemetry`; not used by the GUI) | `/api/debug/status`, `/api/debug/log/tail[/<lines>]`, `/api/debug/mark`, `/api/debug/samples[/<capture_id>]` |
 | Speech gate model & health (13-001d) | `/api/models/silero`, `/api/models/silero/download`, `/api/health` `vad` block |
 | VAD push hook for external PTT (13-003; the panel polls only `/status` every 3 s for the client count) | `/api/hooks/vad/stream`, `/api/hooks/vad/status`, `/api/hooks/vad/test` |
+| AI Denoise status: devices with their models, recommendation, model files, Inworld, NPU and node state | `/api/denoise/status` |
+| Model status and explicit downloads | `/api/models`, `/api/models/<id>`, `/api/models/<id>/download` |
+| First-start question and usage profiles | `/api/profiles`, `/api/profiles/apply` |
 | Dual-track A/B recording and review page | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |
 | Persistence | `/api/settings`, `/api/settings/reset` |
 | Settings file transfer (Task 21-001A) | `/api/settings/export`, `/api/settings/import` |

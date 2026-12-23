@@ -745,8 +745,8 @@ Plan v2.3 for Tasks 16-004 to 16-007 (approved, implemented and automatically te
     - [x] Black box testing
     - [x] Manual testing (deferred, see `BACKLOG.md`)
 
-### Task 16-003: AI Denoise node, DSP and DPDFNet on the GPU
-- [x] DPDFNet-8/-2 through ONNX Runtime DirectML on a worker thread, delay-aligned mixing, one fixed model per session (a model change restarts the app), GPU priority, a warning when a game starts, the DenoiseNode that replaces the stub, and the final documentation.
+### Task 16-003: AI Denoise node, DSP and DPDFNet on the processor
+- [x] DPDFNet-8/-2 on the processor through ONNX Runtime on a worker thread, delay-aligned mixing, one fixed model per session (a model change restarts the app), GPU priority, a warning when a game starts, the DenoiseNode that replaces the stub, and the final documentation.
   - [x] Plan
   - [x] Plan review
   - [x] Implement
