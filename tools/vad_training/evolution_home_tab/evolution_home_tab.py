@@ -237,7 +237,8 @@ class EvolutionHomeTab:
             self.__m_set("Best rating", f"{100 * top['rating']:.1f}", top["name"])
             mine = "kind" in top["spec"]
             origin = "" if mine else " (earlier round)"
-            self.__m_title.configure(text=f"Best network: {top['name']}{origin}")
+            left = f" \u00b7 {top['left']}" if top.get("left") else ""  # the note has no room
+            self.__m_title.configure(text=f"Best network: {top['name']}{origin}{left}")
             title = T.STATES.get(top["state"], ("", ""))[0]
             size, count = top.get("size"), ""
             if size:

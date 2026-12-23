@@ -12,6 +12,7 @@ from tools.vad_training.evolution_run_store.utils import (
     Run_Gru_At,
     Run_Network_Size,
     Run_Old_Steps,
+    Run_Time_Left,
 )
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.training_settings import TrainingSettings
@@ -143,6 +144,7 @@ class EvolutionRunStore:
                 "state": "waiting", "progress": 0.0, "at": "not started", "best": None,
                 "auc": None, "facts": facts, "rating": None, "resonance": None, "curve": [],
                 "seconds_left": 60.0 * (minutes or 60.0), "size": None, "ended": "", "done": 0,
+                "left": "",
             }
             origin = folder / "champion.json"
             if origin.is_file():
@@ -150,6 +152,8 @@ class EvolutionRunStore:
             if "state" in status:
                 row.update(state=self.__m_state(status, records), at="starting")
                 row["ended"] = Run_End_Reason(row, minutes, wanted, patience)
+            planned = 0.0 if kind is None else 60.0 * minutes
+            row["left"] = Run_Time_Left(row, planned)
             if not records:
                 if per and "generation" in status:
                     row["at"] = Run_Gru_At(row, {}, per, total)
@@ -172,6 +176,7 @@ class EvolutionRunStore:
                            rating=rule.m_rate(facts))
             if not status or "state" not in status:
                 self.__m_guess(row, spec, folder, done, gradient)
+                row["left"] = ""  # it predates status files: what it has left is unknown
             else:
                 endless = kind is not None and not minutes  # only steps or generations count
                 budget = math.inf if endless else max(1.0, 60.0 * (minutes or 60.0))
@@ -195,7 +200,7 @@ class EvolutionRunStore:
                     "at": "unreadable", "best": None, "auc": None, "curve": [],
                     "folder": str(folder), "spec": spec, "status": {}, "seconds_left": 0.0,
                     "facts": {}, "rating": None,
-                    "resonance": None, "size": None, "ended": "", "done": 0}
+                    "resonance": None, "size": None, "ended": "", "done": 0, "left": ""}
         finally:
             pass
 

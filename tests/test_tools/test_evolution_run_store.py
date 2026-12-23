@@ -10,7 +10,11 @@ import pytest
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
-from tools.vad_training.evolution_run_store.utils import Run_End_Reason, Run_Network_Size
+from tools.vad_training.evolution_run_store.utils import (
+    Run_End_Reason,
+    Run_Network_Size,
+    Run_Time_Left,
+)
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_run_queue.utils import Queue_Next_Round, Queue_Update_Tried
 
@@ -52,6 +56,51 @@ class TestEvolutionRunStore:
             old = store.m_read_run({"name": "old", "steps": 300})
             assert (old["state"], old["auc"], old["at"]) == ("finished", 0.9, "Step 300 of 300")
             assert store.m_read_run({"name": "none"})["state"] == "waiting"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_time_left(self) -> None:
+        """Limit or none, paused, over the limit, stale or waiting status, and the words."""
+        try:
+            def Left(state: str, planned: float = 1800.0, age: float = 0.0, **told: Any) -> str:
+                """The text for a run whose status was written age seconds ago."""
+                status = {"budget_seconds": 1800.0, "trained_seconds": 1080.0,
+                          "updated": 10_000.0 - age, **told}
+                return Run_Time_Left({"state": state, "status": status}, planned, 10_000.0)
+
+            assert Left("running") == "12 min left"
+            assert Left("running", age=90.0) == "10 min left"
+            assert Left("running", age=3600.0) == "10 min left"  # stands still, never jumps back
+            assert Left("running", age=90.0, waiting=True) == "12 min left"
+            assert Left("paused", age=90.0) == "12 min left"
+            assert Left("running", trained_seconds=1750.0) == "under a minute left"
+            assert Left("running", trained_seconds=1900.0) == "under a minute left"
+            long = {"budget_seconds": 7200.0, "trained_seconds": 3300.0}
+            assert Left("running", **long) == "1 h 05 min left"
+            assert Left("running", budget_seconds=0.0) == ""
+            assert Run_Time_Left({"state": "running", "status": {}}, 1800.0, 10_000.0) == ""
+            assert Left("waiting") == "30 min planned"
+            assert Left("waiting", planned=0.0) == ""
+            for state in ("finished", "stopped", "failed", "interrupted", "again"):
+                assert Left(state) == ""
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_rows_carry_the_time_left(self, tmp_path: Path) -> None:
+        """A planned run shows its whole time, a training one the rest, a GRU without one none."""
+        try:
+            store = EvolutionRunStore(tmp_path)
+            spec = {"name": "run", "kind": "neat"}
+            assert store.m_read_run(spec)["left"] == "1 h 00 min planned"  # the set time
+            EvolutionRunFolder(tmp_path / "run").m_write_status(
+                state="paused", trained_seconds=600.0, budget_seconds=1800.0
+            )
+            assert store.m_read_run(spec)["left"] == "20 min left"
+            assert store.m_read_run({"name": "gru", "kind": "gru"})["left"] == ""
         except Exception:
             raise
         finally:
