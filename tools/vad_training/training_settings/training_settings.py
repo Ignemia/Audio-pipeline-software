@@ -12,7 +12,8 @@ class TrainingSettings:
     """The runs folder holds the settings for new runs, separately for NEAT 1, NEAT 2, GRU 1, ...
 
     Number 5 of every method is the control: it always starts with the standard values. Each run
-    keeps its own copy of what it was started with.
+    keeps its own copy of what it was started with. Some GRU runs have standard values of their
+    own, so that every one starts with a network of another size.
     """
 
     FILE: str = "settings.json"
@@ -24,6 +25,13 @@ class TrainingSettings:
     SEED_STEP: tuple[Any, ...] = (
         "seed_step", "How much changed copies differ at the start, %", 0, 100, 12, False,
     )
+    RUNNERS: dict[str, dict[str, float]] = {
+        "GRU 1": {"layers": 1, "units": 192},
+        "GRU 2": {"layers": 2, "units": 192, "networks": 1},
+        "GRU 3": {"layers": 3, "units": 192, "networks": 1},
+        "GRU 4": {"layers": 3, "units": 12, "units_2": 8, "units_3": 10, "dropout": 0},
+        "GRU 6": {"layers": 2, "units": 5, "units_2": 3, "dropout": 0},
+    }
     STRONGEST: tuple[Any, ...] = (
         "strongest", "Strongest change for bad networks (1: off)", 1, 16, 4, False,
     )
@@ -53,14 +61,17 @@ class TrainingSettings:
             ("random_share", "Best plus random neurons, first 20 generations, %", 0, 50, 6, False),
         ),
         "gru": (
-            ("steps", "Training steps (0: until the time is up)", 0, 10_000_000, 0, True),
-            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 10, False),
+            ("generations", "Generations, recombined after each", 1, 1000, 5, True),
+            ("steps", "Training steps per generation", 1, 1_000_000, 1000, True),
+            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 0, False),
             SEEDS,
             ("networks", "Add the best NEAT and HYBRID network (1: yes)", 0, 1, 0, True),
             SEED_STEP,
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
             ("layers", "Layers of memory units", 1, 4, 2, True),
             ("units", "Memory units per layer", 1, 1024, 64, True),
+            ("units_2", "Memory units in layer 2 (0: as the one before)", 0, 1024, 0, True),
+            ("units_3", "Memory units in layer 3 (0: as the one before)", 0, 1024, 0, True),
             ("dropout", "Units switched off at random, %", 0, 90, 24, False),
             ("variation", "Random change of the sound colour", 0, 2, 0.09375, False),
             ("learning_rate", "Learning rate at the start", 0.00001, 0.5, 0.0029296875, False),
@@ -128,17 +139,45 @@ class TrainingSettings:
         """Return stored settings; standard values where nothing is stored.
 
         With a name (NEAT 1) those for new runs of exactly that name, else a run's own copy.
+        A runner with standards of its own (RUNNERS) has those where nothing is stored for it.
         """
         try:
             settings = TrainingSettings(kind)
+            own = TrainingSettings.RUNNERS.get(name, {}) if settings.m_kind == "gru" else {}
+            settings.m_change(own)
             path = Path(folder) / TrainingSettings.FILE
             if path.is_file() and not TrainingSettings.s_IsControl(name):
                 stored = json.loads(path.read_text(encoding="utf-8"))
-                shared = stored.get(settings.m_kind, {})  # from before settings had names
-                settings.m_change(stored.get(name, shared))
+                # from before settings had names; a runner with its own standards skips it
+                shared = {} if own else stored.get(settings.m_kind, {})
+                values = dict(stored.get(name, shared))
+                if settings.m_kind == "gru":
+                    values = TrainingSettings.c_Current(values, name)
+                settings.m_change(values)
             return settings
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, TypeError, AttributeError):
             return TrainingSettings(kind)
+        finally:
+            pass
+
+    @staticmethod
+    def c_Current(values: dict[str, Any], name: str) -> dict[str, Any]:
+        """Return stored GRU values without those that no longer fit training in generations.
+
+        Values saved before there were generations counted the steps and the time of a whole run.
+        For new runs of a name, the sizes saved then give way to the runner's standards too.
+        """
+        try:
+            if "generations" in values:
+                return values
+            outdated: set[str] = set()
+            if name:
+                outdated = {"steps", "minutes", *TrainingSettings.RUNNERS.get(name, {})}
+            elif float(values.get("steps", 1)) < 1:
+                outdated = {"steps"}  # 0 meant "until the time is up"
+            return {key: value for key, value in values.items() if key not in outdated}
+        except (TypeError, ValueError):
+            return values
         finally:
             pass
 
@@ -169,6 +208,20 @@ class TrainingSettings:
             return self.__m_values[name]
         except KeyError as exc:
             raise ValueError(f"{self.m_kind} has no setting '{name}'") from exc
+        finally:
+            pass
+
+    def m_widths(self) -> tuple[int, ...]:
+        """Return the memory units of every layer of a GRU, first layer first."""
+        try:
+            widths = [int(self.__m_values["units"])]
+            own = [int(self.__m_values["units_2"]), int(self.__m_values["units_3"])]
+            for layer in range(1, int(self.__m_values["layers"])):
+                units = own[layer - 1] if layer <= len(own) else 0
+                widths.append(units or widths[-1])
+            return tuple(widths)
+        except KeyError as exc:
+            raise ValueError(f"{self.m_kind} has no memory layers") from exc
         finally:
             pass
 

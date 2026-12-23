@@ -41,31 +41,37 @@ class TestRoundPipeline:
             alive: dict[str, set[str]] = {"gru": set(), "hybrid": set(), "neat": set()}
 
             def Start(row: dict[str, Any]) -> Any:
-                """A run that trains a little further each time the queue looks at it."""
-                kind, name, folder = row["spec"]["kind"], row["name"], Path(row["folder"])
-                folder.mkdir(parents=True, exist_ok=True)
-                link, looks = EvolutionRunFolder(folder), [0]
+                """Runs that train a little further each time the queue looks at them.
+
+                The GRUs that train together come as one row with its family and end as one.
+                """
+                members, kind = [row, *row.get("family", ())], row["spec"]["kind"]
+                folders, looks = [Path(member["folder"]) for member in members], [0]
                 ahead = max((float(json.loads(path.read_text())["trained_seconds"])
                              for path in tmp_path.glob("hybrid_seed*/status.json")), default=0.0)
-                events.append((kind, {key: len(names) for key, names in alive.items()}, ahead))
-                alive[kind].add(name)
-                assert len(alive[kind]) <= 2, "the number of runners is a hard maximum"
-                (folder / "history.jsonl").write_text('{"generation": 1, "best_dev_loss": 1.0}\n')
-                if kind == "gru":
-                    (folder / "best_model.pt").write_bytes(b"gru")
+                for member, folder in zip(members, folders, strict=True):
+                    folder.mkdir(parents=True, exist_ok=True)
+                    events.append((kind, {key: len(names) for key, names in alive.items()}, ahead))
+                    alive[kind].add(member["name"])
+                    (folder / "history.jsonl").write_text('{"generation": 1, "best_dev_loss": 1}\n')
+                    if kind == "gru":
+                        (folder / "best_model.pt").write_bytes(b"gru")
+                assert kind == "gru" or len(alive[kind]) <= 2, "the runners are a hard maximum"
 
                 def Poll() -> int | None:
                     """Train on; the winner appears at the first look."""
                     looks[0] += 1
                     whole = self.LOOKS[kind]
                     over = looks[0] >= whole
-                    (folder / link.FRONT_RUNNER).write_bytes(pickle.dumps((1.0, None)))
-                    link.m_write_status(
-                        state="finished" if over else "running", facts=FACTS,
-                        trained_seconds=3600.0 * looks[0] / whole,
-                    )
-                    if over:
-                        alive[kind].discard(name)
+                    for member, folder in zip(members, folders, strict=True):
+                        link = EvolutionRunFolder(folder)
+                        (folder / link.FRONT_RUNNER).write_bytes(pickle.dumps((1.0, None)))
+                        link.m_write_status(
+                            state="finished" if over else "running", facts=FACTS,
+                            trained_seconds=3600.0 * looks[0] / whole,
+                        )
+                        if over:
+                            alive[kind].discard(member["name"])
                     return 0 if over else None
 
                 return SimpleNamespace(poll=Poll, kill=bool)
@@ -84,18 +90,22 @@ class TestRoundPipeline:
 
             place = "tools.vad_training.training_run_queue.training_run_queue"
             monkeypatch.setattr(f"{place}.Queue_Spawn", Spawn)
+            monkeypatch.setattr(f"{place.rpartition('.')[0]}.utils.Queue_Spawn", Spawn)
             monkeypatch.setattr(f"{place}.Queue_Next_Round", Next)
+            monkeypatch.setattr(f"{place}.Queue_Has_Room", lambda *_: True)
             monkeypatch.setattr(queue, "m_start_run", Start)
             assert queue.m_run({"neat": 2, "gru": 2, "hybrid": 2}) == 0
             kinds = [event[0] for event in events]
-            assert sorted(kinds) == sorted(["copy"] + 5 * ["gru", "hybrid", "neat"])
-            assert kinds[:6] == 5 * ["gru"] + ["copy"] and kinds[6] == "hybrid"
+            assert sorted(kinds) == sorted(
+                ["copy"] + 6 * ["gru"] + 5 * ["hybrid", "neat"]
+            )
+            assert kinds[:7] == 6 * ["gru"] + ["copy"] and kinds[7] == "hybrid"
             for kind, others, ahead in events:
                 if kind in ("copy", "hybrid", "neat"):
                     assert others["gru"] == 0, "GRU is over"
                 if kind == "neat":
                     assert ahead >= 360.0, "HYBRID was a tenth of its hour ahead"
-            assert kinds.index("neat") < 11, "NEAT does not wait for the end of HYBRID"
+            assert kinds.index("neat") < 12, "NEAT does not wait for the end of HYBRID"
         except Exception:
             raise
         finally:

@@ -130,7 +130,8 @@ class TestEvolutionMonitorApp:
             (tmp_path / "features").mkdir()
             runs, data = tmp_path / "runs", Problem.c_Cache(tmp_path / "features")
             plan = TrainingSettings("gru")
-            plan.m_change({"steps": 60, "check_every": 20, "learning_rate": 0.05, "units": 8})
+            plan.m_change({"generations": 1, "steps": 60, "check_every": 20, "units": 8,
+                           "learning_rate": 0.05})
             plan.m_save(runs / "gru_seed0")
             trainer = FormantGradientTrainer(data, runs / "gru_seed0")
             assert trainer.m_train(FormantModelKind.GRU, 0).m_is_ok()
@@ -177,6 +178,11 @@ class TestEvolutionMonitorApp:
                 text = Overview_Step(records, index)
                 assert text.startswith(start) and text.endswith("the drawing shows step 96")
             assert Overview_Step([], 0) == ""
+            joined = [{**records[0], "generation": 2, "origin": "GRU 2 and GRU 3 joined"},
+                      {**records[1], "generation": 2}]
+            assert Overview_Step(joined, 1).endswith(
+                "best version so far\nGeneration 2: GRU 2 and GRU 3 joined"
+            )
         except Exception:
             raise
         finally:

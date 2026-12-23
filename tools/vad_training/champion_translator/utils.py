@@ -11,6 +11,7 @@ from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Write_Settings,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.teacher_rating.utils import Teacher_Losses
@@ -66,8 +67,9 @@ def Translator_Exercise(
         optimiser = torch.optim.AdamW(network.m_get_parameters(), weight_decay=0.0)
         hops = features.shape[1]
         excerpt, steps, began = min(hops, EXCERPT_HOPS), 0, time.time()
+        governor = GpuGovernor()
         while not steps or time.time() - began < seconds:
-            used = min(1.0, (time.time() - began) / seconds)
+            used, started = min(1.0, (time.time() - began) / seconds), time.perf_counter()
             for group in optimiser.param_groups:
                 group["lr"] = RATE * min(1.0, (steps + 1) / WARM_UP_STEPS) * (
                     1.0 - 0.95 * used if falling else 1.0
@@ -90,6 +92,9 @@ def Translator_Exercise(
             optimiser.step()
             network.m_keep_limits()
             steps += 1
+            if features.device.type == "cuda":
+                torch.cuda.synchronize()
+                governor.m_rest(time.perf_counter() - started)
             if not go_on():
                 return None
         return [network.m_genome(index) for index in range(len(family))], steps

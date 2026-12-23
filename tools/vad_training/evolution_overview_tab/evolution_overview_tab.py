@@ -262,7 +262,8 @@ class EvolutionOverviewTab:
                 return True
             self.__m_drawn = mark
             record = self.__m_records[self.__m_generation] if winner else {}
-            if "generation" not in record:  # the front runner, also for a picked step of a GRU
+            # the front runner, also for a picked step of a GRU (those count generations too)
+            if "step" in record or "generation" not in record:
                 model = self.__m_store.m_read_model(folder)
                 self.__m_title.configure(text=f"{row['name']} \u00b7 front runner")
                 step = Overview_Step(self.__m_records, self.__m_generation) if winner else ""
@@ -470,7 +471,8 @@ class EvolutionOverviewTab:
         """Return the generation whose winner is drawn, -1 for the front runner."""
         try:
             if self.__m_view.get() == self.WINNER and self.__m_generation >= 0:
-                return int(self.__m_records[self.__m_generation]["generation"])
+                record = self.__m_records[self.__m_generation]
+                return -1 if "step" in record else int(record["generation"])
             return -1
         except (IndexError, KeyError):
             return -1

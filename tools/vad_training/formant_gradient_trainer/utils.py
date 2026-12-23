@@ -141,6 +141,7 @@ def Formant_Gru_View(
             "layers": [level for level, members in enumerate(shown) for _ in members],
             "links": links,
             "units": [count, outward.shape[1]],
+            "widths": [gru[f"weight_hh_l{layer}"].shape[1] for layer in range(count)],
             "kind": "gru",
             "dev_auc": note["dev_auc"],
             "facts": note["facts"],

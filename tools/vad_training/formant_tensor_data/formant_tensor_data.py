@@ -12,10 +12,10 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 class FormantTensorData:
     """Each split is (features, labels, band targets); the scale comes from the training scenes."""
 
-    def __init__(self, store: FormantFeatureStore, torch: Any) -> None:
-        """Read both splits and move them to the graphics card when there is one."""
+    def __init__(self, store: FormantFeatureStore, torch: Any, device: str = "") -> None:
+        """Read both splits and move them to device, by default the graphics card if any."""
         try:
-            self.m_device: str = "cuda" if torch.cuda.is_available() else "cpu"
+            self.m_device: str = device or ("cuda" if torch.cuda.is_available() else "cpu")
             self.m_scale: tuple[np.ndarray, np.ndarray] = (np.zeros(0), np.ones(0))
             self.__m_splits: dict[str, tuple[Any, Any, Any]] = {}
             for split in ("train", "dev"):

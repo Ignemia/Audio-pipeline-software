@@ -13,10 +13,15 @@ def Overview_Step(records: list[dict[str, Any]], index: int) -> str:
         picked, best = records[index], records[-1].get("best_dev_loss")
         kept = next(record for record in records if record.get("best_dev_loss") == best)
         text = f"Step {int(picked['step']):,}: error {picked.get('dev_loss', 0.0):.3f}"
+        number, where = picked.get("generation"), ""
+        if number is not None:  # only the first line of a generation says where it comes from
+            origin = next((record["origin"] for record in records
+                           if record.get("generation") == number and record.get("origin")), "")
+            where = f"\nGeneration {int(number)}" + (f": {origin}" if origin else "")
         if picked is kept:
-            return f"{text}, the best version so far"
+            return f"{text}, the best version so far{where}"
         step = f"{int(kept['step']):,}"
-        return f"{text}\nOnly the best version is kept: the drawing shows step {step}"
+        return f"{text}\nOnly the best version is kept: the drawing shows step {step}{where}"
     except (IndexError, KeyError, StopIteration):
         return ""
     finally:
@@ -36,6 +41,9 @@ def Overview_Describe(
             lines.append(f"{size['neurons']:,} hidden neurons, {size['links']:,} connections")
         if model.get("units"):
             depth, units = model["units"]
+            widths = model.get("widths") or []
+            if len(set(widths)) > 1:
+                units = ", ".join(str(width) for width in widths)
             lines.append(f"{depth} layer(s) of {units} units; the most important are drawn")
         else:
             view = Network_Trim(Network_From_Model(model))
