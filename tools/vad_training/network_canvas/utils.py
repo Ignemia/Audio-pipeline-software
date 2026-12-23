@@ -1,5 +1,6 @@
 """Turns saved models and live genomes into one drawable form, and lays it out."""
 
+import math
 from typing import Any
 
 from src.dsp_math import FormantBandConstants
@@ -9,6 +10,10 @@ from tools.vad_training.population_evaluator.utils import Population_Node_Layers
 
 HIDDEN_ID: int = 1000  # model files have no neuron numbers: hidden ones are counted from here
 HOP_MS: float = 20.0
+STEP_SHARE: float = 0.2  # of the gap to the next column: one step right inside a layer
+SPAN_SHARE: float = 0.42  # of that gap: how far right the deepest neuron of a layer may go
+DENSE_SHARE: float = 0.8  # of all pairs linked both ways: steps would mean nothing
+SLANT_LEAST: float = 6.0  # pixels sideways before a link inside a layer is drawn slanted
 
 
 def Network_Names(outputs: int) -> tuple[list[str], list[str]]:
@@ -26,7 +31,7 @@ def Network_Names(outputs: int) -> tuple[list[str], list[str]]:
 
 
 def Network_From_Model(model: dict[str, Any]) -> dict[str, Any]:
-    """Return {"nodes", "links"} for a network read by EvolutionRunStore.m_read_model."""
+    """Return {"nodes", "links", "kind"} for a network from EvolutionRunStore.m_read_model."""
     try:
         inputs, layers = model["inputs"], model["layers"]
         hidden = len(layers) - model["outputs"]
@@ -55,7 +60,7 @@ def Network_From_Model(model: dict[str, Any]) -> dict[str, Any]:
              "back": source >= inputs and layers[source - inputs] >= layers[target]}
             for target, source, weight in [*model["links"], *only]
         ]
-        return {"nodes": nodes, "links": links}
+        return {"nodes": nodes, "links": links, "kind": model.get("kind")}
     except Exception as exc:
         raise ValueError(f"model cannot be drawn: {exc}") from exc
     finally:
@@ -119,15 +124,99 @@ def Network_Trim(view: dict[str, Any]) -> dict[str, Any]:
         useful = Network_Useful(view)
         nodes = [n for n in view["nodes"] if n["id"] < N.OUTPUT_COUNT or n["id"] in useful]
         links = [link for link in view["links"] if link["target"] in useful]
-        return {"nodes": nodes, "links": links}
+        return {**view, "nodes": nodes, "links": links}
     except Exception:
         return view
     finally:
         pass
 
 
-def Network_Places(view: dict[str, Any], width: float, height: float) -> dict[int, Any]:
-    """Return id -> (x, y): bands left, outputs right, hidden neurons near what they connect."""
+def Network_Levels(view: dict[str, Any]) -> dict[int, int]:
+    """Return hidden id -> steps to the right inside its layer: one more than what it reads.
+
+    Loops are cut where a search in the neurons' processing order closes them, and self links
+    are ignored. A GRU, and a layer where nearly all read each other both ways, gets no steps.
+    """
+    try:
+        if view.get("kind") == "gru":
+            return {}
+        layer = {n["id"]: n["layer"] for n in view["nodes"] if n["id"] >= N.OUTPUT_COUNT}
+        readers: dict[int, set[int]] = {key: set() for key in layer}
+        for link in view["links"]:
+            source, target = link["source"], link["target"]
+            inside = source in layer and target in layer and source != target
+            if inside and layer[source] == layer[target]:
+                readers[source].add(target)
+        for depth in set(layer.values()):
+            members = [key for key in layer if layer[key] == depth]
+            both = sum(1 for key in members for other in readers[key] if key in readers[other])
+            pairs = len(members) * (len(members) - 1)  # ordered, as "both" counts them
+            if len(members) > 2 and both >= DENSE_SHARE * pairs:
+                readers.update({key: set() for key in members})
+        order = {key: position for position, key in enumerate(layer)}
+        levels = dict.fromkeys(layer, 0)
+        ranked = Network_Ranked(readers, order)
+        rank = {key: position for position, key in enumerate(ranked)}
+        for source in ranked:
+            for target in readers[source]:
+                if rank[target] > rank[source]:  # otherwise the link closes a loop
+                    levels[target] = max(levels[target], levels[source] + 1)
+        return levels
+    except Exception:
+        return {}
+    finally:
+        pass
+
+
+def Network_Ranked(readers: dict[int, set[int]], order: dict[int, int]) -> list[int]:
+    """Return the ids with every source before its readers, except where a loop closes."""
+    try:
+        seen: set[int] = set()
+        finished: list[int] = []
+        for root in order:
+            if root in seen:
+                continue
+            seen.add(root)
+            stack = [(root, iter(sorted(readers[root], key=order.__getitem__)))]
+            while stack:  # depth first without recursion: chains may be long
+                key, waiting = stack[-1]
+                found = next((item for item in waiting if item not in seen), None)
+                if found is None:
+                    stack.pop()
+                    finished.append(key)
+                else:
+                    seen.add(found)
+                    stack.append((found, iter(sorted(readers[found], key=order.__getitem__))))
+        return finished[::-1]
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Network_Within(view: dict[str, Any], levels: dict[int, int]) -> set[tuple[int, int]]:
+    """Return the links between two neurons of one layer that stand on different steps."""
+    try:
+        layer = {node["id"]: node["layer"] for node in view["nodes"]}
+        return {
+            (link["source"], link["target"])
+            for link in view["links"]
+            if layer[link["source"]] == layer[link["target"]]
+            and levels.get(link["source"], 0) != levels.get(link["target"], 0)
+        }
+    except Exception:
+        return set()
+    finally:
+        pass
+
+
+def Network_Places(
+    view: dict[str, Any], width: float, height: float, levels: dict[int, int] | None = None
+) -> dict[int, Any]:
+    """Return id -> (x, y): bands left, outputs right, hidden neurons near what they connect.
+
+    levels is Network_Levels(view), passed in by callers that keep it between drawings.
+    """
     try:
         left, right, top, bottom = 118.0, width - 118.0, 34.0, height - 34.0
         inputs = [node["id"] for node in view["nodes"] if node["id"] < 0]
@@ -146,6 +235,13 @@ def Network_Places(view: dict[str, Any], width: float, height: float) -> dict[in
         for _ in range(4):
             for column in columns:
                 Network_Order_Column(view, places, column, top, bottom)
+        levels = Network_Levels(view) if levels is None else levels
+        gap = (right - left) / (len(columns) + 1)
+        for column in columns:
+            deepest = max([levels.get(key, 0) for key in column] + [1])
+            step = gap * min(STEP_SHARE, SPAN_SHARE / deepest)
+            for key in column:
+                places[key] = (places[key][0] + step * levels.get(key, 0), places[key][1])
         return places
     except Exception as exc:
         raise ValueError(f"no layout: {exc}") from exc
@@ -181,13 +277,25 @@ def Network_Order_Column(
 
 
 def Network_Curve(
-    start: tuple[float, float], end: tuple[float, float], back: bool
+    start: tuple[float, float], end: tuple[float, float], back: bool, within: bool = False
 ) -> list[tuple[float, float]]:
-    """Return the points of a smooth link; links back in time bow upwards."""
+    """Return the points of a smooth link; links back in time bow upwards.
+
+    A link within a layer is a nearly straight slant; its slight bow turns with the direction,
+    so the two links of a mutual pair stay apart.
+    """
     try:
         (x1, y1), (x2, y2) = start, end
         reach = max(40.0, abs(x2 - x1) * 0.45)
-        if back and abs(x2 - x1) < 30.0:
+        if within and abs(x2 - x1) >= SLANT_LEAST:
+            length = math.hypot(x2 - x1, y2 - y1)
+            bow = min(14.0, 0.06 * length) / length
+            aside, down = -(y2 - y1) * bow, (x2 - x1) * bow
+            controls = (
+                (x1 + (x2 - x1) / 3 + aside, y1 + (y2 - y1) / 3 + down),
+                (x2 - (x2 - x1) / 3 + aside, y2 - (y2 - y1) / 3 + down),
+            )
+        elif back and abs(x2 - x1) < 30.0:
             bow = 26.0 + 0.32 * abs(y2 - y1)
             side = bow if y2 > y1 else -bow
             controls = ((x1 + side, y1 + 0.2 * (y2 - y1)), (x2 + side, y2 - 0.2 * (y2 - y1)))

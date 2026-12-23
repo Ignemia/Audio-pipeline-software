@@ -8,10 +8,12 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas.utils import (
     Network_Curve,
+    Network_Levels,
     Network_Names,
     Network_Places,
     Network_Trim,
     Network_Useful,
+    Network_Within,
 )
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -41,6 +43,8 @@ class NetworkCanvas:
             self.__m_scale: float = scale
             self.m_widget: tk.Canvas = tk.Canvas(parent, bg=T.CANVAS, highlightthickness=0, bd=0)
             self.__m_view: dict[str, Any] = {}
+            self.__m_levels: dict[int, int] = {}  # steps right inside a layer, once per network
+            self.__m_within: set[tuple[int, int]] = set()  # links drawn as slants in a layer
             self.__m_places: dict[int, tuple[float, float]] = {}
             self.__m_moved: dict[int, tuple[float, float]] = {}
             self.__m_hover: tuple[int, ...] | None = None
@@ -76,6 +80,8 @@ class NetworkCanvas:
             if view is not None and not self.m_editable:  # editing: undo may bring one back
                 known = {node["id"] for node in view["nodes"]}
                 self.__m_moved = {k: v for k, v in self.__m_moved.items() if k in known}
+            self.__m_levels = Network_Levels(self.__m_view) if self.__m_view else {}
+            self.__m_within = Network_Within(self.__m_view, self.__m_levels)
             self.__m_schedule()
             return view is not None
         except Exception:
@@ -127,7 +133,7 @@ class NetworkCanvas:
     def __m_arrange(self, wide: float, high: float) -> bool:
         """Work out where everything is; while editing, new neurons look for a free spot."""
         try:
-            places = Network_Places(self.__m_view, wide, high)
+            places = Network_Places(self.__m_view, wide, high, self.__m_levels)
             taken = [(x * wide, y * high) for key, (x, y) in self.__m_moved.items()
                      if key in places]
             for key, (x, y) in places.items():
@@ -244,7 +250,10 @@ class NetworkCanvas:
                             (x - r, y - r, x + r, y + r), piece, piece + 24, colour, width
                         )
                     continue
-                points = [(x * grow, y * grow) for x, y in Network_Curve(start, end, link["back"])]
+                curve = Network_Curve(
+                    start, end, link["back"], (source, target) in self.__m_within
+                )
+                points = [(x * grow, y * grow) for x, y in curve]
                 if link["back"]:
                     for piece in range(0, len(points) - 1, 2):
                         brush.line(points[piece : piece + 2], fill=colour, width=width)
@@ -340,7 +349,8 @@ class NetworkCanvas:
                 if link["source"] == link["target"]:
                     points = [(end[0], end[1] - 28.0)]
                 else:
-                    points = Network_Curve(start, end, link["back"])
+                    within = (link["source"], link["target"]) in self.__m_within
+                    points = Network_Curve(start, end, link["back"], within)
                 for px, py in points:
                     away = (px - x) ** 2 + (py - y) ** 2
                     limit = best if len(points) > 1 else 10.0**2
