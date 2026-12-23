@@ -10,10 +10,11 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 
 
 class TrainingRating:
-    """Rating = (speech ^ power x resonance) ^ (1 / (power + 1)).
+    """Rating = (speech ^ p x whispers ^ w x resonance) ^ (1 / (p + w + 1)).
 
-    Both parts use one scale: 0.5 is worthless (speech: guessing; resonance: the fixed bands of an
-    average voice), 1 is perfect. As a product, neither part can hide a bad other one. Whispers
+    All parts use one scale: 0.5 is worthless (speech: guessing; whispers: they look like noise;
+    resonance: the fixed bands of an average voice), 1 is perfect. As a product, no part can hide
+    a bad other one. A network that is always open tells nothing apart and earns nothing. Whispers
     dropped as noise then cut the rating along a cubic curve: nothing up to the accepted share,
     everything at the most a network can survive. The size of an evolved network is judged by
     zones, for hidden neurons and for connections: nothing in the goldilocks zone, a small and
@@ -37,6 +38,8 @@ class TrainingRating:
         "speech_power": (1.0, 10.0),
         "placement_share": (0.0, 1.0),
         "opening_penalty": (0.0, 1.0),
+        "open_time_penalty": (0.0, 10.0),
+        "whisper_power": (0.0, 10.0),
         "survive_whisper": (0.1, 1.0),
         "neurons_acceptable_min": (0.0, 200.0),
         "neurons_goldilocks_min": (0.0, 200.0),
@@ -64,7 +67,9 @@ class TrainingRating:
         try:
             self.m_speech_power: float = 4.0
             self.m_placement_share: float = 0.5
-            self.m_opening_penalty: float = 0.1
+            self.m_opening_penalty: float = 0.1  # for a scene without speech that opens at all
+            self.m_open_time_penalty: float = 6.0  # for the share of all noise let through
+            self.m_whisper_power: float = 4.0  # for telling whispers from noise
             self.m_survive_whisper: float = 0.5
             self.m_neurons_acceptable_min: float = 8.0
             self.m_neurons_goldilocks_min: float = 12.0
@@ -230,9 +235,12 @@ class TrainingRating:
     def m_rate(self, facts: dict[str, Any]) -> float:
         """Return the overall rating, 0 to 1."""
         try:
-            power = self.m_speech_power
-            speech = max(0.0, facts["speech"])
-            rating = (speech**power * self.m_resonance(facts)) ** (1.0 / (power + 1.0))
+            power, apart = self.m_speech_power, facts.get("whisper_apart")
+            speech, reward = max(0.0, facts["speech"]), self.m_whisper_power
+            if apart is None:  # no whispers to test, or not measured yet
+                apart, reward = 1.0, 0.0
+            rating = speech**power * apart**reward * self.m_resonance(facts)
+            rating = rating ** (1.0 / (power + reward + 1.0))
             cut = self.m_whisper_cut(facts.get("whisper") or 0.0)
             size = self.m_size_cut(facts.get("neurons"), facts.get("links"))
             left = max(0.0, 1.0 - cut) * max(0.0, 1.0 - size)

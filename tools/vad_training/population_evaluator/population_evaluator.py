@@ -158,7 +158,10 @@ class PopulationEvaluator:
         self, features: np.ndarray, labels: np.ndarray, bands: np.ndarray, *,
         by_rating: bool = False,
     ) -> np.ndarray:
-        """Return one loss per genome: the rating's speech and resonance parts, 0 is perfect.
+        """Return one loss per genome: the rating's speech, whisper and resonance parts.
+
+        0 is perfect. The whisper part is the error of telling whispers from noise, both counted
+        alike however rare whispers are.
 
         labels is (scenes, hops); bands is (scenes, 10) targets in (-1, 1). A NaN target is left
         out on its own, so one unlabelled formant does not silence the others. by_rating also
@@ -180,6 +183,8 @@ class PopulationEvaluator:
                 negative = torch.zeros(genomes, device=self.__m_device)
                 band_sum = torch.zeros(genomes, device=self.__m_device)
                 band_count, dropped = 0.0, torch.zeros(genomes, device=self.__m_device)
+                leaked = torch.zeros(genomes, device=self.__m_device)
+                unsure = torch.zeros(genomes, device=self.__m_device)
                 opened = torch.zeros((genomes, labels.shape[0]), device=self.__m_device)
                 above = opened.clone()
                 scores: list[Any] = []
@@ -192,7 +197,10 @@ class PopulationEvaluator:
                         scores.append(step[:, 0, :].clone())
                     positive += (torch.nn.functional.softplus(-logit) * speech).sum(dim=1)
                     negative += (torch.nn.functional.softplus(logit) * ~speech).sum(dim=1)
-                    dropped += ((logit <= 0.0) & (speech & whispered)).sum(dim=1)
+                    whisper = speech & whispered
+                    dropped += ((logit <= 0.0) & whisper).sum(dim=1)
+                    unsure += (torch.nn.functional.softplus(-logit) * whisper).sum(dim=1)
+                    leaked += ((logit > 0.0) & ~speech).sum(dim=1)
                     if hop % BAND_STRIDE == 0:
                         use = known & speech[:, None]
                         values = step[:, 1:, :].permute(0, 2, 1)
@@ -208,16 +216,21 @@ class PopulationEvaluator:
                 loss = 0.5 * (positive / speech_hops + negative / other_hops)
                 if bool(quiet.any()):
                     loss += self.__m_rating.m_opening_penalty * opened[:, quiet].mean(dim=1)
+                loss += self.__m_rating.m_open_time_penalty * leaked / other_hops
+                whispers = float((used & whispered[:, None]).sum())
                 power = self.__m_rating.m_speech_power
-                loss = (power * loss + band_sum / max(1e-6, band_count)) / (power + 1.0)
-                whispers = max(1.0, float((used & whispered[:, None]).sum()))
+                reward = self.__m_rating.m_whisper_power if whispers else 0.0
+                whispers, total = max(1.0, whispers), power + reward + 1.0
+                apart = 0.5 * (unsure / whispers + negative / other_hops)
+                loss = power * loss + reward * apart + band_sum / max(1e-6, band_count)
+                loss = loss / total
                 loss += self.__m_rating.m_whisper_cut(dropped / whispers)
                 if by_rating:
                     heard = torch.stack(scores, dim=2)
                     missed = Population_Whispers_Dropped(torch, heard, labels, bands)
                     loss += self.__m_rating.m_whisper_cut(missed)
                     found = Population_Speech_Found(torch, heard, labels).clamp(min=1e-3)
-                    loss -= power / (power + 1.0) * torch.log(found)
+                    loss -= power / total * torch.log(found)
                 result = loss.cpu().numpy().astype(np.float64) + self.__m_size_cuts
             if self.__m_valid.any():
                 # Just worse than the worst: a huge value would flatten species selection.

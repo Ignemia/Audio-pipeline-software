@@ -259,14 +259,14 @@ class TestHybridTrainer:
             assert FormantNeatTrainer(store, run, 60, 1).m_evolve(0).m_is_ok()
             link = EvolutionRunFolder(run)
             facts = link.m_read_status()["facts"]
-            old = {key: value for key, value in facts.items() if key != "whisper"}
+            old = {key: value for key, value in facts.items() if key != "whisper_apart"}
             link.m_write_status(facts=old)
             row = {"facts": old, "folder": str(run), "state": "running"}
             measurer = RunMeasurer(tmp_path)
             assert measurer.m_update([row]) == 0, "a running run is left alone"
             assert measurer.m_update([{**row, "state": "finished"}]) == 1
             again = EvolutionRunFolder(run).m_read_status()["facts"]
-            assert "whisper" in again
+            assert "whisper_apart" in again
             assert (again["neurons"], again["links"]) == (facts["neurons"], facts["links"])
             assert again["speech"] == pytest.approx(facts["speech"], abs=1e-3)
             (run / EvolutionRunFolder.FRONT_RUNNER).unlink()  # early runs kept only the app model
