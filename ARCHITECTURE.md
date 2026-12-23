@@ -582,10 +582,10 @@ resonant-audio/
     │                           #   TelemetryTraceRecorder, DebugSampleCaptureService, DebugSampleManifest, DebugRetentionPolicy
     │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     ├── (planned, not yet created) hardware/ profiler, scripting/ sandbox API, mcp/ server
-    ├── app/                    # one class per directory (25): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
+    ├── app/                    # one class per directory (26): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
     │   app_launch_options, app_package_info, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, default_pipeline_catalog, denoise_api_wiring, denoise_supervisor,
-    │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_constants,
+    │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, main_entry_point,
     │   running_game_detector, settings_api_wiring, speech_gate_api_wiring
