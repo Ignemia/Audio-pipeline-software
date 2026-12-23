@@ -279,9 +279,6 @@ Every method also gets a docstring and the try/except/finally pattern.
 - `m_model_id: str`: silero, dpdfnet8, dpdfnet2, inworld
 - `m_url: str`: pinned revision URL
 - `m_sha256: str`: pinned hash
-- `m_size_bytes: int`: shown before the download
-- `m_license_id: str`: SPDX id
-- `m_commercial_ok: bool`: Rust-rewrite filter
 - `m_to_dict() -> dict[str, object]`: API form.
 
 **`ModelAssetCatalog`**
