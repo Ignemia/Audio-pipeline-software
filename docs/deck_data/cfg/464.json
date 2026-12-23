@@ -1,1 +1,1 @@
-{"class_id":464,"class_name":"LimiterReactionMode","file":"src/dsp_nodes/limiter/enums.py","methods":{}}
+{"class_id":464,"class_name":"IoNodeTelemetryKeys","file":"src/dsp_nodes/io_common/io_node_telemetry_keys/io_node_telemetry_keys.py","methods":{}}

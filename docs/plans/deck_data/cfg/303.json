@@ -1,1 +1,1 @@
-{"class_id":303,"class_name":"GpuVendor","file":"src/dsp_inference/enums.py","methods":{}}
+{"class_id":303,"class_name":"InferenceDeviceKey","file":"src/dsp_inference/enums.py","methods":{}}
