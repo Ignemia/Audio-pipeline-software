@@ -104,6 +104,20 @@ No source compares gated neurons with neurons of fixed memory for speech detecti
 
 Copying a trained GRU into such neurons, judged by the GRU rule: with two gates the four GRUs tested lost at most 0.1 %, with one gate 11 to 54 %. A network with today's neurons is a special case of a gated one and gives the same answers (largest difference 0.002, caused by a limit in the test).
 
+### 2.7 Combining trained networks
+
+Added 2026-12-23 for [`fp1_gru_generations_plan.md`](../plans/fp1_gru_generations_plan.md). Read: S = summary only.
+
+| Source | Finding used here | Read |
+|---|---|---|
+| Izmailov et al. 2018, [arXiv 1803.05407](https://arxiv.org/abs/1803.05407) | Averaged weights of one training run generalise better than the last version | S |
+| Wortsman et al. 2022, [arXiv 2203.05482](https://arxiv.org/abs/2203.05482) | Averaging several networks trained from the same start is better than the best single one | S |
+| Huang et al. 2017, [arXiv 1704.00109](https://arxiv.org/abs/1704.00109) | A learning rate that falls in cycles gives several good networks in one run, which are better together | S |
+| Loshchilov & Hutter 2016, [arXiv 1608.03983](https://arxiv.org/abs/1608.03983) | The falling learning rate with restarts itself | S |
+| Jaderberg et al. 2017, [arXiv 1711.09846](https://arxiv.org/abs/1711.09846) | Networks that train together and replace the weak ones by changed copies of the good ones | S |
+
+Our own measurements agree: averaging two related GRUs lowered the error from 0.338 to 0.316, two side by side as one GRU reached 0.322, and 1,000 more steps for the best one lowered nothing.
+
 ## 3. What people say online
 
 Anecdotal, but useful. Reddit and Stack Overflow could not be searched with the tools available.
