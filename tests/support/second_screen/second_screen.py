@@ -53,6 +53,7 @@ class SecondScreen:
 
             def Open(window: Any, *args: Any, **kwargs: Any) -> None:
                 """Open as usual, then move before anything is drawn."""
+                QuietWindow.s_Hold()
                 original(window, *args, **kwargs)
                 QuietWindow.s_Calm(window)
                 if place:
