@@ -334,7 +334,9 @@ class TrainingRunQueue:
                     return True
                 ready = []
             chosen = self.m_choose(ready, rows, set(active), slots)
-            if chosen is not None and Queue_Has_Room(self.__m_governor, chosen, active):
+            values = self.__m_round.m_get()
+            self.__m_governor.m_set_limit(values[RoundClock.CARD] / 100.0)
+            if chosen is not None and Queue_Has_Room(self.__m_governor, chosen, active, values):
                 self.__m_begin(Queue_Family(chosen, ready, slots))
             time.sleep(self.CHECK_SECONDS)
             return False
@@ -399,7 +401,8 @@ class TrainingRunQueue:
         """Start translating the leading GRU for HYBRID, when that is needed."""
         try:
             command = [self.s_Python(), str(self.__m_repo / self.CLI), "translate", "--data",
-                       str(self.__m_data)]
+                       str(self.__m_data), "--minutes",
+                       str(self.__m_round.m_get()[RoundClock.SEARCH])]
             started, folder = Queue_Translate(self.__m_store, self.__m_seeder, command)
             self.__m_translation = folder
             if started is not None:

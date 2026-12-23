@@ -15,13 +15,11 @@ from tools.vad_training.formant_neat_trainer.utils import (
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gru_player import GruPlayer
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.teacher_rating.utils import Teacher_Losses
 from tools.vad_training.torch_module_host import TorchModuleHost
 
-# the sizes that are tried: neurons in all and links in all, from small to large
-NEURONS: tuple[int, int] = (8, 96)
-LINKS: tuple[int, int] = (256, 4096)
 SCENES: int = 64
 EXCERPT_HOPS: int = 150
 RATE: float = 0.0078125
@@ -46,16 +44,22 @@ def Translator_Pattern(folder: Path) -> Any:
         pass
 
 
-def Translator_Variants(units: int, layers: int, count: int) -> list[tuple[int, int]]:
-    """Return units per layer and links of up to count versions, spread over all sizes.
+def Translator_Variants(
+    units: int, layers: int, values: dict[str, float]
+) -> list[tuple[int, int]]:
+    """Return units per layer and links of the versions to try, spread over the set sizes.
 
     The order mixes small and large ones, so that a search cut short has seen all sizes.
     """
     try:
         dice, found = random.Random(0), []
-        least, most = (max(1, min(units, neurons // layers)) for neurons in NEURONS)
-        for _ in range(count):
-            links = round(LINKS[0] * (LINKS[1] / LINKS[0]) ** dice.random())
+        least, most = sorted(
+            max(1, min(units, int(values[name]) // layers))
+            for name in (RoundClock.NEURONS_MIN, RoundClock.NEURONS_MAX)
+        )
+        few, many = sorted((values[RoundClock.LINKS_MIN], values[RoundClock.LINKS_MAX]))
+        for _ in range(int(values[RoundClock.VERSIONS])):
+            links = round(few * (many / few) ** dice.random())
             found.append((dice.randint(least, most), links))
         return list(dict.fromkeys(found))
     except Exception as exc:

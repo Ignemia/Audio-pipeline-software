@@ -249,7 +249,8 @@ class TestGruGenerations:
             )
             assert Queue_Has_Room(full, rows[0], {}), "the only run may always start"
             assert not Queue_Has_Room(full, rows[0], {"another": 1})
-            assert kept == [RoundClock.NEEDED["gru"], 0.0], "only for a run that starts"
+            needed = RoundClock.STANDARD[RoundClock.NEEDS_GRU]
+            assert kept == [needed, 0.0], "only for a run that starts"
             assert command[command.index("--minutes") + 1] == "15.00", "for all of them"
         except Exception:
             raise

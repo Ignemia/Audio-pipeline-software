@@ -5,13 +5,12 @@ from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.training_run_queue.utils import Queue_Patience, Queue_Silent
 
 
 class RunWatch:
     """A process that says nothing for too long would keep its runner taken for ever."""
-
-    HUNG_SECONDS: float = 900.0
 
     def __init__(self, store: EvolutionRunStore) -> None:
         """Bind the runs."""
@@ -28,16 +27,17 @@ class RunWatch:
     ) -> bool:
         """End own processes that hang: their runner would stay taken for ever."""
         try:
+            hung = 60.0 * RoundClock(self.__m_store).m_get()[RoundClock.HUNG]
             working = dict(active)
             looks = [
                 (row["folder"], row["status"].get("updated"),
-                 Queue_Patience(self.__m_store, row, self.HUNG_SECONDS))
+                 Queue_Patience(self.__m_store, row, hung))
                 for row in rows if row["folder"] in working
             ]
             if translator is not None:
                 name = str(translation)
                 status = EvolutionRunFolder(translation).m_read_status()
-                looks.append((name, status.get("updated"), self.HUNG_SECONDS))
+                looks.append((name, status.get("updated"), hung))
                 working[name] = translator
             for folder in Queue_Silent(looks, self.__m_signs):
                 print(f"{folder} says nothing any more and is ended", flush=True)

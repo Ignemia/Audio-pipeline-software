@@ -1,6 +1,7 @@
 """Keeps the training programs together below a share of the graphics card."""
 
 import math
+import os
 import time
 from typing import Any
 
@@ -22,18 +23,30 @@ class GpuGovernor:
     HIGHEST: float = 8.0
     LONGEST: float = 2.0  # seconds of one rest
     MEGABYTE: float = 1024.0 * 1024.0
+    VARIABLE: str = "RESONANT_GPU_LIMIT"  # the queue hands the set limit to its runs
     PROMISED: float = 30.0  # seconds until a program that starts holds its memory
 
-    def __init__(self, limit: float = LIMIT) -> None:
+    def __init__(self, limit: float = 0.0) -> None:
         """Bind the limit and open the card, if there is one."""
         try:
-            self.__m_limit: float = limit
+            self.__m_limit: float = limit or float(os.environ.get(self.VARIABLE, self.LIMIT))
             self.__m_card: tuple[Any, ...] = Governor_Open()
             self.__m_factor: float = 1.0  # seconds of rest per second of work
             self.__m_read: float = float("-inf")
             self.__m_promises: list[tuple[float, float]] = []  # when they end, megabytes
         except Exception as exc:
             raise RuntimeError("Failed to initialize GpuGovernor") from exc
+        finally:
+            pass
+
+    def m_set_limit(self, limit: float) -> float:
+        """Take another limit, here and in programs started from now on."""
+        try:
+            self.__m_limit = min(0.95, max(0.2, limit))
+            os.environ[self.VARIABLE] = str(self.__m_limit)
+            return self.__m_limit
+        except Exception:
+            raise
         finally:
             pass
 

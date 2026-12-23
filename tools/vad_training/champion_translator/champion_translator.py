@@ -23,6 +23,7 @@ from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.teacher_judge import TeacherJudge
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
@@ -37,12 +38,7 @@ class ChampionTranslator:
     the version that scores highest, size included, is handed on to HYBRID.
     """
 
-    MINUTES: float = 5.0
-    VARIANTS: int = 500  # at most; the time may run out first
-    BATCH: int = 24
-    FINALISTS: int = 6
     JUDGED: int = 8  # versions on the dev scenes at once: memory
-    SCREEN: float = 0.6  # part of the time for trying versions
     FIRST: float = 0.35  # part of the finalists' training before their last links are cut
     REPORT_SECONDS: float = 2.0
 
@@ -54,18 +50,21 @@ class ChampionTranslator:
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(Path())
             self.__m_steps: int = 0
             self.__m_told: float = 0.0
+            self.__m_values: dict[str, float] = dict(RoundClock.STANDARD)
         except Exception as exc:
             raise RuntimeError("Failed to initialize ChampionTranslator") from exc
         finally:
             pass
 
     def m_translate(
-        self, gru_path: str, folder: Path, minutes: float = MINUTES
+        self, gru_path: str, folder: Path, minutes: float = 0.0
     ) -> ServiceResult[str]:
         """Write the translation into folder like a HYBRID run; returns its model file."""
         try:
             folder.mkdir(parents=True, exist_ok=True)
             self.__m_link = EvolutionRunFolder(folder)
+            self.__m_values = RoundClock(EvolutionRunStore(folder.parent.parent)).m_get()
+            minutes = minutes or self.__m_values[RoundClock.SEARCH]
             self.__m_link.m_write_status(
                 state="running", kind="hybrid", budget_seconds=60.0 * minutes, trained_seconds=0.0
             )
@@ -123,14 +122,17 @@ class ChampionTranslator:
             layers = LayerDepthBuilder.s_Depth(full)
             teacher = GruPlayer(self.__m_torch, stored, train[0].device)
             began, copies = time.time(), {}
-            plans = Translator_Variants(stored["head"]["weight"].shape[1], layers, self.VARIANTS)
-            screen, batches = 60.0 * minutes * self.SCREEN, -(-len(plans) // self.BATCH)
+            values = self.__m_values
+            size, finalists = int(values[RoundClock.BATCH]), int(values[RoundClock.FINALISTS])
+            plans = Translator_Variants(stored["head"]["weight"].shape[1], layers, values)
+            screen = 60.0 * minutes * values[RoundClock.SCREEN] / 100.0
+            batches = -(-len(plans) // size)
             best: list[tuple[float, int, Any, int]] = []
-            for first in range(0, len(plans), self.BATCH):
+            for first in range(0, len(plans), size):
                 if first and time.time() - began > screen:
                     break
                 family, limits = [], []
-                for units, links in plans[first : first + self.BATCH]:
+                for units, links in plans[first : first + size]:
                     if units not in copies:
                         copies[units] = GruConverter.s_ToEvolved(
                             stored, pattern, sound, (units,) * layers
@@ -153,8 +155,8 @@ class ChampionTranslator:
                 ):
                     mark = rule.m_rate({**facts, **Population_Size(genome)})
                     best.append((mark, first + number, genome, limits[number]))
-                best = sorted(best, key=lambda entry: entry[:2], reverse=True)[: self.FINALISTS]
-            print(f"{min(first + self.BATCH, len(plans))} versions tried", flush=True)
+                best = sorted(best, key=lambda entry: entry[:2], reverse=True)[:finalists]
+            print(f"{min(first + size, len(plans))} versions tried", flush=True)
             family = [entry[2] for entry in best]
             left = max(0.0, 60.0 * minutes - (time.time() - began))
             for share, falling in ((self.FIRST, False), (1.0 - self.FIRST, True)):

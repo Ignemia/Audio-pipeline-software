@@ -18,12 +18,16 @@ class TestRoundClock:
         try:
             store = EvolutionRunStore(tmp_path)
             clock = RoundClock(store)
-            assert clock.m_get() == {"gru": 15.0, "others": 15.0}
-            assert clock.m_set({"gru": "10"}) == {"gru": 10.0, "others": 15.0}
+            assert clock.m_get() == RoundClock.STANDARD
+            assert clock.m_set({"gru": "10"}) == {**RoundClock.STANDARD, "gru": 10.0}
             for wrong in ({"gru": 0}, {"others": "soon"}, {"others": 1e9}, {"others": math.nan}):
                 with pytest.raises(ValueError):
                     clock.m_set(wrong)
-            assert RoundClock(store).m_get() == {"gru": 10.0, "others": 15.0}
+            assert RoundClock(store).m_get() == {**RoundClock.STANDARD, "gru": 10.0}
+            assert clock.m_set({"versions": 100, "card": 70})["versions"] == 100.0
+            for wrong in ({"card": 99}, {"finalists": 0}, {"nothing": 1}):
+                with pytest.raises(ValueError):
+                    clock.m_set(wrong)
             (tmp_path / RoundClock.FILE).write_text("{broken")
             assert clock.m_get() == RoundClock.STANDARD
         except Exception:
