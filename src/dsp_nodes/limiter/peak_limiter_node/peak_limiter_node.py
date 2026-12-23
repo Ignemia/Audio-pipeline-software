@@ -6,6 +6,7 @@ from src.common import JsonNumber
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    ILatencyReportingNode,
     NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
@@ -23,7 +24,7 @@ from src.dsp_nodes.limiter.peak_limiter_node.utils import (
 from src.dsp_output_controls import HeadroomMeter, LevelStageConstants, SafetyLimiter
 
 
-class PeakLimiterNode(AudioNode):
+class PeakLimiterNode(AudioNode, ILatencyReportingNode):
     """Lookahead brickwall True-Peak limiter node delegating DSP to SafetyLimiter."""
 
     def __init__(

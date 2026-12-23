@@ -4,6 +4,7 @@ from src.app.app_launch_options import AppLaunchOptions
 from src.app.app_package_info import AppPackageInfo
 from src.app.app_restart_service import AppRestartService
 from src.app.application_launcher import ApplicationLauncher
+from src.app.chain_delay_reporter import ChainDelayReporter
 from src.app.cli_argument_parser_service import CliArgumentParserService
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
@@ -39,6 +40,7 @@ __all__ = [
     "SettingsApiWiring",
     "SpeechGateApiWiring",
     "AppRestartService",
+    "ChainDelayReporter",
     "DenoiseSupervisor",
     "GameActivityProbe",
     "GameWarningActions",

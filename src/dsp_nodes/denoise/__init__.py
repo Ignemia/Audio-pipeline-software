@@ -14,6 +14,8 @@ from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.denoise_preset_catalog import DenoisePresetCatalog
 from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
+from src.dsp_nodes.denoise.denoise_status_reporter import DenoiseStatusReporter
+from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys
 from src.dsp_nodes.denoise.dpdf_net_engine import DpdfNetEngine
 from src.dsp_nodes.denoise.enums import (
@@ -48,6 +50,8 @@ __all__ = [
     "DenoisePresetCatalog",
     "DenoisePresetId",
     "DenoiseSpeedCheck",
+    "DenoiseStatusReporter",
+    "DenoiseStreamAligner",
     "DenoiseTelemetryKeys",
     "DpdfNetEngine",
     "FastEnhancerEngine",

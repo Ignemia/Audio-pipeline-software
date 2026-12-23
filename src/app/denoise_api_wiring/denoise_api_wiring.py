@@ -1,7 +1,7 @@
 """Composition helper registering the denoise status route."""
 
 from src.api import ApiRouter, DenoiseController
-from src.dsp_core import IFixedModelNode
+from src.dsp_core import IDenoiseStatusSource
 from src.dsp_graph import AudioGraphService
 from src.dsp_inference import InferenceDeviceCatalog
 from src.dsp_nodes.denoise import DenoiseEngineFactory
@@ -17,7 +17,7 @@ class DenoiseApiWiring:
         """Return what the live node reports."""
         try:
             node = graph.m_get_node(DenoiseApiWiring.NODE_ID).m_get_data()
-            return node.m_get_denoise_status() if isinstance(node, IFixedModelNode) else {}
+            return node.m_get_denoise_status() if isinstance(node, IDenoiseStatusSource) else {}
         except Exception:
             return {"health": "fault", "message": ""}
         finally:

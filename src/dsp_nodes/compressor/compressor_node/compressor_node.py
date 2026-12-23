@@ -5,6 +5,7 @@ import numpy as np
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    ILatencyReportingNode,
     NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
@@ -37,7 +38,7 @@ from src.dsp_nodes.compressor.enums import CompressorDetectMode
 from src.dsp_nodes.compressor.soft_knee_gain_computer import SoftKneeGainComputer
 
 
-class CompressorNode(AudioNode):
+class CompressorNode(AudioNode, ILatencyReportingNode):
     """Log-domain feed-forward vocal compressor with SC-HPF, charge-form PDR, and upward lift."""
 
     def __init__(

@@ -9,6 +9,7 @@ from src.dsp_core import (
     DspBaseConstants,
     IAsyncWorkerNode,
     IGateStateSource,
+    ILatencyReportingNode,
     IVoiceActivitySource,
     NodeIds,
     NodeImplementationStatus,
@@ -35,7 +36,9 @@ from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGatePar
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 
 
-class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode, IGateStateSource):
+class SpeechGateNode(
+    AudioNode, IVoiceActivitySource, IAsyncWorkerNode, IGateStateSource, ILatencyReportingNode
+):
     """Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes."""
 
     def __init__(
@@ -53,19 +56,17 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode, IGateSta
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_cfg: SpeechGateParameterConfig = SpeechGateParameterConfig()
             self.__m_cfg.m_restore_defaults(self.m_parameters)
-            async_mode = execution_mode == VadExecutionMode.ASYNC_WORKER
             self.__m_engine: SpeechDecisionEngine = SpeechDecisionEngine(
-                runner, self.__m_cfg, async_mode
+                runner, self.__m_cfg, execution_mode == VadExecutionMode.ASYNC_WORKER
             )
             self.__m_lazy_async: bool = False
             self.__m_bypass_released: bool = False
             self.__m_delay: CircularDelayLine = CircularDelayLine(1)
             self.__m_fade: GateFadeEnvelope = GateFadeEnvelope(C.INITIAL_SCRATCH_CAPACITY)
             self.__m_publisher: VadEdgePublisher = VadEdgePublisher(node_id)
-            cap = C.INITIAL_SCRATCH_CAPACITY
-            self.__m_delayed: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_gain: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_out: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_delayed: np.ndarray = np.zeros(C.INITIAL_SCRATCH_CAPACITY, dtype=np.float32)
+            self.__m_gain: np.ndarray = np.zeros(C.INITIAL_SCRATCH_CAPACITY, dtype=np.float32)
+            self.__m_out: np.ndarray = np.zeros(C.INITIAL_SCRATCH_CAPACITY, dtype=np.float32)
             self.__m_active_delay: int = 0
             self.__m_active_mode: GateOutputMode = GateOutputMode.GATE
             self.__m_pending_geometry: bool = False

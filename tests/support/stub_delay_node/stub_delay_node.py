@@ -2,10 +2,10 @@
 
 import numpy as np
 
-from src.dsp_core import AudioNode
+from src.dsp_core import AudioNode, ILatencyReportingNode
 
 
-class StubDelayNode(AudioNode):
+class StubDelayNode(AudioNode, ILatencyReportingNode):
     """Output = input, delay samples later."""
 
     def __init__(self, delay: int, node_id: str = "stub_delay") -> None:

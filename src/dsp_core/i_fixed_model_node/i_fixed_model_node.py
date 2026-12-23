@@ -21,8 +21,3 @@ class IFixedModelNode(ABC):
     def m_is_on_game_card(self) -> bool:
         """Return True while the model shares the graphics card with games."""
         ...
-
-    @abstractmethod
-    def m_get_denoise_status(self) -> dict[str, object]:
-        """Return what runs, how hard it works, and whether a restart is needed."""
-        ...

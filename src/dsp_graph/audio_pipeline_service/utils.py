@@ -6,6 +6,7 @@ from src.dsp_core import (
     AudioNode,
     IAudioTapSink,
     IGateStateSource,
+    ILatencyReportingNode,
     IReferenceAwareNode,
     IUpstreamGateAware,
 )
@@ -38,8 +39,9 @@ def Pipeline_Inject_Reference(
 def Pipeline_Node_Delay(node: AudioNode) -> int:
     """Return a node's delay in samples; nodes without a delay do not report one."""
     try:
-        report = getattr(node, "m_get_latency_samples", None)
-        return int(report()) if callable(report) else 0
+        if not isinstance(node, ILatencyReportingNode):
+            return 0
+        return node.m_get_latency_samples()
     except Exception:
         return 0
     finally:
