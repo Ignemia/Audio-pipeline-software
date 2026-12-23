@@ -1,6 +1,7 @@
 """Geometry, node cases and limits for the click-free bypass tests (Task 10-002, KD-021)."""
 
 from src.dsp_core import NodeIds
+from src.dsp_nodes.denoise import DenoiseParamKeys
 
 
 class BypassTestConstants:
@@ -35,6 +36,8 @@ class BypassTestConstants:
         (NodeIds.OUTPUT, {"gain": 1.5, "outputCap": 0.0}),
         (NodeIds.SPEECH_GATE, {}),
         (NodeIds.SPEECH_GATE, {"lookahead": 20}),
+        (NodeIds.DENOISE, {}),
+        (NodeIds.DENOISE, {DenoiseParamKeys.STABILITY_MS: 20.0}),
     )
     # The mic input keeps its learned DC offset across a bypass (like the gate keeps its noise
     # floor): a real mic still has that offset after the pause, so silence is not replayed audio.
