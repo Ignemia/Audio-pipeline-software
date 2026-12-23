@@ -9,8 +9,11 @@ import pytest
 
 from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
 from tools.vad_training.design_store import DesignStore
+from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_monitor_app import EvolutionMonitorApp
+from tools.vad_training.evolution_overview_tab.utils import Overview_Step
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
 from tools.vad_training.network_canvas.utils import (
     Network_From_Genome,
@@ -20,6 +23,7 @@ from tools.vad_training.network_canvas.utils import (
 )
 from tools.vad_training.network_trial import NetworkTrial
 from tools.vad_training.pretrain_job import PretrainJob
+from tools.vad_training.training_settings import TrainingSettings
 
 ui = pytest.importorskip("customtkinter")
 pytest.importorskip("neat")
@@ -113,6 +117,66 @@ class TestEvolutionMonitorApp:
             assert store.m_count_waiting() == {f"NEAT {n}": 1 for n in range(1, 6)}
             draft = store.m_read_draft()
             assert draft is not None and len(store.m_list()) >= 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_step_of_a_gru_shows_its_network(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A GRU keeps one version: a click on any step draws that one and says so."""
+        try:
+            (tmp_path / "features").mkdir()
+            runs, data = tmp_path / "runs", Problem.c_Cache(tmp_path / "features")
+            plan = TrainingSettings("gru")
+            plan.m_change({"steps": 60, "check_every": 20, "learning_rate": 0.05, "units": 8})
+            plan.m_save(runs / "gru_seed0")
+            trainer = FormantGradientTrainer(data, runs / "gru_seed0")
+            assert trainer.m_train(FormantModelKind.GRU, 0).m_is_ok()
+            app, drawn, words = EvolutionMonitorApp(), [], []
+            original = ui.CTk.mainloop
+
+            def Visit() -> bool:
+                """Click on every step."""
+                part = "_EvolutionOverviewTab__m_"
+                app.m_show_tab("GRU")
+                page = "_EvolutionMonitorApp__m_methods"
+                tab = getattr(app, page)["GRU"]
+                for index in range(len(getattr(tab, part + "records"))):
+                    drawn.append(tab.m_pick_record(index))
+                    words.append(getattr(tab, part + "facts").cget("text"))
+                return True
+
+            def Loop(window: Any) -> bool:
+                """Run the visit inside the real event loop."""
+                window.after(300, Visit)
+                original(window)
+                return True
+
+            monkeypatch.setattr(ui.CTk, "mainloop", Loop)
+            code = app.m_run(str(runs), str(tmp_path), close_after_ms=1500)
+            if code and not drawn:
+                pytest.skip("no display")
+            assert len(drawn) >= 3 and all(drawn), "a network each time"
+            assert sum("the best version so far" in text for text in words) == 1
+            assert all("Score as a teacher" in text for text in words)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_picked_steps_in_words(self) -> None:
+        """The version that was kept is the one that set the last best error."""
+        try:
+            records = [{"step": 1, "dev_loss": 0.5, "best_dev_loss": 0.5},
+                       {"step": 96, "dev_loss": 0.3, "best_dev_loss": 0.3},
+                       {"step": 1056, "dev_loss": 0.4, "best_dev_loss": 0.3}]
+            assert Overview_Step(records, 1) == "Step 96: error 0.300, the best version so far"
+            for index, start in ((0, "Step 1: error 0.500"), (2, "Step 1,056: error 0.400")):
+                text = Overview_Step(records, index)
+                assert text.startswith(start) and text.endswith("the drawing shows step 96")
+            assert Overview_Step([], 0) == ""
         except Exception:
             raise
         finally:
