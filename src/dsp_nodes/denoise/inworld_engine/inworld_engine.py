@@ -1,28 +1,15 @@
-"""Parent side of the Inworld engine: a child process exchanging one 20 ms block at a time."""
-
-import os
-import signal
-import subprocess
-import sys
-import tempfile
-import time
-from pathlib import Path
-from typing import IO
+"""Inworld as a denoise engine: a child process exchanging one 20 ms block at a time."""
 
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants as C
-from src.dsp_inference import InworldRuntimeLocator, SharedHopChannel
+from src.dsp_inference import InworldChildProcess, InworldRuntimeLocator
 from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
-from src.win32 import ProcessHandle
 
 
 class InworldEngine(PairedHopEngine):
-    """Starts, feeds and stops the child process on an NVIDIA card."""
-
-    STOP_TIMEOUT_S: float = 2.0
-    LOG_TAIL_BYTES: int = 400
+    """Drives the Inworld process that runs on an NVIDIA card."""
 
     def __init__(
         self,
@@ -39,95 +26,22 @@ class InworldEngine(PairedHopEngine):
         """
         try:
             super().__init__()
-            self.__m_locator: InworldRuntimeLocator = locator or InworldRuntimeLocator()
-            default = Path(__file__).resolve().parents[3] / "dsp_inference" / "inworld_child_main"
-            self.__m_script: str = child_script or str(default / "__init__.py")
-            self.__m_python: str | None = python_path
-            self.__m_cuda_index: int = cuda_index
             self.__m_block_timeout_ms: float = block_timeout_ms
-            self.__m_start_timeout_s: float = start_timeout_s
-            self.__m_channel: SharedHopChannel = SharedHopChannel(C.INWORLD_BLOCK_SAMPLES)
-            self.__m_process: subprocess.Popen | None = None
-            self.__m_log: IO[bytes] | None = None
-            self.__m_delay: int = 0
-            self.__m_child_pid: int = 0
-            self.__m_gpu_process: ProcessHandle | None = None
+            self.__m_child: InworldChildProcess = InworldChildProcess(
+                locator, child_script, python_path, start_timeout_s, cuda_index
+            )
         except Exception as exc:
             raise RuntimeError("Failed to initialize InworldEngine") from exc
         finally:
             pass
 
-    def __m_python_path(self) -> ServiceResult[str]:
-        """Return the interpreter, or why Inworld cannot run."""
-        try:
-            if self.__m_python:
-                return ServiceResult.s_Ok(self.__m_python, "")
-            report = self.__m_locator.m_probe().m_get_data() or {}
-            if not report.get("installed"):
-                reason = str(report.get("reason", C.MSG_INWORLD_NOT_INSTALLED))
-                return ServiceResult.s_Err(reason, StatusCode.ERROR, "")
-            return ServiceResult.s_Ok(str(self.__m_locator.m_python_path()), "")
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, "")
-        finally:
-            pass
-
-    def __m_log_tail(self) -> str:
-        """Return the last words of the child."""
-        try:
-            if self.__m_log is None:
-                return ""
-            self.__m_log.flush()
-            data = Path(self.__m_log.name).read_bytes()[-self.LOG_TAIL_BYTES :]
-            lines = data.decode("utf-8", "replace").strip().splitlines()
-            return lines[-1] if lines else ""
-        except Exception:
-            return ""
-        finally:
-            pass
-
     def m_start(self) -> ServiceResult[bool]:
-        """Spawn the child and wait until it is warm (the first start compiles kernels)."""
+        """Start the process and begin a fresh stream."""
         try:
-            found = self.__m_python_path()
-            if found.m_is_err():
-                return ServiceResult.s_Err(found.m_get_message(), StatusCode.ERROR, False)
-            created = self.__m_channel.m_create()
-            if created.m_is_err():
-                return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR, False)
-            log_dir = self.__m_locator.m_get_dir()
-            log_dir = log_dir if log_dir.is_dir() else Path(tempfile.gettempdir())
-            # Held open for the child's lifetime and closed in m_close.
-            self.__m_log = open(log_dir / C.INWORLD_LOG_FILE, "wb")  # noqa: SIM115
-            flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-            self.__m_process = subprocess.Popen(
-                [
-                    str(found.m_get_data()),
-                    self.__m_script,
-                    str(created.m_get_data()),
-                    str(os.getpid()),
-                ],
-                env=self.__m_locator.m_child_environment(self.__m_cuda_index),
-                stdout=self.__m_log,
-                stderr=subprocess.STDOUT,
-                creationflags=flags,
-            )
-            deadline = time.perf_counter() + self.__m_start_timeout_s
-            while self.__m_channel.m_get_status() == SharedHopChannel.STATUS_STARTING:
-                if self.__m_process.poll() is not None or time.perf_counter() > deadline:
-                    break
-                time.sleep(0.02)
-            if self.__m_channel.m_get_status() != SharedHopChannel.STATUS_READY:
-                reason = f"{C.MSG_INWORLD_START_FAILED}: {self.__m_log_tail()}"
-                self.m_close()
-                return ServiceResult.s_Err(reason, StatusCode.ERROR, False)
-            self.__m_delay = self.__m_channel.m_get_delay_samples()
-            self.__m_child_pid = self.__m_channel.m_get_child_pid()
-            self.__m_gpu_process = ProcessHandle(
-                self.__m_child_pid, ProcessHandle.ACCESS_SET_AND_QUERY
-            )
-            self.m_reset()
-            return ServiceResult.s_Ok(True, C.MSG_INWORLD_READY)
+            started = self.__m_child.m_start()
+            if started.m_is_ok():
+                self.m_reset()
+            return started
         except Exception as exc:
             self.m_close()
             return ServiceResult.s_Err(
@@ -139,7 +53,7 @@ class InworldEngine(PairedHopEngine):
     def m_is_alive(self) -> bool:
         """Return True while the child runs."""
         try:
-            return self.__m_process is not None and self.__m_process.poll() is None
+            return self.__m_child.m_is_alive()
         except Exception:
             return False
         finally:
@@ -148,7 +62,7 @@ class InworldEngine(PairedHopEngine):
     def m_exchange_block(self, block_in: np.ndarray, block_out: np.ndarray) -> bool:
         """Send one block to the child and wait for the clean one."""
         try:
-            return self.__m_channel.m_exchange(block_in, block_out, self.__m_block_timeout_ms)
+            return self.__m_child.m_exchange(block_in, block_out, self.__m_block_timeout_ms)
         except Exception:
             return False
         finally:
@@ -157,9 +71,7 @@ class InworldEngine(PairedHopEngine):
     def m_reset_stream(self) -> bool:
         """Worker thread: get a fresh stream from the child and wait until it is ready."""
         try:
-            return self.__m_channel.m_request_reset() and self.__m_channel.m_wait_for_reset(
-                C.INWORLD_RESET_TIMEOUT_MS
-            )
+            return self.__m_child.m_reset_stream()
         except Exception:
             return False
         finally:
@@ -168,7 +80,7 @@ class InworldEngine(PairedHopEngine):
     def m_get_block_delay_samples(self) -> int:
         """Return the child's stream delay."""
         try:
-            return self.__m_delay
+            return self.__m_child.m_get_delay_samples()
         except Exception:
             return 0
         finally:
@@ -177,33 +89,16 @@ class InworldEngine(PairedHopEngine):
     def m_get_process_handle(self) -> int | None:
         """Return the process that uses the card (None while it does not run)."""
         try:
-            return self.__m_gpu_process.m_get_value() if self.__m_gpu_process else None
+            return self.__m_child.m_get_process_handle()
         except Exception:
             return None
         finally:
             pass
 
     def m_close(self) -> bool:
-        """Stop the child (kill it after two seconds) and release the channel."""
+        """Stop the process and release its channel."""
         try:
-            if self.__m_process is not None:
-                self.__m_channel.m_request_stop()
-                try:
-                    self.__m_process.wait(timeout=self.STOP_TIMEOUT_S)
-                except subprocess.TimeoutExpired:
-                    if self.__m_child_pid > 0:
-                        os.kill(self.__m_child_pid, signal.SIGTERM)  # a hung child behind it
-                    self.__m_process.kill()
-                    self.__m_process.wait(timeout=self.STOP_TIMEOUT_S)
-                self.__m_process = None
-            self.__m_child_pid = 0  # Windows may give the old id to another program
-            if self.__m_gpu_process is not None:
-                self.__m_gpu_process.m_close()
-                self.__m_gpu_process = None
-            if self.__m_log is not None:
-                self.__m_log.close()
-                self.__m_log = None
-            return self.__m_channel.m_close()
+            return self.__m_child.m_close()
         except Exception:
             return False
         finally:

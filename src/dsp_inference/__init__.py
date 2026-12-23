@@ -14,6 +14,7 @@ from src.dsp_inference.i_hop_handler import IHopHandler
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inference_device_catalog import InferenceDeviceCatalog
 from src.dsp_inference.inference_device_info import InferenceDeviceInfo
+from src.dsp_inference.inworld_child_process import InworldChildProcess
 from src.dsp_inference.inworld_hop_handler import InworldHopHandler
 from src.dsp_inference.inworld_runtime_locator import InworldRuntimeLocator
 from src.dsp_inference.mlx_hop_handler import MlxHopHandler
@@ -38,6 +39,7 @@ __all__ = [
     "InferenceDevice",
     "InferenceDeviceCatalog",
     "InferenceDeviceInfo",
+    "InworldChildProcess",
     "InworldHopHandler",
     "InworldRuntimeLocator",
     "MlxHopHandler",

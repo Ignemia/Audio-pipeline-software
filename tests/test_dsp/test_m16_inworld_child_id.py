@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.dsp_inference import SharedHopChannel
+from src.dsp_inference import InworldChildProcess, SharedHopChannel
 from src.dsp_nodes.denoise import InworldEngine
 from tests.support import hop_child_script
 
@@ -23,7 +23,7 @@ class TestInworldChildId:
         """Windows may have given the old id to another program."""
         script = tmp_path / "child.py"
         monkeypatch.setenv("RA_HOP_SIZE", "960")
-        monkeypatch.setattr(InworldEngine, "STOP_TIMEOUT_S", 0.2)
+        monkeypatch.setattr(InworldChildProcess, "STOP_TIMEOUT_S", 0.2)
         engine = InworldEngine(
             child_script=hop_child_script.__file__, python_path=sys.executable
         )
@@ -32,8 +32,9 @@ class TestInworldChildId:
             assert started.m_is_ok(), started.m_get_message()
             engine.m_close()
             script.write_text(HANG)
-            monkeypatch.setattr(engine, "_InworldEngine__m_script", str(script))
-            monkeypatch.setattr(engine, "_InworldEngine__m_start_timeout_s", 0.5)
+            child = vars(engine)["_InworldEngine__m_child"]
+            monkeypatch.setattr(child, "_InworldChildProcess__m_script", str(script))
+            monkeypatch.setattr(child, "_InworldChildProcess__m_start_timeout_s", 0.5)
             ended: list[int] = []
             monkeypatch.setattr(os, "kill", lambda pid, _: ended.append(pid))
             assert engine.m_start().m_is_err()
