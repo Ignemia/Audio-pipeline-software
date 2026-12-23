@@ -19,6 +19,9 @@ once Phase 3 is fully implemented.
   tangent handles and sends drag updates every 40 ms. The simulated spectrum is gone until M15.
 - Settings schema 7: the default curve is flat. A saved curve equal to the old default is flattened once unless
   a preset was chosen.
+- After the code review: switching curves with removed bands no longer bangs, tangent handles are heard on a flat
+  curve, handles stay reachable and no longer cover points, crowded bands of old saves are spread to 4.9 Hz,
+  removals work at low sample rates, and the offline equalizer refuses settings that disagree with each other.
 
 ---
 

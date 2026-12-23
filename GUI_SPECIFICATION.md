@@ -110,7 +110,10 @@ Popup of node `eq`; layout as in the mockup. The signal behaviour is in `DSP_SPE
 - **Points:** vertical drag sets gain (-18 to +18 dB, 0.1 dB steps); in Advanced mode horizontal drag sets the
   frequency, never past a neighbour. Lock Freq and Lock Gain freeze an axis. One fader per point.
 - **Curve type (Advanced):** monotone spline (default), Catmull-Rom, B-spline, polyline, circular arcs, tangent
-  handles. In the last, each point shows two opposite handles that set its slope.
+  handles. In the last, each point shows two opposite gray handles that set its slope. A handle ends before the
+  neighbouring point and inside the plot; a press takes the closest point or handle.
+- **Faders:** thin track with a short line as the handle in the accent colour, red when the band is removed.
+- **Presets:** a preset is a complete curve: it also sets the band frequencies of the chosen band count.
 - **Output gain:** -18 to +18 dB.
 
 | Id | Requirement |

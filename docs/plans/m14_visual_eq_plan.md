@@ -58,7 +58,7 @@ R3, R4 and R7 limits were checked as achievable with throwaway prototypes during
 - `dsp_math`: `SosResponseEvaluator.s_MagnitudeDb` (moved from `HighPassSosDesigner`); `EqSectionDesigner`
   `s_WriteMatchedBell / s_WriteLowShelf / s_WriteHighShelf(center_hz, gain_db, quality, sample_rate, row) -> bool`;
   `BiquadDesigner.s_EllipticSos(kind, pass_hz, stop_hz, ripple_db, attenuation_db, sample_rate) -> ndarray` with
-  `FilterKind.BANDSTOP`; `BiquadSosCascade.m_copy_state_from`; `CurveKnots` (dataclass);
+  `FilterKind.BANDSTOP`; `CurveKnots` (dataclass);
   `ICurveInterpolator.m_evaluate(knots, query_x) -> ndarray` with six implementations (monotone, Catmull-Rom,
   B-spline, polyline, circular arc, handle spline) and `CurveInterpolatorFactory.s_Create`;
   `EqGainFitter.s_Fit(kinds, centers_hz, qualities, grid_hz, target_db, weights, sample_rate) -> ndarray`;
@@ -68,7 +68,7 @@ R3, R4 and R7 limits were checked as achievable with throwaway prototypes during
   (`m_parse`, `m_store`, `m_check_consistency`, `m_snapshot_params`, `m_reset_defaults`, `m_get_settings`),
   `EqSettings` and `EqDesign` (dataclasses), `EqBandLayout` (`s_Qualities`, `s_SectionKinds`, `s_BandEdges`,
   `s_RemovedRanges`), `EqDesigner.s_Design(settings, sample_rate) -> ServiceResult[EqDesign]`, `EqDesignSlot`,
-  `EqDesignWorker` (thread, newest request only), `EqFilterBank` (two cascades, 20 ms crossfade),
+  `EqDesignWorker` (thread, newest request only), `EqFilterBank` (two cascades, 20 ms warm-up and 20 ms crossfade),
   `EqPresetCatalog`, `EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode)`; CLI entry in the package.
 - Host: node state gains `response` (no new route); EQ value domains, flat defaults, V7 migration; `eq` flips to
   implemented in the catalog.
@@ -147,3 +147,9 @@ literature source is added to the dossier in P0.
 - `eqMath.bandLists` / `presetLists` / `clampBandFrequency` and `workstation/eqView.ts` (plot mapping, backend
   response parsing, handle slopes) keep the lists sent to the backend consistent (EQ-R13) and compute no curve.
   A handle without a chosen slope is drawn with the slope of the backend line. Tests: `tests/eqView.test.ts`.
+
+### Code review (2026-12-23)
+- Whole branch against `dev`: 8 important and 7 minor findings, all handled. Behaviour fixes have tests in
+  `tests/test_dsp/test_eq_transitions.py`, `test_eq_design_edges.py`, `tests/test_config/test_eq_settings.py`,
+  `tests/test_dsp_cli/test_settings_and_arguments.py` and `frontend/webapp/tests/eqView.test.ts`.
+- Kept as designed: presets set the band frequencies too (`GUI_SPECIFICATION.md` section 4).
