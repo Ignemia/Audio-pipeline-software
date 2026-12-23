@@ -1,1 +1,1 @@
-{"class_id":114,"class_name":"MasterOutputConstants","file":"src/audio/master_output_constants/master_output_constants.py","methods":{}}
+{"class_id":114,"class_name":"LoopbackTarget","file":"src/audio/loopback_target/loopback_target.py","methods":{}}

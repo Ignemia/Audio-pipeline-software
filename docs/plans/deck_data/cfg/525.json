@@ -1,1 +1,1 @@
-{"class_id":525,"class_name":"TelemetryConstants","file":"src/visualizer/telemetry_constants/telemetry_constants.py","methods":{}}
+{"class_id":525,"class_name":"PipelineTelemetryKeys","file":"src/visualizer/pipeline_telemetry_keys/pipeline_telemetry_keys.py","methods":{}}
