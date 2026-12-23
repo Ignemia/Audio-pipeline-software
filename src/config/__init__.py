@@ -47,6 +47,7 @@ from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.settings_sync_status import SettingsSyncStatus
 from src.config.settings_value_domain_constants import SettingsValueDomainConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
+from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.storage_constants import StorageConstants
@@ -86,6 +87,7 @@ __all__ = [
     "UserSettingsDocument",
     "DefaultSettingsFactory",
     "SettingsSchemaMigrator",
+    "SettingsVersionArchive",
     "StorageJsonKeys",
     "StorageConstants",
     "SettingsLoadOutcome",

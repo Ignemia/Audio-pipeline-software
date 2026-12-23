@@ -8,10 +8,7 @@ from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.local_json_settings_repository.utils import (
-    Config_Keep_Before_Upgrade,
-    Config_List_Kept_Copies,
     Config_Quarantine_Corrupt_Primary,
-    Config_Set_Newer_Aside,
     Config_Try_Parse_Settings_File,
     Config_Write_Atomic_Text,
 )
@@ -19,6 +16,7 @@ from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_path_resolver import SettingsPathResolver
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
+from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
@@ -33,6 +31,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         config_dir: Path | None = None,
         migrator: SettingsSchemaMigrator | None = None,
         defaults: DefaultSettingsFactory | None = None,
+        archive: SettingsVersionArchive | None = None,
     ) -> None:
         """Initialize atomic local JSON settings repository."""
         try:
@@ -55,6 +54,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             self.__m_defaults: DefaultSettingsFactory = (
                 defaults if defaults is not None else DefaultSettingsFactory()
             )
+            self.__m_archive: SettingsVersionArchive = archive or SettingsVersionArchive(resolved)
             self.__m_io_lock: threading.RLock = threading.RLock()
         except Exception as exc:
             raise ValueError("Failed to initialize LocalJsonSettingsRepository") from exc
@@ -119,7 +119,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                                 source_path=self.__m_settings_path,
                                 migrated=migrated,
                                 warnings=(),
-                                notice=self.__m_keep_old(raw) if migrated else "",
+                                notice=self.__m_upgrade_notice(raw, migrated),
                             ),
                             StorageConstants.MSG_LOADED_PRIMARY,
                         )
@@ -128,7 +128,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         f"{StorageConstants.PREFIX_PRIMARY_REJECTED}: "
                         f"{primary_res.m_get_message()}"
                     )
-                    newer = Config_Set_Newer_Aside(self.__m_settings_path)
+                    newer = self.__m_archive.m_set_newer_aside()
                     if newer:
                         return self.__m_load_from_before(newer, warnings)
                     primary_was_corrupt = True
@@ -156,7 +156,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                                 source_path=self.__m_backup_path,
                                 migrated=migrated,
                                 warnings=tuple(warnings),
-                                notice=self.__m_keep_old(raw) if migrated else "",
+                                notice=self.__m_upgrade_notice(raw, migrated),
                             ),
                             recovery_msg,
                         )
@@ -182,10 +182,10 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def __m_keep_old(self, raw_text: str) -> str:
-        """Copy the file from before an upgrade; return the note for the user."""
+    def __m_upgrade_notice(self, raw_text: str, migrated: bool) -> str:
+        """Keep a copy of a file that was upgraded; return the note for the user."""
         try:
-            return Config_Keep_Before_Upgrade(self.__m_settings_path, raw_text)
+            return self.__m_archive.m_keep_before_upgrade(raw_text) if migrated else ""
         except Exception:
             return StorageConstants.MSG_UPGRADED_NO_COPY
         finally:
@@ -196,7 +196,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
     ) -> ServiceResult[SettingsLoadOutcome]:
         """After going back to this version: use its own last file, else the defaults."""
         try:
-            for path in (self.__m_backup_path, *Config_List_Kept_Copies(self.__m_settings_path)):
+            for path in (self.__m_backup_path, *self.__m_archive.m_list_copies()):
                 parsed = Config_Try_Parse_Settings_File(path, self.__m_migrator).m_get_data()
                 if parsed is None:
                     continue
@@ -256,7 +256,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                                 existing_text,
                             )
                         else:
-                            Config_Set_Newer_Aside(self.__m_settings_path)
+                            self.__m_archive.m_set_newer_aside()
 
                     Config_Write_Atomic_Text(
                         self.__m_temp_path, self.__m_settings_path, serialized
