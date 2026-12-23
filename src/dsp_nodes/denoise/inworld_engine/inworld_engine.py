@@ -196,6 +196,7 @@ class InworldEngine(PairedHopEngine):
                     self.__m_process.kill()
                     self.__m_process.wait(timeout=self.STOP_TIMEOUT_S)
                 self.__m_process = None
+            self.__m_child_pid = 0  # Windows may give the old id to another program
             if self.__m_gpu_process is not None:
                 self.__m_gpu_process.m_close()
                 self.__m_gpu_process = None

@@ -1,6 +1,8 @@
 .git
 .venv
 .venv-train
+.venv-inworld
+assets/models
 venv
 **/__pycache__
 *.py[cod]

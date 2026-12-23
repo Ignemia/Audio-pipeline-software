@@ -1,5 +1,6 @@
 """Restarts the whole app: save, stop, start again, leave."""
 
+import os
 import subprocess
 import sys
 import threading
@@ -11,12 +12,17 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class AppRestartService:
-    """Runs the four steps once, in order; a failed save or start keeps this process."""
+    """Runs the four steps once, in order.
+
+    A failed save keeps this app. A failed launch comes after the stop, so the app is closed then
+    and the message says so.
+    """
 
     LAUNCH_ATTEMPTS: int = 3
     MSG_BUSY: str = "The app is already restarting"
     MSG_NOT_SAVED: str = "The app did not restart because the settings could not be saved"
-    MSG_NOT_LAUNCHED: str = "The new app process could not be started"
+    MSG_NOT_LAUNCHED: str = "The app closed but could not start again. Please start it yourself"
+    MSG_NOT_STOPPED: str = "The app did not stop cleanly before the restart"
 
     def __init__(
         self,
@@ -47,7 +53,8 @@ class AppRestartService:
                 return ServiceResult.s_Err(self.MSG_BUSY, StatusCode.ERROR)
             if not self.__m_save():
                 return ServiceResult.s_Err(self.MSG_NOT_SAVED, StatusCode.ERROR)
-            self.__m_stop()
+            if not self.__m_stop():
+                RuntimeLog.s_Error(self.MSG_NOT_STOPPED)
             if not self.__m_launch():
                 return ServiceResult.s_Err(self.MSG_NOT_LAUNCHED, StatusCode.ERROR)
             self.__m_done = True
@@ -70,11 +77,19 @@ class AppRestartService:
 
     @staticmethod
     def s_Launch() -> bool:
-        """Start the same command line again, writing to the same console or log files."""
+        """Start the same command line again, writing to the same console or log files.
+
+        Off Windows this process is replaced and the call does not return: a container ends with
+        its first process, and a terminal keeps Ctrl+C for the process it started.
+        """
         try:
             command = [sys.executable, *sys.orig_argv[1:]]
             for _ in range(AppRestartService.LAUNCH_ATTEMPTS):
                 try:
+                    if sys.platform != "win32":
+                        sys.stdout.flush()
+                        sys.stderr.flush()
+                        os.execv(sys.executable, command)  # noqa: S606
                     subprocess.Popen(
                         command,
                         stdin=subprocess.DEVNULL,

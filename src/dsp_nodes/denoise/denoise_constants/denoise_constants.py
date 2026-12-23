@@ -56,6 +56,9 @@ class DenoiseConstants:
     WORKER_JOIN_S: float = 2.0
     WORKER_THREAD_NAME: str = "ra-denoise"
     LOADER_THREAD_NAME: str = "ra-denoise-load"
+    LOADER_IDLE_S: float = 0.05
+    LOADER_STOP_WAIT_S: float = 0.2
+    PREVIEW_COPIES: int = 2  # the graph keeps one heard and one fading-out copy
     REDUCTION_SMOOTH: float = 0.9
     # Asleep while the speech gate is closed: the last words plus this long are played first.
     SLEEP_MARGIN_MS: float = 20.0

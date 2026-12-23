@@ -1,5 +1,6 @@
 """AI Denoise: one model per session on a worker thread, mixed with the delayed microphone."""
 
+import threading
 from typing import Any
 
 import numpy as np
@@ -29,14 +30,16 @@ from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_node.utils import (
+    Denoise_Apply_Mix,
     Denoise_Build_Status,
-    Denoise_Dry_Gain,
     Denoise_Get_Health,
+    Denoise_Play_Without_Engine,
     Denoise_Publish_Status,
     Denoise_Reduction_Db,
 )
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
+from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
 from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys as T
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
 
@@ -76,45 +79,27 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             self.__m_upstream: tuple[bool, bool, int] = (False, False, 0)
             self.__m_ready: bool = False
             self.__m_async: bool = False
+            self.__m_switch: threading.Lock = threading.Lock()  # guards ready against async
+            self.__m_previews: DenoisePreviewCopies = DenoisePreviewCopies(self.__m_build_preview)
             self.__m_is_shadow: bool = False
             self.__m_block: int = 0
             self.__m_lag: int = 0
             self.__m_delay: int = 0
             self.__m_new_geometry: bool = True
             self.__m_reduction_db: float = 0.0
-            self.__m_apply_parameters(True)
+            Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, True)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing DenoiseNode: {exc}") from exc
         finally:
             pass
 
-    def __m_text(self, key: str) -> str:
-        """Return a parameter as text."""
+    def __m_asked(self) -> tuple[str, str]:
+        """Return the model and device the settings ask for."""
         try:
-            return str(self.m_parameters.get(key, ""))
+            text = DenoiseParameterConfig.s_Text
+            return text(self.m_parameters, P.MODEL), text(self.m_parameters, P.DEVICE)
         except Exception:
-            return ""
-        finally:
-            pass
-
-    def __m_number(self, key: str) -> float:
-        """Return a parameter as a number."""
-        try:
-            return float(self.__m_text(key))
-        except Exception:
-            return 0.0
-        finally:
-            pass
-
-    def __m_apply_parameters(self, immediate: bool) -> bool:
-        """Hand the mix settings to the mixer."""
-        try:
-            self.__m_mixer.m_set_dry_gain(Denoise_Dry_Gain(self.__m_number(P.LIMIT)), immediate)
-            return self.__m_mixer.m_set_mute(
-                self.__m_text(P.FAIL_POLICY) == DenoiseFailPolicy.MUTE.value
-            )
-        except Exception:
-            return False
+            return "", ""
         finally:
             pass
 
@@ -139,7 +124,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             before = self.m_parameters.get(param_name)
             self.__m_config.m_commit(param_name, value, self.m_parameters)
             changed = self.m_parameters.get(param_name) != before
-            self.__m_apply_parameters(self.__m_block == 0)
+            Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, self.__m_block == 0)
             if changed and param_name == P.STABILITY_MS:
                 self.__m_new_geometry = True
             elif changed and param_name == P.GPU_PRIORITY:
@@ -160,7 +145,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             self.m_parameters.update(self.__m_config.m_get_defaults())
             self.__m_new_geometry = True
             self.__m_apply_priority()
-            return self.__m_apply_parameters(self.__m_block == 0)
+            return Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, self.__m_block == 0)
         except Exception:
             return False
         finally:
@@ -174,7 +159,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             if result.m_is_err():
                 return result
             self.__m_mixer.m_configure(sample_rate)
-            self.__m_apply_parameters(True)
+            Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, True)
             if self.__m_ready:
                 self.__m_ready = False
                 self.m_on_engine_loaded()
@@ -189,9 +174,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         try:
             if self.__m_ready:
                 return ServiceResult.s_Ok(True, "")
-            loaded = self.__m_loader.m_load(
-                self.__m_text(P.MODEL), self.__m_text(P.DEVICE), self.m_sample_rate
-            )
+            loaded = self.__m_loader.m_load(*self.__m_asked(), self.m_sample_rate)
             if loaded.m_is_ok():
                 self.m_on_engine_loaded()
             return loaded
@@ -212,9 +195,10 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             self.__m_new_geometry = True
             self.__m_sleep.m_reset()
             self.__m_apply_priority()
-            if self.__m_async:
-                self.__m_worker.m_start()
-            self.__m_ready = True
+            with self.__m_switch:
+                if self.__m_async:
+                    self.__m_worker.m_start()
+                self.__m_ready = True
             return True
         except Exception:
             return False
@@ -225,7 +209,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         """Set the GPU priority; previews leave it alone."""
         try:
             return not self.__m_is_shadow and self.__m_loader.m_apply_priority(
-                self.__m_text(P.GPU_PRIORITY)
+                DenoiseParameterConfig.s_Text(self.m_parameters, P.GPU_PRIORITY)
             )
         except Exception:
             return False
@@ -235,9 +219,8 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
     def m_is_restart_required(self, model: str = "", device: str = "") -> bool:
         """Return True when this choice (default: the current one) is not what runs."""
         try:
-            return self.__m_loader.m_is_restart_required(
-                model or self.__m_text(P.MODEL), device or self.__m_text(P.DEVICE)
-            )
+            asked = self.__m_asked()
+            return self.__m_loader.m_is_restart_required(model or asked[0], device or asked[1])
         except Exception:
             return False
         finally:
@@ -262,20 +245,29 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             pass
 
     def m_start_async_worker(self) -> ServiceResult[bool]:
-        """Audio starts: run on the worker thread from now on."""
+        """Audio starts: run on the worker thread from now on, and so do the previews."""
         try:
-            self.__m_async = True
-            return self.__m_worker.m_start() if self.__m_ready else ServiceResult.s_Ok(True, "")
+            with self.__m_switch:
+                self.__m_async = True
+                ready = self.__m_ready
+                started = self.__m_worker.m_start() if ready else ServiceResult.s_Ok(True, "")
+            self.__m_loader.m_arm()
+            if not self.__m_is_shadow:
+                self.__m_previews.m_start(self.m_sample_rate)
+            return started
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
 
     def m_stop_async_worker(self) -> ServiceResult[bool]:
-        """Audio stops: join the thread. The model stays loaded, except in a preview copy."""
+        """Audio stops: join the threads. The model stays loaded, except in a preview copy."""
         try:
-            self.__m_async = False
-            stopped = self.__m_worker.m_stop()
+            with self.__m_switch:
+                self.__m_async = False
+                stopped = self.__m_worker.m_stop()
+            self.__m_loader.m_disarm()
+            self.__m_previews.m_stop()
             if self.__m_is_shadow and stopped.m_is_ok():
                 self.__m_ready = False
                 self.__m_loader.m_unload()
@@ -294,8 +286,8 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         finally:
             pass
 
-    def m_create_audition_clone(self) -> AudioNode:
-        """Preview copy with its own engine and state."""
+    def __m_build_preview(self) -> AudioNode:
+        """Build one preview copy with its own engine and state."""
         try:
             clone = DenoiseNode(
                 self.m_node_id,
@@ -305,7 +297,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
                 self.__m_factory,
                 self.__m_priority,
             )
-            clone.m_configure_as_shadow(self.__m_async, self.m_get_engine_id())
+            clone.m_configure_as_shadow(self.m_get_engine_id())
             clone.m_sync_from(self)
             return clone
         except Exception as exc:
@@ -313,12 +305,24 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         finally:
             pass
 
-    def m_configure_as_shadow(self, run_async: bool, original: DenoiseEngineId | None) -> bool:
+    def m_create_audition_clone(self) -> AudioNode:
+        """Audio thread: hand out a preview copy that was built when audio started."""
+        try:
+            clone = self.__m_previews.m_take()
+            if isinstance(clone, DenoiseNode):
+                clone.m_configure_as_shadow(self.m_get_engine_id())
+            clone.m_sync_from(self)
+            return clone
+        except Exception as exc:
+            raise RuntimeError(f"Failed cloning DenoiseNode: {exc}") from exc
+        finally:
+            pass
+
+    def m_configure_as_shadow(self, original: DenoiseEngineId | None) -> bool:
         """Mark this node as a preview of a node running original; it runs on the processor."""
         try:
             self.__m_is_shadow = True
             self.__m_loader.m_use_processor(original)
-            self.__m_async = run_async
             return True
         except Exception:
             return False
@@ -370,7 +374,8 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             if not self.__m_ready:
                 return 0
             if self.__m_new_geometry:
-                lag = self.__m_worker.m_get_lag(self.__m_block, self.__m_number(P.STABILITY_MS))
+                stability = DenoiseParameterConfig.s_Number(self.m_parameters, P.STABILITY_MS)
+                lag = self.__m_worker.m_get_lag(self.__m_block, stability)
                 return self.__m_worker.m_get_core_delay() + lag
             return self.__m_delay
         except Exception:
@@ -386,7 +391,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
                 self.__m_mixer.m_request_declick()
             self.__m_block = max(self.__m_block, n)
             self.__m_lag = self.__m_worker.m_get_lag(
-                self.__m_block, self.__m_number(P.STABILITY_MS)
+                self.__m_block, DenoiseParameterConfig.s_Number(self.m_parameters, P.STABILITY_MS)
             )
             self.__m_delay = self.__m_worker.m_get_core_delay() + self.__m_lag
             self.__m_new_geometry = False
@@ -423,22 +428,18 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             pass
 
     def __m_play_without_engine(self, audio_buffer: np.ndarray, n: int) -> np.ndarray:
-        """Nothing loaded: pass the microphone, or stay silent while loading under "mute"."""
+        """Nothing loaded: ask for the engine, then play what the fail policy says."""
         try:
             if self.__m_async:
                 self.__m_loader.m_request(
-                    self.__m_text(P.MODEL),
-                    self.__m_text(P.DEVICE),
-                    self.m_sample_rate,
-                    self.m_on_engine_loaded,
+                    *self.__m_asked(), self.m_sample_rate, self.m_on_engine_loaded
                 )
-            mute = self.__m_text(P.FAIL_POLICY) == DenoiseFailPolicy.MUTE.value
-            if mute and self.__m_loader.m_is_loading():
-                self.__m_scratch[0, :n].fill(0.0)
-                self.__m_mixer.m_hold(0.0)
-                return self.__m_scratch[0, :n]
-            self.__m_mixer.m_hold(float(audio_buffer[n - 1]))
-            return audio_buffer
+            policy = DenoiseParameterConfig.s_Text(self.m_parameters, P.FAIL_POLICY)
+            mute = policy == DenoiseFailPolicy.MUTE.value
+            silent = mute and self.__m_loader.m_is_loading()
+            return Denoise_Play_Without_Engine(
+                audio_buffer, self.__m_scratch[0, :n], self.__m_mixer, silent
+            )
         except Exception:
             return audio_buffer
         finally:
@@ -478,7 +479,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
     def m_get_denoise_status(self) -> dict[str, object]:
         """Status request: what runs, how hard it works, and whether a restart is needed."""
         try:
-            self.__m_loader.m_retry_when_installed(self.__m_text(P.MODEL), self.__m_text(P.DEVICE))
+            self.__m_loader.m_retry_when_installed(*self.__m_asked())
             health = Denoise_Get_Health(
                 self.m_enabled, self.__m_ready, self.__m_worker, self.__m_loader
             )

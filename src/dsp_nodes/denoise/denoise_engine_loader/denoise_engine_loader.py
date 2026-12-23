@@ -5,6 +5,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
+from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     GpuSchedulingPriority,
@@ -43,6 +44,9 @@ class DenoiseEngineLoader:
             self.__m_priority_setting: str = ""
             self.__m_priority_on: bool = False
             self.__m_priority_message: str = ""
+            self.__m_wake: threading.Event = threading.Event()
+            self.__m_job: tuple[str, str, int, Callable[[], bool]] | None = None
+            self.__m_thread: WorkerThread = WorkerThread(C.LOADER_THREAD_NAME, self.__m_serve)
             worker.m_set_on_restart(self.__m_renew_priority)
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseEngineLoader") from exc
@@ -192,33 +196,59 @@ class DenoiseEngineLoader:
             if reference is not None:
                 reference.m_close()
 
+    def m_arm(self) -> bool:
+        """Before audio runs: start the thread that waits for m_request."""
+        try:
+            return self.__m_thread.m_start().m_is_ok()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_disarm(self) -> bool:
+        """Audio stopped: end the waiting thread; a load that is under way still finishes."""
+        try:
+            return self.__m_thread.m_stop(C.LOADER_STOP_WAIT_S).m_is_ok()
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_request(
         self, model: str, device: str, host_rate: int, on_loaded: Callable[[], bool]
     ) -> bool:
-        """Audio thread: start loading in the background, once."""
+        """Audio thread: hand the load to the armed thread, once. Starts no thread."""
         try:
-            if self.__m_attempted:
+            if self.__m_attempted or not self.__m_thread.m_is_running():
                 return False
             self.__m_attempted = True
             self.__m_loading = True
-            threading.Thread(
-                target=self.__m_load_in_background,
-                args=(model, device, host_rate, on_loaded),
-                name=C.LOADER_THREAD_NAME,
-                daemon=True,
-            ).start()
+            self.__m_job = (model, device, host_rate, on_loaded)
+            self.__m_wake.set()
             return True
         except Exception:
             return False
         finally:
             pass
 
-    def __m_load_in_background(
-        self, model: str, device: str, host_rate: int, on_loaded: Callable[[], bool]
-    ) -> bool:
-        """Thread body of m_request."""
+    def __m_serve(self) -> bool:
+        """Thread body: load whatever was requested, also a request made just before a stop."""
         try:
-            return self.m_load(model, device, host_rate, on_loaded).m_is_ok()
+            while self.__m_thread.m_should_run():
+                if self.__m_wake.wait(C.LOADER_IDLE_S):
+                    self.__m_load_requested()
+            return self.__m_load_requested()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_load_requested(self) -> bool:
+        """Loader thread: run the waiting request, if there is one."""
+        try:
+            self.__m_wake.clear()
+            job, self.__m_job = self.__m_job, None
+            return job is not None and self.m_load(*job).m_is_ok()
         except Exception:
             return False
         finally:

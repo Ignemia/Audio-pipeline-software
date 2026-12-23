@@ -1,0 +1,149 @@
+"""Audio stops and starts: previews and the loader keep working, the audio thread only asks."""
+
+import threading
+import time
+from typing import Any
+
+import numpy as np
+import pytest
+
+from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseInferenceWorker,
+    DenoiseNode,
+    DenoiseParamKeys,
+)
+from tests.support.denoise_harness import DenoiseHarness as H
+from tests.support.fake_denoise_engine import FakeDenoiseEngine
+from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+
+GAIN = 0.25
+TIMEOUT_S = 5.0
+
+
+class TestAudioRestart:
+    """Scripted engine, no model."""
+
+    def m_make(self) -> Any:
+        """Return a node that has not loaded anything yet; its engine quarters the voice."""
+        try:
+            factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=GAIN))
+            node = H.s_Class("DenoiseNode")(engine_factory=factory)
+            assert node.m_apply_parameter_batch({DenoiseParamKeys.LIMIT: H.WET_ONLY_DB}).m_is_ok()
+            return node
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_hears_clean_voice(self, node: Any) -> bool:
+        """Play a tone until the engine's quieter output comes back."""
+        try:
+            tone = H.s_Tone(0.01)
+            deadline = time.perf_counter() + TIMEOUT_S
+            while time.perf_counter() < deadline:
+                out = node.m_process(tone.copy())
+                if 0.1 < float(np.max(np.abs(out))) < 0.2:
+                    return True
+                time.sleep(0.01)
+            return False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_preview_works_again_after_audio_restarts(self) -> None:
+        """The graph keeps its preview copy, so the node has to start it again."""
+        node = self.m_make()
+        preview: Any = None
+        try:
+            assert node.m_start_async_worker().m_is_ok()
+            preview = node.m_create_audition_clone()
+            assert self.m_hears_clean_voice(preview)
+            assert preview.m_stop_async_worker().m_is_ok()  # the graph stops its copies first
+            assert node.m_stop_async_worker().m_is_ok()
+            assert node.m_start_async_worker().m_is_ok()
+            assert self.m_hears_clean_voice(preview)
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
+
+    def test_audio_thread_starts_no_thread_and_builds_no_node(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Asking for a preview and its first blocks only hand work to threads that wait."""
+        node = self.m_make()
+        try:
+            assert node.m_start_async_worker().m_is_ok()
+            caller = threading.current_thread()
+            done: list[str] = []
+            start = threading.Thread.start
+
+            def Watched_Start(thread: threading.Thread) -> None:
+                """Record a thread started by the calling thread."""
+                try:
+                    if threading.current_thread() is caller:
+                        done.append(f"thread {thread.name}")
+                    start(thread)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            def Watched_Init(*_args: object, **_kwargs: object) -> None:
+                """Record a node being built."""
+                try:
+                    done.append("node")
+                    raise RuntimeError("built on the audio thread")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(threading.Thread, "start", Watched_Start)
+            monkeypatch.setattr(DenoiseInferenceWorker, "__init__", Watched_Init)
+            monkeypatch.setattr(DenoiseNode, "__init__", Watched_Init)
+            previews = [node.m_create_audition_clone(), node.m_create_audition_clone()]
+            assert previews[0] is not previews[1]
+            for part in (node, *previews):
+                part.m_process(H.s_Tone(0.01))
+            assert done == []
+            monkeypatch.undo()
+            assert self.m_hears_clean_voice(node) and self.m_hears_clean_voice(previews[0])
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
+
+    def test_audio_starting_as_the_engine_loads_starts_the_worker(self) -> None:
+        """The start may fall between the loader's look at the audio and its "ready"."""
+        racers: list[threading.Thread] = []
+        before = set(threading.enumerate())
+
+        class RacingNode(DenoiseNode):
+            """Starts audio from another thread just before "ready" is stored."""
+
+            def __setattr__(self, name: str, value: object) -> None:
+                """Let the other thread run first, as far as it can."""
+                try:
+                    if name == "_DenoiseNode__m_ready" and value is True and not racers:
+                        racers.append(threading.Thread(target=self.m_start_async_worker))
+                        racers[0].start()
+                        racers[0].join(0.3)
+                    super().__setattr__(name, value)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+        node = RacingNode(engine_factory=FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        try:
+            assert node.m_load_engine().m_is_ok()
+            racers[0].join(TIMEOUT_S)
+            names = [thread.name for thread in set(threading.enumerate()) - before]
+            assert DenoiseConstants.WORKER_THREAD_NAME in names
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()

@@ -83,6 +83,26 @@ class DenoiseParameterConfig:
         finally:
             pass
 
+    @staticmethod
+    def s_Text(parameters: dict[str, object], name: str) -> str:
+        """Return a parameter as text."""
+        try:
+            return str(parameters.get(name, ""))
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    @staticmethod
+    def s_Number(parameters: dict[str, object], name: str) -> float:
+        """Return a parameter as a number."""
+        try:
+            return float(DenoiseParameterConfig.s_Text(parameters, name))
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
     def m_validate(self, name: str, value: object) -> ServiceResult[Any]:
         """Side-effect-free check; data is the normalized value."""
         try:

@@ -3,12 +3,14 @@
 import numpy as np
 
 from src.dsp_core import NodeTelemetry
-from src.dsp_math import DspUnitConverter, LevelMeter, OnePoleSmoother
+from src.dsp_math import DryWetMixer, DspUnitConverter, LevelMeter, OnePoleSmoother
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
+from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys as T
-from src.dsp_nodes.denoise.enums import DenoiseHealth
+from src.dsp_nodes.denoise.enums import DenoiseFailPolicy, DenoiseHealth
 
 
 def Denoise_Dry_Gain(limit_db: float) -> float:
@@ -19,6 +21,19 @@ def Denoise_Dry_Gain(limit_db: float) -> float:
         return float(DspUnitConverter.s_DbToLinear(-limit_db))
     except Exception:
         return 0.0
+    finally:
+        pass
+
+
+def Denoise_Apply_Mix(mixer: DryWetMixer, parameters: dict[str, object], immediate: bool) -> bool:
+    """Hand the mix settings to the mixer."""
+    try:
+        limit = DenoiseParameterConfig.s_Number(parameters, P.LIMIT)
+        mixer.m_set_dry_gain(Denoise_Dry_Gain(limit), immediate)
+        policy = DenoiseParameterConfig.s_Text(parameters, P.FAIL_POLICY)
+        return mixer.m_set_mute(policy == DenoiseFailPolicy.MUTE.value)
+    except Exception:
+        return False
     finally:
         pass
 
@@ -35,6 +50,23 @@ def Denoise_Reduction_Db(dry: np.ndarray, out: np.ndarray, previous: float) -> f
         return OnePoleSmoother.s_Blend(previous, reduction, C.REDUCTION_SMOOTH)
     except Exception:
         return previous
+    finally:
+        pass
+
+
+def Denoise_Play_Without_Engine(
+    audio_buffer: np.ndarray, silence: np.ndarray, mixer: DryWetMixer, silent: bool
+) -> np.ndarray:
+    """Pass the microphone, or silence; the mixer joins the next block to what played here."""
+    try:
+        if silent:
+            silence.fill(0.0)
+            mixer.m_hold(0.0)
+            return silence
+        mixer.m_hold(float(audio_buffer[-1]))
+        return audio_buffer
+    except Exception:
+        return audio_buffer
     finally:
         pass
 
