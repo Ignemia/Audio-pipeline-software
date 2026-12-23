@@ -1,6 +1,6 @@
 # FP1-GATE: gated neurons for NEAT and HYBRID, GRUs built from the best networks
 
-Status: **waiting for approval** (2026-12-23). Research and measurements: [`formant_voice_detection.md`, section 2.6](../dsp_research/formant_voice_detection.md). Requests: gated neurons in NEAT and HYBRID; GRUs that start from the best NEAT and HYBRID networks; at most 10 % loss when a network is converted; every stored winner rated again and the best placed into round 10; the voice type network converted and pretrained again.
+Status: **approved and built** (2026-12-23), with the order of a round added by you: GRU, then HYBRID, then NEAT (decision D65 of the training plan). What differs from this plan is listed in section 7. Research and measurements: [`formant_voice_detection.md`, section 2.6](../dsp_research/formant_voice_detection.md). Requests: gated neurons in NEAT and HYBRID; GRUs that start from the best NEAT and HYBRID networks; at most 10 % loss when a network is converted; every stored winner rated again and the best placed into round 10; the voice type network converted and pretrained again.
 
 ## 1. The neuron
 
@@ -89,3 +89,10 @@ Converted networks without the best GRU started at a rating of 0.53 to 0.61 agai
 - The literature finds GRU cells unreliable in evolution, and small networks gained nothing from gates here. Gates are therefore an option evolution may use, not something every neuron must have. "Links to the gates" at 0 for one runner shows whether they help.
 - Training steps of HYBRID take longer with gates. If the number of steps per network falls by more than half, the group size is reduced.
 - The differences in section 3 come from one run each; the direction is clear only against random starts.
+
+## 7. Built differently
+
+- Shrinking a GRU (`ChampionTranslator`): not step by step but as seven sizes that train side by side for 2.5 minutes. Afterwards each one gets the bias of the speech output that suits its opening limit best, which wins back about 6 % of the rating. Round 7, GRU 2: 32 neurons and 1,024 connections, 9.7 % lost.
+- Joining networks to a GRU has its own class, `GruFounder`. No converted network needed a repair training, so there is none; the next best network takes the place of one that loses too much.
+- Runs 1 to 4 have 192 units per layer instead of 128, because the three networks together need up to 190.
+- Rating, opening limit and playing a GRU have their own classes: `TeacherJudge` and `GruPlayer`. The order of a round is in `RoundPipeline`.

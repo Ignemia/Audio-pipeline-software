@@ -103,7 +103,7 @@ input -> lookahead delay -> gate gain ------------------------> main output
 
 **Band value**, for the 10 magnitudes `m` of a band: `L = log(cbrt(mean(m^3)) + 1e-7)`, smoothed over 3 hops. The network receives `L - floor`, where `floor` is the band's minimum over the last 1.5 to 3 s.
 
-**Network**, for each node `j`, layer by layer: `s_j += leak_j * (tanh(b_j + sum(w_ji * x_i)) - s_j)`. Links from earlier layers use this hop's values. All other links use the previous hop's values, which gives the network its memory.
+**Network**, for each node `j`, layer by layer: `s_j += leak_j * (tanh(b_j + sum(w_ji * x_i)) - s_j)`. Links from earlier layers use this hop's values. All other links use the previous hop's values, which gives the network its memory. A node may also have a hold gate and a reset gate (schema 2, see `fp1_gated_neurons_plan.md`): `hold = sigmoid(-logit(leak_j) + sum(h_ji * x_i))`, `reset = sigmoid(r_j + sum(g_ji * x_i))`, `s_j = hold * s_j + (1 - hold) * tanh(b_j + sum of present links + reset * sum of past links)`. Without gate weights that is the formula above.
 
 **Outputs.** The eleven output nodes of the main network give `y` in (-1, 1). Activate is `sigmoid(4 * y)`. Each base and range is `low * (high / low) ^ ((y + 1) / 2)` within the limits above.
 

@@ -532,7 +532,7 @@ resonant-audio/
     │   │                          vad_model_runner, vad_runner_factory
     │   ├── formant_vad/    # evolved_speech_network, formant_decision, formant_decision_engine, formant_detector,
     │   │                          formant_vad_constants, formant_vad_node, formant_vad_param_keys,
-    │   │                          formant_vad_telemetry_keys, speech_network, speech_network_weights (issue #1)
+    │   │                          formant_vad_telemetry_keys, gated_speech_layer, speech_network, speech_network_weights (issue #1)
     │   ├── voice_gate_common/ # gate_fade_envelope, speech_gate_event_ring, speech_gate_state_machine, speech_level_gate,
     │   │                          speech_probability_smoother, vad_edge_publisher, voice_gate_constants, voice_gate_param_keys,
     │   │                          voice_gate_parameter_config, voice_gate_preset_catalog
