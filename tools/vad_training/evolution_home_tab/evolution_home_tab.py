@@ -10,6 +10,7 @@ from tools.vad_training.liked_bar import LikedBar
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas import NetworkCanvas
 from tools.vad_training.network_canvas.utils import Network_From_Model
+from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 
@@ -39,8 +40,9 @@ class EvolutionHomeTab:
             self.__m_ui.CTkLabel(
                 side, justify="left", wraplength=390, font=T.s_Font(11), text_color=T.DIM,
                 text="Rating: speech and resonance together, by the rule in the Rating tab. "
-                     "100 is perfect. Work left: training time the plan still needs, "
-                     "shared between the runners.",
+                     "100 is perfect. A GRU only teaches HYBRID: its score says how much speech "
+                     "and whispers it lets through. Work left: training time the plan still "
+                     "needs, shared between the runners.",
             ).grid(row=4, column=0, columnspan=2, sticky="w", padx=4, pady=(8, 0))
             self.__m_rows: dict[str, tuple[Any, Any, Any]] = {}
             panel = self.__m_ui.CTkFrame(
@@ -177,19 +179,23 @@ class EvolutionHomeTab:
                 tint = T.SUCCESS if over == len(group) else T.CYAN
                 text = f"{over} of {len(group)} \u00b7 {share:.0%}"
                 self.__m_line(self.__m_phases, "p" + name, name, share, text, tint)
-            scored = [row for row in (*rows, *earlier) if row["rating"] is not None]
+            scored = [row for row in (*rows, *earlier) if row["rating"] is not None
+                      and not TeacherRating.s_Is(row["spec"])]
             top = max(scored, key=lambda row: row["rating"], default=None)
-            for name, group in (*phases, ("Earlier rounds", earlier)):
+            final = [row for row in earlier if not TeacherRating.s_Is(row["spec"])]
+            for name, group in (*phases, ("Earlier rounds", final)):
                 best = max([r["rating"] for r in group if r["rating"] is not None], default=None)
                 share = 0.0 if best is None else max(0.0, (best - 0.5) / 0.5)
+                helper = bool(group) and TeacherRating.s_Is(group[0]["spec"])
                 text = "not yet" if best is None else f"{100 * best:.1f}"
+                text = f"helper {text}" if helper and best is not None else text
                 tint = T.SUCCESS if top is not None and best == top["rating"] else T.ACCENT
                 self.__m_line(self.__m_methods, "m" + name, name, share, text, tint)
             neat = [row for row in scored if row["spec"].get("kind") == "neat"]
             best = max(neat, key=lambda row: row["rating"], default=None)
             other = best is not None and best is not top
             self.__m_editable = best
-            self.__m_likes.m_show(best, named=other)
+            self.__m_likes.m_show(top)
             self.__m_likes.m_edit.configure(
                 state="disabled" if best is None else "normal",
                 text=f"Modify network ({best['name']})" if best and other else "Modify network",

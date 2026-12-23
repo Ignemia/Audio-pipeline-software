@@ -28,6 +28,7 @@ class PretrainJob:
     FOLDER: str = "designs/pretraining"
     ORDER: str = "job.pkl"
     LOG: str = "pretraining.log"
+    FOUND: str = "networks.pkl"
     CLI: str = "tools/vad_training/formant_training_cli/__init__.py"
     SILENT_SECONDS: float = 60.0
 
@@ -109,6 +110,27 @@ class PretrainJob:
         finally:
             pass
 
+    def m_results(self) -> dict[str, Any]:
+        """Window: return what the latest finished job found: design, networks, start, sent."""
+        try:
+            folder = self.__m_newest()
+            status = self.m_read()
+            if folder is None or status.get("state") != "finished":
+                return {}
+            job = pickle.loads((folder / self.ORDER).read_bytes())  # our own files
+            networks = pickle.loads((folder / self.FOUND).read_bytes())
+            copies = {order.m_copies for _, order in job["orders"]}
+            runners = ", ".join(name for name, _ in job["orders"])
+            count = f"{min(copies)} cop{'y' if min(copies) == 1 else 'ies'}" if copies else ""
+            return {
+                "design": job["design"], "networks": networks, "start": status.get("before"),
+                "sent": f"Sent to {runners}, {count} of it to each. {status.get('text', '')}",
+            }
+        except (OSError, KeyError, pickle.UnpicklingError):  # from before they were kept
+            return {}
+        finally:
+            pass
+
     def m_cancel(self) -> bool:
         """Window: end the job; nothing is inserted."""
         try:
@@ -146,6 +168,7 @@ class PretrainJob:
             if not found:
                 link.m_write_status(state="stopped", text="Cancelled, nothing was inserted.")
                 return 0
+            EvolutionRunFolder.s_Write(Path(folder) / self.FOUND, pickle.dumps(found))
             names = self.m_insert(design, found, job["orders"])
             before, after = trainer.m_get_errors()
             text = f"Pretrained: error {before:.3f} \u2192 {after:.3f}. "
@@ -173,7 +196,7 @@ class PretrainJob:
             for genome in reversed(found):  # the best one is on top of the list
                 store.m_save(
                     genome, design["genome"], f"a pretrained design ({design['origin']})",
-                    design["folder"],
+                    design["folder"], design.get("places"),
                 )
             for genome in found:
                 for name, order in orders:

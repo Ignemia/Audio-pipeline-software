@@ -3,6 +3,7 @@
 from typing import Any
 
 from tools.vad_training.network_canvas.utils import Network_From_Model, Network_Trim
+from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.training_rating import TrainingRating
 
 
@@ -27,21 +28,30 @@ def Overview_Describe(
             lines.append(f"{max(model['layers'])} hidden layer(s)")
             if unused:
                 lines.append(f"{unused} neurons have no effect and are not drawn")
+        helper = TeacherRating.s_Is(row["spec"])
         if row["rating"] is not None:
-            lines.append(f"Rating {100 * row['rating']:.1f}")
+            lines.append(f"{'Score as a teacher' if helper else 'Rating'} "
+                         f"{100 * row['rating']:.1f}")
         if row["auc"] is not None:
             lines.append(f"Speech {100 * row['auc']:.1f}")
         if row["resonance"] is not None:
             facts = row["facts"]
             lines.append(f"Resonance {100 * row['resonance']:.1f} (average voice: 50)")
-            lines.append(f"Noise let through {facts['noise']:.0%}")
-            if facts.get("whisper") is not None:
-                lines.append(f"Whispers dropped as noise {facts['whisper']:.0%}")
+            if helper:
+                for name, key in (("Speech", "open_speech"), ("Whispers", "open_whisper"),
+                                  ("Noise", "open_noise")):
+                    if facts.get(key) is not None:
+                        lines.append(f"{name} let through {facts[key]:.0%}")
+            else:
+                lines.append(f"Noise let through {facts['noise']:.0%}")
+                if facts.get("whisper") is not None:
+                    lines.append(f"Whispers dropped as noise {facts['whisper']:.0%}")
             cut = rule.m_size_cut(facts.get("neurons"), facts.get("links"))
             if cut > 0.0:
                 lines.append(f"Rating lost for the network's size {min(1.0, cut):.1%}")
             problems = rule.m_problems(facts)
-            lines.append("Accepted" if not problems else "Not accepted: " + ", ".join(problems))
+            lines.append(f"{'Not used as a result' if helper else 'Not accepted'}: "
+                         + ", ".join(problems) if problems else "Accepted")
         if row["best"] is not None:
             lines.append(f"Error {row['best']:.3f}")
         if model.get("generation"):

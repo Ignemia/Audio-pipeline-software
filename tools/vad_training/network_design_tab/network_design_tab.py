@@ -4,15 +4,13 @@ import pickle
 from pathlib import Path
 from typing import Any
 
-from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.child_options import ChildOptions
-from tools.vad_training.design_inspector import DesignInspector
+from tools.vad_training.design_board import DesignBoard
 from tools.vad_training.design_library import DesignLibrary
 from tools.vad_training.design_store import DesignStore
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.monitor_theme import MonitorTheme as T
-from tools.vad_training.network_canvas import NetworkCanvas
-from tools.vad_training.network_canvas.utils import Network_From_Genome
 from tools.vad_training.network_design_tab.utils import (
     Design_Button,
     Design_Text,
@@ -21,6 +19,7 @@ from tools.vad_training.network_design_tab.utils import (
 from tools.vad_training.network_trial import NetworkTrial
 from tools.vad_training.pretrain_job import PretrainJob
 from tools.vad_training.pretrain_panel import PretrainPanel
+from tools.vad_training.pretrained_gallery import PretrainedGallery
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 
@@ -30,11 +29,9 @@ class NetworkDesignTab:
     Every edit is kept as a draft, so closing the window loses nothing.
     """
 
-    HELP: str = (
-        "Drag from one neuron to another to connect them. Click a neuron or link to change it. "
-        "Hold Shift and drag to move a neuron."
-    )
     SEND: str = "Send to next generation"
+    COMPARE: str = "Scores your version against the original."
+    COMPARE_BEST: str = "Scores your network against the best NEAT network."
 
     def __init__(
         self, parent: Any, trial: NetworkTrial, scale: float, store: DesignStore, job: PretrainJob
@@ -47,19 +44,26 @@ class NetworkDesignTab:
             self.__m_rows: list[dict[str, Any]] = []
             self.__m_origin: str = ""
             self.__m_saved: bool = True
-            self.__m_editor: GenomeEditor | None = None
             self.__m_original: Any = None
             self.__m_row: dict[str, Any] | None = None
-            self.__m_item: tuple[int, ...] | None = None
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure(0, weight=1)
             self.m_frame.grid_rowconfigure(0, weight=1)
             self.m_frame.grid_columnconfigure(1, minsize=int(312 * scale))
-            self.__m_build_canvas(scale)
+            self.__m_board: DesignBoard = DesignBoard(
+                self.m_frame, scale, self.m_new, self.__m_changed, self.__m_say
+            )
+            self.__m_board.m_frame.grid(row=0, column=0, sticky="nsew")
+            self.__m_gallery: PretrainedGallery = PretrainedGallery(
+                self.m_frame, scale, lambda design: self.__m_take(
+                    design, f"This is a copy of {design['origin']}."
+                )
+            )
             self.__m_build_side(job)
             draft = store.m_read_draft()
             if draft is None or not self.__m_take(draft, "Your last design is back."):
-                self.__m_update()
+                self.__m_changed(False)
+                self.__m_board.m_update()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize NetworkDesignTab: {exc}") from exc
         finally:
@@ -71,47 +75,6 @@ class NetworkDesignTab:
             return self.__m_ui.CTkFrame(
                 parent, fg_color=T.PANEL, corner_radius=12, border_width=1, border_color=T.BORDER
             )
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_build_canvas(self, scale: float) -> bool:
-        """Toolbar above the drawing."""
-        try:
-            panel = self.__m_panel(self.m_frame)
-            panel.grid(row=0, column=0, sticky="nsew")
-            panel.grid_columnconfigure(0, weight=1)
-            panel.grid_rowconfigure(2, weight=1)
-            bar = self.__m_ui.CTkFrame(panel, fg_color="transparent")
-            bar.grid(row=0, column=0, sticky="ew", padx=14, pady=(12, 4))
-            bar.grid_columnconfigure(9, weight=1)
-            self.__m_tools: dict[str, Any] = {}
-            for column, (name, action) in enumerate(
-                (("Undo", self.__m_undo), ("Redo", self.__m_redo),
-                 ("Add neuron", self.__m_add_neuron), ("Add layer", self.__m_add_layer),
-                 ("Tidy up", self.__m_tidy), ("Start over", self.__m_start_over))
-            ):
-                button = Design_Button(self.__m_ui, bar, name, action)
-                button.grid(row=0, column=column, padx=(0, 8))
-                self.__m_tools[name] = button
-            self.__m_size: Any = self.__m_ui.CTkLabel(
-                bar, text="", font=T.s_Font(12), text_color=T.MUTED
-            )
-            self.__m_size.grid(row=0, column=10, sticky="e")
-            self.__m_ui.CTkLabel(
-                panel, text=self.HELP, font=T.s_Font(11), text_color=T.MUTED, anchor="w"
-            ).grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 6))
-            self.__m_canvas: NetworkCanvas = NetworkCanvas(panel, scale)
-            self.__m_canvas.m_editable = True
-            self.__m_canvas.m_on_pick = self.__m_pick
-            self.__m_canvas.m_on_connect = self.__m_connect
-            self.__m_canvas.m_widget.grid(row=2, column=0, sticky="nsew", padx=2, pady=(0, 10))
-            self.__m_canvas.m_widget.configure(takefocus=True)
-            for keys, action in (("<Delete>", self.__m_remove), ("<Control-z>", self.__m_undo),
-                                 ("<Control-y>", self.__m_redo)):
-                self.__m_canvas.m_widget.bind(keys, lambda _, run=action: run())
-            return True
         except Exception:
             raise
         finally:
@@ -131,12 +94,10 @@ class NetworkDesignTab:
             )
             self.__m_library.m_frame.pack(fill="x")
             top = self.__m_section(side, 1, "Selection")
-            self.__m_inspector: DesignInspector = DesignInspector(
-                top, self.__m_set_weight, self.__m_set_node, self.__m_split_link, self.__m_remove
-            )
+            self.__m_board.m_inspect(top)
             middle = self.__m_section(side, 2, "Try it")
             self.__m_verdict: Any = Design_Text(self.__m_ui, middle)
-            self.__m_verdict.configure(text="Scores your version against the original.")
+            self.__m_verdict.configure(text=self.COMPARE)
             self.__m_try: Any = Design_Button(
                 self.__m_ui, middle, "Try it out", self.__m_start_trial
             )
@@ -147,7 +108,7 @@ class NetworkDesignTab:
             self.__m_send: Any = Design_Button(self.__m_ui, bottom, self.SEND, self.m_send, True)
             self.__m_pretrain: PretrainPanel = PretrainPanel(bottom, job, lambda on: (
                 self.__m_send.configure(text="Pretrain and send" if on else self.SEND)
-            ))
+            ), lambda: self.m_show_pretrained(job))
             self.__m_pretrain.m_frame.pack(fill="x")
             self.__m_send.pack(fill="x", pady=(12, 0))
             self.__m_note: Any = Design_Text(self.__m_ui, bottom)
@@ -185,6 +146,35 @@ class NetworkDesignTab:
         finally:
             pass
 
+    def m_new(self) -> bool:
+        """Start a design from nothing but the inputs and outputs; it is compared with the best."""
+        try:
+            rated = [row for row in self.__m_rows if row.get("rating") is not None]
+            best = max(rated, key=lambda row: row["rating"], default=None)
+            folder = self.m_get_folder() if best is None else best["folder"]
+            pattern = EvolutionRunFolder(Path(folder)).m_read_genome() if folder else None
+            if pattern is None:
+                return self.__m_say("A NEAT run has to find its first network before.", T.WARNING)
+            design = {"genome": GenomeEditor.s_Blank(pattern), "original": None,
+                      "origin": "your own design", "folder": folder}
+            return self.__m_take(design, "A new design. Connect the inputs with the outputs, "
+                                         "directly or over neurons that you add.")
+        except Exception as exc:
+            return self.__m_say(str(exc), T.DANGER)
+        finally:
+            pass
+
+    def m_show_pretrained(self, job: PretrainJob) -> bool:
+        """Show the networks that the last pretraining found and sent."""
+        try:
+            if self.__m_gallery.m_open(job.m_results()):
+                return True
+            return self.__m_say("The networks of this pretraining were not kept.", T.WARNING)
+        except Exception as exc:
+            return self.__m_say(str(exc), T.DANGER)
+        finally:
+            pass
+
     def m_open(self, path: Path) -> bool:
         """Put a saved design on the drawing board."""
         try:
@@ -200,11 +190,12 @@ class NetworkDesignTab:
     def m_save(self) -> bool:
         """Add the network on the drawing board to the saved designs."""
         try:
-            if self.__m_editor is None or self.__m_row is None:
+            editor = self.__m_board.m_get_editor()
+            if editor is None or self.__m_row is None:
                 return False
             self.__m_saved = self.__m_store.m_save(
-                self.__m_editor.m_get_genome(), self.__m_original, self.__m_origin,
-                self.m_get_folder(),
+                editor.m_get_genome(), self.__m_original, self.__m_origin,
+                self.m_get_folder(), self.__m_board.m_get_places(),
             )
             self.__m_library.m_refresh()
             if not self.__m_saved:
@@ -220,16 +211,16 @@ class NetworkDesignTab:
         try:
             if not self.__m_saved:
                 self.m_save()
-            self.__m_editor = GenomeEditor(design["genome"])
-            self.__m_original, self.__m_item = design["original"], None
+            self.__m_original = design["original"]
             self.__m_origin = design["origin"]
             self.__m_row = {"folder": design["folder"]}
             self.__m_saved = True
-            self.__m_canvas.m_forget_places()
-            self.__m_canvas.m_select(None)
-            self.__m_verdict.configure(text="Scores your version against the original.")
+            self.__m_gallery.m_close()
+            self.__m_verdict.configure(text_color=T.MUTED, text=(
+                self.COMPARE_BEST if self.__m_original is None else self.COMPARE
+            ))
             self.__m_note.configure(text=text, text_color=T.MUTED)
-            return self.__m_update()
+            return self.__m_board.m_load(design["genome"], design.get("places") or {})
         except Exception as exc:
             return self.__m_say(str(exc), T.DANGER)
         finally:
@@ -265,17 +256,19 @@ class NetworkDesignTab:
     def m_send(self) -> bool:
         """Send to the chosen runners; those that do not train get it when they start next."""
         try:
-            if self.__m_editor is None:
+            editor = self.__m_board.m_get_editor()
+            if editor is None:
                 return False
-            checked = self.__m_editor.m_check()
+            checked = editor.m_check()
             if checked.m_is_err():
                 return self.__m_say(checked.m_get_message(), T.DANGER)
-            genome, chosen = self.__m_editor.m_get_genome(), self.__m_options.m_get_runners()
+            genome, chosen = editor.m_get_genome(), self.__m_options.m_get_runners()
             plan = []
             for row in (row for row in self.__m_rows if row["name"] in chosen):
                 size = self.__m_store.m_measure(row)
                 plan.append((row, self.__m_options.m_request(
-                    genome, self.__m_original.key, *size, self.__m_pretrain.m_is_on()
+                    genome, getattr(self.__m_original, "key", genome.key), *size,
+                    self.__m_pretrain.m_is_on(),
                 )))
             if not plan:
                 return self.__m_say("There is no NEAT runner to send it to.", T.WARNING)
@@ -306,181 +299,28 @@ class NetworkDesignTab:
         finally:
             pass
 
-    def __m_update(self) -> bool:
-        """Redraw the network and the inspector."""
+    def __m_changed(self, edited: bool) -> bool:
+        """Follow the drawing board: keep a draft, and switch what needs a network."""
         try:
-            editor = self.__m_editor
-            ready = "normal" if editor is not None else "disabled"
-            for button in (*self.__m_tools.values(), self.__m_try, self.__m_send):
-                button.configure(state=ready)
-            self.__m_library.m_enable_save(editor is not None)
-            if editor is None:
-                return self.__m_canvas.m_show(
-                    None, "Open a NEAT run and press \u201cModify network\u201d, or a saved design"
-                )
-            genome = editor.m_get_genome()
-            self.__m_store.m_save_draft(
-                genome, self.__m_original, self.__m_origin, self.m_get_folder()
+            self.__m_saved = self.__m_saved and not edited
+            ready = self.__m_board.m_get_editor() is not None
+            for button in (self.__m_try, self.__m_send):
+                button.configure(state="normal" if ready else "disabled")
+            self.__m_library.m_enable_save(ready)
+            return self.__m_keep_draft()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_keep_draft(self) -> bool:
+        """Remember the network and where its neurons are, for the next start of the window."""
+        try:
+            editor = self.__m_board.m_get_editor()
+            return editor is not None and self.__m_store.m_save_draft(
+                editor.m_get_genome(), self.__m_original, self.__m_origin,
+                self.m_get_folder(), self.__m_board.m_get_places(),
             )
-            checked = editor.m_check()
-            self.__m_size.configure(
-                text=checked.m_get_message(), text_color=T.MUTED if checked.m_is_ok() else T.DANGER
-            )
-            self.__m_canvas.m_show(Network_From_Genome(genome))
-            self.__m_item = self.__m_inspector.m_show(genome, self.__m_item)
-            return True
-        except Exception as exc:
-            return self.__m_say(str(exc), T.DANGER)
-        finally:
-            pass
-
-    def __m_apply(self, result: Any) -> bool:
-        """Show the outcome of an edit; a refused edit gives its reason."""
-        try:
-            self.__m_saved = self.__m_saved and result.m_is_err()
-            if result.m_is_err():
-                self.__m_say(result.m_get_message(), T.WARNING)
-            else:
-                self.__m_say("", T.MUTED)
-            return self.__m_update()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_pick(self, item: tuple[int, ...] | None) -> bool:
-        """Something was clicked in the drawing."""
-        try:
-            self.__m_canvas.m_widget.focus_set()
-            if self.__m_editor is None:
-                return False
-            self.__m_item = self.__m_inspector.m_show(self.__m_editor.m_get_genome(), item)
-            return self.__m_item is not None
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_connect(self, source: int, target: int) -> bool:
-        """A link was drawn."""
-        try:
-            if self.__m_editor is None:
-                return False
-            result = self.__m_editor.m_add_link(source, target, 1.0)
-            if result.m_is_ok():
-                self.__m_item = (source, target)
-                self.__m_canvas.m_select(self.__m_item)
-            return self.__m_apply(result)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_set_weight(self, value: float) -> bool:
-        """The strength slider was released."""
-        try:
-            if self.__m_editor is None or self.__m_item is None or len(self.__m_item) != 2:
-                return False
-            return self.__m_apply(self.__m_editor.m_set_weight(*self.__m_item, value))
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_set_node(self, bias: float, memory: float) -> bool:
-        """Bias or memory was changed."""
-        try:
-            if self.__m_editor is None or self.__m_item is None:
-                return False
-            return self.__m_apply(self.__m_editor.m_set_node(self.__m_item[0], bias, memory))
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_split_link(self) -> bool:
-        """Insert a neuron on the selected link."""
-        try:
-            if self.__m_editor is None or self.__m_item is None or len(self.__m_item) != 2:
-                return False
-            return self.__m_apply(self.__m_editor.m_split_link(*self.__m_item))
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_remove(self) -> bool:
-        """Remove the selected neuron or link."""
-        try:
-            if self.__m_editor is None or self.__m_item is None:
-                return False
-            return self.__m_apply(self.__m_editor.m_remove(self.__m_item))
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_add_neuron(self) -> bool:
-        """Add a free neuron and select it."""
-        try:
-            if self.__m_editor is None:
-                return False
-            result = self.__m_editor.m_add_node(0)
-            if result.m_is_ok():
-                self.__m_item = (result.m_get_data() or 0,)
-                self.__m_canvas.m_select(self.__m_item)
-            return self.__m_apply(result)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_add_layer(self) -> bool:
-        """Add a layer behind the last hidden one (or behind the inputs)."""
-        try:
-            if self.__m_editor is None:
-                return False
-            layers = self.__m_editor.m_get_layers()
-            hidden = [depth for key, depth in layers.items() if key >= N.OUTPUT_COUNT]
-            return self.__m_apply(self.__m_editor.m_add_layer(max(hidden, default=-1), 2))
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_undo(self) -> bool:
-        """One step back."""
-        try:
-            return self.__m_editor is not None and self.__m_editor.m_undo() and self.__m_update()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_redo(self) -> bool:
-        """One step forward."""
-        try:
-            return self.__m_editor is not None and self.__m_editor.m_redo() and self.__m_update()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_tidy(self) -> bool:
-        """Put moved neurons back into the automatic layout."""
-        try:
-            return self.__m_canvas.m_forget_places()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_start_over(self) -> bool:
-        """Undo everything; Redo brings it back."""
-        try:
-            while self.__m_editor is not None and self.__m_editor.m_undo():
-                pass
-            return self.__m_update()
         except Exception:
             return False
         finally:
@@ -489,11 +329,14 @@ class NetworkDesignTab:
     def __m_start_trial(self) -> bool:
         """Score the edited network in the background."""
         try:
-            if self.__m_editor is None or self.__m_row is None:
+            editor = self.__m_board.m_get_editor()
+            if editor is None or self.__m_row is None:
                 return False
-            edited = pickle.loads(pickle.dumps(self.__m_editor.m_get_genome()))
+            edited = pickle.loads(pickle.dumps(editor.m_get_genome()))
             self.__m_try.configure(state="disabled", text="Scoring\u2026")
-            return self.__m_trial.m_start(edited, self.__m_original, Path(self.__m_row["folder"]))
+            folder = Path(self.__m_row["folder"])
+            original = self.__m_original or EvolutionRunFolder(folder).m_read_genome()
+            return self.__m_trial.m_start(edited, original, folder)
         except Exception:
             return False
         finally:

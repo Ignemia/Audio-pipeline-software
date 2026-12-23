@@ -80,7 +80,7 @@ class TestLikedNetworkStore:
                 old = {**row, "folder": row["folder"], "state": "finished"}
                 assert bar.m_show(old, number) and bar.m_press()
             assert len(likes.m_marks("NEAT 2")) == 2 and "next round" in said[-1]
-            assert bar.m_show(old, 4, named=True)
+            assert bar.m_show(old, 4)
             assert bar.m_press() and len(likes.m_marks("NEAT 2")) == 1
             assert "Taken back" in said[-1]
             assert bar.m_forget_all() and not likes.m_marks("NEAT 2")

@@ -449,14 +449,18 @@ class EvolutionMonitorApp:
         finally:
             pass
 
-    def __m_edit(self, row: dict[str, Any], generation: int) -> bool:
-        """Open a network in the Design tab."""
+    def __m_edit(
+        self, row: dict[str, Any], generation: int, genome: Any = None, origin: str = ""
+    ) -> bool:
+        """Open a network in the Design tab: this one, or the winner of a generation."""
         try:
-            genome = EvolutionRunFolder(Path(row["folder"])).m_read_genome(generation)
+            if genome is None and not origin:
+                genome = EvolutionRunFolder(Path(row["folder"])).m_read_genome(generation)
+                place = "the front runner" if generation < 0 else f"generation {generation:,}"
+                origin = f"{place} of {row['name']}"
             if genome is None or self.__m_design is None:
-                return not self.__m_say("This generation's network was not kept.")
-            origin = "the front runner" if generation < 0 else f"generation {generation:,}"
-            self.__m_design.m_load(genome, row, f"{origin} of {row['name']}")
+                return not self.__m_say("This network was not kept.")
+            self.__m_design.m_load(genome, row, origin)
             return self.m_show_tab(self.DESIGN)
         except Exception as exc:
             return not self.__m_say(f"The network could not be opened: {exc}")

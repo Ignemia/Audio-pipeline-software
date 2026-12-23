@@ -8,6 +8,7 @@ from typing import Any
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.value_slider import ValueSlider
@@ -258,9 +259,10 @@ class RatingTab:
             pass
 
     def m_refresh(self, rows: list[dict[str, Any]]) -> bool:
-        """Take over new results."""
+        """Take over new results; a GRU has a rule of its own and is not ranked here."""
         try:
-            self.__m_rows = [row for row in rows if row["facts"]]
+            self.__m_rows = [row for row in rows
+                             if row["facts"] and not TeacherRating.s_Is(row["spec"])]
             return self.__m_rank()
         except Exception:
             return False

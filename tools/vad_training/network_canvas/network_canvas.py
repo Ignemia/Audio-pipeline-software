@@ -20,12 +20,15 @@ class NetworkCanvas:
     """Blue links push up, orange ones push down, dashed ones look one step back in time.
 
     The picture is drawn at double size and scaled down, which tkinter's own lines cannot do.
+    On an editable canvas every neuron stays where it was first drawn or moved to.
     """
 
     UP: tuple[int, int, int] = (56, 189, 248)
     DOWN: tuple[int, int, int] = (251, 139, 64)
     SHARP: int = 2
     REACH: float = 13.0
+    APART: float = 30.0  # between a new neuron and those already there
+    EDGE: float = 14.0
 
     def __init__(self, parent: Any, scale: float = 1.0) -> None:
         """Create the drawing area inside parent."""
@@ -47,6 +50,8 @@ class NetworkCanvas:
             self.__m_shown: Any = None
             self.__m_message: str = ""
             self.m_editable: bool = False
+            self.m_moving: bool = False  # dragging moves instead of connecting
+            self.m_on_moved: Callable[[], Any] = bool
             self.m_on_pick: Callable[[tuple[int, ...] | None], Any] = bool
             self.m_on_connect: Callable[[int, int], Any] = max
             self.m_on_hover: Callable[[tuple[int, ...] | None], Any] = bool
@@ -68,7 +73,7 @@ class NetworkCanvas:
             self.__m_view = view or {}
             if view is not None and not self.m_editable:
                 self.__m_view = Network_Trim(view)
-            if view is not None:
+            if view is not None and not self.m_editable:  # editing: undo may bring one back
                 known = {node["id"] for node in view["nodes"]}
                 self.__m_moved = {k: v for k, v in self.__m_moved.items() if k in known}
             self.__m_schedule()
@@ -97,6 +102,49 @@ class NetworkCanvas:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_places(self) -> dict[int, tuple[float, float]]:
+        """Return the kept places as shares of the width and height."""
+        try:
+            return dict(self.__m_moved)
+        except Exception:
+            return {}
+        finally:
+            pass
+
+    def m_set_places(self, places: dict[int, tuple[float, float]]) -> bool:
+        """Put neurons where they were saved; the others are arranged automatically."""
+        try:
+            self.__m_moved = dict(places)
+            return self.__m_schedule()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_arrange(self, wide: float, high: float) -> bool:
+        """Work out where everything is; while editing, new neurons look for a free spot."""
+        try:
+            places = Network_Places(self.__m_view, wide, high)
+            taken = [(x * wide, y * high) for key, (x, y) in self.__m_moved.items()
+                     if key in places]
+            for key, (x, y) in places.items():
+                if key in self.__m_moved:
+                    places[key] = (self.__m_moved[key][0] * wide, self.__m_moved[key][1] * high)
+                elif self.m_editable:
+                    for _ in range(40):
+                        if all(abs(x - a) + abs(y - b) >= self.APART for a, b in taken) or key < 0:
+                            break
+                        y = y + self.APART if y + self.APART < high - self.EDGE else self.APART
+                        x += 3.0
+                    places[key] = (x, y)
+                    self.__m_moved[key] = (x / wide, y / high)
+            self.__m_places = places
+            return True
+        except Exception:
+            raise
         finally:
             pass
 
@@ -143,8 +191,7 @@ class NetworkCanvas:
                 )
             else:
                 logical = (wide / self.__m_scale, high / self.__m_scale)
-                self.__m_places = Network_Places(self.__m_view, *logical)
-                self.__m_places.update(self.__m_moved)
+                self.__m_arrange(*logical)
                 self.__m_paint_links(brush)
                 self.__m_paint_nodes(brush)
             small = picture.resize((wide, high), self.__m_image.Resampling.LANCZOS)
@@ -247,7 +294,7 @@ class NetworkCanvas:
                 elif node["memory"] and alive and not faded:
                     text = f"{node['memory']:.0f} ms"
                     brush.text((x, y + r + 9.0 * grow), text, T.MUTED, self.__m_font(10), "mm")
-            if self.__m_drag is not None and self.m_editable:
+            if self.__m_drag is not None and self.m_editable and not self.m_moving:
                 self.__m_paint_new_link(brush, self.__m_drag, grow)
             return True
         except Exception:
@@ -350,15 +397,19 @@ class NetworkCanvas:
             pass
 
     def __m_dragging(self, event: Any) -> bool:
-        """Pull a new link (editing), or move a hidden neuron with Shift or when only viewing."""
+        """Pull a new link while editing; with Shift, "Move" or only viewing move the neuron."""
         try:
             if self.__m_drag is None:
                 return False
             key = self.__m_drag[0]
             x, y = event.x / self.__m_scale, event.y / self.__m_scale
-            if key >= N.OUTPUT_COUNT and (event.state & 0x1 or not self.m_editable):
-                self.__m_moved[key] = (x, y)
-            elif self.m_editable:
+            if self.m_moving or event.state & 0x1 or not self.m_editable:
+                wide = self.m_widget.winfo_width() / self.__m_scale
+                high = self.m_widget.winfo_height() / self.__m_scale
+                x = min(wide - self.EDGE, max(self.EDGE, x))
+                y = min(high - self.EDGE, max(self.EDGE, y))
+                self.__m_moved[key] = (x / wide, y / high)
+            else:
                 self.__m_drag = (key, x, y)
                 self.__m_hover = self.__m_find(event)
             return self.__m_schedule()
@@ -372,9 +423,11 @@ class NetworkCanvas:
         try:
             drag, self.__m_drag = self.__m_drag, None
             item = self.__m_find(event)
-            if (
+            if self.m_moving or event.state & 0x1:
+                self.m_on_moved()
+            elif (
                 self.m_editable and drag is not None and item is not None and len(item) == 1
-                and item[0] != drag[0] and not event.state & 0x1
+                and item[0] != drag[0]
             ):
                 self.m_on_connect(drag[0], item[0])
             return self.__m_schedule()

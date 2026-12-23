@@ -69,9 +69,18 @@ class TestEvolutionMonitorApp:
                 tab = getattr(app, page + "methods")["NEAT"]
                 seen.append(tab.m_pick_record(2))
                 seen.append(tab._EvolutionOverviewTab__m_press_edit())
+                app.m_show_tab("NEAT")
+                part = "_EvolutionOverviewTab__m_"
+                getattr(tab, part + "view").set(tab.POPULATION)
+                getattr(tab, part + "switch")(tab.POPULATION)
+                crowd = getattr(tab, part + "population")
+                seen.append("from generation 3 of NEAT 1" in crowd.m_get_origin())
+                bar = getattr(tab, part + "likes")
+                seen.append(bar.m_press() and bar.m_press())  # liked, and taken back
+                seen.append(tab._EvolutionOverviewTab__m_press_edit())
                 design = getattr(app, page + "design")
                 seen.append(design.m_get_folder().endswith("neat_seed0"))
-                design._NetworkDesignTab__m_add_neuron()
+                design._NetworkDesignTab__m_board.m_add_neuron()
                 seen.append(design.m_save())
                 seen.append(design.m_send())  # nothing trains: it waits for every NEAT runner
                 panel = design._NetworkDesignTab__m_pretrain
@@ -84,6 +93,7 @@ class TestEvolutionMonitorApp:
                 seen.append(design.m_send() and jobs == [120])
                 panel.m_switch.deselect()
                 seen.append(design.m_open(DesignStore(runs).m_list()[-1][1]))
+                seen.append(design.m_new())
                 seen.append(app.m_show_tab("Overview"))
                 return True
 
@@ -97,7 +107,7 @@ class TestEvolutionMonitorApp:
             code = app.m_run(str(runs), str(tmp_path), close_after_ms=2500)
             if code and not seen:
                 pytest.skip("no display")
-            assert seen == [True] * 10
+            assert seen == [True] * 14
             assert not EvolutionRunFolder(runs / "neat_seed0").m_take_commands()
             store = DesignStore(runs)
             assert store.m_count_waiting() == {f"NEAT {n}": 1 for n in range(1, 6)}
