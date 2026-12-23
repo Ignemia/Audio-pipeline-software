@@ -7,6 +7,7 @@ from typing import Any
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import (
     Population_Node_Layers,
     Population_Trained_Values,
@@ -83,6 +84,7 @@ class GenomeEditor:
             genome.nodes = {key: genome.nodes[key] for key in range(N.OUTPUT_COUNT)}
             for node in genome.nodes.values():
                 node.bias, node.time_constant = 0.0, 1.0
+                GeneGates.s_Plain(node)
             genome.connections, genome.layer_plan, genome.fitness = {}, {}, None
             return genome
         except Exception as exc:
@@ -204,24 +206,27 @@ class GenomeEditor:
         finally:
             pass
 
-    def m_set_weight(self, source: int, target: int, weight: float) -> ServiceResult[bool]:
-        """Change a link's strength within the limits evolution has."""
+    def m_set_weight(
+        self, source: int, target: int, weight: float, strength: str = GeneGates.VALUE
+    ) -> ServiceResult[bool]:
+        """Change one of a link's strengths (see GeneGates) within the limits evolution has."""
         try:
             link = self.__m_genome.connections.get((source, target))
             if link is None:
                 return self.s_Refuse("That link does not exist")
             self.__m_remember()
-            self.__m_genome.connections[(source, target)].weight = self.s_Clamp(
-                weight, self.WEIGHT_LIMIT
-            )
+            setattr(self.__m_genome.connections[(source, target)], strength,
+                    self.s_Clamp(weight, self.WEIGHT_LIMIT))
             return self.__m_accept(True)
         except Exception as exc:
             return self.s_Refuse(str(exc))
         finally:
             pass
 
-    def m_set_node(self, node: int, bias: float, time_constant: float) -> ServiceResult[bool]:
-        """Change a neuron's bias and memory (in 20 ms steps)."""
+    def m_set_node(
+        self, node: int, bias: float, time_constant: float, reset_bias: float | None = None
+    ) -> ServiceResult[bool]:
+        """Change a neuron's bias and memory (in 20 ms steps), and how open its reset gate is."""
         try:
             if node not in self.__m_genome.nodes:
                 return self.s_Refuse("That neuron does not exist")
@@ -229,6 +234,8 @@ class GenomeEditor:
             gene = self.__m_genome.nodes[node]
             gene.bias = self.s_Clamp(bias, self.BIAS_LIMIT)
             gene.time_constant = min(self.MEMORY_LIMIT, max(1.0, float(time_constant)))
+            if reset_bias is not None:
+                gene.reset_bias = self.s_Clamp(reset_bias, self.BIAS_LIMIT)
             return self.__m_accept(True)
         except Exception as exc:
             return self.s_Refuse(str(exc))
@@ -291,8 +298,8 @@ class GenomeEditor:
         try:
             genome = self.__m_genome
             values = Population_Trained_Values(genome)
-            if len(genome.nodes) > N.MAX_NODES:
-                return self.s_Refuse(f"Too many neurons: at most {N.MAX_NODES}")
+            if len(genome.nodes) > K.MAX_NEURONS:
+                return self.s_Refuse(f"Too many neurons: at most {K.MAX_NEURONS}")
             if values > K.MAX_TRAINED_VALUES:
                 return self.s_Refuse(f"Too many values: at most {K.MAX_TRAINED_VALUES}")
             if not any(key[1] == 0 and link.enabled for key, link in genome.connections.items()):
@@ -319,11 +326,11 @@ class GenomeEditor:
         """Keep the change if the result is within the limits, else take it back."""
         try:
             genome = self.__m_genome
-            too_big = len(genome.nodes) > N.MAX_NODES
+            too_big = len(genome.nodes) > K.MAX_NEURONS
             if too_big or Population_Trained_Values(genome) > K.MAX_TRAINED_VALUES:
                 self.__m_genome = self.__m_past.pop()
                 return self.s_Refuse(
-                    f"At most {N.MAX_NODES} neurons and {K.MAX_TRAINED_VALUES} values are allowed"
+                    f"At most {K.MAX_NEURONS} neurons and {K.MAX_TRAINED_VALUES} values are allowed"
                 )
             return ServiceResult.s_Ok(value, "changed")
         except Exception:
@@ -354,7 +361,7 @@ class GenomeEditor:
     def __m_new_node(self, bias: float, time_constant: float) -> int:
         """Create a neuron from an existing one, so it has every property evolution expects."""
         try:
-            gene = copy.deepcopy(self.__m_genome.nodes[0])
+            gene = GeneGates.s_Plain(copy.deepcopy(self.__m_genome.nodes[0]))
             key = self.__m_next_node
             self.__m_next_node += 1
             gene.key, gene.bias, gene.time_constant = key, bias, time_constant
@@ -371,9 +378,9 @@ class GenomeEditor:
             links = self.__m_genome.connections
             pattern = next(iter(links.values()), None)
             if pattern is None:  # the first link of a network that was started empty
-                neat = TorchModuleHost().m_require("neat")
-                pattern = neat.genes.DefaultConnectionGene((source, target), innovation=0)
-            link = copy.deepcopy(pattern)
+                genes = TorchModuleHost().m_require("tools.vad_training.formant_connection_gene")
+                pattern = genes.FormantConnectionGene((source, target), innovation=0)
+            link = GeneGates.s_Plain(copy.deepcopy(pattern))
             link.key, link.enabled = (source, target), True
             link.weight, link.innovation = self.s_Clamp(weight, self.WEIGHT_LIMIT), (
                 self.__m_next_link
@@ -389,10 +396,11 @@ class GenomeEditor:
     def __m_split(self, source: int, target: int) -> int:
         """Replace a link by source -> new neuron -> target."""
         try:
-            weight = self.__m_genome.connections[(source, target)].weight
+            old = self.__m_genome.connections[(source, target)]
             key = self.__m_new_node(0.0, 1.0)
             self.__m_new_link(source, key, 1.0)
-            self.__m_new_link(key, target, weight)
+            self.__m_new_link(key, target, old.weight)
+            GeneGates.s_Take(self.__m_genome.connections[(key, target)], old)
             del self.__m_genome.connections[(source, target)]
             return key
         except Exception:

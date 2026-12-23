@@ -11,6 +11,9 @@ class SpeechNetworkWeights:
 
     Nodes are sorted by layer and the outputs are the last nodes, all in the last layer. Column c
     of the weight matrix is feature c for c < inputs, else node c - inputs; 0 means no link.
+
+    The hold and reset matrices have the same layout. They belong to a node's two gates; a node
+    without such weights has no gate. Files without gates carry schema version 1.
     """
 
     KEY_MEAN: str = "mean"
@@ -20,6 +23,9 @@ class SpeechNetworkWeights:
     KEY_LEAK: str = "leak"
     KEY_OUTPUTS: str = "outputs"
     KEY_LINKS: str = "links"  # [target node, source column, weight]
+    KEY_HOLD: str = "hold_links"
+    KEY_RESET: str = "reset_links"
+    KEY_RESET_BIAS: str = "reset_bias"
 
     def __init__(
         self,
@@ -30,8 +36,12 @@ class SpeechNetworkWeights:
         bias: np.ndarray,
         leak: np.ndarray,
         output_count: int,
+        gates: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
     ) -> None:
-        """Store the arrays; raises ValueError when they do not form a valid network."""
+        """Store the arrays; raises ValueError when they do not form a valid network.
+
+        gates holds the hold weights, the reset weights and the reset biases.
+        """
         try:
             self.m_mean: np.ndarray = np.asarray(mean, dtype=np.float64)
             self.m_std: np.ndarray = np.asarray(std, dtype=np.float64)
@@ -40,6 +50,11 @@ class SpeechNetworkWeights:
             self.m_bias: np.ndarray = np.asarray(bias, dtype=np.float64)
             self.m_leak: np.ndarray = np.asarray(leak, dtype=np.float64)
             self.m_output_count: int = output_count
+            blank = np.zeros_like(self.m_weights)
+            hold, reset, open_bias = gates or (blank, blank, np.zeros_like(self.m_bias))
+            self.m_hold: np.ndarray = np.asarray(hold, dtype=np.float64)
+            self.m_reset: np.ndarray = np.asarray(reset, dtype=np.float64)
+            self.m_reset_bias: np.ndarray = np.asarray(open_bias, dtype=np.float64)
             problem = self.__m_find_problem()
             if problem:
                 raise ValueError(problem)
@@ -58,9 +73,13 @@ class SpeechNetworkWeights:
                 return f"{nodes} nodes and {inputs} inputs are outside the limits"
             if self.m_std.shape != (inputs,) or self.m_weights.shape != (nodes, inputs + nodes):
                 return "feature or weight arrays have the wrong shape"
-            if self.m_bias.shape != (nodes,) or self.m_leak.shape != (nodes,):
+            if not self.m_hold.shape == self.m_weights.shape == self.m_reset.shape:
+                return "gate arrays have the wrong shape"
+            per_node = (self.m_bias, self.m_leak, self.m_reset_bias)
+            if any(array.shape != (nodes,) for array in per_node):
                 return "bias or leak arrays have the wrong shape"
-            for array in (self.m_mean, self.m_std, self.m_weights, self.m_bias, self.m_leak):
+            for array in (self.m_mean, self.m_std, self.m_weights, *per_node, self.m_hold,
+                          self.m_reset):
                 if not np.isfinite(array).all():
                     return "a value is not finite"
             if (self.m_std <= 0.0).any():
@@ -91,20 +110,20 @@ class SpeechNetworkWeights:
             nodes, inputs = len(raw[keys.KEY_LAYERS]), len(raw[keys.KEY_MEAN])
             if nodes > K.MAX_NODES or inputs > K.MAX_NODES:
                 raise ValueError(f"{nodes} nodes and {inputs} inputs are outside the limits")
-            weights = np.zeros((nodes, inputs + nodes), dtype=np.float64)
-            for target, source, weight in raw[keys.KEY_LINKS]:
-                if not 0 <= int(target) < nodes or not 0 <= int(source) < inputs + nodes:
-                    raise ValueError("a link points outside the network")
-                weights[int(target), int(source)] = float(weight)
+            matrices = [
+                keys.s_Matrix(raw.get(key, []), nodes, inputs + nodes)
+                for key in (keys.KEY_HOLD, keys.KEY_RESET)
+            ]
             return ServiceResult.s_Ok(
                 SpeechNetworkWeights(
                     raw[keys.KEY_MEAN],
                     raw[keys.KEY_STD],
                     raw[keys.KEY_LAYERS],
-                    weights,
+                    keys.s_Matrix(raw[keys.KEY_LINKS], nodes, inputs + nodes),
                     raw[keys.KEY_BIAS],
                     raw[keys.KEY_LEAK],
                     int(raw[keys.KEY_OUTPUTS]),
+                    (matrices[0], matrices[1], raw.get(keys.KEY_RESET_BIAS, np.zeros(nodes))),
                 ),
                 K.MSG_MODEL_OK,
             )
@@ -115,13 +134,60 @@ class SpeechNetworkWeights:
         finally:
             pass
 
-    def m_to_dict(self) -> dict[str, object]:
-        """Return the JSON form; only existing links are listed."""
+    @staticmethod
+    def s_Matrix(links: list[list[float]], nodes: int, columns: int) -> np.ndarray:
+        """Return the weights of [target, source, weight] entries as a matrix."""
         try:
-            links = [
-                [int(target), int(source), float(self.m_weights[target, source])]
-                for target, source in np.argwhere(self.m_weights != 0.0)
+            weights = np.zeros((nodes, columns), dtype=np.float64)
+            for target, source, weight in links:
+                if not 0 <= int(target) < nodes or not 0 <= int(source) < columns:
+                    raise ValueError("a link points outside the network")
+                weights[int(target), int(source)] = float(weight)
+            return weights
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Links(weights: np.ndarray) -> list[list[float]]:
+        """Return the entries of a matrix that are not 0, as the JSON form lists them."""
+        try:
+            return [
+                [int(target), int(source), float(weights[target, source])]
+                for target, source in np.argwhere(weights != 0.0)
             ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_is_gated(self) -> bool:
+        """Return True when any node has a gate."""
+        try:
+            return bool(self.m_hold.any() or self.m_reset.any())
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_schema(self) -> int:
+        """Return the oldest schema version that can describe this network."""
+        try:
+            return K.SCHEMA_GATED if self.m_is_gated() else K.SCHEMA_VERSION
+        except Exception:
+            return K.SCHEMA_GATED
+        finally:
+            pass
+
+    def m_to_dict(self) -> dict[str, object]:
+        """Return the JSON form; only existing links are listed, and gates only if there are any."""
+        try:
+            gates: dict[str, object] = {
+                self.KEY_HOLD: self.s_Links(self.m_hold),
+                self.KEY_RESET: self.s_Links(self.m_reset),
+                self.KEY_RESET_BIAS: self.m_reset_bias.tolist(),
+            }
             return {
                 self.KEY_MEAN: self.m_mean.tolist(),
                 self.KEY_STD: self.m_std.tolist(),
@@ -129,7 +195,8 @@ class SpeechNetworkWeights:
                 self.KEY_BIAS: self.m_bias.tolist(),
                 self.KEY_LEAK: self.m_leak.tolist(),
                 self.KEY_OUTPUTS: self.m_output_count,
-                self.KEY_LINKS: links,
+                self.KEY_LINKS: self.s_Links(self.m_weights),
+                **(gates if self.m_is_gated() else {}),
             }
         except Exception:
             return {}

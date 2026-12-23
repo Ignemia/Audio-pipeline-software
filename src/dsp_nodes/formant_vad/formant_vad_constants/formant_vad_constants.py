@@ -11,7 +11,8 @@ class FormantVadConstants:
     MODEL_DIR_REL: str = "assets/models"
     REPO_MARKER_FILE: str = "pyproject.toml"
     SCHEMA_VERSION: int = 1
-    MAX_FILE_BYTES: int = 262144
+    SCHEMA_GATED: int = 2  # networks with gated neurons
+    MAX_FILE_BYTES: int = 1048576
     MAIN_NETWORK: str = "main"
     KEY_SCHEMA: str = "schema"
     KEY_METADATA: str = "metadata"
@@ -21,9 +22,11 @@ class FormantVadConstants:
     # Network limits: they bound the work per 20 ms hop.
     INPUT_COUNT: int = 16
     OUTPUT_COUNT: int = 11
-    MAX_NODES: int = 160
+    MAX_NODES: int = 416  # with gates on all of them a pass takes less than half a millisecond
     MAX_LAYERS: int = 21  # twenty hidden layers and the outputs
     LOGIT_GAIN: float = 4.0
+    GATED_LEAK_MAX: float = 0.99  # so that the hold gate of a neuron without memory can act
+    GATE_LIMIT: float = 60.0  # of a gate's sum, far beyond "fully open"
 
     # Meaning of the outputs: activate, then base and range of each formant in Hz.
     FORMANT_COUNT: int = 5

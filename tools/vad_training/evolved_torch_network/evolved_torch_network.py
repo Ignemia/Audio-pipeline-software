@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import Population_Node_Layers, Population_Size
 
 
@@ -15,6 +16,10 @@ class EvolvedTorchNetwork:
     The networks may differ in links and number of layers. They share one layout: layer p has as
     many places as the widest layer p among them, and the outputs come last. Unused places have no
     links, so they stay at zero.
+
+    The weights have one row per value to calculate: for each layer its neurons, then the hold
+    gates and the reset gates. Neurons with gates come first in a layer, so there are only as many
+    gate rows as needed, and none for networks without gates.
     """
 
     WEIGHT_LIMIT: float = 8.0
@@ -30,22 +35,47 @@ class EvolvedTorchNetwork:
             self.__m_inputs: int = inputs
             self.__m_widths: list[int] = []
             self.__m_slots: list[dict[int, int]] = []
+            self.__m_gates: list[int] = []  # gated neurons in each layer
             self.__m_place()
-            size = sum(self.__m_widths)
-            shape = (len(genomes), size)
+            size, places = sum(self.__m_widths), len(self.__m_widths)
+            self.__m_rows: list[int] = [
+                self.__m_widths[place] + 2 * self.__m_gates[place] for place in range(places)
+            ]
+            shape = (len(genomes), sum(self.__m_rows))
             weights = np.zeros((*shape, inputs + size), dtype=np.float32)
             mask = np.zeros(weights.shape, dtype=bool)
-            bias, leak = np.zeros(shape, dtype=np.float32), np.ones(shape, dtype=np.float32)
+            bias = np.zeros(shape, dtype=np.float32)
+            leak = np.ones((len(genomes), size), dtype=np.float32)
+            low, high = np.full(shape, -self.BIAS_LIMIT), np.full(shape, self.BIAS_LIMIT)
+            has = np.zeros((2, len(genomes), size), dtype=bool)
             for index, genome in enumerate(genomes):
-                for link, row, column in self.__m_links(index):
-                    weights[index, row, column] = link.weight
+                for link, name, row, column in self.__m_links(index):
+                    weights[index, row, column] = getattr(link, name)
                     mask[index, row, column] = True
+                gated = GeneGates.s_Neurons(genome)
                 for key, slot in self.__m_slots[index].items():
-                    bias[index, slot] = genome.nodes[key].bias
-                    leak[index, slot] = 1.0 / max(1.0, genome.nodes[key].time_constant)
+                    row, share = self.__m_row(slot), 1.0 / max(1.0, genome.nodes[key].time_constant)
+                    bias[index, row], leak[index, slot] = genome.nodes[key].bias, share
+                    if key in gated[0]:
+                        hold = self.__m_row(slot, GeneGates.HOLD)
+                        bias[index, hold] = self.s_HoldBias(share)
+                        low[index, hold] = self.s_HoldBias(1.0)
+                        high[index, hold] = self.s_HoldBias(1.0 / self.TIME_CONSTANT_MAX)
+                        has[0, index, slot] = True
+                    if key in gated[1]:
+                        bias[index, self.__m_row(slot, GeneGates.RESET)] = GeneGates.s_Bias(
+                            genome.nodes[key]
+                        )
+                        has[1, index, slot] = True
             self.__m_mask: Any = torch.from_numpy(mask).to(device)
-            layer = np.repeat(np.arange(len(self.__m_widths)), self.__m_widths)
-            back = (layer[:, None] >= layer[None, :]).astype(np.float32)  # source, target
+            self.__m_has: Any = torch.from_numpy(has).to(device)
+            self.__m_limits: tuple[Any, Any] = (
+                torch.from_numpy(low.astype(np.float32)).to(device),
+                torch.from_numpy(high.astype(np.float32)).to(device),
+            )
+            source = np.repeat(np.arange(places), self.__m_widths)
+            target = np.repeat(np.arange(places), self.__m_rows)
+            back = (source[:, None] >= target[None, :]).astype(np.float32)
             self.__m_back: Any = torch.from_numpy(back).to(device)
             self.__m_values: list[Any] = [
                 torch.tensor(value, device=device, requires_grad=True)
@@ -92,16 +122,23 @@ class EvolvedTorchNetwork:
             heard, own = linked[:, : self.__m_inputs], linked[:, self.__m_inputs :]
             widths = self.__m_widths
             starts = [sum(widths[:place]) for place in range(len(widths) + 1)]
+            ends = [sum(self.__m_rows[: place + 1]) for place in range(len(widths))]
             onward = [  # links into later layers carry this hop's values ...
-                own[:, starts[place] : starts[place + 1], starts[place + 1] :]
+                own[:, starts[place] : starts[place + 1], ends[place] :]
                 for place in range(len(widths) - 1)
             ]
             memory = own * self.__m_back  # ... all others those of the hop before
             leaks = leak[:, None].split(widths, dim=2)
-            state = torch.zeros((*features.shape[:1], bias.shape[1]), device=bias.device)
+            state = torch.zeros((*features.shape[:1], leak.shape[1]), device=bias.device)
             state = state.expand(len(self.__m_genomes), -1, -1)
             steps = []
+            gated = any(self.__m_gates)
             for hop in features.unbind(dim=1):
+                if gated:
+                    now = torch.matmul(hop, heard) + bias[:, None]
+                    state, last = self.__m_gated_hop(now, state, memory, onward, leaks)
+                    steps.append(last)
+                    continue
                 rest = torch.baddbmm(torch.matmul(hop, heard) + bias[:, None], state, memory)
                 fresh = []
                 for place, old in enumerate(state.split(widths, dim=2)):
@@ -114,6 +151,68 @@ class EvolvedTorchNetwork:
             return torch.stack(steps, dim=2)
         except Exception as exc:
             raise RuntimeError(f"network run failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_gated_hop(
+        self, rest: Any, state: Any, memory: Any, onward: list[Any], leaks: tuple[Any, ...]
+    ) -> tuple[Any, Any]:
+        """Advance networks with gates one hop; returns all neurons and the outputs.
+
+        rest starts as bias and bands; what the past adds stays apart, for the reset gates.
+        """
+        try:
+            torch, fresh, first = self.__m_torch, [], 0
+            past = torch.bmm(state, memory)
+            for place, old in enumerate(state.split(self.__m_widths, dim=2)):
+                rows, width, gates = self.__m_rows[place], self.__m_widths[place], (
+                    self.__m_gates[place]
+                )
+                part, rest = rest.split((rows, rest.shape[2] - rows), dim=2)
+                then, past = past.split((rows, past.shape[2] - rows), dim=2)
+                heard, taken = then[:, :, :width], leaks[place]
+                if gates:
+                    has_hold, has_reset = self.__m_has[:, :, None, first : first + gates]
+                    hold, reset = (part + then)[:, :, width:].split(gates, dim=2)
+                    opened = torch.where(has_reset, torch.sigmoid(reset), 1.0)
+                    taken = torch.cat((
+                        torch.where(has_hold, torch.sigmoid(-hold), taken[:, :, :gates]),
+                        taken[:, :, gates:].expand(-1, hold.shape[1], -1),
+                    ), dim=2)
+                    heard = torch.cat((heard[:, :, :gates] * opened, heard[:, :, gates:]), dim=2)
+                fresh.append(torch.lerp(old, torch.tanh(part[:, :, :width] + heard), taken))
+                if place < len(onward):
+                    rest = torch.baddbmm(rest, fresh[-1], onward[place])
+                first += width
+            return torch.cat(fresh, dim=2), fresh[-1]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_HoldBias(leak: float) -> float:
+        """Return the hold gate's bias for the share of the new value it takes by itself."""
+        try:
+            share = min(leak, N.GATED_LEAK_MAX)
+            return float(np.log((1.0 - share) / share))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_row(self, slot: int, name: str = GeneGates.VALUE) -> int:
+        """Return the row of the weights that calculates a neuron's value or one of its gates."""
+        try:
+            place = 0
+            while slot >= self.__m_widths[place]:
+                slot -= self.__m_widths[place]
+                place += 1
+            shift = {GeneGates.VALUE: 0, GeneGates.HOLD: self.__m_widths[place]}
+            shift[GeneGates.RESET] = self.__m_widths[place] + self.__m_gates[place]
+            return sum(self.__m_rows[:place]) + shift[name] + slot
+        except Exception:
+            raise
         finally:
             pass
 
@@ -140,7 +239,7 @@ class EvolvedTorchNetwork:
             weights, bias, leak = self.__m_values
             with self.__m_torch.no_grad():
                 weights.clamp_(-self.WEIGHT_LIMIT, self.WEIGHT_LIMIT)
-                bias.clamp_(-self.BIAS_LIMIT, self.BIAS_LIMIT)
+                bias.clamp_(*self.__m_limits)
                 leak.clamp_(1.0 / self.TIME_CONSTANT_MAX, 1.0)
             return True
         except Exception:
@@ -156,11 +255,18 @@ class EvolvedTorchNetwork:
                 value[index].detach().cpu().numpy().astype(np.float64)
                 for value in self.__m_values
             )
-            for link, row, column in self.__m_links(index, tuned):
-                link.weight = float(weights[row, column])
+            for link, name, row, column in self.__m_links(index, tuned):
+                setattr(link, name, float(weights[row, column]))
+            gated = GeneGates.s_Neurons(self.__m_genomes[index])
             for key, slot in self.__m_slots[index].items():
-                tuned.nodes[key].bias = float(bias[slot])
-                tuned.nodes[key].time_constant = float(1.0 / leak[slot])
+                node = tuned.nodes[key]
+                node.bias, node.time_constant = float(bias[self.__m_row(slot)]), 1.0 / leak[slot]
+                if key in gated[0]:
+                    hold = float(bias[self.__m_row(slot, GeneGates.HOLD)])
+                    node.time_constant = 1.0 + np.exp(hold)
+                if key in gated[1]:
+                    node.reset_bias = float(bias[self.__m_row(slot, GeneGates.RESET)])
+                node.time_constant = float(node.time_constant)
             return tuned
         except Exception as exc:
             raise ValueError(f"cannot store tuned values: {exc}") from exc
@@ -170,13 +276,17 @@ class EvolvedTorchNetwork:
     def __m_place(self) -> bool:
         """Give every neuron of every network its place in the shared layout."""
         try:
-            columns = []
+            columns, gates = [], []
             for genome in self.__m_genomes:
                 layers = Population_Node_Layers(genome, N.OUTPUT_COUNT)
                 members: list[list[int]] = [[] for _ in range(layers[0])]
-                for key in sorted(key for key in layers if key >= N.OUTPUT_COUNT):
-                    members[layers[key]].append(key)
+                gated = set.union(*GeneGates.s_Neurons(genome))
+                for key in sorted(layers, key=lambda key: (key not in gated, key)):
+                    if key >= N.OUTPUT_COUNT:
+                        members[layers[key]].append(key)
                 columns.append(members)
+                gates.append([len(gated & set(keys)) for keys in members])
+                gates[-1].append(max((k + 1 for k in gated if k < N.OUTPUT_COUNT), default=0))
             depth = max(len(members) for members in columns)
             self.__m_widths = [
                 max(len(members[place]) for members in columns if place < len(members))
@@ -184,6 +294,10 @@ class EvolvedTorchNetwork:
             ]
             starts = np.cumsum([0, *self.__m_widths])
             self.__m_widths.append(N.OUTPUT_COUNT)
+            self.__m_gates = [
+                max(own[place] for own in gates if place < len(own) - 1) for place in range(depth)
+            ]
+            self.__m_gates.append(max(own[-1] for own in gates))
             self.__m_slots = []
             for members in columns:
                 slots = {key: int(starts[depth]) + key for key in range(N.OUTPUT_COUNT)}
@@ -196,15 +310,20 @@ class EvolvedTorchNetwork:
         finally:
             pass
 
-    def __m_links(self, index: int, genome: Any = None) -> list[tuple[Any, int, int]]:
-        """Return a network's enabled links with their row and column in the weights."""
+    def __m_links(self, index: int, genome: Any = None) -> list[tuple[Any, str, int, int]]:
+        """Return the strengths of a network's enabled links: link, name, row and column."""
         try:
             slots, found = self.__m_slots[index], []
             source_genome = genome if genome is not None else self.__m_genomes[index]
             for (source, target), link in source_genome.connections.items():
                 if link.enabled and target in slots and (source < 0 or source in slots):
                     column = -source - 1 if source < 0 else self.__m_inputs + slots[source]
-                    found.append((link, slots[target], column))
+                    names = [name for name in GeneGates.KINDS if getattr(link, name, 0.0)]
+                    if link.weight or not names:
+                        names.append(GeneGates.VALUE)
+                    found += [
+                        (link, name, self.__m_row(slots[target], name), column) for name in names
+                    ]
             return found
         except Exception:
             raise

@@ -29,6 +29,33 @@ class TestSpeechNetworkWeights:
         finally:
             pass
 
+    def test_gates_need_a_newer_file(self) -> None:
+        """Gates survive a file with schema 2; a network without gates looks as it always did."""
+        try:
+            plain = FormantModelFactory.s_LevelNetwork()
+            assert plain.m_get_schema() == 1
+            assert not {"hold_links", "reset_links", "reset_bias"} & set(plain.m_to_dict())
+            hold, reset = np.zeros((2, *plain.m_weights.shape))
+            hold[0, 1], reset[2, 3] = 0.5, -0.25
+            opened = np.arange(plain.m_bias.shape[0], dtype=np.float64)
+            gated = SpeechNetworkWeights(
+                plain.m_mean, plain.m_std, plain.m_layers, plain.m_weights, plain.m_bias,
+                plain.m_leak, plain.m_output_count, (hold, reset, opened),
+            )
+            assert gated.m_is_gated() and gated.m_get_schema() == 2
+            raw = json.loads(json.dumps(gated.m_to_dict()))
+            loaded = SpeechNetworkWeights.s_FromDict(raw).m_get_data()
+            assert loaded is not None
+            for name in ("m_weights", "m_hold", "m_reset", "m_reset_bias"):
+                assert np.array_equal(getattr(gated, name), getattr(loaded, name)), name
+            for change in ({"hold_links": [[0, 999, 1.0]]}, {"reset_bias": [1.0]},
+                           {"reset_links": [[0, 0, float("inf")]]}):
+                assert SpeechNetworkWeights.s_FromDict({**raw, **change}).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_rejects_bad_networks(self) -> None:
         """Each single defect gives an error with a reason."""
         try:

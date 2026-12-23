@@ -7,7 +7,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork, SpeechNetworkWeights
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
@@ -94,42 +93,23 @@ class TestFormantGradientTrainer:
         finally:
             pass
 
-    @pytest.mark.parametrize("kind", [FormantModelKind.GRU, FormantModelKind.HYBRID])
-    def test_learns_and_saves(
-        self, tmp_path: Path, kind: FormantModelKind
-    ) -> None:
+    def test_learns_and_saves(self, tmp_path: Path) -> None:
         """The dev loss falls and the best model is on disk."""
         try:
             store, run = self.c_Cache(tmp_path), tmp_path / "run"
-            genome = self.c_Genome(tmp_path) if kind == FormantModelKind.HYBRID else ""
-            settings = TrainingSettings("gru" if kind == FormantModelKind.GRU else "translation")
-            settings.m_change({"steps": 200, "check_every": 40, "learning_rate": 0.05})
-            if kind == FormantModelKind.GRU:
-                settings.m_change({"minutes": 0})  # the steps alone end it
+            settings = TrainingSettings("gru")  # without minutes the steps alone end it
+            settings.m_change(
+                {"steps": 200, "check_every": 40, "learning_rate": 0.05, "minutes": 0}
+            )
             settings.m_save(run)
             trainer = FormantGradientTrainer(store, run)
-            result = trainer.m_train(kind, 0, genome)
+            result = trainer.m_train(FormantModelKind.GRU, 0)
             assert result.m_is_ok(), result.m_get_message()
             history = trainer.m_get_history()
             assert history[-1]["best_dev_loss"] < history[0]["best_dev_loss"]
             saved = Path(str(result.m_get_data()))
             assert saved.is_file()
-            if kind == FormantModelKind.HYBRID:
-                raw = __import__("json").loads(saved.read_text("utf-8"))["networks"]["main"]
-                weights = SpeechNetworkWeights.s_FromDict(raw).m_get_data()
-                assert weights is not None
-                network = EvolvedSpeechNetwork(weights)
-                data = np.load(tmp_path / "features_dev.npz")
-                auc, out = [], np.zeros(11)
-                for scene in (0, 1):
-                    network.m_reset()
-                    for hop in range(120):
-                        assert network.m_step_into(data["features"][scene, hop], out)
-                        auc.append((out[0], bool(data["labels"][scene, hop])))
-                speech = np.mean([value for value, truth in auc if truth])
-                other = np.mean([value for value, truth in auc if not truth])
-                assert speech > other
-            again = FormantGradientTrainer(store, run, steps=10).m_train(kind, 0, genome)
+            again = FormantGradientTrainer(store, run, steps=10).m_train(FormantModelKind.GRU, 0)
             assert again.m_is_err(), "a finished run must not be overwritten"
         except Exception:
             raise

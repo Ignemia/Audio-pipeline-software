@@ -4,7 +4,10 @@ import random
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.formant_connection_gene import FormantConnectionGene
+from tools.vad_training.formant_node_gene import FormantNodeGene
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -16,10 +19,28 @@ class FormantGenome(neat.DefaultGenome):
 
     "On" is nothing but the presence of such links, so it is inherited like any other gene. Only
     the switch-on mutation creates the first one. The method names are neat-python's.
+
+    Its genes know two gates (GeneGates). A mutation gives a neuron its first gate weights; with
+    the chance for that at 0 every random number is the one it was before gates existed.
     """
 
     WEIGHT_STDEV: float = 0.5
     SHARED: str = "random_neurons"  # on neat's settings: numbers of the random networks
+    GATE_CHANCE: str = "gate_add_prob"  # on neat's settings
+    GATE_LOSS: float = 0.25  # share of these mutations that take a gate weight away
+    GATE_LINKS: int = 3  # most links that reach a gate at once
+
+    @classmethod
+    def parse_config(cls, param_dict: dict[str, Any]) -> Any:
+        """Read neat's settings for genes with gates."""
+        try:
+            param_dict["node_gene_type"] = FormantNodeGene
+            param_dict["connection_gene_type"] = FormantConnectionGene
+            return neat.genome.DefaultGenomeConfig(param_dict, cls.__name__)
+        except Exception:
+            raise
+        finally:
+            pass
 
     def configure_new(self, config: Any) -> bool:
         """Normal start with 8 to 12 neurons, then remove the links of the switched-off parts.
@@ -54,6 +75,22 @@ class FormantGenome(neat.DefaultGenome):
         finally:
             pass
 
+    def __setstate__(self, state: dict[str, Any]) -> bool:
+        """Read a network; genes from before the gates become ones that can have them."""
+        try:
+            self.__dict__.update(state)
+            for genes, kind in (
+                (self.connections, FormantConnectionGene), (self.nodes, FormantNodeGene),
+            ):
+                for gene in genes.values():
+                    if type(gene) is not kind:
+                        gene.__class__ = kind
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     def configure_crossover(self, genome1: Any, genome2: Any, config: Any) -> bool:
         """Normal crossover; the layers come from the fitter parent, like its extra neurons."""
         try:
@@ -82,6 +119,48 @@ class FormantGenome(neat.DefaultGenome):
         finally:
             pass
 
+    def mutate_add_node(self, config: Any) -> bool:
+        """Normal new neuron in a link; what the link told the gates now comes from the neuron."""
+        try:
+            gated = [key for key, link in self.connections.items()
+                     if link.enabled and any(GeneGates.s_Of(link))]
+            known = set(self.nodes)
+            super().mutate_add_node(config)
+            for key in [key for key in gated if not self.connections[key].enabled]:
+                for fresh in set(self.nodes) - known:
+                    GeneGates.s_Take(self.connections[(fresh, key[1])], self.connections[key])
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_change_gates(self, chance: float) -> bool:
+        """With this chance, let a few links reach a gate of one neuron, or take one away."""
+        try:
+            if chance <= 0.0 or random.random() >= chance:
+                return False
+            links = [link for _, link in sorted(self.connections.items()) if link.enabled]
+            gated = [link for link in links if any(GeneGates.s_Of(link))]
+            if gated and random.random() < self.GATE_LOSS:
+                link = random.choice(gated)
+                lost = random.choice([k for k in GeneGates.KINDS if getattr(link, k)])
+                setattr(link, lost, 0.0)
+                return True
+            target = random.choice(sorted({link.key[1] for link in links}))
+            kind = random.choice(GeneGates.KINDS)
+            free = [k for k in links if k.key[1] == target and not getattr(k, kind)]
+            for link in random.sample(free, min(len(free), random.randint(1, self.GATE_LINKS))):
+                setattr(link, kind, random.gauss(0.0, self.WEIGHT_STDEV))
+            node = self.nodes[target]
+            if kind == GeneGates.RESET and GeneGates.s_Bias(node) == GeneGates.OPEN:
+                node.reset_bias = GeneGates.OPEN + random.gauss(0.0, self.WEIGHT_STDEV)
+            return bool(free)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def mutate(self, config: Any) -> bool:
         """Normal mutation, then with a small probability switch one formant on.
 
@@ -89,7 +168,11 @@ class FormantGenome(neat.DefaultGenome):
         """
         usual = MutationDrive.s_Strengthen(config, MutationDrive.s_Of(self))
         try:
+            if config.connection_gene_type is not FormantConnectionGene:  # an old run goes on
+                config.connection_gene_type = FormantConnectionGene
+                config.node_gene_type = FormantNodeGene
             super().mutate(config)
+            self.m_change_gates(getattr(config, self.GATE_CHANCE, 0.0))
             off = self.__m_off_formants()
             if off and random.random() < K.HIGH_FORMANT_ON_PROBABILITY:
                 self.__m_switch_on(config, random.choice(off))

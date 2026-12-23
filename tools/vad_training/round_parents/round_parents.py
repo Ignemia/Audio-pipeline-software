@@ -11,8 +11,9 @@ from tools.vad_training.liked_network import LikedNetwork
 class RoundParents:
     """Every network comes with its runner: networks of one runner share their neuron numbers.
 
-    guests come from the method before (HYBRID for NEAT, the translated GRU for HYBRID). NEAT only
-    breeds with them; a base is a guest that also enters itself.
+    guests come from the method before: HYBRID for NEAT, the copied GRU for HYBRID. A base is a
+    guest that also enters itself: that copy, and for NEAT the first winner of HYBRID in the same
+    round unless it is too large.
     """
 
     FILE: str = "parents.pkl"

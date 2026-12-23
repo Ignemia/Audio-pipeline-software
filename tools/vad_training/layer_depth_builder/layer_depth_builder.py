@@ -7,6 +7,7 @@ from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.population_evaluator.utils import Population_Node_Layers
 
@@ -100,7 +101,7 @@ class LayerDepthBuilder:
             if self.__m_new_key is not None:
                 fresh = [self.__m_new_key() for _ in fresh]
             for number, key in enumerate(fresh):
-                node = copy.deepcopy(genome.nodes[0])
+                node = GeneGates.s_Plain(copy.deepcopy(genome.nodes[0]))
                 share = number / max(1, self.__m_neurons - 1)
                 node.key, node.bias = key, 0.0
                 node.time_constant = self.MEMORY_STEPS**share
@@ -120,7 +121,7 @@ class LayerDepthBuilder:
         """Add one weak random link; NEAT gives it its real number when it takes over."""
         try:
             links = genome.connections
-            link = copy.deepcopy(next(iter(links.values())))
+            link = GeneGates.s_Plain(copy.deepcopy(next(iter(links.values()))))
             link.key, link.enabled = (source, target), True
             link.weight = self.__m_dice.gauss(0.0, strength)
             self.__m_number -= 1

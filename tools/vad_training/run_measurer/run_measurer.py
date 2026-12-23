@@ -11,6 +11,7 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import Formant_Band_Targets
+from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating.utils import Rating_Measure
@@ -84,12 +85,10 @@ class RunMeasurer:
     def s_AskGru(path: Path, features: np.ndarray) -> np.ndarray:
         """Return the outputs of a stored GRU; on the processor, the card is busy training."""
         try:
-            from tools.vad_training.formant_gradient_trainer.utils import Formant_Teacher_Answers
-
             torch = TorchModuleHost().m_require("torch")
-            stored = torch.load(path, weights_only=False, map_location="cpu")  # our own file
+            stored = GruPlayer.s_Read(torch, path)
             standard = ((features - stored["mean"]) / stored["std"]).astype(np.float32)
-            return Formant_Teacher_Answers(torch, str(path), torch.from_numpy(standard)).numpy()
+            return GruPlayer(torch, stored, "cpu").m_answers(torch.from_numpy(standard)).numpy()
         except Exception:
             raise
         finally:

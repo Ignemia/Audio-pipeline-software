@@ -13,6 +13,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.liked_network_store import LikedNetworkStore
+from tools.vad_training.round_pipeline import RoundPipeline
 from tools.vad_training.run_measurer import RunMeasurer
 from tools.vad_training.training_clock import TrainingClock
 from tools.vad_training.training_rating import TrainingRating
@@ -62,6 +63,7 @@ class TrainingRunQueue:
             self.__m_data: Path = Path(data_dir).resolve()
             self.__m_repo: Path = Path(__file__).resolve().parents[3]
             self.__m_seeder: ChampionSeeder = ChampionSeeder(store)
+            self.__m_pipeline: RoundPipeline = RoundPipeline(store)
             # what the queue process knows about its work; the window never uses it
             self.__m_clock: TrainingClock = TrainingClock(0.0)
             self.__m_slots: dict[str, int] = {}
@@ -71,7 +73,6 @@ class TrainingRunQueue:
             self.__m_translation: Path = Path()
             self.__m_tried: set[str] = set()
             self.__m_repeated: set[str] = set()
-            self.__m_sent: set[tuple[str, str]] = set()
             self.__m_ended: set[str] = set()
             self.__m_seen: dict[str, str] = {}
             self.__m_signs: dict[str, tuple[Any, float, float]] = {}
@@ -270,7 +271,7 @@ class TrainingRunQueue:
     def __m_step(self) -> bool:
         """Look at everything once and start what is due; True when training ends here."""
         try:
-            root, tried, seeder = self.__m_store.m_root, self.__m_tried, self.__m_seeder
+            root, tried, order = self.__m_store.m_root, self.__m_tried, self.__m_pipeline
             self.__m_close_ended()
             limit, changed = Queue_Take(root / self.UNTIL_FILE), Queue_Take(root / self.SLOTS_FILE)
             if limit is not None:
@@ -294,21 +295,18 @@ class TrainingRunQueue:
                 print(time.strftime("%H:%M:%S"), "time is up, every run saves and stops")
                 self.m_stop_all(clock.m_get_reason())
                 return True
-            if clock.m_may_start() and self.__m_translator is None:
-                self.__m_translator = self.__m_translate()
             ready = [  # a run that is starting still looks as if it was waiting
                 row for row in rows if row["folder"] not in active
                 and self.m_is_ready(row, rows, tried) and slots.get(row["spec"]["kind"], 0) > 0
             ]
+            learning = order.m_goes_on("gru", rows, ready, set(active))
+            if not learning and clock.m_may_start() and slots.get("hybrid", 0) > 0:
+                self.__m_translator = self.__m_translator or self.__m_translate()
+            waits = self.__m_translator is not None
+            ready = order.m_turns(rows, ready, set(active), waits)
             clock.m_tick(Queue_Is_Training(rows, ready, set(active), slots))
             ready = ready if clock.m_may_start() else []
-            waits = self.__m_translator is not None
-            if waits:  # HYBRID waits for the translated GRU, its base
-                ready = [
-                    row for row in ready
-                    if row["spec"]["kind"] != "hybrid" or row["state"] != "waiting"
-                ]
-            if seeder.m_share(rows, self.__m_sent):
+            if order.m_share(rows):
                 print("a better network was sent into running NEAT runs", flush=True)
             idle = not ready and not active and not waits
             if idle and not Queue_Is_Blocked(rows, tried, self.OPEN_STATES):

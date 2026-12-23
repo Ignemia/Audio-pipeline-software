@@ -23,6 +23,7 @@ from src.dsp_nodes.formant_vad.formant_vad_constants import FormantVadConstants
 from src.dsp_nodes.formant_vad.formant_vad_node import FormantVadNode
 from src.dsp_nodes.formant_vad.formant_vad_param_keys import FormantVadParamKeys
 from src.dsp_nodes.formant_vad.formant_vad_telemetry_keys import FormantVadTelemetryKeys
+from src.dsp_nodes.formant_vad.gated_speech_layer import GatedSpeechLayer
 from src.dsp_nodes.formant_vad.speech_network import SpeechNetwork
 from src.dsp_nodes.formant_vad.speech_network_weights import SpeechNetworkWeights
 
@@ -35,6 +36,7 @@ __all__ = [
     "FormantVadNode",
     "FormantVadParamKeys",
     "FormantVadTelemetryKeys",
+    "GatedSpeechLayer",
     "SpeechNetwork",
     "SpeechNetworkWeights",
 ]

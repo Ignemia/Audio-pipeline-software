@@ -91,8 +91,8 @@ class TestLikedTeacherStore:
             for number in (0, 1):
                 os.utime(tmp_path / f"gru_seed{number}/history.jsonl", (now - 100, now - 100))
             place = seeder.m_translation({"file": str(tmp_path / "gru_seed1/best_model.pt")})
-            TrainingSettings("translation").m_save(place)
-            EvolutionRunFolder(place).m_write_status(state="finished")
+            TrainingSettings("hybrid").m_save(place)
+            EvolutionRunFolder(place).m_write_status(state="finished", copied=0.02)
             (place / EvolutionRunFolder.FRONT_RUNNER).write_bytes(b"x")
             leader = seeder.m_find("gru")
             assert leader is not None and leader["name"] == "GRU 2"

@@ -74,8 +74,9 @@ class EvolutionRunStore:
     def m_read_model(self, folder: Path) -> dict[str, Any] | None:
         """Return the run's front runner as a drawable network, or None while there is none.
 
-        The dict holds layers, links [target, source column, weight], inputs, outputs, bias and
-        leak (when the nodes have them), kind, generation and dev_auc.
+        The dict holds layers, links [target, source column, weight], gates [target, source
+        column], inputs, outputs, bias and leak (when the nodes have them), kind, generation and
+        dev_auc.
         """
         try:
             for name in self.MODEL_FILES:
@@ -92,6 +93,8 @@ class EvolutionRunStore:
                     "outputs": int(network["outputs"]),
                     "layers": network["layers"],
                     "links": network["links"],
+                    "gates": [link[:2] for name in ("hold_links", "reset_links")
+                              for link in network.get(name, [])],
                     "leak": network["leak"],
                     "bias": network.get("bias"),
                     "kind": note.get("kind", "neat"),

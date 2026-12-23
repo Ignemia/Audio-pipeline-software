@@ -43,7 +43,7 @@ class TestMutationDrive:
         try:
             population = Neat.c_Population(tmp_path)
             settings = population.config.genome_config
-            settings.conn_add_prob = settings.node_add_prob = 0.1
+            settings.conn_add_prob = settings.node_add_prob = settings.gate_add_prob = 0.1
             usual = {name: getattr(settings, name) for name in (
                 *MutationDrive.STRUCTURE, *MutationDrive.CHANCES, *MutationDrive.SIZES
             )}

@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator.utils import (
+    Population_Gates,
     Population_Genome_Weights,
     Population_Size,
     Population_Speech_Found,
@@ -44,6 +45,7 @@ class PopulationEvaluator:
             self.__m_mean: np.ndarray = np.asarray(mean, dtype=np.float64)
             self.__m_std: np.ndarray = np.asarray(std, dtype=np.float64)
             self.__m_tensors: tuple[Any, Any, Any, Any] | None = None
+            self.__m_gates: tuple[Any, ...] = ()  # empty while no network has any
             self.__m_valid: np.ndarray = np.zeros(0, dtype=bool)
             self.__m_depth: int = 1
             self.__m_size_cuts: np.ndarray = np.zeros(0)
@@ -69,7 +71,7 @@ class PopulationEvaluator:
             valid = np.ones(len(genomes), dtype=bool)
             for index, genome in enumerate(genomes):
                 if (
-                    len(genome.nodes) > N.MAX_NODES
+                    len(genome.nodes) > K.MAX_NEURONS
                     or Population_Trained_Values(genome) > K.MAX_TRAINED_VALUES
                 ):
                     valid[index] = False
@@ -102,6 +104,10 @@ class PopulationEvaluator:
                 torch.from_numpy(array).to(self.__m_device)
                 for array in (weight, bias, leak, layer)
             )
+            self.__m_gates = tuple(
+                torch.from_numpy(array).to(self.__m_device)
+                for array in Population_Gates(networks, inputs, size, outputs)
+            )
             self.__m_valid = valid
             rule = self.__m_rating
             self.__m_size_cuts = np.array(
@@ -131,12 +137,34 @@ class PopulationEvaluator:
             for hop in range(hops):
                 values[:, :inputs, :] = stream[:, hop, :].T.unsqueeze(0)
                 for mask in masks:
-                    target = torch.tanh(torch.bmm(weight, values) + bias3)
+                    total, taken = torch.bmm(weight, values) + bias3, leak3
+                    if self.__m_gates:
+                        total, taken = self.__m_gate(values, total, taken)
+                    target = torch.tanh(total)
                     state = values[:, inputs:, :]
                     values[:, inputs:, :] = torch.where(
-                        mask, state + leak3 * (target - state), state
+                        mask, state + taken * (target - state), state
                     )
                 yield values[:, inputs : inputs + N.OUTPUT_COUNT, :]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_gate(self, values: Any, total: Any, leak: Any) -> tuple[Any, Any]:
+        """Return the neurons' sums and the share of the new value, both after the gates.
+
+        Only neurons with gates are calculated; the others get a correction of 0.
+        """
+        try:
+            torch = self.__m_torch
+            links, rows, hold_bias, reset_bias, plain, has_hold, has_reset = self.__m_gates
+            past, hold, reset = torch.bmm(links, values).chunk(3, dim=1)
+            places = rows.expand(-1, -1, values.shape[2])
+            shut = torch.sigmoid(-(reset + reset_bias)) * has_reset
+            total = total.scatter_add(1, places, -shut * past)
+            change = (torch.sigmoid(-(hold + hold_bias)) - plain) * has_hold
+            return total, leak.expand_as(total).scatter_add(1, places, change)
         except Exception:
             raise
         finally:

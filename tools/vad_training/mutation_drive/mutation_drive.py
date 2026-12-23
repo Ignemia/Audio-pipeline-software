@@ -19,6 +19,7 @@ class MutationDrive:
     PLAIN: tuple[float, float] = (1.0, 1.0)
     STRUCTURE: tuple[str, ...] = (
         "conn_add_prob", "node_add_prob", "conn_delete_prob", "node_delete_prob",
+        "gate_add_prob",
     )
     # a weight factor of 4 changes twice as many values twice as far
     CHANCES: tuple[str, ...] = (
@@ -109,7 +110,7 @@ class MutationDrive:
                 (MutationDrive.STRUCTURE, structure, 1.0), (MutationDrive.CHANCES, root, 1.0),
                 (MutationDrive.SIZES, root, math.inf),
             ):
-                for name in names:
+                for name in [name for name in names if hasattr(settings, name)]:
                     usual[name] = getattr(settings, name)
                     setattr(settings, name, max(usual[name], min(most, usual[name] * factor)))
             return usual

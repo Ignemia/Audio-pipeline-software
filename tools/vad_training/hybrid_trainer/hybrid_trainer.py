@@ -17,11 +17,11 @@ from tools.vad_training.formant_gradient_trainer.utils import (
     Formant_Losses,
     Formant_Pace,
     Formant_Store_Evolved,
-    Formant_Teacher,
 )
 from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.hybrid_breeder import HybridBreeder
 from tools.vad_training.hybrid_breeder.utils import NEARLY, Hybrid_Choose, Hybrid_Scores
 from tools.vad_training.hybrid_likes import HybridLikes
@@ -65,7 +65,7 @@ class HybridTrainer:
             self.__m_plan: TrainingSettings = TrainingSettings.s_Load(self.__m_folder, "hybrid")
             self.__m_torch: Any = None
             self.__m_data: FormantTensorData | None = None
-            self.__m_teacher: tuple[Any, Any] | None = None
+            self.__m_teacher: GruPlayer | None = None
             self.__m_best: tuple[float, Any] = (float("inf"), None)
             self.__m_lowest: float = float("inf")
             self.__m_facts: dict[str, Any] = {}
@@ -156,7 +156,9 @@ class HybridTrainer:
             )
             path = self.__m_folder / ChampionSeeder.GRU
             if path.is_file() and self.__m_plan.m_get("imitation") > 0.0:
-                self.__m_teacher = Formant_Teacher(self.__m_torch, str(path), train.device)
+                self.__m_teacher = GruPlayer(
+                    self.__m_torch, GruPlayer.s_Read(self.__m_torch, path), train.device
+                )
             return True
         except Exception:
             raise
@@ -328,9 +330,7 @@ class HybridTrainer:
             )
             weight = plan.m_get("imitation") * (1.0 - self.__m_progress())
             if self.__m_teacher is not None and weight > 0.0:
-                gru, head = self.__m_teacher
-                with torch.no_grad():
-                    wanted = torch.tanh(head(gru(scenes[:, : part.stop])[0][:, part]))
+                wanted = self.__m_teacher.m_answers(scenes[:, : part.stop])[:, part]
                 away = (answers - wanted)[:, :, K.BURN_IN_HOPS :]
                 losses = losses + weight * (away**2).mean(dim=(1, 2, 3))
             optimiser.zero_grad()

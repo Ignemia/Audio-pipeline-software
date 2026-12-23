@@ -1,0 +1,99 @@
+"""Training of small copies on a GRU's answers, scoped to ChampionTranslator."""
+
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
+from tools.vad_training.formant_neat_trainer.utils import (
+    Formant_Guided_Type,
+    Formant_Write_Settings,
+)
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gru_player import GruPlayer
+from tools.vad_training.teacher_rating import TeacherRating
+from tools.vad_training.teacher_rating.utils import Teacher_Losses
+from tools.vad_training.torch_module_host import TorchModuleHost
+
+# neurons and links in all; copies of all sizes train at once, which takes no longer than one
+SIZES: tuple[tuple[int, int], ...] = (
+    (96, 4096), (64, 3072), (48, 2048), (32, 1536), (32, 1024), (24, 768),
+)
+SCENES: int = 64
+EXCERPT_HOPS: int = 150
+RATE: float = 0.0078125
+IMITATION: float = 2.0
+VARIATION: float = 0.09375
+WARM_UP_STEPS: int = 20
+
+
+def Translator_Pattern(folder: Path) -> Any:
+    """Return any NEAT network: it lends its genes."""
+    try:
+        neat = TorchModuleHost().m_require("neat")
+        genomes = TorchModuleHost().m_require("tools.vad_training.formant_genome")
+        config = neat.Config(
+            genomes.FormantGenome, Formant_Guided_Type(), neat.DefaultSpeciesSet,
+            neat.DefaultStagnation, str(Formant_Write_Settings(folder / "neat.cfg", 20)),
+        )
+        return next(iter(neat.Population(config).population.values()))
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Translator_Sizes(units: int, layers: int) -> list[tuple[int, int]]:
+    """Return units per layer and links of the smaller copies of a GRU of this size."""
+    try:
+        sizes = [(max(1, min(units, neurons // layers)), links) for neurons, links in SIZES]
+        return list(dict.fromkeys(sizes))
+    except Exception as exc:
+        raise ValueError(f"no sizes: {exc}") from exc
+    finally:
+        pass
+
+
+def Translator_Exercise(
+    torch: Any, family: list[Any], teacher: GruPlayer, scenes: tuple[Any, Any, Any],
+    rule: TeacherRating, seconds: float, falling: bool, go_on: Callable[[], bool],
+) -> tuple[list[Any], int] | None:
+    """Train copies side by side; returns them and the number of steps, None when told to stop."""
+    try:
+        features, labels, targets = scenes
+        network = EvolvedTorchNetwork(torch, family, K.BAND_COUNT, features.device)
+        optimiser = torch.optim.AdamW(network.m_get_parameters(), weight_decay=0.0)
+        hops = features.shape[1]
+        excerpt, steps, began = min(hops, EXCERPT_HOPS), 0, time.time()
+        while not steps or time.time() - began < seconds:
+            used = min(1.0, (time.time() - began) / seconds)
+            for group in optimiser.param_groups:
+                group["lr"] = RATE * min(1.0, (steps + 1) / WARM_UP_STEPS) * (
+                    1.0 - 0.95 * used if falling else 1.0
+                )
+            pick = torch.randperm(features.shape[0])[:SCENES].to(features.device)
+            first = int(torch.randint(0, hops - excerpt + 1, (1,)))
+            part = slice(first, first + excerpt)
+            heard = features[pick, : part.stop].float()
+            heard = heard + VARIATION * torch.randn_like(heard[:, :1])
+            wanted = teacher.m_answers(heard)[:, part]
+            answers = network.m_forward(heard[:, part])
+            losses = Teacher_Losses(
+                torch, rule, answers, labels[pick, part], targets[pick], False
+            )
+            away = (answers - wanted)[:, :, K.BURN_IN_HOPS :]
+            losses = losses + IMITATION * (away**2).mean(dim=(1, 2, 3))
+            optimiser.zero_grad()
+            losses.sum().backward()
+            network.m_clip_gradients()
+            optimiser.step()
+            network.m_keep_limits()
+            steps += 1
+            if not go_on():
+                return None
+        return [network.m_genome(index) for index in range(len(family))], steps
+    except Exception as exc:
+        raise RuntimeError(f"copies cannot be trained: {exc}") from exc
+    finally:
+        pass

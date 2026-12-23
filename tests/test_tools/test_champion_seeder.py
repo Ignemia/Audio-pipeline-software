@@ -59,19 +59,20 @@ class TestChampionSeeder:
             assert leader is not None and leader["name"] == "GRU 1"
             place = seeder.m_translation(leader)
             TrainingRating().m_save(place)
-            translator = ChampionTranslator(data)
-            blank = translator.m_blank(tmp_path)
-            size = translator.NEURONS
-            assert len(blank.nodes) == size + 11
-            assert len(blank.connections) == size * (16 + size) + 11 * size
-            assert translator.m_translate(leader["file"], place, minutes=0.2).m_is_ok()
+            done = ChampionTranslator(data).m_translate(leader["file"], place, minutes=0.1)
+            assert done.m_is_ok(), done.m_get_message()
             assert seeder.m_needs_translation() is None, "once per network"
+            assert EvolutionRunFolder(place).m_read_status()[seeder.COPIED] <= 0.1
             evolved = seeder.m_find("evolved")
             assert evolved is not None
             link = EvolutionRunFolder(place)
             link.m_write_status(state="stopped")
             assert seeder.m_needs_translation() is not None, "a stopped attempt is repeated"
-            link.m_write_status(state="finished")
+            status = {**link.m_read_status(), "state": "finished"}
+            taught = {key: value for key, value in status.items() if key != seeder.COPIED}
+            (place / link.STATUS).write_text(json.dumps(taught), encoding="utf-8")
+            assert seeder.m_needs_translation() is not None, "one that was taught is replaced"
+            (place / link.STATUS).write_text(json.dumps(status), encoding="utf-8")
 
             changes: dict[str, dict[str, float]] = {
                 "gru": {"units": 12, "layers": 1, "steps": 1, "dropout": 0},
@@ -107,16 +108,20 @@ class TestChampionSeeder:
         finally:
             pass
 
-    def test_family_and_limits(self, tmp_path: Path) -> None:
+    def test_family_and_limits(self) -> None:
         """One original, close variants with the same links; growing keeps the GRU's answers."""
         try:
+            from tests.test_tools.test_simplifying import TestSimplifying
             from tools.vad_training.champion_seeder.utils import (
                 Champion_Grow_Gru,
                 Champion_Variants,
             )
-            from tools.vad_training.champion_translator import ChampionTranslator
 
-            genome = ChampionTranslator(Problem.c_Cache(tmp_path)).m_blank(tmp_path)
+            genome = TestSimplifying.c_Network(32)
+            for node in genome.nodes.values():
+                node.bias, node.time_constant = 0.0, 1.0
+            for link in genome.connections.values():
+                link.weight *= 0.1  # far from the limit
             family = Champion_Variants(genome, 100, 0.1, 3)
             values = [np.array([c.weight for c in g.connections.values()]) for g in family]
             assert len(family) == 100 and np.array_equal(

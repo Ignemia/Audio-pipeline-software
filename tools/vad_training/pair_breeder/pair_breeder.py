@@ -6,6 +6,7 @@ from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import Population_Trained_Values
 
 
@@ -84,7 +85,7 @@ class PairBreeder:
     def s_IsLarge(genome: Any) -> bool:
         """True above the limits of the app or of training."""
         try:
-            many = len(genome.nodes) > N.MAX_NODES
+            many = len(genome.nodes) > K.MAX_NEURONS
             return many or Population_Trained_Values(genome) > K.MAX_TRAINED_VALUES
         except Exception:
             return True
@@ -107,7 +108,9 @@ class PairBreeder:
                     continue
                 twin = second.nodes[key]  # a neuron is taken whole: its inputs belong together
                 node.bias, node.time_constant = twin.bias, twin.time_constant
+                GeneGates.s_TakeBias(node, twin)
                 for ends in inputs:
+                    GeneGates.s_Take(child.connections[ends], second.connections[ends])
                     child.connections[ends].weight = second.connections[ends].weight
                     child.connections[ends].enabled = second.connections[ends].enabled
             known = {end for ends in shared for end in ends if end >= N.OUTPUT_COUNT}
@@ -148,7 +151,9 @@ class PairBreeder:
                     continue
                 new = copy.deepcopy(link)
                 new.key, new.innovation = ends, tracker.get_innovation_number(*ends)
-                new.weight *= 1.0 if target in names else PairBreeder.STRENGTH
+                if target not in names:
+                    new.weight *= PairBreeder.STRENGTH
+                    GeneGates.s_Change(new, lambda value: value * PairBreeder.STRENGTH)
                 child.connections[ends] = new
             return len(chosen)
         except Exception:

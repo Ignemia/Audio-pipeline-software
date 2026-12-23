@@ -15,6 +15,7 @@ from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Write_Settings,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.pretrain_mutation import PretrainMutation
@@ -176,7 +177,9 @@ class DesignPretrainer:
         """Return the changed weight between two networks as a share of all their weight."""
         try:
             first, second = (
-                {ends: link.weight for ends, link in genome.connections.items() if link.enabled}
+                {(ends, place): strength for ends, link in genome.connections.items()
+                 if link.enabled
+                 for place, strength in enumerate((link.weight, *GeneGates.s_Of(link)))}
                 for genome in (one, other)
             )
             changed = sum(

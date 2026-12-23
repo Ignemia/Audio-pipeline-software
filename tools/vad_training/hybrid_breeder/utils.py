@@ -9,6 +9,7 @@ import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Measure
@@ -70,8 +71,8 @@ def Hybrid_Random_Network(
     """
     try:
         genome = copy.deepcopy(pattern)
-        link = copy.deepcopy(next(iter(genome.connections.values())))
-        node = copy.deepcopy(genome.nodes[0])
+        link = GeneGates.s_Plain(copy.deepcopy(next(iter(genome.connections.values()))))
+        node = GeneGates.s_Plain(copy.deepcopy(genome.nodes[0]))
         outputs = range(2 * K.HIGH_FORMANT_FIRST + 1)
         count = dice.randint(K.NEAT_HIDDEN_LEAST, K.NEAT_HIDDEN_MOST)
         hidden = [new_key() for _ in range(count)]
