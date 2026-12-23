@@ -26,12 +26,12 @@ class FormantTrainingConstants:
     TRAIN_SCENES: int = 30_000
     VOICE_SHIFT: tuple[float, float] = (0.85, 1.18)  # virtual speakers, larger to smaller
     VOICE_SHIFT_PROBABILITY: float = 0.25  # more helps speech but blurs the resonances
-    DEV_SCENES: int = 300
+    DEV_SCENES: int = 400
     BURN_IN_HOPS: int = 25
-    SPEECH_SHARE: float = 0.50
+    SPEECH_SHARE: float = 0.35
     EVENTS_SHARE: float = 0.25
-    STEADY_SHARE: float = 0.15
-    WHISPER_SHARE: float = 0.10
+    STEADY_SHARE: float = 0.10
+    WHISPER_SHARE: float = 0.30
     SNR_DB_MIN: float = -5.0
     SNR_DB_MAX: float = 30.0
     NOISE_PROBABILITY: float = 0.75
@@ -46,6 +46,9 @@ class FormantTrainingConstants:
     EVENT_PEAK_DB_MIN: float = -22.0
     EVENT_PEAK_DB_MAX: float = 8.0
     WHISPER_LABEL_BELOW_DB: float = 25.0
+    WHISPER_LABEL_ABOVE: float = 0.25  # of the way from a clip's background to its whisper
+    WHISPER_CONTRAST_DB: float = 10.0  # a clip with less cannot be labelled and is left out
+    WHISPER_LEVEL: float = 0.3  # of normal speech
     GAP_FILL_HOPS: int = 10  # silences under 200 ms are part of the speech
 
     # Loss.

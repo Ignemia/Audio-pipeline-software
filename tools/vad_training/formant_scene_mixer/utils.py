@@ -7,17 +7,21 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import fftconvolve, resample_poly
 
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.speaker_band_labeler import SpeakerBandLabeler
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 TRAIN, DEV, SEALED = "train", "dev", "sealed"
+WHISPERS: str = "whisper"  # folder of the whisper recordings: <source>/<train or dev>/<speaker>
+VOICE_BINS: slice = slice(6, 140)  # 300 to 7000 Hz of a 20 ms spectrum
 
 
 def Formant_Split_Of(path: str) -> str:
     """Return train, dev or sealed for a clip path; sealed clips are never read by these tools.
 
     LibriSpeech is split by folder, MUSAN and room responses by a hash of the file name, FSD50K
-    by its own dev/eval parts, and everything under sealed/ stays sealed.
+    by its own dev/eval parts, whisper recordings by folder (whole speakers), and everything
+    under sealed/ stays sealed.
     """
     try:
         parts = Path(path).as_posix().split("/")
@@ -28,6 +32,8 @@ def Formant_Split_Of(path: str) -> str:
             return TRAIN if folder == TRAIN else DEV
         if "fsd50k" in parts:
             return TRAIN if parts[parts.index("fsd50k") + 1] == "dev" else DEV
+        if WHISPERS in parts:
+            return TRAIN if parts[parts.index(WHISPERS) + 2] == TRAIN else DEV
         if "ears" in parts or "esc50" in parts:
             return DEV
         bucket = int(hashlib.md5(parts[-1].encode()).hexdigest(), 16) % 10
@@ -91,6 +97,46 @@ def Formant_Rms(audio: np.ndarray) -> float:
         return float(np.sqrt(np.mean(audio**2) + 1e-12))
     except Exception:
         return 1e-6
+    finally:
+        pass
+
+
+def Formant_Whisper_Marks(audio: np.ndarray) -> np.ndarray:
+    """Return which 20 ms hops of a whisper recording hold whisper; none when hiss covers it.
+
+    A hop counts when it is well above the clip's own background, so that a pause filled with
+    hiss is not taught as whisper. Only the voice's range is compared: rumble says nothing.
+    """
+    try:
+        hops = audio.shape[0] // K.HOP_SAMPLES
+        if hops < 5:
+            return np.zeros(hops, dtype=bool)
+        frames = audio[: hops * K.HOP_SAMPLES].reshape(hops, K.HOP_SAMPLES)
+        power = np.abs(np.fft.rfft(frames * np.hanning(K.HOP_SAMPLES), axis=1)) ** 2
+        levels = 10.0 * np.log10(power[:, VOICE_BINS].sum(axis=1) + 1e-9)
+        levels = np.convolve(np.pad(levels, 1, "edge"), np.full(3, 1.0 / 3.0), "valid")
+        background, loud = np.percentile(levels, (5.0, 95.0))
+        if loud - background < K.WHISPER_CONTRAST_DB:
+            return np.zeros(hops, dtype=bool)
+        above = background + K.WHISPER_LABEL_ABOVE * (loud - background)
+        return levels > max(above, loud - K.WHISPER_LABEL_BELOW_DB)
+    except Exception as exc:
+        raise ValueError(f"whispers cannot be labelled: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Speaker_Shares(speakers: list[str]) -> np.ndarray:
+    """Return how often each clip is drawn: a speaker by the root of their number of clips.
+
+    One person with many recordings is then heard more often, but does not drown the others.
+    """
+    try:
+        counts = {speaker: speakers.count(speaker) for speaker in set(speakers)}
+        shares = np.array([counts[speaker] ** -0.5 for speaker in speakers], dtype=np.float64)
+        return shares / shares.sum() if speakers else shares
+    except Exception as exc:
+        raise ValueError(f"speakers cannot be weighed: {exc}") from exc
     finally:
         pass
 

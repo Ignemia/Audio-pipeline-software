@@ -1,5 +1,8 @@
 """FormantSceneMixer: reproducible scenes, split separation (FP1-T-02, FP1-T-04)."""
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -10,8 +13,11 @@ from tools.vad_training.formant_scene_mixer.utils import (
     Formant_Apply_Room,
     Formant_Shift_Bands,
     Formant_Shift_Voice,
+    Formant_Speaker_Shares,
     Formant_Split_Of,
+    Formant_Whisper_Marks,
 )
+from tools.vad_training.formant_training_cli.utils import Formant_Whisper_Entries
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.manifest_entry import ManifestEntry
 
@@ -120,6 +126,57 @@ class TestFormantSceneMixer:
                 new = Formant_Shift_Bands(bands, shift)
                 assert new[0] == pytest.approx(bands[0] * shift) and np.isnan(new[1]).all()
             assert Formant_Shift_Voice(tone, 1.0) is tone
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_hiss_between_whispers_is_not_marked(self) -> None:
+        """Pauses full of hiss stay noise; a clip whose hiss covers the whisper marks nothing."""
+        try:
+            rng = np.random.default_rng(0)
+            truth = np.zeros(200, dtype=bool)
+            truth[40:90] = truth[130:170] = True
+            whisper = rng.standard_normal(64000) * np.repeat(truth, K.HOP_SAMPLES) * 0.03
+            for below_db, found in ((40.0, True), (15.0, True), (0.0, False)):
+                hiss = rng.standard_normal(64000) * 0.03 * 10.0 ** (-below_db / 20.0)
+                marks = Formant_Whisper_Marks((whisper + hiss).astype(np.float32))
+                assert marks.shape == truth.shape
+                assert marks.any() == found
+                if found:
+                    assert marks[truth].mean() > 0.95 and marks[~truth].mean() < 0.05
+            assert not Formant_Whisper_Marks(np.zeros(100, dtype=np.float32)).any()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_no_whisperer_drowns_the_others(self) -> None:
+        """A hundred clips of one person count ten times as much as a single clip, not 100 times."""
+        try:
+            shares = Formant_Speaker_Shares(["a"] * 100 + ["b"])
+            assert shares.sum() == pytest.approx(1.0)
+            assert shares[:100].sum() == pytest.approx(10.0 * shares[100])
+            assert Formant_Speaker_Shares([]).shape == (0,)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_whisper_folders_split_whole_speakers(self, tmp_path: Path) -> None:
+        """Whisper recordings follow their folder and carry licence, speaker and style."""
+        try:
+            for part, speaker in (("train", "sp1"), ("dev", "sp7")):
+                folder = tmp_path / "whisper/hindi" / part / speaker
+                folder.mkdir(parents=True)
+                (folder / f"{speaker}_01.flac").write_bytes(b"")
+            about = {"name": "hindi", "licence": "MIT", "author": "someone"}
+            (tmp_path / "whisper/hindi/source.json").write_text(json.dumps(about))
+            entries = Formant_Whisper_Entries(tmp_path)
+            assert [Formant_Split_Of(entry.m_path) for entry in entries] == ["dev", "train"]
+            assert [entry.m_speaker_id for entry in entries] == ["hindi-sp7", "hindi-sp1"]
+            assert all(entry.m_is_shippable() for entry in entries)
+            assert all(entry.m_style == VocalStyle.WHISPER for entry in entries)
         except Exception:
             raise
         finally:
