@@ -11,6 +11,7 @@ from tools.vad_training.population_evaluator.utils import (
     Population_Node_Layers,
     Population_Trained_Values,
 )
+from tools.vad_training.torch_module_host import TorchModuleHost
 
 
 class GenomeEditor:
@@ -71,6 +72,21 @@ class GenomeEditor:
             return len(loose)
         except Exception as exc:
             raise ValueError(f"loose neurons cannot be removed: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Blank(pattern: Any) -> Any:
+        """Return an empty network: the inputs and outputs of another one, nothing between."""
+        try:
+            genome = copy.deepcopy(pattern)
+            genome.nodes = {key: genome.nodes[key] for key in range(N.OUTPUT_COUNT)}
+            for node in genome.nodes.values():
+                node.bias, node.time_constant = 0.0, 1.0
+            genome.connections, genome.layer_plan, genome.fitness = {}, {}, None
+            return genome
+        except Exception as exc:
+            raise ValueError(f"no empty network: {exc}") from exc
         finally:
             pass
 
@@ -354,8 +370,9 @@ class GenomeEditor:
         try:
             links = self.__m_genome.connections
             pattern = next(iter(links.values()), None)
-            if pattern is None:
-                raise ValueError("A network without any link cannot be extended")
+            if pattern is None:  # the first link of a network that was started empty
+                neat = TorchModuleHost().m_require("neat")
+                pattern = neat.genes.DefaultConnectionGene((source, target), innovation=0)
             link = copy.deepcopy(pattern)
             link.key, link.enabled = (source, target), True
             link.weight, link.innovation = self.s_Clamp(weight, self.WEIGHT_LIMIT), (

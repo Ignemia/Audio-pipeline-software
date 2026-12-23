@@ -115,10 +115,10 @@ class DesignPretrainer:
         self, design: Any, generations: int, folder: Path,
         on_step: Callable[[int, float, float], bool],
     ) -> list[Any]:
-        """Return the five best networks, best first; empty when on_step ended it.
+        """Return the five best networks, best first, each with its error (as fitness).
 
         on_step gets the generation and the errors of the leader and of the design, both on the
-        scenes of this generation; it returns False to cancel.
+        scenes of this generation; it returns False to cancel, then nothing is returned.
         """
         try:
             random.seed(self.__m_seed)
@@ -143,6 +143,8 @@ class DesignPretrainer:
             found = list(archive.values())
             errors = self.__m_errors(found, final)  # the design itself is the first one
             self.__m_ends = (float(errors[0]), float(errors.min()))
+            for one, error in zip(found, errors, strict=True):
+                one.fitness = -float(error)
             better = [found[i] for i in np.argsort(errors, kind="stable") if errors[i] <= errors[0]]
             return self.__m_choose(better, [found[i] for i in np.argsort(errors, kind="stable")])
         except Exception as exc:

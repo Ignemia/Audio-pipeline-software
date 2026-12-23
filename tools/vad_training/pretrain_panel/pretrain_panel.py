@@ -17,8 +17,14 @@ class PretrainPanel:
     STANDARD: int = 150
     TITLE: str = "Pretrain first, then send the 5 best"
 
-    def __init__(self, parent: Any, job: PretrainJob, on_switch: Callable[[bool], Any]) -> None:
-        """Build the widgets; the owner places m_frame. on_switch hears about the switch."""
+    def __init__(
+        self, parent: Any, job: PretrainJob, on_switch: Callable[[bool], Any],
+        on_show: Callable[[], Any],
+    ) -> None:
+        """Build the widgets; the owner places m_frame.
+
+        on_switch hears about the switch, on_show is asked to show the networks that were found.
+        """
         try:
             ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_job: PretrainJob = job
@@ -51,6 +57,11 @@ class PretrainPanel:
             self.__m_cancel: Any = ui.CTkButton(
                 self.m_frame, text="Cancel pretraining", command=job.m_cancel, height=28,
                 corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
+            )
+            self.m_look: Any = ui.CTkButton(
+                self.m_frame, text="Show the 5 networks", command=on_show, height=28,
+                corner_radius=8, font=T.s_Font(12), fg_color="transparent", border_width=1,
+                border_color=T.ACCENT, hover_color=T.RAISED,
             )
             self.m_refresh()
         except Exception as exc:
@@ -97,7 +108,10 @@ class PretrainPanel:
                 self.__m_text.configure(text=status.get("text", ""), text_color=tint)
                 if status.get("text"):
                     self.__m_text.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+                if state == "finished":
+                    self.m_look.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(6, 0))
                 return False
+            self.m_look.grid_remove()
             done, wanted = int(status.get("generation", 0)), int(status.get("wanted", 1))
             text = f"Pretraining: generation {done} of {wanted}" if done else "Pretraining starts"
             if "error" in status:

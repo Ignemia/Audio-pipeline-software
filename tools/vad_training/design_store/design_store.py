@@ -12,7 +12,7 @@ from tools.vad_training.training_settings import TrainingSettings
 
 
 class DesignStore:
-    """A design is a dict: genome, original, origin (text), folder (of its run), when.
+    """A design is a dict: genome, original, origin (text), folder (of its run), places, when.
 
     Designs live in <runs>/designs. Earlier versions kept only the network, in the run's own
     folder; those are listed too. Pickles are our own files.
@@ -47,22 +47,28 @@ class DesignStore:
         finally:
             pass
 
-    def m_save(self, genome: Any, original: Any, origin: str, folder: str) -> bool:
-        """Add a design to the list."""
+    def m_save(
+        self, genome: Any, original: Any, origin: str, folder: str,
+        places: dict[int, tuple[float, float]] | None = None,
+    ) -> bool:
+        """Add a design to the list; places are where its neurons are drawn."""
         try:
             design = {"genome": genome, "original": original, "origin": origin,
-                      "folder": folder, "when": time.time()}
+                      "folder": folder, "places": places or {}, "when": time.time()}
             return self.__m_write(self.__m_folder / f"{time.time_ns():020d}.pkl", design)
         except Exception:
             return False
         finally:
             pass
 
-    def m_save_draft(self, genome: Any, original: Any, origin: str, folder: str) -> bool:
+    def m_save_draft(
+        self, genome: Any, original: Any, origin: str, folder: str,
+        places: dict[int, tuple[float, float]] | None = None,
+    ) -> bool:
         """Remember the network on the drawing board, so closing the window loses nothing."""
         try:
             design = {"genome": genome, "original": original, "origin": origin,
-                      "folder": folder, "when": time.time()}
+                      "folder": folder, "places": places or {}, "when": time.time()}
             return self.__m_write(self.__m_folder / self.DRAFT, design)
         except Exception:
             return False

@@ -6,6 +6,7 @@ from typing import Any
 from tools.vad_training.evolution_overview_tab import EvolutionOverviewTab
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.window_memory import WindowMemory
 
@@ -17,7 +18,7 @@ class RoundsTab:
 
     def __init__(
         self, parent: Any, store: EvolutionRunStore, scale: float,
-        on_edit: Callable[[dict[str, Any], int], Any], on_start: Callable[[dict[str, Any]], Any],
+        on_edit: Callable[..., Any], on_start: Callable[[dict[str, Any]], Any],
         on_message: Callable[[str], Any], memory: WindowMemory,
     ) -> None:
         """Selector and summary above, the round's runs below."""
@@ -78,10 +79,13 @@ class RoundsTab:
             shown = chosen if chosen in names else names[min(1, len(names) - 1)]
             self.__m_menu.set(shown)
             rows = sorted(
-                dict(rounds)[shown], key=lambda row: -(row["rating"] or row["auc"] or 0.0)
+                dict(rounds)[shown], key=lambda row: (
+                    TeacherRating.s_Is(row["spec"]), -(row["rating"] or row["auc"] or 0.0)
+                ),
             )
             rated = [row for row in rows if row["rating"] is not None]
             text = f"{len(rated)} networks"
+            rated = [row for row in rated if not TeacherRating.s_Is(row["spec"])]
             if rated:
                 text += (
                     f" \u00b7 best: {rated[0]['name']} with rating {100 * rated[0]['rating']:.1f}"

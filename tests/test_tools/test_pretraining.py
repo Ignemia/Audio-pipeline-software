@@ -158,6 +158,10 @@ class TestPretraining:
             assert status["state"] == "finished" and "NEAT 1, NEAT 3" in status["text"]
             assert store.m_count_waiting() == {"NEAT 1": 5, "NEAT 3": 5}
             assert len(store.m_list()) == 5, "they are in Your designs, the job is not"
+            found = job.m_results()
+            errors = [-one.fitness for one in found["networks"]]
+            assert len(errors) == 5 and errors == sorted(errors) and errors[0] <= found["start"]
+            assert found["design"]["origin"] == "NEAT 3" and "6 copies" in found["sent"]
             target = tmp_path / "next"
             assert store.m_deliver("NEAT 3", target) == 5
             sent = [order for _, order in EvolutionRunFolder(target).m_take_commands()]
@@ -168,6 +172,7 @@ class TestPretraining:
 
             assert job.m_start(draft, orders, 3) and job.m_cancel()
             assert job.m_work(Path(started[1][-1])) == 0 and job.m_read()["state"] == "stopped"
+            assert job.m_results() == {}, "a cancelled job has nothing to show"
             assert store.m_count_waiting() == {"NEAT 1": 5}, "a cancelled job inserts nothing"
             assert job.m_start({**draft, "genome": None}, orders, 3)
             assert job.m_work(Path(started[2][-1])) == 1 and job.m_read()["state"] == "failed"

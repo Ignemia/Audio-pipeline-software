@@ -2,13 +2,12 @@
 
 from collections.abc import Callable
 from pathlib import Path
-from tkinter import ttk
 from typing import Any
 
-from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolution_overview_tab.utils import Overview_Describe
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.generation_table import GenerationTable
 from tools.vad_training.liked_bar import LikedBar
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas import NetworkCanvas
@@ -17,25 +16,30 @@ from tools.vad_training.network_canvas.utils import (
     Network_From_Model,
 )
 from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.population_view import PopulationView
 from tools.vad_training.run_card import RunCard
 from tools.vad_training.score_chart import ScoreChart
 from tools.vad_training.settings_panel import SettingsPanel
+from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.torch_module_host import TorchModuleHost
-from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.window_memory import WindowMemory
 
 
 class EvolutionOverviewTab:
-    """Front runner: best so far on fixed scenes. Winner: best of one generation's own scenes."""
+    """Front runner: best so far on fixed scenes. Winner: best of one generation's own scenes.
+
+    Population: every network of every generation, with the ways they bred.
+    """
 
     FRONT: str = "Front runner"
     WINNER: str = "Generation winner"
+    POPULATION: str = "Population"
     RESULTS: str = "Results"
     SETTINGS: str = "Training settings"
 
     def __init__(
         self, parent: Any, store: EvolutionRunStore, name: str, scale: float,
-        on_edit: Callable[[dict[str, Any], int], Any], on_start: Callable[[dict[str, Any]], Any],
+        on_edit: Callable[..., Any], on_start: Callable[[dict[str, Any]], Any],
         on_message: Callable[[str], Any], memory: WindowMemory,
     ) -> None:
         """Build the page for one phase of the plan."""
@@ -43,14 +47,14 @@ class EvolutionOverviewTab:
             self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_store: EvolutionRunStore = store
             self.m_name: str = name
-            self.__m_on_edit: Callable[[dict[str, Any], int], Any] = on_edit
+            self.__m_on_edit: Callable[..., Any] = on_edit
             self.__m_on_start: Callable[[dict[str, Any]], Any] = on_start
             self.__m_picked: str = ""
             self.__m_row: dict[str, Any] | None = None
             self.__m_records: list[dict[str, Any]] = []
             self.__m_generation: int = -1
             self.__m_drawn: Any = None
-            self.__m_listed: tuple[str, int] = ("", 0)
+            self.__m_met_genome: Any = None
             self.__m_cards: list[RunCard] = []
             self.__m_rows: list[dict[str, Any]] = []
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
@@ -95,7 +99,7 @@ class EvolutionOverviewTab:
             )
             self.__m_title.grid(row=0, column=0, sticky="w")
             self.__m_view: Any = self.__m_ui.CTkSegmentedButton(
-                head, values=[self.FRONT, self.WINNER], command=self.__m_switch,
+                head, values=[self.FRONT, self.WINNER, self.POPULATION], command=self.__m_switch,
                 font=T.s_Font(12), fg_color=T.RAISED, selected_color=T.ACCENT,
                 selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.RAISED,
             )
@@ -103,14 +107,18 @@ class EvolutionOverviewTab:
             self.__m_view.grid(row=0, column=1, sticky="e")
             self.__m_network: NetworkCanvas = NetworkCanvas(panel, scale)
             self.__m_network.m_widget.grid(row=1, column=0, sticky="nsew", padx=2)
-            self.__m_ui.CTkLabel(
+            self.__m_legend: Any = self.__m_ui.CTkLabel(
                 panel, text="Error on the development scenes \u00b7 lower is better \u00b7 "
                 "stripes: batches with their own scenes \u00b7 click to look at a generation",
                 font=T.s_Font(11), text_color=T.MUTED, anchor="w",
-            ).grid(row=2, column=0, sticky="ew", padx=16, pady=(8, 0))
+            )
+            self.__m_legend.grid(row=2, column=0, sticky="ew", padx=16, pady=(8, 0))
             self.__m_chart: ScoreChart = ScoreChart(panel, scale)
             self.__m_chart.m_widget.grid(row=3, column=0, sticky="ew", padx=8, pady=(0, 8))
             self.__m_chart.m_on_pick = self.m_pick_record
+            self.__m_population: PopulationView = PopulationView(panel, scale, self.__m_met)
+            self.__m_population.m_frame.grid(row=4, column=0, sticky="ew", pady=(0, 8))
+            self.__m_population.m_frame.grid_remove()
             return True
         except Exception:
             raise
@@ -158,27 +166,10 @@ class EvolutionOverviewTab:
             self.__m_settings: SettingsPanel = SettingsPanel(
                 panel, self.__m_store.m_root, on_message, memory
             )
-            holder = self.__m_ui.CTkFrame(panel, fg_color="transparent")
-            holder.grid(row=4, column=0, columnspan=2, sticky="nsew", padx=(14, 6), pady=(0, 12))
-            self.__m_holder: Any = holder
-            holder.grid_rowconfigure(0, weight=1)
-            holder.grid_columnconfigure(0, weight=1)
-            columns = (("at", "Gen", 46), ("error", "Error", 50), ("size", "Neurons", 58),
-                       ("links", "Links", 48), ("batch", "Batch", 44), ("mark", "", 60))
-            self.__m_table: Any = ttk.Treeview(
-                holder, columns=[name for name, _, _ in columns], show="headings",
-                style="Monitor.Treeview", selectmode="browse",
+            self.__m_table: GenerationTable = GenerationTable(panel, self.__m_table_picked)
+            self.__m_table.m_frame.grid(
+                row=4, column=0, columnspan=2, sticky="nsew", padx=(14, 6), pady=(0, 12)
             )
-            for name, title, width in columns:
-                self.__m_table.heading(name, text=title, anchor="w")
-                self.__m_table.column(name, width=width, anchor="w", stretch=name == "mark")
-            self.__m_table.tag_configure("front", foreground=T.SUCCESS)
-            self.__m_table.tag_configure("mine", foreground="#fbbf24")
-            bar = self.__m_ui.CTkScrollbar(holder, command=self.__m_table.yview)
-            self.__m_table.configure(yscrollcommand=bar.set)
-            self.__m_table.grid(row=0, column=0, sticky="nsew")
-            bar.grid(row=0, column=1, sticky="ns")
-            self.__m_table.bind("<<TreeviewSelect>>", self.__m_table_picked)
             return True
         except Exception:
             raise
@@ -214,7 +205,7 @@ class EvolutionOverviewTab:
                 return False
             self.__m_records = self.__m_store.m_read_history(Path(shown["folder"]))
             self.__m_update_buttons(shown)
-            self.__m_update_table(shown)
+            self.__m_table.m_show(shown["folder"], self.__m_records)
             self.__m_settings.m_refresh(shown)
             self.__m_chart.m_show(self.__m_records, self.__m_generation)
             return self.__m_update_network(shown)
@@ -238,54 +229,18 @@ class EvolutionOverviewTab:
             live = state in ("running", "paused") and not legacy
             self.__m_stop.configure(state="normal" if live else "disabled")
             method = row["spec"].get("kind") or row["spec"].get("method", "neat")
-            neat = method == "neat"
-            editable = neat and row["auc"] is not None
+            known = row["auc"] is not None
+            editable = method == "neat" and known
             self.__m_likes.m_edit.configure(state="normal" if editable else "disabled")
-            self.__m_likes.m_show(row if editable else None, self.__m_shown_generation())
-            for widget in (self.__m_likes.m_frame, self.__m_view):
-                if neat:
-                    widget.grid()
-                else:
-                    widget.grid_remove()
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_update_table(self, row: dict[str, Any]) -> bool:
-        """Add new generations on top; a different run starts a new list."""
-        try:
-            folder, listed = self.__m_listed
-            table = self.__m_table
-            if folder != row["folder"] or listed > len(self.__m_records):
-                table.delete(*table.get_children())
-                listed = 0
-            for index in range(listed, len(self.__m_records)):
-                record = self.__m_records[index]
-                best = record.get("best_dev_loss", 0.0)
-                before = self.__m_records[index - 1].get("best_dev_loss") if index else None
-                ahead = before is None or best < before
-                mine = bool(record.get("hand_made"))
-                gradient = "step" in record
-                number = int(record["step"] if gradient else record["generation"])
-                hidden = int(record.get("nodes", 0)) - N.OUTPUT_COUNT
-                size = "" if gradient or hidden < 0 else f"{hidden}"
-                links = f"{record['links']:,}" if "links" in record else ""
-                mark = "yours" if mine else "new best" if ahead else ""
-                mark = f"\u2665 {mark}" if record.get("liked") else mark
-                table.insert(
-                    "", 0, iid=str(index),
-                    values=(f"{number:,}", f"{record.get('dev_loss', best):.3f}", size, links,
-                            record.get("batch", ""), mark),
-                    tags=("mine",) if mine else ("front",) if ahead else (),
-                )
-            if "step" in (self.__m_records or [{}])[-1]:
-                table.heading("at", text="Step")
-                table.heading("size", text="")
-                table.heading("links", text="")
-                table.heading("batch", text="")
-            self.__m_listed = (row["folder"], len(self.__m_records))
+            if self.__m_view.get() != self.POPULATION:
+                self.__m_likes.m_show(row if known else None, self.__m_shown_generation())
+            if method == "gru":  # it does not evolve
+                self.__m_view.grid_remove()
+                if self.__m_view.get() == self.POPULATION:
+                    self.__m_view.set(self.FRONT)
+                    self.__m_place_charts()
+            else:
+                self.__m_view.grid()
             return True
         except Exception:
             return False
@@ -293,8 +248,12 @@ class EvolutionOverviewTab:
             pass
 
     def __m_update_network(self, row: dict[str, Any]) -> bool:
-        """Draw the front runner or the picked generation's winner."""
+        """Draw the front runner, the picked generation's winner, or the picked network."""
         try:
+            crowd = self.__m_view.get() == self.POPULATION
+            if crowd:
+                again, self.__m_drawn = self.__m_drawn != self.POPULATION, self.POPULATION
+                return self.__m_population.m_show(row, self.__m_records, again)
             winner = self.__m_view.get() == self.WINNER and self.__m_generation >= 0
             folder = Path(row["folder"])
             mark = (row["folder"], self.__m_generation if winner else row["best"],
@@ -307,7 +266,7 @@ class EvolutionOverviewTab:
                 model = self.__m_store.m_read_model(folder)
                 self.__m_title.configure(text=f"{row['name']} \u00b7 front runner")
                 self.__m_facts.configure(text=Overview_Describe(
-                    row, model, TrainingRating.s_Load(self.__m_store.m_root)
+                    row, model, TeacherRating.s_LoadFor(self.__m_store.m_root, row["spec"])
                 ))
                 view = Network_From_Model(model) if model is not None else None
                 fresh = row["state"] == "waiting"
@@ -344,7 +303,8 @@ class EvolutionOverviewTab:
         """Drop the picked run and generation: other runs are shown from now on."""
         try:
             self.__m_picked, self.__m_generation = "", -1
-            self.__m_view.set(self.FRONT)
+            if self.__m_view.get() == self.WINNER:
+                self.__m_view.set(self.FRONT)
             return True
         except Exception:
             return False
@@ -356,7 +316,10 @@ class EvolutionOverviewTab:
         try:
             self.__m_picked = self.__m_rows[index]["folder"]
             self.__m_generation = -1
-            self.__m_view.set(self.FRONT)
+            gradient = self.__m_rows[index]["spec"].get("kind") == "gru"
+            if gradient or self.__m_view.get() == self.WINNER:  # the population stays in view
+                self.__m_view.set(self.FRONT)
+            self.__m_place_charts()
             return self.m_refresh(self.__m_rows)
         except Exception:
             return False
@@ -370,23 +333,54 @@ class EvolutionOverviewTab:
             if self.__m_row is not None:  # stay with this run, even when another one leads later
                 self.__m_picked = self.__m_row["folder"]
             self.__m_view.set(self.WINNER)
-            if self.__m_table.selection() != (str(index),):
-                self.__m_table.selection_set(str(index))
-                self.__m_table.see(str(index))
+            self.__m_place_charts()
+            self.__m_table.m_select(index)
             return self.m_refresh(self.__m_rows)
         except Exception:
             return False
         finally:
             pass
 
-    def __m_table_picked(self, event: Any) -> bool:
+    def __m_table_picked(self, index: int) -> bool:
         """A generation was clicked in the list."""
         try:
-            del event
-            chosen = self.__m_table.selection()
-            if not chosen or int(chosen[0]) == self.__m_generation:
-                return False
-            return self.m_pick_record(int(chosen[0]))
+            return index != self.__m_generation and self.m_pick_record(index)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_met(self, genome: Any, title: str, facts: str) -> bool:
+        """A network was picked in the population: draw it, and let the user like or edit it."""
+        try:
+            if self.__m_view.get() != self.POPULATION:
+                return False  # read in the background; meanwhile the view has changed
+            self.__m_met_genome = genome
+            self.__m_title.configure(text=title)
+            self.__m_facts.configure(text=facts)
+            self.__m_likes.m_show_network(
+                self.__m_row, genome, self.__m_population.m_get_origin()
+            )
+            view = Network_From_Genome(genome) if genome is not None else None
+            return self.__m_network.m_show(view, self.__m_population.GONE if facts else "")
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_place_charts(self) -> bool:
+        """Show the dots of all networks, or the curve of the best ones."""
+        try:
+            crowd = self.__m_view.get() == self.POPULATION
+            for widget, wanted in (
+                (self.__m_population.m_frame, crowd), (self.__m_legend, not crowd),
+                (self.__m_chart.m_widget, not crowd),
+            ):
+                if wanted:
+                    widget.grid()
+                else:
+                    widget.grid_remove()
+            return crowd
         except Exception:
             return False
         finally:
@@ -397,14 +391,14 @@ class EvolutionOverviewTab:
         try:
             if value == self.SETTINGS:
                 self.__m_facts.grid_remove()
-                self.__m_holder.grid_remove()
+                self.__m_table.m_frame.grid_remove()
                 self.__m_settings.m_frame.grid(
                     row=3, column=0, rowspan=2, columnspan=2, sticky="nsew", padx=8, pady=(10, 12)
                 )
             else:
                 self.__m_settings.m_frame.grid_forget()
                 self.__m_facts.grid()
-                self.__m_holder.grid()
+                self.__m_table.m_frame.grid()
             return True
         except Exception:
             return False
@@ -412,8 +406,9 @@ class EvolutionOverviewTab:
             pass
 
     def __m_switch(self, value: str) -> bool:
-        """Front runner or generation winner; without a choice the latest generation is shown."""
+        """Change the view; without a picked generation the latest winner is shown."""
         try:
+            self.__m_place_charts()
             if value == self.WINNER and self.__m_generation < 0 and self.__m_records:
                 return self.m_pick_record(len(self.__m_records) - 1)
             return self.m_refresh(self.__m_rows)
@@ -460,7 +455,10 @@ class EvolutionOverviewTab:
         try:
             if self.__m_row is None:
                 return False
-            self.__m_on_edit(self.__m_row, self.__m_shown_generation())
+            crowd = self.__m_view.get() == self.POPULATION
+            genome = self.__m_met_genome if crowd else None
+            origin = self.__m_population.m_get_origin() if crowd else ""
+            self.__m_on_edit(self.__m_row, self.__m_shown_generation(), genome, origin)
             return True
         except Exception:
             return False
