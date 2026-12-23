@@ -22,7 +22,7 @@ SETTLE_SECONDS: float = 0.5
 LONGEST_LOOK: float = 60.0  # a longer pause between two looks: the computer slept
 
 # megabytes of the graphics card that one more run takes; all GRUs train in one process
-NEEDED: dict[str, float] = {"gru": 4000.0, "hybrid": 2000.0, "neat": 1500.0}
+NEEDED: dict[str, float] = {"gru": 4000.0, "hybrid": 3200.0, "neat": 1500.0}
 
 
 def Queue_Next_Round(

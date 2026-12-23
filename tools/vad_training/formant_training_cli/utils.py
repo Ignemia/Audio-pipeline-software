@@ -9,7 +9,11 @@ from pathlib import Path
 import numpy as np
 
 from tools.vad_training.enums import ManifestRole, VocalStyle
-from tools.vad_training.formant_scene_mixer.utils import Formant_Default_Loader, Formant_Split_Of
+from tools.vad_training.formant_scene_mixer.utils import (
+    WHISPERS,
+    Formant_Default_Loader,
+    Formant_Split_Of,
+)
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.speaker_band_labeler import SpeakerBandLabeler
@@ -22,6 +26,7 @@ AMBIENT_LABELS: frozenset[str] = frozenset(
      "Stream"}
 )
 WHISPER_LABEL: str = "Whispering"
+WHISPER_SOURCE: str = "source.json"  # {"name", "licence", "author"} of one set of recordings
 VOICE_LABELS: frozenset[str] = frozenset(
     {"Human_voice", "Speech", "Singing", "Male_speech_and_man_speaking",
      "Female_speech_and_woman_speaking", "Child_speech_and_kid_speaking"}
@@ -100,10 +105,12 @@ def Formant_Fsd50k_Entries(data_dir: Path) -> list[ManifestEntry]:
                 elif name in picked:
                     role = ManifestRole.EVENT
                 if role is not None:
-                    author = f"{info[name].get('uploader', '')} (Freesound {name})"
+                    uploader = info[name].get("uploader", "")
+                    author = f"{uploader} (Freesound {name})"
+                    speaker = f"freesound-{uploader}" if role == ManifestRole.SPEECH else ""
                     entries.append(
                         ManifestEntry(
-                            path.as_posix(), "fsd50k", licence, role, "", author, style
+                            path.as_posix(), "fsd50k", licence, role, speaker, author, style
                         )
                     )
         return entries
@@ -113,10 +120,32 @@ def Formant_Fsd50k_Entries(data_dir: Path) -> list[ManifestEntry]:
         pass
 
 
+def Formant_Whisper_Entries(data_dir: Path) -> list[ManifestEntry]:
+    """Whisper recordings under whisper/<source>/<train or dev>/<speaker>/, whole speakers each."""
+    try:
+        entries = []
+        for note in sorted((data_dir / WHISPERS).glob(f"*/{WHISPER_SOURCE}")):
+            about = json.loads(note.read_text(encoding="utf-8"))
+            for path in sorted(note.parent.glob("*/*/*.flac")):
+                entries.append(
+                    ManifestEntry(
+                        path.as_posix(), about["name"], about["licence"], ManifestRole.SPEECH,
+                        f"{note.parent.name}-{path.parent.name}", about["author"],
+                        VocalStyle.WHISPER,
+                    )
+                )
+        return entries
+    except Exception as exc:
+        raise RuntimeError(f"whisper scan failed: {exc}") from exc
+    finally:
+        pass
+
+
 def Formant_Collect_Entries(data_dir: Path) -> list[ManifestEntry]:
     """Every non-sealed clip the tools may use."""
     try:
         entries = Formant_Librispeech_Entries(data_dir) + Formant_Fsd50k_Entries(data_dir)
+        entries += Formant_Whisper_Entries(data_dir)
         for path in sorted((data_dir / "musan/noise").rglob("*.wav")):
             entries.append(
                 ManifestEntry(path.as_posix(), "musan", CC_BY_4, ManifestRole.NOISE)

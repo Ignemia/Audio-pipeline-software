@@ -14,7 +14,9 @@ from tools.vad_training.formant_scene_mixer.utils import (
     Formant_Rms,
     Formant_Shift_Bands,
     Formant_Shift_Voice,
+    Formant_Speaker_Shares,
     Formant_Split_Of,
+    Formant_Whisper_Marks,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.manifest_entry import ManifestEntry
@@ -73,6 +75,9 @@ class FormantSceneMixer:
                     self.__m_steady.append(entry)
                 elif entry.m_role == ManifestRole.EVENT:
                     self.__m_events.append(entry)
+            self.__m_whisper_shares: np.ndarray = Formant_Speaker_Shares(
+                [entry.m_speaker_id for entry in self.__m_whisper]
+            )
             self.__m_speakers: list[str] = sorted(self.__m_speech)
             self.__m_responses: list[str] = [
                 path for path in (responses or []) if Formant_Split_Of(path) == split
@@ -188,41 +193,49 @@ class FormantSceneMixer:
                 audio[begin : begin + part.shape[0]] = part * gain
                 labels[position : position + marks.shape[0]] = marks
                 position += marks.shape[0] + int(rng.uniform(0.6, 2.5) * 50)
-            if self.__m_responses and rng.random() < K.ROOM_PROBABILITY:
-                chosen = self.__m_responses[rng.integers(len(self.__m_responses))]
-                response = self.__m_loader(chosen)
-                audio = Formant_Apply_Room(audio, response)
-            return audio, labels
+            return self.__m_place_in_room(rng, audio), labels
         except Exception:
             raise
         finally:
             pass
 
     def __m_place_whisper(self, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
-        """Place one or two whisper clips, labelled by their own level."""
+        """Place one or two whisper clips, labelled by their own level; hiss is no whisper."""
         try:
             audio = np.zeros(K.SCENE_HOPS * K.HOP_SAMPLES, dtype=np.float32)
             labels = np.zeros(K.SCENE_HOPS, dtype=bool)
             position = int(rng.uniform(0.3, 1.5) * 50)
             while position < K.SCENE_HOPS - 50:
-                entry = self.__m_whisper[rng.integers(len(self.__m_whisper))]
-                piece = self.__m_loader(entry.m_path)[: 5 * K.SAMPLE_RATE]
-                frames = min(piece.shape[0] // K.HOP_SAMPLES, K.SCENE_HOPS - position)
-                if frames < 5:
-                    break
-                part = piece[: frames * K.HOP_SAMPLES]
-                levels = 10.0 * np.log10(
-                    np.mean(part.reshape(frames, K.HOP_SAMPLES) ** 2, axis=1) + 1e-12
-                )
-                marks = self.__m_reader.m_fill_gaps(
-                    levels > np.percentile(levels, 95) - K.WHISPER_LABEL_BELOW_DB
-                )
-                gain = K.SPEECH_RMS * 0.3 / Formant_Rms(part)
+                chosen = rng.choice(len(self.__m_whisper), p=self.__m_whisper_shares)
+                shift = float(rng.uniform(*K.VOICE_SHIFT)) if self.__m_shifts(rng) else 1.0
+                whole = Formant_Shift_Voice(self.__m_loader(self.__m_whisper[chosen].m_path), shift)
+                marks = self.__m_reader.m_fill_gaps(Formant_Whisper_Marks(whole))
+                spoken = np.flatnonzero(marks)
+                if spoken.shape[0] == 0:  # too short, or its own background covers the whisper
+                    position += 5
+                    continue
+                first = max(0, spoken[0] - 25)
+                marks = marks[first : first + min(250, K.SCENE_HOPS - position)]
+                part = whole[first * K.HOP_SAMPLES : (first + marks.shape[0]) * K.HOP_SAMPLES]
+                heard = part[np.repeat(marks, K.HOP_SAMPLES)]
+                gain = K.SPEECH_RMS * K.WHISPER_LEVEL / Formant_Rms(heard if marks.any() else part)
                 begin = position * K.HOP_SAMPLES
                 audio[begin : begin + part.shape[0]] = part * gain
-                labels[position : position + frames] = marks
-                position += frames + int(rng.uniform(0.6, 2.0) * 50)
-            return audio, labels
+                labels[position : position + marks.shape[0]] = marks
+                position += marks.shape[0] + int(rng.uniform(0.6, 2.0) * 50)
+            return self.__m_place_in_room(rng, audio), labels
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_place_in_room(self, rng: np.random.Generator, audio: np.ndarray) -> np.ndarray:
+        """Let some voices sound in a room."""
+        try:
+            if not self.__m_responses or rng.random() >= K.ROOM_PROBABILITY:
+                return audio
+            chosen = self.__m_responses[rng.integers(len(self.__m_responses))]
+            return Formant_Apply_Room(audio, self.__m_loader(chosen))
         except Exception:
             raise
         finally:

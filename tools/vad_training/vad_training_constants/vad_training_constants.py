@@ -9,7 +9,9 @@ class VadTrainingConstants:
     FRAME_SAMPLES: int = 512
     N_MELS: int = 64
     SEGMENT_FRAMES: int = 100
-    SHIPPABLE_LICENSES: frozenset[str] = frozenset({"CC0-1.0", "CC-BY-4.0", "CC-BY-3.0"})
+    SHIPPABLE_LICENSES: frozenset[str] = frozenset(
+        {"CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "MIT"}
+    )
     FSD50K_SOURCE: str = "FSD50K"
     FSD50K_SINGING_CLASSES: frozenset[str] = frozenset(
         {"Singing", "Male_singing", "Female_singing", "Child_singing", "Choir", "Humming"}
