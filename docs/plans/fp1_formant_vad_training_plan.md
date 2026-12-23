@@ -4,7 +4,7 @@ Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. T1, T2 and T3
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_implementation_plan.md`](./fp1_formant_vad_implementation_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
-Evolves one small network with NEAT on the GPU that gives all eleven outputs: activate, and base and range of five formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.
+Evolves one small network with NEAT on the GPU that gives all fourteen outputs: open, the kind of voice (speech, whisper, singing), and base and range of five formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.
 
 ## Data
 
@@ -20,6 +20,7 @@ Evolves one small network with NEAT on the GPU that gives all eleven outputs: ac
 | Crying | FSD50K, about 80 and 35 clips; few, so results will be less certain | CC0 / CC BY | not downloaded |
 | Other sounds | FSD50K: singing 351, shouting 195, cheering 181, screaming 218, gasps 56, sighs 62, finger snaps 112, throat clearing about 50, coughs 239, sneezes 60, burps 207 | CC0 / CC BY | partly |
 | Whisper for training | FSD50K whispering, 153 clips from 23 people (development: 67 clips); since 2026-12-23 also 9.3 hours from nine speakers, and 1.4 hours from two others for development (D71) | CC0 / CC BY / MIT | yes |
+| Singing for training | FSD50K singing; since 2026-12-23 also VocalSet, vocadito and EMVD, 8.6 hours in all (D74) | CC0 / CC BY | yes |
 | Raspberries, whistling, humming, beatboxing | almost nothing usable | - | later, see BACKLOG.md |
 | Whisper and coughs for testing | EARS | CC BY-NC 4.0, test only | partly |
 | Real false triggers | KD-018 captures | private, test only, never committed | yes |
@@ -32,8 +33,8 @@ Data lives in `data/vad/fp1` (git-ignored, currently 24 GB). Do not delete it if
 
 ## Method
 
-1. **Scenes.** 10 s each: 35 % speech at -5 to 30 dB signal-to-noise, 30 % whisper, 25 % object sounds only, 10 % steady noise only (D71). Levels, rooms and band limits vary.
-2. **Loss.** For Activate: balanced cross-entropy per hop, plus a penalty when a scene without speech opens the gate. For the ten band values: the error in base and range on a logarithmic scale, only during speech.
+1. **Scenes.** 10 s each: 28 % speech at -5 to 30 dB signal-to-noise, 26 % whisper, 21 % singing, 18 % object sounds only, 7 % steady noise only. In 40 % of the scenes with a voice another kind of voice takes over (D74). Levels, rooms and band limits vary.
+2. **Loss.** For Open: cross-entropy per hop, balanced between noise and each kind of voice, plus penalties for noise let through. For the three kinds: cross-entropy where a voice is. The ten band values are measured, but not trained for (D75).
 3. **NEAT.** The data always has 16 bands and labels for five formants. Networks start with the first 12 bands wired to activate, formants 1 to 3 and 2 hidden nodes. Formants 4 and 5 are off: their outputs and the four high bands have no links. Each new child has a 10 % chance that one of them is switched on, which links its two outputs and the high bands (D24). Evolution adds and removes links and nodes, and changes weights, biases and time constants. All 1,000 networks of a generation are scored together on the RTX 4070 Ti. A brief CPU trial ran about 10 generations per second with 240 networks. T3 measures the GPU rate; if the GPU is not faster, the CPU version is used.
 4. **Fair comparison.** NEAT, HYBRID and GRU get the same features, scenes, size limit (800 trained values), time cap (60 minutes per seed) and five seeds. The cap adds up to at most 15 hours and can run overnight. The sound networks are smaller and capped at 15 minutes per seed: 10 sounds, two methods and three seeds add at most 15 hours.
 5. **Reporting.** Mean and spread over seeds, with 95 % intervals resampled by speaker. Every run logs its settings, seed, data list and code version.
@@ -178,12 +179,12 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D5**: Speech labels come from word alignments, not from Silero, which would pass on Silero's blind spots.
 - **D6**: The study's test sets were used to choose designs, so they become development data. A new sealed test set is opened once.
 - **D7**: Steady noise is trained explicitly, because passing it was the probe's main weakness.
-- **D8**: One network gives all eleven outputs, as requested. If the bands make detection worse, evolution runs in two stages: first Activate, then the ten band outputs are added while the Activate part stays fixed.
+- **D8**: One network gives all outputs, as requested (fourteen since D74). If the bands make detection worse, evolution runs in two stages: first Open, then the ten band outputs are added while the first part stays fixed. Since D75 the bands no longer influence the training.
 - **D9**: The target for base and range is the speaker's own range over all their clean speech, matching the slow adaptation in O1 of the implementation plan. Fast tracking of each vowel would need a different label and probably finer input bands.
 - **D10**: Formant labels come from our own LPC tracker. Praat's Python package is GPL, so Praat is only run separately to cross-check a sample. The hand-corrected VTR labels need the TIMIT recordings, which must be licensed.
 - **D11**: Band loss counts only during speech, and not for whisper, where the first formant is often missing.
 - **D12**: The sound networks train after the main one, on the same bands. If 16 bands are not enough, two inputs may be added in T6b: the level at 5.5 to 7 kHz (claps) and the flutter within a hop.
-- **D13**: Laughing and crying are neither speech nor noise for the speech network: hops with them are left out of its training, and the sound networks decide about them. The same applies to singing, shouting, gasping and sighing.
+- **D13**: Laughing and crying are neither speech nor noise for the speech network: hops with them are left out of its training, and the sound networks decide about them. The same applies to shouting, gasping and sighing. Singing is a voice of its own kind since D74.
 - **D17**: Manual changes are allowed at any time (your decision). A run with at least one manual child is marked GUIDED. It can win and ship like any other, but only untouched runs count when NEAT is compared with normal training. Otherwise that comparison would measure your skill, not NEAT's.
 - **D18**: A manual child is an ordinary child: it is scored, grouped into species and bred like the rest, and it dies out if it scores badly. Only 'keep for N generations' protects it.
 - **D19**: The window shows development scores only. The sealed test is never visible there, so nobody can steer towards it.
@@ -241,6 +242,12 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D71**: 30 % of the scenes are whispers instead of 10 % (your decision, 2026-12-23: 25 to 35 %), and three more sets are used: the whispered dictation (one speaker), the Claris Hindi whispers and the parallel whisper set of the ISIP laboratory (one speaker). Two Hindi speakers are kept for development; one is left out because the hiss covers the whispering. A speaker is drawn by the root of their number of clips, so the largest voice has about a sixth of the whispers. Whispers now also get rooms and shifted voices like speech. There are 400 development scenes instead of 300, so that whispers are judged on about 130 scenes instead of 27. Ratings of rounds up to 10 were measured on the old scenes and cannot be compared directly.
 - **D72**: A pause full of hiss is no longer labelled as whisper (2026-12-23). The old rule marked everything within 25 dB of a clip's loudest parts. Most new recordings have only 9 to 20 dB between whisper and background, so it marked all of their pauses. Now a moment counts when it lies at least a quarter of the way from the clip's background to its whisper, measured from 300 to 7,000 Hz. Tested on 117 clean clips with hiss added 6 to 40 dB below the whisper: 71 to 99 % of the whisper is found and at most 1 % of the pauses are marked; the old rule marked 27 to 100 % of them.
 - **D73**: Resonances are scored only on normal speech, never on whispers or singing (your decision, 2026-12-23). For whispers this was already so: the resonance score is an average over moments of normal speech only, so more whispers do not water it down. Singing will need a mark of its own, because a scene with a voice but without resonance labels counts as whisper today.
+- **D74**: The network says when to open and what kind of voice it hears (your decision, 2026-12-23): outputs Open, Speech, Whisper and Singing instead of one Activate. Singing is trained with at least 20 % of the scenes, so that it can be told from speech. Changes of the kind within a scene are needed, or a network keeps its first guess. All training before this is set aside in `runs_eleven_outputs`, and the rounds start again at 1. Plan and measurements: `fp1_voice_kinds_plan.md`.
+- **D75**: A network is accepted with an opening error below 2.5 % and at least 80 % right for each kind of voice (your decision, 2026-12-23). Resonances only add to a rating, never take away or block, and are not trained for. This replaces the limits for speech, noise, whispers and resonances, and ends the part of D25 and D57 about resonances.
+- **D76**: A round lasts about 30 minutes (your decision, 2026-12-23): 15 for the GRUs together, 15 for HYBRID and NEAT together. Most progress comes in the first minutes, and more rounds give more variety. This changes D37 and D67.
+- **D77**: Every batch of every NEAT generation holds the best network of all NEAT and HYBRID runs, once unchanged and once mutated (your decision, 2026-12-23). The rating with the cost for size decides which one is the best. This comes on top of the networks D65 sends.
+- **D78**: The training window, its test windows and all training programs never take the focus, the mouse or the front, and run below normal priority (your rule, 2026-12-23).
+- **D79**: The final shrinking of a HYBRID winner (D45) also stops when the training error rises by more than 2 %. The rating alone missed it when the opening level moved: in a trial the error rose from 2.56 to 3.69, the app's own setting let 84 % of the noise through, and the rating stayed within its 2 points.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
@@ -333,13 +340,13 @@ Budgets, mixing shares and gate limits.
 
 - `SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)`
 - `MAX_TRAINED_VALUES: int = 800`
-- `POPULATION: int = 1024`
-- `MINUTES_PER_SEED: int = 60`
+- `POPULATION: int = 1024` (training window: 512, D76)
+- `MINUTES_PER_SEED: int = 60` (training window: 15, D76)
 - `BATCH_SCENES: int = 128`
 - `SCENE_SECONDS: float = 10.0`
 - `VOICE_SPLIT_HZ: float = 165.0`
 - `HIGH_FORMANT_ON_PROBABILITY: float = 0.10`
-- `SCENE_MIX: speech 0.35, sounds only 0.25, steady noise only 0.10, whisper 0.30` (D71)
+- `SCENE_MIX: speech 0.28, whisper 0.26, singing 0.21, sounds only 0.18, steady noise only 0.07` (D74)
 - `loss weights: see TrainingRating`
 - `GATE_LIMITS: dict[FormantGateId, dict[str, float]] (values in section Gates)`
 

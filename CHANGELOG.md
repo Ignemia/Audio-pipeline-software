@@ -14,6 +14,7 @@ once Phase 3 is fully implemented.
 ## Formant activation VAD node (2026-12-21, issue #1, steps I2 to I5)
 
 - **New optional node "Formant activation VAD"** (`formant_vad`): the same gate as the Speech Gate, driven by a tiny network that reads 12 formant bands. It runs in the audio thread and needs no download and no `onnxruntime`. **No trained network ships yet**, so for now it passes audio through with its lookahead delay (or stays silent when set to fail closed). It is not in the default chain, and the webapp does not show it yet.
+- **Kind of voice** (2026-12-23): the network now has an output of its own for opening the gate and three more that say speech, whisper or singing. The node reports the kind as `voice_kind`. Model files with eleven outputs are refused with a clear message; none was ever shipped.
 - **Shared gate code**: fades, hold, level check, presets and parameters now live in `voice_gate_common`. The Speech Gate behaves exactly as before.
 - **Settings import**: the report shows up to 400 entries instead of 200, because a full settings file no longer fitted.
 
