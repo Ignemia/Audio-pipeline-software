@@ -249,6 +249,9 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D78**: The training window, its test windows and all training programs never take the focus, the mouse or the front, and run below normal priority (your rule, 2026-12-23).
 - **D79**: The final shrinking of a HYBRID winner (D45) also stops when the training error rises by more than 2 %. The rating alone missed it when the opening level moved: in a trial the error rose from 2.56 to 3.69, the app's own setting let 84 % of the noise through, and the rating stayed within its 2 points.
 - **D80**: Memory of the graphics card is kept for 30 seconds for a run that starts, and HYBRID starts before NEAT. In a trial round five NEAT runs started within 12 seconds, before the memory of the first showed up, and the card reached 83 % instead of the 80 % at most. Measured per run: NEAT 0.9 GB, HYBRID 1.5 to 2.3 GB.
+- **D81**: A round follows a fixed timetable of about 45 minutes ([plan](fp1_round_schedule_plan.md)) instead of runs sharing 15 minutes: NEAT got about 3 minutes per run that way (your decision). The GRU on the processor is removed.
+- **D82**: The copied GRU is slimmed by a search over up to 500 versions and the best rated one goes on; this replaces the limit of at most 10 % lost rating (your decision).
+- **D83**: A HYBRID run without a lower error for 5 generations adds and removes neurons much more often, and new neurons get half of the possible connections (your decision).
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
