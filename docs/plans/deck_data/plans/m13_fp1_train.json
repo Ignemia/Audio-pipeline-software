@@ -5,7 +5,7 @@
   "version": "4.0",
   "status": "implementing",
   "title": "Formant Activation VAD: Training and Evaluation",
-  "summary": "Evolves one small network with NEAT on the GPU that gives all eleven outputs: activate, and base and range of five formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.",
+  "summary": "Evolves one small network with NEAT on the GPU that gives all fourteen outputs: open, the kind of voice (speech, whisper, singing), and base and range of five formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.",
   "source_md": "docs/plans/fp1_formant_vad_training_plan.md",
   "research": [
     {
@@ -1183,7 +1183,7 @@
     },
     {
       "id": "D8",
-      "text": "One network gives all eleven outputs, as requested. If the bands make detection worse, evolution runs in two stages: first Activate, then the ten band outputs are added while the Activate part stays fixed."
+      "text": "One network gives all outputs, as requested (fourteen since D74). If the bands make detection worse, evolution runs in two stages: first Open, then the ten band outputs are added while the first part stays fixed. Since D75 the bands no longer influence the training."
     },
     {
       "id": "D9",
@@ -1264,6 +1264,22 @@
     {
       "id": "D16",
       "text": "The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4."
+    },
+    {
+      "id": "D74",
+      "text": "The network says when to open and what kind of voice it hears (your decision, 2026-12-23): outputs Open, Speech, Whisper and Singing instead of one Activate. Singing is trained with at least 20 % of the scenes. All training before this is set aside and the rounds start again at 1."
+    },
+    {
+      "id": "D75",
+      "text": "A network is accepted with an opening error below 2.5 % and at least 80 % right for each kind of voice (your decision, 2026-12-23). Resonances only add to a rating, never take away or block, and are not trained for."
+    },
+    {
+      "id": "D76",
+      "text": "A round lasts about 30 minutes (your decision, 2026-12-23): 15 for the GRUs together, 15 for HYBRID and NEAT together."
+    },
+    {
+      "id": "D77",
+      "text": "Every batch of every NEAT generation holds the best network of all NEAT and HYBRID runs, once unchanged and once mutated (your decision, 2026-12-23)."
     }
   ],
   "progress": "Five formants and 16 bands. T1, T2 and T3a are done and a 5-generation check run works; T3b (the training window) and T4 are done, T5 is partly done. The label report awaits review."

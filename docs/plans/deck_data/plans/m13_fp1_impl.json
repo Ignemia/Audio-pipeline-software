@@ -6,7 +6,7 @@
   "status": "implementing",
   "progress": "Five formants and 16 bands. Steps I1 to I5 and I5b are done; the five formant outputs (I6) are next. Until a trained model ships, the node passes audio through unchanged.",
   "title": "Formant Activation VAD Node",
-  "summary": "A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers five optional outputs that carry the speaker's first to fifth formant ranges. One tiny recurrent network, evolved with NEAT, produces those eleven control values. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.",
+  "summary": "A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers five optional outputs that carry the speaker's first to fifth formant ranges. One tiny recurrent network, evolved with NEAT, produces those bands, decides when the gate opens and says whether a voice speaks, whispers or sings. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.",
   "source_md": "docs/plans/fp1_formant_vad_implementation_plan.md",
   "research": [
     {
@@ -444,7 +444,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/formant_vad/speech_network/speech_network.py",
-      "doc": "A network with memory: features in, control values out (11 for speech and formants, 1 per sound).",
+      "doc": "A network with memory: features in, control values out (14 for voices and formants, 1 per sound).",
       "attributes": [],
       "methods": [
         {
@@ -530,9 +530,10 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/formant_vad/formant_decision/formant_decision.py",
-      "doc": "The eleven network outputs in real units.",
+      "doc": "The fourteen network outputs in real units.",
       "attributes": [
-        "m_activate_probability: float (0 to 1)",
+        "m_open_probability: float (0 to 1)",
+        "m_kind_probabilities: np.ndarray (speech, whisper, singing)",
         "m_base_hz: np.ndarray (5 lower edges)",
         "m_range_hz: np.ndarray (5 widths)"
       ],
@@ -540,7 +541,7 @@
         {
           "name": "m_update",
           "signature": "(raw: np.ndarray) -> bool",
-          "doc": "Map 11 raw values to a probability and to Hz, inside the limits."
+          "doc": "Map 14 raw values to probabilities and to Hz, inside the limits."
         }
       ]
     },
@@ -867,8 +868,8 @@
       "attributes": [
         "DEFAULT_NAME: str = \"Formant activation VAD\"",
         "MODEL_FILE_NAME: str = \"formant_vad.json\"",
-        "SCHEMA_VERSION: int = 1",
-        "OUTPUT_COUNT: int = 11",
+        "SCHEMA_VERSION: int = 3",
+        "OUTPUT_COUNT: int = 14",
         "FORMANT_COUNT: int = 5",
         "EVENT_HOLD_MS: float = 300.0",
         "MAX_NODES: int = 64",
@@ -1304,7 +1305,7 @@
           "from": "FormantDetector",
           "to": "FormantVadNode",
           "text": "FormantDecision per hop",
-          "note": "activate, 5 bases, 5 ranges"
+          "note": "open, 3 kinds of voice, 5 bases, 5 ranges"
         },
         {
           "from": "FormantVadNode",
@@ -1649,7 +1650,7 @@
       "id": "FP1-I-09",
       "file": "tests/test_dsp/test_evolved_speech_network.py",
       "name": "test_matches_hand_computed_network",
-      "verifies": "A small network with a loop and 11 outputs matches hand-computed values; reset repeats them.",
+      "verifies": "A small network with a loop and several outputs matches hand-computed values; reset repeats them.",
       "threshold": "1e-6",
       "status": "written"
     },
@@ -1793,7 +1794,7 @@
     },
     {
       "id": "D3",
-      "text": "Activate is one yes/no for all four outputs. The network gives a value from 0 to 1, and the usual sensitivity, hold and hysteresis turn it into a steady yes or no."
+      "text": "Open is one yes/no for all six outputs. The network gives a value from 0 to 1, and the usual sensitivity, hold and hysteresis turn it into a steady yes or no."
     },
     {
       "id": "D4",
@@ -1821,7 +1822,7 @@
     },
     {
       "id": "D10",
-      "text": "Each sound has its own tiny network instead of extra outputs on the main one. The main network keeps its eleven outputs, a sound can be added or left out without touching the others, and learning laughter cannot make speech detection worse."
+      "text": "Each sound has its own tiny network instead of extra outputs on the main one. Singing is the exception since D26. A sound can be added or left out without touching the others, and learning laughter cannot make speech detection worse."
     },
     {
       "id": "D11",
@@ -1881,11 +1882,15 @@
     },
     {
       "id": "D25",
-      "text": "Outputs 4 and 5 are off by default (your decision). The node offers them only when the loaded model drives them and they passed gate F. The network always has eleven outputs and 16 inputs, so no later format change is needed."
+      "text": "Outputs 4 and 5 are off by default (your decision). The node offers them only when the loaded model drives them and they passed gate F. The network always has 14 outputs and 16 inputs, so no later format change is needed."
     },
     {
       "id": "D22",
       "text": "Coughing/sneezing and burping are off by default (your decision). Throat clearing gets its own switch, on by default, because people use it as a signal. It sounds much like coughing and there are few clips, so if the two cannot be told apart (gate E), throat clearing joins the coughing switch."
+    },
+    {
+      "id": "D26",
+      "text": "The network itself says whether a voice speaks, whispers or sings (your decision, 2026-12-23), because equaliser, limiter and compressor may later depend on it. That use gets its own plan. The node reports the kind as voice_kind; no separate network for singing is needed."
     }
   ]
 }
