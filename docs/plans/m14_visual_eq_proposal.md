@@ -1,6 +1,6 @@
 # M14 Visual EQ: research findings and design
 
-Date: 2026-12-22. Branch: `feature/M-14-visual_graphic_eq` (from `dev` `03ec4c0`).
+Date: 2026-12-22. Branch: `feature/M-14-M-15-visual_graphic_eq` (from `dev` `03ec4c0`).
 Status: design with the maintainer's decisions of 2026-12-22. It is not an implementation plan: no classes,
 signatures or tasks.
 
