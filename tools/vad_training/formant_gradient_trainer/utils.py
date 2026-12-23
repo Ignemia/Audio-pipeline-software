@@ -27,7 +27,8 @@ def Formant_Losses(
     """Return the NEAT loss of every network in (networks, scenes, hops, 11) values.
 
     hard=True is exactly PopulationEvaluator's number (used to pick the model). For training the
-    "did a quiet scene open" step is replaced by the mean of its most confident hops.
+    "did a quiet scene open" step is replaced by the mean of its most confident hops, and open or
+    closed by how sure the network is.
     """
     try:
         burn = K.BURN_IN_HOPS
@@ -47,6 +48,9 @@ def Formant_Losses(
                 likely = torch.sigmoid(logit[:, quiet])
                 opened = likely.topk(SOFT_OPEN_HOPS, dim=2).values.mean(dim=2)
             loss = loss + rating.m_opening_penalty * opened.mean(dim=1)
+        leaking = (logit > 0.0).float() if hard else torch.sigmoid(logit)
+        leaked = (leaking * ~speech).sum(dim=(1, 2)) / (~speech).sum().clamp(min=1)
+        loss = loss + rating.m_open_time_penalty * leaked
         whispered = speech & ~torch.isfinite(targets).any(dim=1)[:, None]
         missed = (logit <= 0.0).float() if hard else torch.sigmoid(-logit)
         dropped = (missed * whispered).sum(dim=(1, 2)) / whispered.sum().clamp(min=1)
@@ -57,7 +61,12 @@ def Formant_Losses(
         error = Rating_Band_Loss(torch, rating, values, torch.nan_to_num(wanted))
         shares = torch.tensor(rating.m_formant_weights, device=answers.device)
         bands = (error * use).sum(dim=(1, 2, 3)) / (use * shares).sum().clamp(min=1e-6)
-        loss = (rating.m_speech_power * loss + bands) / (rating.m_speech_power + 1.0)
+        unsure = (torch.nn.functional.softplus(-logit) * whispered).sum(dim=(1, 2))
+        unsure = unsure / whispered.sum().clamp(min=1)
+        apart = 0.5 * (unsure + negative / (~speech).sum().clamp(min=1))
+        reward = rating.m_whisper_power * whispered.any()  # an excerpt may hold no whisper
+        loss = rating.m_speech_power * loss + reward * apart + bands
+        loss = loss / (rating.m_speech_power + reward + 1.0)
         return loss + rating.m_whisper_cut(dropped)  # cuts the whole rating, like m_rate
     except Exception as exc:
         raise RuntimeError(f"loss failed: {exc}") from exc

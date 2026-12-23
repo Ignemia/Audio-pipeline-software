@@ -27,11 +27,11 @@ class DesignPretrainer:
 
     A network with another number of neurons only stays when it beats its parent on the same
     scenes. The score is simpler than that of a real training: few scenes, and neither size nor
-    short openings count. A plausible network is enough, because the NEAT run breeds it by force
-    and judges its descendants fully. Whispers stay in: a network that takes them for silence has
-    three times the error in a NEAT run, and its descendants would die out. The final choice
-    is made on scenes that were never used before it, and near copies of a chosen network are
-    passed over.
+    short openings count, but the time open on noise does. A plausible network is enough, because
+    the NEAT run breeds it by force and judges its descendants fully. Whispers stay in: a network
+    that takes them for silence has three times the error in a NEAT run, and its descendants would
+    die out. The final choice is made on scenes that were never used before it, and near copies of
+    a chosen network are passed over.
     """
 
     KEPT: int = 5

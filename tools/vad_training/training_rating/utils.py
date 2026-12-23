@@ -60,7 +60,8 @@ def Rating_Measure(
     """Return speech, noise, placement and width (per formant) of one network on given scenes.
 
     noise is the share of other sound let through when 90 % of the speech is found, whisper the
-    share of whispers dropped as noise at that same setting (None without whispers).
+    share of whispers dropped as noise at that same setting, whisper_apart how well whispers are
+    told from noise at any setting: 0.5 is guessing, 1 perfect (both None without whispers).
     """
     try:
         from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
@@ -79,6 +80,7 @@ def Rating_Measure(
             "speech": Formant_Activation_Auc(outputs, labels),
             "noise": float((score > threshold)[~truth].mean()),
             "whisper": Rating_Whispers_Dropped(score > threshold, truth, targets),
+            "whisper_apart": Rating_Whispers_Apart(score, truth, targets),
             "placement": [round(value, 4) for value in parts[0]],
             "width": [round(value, 4) for value in parts[1]],
         }
@@ -105,6 +107,24 @@ def Rating_Whispers_Dropped(
         return float(np.mean(np.array(shares) < WHISPER_HEARD)) if shares else None
     except Exception as exc:
         raise ValueError(f"whispers cannot be counted: {exc}") from exc
+    finally:
+        pass
+
+
+def Rating_Whispers_Apart(
+    score: np.ndarray, truth: np.ndarray, targets: np.ndarray
+) -> float | None:
+    """Return how often a moment of whisper scores above one of noise; None without either."""
+    try:
+        whispered = truth & ~np.isfinite(targets).any(axis=1)[:, None]
+        spoken, noise = score[whispered], np.sort(score[~truth])
+        if spoken.size == 0 or noise.size == 0:
+            return None
+        below = np.searchsorted(noise, spoken, side="left").mean()
+        level = np.searchsorted(noise, spoken, side="right").mean()
+        return round(float((below + level) / (2.0 * noise.size)), 4)
+    except Exception as exc:
+        raise ValueError(f"whispers cannot be compared: {exc}") from exc
     finally:
         pass
 

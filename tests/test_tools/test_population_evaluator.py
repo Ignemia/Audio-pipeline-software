@@ -13,6 +13,7 @@ from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
     Population_Node_Layers,
+    Population_Size,
 )
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import BAND_STRIDE, Rating_Band_Loss
@@ -104,7 +105,8 @@ class TestPopulationEvaluator:
         try:
             genomes = self.c_Genomes(tmp_path, 4)
             rating = TrainingRating()
-            rating.m_from_dict({"accept_whisper": 1.0})  # without bands it would be a whisper
+            # without bands it would be a whisper
+            rating.m_from_dict({"accept_whisper": 1.0, "whisper_power": 0.0})
             evaluator = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu", rating)
             assert evaluator.m_compile(genomes)
             features = np.random.default_rng(2).standard_normal((2, 60, 16))
@@ -121,6 +123,59 @@ class TestPopulationEvaluator:
                 loss = Rating_Band_Loss(np, TrainingRating(), outputs[:, ::BAND_STRIDE], wanted)
                 expected = loss[:, :, : columns // 2].mean(axis=(1, 2)) / 5.0
                 np.testing.assert_allclose(extra, expected, rtol=1e-3)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_always_open_loses_against_telling_apart(self, tmp_path: Path) -> None:
+        """Noise costs by the time it is let through; being always open earns no reward."""
+        try:
+            from tools.vad_training.formant_gradient_trainer.utils import Formant_Losses
+
+            labels = np.zeros((8, 100), dtype=bool)
+            labels[:4, 40:80] = True
+            bands = np.zeros((8, 10), dtype=np.float32)
+            bands[2:4] = np.nan  # whispered
+            truth, wanted = torch.from_numpy(labels), torch.from_numpy(bands)
+
+            def Loss(noise_open: float, whisper: float, hard: bool, **values: float) -> float:
+                """Error of a network open for a share of all noise, with one whisper answer."""
+                answers = np.full((1, 8, 100, 11), 0.0, dtype=np.float32)
+                answers[..., 0] = np.where(labels, 0.2, -0.2)
+                answers[0, 2:4, 40:80, 0] = whisper
+                answers[0, 4:, 100 - round(75 * noise_open) :, 0] = 0.2
+                rating = TrainingRating()
+                rating.m_from_dict(values)
+                found = Formant_Losses(
+                    torch, rating, torch.from_numpy(answers), truth, wanted, hard
+                )
+                return float(found[0])
+
+            for hard in (True, False):
+                costs = [Loss(share, 0.2, hard) for share in (0.1, 0.4, 0.7, 1.0)]
+                assert costs == sorted(costs), "every further moment costs"
+                free = [
+                    Loss(share, 0.2, hard, open_time_penalty=0.0) for share in (0.4, 1.0)
+                ]
+                assert costs[3] - costs[1] > 2.0 * (free[1] - free[0])
+                assert Loss(1.0, 0.2, hard) > Loss(0.1, -0.02, hard, survive_whisper=1.0)
+            fair = {"survive_whisper": 1.0, "accept_whisper": 1.0, "speech_power": 1.0}
+            gains = [
+                Loss(0.1, -0.2, True, whisper_power=power, **fair)
+                - Loss(0.1, 0.2, True, whisper_power=power, **fair) for power in (0.0, 8.0)
+            ]
+            assert gains[1] > gains[0], "telling whispers from noise is rewarded"
+            judge = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
+            genomes = self.c_Genomes(tmp_path, 6)
+            assert judge.m_compile(genomes)
+            features = np.random.default_rng(5).normal(size=(8, 100, 16)).astype(np.float32)
+            answers = torch.from_numpy(judge.m_outputs(features))
+            same = Formant_Losses(torch, TrainingRating(), answers, truth, wanted, True).numpy()
+            cuts = [TrainingRating().m_size_cut(**Population_Size(one)) for one in genomes]
+            assert judge.m_evaluate(features, labels, bands) == pytest.approx(
+                same + np.array(cuts), abs=1e-4
+            )
         except Exception:
             raise
         finally:

@@ -96,12 +96,24 @@ class RatingTab:
             main = self.__m_card(
                 side, "Speech against resonance",
                 "Speech enters the rating with this power. At 4, one percent better speech is "
-                "worth about four percent better resonance. Neither can hide a bad other part. "
+                "worth about four percent better resonance. No part can hide a bad other one. "
+                "Telling whispers from noise is a part of its own: a network that is always open "
+                "drops no whisper, but earns nothing here. "
                 "Dropped whispers cut the whole rating: nothing up to the accepted share (below), "
-                "then more and more, and all of it at the most a network survives.",
+                "then more and more, and all of it at the most a network survives. The two "
+                "penalties for noise steer the training only, not the ranking: one for a scene "
+                "without speech that opens at all, one for the share of noise let through.",
             )
             self.__m_slider(main, "speech_power", "Importance of speech", 1.0, 10.0)
-            self.__m_slider(main, "opening_penalty", "Penalty for opening on noise", 0.0, 1.0)
+            self.__m_slider(
+                main, "whisper_power", "Importance of telling whispers from noise", 0.0, 10.0
+            )
+            self.__m_slider(
+                main, "opening_penalty", "Penalty for opening on noise at all", 0.0, 1.0
+            )
+            self.__m_slider(
+                main, "open_time_penalty", "Penalty for time open on noise", 0.0, 10.0
+            )
             self.__m_slider(
                 main, "survive_whisper", "Most dropped whispers a network survives, %", 10.0, 100.0
             )

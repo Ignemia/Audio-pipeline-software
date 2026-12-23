@@ -63,6 +63,12 @@ class TestTrainingRating:
             rating.m_from_dict({"accept_whisper": 0.02})
             facts["whisper"] = 0.25
             assert rating.m_problems(facts) == ["whispers dropped 25% > 2%"]
+            facts["whisper"], rates = 0.0, []
+            for apart in (None, 1.0, 0.9, 0.5):  # guessing is worth nothing
+                facts["whisper_apart"] = apart
+                rates.append(rating.m_rate(facts))
+            assert rates[0] > rates[2] and rates[1:] == sorted(rates[1:], reverse=True)
+            assert rates[3] / rates[1] == pytest.approx(0.5 ** (4.0 / 15.0))
         except Exception:
             raise
         finally:
@@ -154,10 +160,13 @@ class TestTrainingRating:
             facts = Rating_Measure(outputs, labels, targets)
             assert facts["speech"] == 1.0 and facts["noise"] == 0.0
             assert facts["placement"] == [1.0] * 5 and facts["width"] == [1.0] * 5
-            assert facts["whisper"] is None
+            assert facts["whisper"] is None and facts["whisper_apart"] is None
             targets[:2] = np.nan  # two whispered scenes; most of one whisper is not heard
             outputs[0, 30:46, 0] = -0.9
-            assert Rating_Measure(outputs, labels, targets)["whisper"] == 0.5
+            facts = Rating_Measure(outputs, labels, targets)
+            assert facts["whisper"] == 0.5 and 0.5 < facts["whisper_apart"] < 1.0
+            always = np.full_like(outputs, 0.9)  # it drops nothing and still tells nothing apart
+            assert Rating_Measure(always, labels, targets)["whisper_apart"] == 0.5
             outputs[0, 30:46, 0], targets[:2] = 0.9, 0.1
             floor = Rating_Average_Voice(targets, labels, targets)
             assert max(floor["placement"]) < 1.0 and floor["speech"] == pytest.approx(0.5)
