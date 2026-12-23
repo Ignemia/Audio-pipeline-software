@@ -7,6 +7,22 @@ from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.training_rating import TrainingRating
 
 
+def Overview_Step(records: list[dict[str, Any]], index: int) -> str:
+    """Say what a picked step was; such runs keep one version, so that one is drawn instead."""
+    try:
+        picked, best = records[index], records[-1].get("best_dev_loss")
+        kept = next(record for record in records if record.get("best_dev_loss") == best)
+        text = f"Step {int(picked['step']):,}: error {picked.get('dev_loss', 0.0):.3f}"
+        if picked is kept:
+            return f"{text}, the best version so far"
+        step = f"{int(kept['step']):,}"
+        return f"{text}\nOnly the best version is kept: the drawing shows step {step}"
+    except (IndexError, KeyError, StopIteration):
+        return ""
+    finally:
+        pass
+
+
 def Overview_Describe(
     row: dict[str, Any], model: dict[str, Any] | None, rule: TrainingRating
 ) -> str:

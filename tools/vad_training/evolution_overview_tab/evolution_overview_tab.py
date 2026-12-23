@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from tools.vad_training.evolution_overview_tab.utils import Overview_Describe
+from tools.vad_training.evolution_overview_tab.utils import Overview_Describe, Overview_Step
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.generation_table import GenerationTable
@@ -256,16 +256,17 @@ class EvolutionOverviewTab:
                 return self.__m_population.m_show(row, self.__m_records, again)
             winner = self.__m_view.get() == self.WINNER and self.__m_generation >= 0
             folder = Path(row["folder"])
-            mark = (row["folder"], self.__m_generation if winner else row["best"],
-                    winner, row["state"],
+            mark = (row["folder"], self.__m_generation if winner else -1, row["best"], row["state"],
                     row.get("ended"), str(row["status"].get("liked")))
             if mark == self.__m_drawn:
                 return True
             self.__m_drawn = mark
-            if not winner:
+            record = self.__m_records[self.__m_generation] if winner else {}
+            if "generation" not in record:  # the front runner, also for a picked step of a GRU
                 model = self.__m_store.m_read_model(folder)
                 self.__m_title.configure(text=f"{row['name']} \u00b7 front runner")
-                self.__m_facts.configure(text=Overview_Describe(
+                step = Overview_Step(self.__m_records, self.__m_generation) if winner else ""
+                self.__m_facts.configure(text=f"{step}\n\n".lstrip() + Overview_Describe(
                     row, model, TeacherRating.s_LoadFor(self.__m_store.m_root, row["spec"])
                 ))
                 view = Network_From_Model(model) if model is not None else None
@@ -274,10 +275,8 @@ class EvolutionOverviewTab:
                 if fresh:
                     text = "Not started yet: GRU goes first, then HYBRID, then NEAT"
                 return self.__m_network.m_show(view, text)
-            record = self.__m_records[self.__m_generation]
-            number = int(record.get("generation", record.get("step", 0)))
-            kept = "generation" in record
-            genome = EvolutionRunFolder(folder).m_read_genome(number) if kept else None
+            number = int(record["generation"])
+            genome = EvolutionRunFolder(folder).m_read_genome(number)
             self.__m_title.configure(text=f"{row['name']} \u00b7 winner of generation {number:,}")
             facts = f"Error {record.get('dev_loss', 0.0):.3f}"
             facts += f", front runner {record['best_dev_loss']:.3f}"
