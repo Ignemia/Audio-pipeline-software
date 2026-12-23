@@ -1,6 +1,7 @@
 """What the window says about a run: where it is, its network's size and why it ended."""
 
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +60,43 @@ def Run_Gru_At(row: dict[str, Any], last: dict[str, Any], per: int, total: int) 
         return f"{text}, step {step:,} of {per:,}"
     except (KeyError, TypeError, ValueError):
         return str(row.get("at", ""))
+    finally:
+        pass
+
+
+def Run_Time_Left(row: dict[str, Any], planned: float, now: float = 0.0) -> str:
+    """Return the training time a run still has, in words; "" without a limit or once ended.
+
+    planned is the set limit in seconds, shown for a waiting run; now 0 reads the clock. A
+    running or paused run tells its own limit in its status. Between two writes of a running one
+    the time since the last is taken off, but at most two minutes: after that nobody knows
+    whether it still trained.
+    """
+    try:
+        state, status = row["state"], row["status"]
+        if state == "waiting":
+            return f"{Run_Minutes(planned)} planned" if planned > 0.0 else ""
+        limit = float(status.get("budget_seconds") or 0.0)
+        if state not in ("running", "paused") or limit <= 0.0:
+            return ""
+        left = limit - float(status.get("trained_seconds") or 0.0)
+        if state == "running" and not status.get("waiting"):
+            silent = (now or time.time()) - float(status.get("updated") or 0.0)
+            left -= min(120.0, max(0.0, silent))
+        return "under a minute left" if left < 60.0 else f"{Run_Minutes(left)} left"
+    except (KeyError, TypeError, ValueError):
+        return ""
+    finally:
+        pass
+
+
+def Run_Minutes(seconds: float) -> str:
+    """Return "12 min" or "1 h 05 min"."""
+    try:
+        hours, minutes = divmod(round(seconds / 60.0), 60)
+        return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
+    except (TypeError, ValueError, OverflowError):
+        return ""
     finally:
         pass
 
