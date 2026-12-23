@@ -330,7 +330,6 @@ class TrainingRunQueue:
                 if not Queue_Next_Round(self.__m_store, rows, slots):
                     return True
                 ready = []
-            ready.sort(key=lambda row: row["state"] in ("stopped", "interrupted"))
             chosen = self.m_choose(ready, rows, set(active), slots)
             if chosen is not None and Queue_Has_Room(self.__m_governor, chosen, active):
                 self.__m_begin(Queue_Family(chosen, ready, slots))

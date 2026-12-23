@@ -129,6 +129,11 @@ class TestRoundPipeline:
             assert Kinds([row("neat"), row("gru", "running"), row("hybrid")], [0, 2]) == set()
             ended = [row("neat"), row("gru", "stopped"), row("hybrid", "stopped")]
             assert Kinds(ended, [0]) == {"neat"}, "stopped by hand"
+            both = [row("neat"), row("hybrid", "interrupted"), row("hybrid"),
+                    {**row("hybrid", "running", 0.5), "facts": FACTS, "folder": str(tmp_path)}]
+            (tmp_path / EvolutionRunFolder.FRONT_RUNNER).touch()  # one HYBRID run is ahead
+            first = order.m_turns(both, both[:3], set())
+            assert first == [both[2], both[1], both[0]], "NEAT never takes HYBRID's memory"
         except Exception:
             raise
         finally:

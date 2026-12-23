@@ -27,7 +27,7 @@ class RoundClock:
     LOWEST: float = 1.0
     HIGHEST: float = 1440.0
     # megabytes of the graphics card that one more run takes; all GRUs train in one process
-    NEEDED: dict[str, float] = {"gru": 4000.0, "hybrid": 2300.0, "neat": 1000.0}
+    NEEDED: dict[str, float] = {"gru": 4000.0, "hybrid": 2300.0, "neat": 900.0}
 
     def __init__(self, store: EvolutionRunStore, governor: GpuGovernor | None = None) -> None:
         """Bind the runs; without a governor the card's memory does not count."""
@@ -75,7 +75,8 @@ class RoundClock:
             room = math.inf
             if self.__m_governor is not None:  # what runs under way hold belongs to the round
                 held = sum(self.NEEDED.get(kinds.get(folder, ""), 0.0) for folder in active)
-                room = self.__m_governor.m_room() + held
+                own = self.NEEDED.get(plan.m_kind, 0.0)  # the queue has just kept this for it
+                room = self.__m_governor.m_room() + held + own
             share = self.m_minutes(plan.m_kind, list(kinds.values()), slots, room)
             share = min(plan.m_get("minutes") or share, share)
             plan.m_change({"minutes": round(share, 2)})
