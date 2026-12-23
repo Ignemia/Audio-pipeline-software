@@ -1,1 +1,1 @@
-{"class_id":478,"class_name":"VadBackendId","file":"src/dsp_nodes/speech_gate/enums.py","methods":{}}
+{"class_id":478,"class_name":"GateOutputMode","file":"src/dsp_nodes/speech_gate/enums.py","methods":{}}
