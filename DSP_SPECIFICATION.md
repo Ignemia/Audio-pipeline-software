@@ -367,7 +367,7 @@ All points removed gives silence. +18 dB is a plain boost.
 | EQ-R9 | Neighbouring removals leave no gap; all points removed is silence |
 | EQ-R10 | Curve types behave as in 8.2 |
 | EQ-R11 | Basic mode uses `pchip` whatever is stored |
-| EQ-R12 | A change during audio: no sample step above 1.5 times the steady maximum, new level within 0.5 dB after 60 ms, no filter design on the audio thread, no added latency |
+| EQ-R12 | A change during audio: no sample step above 1.5 times the steady maximum, new level within 0.5 dB after 60 ms, no filter design on the audio thread, no added latency, never louder than 1.1 times the loudest of the input and the two curves |
 | EQ-R13 | Lists not of length `bandCount`, frequencies not rising or under 4.9 Hz apart: rejected, nothing changes |
 | EQ-R14 | Saved gains equal to the old default (-14, -8, -5, -6, -2, 1, 4, 6, 2.5, 0 dB) become flat once; edited curves and chosen presets are kept |
 | EQ-R15 | Band frequencies as in 8.1 |
@@ -380,9 +380,14 @@ All points removed gives silence. +18 dB is a plain boost.
 - Below 7 bands: shelf $Q = 0.45$, corner $f_{end}^{0.6} f_{neighbour}^{0.4}$, bell scale 0.5 instead of 0.6.
 - Fit: ridge least squares on each band's +12 dB response over 200 log-spaced points (20 Hz to
   $\min(20\,\text{kHz}, 0.45 f_s)$) plus the kept band frequencies at 6 times the weight, 4 passes, filter gains limited to ±24 dB.
+- `handles`: one more bell halfway to each neighbour of a hand-set point (not next to a removed one). One filter per
+  point cannot bend the sound between points that keep their gain. The sound still follows a steep slope only
+  approximately; the popup shows the real response.
 - Removal: elliptic high-pass, low-pass or band-stop with 0.1 dB passband ripple; passband edges at the nearest
-  kept points.
-- Changes: designed off the audio thread; the audio thread crossfades between two filter banks over 20 ms.
+  kept points. At low sample rates a kept point above $0.495 f_s$ counts as lying there; if the removed region ends
+  less than a factor 1.12 below that, it reaches the top (silence when nothing is kept below it).
+- Changes: designed off the audio thread. The new filter bank starts from zero, runs unheard for 20 ms, then fades in
+  over 20 ms. Filter state is never handed over: with other filters it rang up to 67 times above the input.
 
 ### 8.6 Reported response
 `response` in the node state: `freqs_hz`, `target_db`, `response_db` (equal-length lists) and `removed`
