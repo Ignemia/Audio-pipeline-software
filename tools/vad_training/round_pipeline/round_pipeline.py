@@ -8,6 +8,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
@@ -19,8 +20,6 @@ class RoundPipeline:
     """
 
     LIVE: tuple[str, ...] = ("running", "paused")
-    SHARED: int = 20  # networks sent into a running NEAT run at once
-    PROTECTED: int = ChampionSeeder.PROTECTED
 
     def __init__(self, store: EvolutionRunStore) -> None:
         """Bind the runs."""
@@ -95,12 +94,13 @@ class RoundPipeline:
                 return 0
             link = EvolutionRunFolder(Path(row["folder"]))
             plan, count = TrainingSettings.s_Load(link.m_path, "neat"), 0
-            affordable = Population_Size(genome)["neurons"] <= ChampionSeeder.GUEST_NEURONS
+            values = RoundClock(self.__m_store).m_get()
+            affordable = Population_Size(genome)["neurons"] <= values[RoundClock.GUEST_NEURONS]
             if partner is None or affordable:
-                count += link.m_send_command(link.CHILD, self.s_Request(genome, plan))
+                count += link.m_send_command(link.CHILD, self.s_Request(genome, plan, values))
             mate = None if partner is None else ChampionSeeder.s_Best(partner)
             if mate is not None:
-                count += link.m_send_command(link.CHILD, self.s_Request(genome, plan, mate))
+                count += link.m_send_command(link.CHILD, self.s_Request(genome, plan, values, mate))
             if count:
                 self.__m_sent.add(mark)
             return count
@@ -110,12 +110,14 @@ class RoundPipeline:
             pass
 
     @staticmethod
-    def s_Request(genome: Any, plan: TrainingSettings, mate: Any = None) -> ManualChildRequest:
+    def s_Request(
+        genome: Any, plan: TrainingSettings, values: dict[str, float], mate: Any = None
+    ) -> ManualChildRequest:
         """One original, protected at first, and changed copies; with a mate only children."""
         try:
             return ManualChildRequest(
-                genome, genome.key, RoundPipeline.SHARED, hand_made=False, mate=mate,
-                keep_generations=RoundPipeline.PROTECTED,
+                genome, genome.key, int(values[RoundClock.SHARED]), hand_made=False, mate=mate,
+                keep_generations=int(values[RoundClock.PROTECTED]),
                 variant_step=max(1e-6, plan.m_get("seed_step") / 100.0),
             )
         except Exception:

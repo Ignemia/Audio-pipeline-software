@@ -19,7 +19,6 @@ class RoundSchedule:
     """
 
     FILE: str = "schedule.json"
-    COPY_AFTER: float = 9.5  # minutes of GRU training before the best one is copied
     LIVE: tuple[str, ...] = ("running", "paused")
     ENDED: tuple[str, ...] = ("finished", "stopped", "interrupted", "failed")
 
@@ -66,7 +65,8 @@ class RoundSchedule:
             waits = any(self.s_Place(r) == ("hybrid", 4) and r["state"] == "waiting" for r in rows)
             if not waits or slots.get("hybrid", 0) < 1 or self.__m_copied():
                 return False
-            return self.__m_gru_over(rows, slots) or self.m_minutes(rows) >= self.COPY_AFTER
+            due = self.__m_clock.m_get()[RoundClock.COPY]
+            return self.__m_gru_over(rows, slots) or self.m_minutes(rows) >= due
         except Exception:
             raise
         finally:

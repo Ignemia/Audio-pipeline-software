@@ -16,6 +16,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.liked_network_store import LikedNetworkStore
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.round_founders import RoundFounders
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.round_pipeline import RoundPipeline
@@ -242,7 +243,7 @@ class TestRoundStart:
             assert pipeline.m_share(rows) == 2, "a new best goes at once"
             again = [request for _, request in link.m_take_commands()]
             assert LikedNetwork.s_Mark(again[0].m_genome) == LikedNetwork.s_Mark(networks[3])
-            monkeypatch.setattr(ChampionSeeder, "GUEST_NEURONS", 0)
+            monkeypatch.setitem(RoundClock.VALUES, RoundClock.GUEST_NEURONS, (0, 0, 160))
             os.utime(winner, (time.time() + 19, time.time() + 19))
             assert pipeline.m_share(rows) == 1, "of a large one only children enter"
 
@@ -252,7 +253,8 @@ class TestRoundStart:
             keys = population.reproduction.ancestors
             bred = [key for key in population.population if keys[key] == (requests[2].m_parent_id,)]
             marks = {LikedNetwork.s_Mark(population.population[key]) for key in bred}
-            assert len(bred) >= RoundPipeline.SHARED and len(population.population) == 60
+            assert len(bred) >= RoundClock.STANDARD[RoundClock.SHARED]
+            assert len(population.population) == 60
             assert not marks & {LikedNetwork.s_Mark(requests[2].m_genome)}
         except Exception:
             raise

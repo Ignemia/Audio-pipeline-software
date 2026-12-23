@@ -41,10 +41,6 @@ class HybridBreeder:
 
     WHISPER: float = 0.01
     GATED_AT_ONCE: int = 3  # neurons that get a gate at once
-    RISE_ADD: float = 5.0  # points per further generation without a new best
-    RISE_REMOVE: float = 2.0
-    MOST_RISE: float = 2.0  # the chances rise to this many times their first value
-    NEURONS_AT_ONCE: int = 3
     LINK_SHARE: float = 0.02
     CUT_LEAST: float = 0.1
     CUT_MOST: float = 0.9
@@ -312,11 +308,12 @@ class HybridBreeder:
         try:
             over = self.__m_stale - self.__m_plan.m_get("stall_after")
             for name, rise, change in (
-                ("stall_add_neuron", self.RISE_ADD, self.__m_grow),
-                ("stall_remove_neuron", self.RISE_REMOVE, self.__m_shrink),
+                ("stall_add_neuron", "rise_add", self.__m_grow),
+                ("stall_remove_neuron", "rise_remove", self.__m_shrink),
             ):
                 first = self.__m_plan.m_get(name)
-                chance = min(self.MOST_RISE * first, first + rise * over)
+                most = self.__m_plan.m_get("rise_most") * first
+                chance = min(most, first + self.__m_plan.m_get(rise) * over)
                 if 100.0 * self.__m_dice.random() < chance:
                     change(child)
             return child
@@ -345,7 +342,8 @@ class HybridBreeder:
         """Add one to a few neurons with a share of the possible links."""
         try:
             share = self.__m_plan.m_get("new_links") / 100.0
-            return self.__m_neurons.m_add(genome, self.NEURONS_AT_ONCE, share)
+            at_once = int(self.__m_plan.m_get("new_at_once"))
+            return self.__m_neurons.m_add(genome, at_once, share)
         except Exception:
             raise
         finally:
@@ -396,7 +394,8 @@ class HybridBreeder:
                 child = self.__m_layers.m_build(child, depth + 1)
             if not self.m_is_stuck() and self.__m_happens("add_neuron"):
                 share = self.__m_plan.m_get("new_links") / 100.0
-                self.__m_neurons.m_add(child, round(strength * self.NEURONS_AT_ONCE), share)
+                most = round(strength * self.__m_plan.m_get("new_at_once"))
+                self.__m_neurons.m_add(child, most, share)
             else:
                 self.__m_add_links(child, strength * self.LINK_SHARE)
             return child

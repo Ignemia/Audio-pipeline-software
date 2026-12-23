@@ -406,14 +406,15 @@ def Queue_Tell_Runners(active: dict[str, Any], count: int) -> int:
         pass
 
 
-def Queue_Has_Room(governor: GpuGovernor, row: dict[str, Any], active: dict[str, Any]) -> bool:
-    """True when the card has memory for one more run, which is then kept for it.
-
-    The only run may always start.
-    """
+def Queue_Has_Room(
+    governor: GpuGovernor, row: dict[str, Any], active: dict[str, Any],
+    values: dict[str, float] | None = None,
+) -> bool:
+    """True when the card has memory for one more run, which is kept for it; the only one may."""
     try:
         kind = row["spec"].get("kind", "")
-        needed = 0.0 if row["spec"].get("device") else RoundClock.NEEDED.get(kind, 0.0)
+        known = (values or RoundClock.STANDARD).get(f"needs_{kind}", 0.0)
+        needed = 0.0 if row["spec"].get("device") else known
         free = not active or governor.m_has_room(needed)
         governor.m_promise(needed if free else 0.0)
         return free

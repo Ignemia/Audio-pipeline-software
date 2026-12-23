@@ -165,7 +165,8 @@ class FormantTrainingCli:
                 return TrainingRunQueue(store, Path(args.data)).m_run(slots, args.until)
             if args.command == "translate":
                 store = FormantFeatureStore(Path(args.data).resolve() / "features")
-                done = ChampionTranslator(store).m_translate(args.genome, Path(args.run))
+                translator = ChampionTranslator(store)
+                done = translator.m_translate(args.genome, Path(args.run), args.minutes)
                 print(done.m_get_message())
                 return 1 if done.m_is_err() else 0
             if args.command == "pretrain":  # <runs>/designs/pretraining/<number>

@@ -12,6 +12,7 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.liked_network_store import LikedNetworkStore
 from tools.vad_training.liked_teacher_store import LikedTeacherStore
 from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -31,7 +32,6 @@ class ChampionSeeder:
     FOLDER: str = "champions"
     LARGE: int = 400  # links; NEAT's own networks are far smaller
     PROTECTED: int = 10
-    GUEST_NEURONS: int = 64  # a larger HYBRID network would slow all of NEAT: only children enter
     NETWORKS: str = "networks.pkl"  # evolved networks that a GRU run starts from (GruFounder)
     COPY: str = "copy.pkl"  # in the folder of a GRU small enough to be copied as a whole
     COPIED: str = "copied"  # in a translation's status; those that were taught lack it
@@ -316,7 +316,7 @@ class ChampionSeeder:
                     place = guests.index(max(now or guests, key=self.s_Rating))
                     parents.m_guest = parents.m_guests[place]
                     size = Population_Size(parents.m_guest)["neurons"]
-                    if now and size <= self.GUEST_NEURONS:
+                    if now and size <= RoundClock(self.__m_store).m_get()[RoundClock.GUEST_NEURONS]:
                         parents.m_base = parents.m_guest  # it enters itself too
                         parents.m_best = parents.m_best or parents.m_base
                 if large:
