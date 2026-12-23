@@ -77,6 +77,33 @@ The transformer was the slowest to compute and had no accuracy lead, though its 
 
 If something beyond a recurrent network is wanted, a **state-space model** is the better candidate: it keeps a running state and was fastest in both compute and onset. NEAT can evolve recurrent links itself, but it does not evolve attention.
 
+### 2.6 Gated neurons in evolved networks
+
+Added 2026-12-23, before the plan [`fp1_gated_neurons_plan.md`](../plans/fp1_gated_neurons_plan.md). Read: F = full text or large parts, S = summary only.
+
+| Source | Finding | Read |
+| :--- | :--- | :-: |
+| ElSaid et al. 2019, [arXiv 1909.09502](https://arxiv.org/abs/1909.09502) | Networks evolved with different memory cells for time series. Delta-RNN was best. GRU cells were "highly unreliable", though they can give good networks. The cell with one gate (UGRNN) was worst. Simple neurons did "rather well" with links over several time steps. | F (large parts) |
+| Ororbia, ElSaid & Desell 2019, [arXiv 1902.02390](https://arxiv.org/abs/1902.02390) | A new node is a simple neuron or a memory cell at random. Allowing simple neurons as well can have "dramatic effects": much better with MGU cells, worse with GRU cells. | F |
+| Rawal 2018, [thesis](https://nn.cs.utexas.edu/downloads/papers/AdityaRawalThesis.pdf) | NEAT with LSTM units instead of plain neurons beat plain recurrent networks on memory tasks. | S |
+| Khadka, Chung & Tumer 2019, [10.1162/evco_a_00239](https://doi.org/10.1162/evco_a_00239) | Gated memory units trained by evolution and by gradient on tasks with long memory. | S |
+| Ravanelli et al. 2018, [arXiv 1803.10225](https://arxiv.org/abs/1803.10225) | For speech recognition the reset gate of a GRU is largely redundant; without it accuracy did not change significantly. | F (large parts) |
+| Tallec & Ollivier 2018, [arXiv 1804.11188](https://arxiv.org/abs/1804.11188) | Gates generalise a fixed memory: a network with gates can follow changes of speed. The gate's bias sets the usual length of the memory. | S |
+| Lyu et al. 2021, [arXiv 2009.09644](https://arxiv.org/abs/2009.09644) | Children that inherit their parents' weights beat freshly drawn weights and need less training. | S |
+| Chen et al. 2016, [arXiv 1511.05641](https://arxiv.org/abs/1511.05641) | A larger network can start as an exact copy of a smaller one, which speeds up its training. Shown for feed-forward networks. | S |
+
+No source compares gated neurons with neurons of fixed memory for speech detection, so this was measured (2026-12-23, our scenes and rule, 450 training steps, one run each):
+
+| Network | Fixed memory (now) | One gate | Two gates (GRU) |
+| :--- | --: | --: | --: |
+| 32 neurons, 1,888 links, from random values | 2.577 | **2.311** | 2.317 |
+| 13 neurons, 34 links (HYBRID, round 9) | 2.477 | 2.471 | 2.471 |
+| 38 neurons, 93 links (NEAT, round 9) | **2.428** | 2.433 | 2.445 |
+
+(Error on the development scenes, lower is better.) Gates help large networks and do nothing for small ones that keep their links. Small networks can only gain if evolution may also place links on the gates.
+
+Copying a trained GRU into such neurons, judged by the GRU rule: with two gates the four GRUs tested lost at most 0.1 %, with one gate 11 to 54 %. A network with today's neurons is a special case of a gated one and gives the same answers (largest difference 0.002, caused by a limit in the test).
+
 ## 3. What people say online
 
 Anecdotal, but useful. Reddit and Stack Overflow could not be searched with the tools available.
