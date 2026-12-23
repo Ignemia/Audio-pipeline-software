@@ -4,9 +4,9 @@ from collections.abc import Callable
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
-    InferenceConstants,
     InferenceDevice,
     InferenceDeviceCatalog,
+    ModelAssetId,
     ModelAssetLocator,
 )
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
@@ -26,11 +26,8 @@ from src.dsp_nodes.denoise.mlx_inworld_engine import MlxInworldEngine
 class DenoiseEngineFactory(IDenoiseEngineFactory):
     """Never downloads anything: a missing model is an error with a reason."""
 
-    MODEL_IDS: tuple[str, ...] = (
-        InferenceConstants.ID_DPDFNET8,
-        InferenceConstants.ID_DPDFNET2,
-        InferenceConstants.ID_FASTENHANCER_S,
-        InferenceConstants.ID_FASTENHANCER_M,
+    MODEL_IDS: tuple[str, ...] = tuple(
+        item.value for item in ModelAssetId if item != ModelAssetId.SILERO
     )
 
     def __init__(

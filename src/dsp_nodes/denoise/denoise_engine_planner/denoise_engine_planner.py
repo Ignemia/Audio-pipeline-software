@@ -4,10 +4,10 @@ from collections.abc import Callable
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
-    InferenceConstants,
     InferenceDevice,
     InferenceDeviceCatalog,
     InferenceDeviceInfo,
+    InferenceDeviceKey,
     InworldRuntimeProbe,
     ModelAssetCatalog,
     ModelAssetLocator,
@@ -83,9 +83,9 @@ class DenoiseEnginePlanner:
             processor = InferenceDeviceInfo.s_Processor(C.NAME_THE_PROCESSOR)
             if DenoiseModelMatrix.s_IsProcessorModel(model):
                 return processor
-            if device != C.DEVICE_AUTO:
+            if device != InferenceDeviceKey.AUTO.value:
                 return self.__m_devices.m_find(device) or processor
-            apple = self.__m_devices.m_find(InferenceConstants.KEY_APPLE)
+            apple = self.__m_devices.m_find(InferenceDeviceKey.APPLE.value)
             return apple if apple is not None and inworld_usable else processor
         except Exception as exc:
             raise RuntimeError("Failed to choose a device") from exc
@@ -97,7 +97,7 @@ class DenoiseEnginePlanner:
     ) -> str:
         """Return why something else than the request runs, or an empty string."""
         try:
-            automatic = (C.DEVICE_AUTO, InferenceConstants.KEY_PROCESSOR)
+            automatic = (InferenceDeviceKey.AUTO.value, InferenceDeviceKey.CPU.value)
             if model == DenoiseEngineId.INWORLD.value and first.m_engine_id.value != model:
                 reason = self.__m_inworld_state().get("reason") or C.MSG_INWORLD_CARD
                 return f"{reason}. {C.MSG_USED.format(choice=first.m_describe())}"

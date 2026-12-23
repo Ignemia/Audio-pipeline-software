@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants
+from src.dsp_inference import InferenceDeviceKey
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
@@ -83,7 +83,7 @@ class DenoiseEngineLoader:
         try:
             is_preview = bool(self.__m_preview_model)
             if is_preview:
-                model, device = self.__m_preview_model, InferenceConstants.KEY_PROCESSOR
+                model, device = self.__m_preview_model, InferenceDeviceKey.CPU.value
             planned = self.__m_factory.m_plan(model, device)
             choices = planned.m_get_data() or ()
             self.__m_no_model = planned.m_is_err() or not choices

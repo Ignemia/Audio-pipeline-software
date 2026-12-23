@@ -3,8 +3,12 @@
 import re
 from pathlib import Path
 
+from src.dsp_inference import InferenceDevice
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
+    DenoiseEngineId,
+    DenoiseHealth,
+    DenoiseModelMatrix,
     DenoiseParameterConfig,
     DenoisePresetCatalog,
 )
@@ -14,6 +18,37 @@ SOURCE = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
 
 class TestDenoiseGuiDefaults:
     """Static comparison of the TypeScript sources with the Python constants."""
+
+    def test_gui_copies_of_backend_codes_match(self) -> None:
+        """Processor models, engine names and the code unions equal the Python definitions."""
+        try:
+            panels = SOURCE / "components" / "panels"
+            devices = (panels / "denoiseDevices.ts").read_text(encoding="utf-8")
+            listed = re.search(r"PROCESSOR_MODELS[^=]*= \[(.*?)\]", devices)
+            assert listed is not None
+            assert tuple(re.findall(r"'(\w+)'", listed.group(1))) == tuple(
+                item.value for item in DenoiseModelMatrix.PROCESSOR_MODELS
+            )
+
+            constants = (SOURCE / "constants" / "denoiseConstants.ts").read_text(encoding="utf-8")
+            block = constants[constants.index("function denoiseEngineName") :]
+            names = dict(re.findall(r"(\w+): '([^']+)'", block))
+            assert names.pop(DenoiseEngineId.AUTO.value)
+            assert names == {str(k): v for k, v in DenoiseConstants.ENGINE_NAMES.items()}
+
+            api = (SOURCE / "workstation" / "denoiseApi.ts").read_text(encoding="utf-8")
+            for name, enum in (
+                ("DeviceKind", InferenceDevice),
+                ("DenoiseEngineId", DenoiseEngineId),
+                ("DenoiseHealth", DenoiseHealth),
+            ):
+                union = re.search(rf"type {name} = ([^;]+);", api)
+                assert union is not None, name
+                assert set(re.findall(r"'(\w+)'", union.group(1))) == {m.value for m in enum}, name
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_gui_and_backend_defaults_match(self) -> None:
         """Ranges, presets, engines, default parameters and no legacy engine names."""

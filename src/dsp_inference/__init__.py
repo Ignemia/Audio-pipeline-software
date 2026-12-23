@@ -5,7 +5,12 @@ is created.
 """
 
 from src.dsp_inference.delayed_hop_handler import DelayedHopHandler
-from src.dsp_inference.enums import GpuVendor, InferenceDevice
+from src.dsp_inference.enums import (
+    GpuVendor,
+    InferenceDevice,
+    InferenceDeviceKey,
+    ModelAssetId,
+)
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_adapter_probe import GpuAdapterProbe
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
@@ -40,12 +45,14 @@ __all__ = [
     "InferenceDevice",
     "InferenceDeviceCatalog",
     "InferenceDeviceInfo",
+    "InferenceDeviceKey",
     "InworldChildProcess",
     "InworldHopHandler",
     "InworldRuntimeLocator",
     "InworldRuntimeProbe",
     "MlxHopHandler",
     "MlxRuntimeLocator",
+    "ModelAssetId",
     "ModelAssetCatalog",
     "ModelAssetLocator",
     "ModelAssetSpec",

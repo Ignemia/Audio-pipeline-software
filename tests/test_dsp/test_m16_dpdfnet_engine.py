@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from src.dsp_inference import (
-    InferenceConstants,
     ModelAssetCatalog,
+    ModelAssetId,
     ModelAssetLocator,
     OnnxSessionHost,
 )
@@ -51,7 +51,7 @@ class TestDpdfNetEngine:
             pass
 
     @pytest.mark.parametrize(
-        "model_id", [InferenceConstants.ID_DPDFNET2, InferenceConstants.ID_DPDFNET8]
+        "model_id", [ModelAssetId.DPDFNET_2.value, ModelAssetId.DPDFNET_8.value]
     )
     def test_matches_reference_output(self, model_id: str) -> None:
         """At least 60 dB match, and the reported delay is where the output really lines up."""

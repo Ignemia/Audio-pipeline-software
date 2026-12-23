@@ -2,16 +2,18 @@
 
 from enum import StrEnum
 
+from src.dsp_inference import ModelAssetId
+
 
 class DenoiseEngineId(StrEnum):
     """Model chosen by the user, and the one model that runs for the whole session."""
 
     AUTO = "auto"
     INWORLD = "inworld"
-    DPDFNET_8 = "dpdfnet8"
-    DPDFNET_2 = "dpdfnet2"
-    FASTENHANCER_S = "fastenhancer_s"
-    FASTENHANCER_M = "fastenhancer_m"
+    DPDFNET_8 = ModelAssetId.DPDFNET_8.value
+    DPDFNET_2 = ModelAssetId.DPDFNET_2.value
+    FASTENHANCER_S = ModelAssetId.FASTENHANCER_S.value
+    FASTENHANCER_M = ModelAssetId.FASTENHANCER_M.value
 
 
 class DenoiseFailPolicy(StrEnum):

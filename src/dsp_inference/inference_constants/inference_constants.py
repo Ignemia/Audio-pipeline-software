@@ -19,11 +19,7 @@ class InferenceConstants:
     MSG_DML_INACTIVE: str = "DirectML did not take the session (it would run on the CPU)"
     MSG_UNKNOWN_MODEL: str = "Model id not found"
 
-    KEY_PROCESSOR: str = "cpu"
-    KEY_ANY_CARD: str = "gpu"
     KEY_CARD_PREFIX: str = "gpu-"
-    KEY_NPU: str = "npu"
-    KEY_APPLE: str = "apple"
     NAME_PROCESSOR: str = "Processor"
     NAME_APPLE: str = "Mac graphics"
     SEPARATE_CARD_MB: int = 3072  # built-in graphics report less memory of their own
@@ -61,11 +57,6 @@ class InferenceConstants:
     MSG_WINML_READY: str = "NPU support is ready"
 
 
-    ID_SILERO: str = "silero"
-    ID_DPDFNET8: str = "dpdfnet8"
-    ID_DPDFNET2: str = "dpdfnet2"
-    ID_FASTENHANCER_S: str = "fastenhancer_s"
-    ID_FASTENHANCER_M: str = "fastenhancer_m"
 
     SILERO_FILE_NAME: str = "silero_vad.onnx"
     SILERO_SHA256: str = "F6F4407B41E05E277E7F5CFD9B9AE957B1DFE763C6076A934734C0B448E09B31"

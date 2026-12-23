@@ -4,8 +4,8 @@ import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 
 export const MODELS_URL = '/api/models';
 
-export type DownloadState = 'idle' | 'running' | 'done' | 'failed';
-const DOWNLOAD_STATES: readonly string[] = ['idle', 'running', 'done', 'failed'];
+const DOWNLOAD_STATES = ['idle', 'running', 'done', 'failed'] as const;
+export type DownloadState = (typeof DOWNLOAD_STATES)[number];
 
 export interface ModelFileStatus {
   state: DownloadState;
@@ -17,7 +17,7 @@ export interface ModelFileStatus {
 }
 
 export function downloadStateOf(value: unknown): DownloadState {
-  return DOWNLOAD_STATES.includes(text(value)) ? (value as DownloadState) : 'idle';
+  return (DOWNLOAD_STATES as readonly string[]).includes(text(value)) ? (value as DownloadState) : 'idle';
 }
 
 export async function fetchModelFile(modelId: string): Promise<ModelFileStatus | null> {

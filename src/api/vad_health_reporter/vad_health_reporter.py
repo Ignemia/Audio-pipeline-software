@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from src.dsp_core import IVoiceActivitySource, VadStatusKeys
-from src.dsp_inference import InferenceConstants, ModelAssetCatalog, ModelAssetLocator
+from src.dsp_inference import ModelAssetCatalog, ModelAssetId, ModelAssetLocator
 
 
 class VadHealthReporter:
@@ -44,7 +44,7 @@ class VadHealthReporter:
     def __m_silero_present(self) -> bool:
         """Return True when the Silero file passes its pinned hash."""
         try:
-            spec = ModelAssetCatalog.s_Get(InferenceConstants.ID_SILERO).m_get_data()
+            spec = ModelAssetCatalog.s_Get(ModelAssetId.SILERO.value).m_get_data()
             return (
                 spec is not None
                 and self.__m_locator.m_resolve(spec, self.__m_model_path).m_is_ok()

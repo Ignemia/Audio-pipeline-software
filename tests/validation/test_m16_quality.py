@@ -6,8 +6,8 @@ from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
 from src.dsp_inference import (
-    InferenceConstants,
     ModelAssetCatalog,
+    ModelAssetId,
     ModelAssetLocator,
     OnnxSessionHost,
 )
@@ -53,7 +53,7 @@ class TestDenoiseQuality:
         """Each of the three pairs gets better, by at least 4 dB on average."""
         try:
             engine_class = H.s_Class("DpdfNetEngine")
-            spec = ModelAssetCatalog.s_Get(InferenceConstants.ID_DPDFNET8).m_get_data()
+            spec = ModelAssetCatalog.s_Get(ModelAssetId.DPDFNET_8.value).m_get_data()
             assert spec is not None
             path = ModelAssetLocator().m_resolve(spec)
             if path.m_is_err() or not OnnxSessionHost.s_IsRuntimeAvailable():

@@ -1,6 +1,7 @@
 """The pinned list of models the app may download."""
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference.enums import ModelAssetId
 from src.dsp_inference.inference_constants import InferenceConstants as C
 from src.dsp_inference.model_asset_spec import ModelAssetSpec
 
@@ -15,7 +16,7 @@ class ModelAssetCatalog:
             dpdfnet = f"{C.DPDFNET_URL_PREFIX}{C.DPDFNET_REVISION}/onnx/"
             return (
                 ModelAssetSpec(
-                    C.ID_DPDFNET8,
+                    ModelAssetId.DPDFNET_8.value,
                     "DPDFNet-8 (48 kHz)",
                     C.DPDFNET8_FILE_NAME,
                     dpdfnet + C.DPDFNET8_FILE_NAME,
@@ -26,7 +27,7 @@ class ModelAssetCatalog:
                     True,
                 ),
                 ModelAssetSpec(
-                    C.ID_DPDFNET2,
+                    ModelAssetId.DPDFNET_2.value,
                     "DPDFNet-2 (48 kHz)",
                     C.DPDFNET2_FILE_NAME,
                     dpdfnet + C.DPDFNET2_FILE_NAME,
@@ -37,7 +38,7 @@ class ModelAssetCatalog:
                     True,
                 ),
                 ModelAssetSpec(
-                    C.ID_FASTENHANCER_S,
+                    ModelAssetId.FASTENHANCER_S.value,
                     "FastEnhancer-S (48 kHz)",
                     C.FASTENHANCER_S_FILE_NAME,
                     C.FASTENHANCER_URL_PREFIX + C.FASTENHANCER_S_FILE_NAME,
@@ -48,7 +49,7 @@ class ModelAssetCatalog:
                     True,
                 ),
                 ModelAssetSpec(
-                    C.ID_FASTENHANCER_M,
+                    ModelAssetId.FASTENHANCER_M.value,
                     "FastEnhancer-M (48 kHz)",
                     C.FASTENHANCER_M_FILE_NAME,
                     C.FASTENHANCER_URL_PREFIX + C.FASTENHANCER_M_FILE_NAME,
@@ -59,7 +60,7 @@ class ModelAssetCatalog:
                     True,
                 ),
                 ModelAssetSpec(
-                    C.ID_SILERO,
+                    ModelAssetId.SILERO.value,
                     "Silero VAD",
                     C.SILERO_FILE_NAME,
                     C.SILERO_UPSTREAM_URL,

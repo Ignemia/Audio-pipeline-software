@@ -8,7 +8,7 @@ from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import NodeIds
-from src.dsp_inference import InferenceConstants
+from src.dsp_inference import InferenceDeviceKey
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseEngineId,
@@ -259,7 +259,7 @@ def Config_Upgrade_V5_Denoise(raw_nodes: dict[str, object]) -> bool:
                 continue
             params.pop(DenoiseConstants.LEGACY_ADAPTER_KEY, None)
             on_card = params.get(DenoiseParamKeys.MODEL) == DenoiseEngineId.INWORLD.value
-            device = InferenceConstants.KEY_ANY_CARD if on_card else DenoiseConstants.DEVICE_AUTO
+            device = InferenceDeviceKey.ANY_CARD.value if on_card else InferenceDeviceKey.AUTO.value
             params.setdefault(DenoiseParamKeys.DEVICE, device)
         return True
     except Exception:

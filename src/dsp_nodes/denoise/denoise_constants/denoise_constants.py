@@ -2,6 +2,9 @@
 
 from typing import ClassVar
 
+from src.dsp_inference import InferenceConstants, InferenceDeviceKey
+from src.dsp_nodes.denoise.enums import DenoiseEngineId
+
 
 class DenoiseConstants:
     """Single home of the denoise numbers (plan section 5)."""
@@ -13,18 +16,20 @@ class DenoiseConstants:
     MIN_STABILITY_MS: float = 0.0
     MAX_STABILITY_MS: float = 40.0
     DEFAULT_STABILITY_MS: float = 0.0
-    DEVICE_AUTO: str = "auto"
-    DEVICE_PATTERN: str = r"(auto|cpu|gpu|npu|apple|gpu-[\w().\-]{1,80})"
+    DEVICE_PATTERN: str = (
+        f"({'|'.join(InferenceDeviceKey)}"
+        + rf"|{InferenceConstants.KEY_CARD_PREFIX}[\w().\-]{{1,80}})"
+    )
     PRESET_MATCH_TOLERANCE_DB: float = 0.5
 
     LEGACY_OFF_MODEL: str = "Off"
     LEGACY_ADAPTER_KEY: str = "adapter"
     ENGINE_NAMES: ClassVar[dict[str, str]] = {
-        "inworld": "Inworld",
-        "dpdfnet8": "DPDFNet-8",
-        "dpdfnet2": "DPDFNet-2",
-        "fastenhancer_s": "FastEnhancer-S",
-        "fastenhancer_m": "FastEnhancer-M",
+        DenoiseEngineId.INWORLD: "Inworld",
+        DenoiseEngineId.DPDFNET_8: "DPDFNet-8",
+        DenoiseEngineId.DPDFNET_2: "DPDFNet-2",
+        DenoiseEngineId.FASTENHANCER_S: "FastEnhancer-S",
+        DenoiseEngineId.FASTENHANCER_M: "FastEnhancer-M",
     }
     NAME_THE_PROCESSOR: str = "the processor"
 

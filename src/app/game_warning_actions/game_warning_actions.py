@@ -3,7 +3,12 @@
 from src.app.application_launcher import ApplicationLauncher
 from src.config import SettingsJsonKeys
 from src.dsp_core import IFixedModelNode, NodeIds
-from src.dsp_inference import InferenceConstants, ModelAssetCatalog, ModelAssetLocator
+from src.dsp_inference import (
+    InferenceDeviceKey,
+    ModelAssetCatalog,
+    ModelAssetId,
+    ModelAssetLocator,
+)
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 
 
@@ -69,12 +74,12 @@ class GameWarningActions:
     def __m_smaller_choice(self) -> dict[str, object]:
         """Return the settings of FastEnhancer-S, or of the processor without that model."""
         try:
-            spec = ModelAssetCatalog.s_Get(InferenceConstants.ID_FASTENHANCER_S).m_get_data()
+            spec = ModelAssetCatalog.s_Get(ModelAssetId.FASTENHANCER_S.value).m_get_data()
             if spec is not None and self.__m_models.m_resolve(spec).m_is_ok():
                 return {DenoiseParamKeys.MODEL: DenoiseEngineId.FASTENHANCER_S.value}
             return {
                 DenoiseParamKeys.MODEL: DenoiseEngineId.AUTO.value,
-                DenoiseParamKeys.DEVICE: InferenceConstants.KEY_PROCESSOR,
+                DenoiseParamKeys.DEVICE: InferenceDeviceKey.CPU.value,
             }
         except Exception as exc:
             raise RuntimeError(f"No smaller model choice: {exc}") from exc

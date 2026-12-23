@@ -7,6 +7,11 @@ import { apiCall, dataOf, isSuccess } from './wsHttp';
 export const DENOISE_STATUS_URL = '/api/denoise/status';
 export const DENOISE_POLL_MS = 2000;
 
+// Mirrors of the Python enums InferenceDevice, DenoiseEngineId and DenoiseHealth.
+export type DeviceKind = 'cpu' | 'directml' | 'npu' | 'apple_gpu';
+export type DenoiseEngineId = 'auto' | 'inworld' | 'dpdfnet8' | 'dpdfnet2' | 'fastenhancer_s' | 'fastenhancer_m';
+export type DenoiseHealth = 'not_built' | 'off' | 'warming_up' | 'running' | 'dry' | 'missing_model' | 'fault';
+
 export interface DenoiseModel {
   id: string;
   title: string;
@@ -20,7 +25,7 @@ export interface DenoiseModel {
 // One thing in this computer that can run a model, with the models it may run (the preselected one first).
 export interface DenoiseDevice {
   key: string;
-  kind: string;
+  kind: DeviceKind;
   name: string;
   memory_mb: number;
   used_by_games: boolean;
@@ -34,7 +39,7 @@ export interface DenoiseStatus {
   npu: { present: boolean; installed: boolean; install_command: string };
   models: DenoiseModel[];
   inworld: { installed: boolean; usable: boolean; reason: string; version: string; install_command: string };
-  node: { health: string; message: string; engine: string; device: string; device_name: string; on_game_card: boolean; asleep: boolean; speech_gate_first: boolean; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority: boolean; gpu_priority_message: string; restart_required: boolean };
+  node: { health: DenoiseHealth | ''; message: string; engine: DenoiseEngineId | ''; device: string; device_name: string; on_game_card: boolean; asleep: boolean; speech_gate_first: boolean; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority: boolean; gpu_priority_message: string; restart_required: boolean };
 }
 
 export const denoiseStore = reactive({
@@ -48,7 +53,7 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
   const node = record(data.node);
   return {
     devices: list(data.devices).map((item) => ({
-      key: text(item.key), kind: text(item.kind), name: text(item.name), memory_mb: num(item.memory_mb),
+      key: text(item.key), kind: text(item.kind) as DeviceKind, name: text(item.name), memory_mb: num(item.memory_mb),
       used_by_games: Boolean(item.used_by_games), untried: Boolean(item.untried),
       models: Array.isArray(item.models) ? item.models.map((id) => text(id)) : [],
     })),
@@ -64,7 +69,8 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
       version: text(inworld.version), install_command: text(inworld.install_command),
     },
     node: {
-      health: text(node.health), message: text(node.message), engine: text(node.engine),
+      health: text(node.health) as DenoiseHealth | '', message: text(node.message),
+      engine: text(node.engine) as DenoiseEngineId | '',
       device: text(node.device), device_name: text(node.device_name), on_game_card: Boolean(node.on_game_card),
       asleep: Boolean(node.asleep), speech_gate_first: Boolean(node.speech_gate_first),
       infer_ms: num(node.infer_ms), late_percent: num(node.late_percent),

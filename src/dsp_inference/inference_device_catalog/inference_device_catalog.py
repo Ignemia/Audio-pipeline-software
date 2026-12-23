@@ -3,7 +3,7 @@
 import platform
 import sys
 
-from src.dsp_inference.enums import GpuVendor, InferenceDevice
+from src.dsp_inference.enums import GpuVendor, InferenceDevice, InferenceDeviceKey
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_adapter_probe import GpuAdapterProbe
 from src.dsp_inference.inference_constants import InferenceConstants as C
@@ -111,14 +111,23 @@ class InferenceDeviceCatalog:
             found = [InferenceDeviceInfo.s_Processor()]
             if self.__m_is_apple:
                 found.append(
-                    InferenceDeviceInfo(InferenceDevice.APPLE_GPU, C.KEY_APPLE, C.NAME_APPLE)
+                    InferenceDeviceInfo(
+                        InferenceDevice.APPLE_GPU,
+                        InferenceDeviceKey.APPLE.value,
+                        C.NAME_APPLE,
+                    )
                 )
                 return tuple(found)
             found.extend(self.__m_cards())
             npu = self.__m_npu.m_find_name()
             if npu:
                 found.append(
-                    InferenceDeviceInfo(InferenceDevice.NPU, C.KEY_NPU, npu, GpuVendor.INTEL)
+                    InferenceDeviceInfo(
+                        InferenceDevice.NPU,
+                        InferenceDeviceKey.NPU.value,
+                        npu,
+                        GpuVendor.INTEL,
+                    )
                 )
             return tuple(found)
         except Exception:
@@ -129,11 +138,11 @@ class InferenceDeviceCatalog:
     def m_find(self, key: str) -> InferenceDeviceInfo | None:
         """Return the device behind a saved key; None when it is not in this computer.
 
-        KEY_ANY_CARD, written by the settings upgrade, stands for the strongest card.
+        InferenceDeviceKey.ANY_CARD, written by the settings upgrade, stands for the strongest card.
         """
         try:
             devices = self.m_list()
-            if key == C.KEY_ANY_CARD:
+            if key == InferenceDeviceKey.ANY_CARD.value:
                 cards = [item for item in devices if item.m_is_graphics()]
                 return max(cards, key=lambda item: item.m_memory_mb) if cards else None
             return next((item for item in devices if item.m_key == key), None)

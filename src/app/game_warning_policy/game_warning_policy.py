@@ -1,7 +1,7 @@
 """Decides whether a starting game deserves the warning."""
 
 from src.app.enums import GameSessionState
-from src.dsp_nodes.denoise import DenoiseEngineId
+from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParameterConfig
 
 
 class GameWarningPolicy:
@@ -10,16 +10,13 @@ class GameWarningPolicy:
     The caller passes no engine while noise removal runs on another device than the game.
     """
 
-    DEMANDING: frozenset[DenoiseEngineId] = frozenset(
-        {DenoiseEngineId.INWORLD, DenoiseEngineId.FASTENHANCER_M}
-    )
-
     def m_should_warn(
         self, state: GameSessionState, engine: DenoiseEngineId | None, enabled: bool
     ) -> bool:
         """Return True when the warning should open."""
         try:
-            return enabled and state == GameSessionState.STARTED and engine in self.DEMANDING
+            demanding = engine in DenoiseParameterConfig.DEMANDING_ENGINES
+            return enabled and state == GameSessionState.STARTED and demanding
         except Exception:
             return False
         finally:

@@ -8,6 +8,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     InferenceConstants,
     ModelAssetCatalog,
+    ModelAssetId,
     ModelAssetLocator,
     OnnxSessionHost,
 )
@@ -37,7 +38,7 @@ class SileroVadRunner(VadModelRunner):
     def m_load(self, model_path: str) -> ServiceResult[bool]:
         """Verify the pinned model, open the session and validate the I/O names."""
         try:
-            spec = ModelAssetCatalog.s_Get(InferenceConstants.ID_SILERO).m_get_data()
+            spec = ModelAssetCatalog.s_Get(ModelAssetId.SILERO.value).m_get_data()
             if spec is None:
                 return ServiceResult.s_Err(C.MSG_MODEL_UNKNOWN, StatusCode.ERROR, False)
             resolved = ModelAssetLocator().m_resolve(spec, model_path)

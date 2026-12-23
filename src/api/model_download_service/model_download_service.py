@@ -7,8 +7,8 @@ from pathlib import Path
 from src.api.model_download_service.enums import ModelDownloadState
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
-    InferenceConstants,
     ModelAssetCatalog,
+    ModelAssetId,
     ModelAssetLocator,
     ModelAssetSpec,
 )
@@ -52,7 +52,7 @@ class ModelDownloadService:
     def __m_path_for(self, spec: ModelAssetSpec) -> str:
         """Return the file location of a model (Silero may be overridden)."""
         try:
-            if spec.m_model_id == InferenceConstants.ID_SILERO and self.__m_silero_path:
+            if spec.m_model_id == ModelAssetId.SILERO.value and self.__m_silero_path:
                 return self.__m_silero_path
             return ModelAssetLocator.s_PathFor(spec)
         except Exception:
@@ -60,7 +60,7 @@ class ModelDownloadService:
         finally:
             pass
 
-    def m_start(self, model_id: str = InferenceConstants.ID_SILERO) -> ServiceResult[bool]:
+    def m_start(self, model_id: str = ModelAssetId.SILERO.value) -> ServiceResult[bool]:
         """Start the download thread; CONFLICT while any download is running."""
         try:
             found = ModelAssetCatalog.s_Get(model_id)
@@ -69,7 +69,7 @@ class ModelDownloadService:
                 return ServiceResult.s_Err(
                     found.m_get_message(), StatusCode.INVALID_PARAMETER, False
                 )
-            if model_id != InferenceConstants.ID_SILERO and self.__m_spec_fetch is None:
+            if model_id != ModelAssetId.SILERO.value and self.__m_spec_fetch is None:
                 return ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, False)
             with self.__m_lock:
                 if ModelDownloadState.RUNNING in self.__m_states.values():
@@ -97,14 +97,14 @@ class ModelDownloadService:
         model_id = spec.m_model_id
         try:
             directory = Path(self.__m_path_for(spec)).parent
-            if model_id == InferenceConstants.ID_SILERO:
+            if model_id == ModelAssetId.SILERO.value:
                 res = self.__m_fetch(directory)
             elif self.__m_spec_fetch is not None:
                 res = self.__m_spec_fetch(spec, directory)
             else:
                 res = ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, "")
             reload_res = None
-            if res.m_is_ok() and model_id == InferenceConstants.ID_SILERO:
+            if res.m_is_ok() and model_id == ModelAssetId.SILERO.value:
                 reload_res = self.__m_reload()
             with self.__m_lock:
                 if res.m_is_err():
@@ -159,7 +159,7 @@ class ModelDownloadService:
             pass
 
     def m_get_status_dict(
-        self, model_id: str = InferenceConstants.ID_SILERO
+        self, model_id: str = ModelAssetId.SILERO.value
     ) -> dict[str, object]:
         """Return the model facts plus state, presence, hash check, error and path."""
         try:

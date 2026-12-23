@@ -4,6 +4,7 @@ import re
 from typing import Any, ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import InferenceDeviceKey
 from src.dsp_math import DspValueValidator as V
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
@@ -19,14 +20,7 @@ from src.dsp_nodes.denoise.enums import (
 class DenoiseParameterConfig:
     """Normalizes values; a preset sets the limit and a limit picks the matching preset."""
 
-    USER_ENGINES: tuple[str, ...] = (
-        DenoiseEngineId.AUTO.value,
-        DenoiseEngineId.INWORLD.value,
-        DenoiseEngineId.DPDFNET_8.value,
-        DenoiseEngineId.DPDFNET_2.value,
-        DenoiseEngineId.FASTENHANCER_S.value,
-        DenoiseEngineId.FASTENHANCER_M.value,
-    )
+    USER_ENGINES: tuple[str, ...] = tuple(item.value for item in DenoiseEngineId)
 
     DEMANDING_ENGINES: tuple[str, ...] = (
         DenoiseEngineId.INWORLD.value,
@@ -54,7 +48,7 @@ class DenoiseParameterConfig:
                 P.PRESET: DenoisePresetId.BALANCED.value,
                 P.FAIL_POLICY: DenoiseFailPolicy.DRY.value,
                 P.STABILITY_MS: C.DEFAULT_STABILITY_MS,
-                P.DEVICE: C.DEVICE_AUTO,
+                P.DEVICE: InferenceDeviceKey.AUTO.value,
                 P.GPU_PRIORITY: DenoiseGpuPriority.AUTO.value,
             }
         except Exception as exc:
