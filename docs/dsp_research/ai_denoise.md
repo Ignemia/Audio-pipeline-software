@@ -51,6 +51,23 @@ Conditions on the high tier:
 - Late frames play the raw microphone or silence; the model never switches by itself (user decision, 2026-12-22). A real game has not been tested.
 - No official ONNX export, so the Rust rewrite needs a port or a conversion.
 
+### Runtimes and code added by the optional installers
+
+The installers download these onto the user's computer; the project redistributes none of them. Licences marked "installed metadata" were read from the package metadata of an Inworld environment built by `run.ps1 install-inworld` (2026-12-23).
+
+| Component | Pinned version or revision | Licence | Source of the licence |
+|---|---|---|---|
+| PyTorch (`torch`, `torchaudio`) | 2.11.0+cu128 | BSD-3-Clause (`torchaudio`: "BSD License") | installed metadata |
+| `triton-windows` | 3.9.0.post30 | MIT | installed metadata |
+| Inworld voice isolation package | commit `2c7fa05` (version 1.0.0) | Apache-2.0 | installed metadata |
+| `numpy`, `safetensors`, `huggingface_hub`, `soundfile`, `setuptools` | not pinned | BSD-3-Clause and others, Apache-2.0, Apache-2.0, BSD-3-Clause, MIT | installed metadata |
+| MLX (`mlx`, Mac) | 0.33.0 | not verified | - |
+| Moonbox MLX port of Inworld (downloaded and run) | revision `ff92fd1` | Apache-2.0 | comment in `InferenceConstants`; its LICENSE and NOTICE are saved beside the files |
+| `onnxruntime-windowsml` (NPU) | 1.25.2.202605110140 | not verified | - |
+| Windows ML packages (`wasdk-*`, NPU) | 2.3.0 | not verified | - |
+| Windows App Runtime (NPU, through `winget`) | 2.3.1 | not verified | - |
+| Intel OpenVINO execution provider (NPU, downloaded by Windows) | not pinned | not verified | terms: [list](https://learn.microsoft.com/windows/ai/new-windows-ml/supported-execution-providers) |
+
 ### Other options considered
 
 | Option | Choose it when |
