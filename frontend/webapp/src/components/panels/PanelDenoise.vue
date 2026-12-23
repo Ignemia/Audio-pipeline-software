@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { DENOISE_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import {
   DENOISE_DEMANDING, DENOISE_LIMIT_MAX_DB, DENOISE_LIMIT_MIN_DB, DENOISE_PRESETS, DENOISE_STABILITY_MAX_MS,
-  denoisePresetFor,
+  DENOISE_DEFAULT_LIMIT_DB, DENOISE_FALLBACK_ENGINE, denoisePresetFor,
 } from '../../constants/denoiseConstants';
-import { DENOISE_POLL_MS, denoiseStore, fetchDenoiseStatus } from '../../workstation/denoiseApi';
+import { denoiseStore, fetchDenoiseStatus } from '../../workstation/denoiseApi';
 import { usePolling } from '../../workstation/polling';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { priorityEffect, priorityWhy } from './denoiseCopy';
@@ -18,7 +19,7 @@ import HelpBtn from './HelpBtn.vue';
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 /** The text of the input that raised the event. */
 const inputValue = (ev: Event): string => (ev.target as HTMLInputElement).value;
-const limit = computed(() => Number(props.s.limit ?? 28));
+const limit = computed(() => Number(props.s.limit ?? DENOISE_DEFAULT_LIMIT_DB));
 const stability = computed(() => Number(props.s.stabilityMs ?? 0));
 const device = computed(() => String(props.s.device ?? 'auto'));
 // Automatic may have fallen back to another model, so the running one counts when it is on this device.
@@ -26,7 +27,7 @@ const engine = computed(() => {
   if (props.s.model !== 'auto') return String(props.s.model);
   const node = denoiseStore.status?.node;
   if (node?.engine && (device.value === 'auto' || findDevice(denoiseStore.status, device.value)?.key === node.device)) return node.engine;
-  return modelsFor(denoiseStore.status, device.value)[0] ?? 'dpdfnet8';
+  return modelsFor(denoiseStore.status, device.value)[0] ?? DENOISE_FALLBACK_ENGINE;
 });
 const onGameCard = computed(() => Boolean(findDevice(denoiseStore.status, device.value)?.used_by_games));
 const demanding = computed(() => DENOISE_DEMANDING.includes(engine.value));

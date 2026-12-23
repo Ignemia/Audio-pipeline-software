@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { isLowQualityMic, LOW_QUALITY_MIC_HINT } from '../workstation/micOptions';
+import { LOW_QUALITY_MIC_HINT } from '../constants/micConstants';
+import { isLowQualityMic } from '../workstation/micOptions';
 import { applyProfile, closeProfiles, profileStore } from '../workstation/profilesApi';
 import { bridge, globalState } from '../workstation/wsState';
 

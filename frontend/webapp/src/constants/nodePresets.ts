@@ -1,4 +1,5 @@
 // Per-node preset library: verbatim port of design/mockup_legacy/mockup.js nodePresets.
+import { denoisePresetValues } from './denoiseConstants';
 import { CompressorPresetUiCatalog, LimiterPresetUiCatalog, type PresetOption } from './dspUiConstants';
 
 export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
@@ -21,11 +22,11 @@ export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
     far_noisy: { label: 'Mic Further from Face (30–50 cm) · Noisy Room', values: { thresh: -38, closeThresh: -46, attack: 1.8, hold: 60, release: 120, floor: -40, sidechainEnabled: true, sidechainHpfHz: 280.0, sidechainLpfHz: 4500.0, rmsWindowMs: 15.0, autoFloorMargin: true } }
   },
   denoise: {
-    quiet: { label: 'Quiet Room · Subtle Ambient Floor', values: { limit: 12, preset: 'natural' } },
-    fans_keyboard: { label: 'Mechanical Keyboard & PC Fan Hum', values: { limit: 28, preset: 'balanced' } },
-    construction: { label: 'Construction Behind Closed Window', values: { limit: 42, preset: 'strong' } },
+    quiet: { label: 'Quiet Room · Subtle Ambient Floor', values: denoisePresetValues('natural') },
+    fans_keyboard: { label: 'Mechanical Keyboard & PC Fan Hum', values: denoisePresetValues('balanced') },
+    construction: { label: 'Construction Behind Closed Window', values: denoisePresetValues('strong') },
     traffic: { label: 'City Traffic Outside Window', values: { limit: 48, preset: 'custom' } },
-    maximum: { label: 'Very Loud Room (Remove All You Can)', values: { limit: 60, preset: 'maximum' } }
+    maximum: { label: 'Very Loud Room (Remove All You Can)', values: denoisePresetValues('maximum') }
   },
   // 1:1 mirror of SpeechGatePresetCatalog.PRESETS (src/dsp_nodes/speech_gate/speech_gate_preset_catalog)
   speech_gate: {

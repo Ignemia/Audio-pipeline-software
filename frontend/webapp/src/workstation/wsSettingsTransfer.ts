@@ -1,5 +1,6 @@
 // Port of SettingsTransferConstants + the bridge export/import flow + SettingsImportReportPresenter
 // (as a view model consumed by ImportReportModal.vue).
+import { TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { applyHydratedSettings, showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { refreshOutputRouting } from './wsOutputRouting';
@@ -118,7 +119,7 @@ function triggerBrowserDownload(text: string, filename: string, mime: string): b
 
 export async function exportSettings(): Promise<boolean> {
   if (!bridge.online) {
-    showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', 4200);
+    showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
     return false;
   }
   const T = SettingsTransferConstants.TOASTS;
@@ -126,7 +127,7 @@ export async function exportSettings(): Promise<boolean> {
     const res = await apiCall('GET', SettingsTransferConstants.EXPORT_ENDPOINT);
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data || !data.document) {
-      showToast(T.exportFailed.replace('{reason}', messageOf(res, 'server refused the export')), 'error', 4200);
+      showToast(T.exportFailed.replace('{reason}', messageOf(res, 'server refused the export')), 'error', TOAST_NORMAL_MS);
       return false;
     }
     const filename = typeof data.filename === 'string' && data.filename ? data.filename : SettingsTransferConstants.FALLBACK_FILENAME;
@@ -134,7 +135,7 @@ export async function exportSettings(): Promise<boolean> {
     if (written) showToast(T.exported.replace('{filename}', filename), 'success', 3200);
     return written;
   } catch (err) {
-    showToast(T.exportFailed.replace('{reason}', err instanceof Error ? err.message : String(err)), 'error', 4200);
+    showToast(T.exportFailed.replace('{reason}', err instanceof Error ? err.message : String(err)), 'error', TOAST_NORMAL_MS);
     return false;
   }
 }
@@ -142,7 +143,7 @@ export async function exportSettings(): Promise<boolean> {
 export async function importSettingsFile(file: File | null): Promise<boolean> {
   const T = SettingsTransferConstants.TOASTS;
   if (!bridge.online) {
-    showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', 4200);
+    showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
     return false;
   }
   if (!file) return false;
@@ -165,7 +166,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     const res = await apiCall('POST', SettingsTransferConstants.IMPORT_ENDPOINT, parsed);
     const data = dataOf(res);
     if (!data) {
-      showToast(T.importFailed.replace('{reason}', messageOf(res, 'no report returned')), 'error', 5200);
+      showToast(T.importFailed.replace('{reason}', messageOf(res, 'no report returned')), 'error', TOAST_LONG_MS);
       return false;
     }
     ui.importReport = (data.report as Record<string, unknown>) || {};
@@ -175,7 +176,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       showToast(
         reason.indexOf('newer ResonantAudio schema version') >= 0 ? T.refused : T.importFailed.replace('{reason}', reason),
         'error',
-        5200
+        TOAST_LONG_MS
       );
       return false;
     }
@@ -189,11 +190,11 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
         .replace('{rejected}', String(Number(summary.rejected || 0)))
         .replace('{skipped}', String(Number(summary.skipped || 0))),
       'success',
-      4200
+      TOAST_NORMAL_MS
     );
     return true;
   } catch (err) {
-    showToast(T.importFailed.replace('{reason}', err instanceof Error ? err.message : String(err)), 'error', 5200);
+    showToast(T.importFailed.replace('{reason}', err instanceof Error ? err.message : String(err)), 'error', TOAST_LONG_MS);
     return false;
   }
 }

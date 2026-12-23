@@ -1,9 +1,9 @@
 // Tells the user once that their settings were updated, or came from a newer version of the app.
+import { TOAST_NOTICE_MS } from '../constants/toastConstants';
 import { showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 
 const SEEN_KEY = 'ra.settings.notice';
-const TOAST_MS = 15000;
 
 // Marks the notice as seen; true for the first claim only.
 function claimNotice(notice: string): boolean {
@@ -24,7 +24,7 @@ export async function showSettingsNotice(): Promise<boolean> {
     const status = data?.settings_status as Record<string, unknown> | undefined;
     const notice = typeof status?.notice === 'string' ? status.notice : '';
     if (!notice || !claimNotice(notice)) return false;
-    return showToast(notice, 'info', TOAST_MS);
+    return showToast(notice, 'info', TOAST_NOTICE_MS);
   } catch {
     return false;
   }

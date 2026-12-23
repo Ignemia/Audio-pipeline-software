@@ -6,8 +6,6 @@ import { apiCall, dataOf, isSuccess } from './wsHttp';
 
 const SILERO_MODEL_ID = 'silero';
 export const HOOK_STATUS_URL = '/api/hooks/vad/status';
-export const MODEL_POLL_MS = 1000;
-export const HOOK_POLL_MS = 3000;
 
 export const speechGateModel = reactive({
   status: { state: 'idle', present: false, sha256Ok: false, sizeBytes: 0, error: '', loaded: false } as ModelFileStatus,

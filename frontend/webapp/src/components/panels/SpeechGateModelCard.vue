@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { HOOK_POLL_MS, MODEL_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
 import { usePolling } from '../../workstation/polling';
 import {
-  HOOK_POLL_MS,
-  MODEL_POLL_MS,
   fetchHookClients,
   fetchModelStatus,
   speechGateModel,

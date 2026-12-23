@@ -1,5 +1,6 @@
 // Port of Phase2WorkstationBridge core: boot, hydration, devices, toast, environment,
 // telemetry and DSP-health polling (design/mockup_legacy/mockup.js).
+import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConstants';
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
@@ -26,8 +27,6 @@ import {
 } from './wsState';
 import { player, updateTransportAfterStateLoad } from './wsTransport';
 
-export const TELEMETRY_POLL_MS = 160;
-export const DSP_HEALTH_POLL_MS = 5000;
 let serverInstance: number | null = null;
 
 let toastTimerId: number | null = null;

@@ -5,7 +5,6 @@ import { downloadStateOf, fetchModelFiles, requestModelDownload, type DownloadSt
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 
 export const DENOISE_STATUS_URL = '/api/denoise/status';
-export const DENOISE_POLL_MS = 2000;
 
 // Mirrors of the Python enums InferenceDevice, DenoiseEngineId and DenoiseHealth.
 export type DeviceKind = 'cpu' | 'directml' | 'npu' | 'apple_gpu';

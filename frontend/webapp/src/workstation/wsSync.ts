@@ -1,5 +1,6 @@
 // Port of the bridge persistence calls: global/layout/full-snapshot sync, graph edges, node params,
 // debounced live preview, loopback switching and gate room calibration.
+import { TOAST_BRIEF_MS } from '../constants/toastConstants';
 import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
 import { onGraphTopologyChanged } from './wsAudition';
 import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
@@ -70,7 +71,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
     }
     if (!payload.silent) {
       if (autoAdjusted) {
-        showToast(`Microphone switched · buffer auto-set to ${serverBuf} samples`, 'success', 2800);
+        showToast(`Microphone switched · buffer auto-set to ${serverBuf} samples`, 'success', TOAST_BRIEF_MS);
       } else {
         showToast(payload.buffer ? `Settings saved (${payload.buffer} samples)` : 'Global settings saved', 'success', 2400);
       }
@@ -181,7 +182,7 @@ export async function resetAllSettings(): Promise<boolean> {
     }
     await refreshOutputRouting(); // reset closes the virtual-input stream and the server monitor
     openGlobalPopup();
-    showToast('↺ Settings reset to factory defaults', 'success', 2800);
+    showToast('↺ Settings reset to factory defaults', 'success', TOAST_BRIEF_MS);
     return true;
   } catch (err) {
     showToast(`Reset failed: ${err instanceof Error ? err.message : String(err)}`, 'error');

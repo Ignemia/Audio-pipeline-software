@@ -2,7 +2,8 @@
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
-import { isLowQualityMic, LOW_QUALITY_MIC_HINT, micOptionsFor, STATIC_MICS } from '../../workstation/micOptions';
+import { LOW_QUALITY_MIC_HINT } from '../../constants/micConstants';
+import { isLowQualityMic, micOptionsFor, STATIC_MICS } from '../../workstation/micOptions';
 import { applyPopupToggle, handleInputMicChange } from '../../workstation/wsPopup';
 import { bridge, globalState } from '../../workstation/wsState';
 import AecSoloGuardBanner from './AecSoloGuardBanner.vue';

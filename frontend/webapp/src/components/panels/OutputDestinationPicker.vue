@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Task 21-002A: stream the master output into an existing virtual input (default None, D5).
+import { OUTPUT_ROUTING_POLL_MS } from '../../constants/pollingConstants';
 import { computed, ref } from 'vue';
 import { usePolling } from '../../workstation/polling';
 import { outputRouting, refreshDevices, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
 import { bridge } from '../../workstation/wsState';
 
-const STATUS_POLL_MS = 2000;
 
 const options = computed(() => {
   const opts = [{ value: '', label: 'None (do not stream into a virtual input)' }];
@@ -59,7 +59,7 @@ async function refresh(): Promise<void> {
   }
 }
 
-usePolling(refreshOutputRouting, STATUS_POLL_MS, () => bridge.online);
+usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => bridge.online);
 </script>
 
 <template>

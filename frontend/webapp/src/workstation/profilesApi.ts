@@ -1,4 +1,6 @@
 // First-start question "What do you mostly do?": the choices, the saved answer and applying one.
+import { CHAIN_DELAY_POLL_MS } from '../constants/pollingConstants';
+import { TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import { num } from './apiValues';
 import { fetchDenoiseStatus } from './denoiseApi';
@@ -9,7 +11,6 @@ import { refreshOutputRouting } from './wsOutputRouting';
 
 export const PROFILES_URL = '/api/profiles';
 export const PROFILE_SKIPPED = 'skipped';
-const DELAY_POLL_MS = 2000;
 
 export interface UsageProfile {
   id: string;
@@ -25,7 +26,7 @@ export const profileStore = reactive({
   delayMs: 0,
   profiles: [] as UsageProfile[],
 });
-const delayPoller = createPoller(() => loadProfiles(), DELAY_POLL_MS);
+const delayPoller = createPoller(() => loadProfiles(), CHAIN_DELAY_POLL_MS);
 
 /** Read the choices, the saved answer and the chain delay into the store. */
 async function loadProfiles(): Promise<boolean> {
@@ -83,17 +84,17 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
     const res = await apiCall('POST', `${PROFILES_URL}/apply`, { profile: id, earbuds });
     const data = isSuccess(res) ? dataOf(res) : null;
     if (!data) {
-      showToast(messageOf(res, 'The profile could not be applied'), 'error', 5200);
+      showToast(messageOf(res, 'The profile could not be applied'), 'error', TOAST_LONG_MS);
       return false;
     }
     applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
     void refreshOutputRouting();
     void fetchDenoiseStatus();
     await loadProfiles();
-    showToast('Your microphone is set up. You can change everything later.', 'success', 4200);
+    showToast('Your microphone is set up. You can change everything later.', 'success', TOAST_NORMAL_MS);
     return true;
   } catch {
-    showToast('The profile could not be applied (server unreachable)', 'error', 5200);
+    showToast('The profile could not be applied (server unreachable)', 'error', TOAST_LONG_MS);
     return false;
   } finally {
     profileStore.busy = false;

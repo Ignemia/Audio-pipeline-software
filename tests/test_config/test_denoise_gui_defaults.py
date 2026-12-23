@@ -69,6 +69,10 @@ class TestDenoiseGuiDefaults:
             engines = re.findall(r"\{ value: '(\w+)', label:", constants)
             assert tuple(engines) == DenoiseParameterConfig.USER_ENGINES
 
+            assert f"DENOISE_DEFAULT_LIMIT_DB = {DenoiseConstants.DEFAULT_LIMIT_DB:g};" in constants
+            fallback = DenoiseModelMatrix.PROCESSOR_MODELS[0].value
+            assert f"DENOISE_FALLBACK_ENGINE = '{fallback}';" in constants
+
             demanding = re.search(r"DENOISE_DEMANDING[^=]*= \[(.*?)\]", constants)
             assert demanding is not None
             assert (

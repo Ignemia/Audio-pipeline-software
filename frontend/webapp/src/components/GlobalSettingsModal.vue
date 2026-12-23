@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { computed, ref } from 'vue';
 import {
   BUFFER_SIZE_OPTIONS,
@@ -91,7 +92,7 @@ function showProfiles(): void {
 
 function openImport(): void {
   if (!bridge.online) {
-    showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', 4200);
+    showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
     return;
   }
   if (!fileInputRef.value) return;

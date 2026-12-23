@@ -1,4 +1,5 @@
 // Microphone <option> labels shared by the Global Settings modal (#cfg-mic) and the Mic Input popup.
+import { LOW_QUALITY_MAX_HZ } from '../constants/micConstants';
 import type { AudioDeviceItem } from '../types/pipeline';
 
 export interface MicOption { value: string; label: string }
@@ -24,10 +25,6 @@ export function micDeviceLabel(dev: AudioDeviceItem): string {
 export function micOptionsFor(devices: AudioDeviceItem[]): MicOption[] {
   return devices.length > 0 ? devices.map((d) => ({ value: d.name, label: micDeviceLabel(d) })) : STATIC_MICS;
 }
-
-export const LOW_QUALITY_MIC_HINT =
-  'This microphone only delivers telephone quality. Bluetooth headsets do that during calls. A wired or USB microphone, or the one of your webcam, sounds much better.';
-const LOW_QUALITY_MAX_HZ = 24000;
 
 /** True when the microphone offers only telephone sample rates. */
 export function isLowQualityMic(dev: AudioDeviceItem | undefined): boolean {
