@@ -19,7 +19,7 @@ Evolves one small network with NEAT on the GPU that gives all eleven outputs: ac
 | Clapping | FSD50K, about 360 and 160 clips, plus applause | CC0 / CC BY | partly |
 | Crying | FSD50K, about 80 and 35 clips; few, so results will be less certain | CC0 / CC BY | not downloaded |
 | Other sounds | FSD50K: singing 351, shouting 195, cheering 181, screaming 218, gasps 56, sighs 62, finger snaps 112, throat clearing about 50, coughs 239, sneezes 60, burps 207 | CC0 / CC BY | partly |
-| Whisper for training | FSD50K whispering, 153 clips from 23 people (test: 67); some are single sounds or crowds, so the usable share must be checked | CC0 / CC BY | not downloaded |
+| Whisper for training | FSD50K whispering, 153 clips from 23 people (development: 67 clips); since 2026-12-23 also 9.3 hours from nine speakers, and 1.4 hours from two others for development (D71) | CC0 / CC BY / MIT | yes |
 | Raspberries, whistling, humming, beatboxing | almost nothing usable | - | later, see BACKLOG.md |
 | Whisper and coughs for testing | EARS | CC BY-NC 4.0, test only | partly |
 | Real false triggers | KD-018 captures | private, test only, never committed | yes |
@@ -32,7 +32,7 @@ Data lives in `data/vad/fp1` (git-ignored, currently 24 GB). Do not delete it if
 
 ## Method
 
-1. **Scenes.** 10 s each. Half contain speech at -5 to 30 dB signal-to-noise. The rest are object sounds only, steady noise only, or whisper. Levels, rooms and band limits vary. Whisper comes from the FSD50K whispering clips.
+1. **Scenes.** 10 s each: 35 % speech at -5 to 30 dB signal-to-noise, 30 % whisper, 25 % object sounds only, 10 % steady noise only (D71). Levels, rooms and band limits vary.
 2. **Loss.** For Activate: balanced cross-entropy per hop, plus a penalty when a scene without speech opens the gate. For the ten band values: the error in base and range on a logarithmic scale, only during speech.
 3. **NEAT.** The data always has 16 bands and labels for five formants. Networks start with the first 12 bands wired to activate, formants 1 to 3 and 2 hidden nodes. Formants 4 and 5 are off: their outputs and the four high bands have no links. Each new child has a 10 % chance that one of them is switched on, which links its two outputs and the high bands (D24). Evolution adds and removes links and nodes, and changes weights, biases and time constants. All 1,000 networks of a generation are scored together on the RTX 4070 Ti. A brief CPU trial ran about 10 generations per second with 240 networks. T3 measures the GPU rate; if the GPU is not faster, the CPU version is used.
 4. **Fair comparison.** NEAT, HYBRID and GRU get the same features, scenes, size limit (800 trained values), time cap (60 minutes per seed) and five seeds. The cap adds up to at most 15 hours and can run overnight. The sound networks are smaller and capped at 15 minutes per seed: 10 sounds, two methods and three seeds add at most 15 hours.
@@ -238,6 +238,9 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D68**: Training takes at most 80 % of the time and memory of the graphics card (your decision, 2026-12-23, after a crash of Windows during training).
 - **D69**: Every GRU runner starts with another shape, and a sixth one trains outside the graphics card (your decision, 2026-12-23). The integrated graphics unit cannot be used by PyTorch, so it trains on the processor. Its copy joins HYBRID as a whole.
 - **D70**: The control GRU 5 keeps standard settings but is recombined like the others (2026-12-23), so from the second generation on it no longer shows what a GRU without the new steps would reach.
+- **D71**: 30 % of the scenes are whispers instead of 10 % (your decision, 2026-12-23: 25 to 35 %), and three more sets are used: the whispered dictation (one speaker), the Claris Hindi whispers and the parallel whisper set of the ISIP laboratory (one speaker). Two Hindi speakers are kept for development; one is left out because the hiss covers the whispering. A speaker is drawn by the root of their number of clips, so the largest voice has about a sixth of the whispers. Whispers now also get rooms and shifted voices like speech. There are 400 development scenes instead of 300, so that whispers are judged on about 130 scenes instead of 27. Ratings of rounds up to 10 were measured on the old scenes and cannot be compared directly.
+- **D72**: A pause full of hiss is no longer labelled as whisper (2026-12-23). The old rule marked everything within 25 dB of a clip's loudest parts. Most new recordings have only 9 to 20 dB between whisper and background, so it marked all of their pauses. Now a moment counts when it lies at least a quarter of the way from the clip's background to its whisper, measured from 300 to 7,000 Hz. Tested on 117 clean clips with hiss added 6 to 40 dB below the whisper: 71 to 99 % of the whisper is found and at most 1 % of the pauses are marked; the old rule marked 27 to 100 % of them.
+- **D73**: Resonances are scored only on normal speech, never on whispers or singing (your decision, 2026-12-23). For whispers this was already so: the resonance score is an average over moments of normal speech only, so more whispers do not water it down. Singing will need a mark of its own, because a scene with a voice but without resonance labels counts as whisper today.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
@@ -336,7 +339,7 @@ Budgets, mixing shares and gate limits.
 - `SCENE_SECONDS: float = 10.0`
 - `VOICE_SPLIT_HZ: float = 165.0`
 - `HIGH_FORMANT_ON_PROBABILITY: float = 0.10`
-- `SCENE_MIX: speech 0.50, sounds only 0.25, steady noise only 0.15, whisper 0.10`
+- `SCENE_MIX: speech 0.35, sounds only 0.25, steady noise only 0.10, whisper 0.30` (D71)
 - `loss weights: see TrainingRating`
 - `GATE_LIMITS: dict[FormantGateId, dict[str, float]] (values in section Gates)`
 
