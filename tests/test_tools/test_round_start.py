@@ -23,7 +23,8 @@ from tools.vad_training.round_recipe import RoundRecipe
 from tools.vad_training.training_settings import TrainingSettings
 
 neat = pytest.importorskip("neat")
-FACTS = {"noise": 0.2, "whisper": 0.0, "placement": [0.2] * 5, "width": [0.2] * 5}
+FACTS = {"noise": 0.2, "whisper": 0.0, "kinds": [0.8] * 3, "placement": [0.2] * 5,
+         "width": [0.2] * 5}
 
 
 class TestRoundStart:
@@ -51,8 +52,8 @@ class TestRoundStart:
                 kind, seed = ("neat", "hybrid")[place // 5], place % 5
                 link = EvolutionRunFolder(root / f"{kind}_seed{seed}")
                 best, last = networks[2 * place], networks[2 * place + 1]
-                speech = 0.9 if (kind, seed) in (("neat", 2), ("hybrid", 1)) else 0.8
-                link.m_write_status(state="finished", facts={**FACTS, "speech": speech})
+                error = 0.1 if (kind, seed) in (("neat", 2), ("hybrid", 1)) else 0.2
+                link.m_write_status(state="finished", facts={**FACTS, "opening_error": error})
                 link.m_save_winner(0, last)
                 (link.m_path / link.FRONT_RUNNER).write_bytes(pickle.dumps((0.5, best)))
                 (link.m_path / "history.jsonl").write_text(
@@ -135,11 +136,11 @@ class TestRoundStart:
 
             large = TestSimplifying.c_Network(20)
             large.connections.popitem()
-            size = {"neurons": 20, "links": 540}
+            size = {"neurons": 20, "links": 600}
             assert ChampionSeeder.s_IsCopy(large, [{"neurons": 5, "links": 9}, size])
-            assert not ChampionSeeder.s_IsCopy(large, [{"neurons": 20, "links": 700}])
+            assert not ChampionSeeder.s_IsCopy(large, [{"neurons": 20, "links": 780}])
             small = TestSimplifying.c_Network(3)
-            assert not ChampionSeeder.s_IsCopy(small, [{"neurons": 3, "links": 81}])
+            assert not ChampionSeeder.s_IsCopy(small, [{"neurons": 3, "links": 90}])
             seeder, _ = self.c_World(tmp_path)
             assert len(seeder.m_gather("neat")[0].m_bests) == 5
         except Exception:
@@ -223,11 +224,11 @@ class TestRoundStart:
             pipeline = RoundPipeline(store)
             rows = [row for _, group in store.m_read_phases() for row in group]
             rows[0]["rating"] = 0.1
-            rows[0]["facts"] = {"speech": 0.6, "placement": [0.5] * 5, "width": [0.5] * 5}
+            rows[0]["facts"] = {**FACTS, "opening_error": 0.4}
             assert pipeline.m_share(rows) == 0, "the last round came with the start"
             for place, kind in ((1, "neat"), (11, "hybrid")):
                 source = tmp_path / f"runs/{kind}_seed0"
-                facts = {"speech": 0.9, "placement": [0.9] * 5, "width": [0.9] * 5, "noise": 0.1,
+                facts = {**FACTS, "opening_error": 0.1,
                          "links": 5000 if kind == "hybrid" else 60, "neurons": 20}
                 state = "running" if kind == "hybrid" else "finished"
                 rows[place].update(state=state, rating=0.5, folder=str(source), facts=facts)

@@ -282,8 +282,11 @@ class NetworkCanvas:
                 x, y = (value * grow for value in self.__m_places[key])
                 alive = key in useful
                 faded = bool(nodes) and key not in near
-                r = (11.0 if key == 0 else 8.0 if key >= N.OUTPUT_COUNT else 6.0) * grow
-                ring = T.SUCCESS if key == 0 else T.ACCENT_LIGHT if key > 0 else T.CYAN
+                decides = 0 <= key < N.BAND_FIRST  # open and the kinds of voice
+                r = (6.0, 8.0, 9.0, 11.0)[
+                    3 if key == N.OPEN else 2 if decides else int(key >= N.OUTPUT_COUNT)
+                ] * grow
+                ring = T.SUCCESS if decides else T.ACCENT_LIGHT if key > 0 else T.CYAN
                 if not alive or faded:
                     ring = T.BORDER if faded else T.DIM
                 if (key,) in (self.__m_picked, self.__m_hover):
@@ -297,14 +300,14 @@ class NetworkCanvas:
                     )
                 brush.ellipse((x - r, y - r, x + r, y + r), fill=ring)
                 inner = r - 2.2 * grow
-                core = T.PANEL if key < N.OUTPUT_COUNT and key != 0 else ring
+                core = T.PANEL if key < N.OUTPUT_COUNT and key != N.OPEN else ring
                 brush.ellipse((x - inner, y - inner, x + inner, y + inner), fill=core)
                 shade = T.TEXT if alive and not faded else T.DIM
                 gap = r + 8.0 * grow
                 if key < 0:
                     brush.text((x - gap, y), bands[-key - 1], shade, plain, "rm")
                 elif key < N.OUTPUT_COUNT:
-                    font = strong if key == 0 else plain
+                    font = strong if decides else plain
                     brush.text((x + gap, y), names[key], shade, font, "lm")
                 elif node["memory"] and alive and not faded:
                     text = f"{node['memory']:.0f} ms"

@@ -20,8 +20,8 @@ def Network_Names(outputs: int) -> tuple[list[str], list[str]]:
     """Return readable names of the inputs and outputs."""
     try:
         bands = [f"{low:.0f}-{high:.0f} Hz" for low, high in FormantBandConstants.BAND_EDGES_HZ]
-        names = ["Speech"]
-        for formant in range(1, (outputs - 1) // 2 + 1):
+        names = ["Open", "Speech", "Whisper", "Singing"]
+        for formant in range(1, (outputs - N.BAND_FIRST) // 2 + 1):
             names += [f"F{formant} start", f"F{formant} width"]
         return bands, names
     except Exception as exc:

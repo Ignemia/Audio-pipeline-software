@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.child_mutation import ChildMutation
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
 from tools.vad_training.genome_editor import GenomeEditor
@@ -204,7 +205,7 @@ class TestGuidedReproduction:
             before = LikedNetwork.s_Mark(second)
             assert PairBreeder.s_Settle(second, members, settings, tracker) == stranger
             assert stranger or before == LikedNetwork.s_Mark(second)
-            old = {key for key in first.nodes if key > 10} & set(second.nodes)
+            old = {key for key in first.nodes if key >= N.OUTPUT_COUNT} & set(second.nodes)
             assert not (stranger and old), "no neuron is mistaken for another"
             sizes, mixed = set(), 0
             judge = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
@@ -236,7 +237,7 @@ class TestGuidedReproduction:
             population.run(self.c_Score, 1)
             design = pickle.loads(pickle.dumps(next(iter(population.population.values()))))
             first = settings.get_new_node_key({}) + 5
-            hidden = sorted(key for key in design.nodes if key > 10)
+            hidden = sorted(key for key in design.nodes if key >= N.OUTPUT_COUNT)
             names = {key: first + 3 * place for place, key in enumerate(hidden)}
             design.nodes = {names.get(key, key): node for key, node in design.nodes.items()}
             for key, node in design.nodes.items():

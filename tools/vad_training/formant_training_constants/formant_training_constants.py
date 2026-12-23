@@ -28,10 +28,19 @@ class FormantTrainingConstants:
     VOICE_SHIFT_PROBABILITY: float = 0.25  # more helps speech but blurs the resonances
     DEV_SCENES: int = 400
     BURN_IN_HOPS: int = 25
-    SPEECH_SHARE: float = 0.35
-    EVENTS_SHARE: float = 0.25
-    STEADY_SHARE: float = 0.10
-    WHISPER_SHARE: float = 0.30
+    SPEECH_SHARE: float = 0.28
+    EVENTS_SHARE: float = 0.18
+    STEADY_SHARE: float = 0.07
+    WHISPER_SHARE: float = 0.26
+    SINGING_SHARE: float = 0.21
+    SINGING_SOURCES: dict[str, float] = {  # songs before exercises and screams
+        "fsd50k": 0.30, "vocalset-songs": 0.25, "vocadito": 0.15, "emvd-clear": 0.10,
+        "vocalset-exercises": 0.15, "emvd-harsh": 0.05,
+    }
+    # Without such scenes a network sticks to the first kind of voice that it hears.
+    CHANGE_SHARE: float = 0.40  # of the scenes with a voice go on with another kind
+    CHANGE_HOPS: tuple[int, int] = (150, 350)  # when: after 3 to 7 seconds
+    FADE_SAMPLES: int = 160  # 10 ms, where a voice is cut off for the next one
     SNR_DB_MIN: float = -5.0
     SNR_DB_MAX: float = 30.0
     NOISE_PROBABILITY: float = 0.75
@@ -49,6 +58,8 @@ class FormantTrainingConstants:
     WHISPER_LABEL_ABOVE: float = 0.25  # of the way from a clip's background to its whisper
     WHISPER_CONTRAST_DB: float = 10.0  # a clip with less cannot be labelled and is left out
     WHISPER_LEVEL: float = 0.3  # of normal speech
+    SINGING_LEVEL: tuple[float, float] = (0.5, 2.0)  # soft to belted, of normal speech
+    SINGING_PART_SECONDS: int = 5  # songs are long: a piece begins anywhere
     GAP_FILL_HOPS: int = 10  # silences under 200 ms are part of the speech
 
     # Loss.

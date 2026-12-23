@@ -22,8 +22,9 @@ class TestLikedTeacherStore:
         """A finished GRU run whose file is only a text."""
         try:
             link = EvolutionRunFolder(folder)
-            facts = {**TrainingRating.AVERAGE_VOICE, "speech": 0.9, "noise": 0.2, "whisper": 0.0,
-                     "open_speech": heard, "open_whisper": heard, "open_noise": 0.2}
+            facts = {**TrainingRating.AVERAGE_VOICE, "opening_error": 0.1, "noise": 0.2,
+                     "whisper": 0.0, "open_speech": heard, "open_whisper": heard,
+                     "open_singing": heard, "open_noise": 0.2, "kinds": [heard] * 3}
             link.m_write_status(state="finished", kind="gru", facts=facts)
             record = {"step": 1, "dev_loss": 1.0, "best_dev_loss": 1.0, "dev_auc": 0.9}
             (folder / "history.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")

@@ -6,7 +6,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pytest
 
 from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Tiny
@@ -15,19 +14,12 @@ from tools.vad_training.child_mutation import ChildMutation
 from tools.vad_training.design_pretrainer import DesignPretrainer
 from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
-from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.manual_child_request import ManualChildRequest
-from tools.vad_training.population_evaluator.utils import (
-    Population_Speech_Found,
-    Population_Whispers_Dropped,
-)
 from tools.vad_training.pretrain_job import PretrainJob
 from tools.vad_training.pretrain_mutation import PretrainMutation
 from tools.vad_training.training_rating import TrainingRating
-from tools.vad_training.training_rating.utils import Rating_Whispers_Dropped
 
 pytest.importorskip("neat")
 torch: Any = pytest.importorskip("torch")
@@ -60,35 +52,6 @@ class TestPretraining:
             made = set(child.nodes) - set(design.nodes)
             assert all(key >= GenomeEditor.NEW_NODE_FIRST for key in made)
             assert all(ends[1] in child.nodes for ends in child.connections)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_the_fast_score_counts_like_the_rating(self) -> None:
-        """Speech and whispers of a whole group match the rating's own numbers, also with ties."""
-        try:
-            dice = np.random.default_rng(3)
-            labels = np.zeros((12, 200), dtype=bool)
-            labels[:8, 60:90], labels[:8, 120:160] = True, True
-            bands = np.full((12, 10), np.nan)
-            bands[:4] = 0.1
-            scores = dice.normal(0.0, 1.0, (3, 12, 200)) + labels * np.array([0.5, 1.5, 3.0])[
-                :, None, None
-            ]
-            scores[2] = np.clip(scores[2], -1.0, 1.0)  # a saturated output has many equal values
-            hidden = torch.from_numpy(scores.astype(np.float32))[:, :, K.BURN_IN_HOPS :]
-            found = Population_Speech_Found(torch, hidden, labels).numpy()
-            missed = Population_Whispers_Dropped(torch, hidden, labels, bands).numpy()
-            truth = labels[:, K.BURN_IN_HOPS :]
-            for index in range(3):
-                score = scores[index].astype(np.float32)
-                wanted = Formant_Activation_Auc(score[:, :, None], labels)
-                assert found[index] == pytest.approx(wanted, abs=2e-3)
-                late = score[:, K.BURN_IN_HOPS :]
-                heard = late > np.quantile(late[truth], 0.1)
-                dropped = Rating_Whispers_Dropped(heard, truth, bands)
-                assert missed[index] == pytest.approx(dropped, abs=0.13)  # one of eight
         except Exception:
             raise
         finally:

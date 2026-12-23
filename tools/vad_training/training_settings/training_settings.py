@@ -13,7 +13,8 @@ class TrainingSettings:
 
     Number 5 of every method is the control: it always starts with the standard values. Each run
     keeps its own copy of what it was started with. Some GRU runs have standard values of their
-    own, so that every one starts with a network of another size.
+    own, so that every one starts with a network of another size. The time of a run is a maximum:
+    within a round it gets its share of the round's time (RoundClock), which is often less.
     """
 
     FILE: str = "settings.json"
@@ -42,8 +43,8 @@ class TrainingSettings:
     SPECS: dict[str, tuple[tuple[Any, ...], ...]] = {
         "neat": (
             ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
-            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 60, False),
-            ("population", "Candidate networks per generation", 60, 20_000, 1024, True),
+            ("minutes", "Longest training per run, minutes (0: no limit)", 0, 10_000, 15, False),
+            ("population", "Candidate networks per generation", 60, 20_000, 512, True),
             SEED_STEP,
             ("batches", "Batches per generation", 1, 20, 1, True),
             ("keep", "Generations per batch", 1, 100_000, 6, True),
@@ -63,7 +64,7 @@ class TrainingSettings:
         "gru": (
             ("generations", "Generations, recombined after each", 1, 1000, 5, True),
             ("steps", "Training steps per generation", 1, 1_000_000, 1000, True),
-            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 0, False),
+            ("minutes", "Longest training per run, minutes (0: no limit)", 0, 10_000, 0, False),
             SEEDS,
             ("networks", "Add the best NEAT and HYBRID network (1: yes)", 0, 1, 0, True),
             SEED_STEP,
@@ -82,10 +83,10 @@ class TrainingSettings:
         ),
         "hybrid": (
             ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
-            ("minutes", "Training time per run, minutes", 0.1, 10_000, 60, False),
-            ("population", "Networks per generation", 4, 2000, 96, True),
+            ("minutes", "Longest training per run, minutes", 0.1, 10_000, 15, False),
+            ("population", "Networks per generation", 4, 2000, 48, True),
             ("group", "Networks trained at once (more: faster, needs memory)", 1, 500, 48, True),
-            ("train_seconds", "Training per network and generation, seconds", 0.1, 3600, 30, False),
+            ("train_seconds", "Training per network and generation, seconds", 0.1, 3600, 12, False),
             ("final_share", "Time for the final training of the winner, %", 0, 90, 25, False),
             ("survivors", "Best networks that breed, %", 1, 100, 24, False),
             ("elites", "Best kept unchanged", 0, 100, 6, True),

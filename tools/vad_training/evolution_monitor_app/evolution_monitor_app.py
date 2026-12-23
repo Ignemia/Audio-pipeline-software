@@ -17,6 +17,7 @@ from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_design_tab import NetworkDesignTab
 from tools.vad_training.network_trial import NetworkTrial
 from tools.vad_training.pretrain_job import PretrainJob
+from tools.vad_training.quiet_window import QuietWindow
 from tools.vad_training.rating_tab import RatingTab
 from tools.vad_training.rounds_tab import RoundsTab
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -70,6 +71,7 @@ class EvolutionMonitorApp:
             self.__m_memory = WindowMemory(root)
             self.__m_queue = TrainingRunQueue(self.__m_store, Path(data_dir))
             window = ui.CTk(fg_color=T.APP)
+            QuietWindow.s_Calm(window)
             window.title(self.TITLE)
             window.geometry("1440x880")
             window.minsize(1240, 740)

@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from src.dsp_core import VoiceKind
 from tests.support.formant_training_fixtures import FormantTrainingFixtures
 from tools.vad_training.enums import ManifestRole, VocalStyle
 from tools.vad_training.formant_scene_mixer import FormantSceneMixer
@@ -13,6 +14,7 @@ from tools.vad_training.formant_scene_mixer.utils import (
     Formant_Apply_Room,
     Formant_Shift_Bands,
     Formant_Shift_Voice,
+    Formant_Source_Shares,
     Formant_Speaker_Shares,
     Formant_Split_Of,
     Formant_Whisper_Marks,
@@ -54,17 +56,17 @@ class TestFormantSceneMixer:
                 data, repeat = first.m_get_data(), again.m_get_data()
                 assert data is not None and repeat is not None
                 audio, labels, bands = data
-                assert np.array_equal(audio, repeat[0])
+                assert np.array_equal(audio, repeat[0]) and labels.dtype == np.int8
                 assert audio.shape == (160000,) and labels.shape == (500,)
                 assert np.abs(audio).max() <= 1.0 and np.isfinite(audio).all()
                 if first.m_get_message() == "speech":
-                    assert labels.any() and np.isfinite(bands[:3]).all()
+                    assert set(np.unique(labels)) == {VoiceKind.NONE, VoiceKind.SPEECH}
+                    assert np.isfinite(bands[:3]).all()
                 else:
-                    assert not labels.any() or first.m_get_message() == "whisper"
-                    assert np.isnan(bands).all()
+                    assert not labels.any() and np.isnan(bands).all()
             assert kinds >= {"speech", "events", "steady"}
             only_speech_and_noise = {
-                "EVENTS_SHARE": 0.0, "STEADY_SHARE": 0.0, "WHISPER_SHARE": 0.0,
+                "EVENTS_SHARE": 0.0, "STEADY_SHARE": 0.0,
                 "SNR_DB_MIN": 10.0, "SNR_DB_MAX": 10.0, "NOISE_PROBABILITY": 1.0,
                 "EVENT_PEAK": 0.0, "FLOOR_DB_MIN": -200.0, "FLOOR_DB_MAX": -200.0,
                 "GAIN_DB_MIN": 0.0, "GAIN_DB_MAX": 0.0, "BAND_LIMIT_PROBABILITY": 0.0,
@@ -75,7 +77,7 @@ class TestFormantSceneMixer:
                 made = self.__m_mixer().m_make_scene(index).m_get_data()
                 assert made is not None
                 audio, labels, _ = made
-                speaking = np.repeat(labels, K.HOP_SAMPLES)
+                speaking = np.repeat(labels > 0, K.HOP_SAMPLES)
                 noise = np.mean(audio[~speaking] ** 2)
                 speech = np.mean(audio[speaking] ** 2) - noise
                 assert abs(10.0 * np.log10(speech / noise) - 10.0) < 0.5
@@ -83,6 +85,75 @@ class TestFormantSceneMixer:
             narrowed = [self.__m_mixer().m_make_scene(index).m_get_data() for index in range(12)]
             assert all(made is not None and np.isfinite(made[2][:3]).all() for made in narrowed)
             assert any(made is not None and np.isnan(made[2][4]).all() for made in narrowed)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_kinds_of_voice_and_changes(self) -> None:
+        """Whispers and singing have their own labels; in many scenes another kind takes over."""
+        try:
+            clips, entries = FormantTrainingFixtures.s_Clips(), FormantTrainingFixtures.s_Entries()
+            rng = np.random.default_rng(1)
+            source = next(iter(K.SINGING_SOURCES))
+            heard = np.repeat([0.0, 1.0, 0.0, 1.0, 0.0], 16000)  # a second of each
+            whisper = heard * 0.03 * rng.standard_normal(80000)
+            tone = heard * 0.2 * np.sin(2.0 * np.pi * 440.0 * np.arange(80000) / 16000)
+            for path, sound, role, style in (
+                ("data/whisper/x/train/w/w_1.flac", whisper, ManifestRole.SPEECH,
+                 VocalStyle.WHISPER),
+                ("data/singing/x/train/s/s_1.flac", tone, ManifestRole.SINGING, VocalStyle.NORMAL),
+            ):
+                hiss = 1e-5 * rng.standard_normal(80000)
+                clips[path] = (sound + hiss).astype(np.float32)
+                entries.append(ManifestEntry(
+                    path, source, "CC-BY-4.0", role, path.split("/")[-2], "", style
+                ))
+            mixer = FormantSceneMixer(
+                entries, "train", FormantTrainingFixtures.s_Words(),
+                FormantTrainingFixtures.s_Bands(), [], clips.__getitem__,
+            )
+            assert {"w_1.flac", "s_1.flac"} <= {p.split("/")[-1] for p in mixer.m_get_clip_paths()}
+            names = [voice.name.lower() for voice in VoiceKind][1:]
+            seen: list[str] = []
+            for index in range(300):
+                result = mixer.m_make_scene(index)
+                data = result.m_get_data()
+                assert data is not None, result.m_get_message()
+                kinds = [name for name in result.m_get_message().split(", ") if name in names]
+                order = [int(kind) for kind in data[1] if kind]
+                found = list(dict.fromkeys(names[kind - 1] for kind in order))
+                assert found == kinds and order == sorted(order, key=lambda kind: found.index(
+                    names[kind - 1])), "one after the other"
+                assert np.isfinite(data[2][:2]).all() == ("speech" in kinds)
+                seen.append(", ".join(kinds))
+            for name in names:
+                assert 0.12 < np.mean([one.split(", ")[0] == name for one in seen]) < 0.42
+            changed = np.mean([", " in one for one in seen if one])
+            assert abs(changed - K.CHANGE_SHARE) < 0.12
+            assert len({one for one in seen if ", " in one}) == 6, "every change happens"
+            ending = FormantSceneMixer.s_EndSoftly(np.ones(160000, dtype=np.float32), 250)
+            last = 250 * K.HOP_SAMPLES
+            assert ending[last - 1] == 0.0 and ending[last - K.FADE_SAMPLES - 1] == 1.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_sources_of_singing_keep_their_shares(self) -> None:
+        """A large collection does not drown a small one; an unknown source is not used."""
+        try:
+            names = list(K.SINGING_SOURCES)[:2]
+            entries = [
+                ManifestEntry(f"{name}/{number}", name, "MIT", ManifestRole.SINGING, f"p{number}")
+                for name, count in zip(names, (50, 2), strict=True) for number in range(count)
+            ]
+            entries.append(ManifestEntry("other/1", "other", "MIT", ManifestRole.SINGING))
+            shares = Formant_Source_Shares(entries)
+            wanted = [K.SINGING_SOURCES[name] for name in names]
+            assert shares[:50].sum() == pytest.approx(wanted[0] / sum(wanted))
+            assert shares[50:52].sum() == pytest.approx(wanted[1] / sum(wanted))
+            assert shares[52] == 0.0 and not Formant_Source_Shares(entries[-1:]).any()
         except Exception:
             raise
         finally:
@@ -164,7 +235,7 @@ class TestFormantSceneMixer:
             pass
 
     def test_whisper_folders_split_whole_speakers(self, tmp_path: Path) -> None:
-        """Whisper recordings follow their folder and carry licence, speaker and style."""
+        """Whispers and songs follow their folder and carry licence, speaker and style."""
         try:
             for part, speaker in (("train", "sp1"), ("dev", "sp7")):
                 folder = tmp_path / "whisper/hindi" / part / speaker
@@ -172,7 +243,13 @@ class TestFormantSceneMixer:
                 (folder / f"{speaker}_01.flac").write_bytes(b"")
             about = {"name": "hindi", "licence": "MIT", "author": "someone"}
             (tmp_path / "whisper/hindi/source.json").write_text(json.dumps(about))
-            entries = Formant_Whisper_Entries(tmp_path)
+            sung = tmp_path / "singing/vocalset-songs"
+            (sung / "dev/f2").mkdir(parents=True)
+            (sung / "dev/f2/f2_01.flac").write_bytes(b"")
+            (sung / "source.json").write_text(json.dumps({**about, "name": "vocalset-songs"}))
+            *entries, song = Formant_Whisper_Entries(tmp_path)
+            assert (song.m_role, song.m_speaker_id) == (ManifestRole.SINGING, "vocalset-f2")
+            assert song.m_source in K.SINGING_SOURCES and song.m_style != VocalStyle.WHISPER
             assert [Formant_Split_Of(entry.m_path) for entry in entries] == ["dev", "train"]
             assert [entry.m_speaker_id for entry in entries] == ["hindi-sp7", "hindi-sp1"]
             assert all(entry.m_is_shippable() for entry in entries)

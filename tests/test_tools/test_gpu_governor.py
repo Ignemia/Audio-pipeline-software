@@ -1,5 +1,6 @@
 """FP1-T-05: the training programs rest so that the graphics card keeps room for others."""
 
+import math
 from typing import Any
 
 import numpy as np
@@ -71,7 +72,7 @@ class TestGpuGovernor:
             governor = GpuGovernor()
             assert governor.m_rest(1.0) == 0.0 and not state["slept"]
             assert governor.m_load() == (0.0, 0.0)
-            assert governor.m_has_room(1e9)
+            assert governor.m_has_room(1e9) and governor.m_room() == math.inf
         except Exception:
             raise
         finally:
@@ -84,6 +85,7 @@ class TestGpuGovernor:
             state["load"] = 0.5
             governor = GpuGovernor()
             assert governor.m_load() == (0.5, 0.6)
+            assert governor.m_room() == pytest.approx(2048.0)
             assert governor.m_has_room(2048.0)
             assert not governor.m_has_room(3072.0)
         except Exception:

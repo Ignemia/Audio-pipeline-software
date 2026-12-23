@@ -67,19 +67,22 @@ def Run_Gru_At(row: dict[str, Any], last: dict[str, Any], per: int, total: int) 
 def Run_Time_Left(row: dict[str, Any], planned: float, now: float = 0.0) -> str:
     """Return the training time a run still has, in words; "" without a limit or once ended.
 
-    planned is the set limit in seconds, shown for a waiting run; now 0 reads the clock. A
-    running or paused run tells its own limit in its status. Between two writes of a running one
+    planned is the set limit in seconds, shown for a waiting run, which may get less in a round;
+    now 0 reads the clock. A running or paused run tells its own limit in its status, a GRU the
+    time that all of them have left together. Between two writes of a running one
     the time since the last is taken off, but at most two minutes: after that nobody knows
     whether it still trained.
     """
     try:
         state, status = row["state"], row["status"]
         if state == "waiting":
-            return f"{Run_Minutes(planned)} planned" if planned > 0.0 else ""
+            return f"at most {Run_Minutes(planned)}" if planned > 0.0 else ""
         limit = float(status.get("budget_seconds") or 0.0)
-        if state not in ("running", "paused") or limit <= 0.0:
+        shared = status.get("left_seconds")
+        if state not in ("running", "paused") or (limit <= 0.0 and shared is None):
             return ""
         left = limit - float(status.get("trained_seconds") or 0.0)
+        left = left if shared is None else float(shared)
         if state == "running" and not status.get("waiting"):
             silent = (now or time.time()) - float(status.get("updated") or 0.0)
             left -= min(120.0, max(0.0, silent))

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.dsp_core import VoiceActivityEvent
+from src.dsp_core import VoiceActivityEvent, VoiceKind
 from src.dsp_nodes.formant_vad import FormantDetector, FormantVadNode
 from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
 from tests.support.formant_model_factory import FormantModelFactory
@@ -163,6 +163,32 @@ class TestFormantVadNode:
             assert isinstance(clone, FormantVadNode)
             assert not clone.m_is_vad_broadcast_enabled()
             assert clone.m_get_all_parameters() == node.m_get_all_parameters()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_kind_of_voice_is_steady(self) -> None:
+        """Known at once after opening, changed only when another one lasts, gone when closed."""
+        try:
+            script, kinds = np.full(200, 0.9), np.full(200, int(VoiceKind.SPEECH))
+            script[150:] = 0.02
+            kinds[60:65] = int(VoiceKind.WHISPER)  # 100 ms: a slip
+            kinds[100:] = int(VoiceKind.SINGING)
+            node = FormantVadNode(detector=ScriptedFormantDetector(script, kinds=kinds))
+            assert node.m_set_parameter("hangoverMs", 100.0).m_is_ok()
+            audio, heard = self.__m_noise(4.0), []
+            for start in range(0, audio.shape[0], BLOCK):
+                node.m_process(audio[start : start + BLOCK])
+                heard.append(node.m_get_voice_kind())
+            seen = [heard[0]]
+            seen += [now for was, now in zip(heard, heard[1:], strict=False) if now != was]
+            assert seen == [
+                VoiceKind.NONE, VoiceKind.SPEECH, VoiceKind.SINGING, VoiceKind.NONE,
+            ]
+            changed = heard.index(VoiceKind.SINGING) * BLOCK / RATE
+            assert 2.15 < changed < 2.30, "200 ms after the change"
+            assert node.m_reset() and node.m_get_voice_kind() == VoiceKind.NONE
         except Exception:
             raise
         finally:

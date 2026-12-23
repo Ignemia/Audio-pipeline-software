@@ -129,7 +129,7 @@ class GruStack:
             pass
 
     def m_forward(self, sound: Any) -> Any:
-        """Return (scenes, hops, 11) values in (-1, 1) for (scenes, hops, bands)."""
+        """Return (scenes, hops, outputs) values in (-1, 1) for (scenes, hops, bands)."""
         try:
             return self.__m_torch.tanh(self.__m_head(self.m_layers(sound)[-1].float()))
         except Exception:

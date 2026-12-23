@@ -10,6 +10,7 @@ import numpy as np
 
 from tools.vad_training.enums import ManifestRole, VocalStyle
 from tools.vad_training.formant_scene_mixer.utils import (
+    SONGS,
     WHISPERS,
     Formant_Default_Loader,
     Formant_Split_Of,
@@ -26,9 +27,10 @@ AMBIENT_LABELS: frozenset[str] = frozenset(
      "Stream"}
 )
 WHISPER_LABEL: str = "Whispering"
+SINGING_LABEL: str = "Singing"
 WHISPER_SOURCE: str = "source.json"  # {"name", "licence", "author"} of one set of recordings
 VOICE_LABELS: frozenset[str] = frozenset(
-    {"Human_voice", "Speech", "Singing", "Male_speech_and_man_speaking",
+    {"Human_voice", "Speech", SINGING_LABEL, "Male_speech_and_man_speaking",
      "Female_speech_and_woman_speaking", "Child_speech_and_kid_speaking"}
 )
 
@@ -69,7 +71,7 @@ def Formant_Librispeech_Entries(data_dir: Path) -> list[ManifestEntry]:
 
 
 def Formant_Fsd50k_Entries(data_dir: Path) -> list[ManifestEntry]:
-    """Whisper, ambient noise, object sounds and music, with each clip's own licence."""
+    """Whispers, singing, ambient noise, object sounds and music, with each clip's licence."""
     try:
         root = data_dir / "fsd50k"
         picked = {p["id"] for p in json.loads((root / "picked.json").read_text())}
@@ -96,6 +98,8 @@ def Formant_Fsd50k_Entries(data_dir: Path) -> list[ManifestEntry]:
                 role, style = None, VocalStyle.UNSPECIFIED
                 if WHISPER_LABEL in labels:
                     role, style = ManifestRole.SPEECH, VocalStyle.WHISPER
+                elif SINGING_LABEL in labels:
+                    role = ManifestRole.SINGING
                 elif labels & VOICE_LABELS:
                     continue
                 elif name in music:
@@ -107,7 +111,8 @@ def Formant_Fsd50k_Entries(data_dir: Path) -> list[ManifestEntry]:
                 if role is not None:
                     uploader = info[name].get("uploader", "")
                     author = f"{uploader} (Freesound {name})"
-                    speaker = f"freesound-{uploader}" if role == ManifestRole.SPEECH else ""
+                    voice = role in (ManifestRole.SPEECH, ManifestRole.SINGING)
+                    speaker = f"freesound-{uploader}" if voice else ""
                     entries.append(
                         ManifestEntry(
                             path.as_posix(), "fsd50k", licence, role, speaker, author, style
@@ -121,17 +126,25 @@ def Formant_Fsd50k_Entries(data_dir: Path) -> list[ManifestEntry]:
 
 
 def Formant_Whisper_Entries(data_dir: Path) -> list[ManifestEntry]:
-    """Whisper recordings under whisper/<source>/<train or dev>/<speaker>/, whole speakers each."""
+    """Whispers and singing under <folder>/<source>/<train or dev>/<speaker>/, whole speakers.
+
+    Sources of one set, such as vocalset-songs and vocalset-exercises, share their singers.
+    """
     try:
         entries = []
-        for note in sorted((data_dir / WHISPERS).glob(f"*/{WHISPER_SOURCE}")):
+        notes = [note for folder in (WHISPERS, SONGS)
+                 for note in sorted((data_dir / folder).glob(f"*/{WHISPER_SOURCE}"))]
+        for note in notes:
+            sung = note.parent.parent.name == SONGS
+            role = ManifestRole.SINGING if sung else ManifestRole.SPEECH
+            style = VocalStyle.UNSPECIFIED if sung else VocalStyle.WHISPER
+            people = note.parent.name.split("-")[0]
             about = json.loads(note.read_text(encoding="utf-8"))
             for path in sorted(note.parent.glob("*/*/*.flac")):
                 entries.append(
                     ManifestEntry(
-                        path.as_posix(), about["name"], about["licence"], ManifestRole.SPEECH,
-                        f"{note.parent.name}-{path.parent.name}", about["author"],
-                        VocalStyle.WHISPER,
+                        path.as_posix(), about["name"], about["licence"], role,
+                        f"{people}-{path.parent.name}", about["author"], style,
                     )
                 )
         return entries

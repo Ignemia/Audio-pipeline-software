@@ -12,8 +12,14 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 class FormantTensorData:
     """Each split is (features, labels, band targets); the scale comes from the training scenes."""
 
-    def __init__(self, store: FormantFeatureStore, torch: Any, device: str = "") -> None:
-        """Read both splits and move them to device, by default the graphics card if any."""
+    def __init__(
+        self, store: FormantFeatureStore, torch: Any, device: str = "", near: bool = True
+    ) -> None:
+        """Read both splits and move them to device, by default the graphics card if any.
+
+        near=False leaves the training scenes in the computer's memory: that saves about a
+        gigabyte of the card for every run, and picking a few scenes there takes no time.
+        """
         try:
             self.m_device: str = device or ("cuda" if torch.cuda.is_available() else "cpu")
             self.m_scale: tuple[np.ndarray, np.ndarray] = (np.zeros(0), np.ones(0))
@@ -33,9 +39,8 @@ class FormantTensorData:
                 standard = ((features - mean) / std).astype(np.float16 if small else np.float32)
                 targets = Formant_Band_Targets(bands).astype(np.float32)
                 arrays = (standard, labels, targets)
-                first, second, third = (
-                    torch.from_numpy(array).to(self.m_device) for array in arrays
-                )
+                place = self.m_device if near or split != "train" else "cpu"
+                first, second, third = (torch.from_numpy(array).to(place) for array in arrays)
                 self.__m_splits[split] = (first, second, third)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize FormantTensorData: {exc}") from exc

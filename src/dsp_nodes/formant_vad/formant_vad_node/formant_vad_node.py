@@ -15,6 +15,7 @@ from src.dsp_core import (
     StatusCode,
     VoiceActivityEvent,
     VoiceActivityReason,
+    VoiceKind,
 )
 from src.dsp_math import BypassCrossfader, CircularDelayLine, ScratchBuffer
 from src.dsp_nodes.formant_vad.formant_decision_engine import FormantDecisionEngine
@@ -334,6 +335,15 @@ class FormantVadNode(AudioNode, IVoiceActivitySource, ILatencyReportingNode):
             return Fvad_Publish_Telemetry(self.m_telemetry, engine, active, faulted, latency, gain)
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_voice_kind(self) -> VoiceKind:
+        """Return speech, whisper or singing while the gate is open, else NONE."""
+        try:
+            return self.__m_engine.m_get_voice_kind()
+        except Exception:
+            return VoiceKind.NONE
         finally:
             pass
 

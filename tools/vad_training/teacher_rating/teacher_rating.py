@@ -1,6 +1,5 @@
-"""How a GRU is judged: it teaches HYBRID to let speech and whispers through."""
+"""How a GRU is judged: it teaches HYBRID to let every voice through and to name its kind."""
 
-import math
 from pathlib import Path
 from typing import Any
 
@@ -8,9 +7,9 @@ from tools.vad_training.training_rating import TrainingRating
 
 
 class TeacherRating(TrainingRating):
-    """Score = (heard ^ p x resonance) ^ (1 / (p + 1)), less a cut for noise.
+    """Score = weighted geometric mean of heard and the right kind, less a cut for noise.
 
-    heard is the mean (geometric) of the speech and the whispers let through at the app's own
+    heard is the geometric mean of the speech, whispers and singing let through at the app's own
     setting. A GRU need not tell a whisper from noise: HYBRID learns that. So noise costs little,
     but a GRU that lets through 40 % of it or more has stopped trying: such a version is never
     kept as the best one. The rule's other values are those of the Rating tab.
@@ -20,7 +19,7 @@ class TeacherRating(TrainingRating):
     LOUDEST: float = 0.4  # share of all noise let through
     CALM: float = 0.32  # training already steers back from here, so it stays below the limit
     NOISE_COST: float = 0.1  # of the score, for a GRU just below that
-    NOISE_SHARE: float = 0.125  # of the training error; speech and whispers count 1
+    NOISE_SHARE: float = 0.125  # of the training error; every kind of voice counts 1
     HELPER: str = "a GRU only teaches HYBRID"
 
     @staticmethod
@@ -70,13 +69,12 @@ class TeacherRating(TrainingRating):
     def m_rate(self, facts: dict[str, Any]) -> float:
         """Return how useful this GRU is as a teacher, 0 to 1."""
         try:
-            power, heard = self.m_speech_power, float(facts["open_speech"])
-            whispers = facts.get("open_whisper")
-            if whispers is not None:
-                heard = math.sqrt(max(0.0, heard * float(whispers)))
-            score = (heard**power * self.m_resonance(facts)) ** (1.0 / (power + 1.0))
+            power = self.m_speech_power / len(self.KINDS)
+            score = self.s_Mean(
+                [(facts[f"open_{kind}"], power) for kind in self.KINDS] + self.m_kind_parts(facts)
+            )
             left = 1.0 - self.m_noise_cut(float(facts["open_noise"]))
-            return float(score * max(self.LEAST_LEFT, left))
+            return min(1.0, float(score * max(self.LEAST_LEFT, left) * self.m_bonus(facts)))
         except (KeyError, TypeError):
             return 0.0  # measured before these numbers existed
         finally:

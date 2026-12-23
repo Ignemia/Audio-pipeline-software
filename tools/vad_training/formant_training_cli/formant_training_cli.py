@@ -106,7 +106,9 @@ class FormantTrainingCli:
                 result = HybridTrainer(store, Path(run).resolve()).m_evolve(args.seed, args.genome)
             elif (Path(run) / TrainingSettings.FILE).is_file():  # planned by the window
                 folders = [Path(folder).resolve() for folder in (run, *args.family)]
-                result = GruGenerationTrainer(store, folders, args.runners, args.device).m_train()
+                result = GruGenerationTrainer(
+                    store, folders, args.runners, args.device, args.minutes
+                ).m_train()
             else:
                 trainer = FormantGradientTrainer(
                     store, Path(run).resolve(), minutes=args.minutes, steps=args.steps

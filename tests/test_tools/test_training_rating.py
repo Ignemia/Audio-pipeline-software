@@ -1,4 +1,4 @@
-"""TrainingRating: speech leads, resonance still counts, and every method uses one number."""
+"""TrainingRating: opening, kinds of voice and size; every method uses one number."""
 
 import json
 from pathlib import Path
@@ -7,6 +7,8 @@ from typing import Any
 import numpy as np
 import pytest
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
 
@@ -14,61 +16,91 @@ from tools.vad_training.training_rating.utils import Rating_Average_Voice, Ratin
 class TestTrainingRating:
     """The rule itself, its file, and the measurements."""
 
-    def test_speech_leads_but_cannot_hide_bad_bands(self) -> None:
-        """One point of speech is worth about four of resonance; bad bands always cost."""
+    @staticmethod
+    def c_Facts(
+        error: float = 0.05, kinds: tuple[Any, ...] = (0.9, 0.9, 0.9), quality: float = 0.5,
+        **more: Any,
+    ) -> dict[str, Any]:
+        """The measurements of a network whose bands all have one quality."""
         try:
-            rating = TrainingRating()
+            return {"opening_error": error, "whisper_apart": 0.9, "singing_apart": 0.9,
+                    "kinds": list(kinds), "placement": [quality] * 5, "width": [quality] * 5,
+                    **more}
+        except Exception:
+            raise
+        finally:
+            pass
 
-            def Facts(speech: float, quality: float) -> dict:
-                """A network whose bands all have one quality."""
-                return {"speech": speech, "placement": [quality] * 5, "width": [quality] * 5}
-
+    def test_no_part_hides_another_and_bands_only_add(self) -> None:
+        """Every part has its importance; bad bands cost nothing, good ones earn the reward."""
+        try:
+            rating, whole = TrainingRating(), 4.0 + 4.0 + 2.0 + 4.0
+            base = rating.m_rate(self.c_Facts())
+            better = rating.m_rate(self.c_Facts(error=0.01))
+            assert better / base == pytest.approx((0.99 / 0.95) ** (4.0 / whole))
+            wrong = rating.m_rate(self.c_Facts(kinds=(0.9, 0.9, 0.5)))
+            assert wrong / base == pytest.approx((0.5 / 0.9) ** (4.0 / 3.0 / whole))
+            lost = rating.m_rate(self.c_Facts(singing_apart=0.5))
+            assert lost / base == pytest.approx((0.5 / 0.9) ** (2.0 / whole))
+            assert rating.m_rate(self.c_Facts(kinds=(0.9, 0.9, None))) == pytest.approx(
+                rating.s_Mean([(0.95, 4), (0.9, 4), (0.9, 2), (0.9, 8 / 3)])
+            ), "what was not tested is left out"
+            assert rating.m_rate(self.c_Facts(quality=0.1)) == base
+            assert rating.m_rate(self.c_Facts(quality=1.0)) == pytest.approx(1.05 * base)
+            assert base < rating.m_rate(self.c_Facts(quality=0.95)) < 1.05 * base
             assert rating.m_resonance(rating.AVERAGE_VOICE) == pytest.approx(0.5)
-            assert rating.m_resonance(Facts(1.0, 1.0)) == 1.0
-            base = rating.m_rate(Facts(0.9, 0.9))
-            assert rating.m_rate(Facts(0.99, 0.9)) / base == pytest.approx(1.1**0.8)
-            assert rating.m_rate(Facts(1.0, 0.3)) < rating.m_rate(Facts(0.85, 0.9))
             rating.m_from_dict({"formant_weights": [1, 0, 0, 0, 0], "placement_share": 1.0})
             only_first = {"placement": [1.0, 0.1, 0.1, 0.1, 0.1], "width": [0.1] * 5}
             assert rating.m_resonance(only_first) == 1.0
+            assert rating.m_rate({"speech": 0.9}) == 0.0, "measured before there were kinds"
         except Exception:
             raise
         finally:
             pass
 
     def test_file_limits_and_acceptance(self, tmp_path: Path) -> None:
-        """Values survive saving, stay within limits; acceptance names each failed limit."""
+        """Values survive saving and stay within limits; two tests alone decide."""
         try:
             rating = TrainingRating.s_Load(tmp_path)
             rating.m_from_dict({"speech_power": 99, "accept_noise": 0.2, "unknown": 1})
             assert rating.m_speech_power == 10.0 and rating.m_save(tmp_path)
             assert TrainingRating.s_Load(tmp_path).m_to_dict() == rating.m_to_dict()
-            facts: dict[str, Any] = {
-                "speech": 0.95, "noise": 0.3, "placement": [0.5] * 5, "width": [0.5] * 5,
-            }
-            assert len(rating.m_problems(facts)) == 3, "whispers were not measured"
-            facts.update(noise=0.1, placement=[0.95] * 5, width=[0.95] * 5)
-            facts["whisper"] = None
-            assert rating.m_problems(facts) == [], "nothing to test"
-            assert (rating.m_survive_whisper, rating.m_accept_whisper) == (0.5, 0.02)
-            before = rating.m_rate(facts)
-            for dropped, left in ((0.0, 1.0), (0.02, 1.0), (0.1, 0.9), (0.5, 0.01), (1.0, 0.01)):
-                facts["whisper"] = dropped
-                assert rating.m_rate(facts) == pytest.approx(left * before, abs=2e-3)
+            facts = self.c_Facts(0.024, (0.8, 0.81, 0.95), 0.1, noise=0.9, whisper=1.0,
+                                 singing=1.0, neurons=500, links=9000)
+            assert rating.m_problems(facts) == [], "nothing else can prevent it"
+            assert rating.s_DescribeKinds(facts) == "speech 80%, whisper 81%, singing 95%"
+            facts.update(opening_error=0.025, kinds=[0.9, 0.79, None])
+            assert rating.m_problems(facts) == [
+                "opening error 2.5 %, must be below 2.5 %", "whisper recognised 79%, must be 80%",
+            ]
+            assert rating.m_problems({"speech": 0.9}) == ["not measured"]
+            assert rating.s_Opening(facts) == 0.975 and rating.s_Opening({}) == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_dropped_whispers_and_singing_cut_the_rating(self) -> None:
+        """Free at first, then more and more, and nothing is left at what a network survives."""
+        try:
+            rating = TrainingRating()
+            before = rating.m_rate(self.c_Facts())
+            for name, cases in (
+                ("whisper", ((0.0, 1.0), (0.02, 1.0), (0.1, 0.9), (0.5, 0.01), (1.0, 0.01))),
+                ("singing", ((None, 1.0), (0.1, 1.0), (0.4, 0.01), (1.0, 0.01))),
+            ):
+                for dropped, left in cases:
+                    found = rating.m_rate({**self.c_Facts(), name: dropped})
+                    assert found == pytest.approx(left * before, abs=2e-3)
             cuts = [rating.m_whisper_cut(share / 50.0) for share in range(1, 51)]
             assert cuts == sorted(set(cuts)), "more dropped always costs more"
-            rating.m_from_dict({"survive_whisper": 0.2, "accept_whisper": 0.1})
+            rating.m_from_dict({"survive_whisper": 0.2, "free_whisper": 0.1})
             assert rating.m_whisper_cut(0.1) == 0.0
             assert rating.m_whisper_cut(0.2) == pytest.approx(1.0)
-            rating.m_from_dict({"accept_whisper": 0.02})
-            facts["whisper"] = 0.25
-            assert rating.m_problems(facts) == ["whispers dropped 25% > 2%"]
-            facts["whisper"], rates = 0.0, []
-            for apart in (None, 1.0, 0.9, 0.5):  # guessing is worth nothing
-                facts["whisper_apart"] = apart
-                rates.append(rating.m_rate(facts))
+            rates = [rating.m_rate(self.c_Facts(whisper_apart=apart))
+                     for apart in (None, 1.0, 0.9, 0.5)]  # guessing is worth nothing
             assert rates[0] > rates[2] and rates[1:] == sorted(rates[1:], reverse=True)
-            assert rates[3] / rates[1] == pytest.approx(0.5 ** (4.0 / 15.0))
+            assert rates[3] / rates[1] == pytest.approx(0.5 ** (4.0 / 14.0))
         except Exception:
             raise
         finally:
@@ -105,9 +137,7 @@ class TestTrainingRating:
             assert upward == sorted(set(upward))
             downward = [rating.m_size_cut(neurons, None) for neurons in range(12, -1, -1)]
             assert downward == sorted(set(downward))
-            facts: dict[str, Any] = {
-                "speech": 0.95, "placement": [0.9] * 5, "width": [0.9] * 5, "whisper": 0.0,
-            }
+            facts = self.c_Facts()
             before = rating.m_rate(facts)
             assert rating.m_rate({**facts, "neurons": 20, "links": 512}) == pytest.approx(
                 0.975 * before
@@ -147,29 +177,57 @@ class TestTrainingRating:
             pass
 
     def test_measurements(self) -> None:
-        """Perfect outputs score 1, unlabelled formants are skipped, fixed bands score less."""
+        """Perfect answers have no error, unlabelled formants are skipped, fixed bands lose."""
         try:
             rng = np.random.default_rng(0)
-            labels = np.zeros((6, 80), dtype=bool)
-            labels[:3, 30:60] = True
+            kinds = np.zeros((6, 80), dtype=np.int8)
+            kinds[:4, 30:60] = np.array([[1], [2], [3], [1]])
             targets = rng.uniform(-0.5, 0.5, (6, 10))
-            targets[1, 8:] = np.nan
-            outputs = np.zeros((6, 80, 11))
-            outputs[:, :, 0] = np.where(labels, 0.9, -0.9)
-            outputs[:, :, 1:] = np.nan_to_num(targets)[:, None, :]
-            facts = Rating_Measure(outputs, labels, targets)
-            assert facts["speech"] == 1.0 and facts["noise"] == 0.0
+            targets[3, 8:] = targets[1:3] = np.nan
+            outputs = np.zeros((6, 80, N.OUTPUT_COUNT))
+            outputs[:, :, N.OPEN] = np.where(kinds > 0, 0.8, -0.8)
+            outputs[:, :, N.OPEN] += rng.uniform(-0.1, 0.1, (6, 80))
+            for kind in range(1, N.BAND_FIRST):
+                outputs[:, :, kind] = np.where(kinds == kind, 0.9, -0.9)
+            outputs[:, :, N.BAND_FIRST :] = np.nan_to_num(targets)[:, None, :]
+            facts = Rating_Measure(outputs, kinds, targets)
+            assert facts["opening_error"] == facts["noise"] == facts["open_noise"] == 0.0
+            assert facts["kinds"] == [1.0] * 3 and facts["open_singing"] == 1.0
+            assert facts["whisper"] == facts["singing"] == 0.0
             assert facts["placement"] == [1.0] * 5 and facts["width"] == [1.0] * 5
-            assert facts["whisper"] is None and facts["whisper_apart"] is None
-            targets[:2] = np.nan  # two whispered scenes; most of one whisper is not heard
-            outputs[0, 30:46, 0] = -0.9
-            facts = Rating_Measure(outputs, labels, targets)
-            assert facts["whisper"] == 0.5 and 0.5 < facts["whisper_apart"] < 1.0
+            quiet = outputs.copy()
+            quiet[1, 30:46, N.OPEN] = -0.95  # most of the whisper is not heard
+            facts = Rating_Measure(quiet, kinds, targets)
+            assert facts["whisper"] == 1.0
+            assert facts["whisper_apart"] == pytest.approx(14.0 / 30.0, abs=1e-3)
+            assert facts["opening_error"] == pytest.approx(16.0 / 90.0, abs=1e-3)
+            assert Formant_Activation_Auc(quiet, kinds) == pytest.approx(
+                1.0 - facts["opening_error"], abs=1e-3
+            )
             always = np.full_like(outputs, 0.9)  # it drops nothing and still tells nothing apart
-            assert Rating_Measure(always, labels, targets)["whisper_apart"] == 0.5
-            outputs[0, 30:46, 0], targets[:2] = 0.9, 0.1
-            floor = Rating_Average_Voice(targets, labels, targets)
-            assert max(floor["placement"]) < 1.0 and floor["speech"] == pytest.approx(0.5)
+            facts = Rating_Measure(always, kinds, targets)
+            assert facts["opening_error"] == 0.5 and facts["kinds"] == [0.5] * 3
+            speech = (kinds == 1).astype(np.int8)  # nothing else to test
+            facts = Rating_Measure(outputs, speech, targets)
+            assert facts["kinds"] == [None] * 3 and facts["whisper"] is facts["singing"] is None
+            floor = Rating_Average_Voice(rng.uniform(-0.5, 0.5, (6, 10)), kinds, targets)
+            assert max(floor["placement"]) < 1.0 and floor["opening_error"] == 0.5
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_new_kind_is_asked_for_after_a_second(self) -> None:
+        """Naming the kind before for a second is right; every longer wait costs."""
+        try:
+            kinds = np.zeros((1, 300), dtype=np.int8)
+            kinds[0, 30:130], kinds[0, 130:230] = 1, 2
+            for late, share in ((50, 1.0), (60, 0.9)):  # 10 of the 50 hops that count are wrong
+                outputs = np.full((1, 300, N.OUTPUT_COUNT), -0.9)
+                outputs[0, 30:230, N.OPEN] = 0.9
+                outputs[0, 30 : 130 + late, 1] = outputs[0, 130 + late :, 2] = 0.9
+                found = Rating_Measure(outputs, kinds, np.full((1, 10), np.nan))["kinds"]
+                assert found == [pytest.approx(share), pytest.approx(share), None]
         except Exception:
             raise
         finally:

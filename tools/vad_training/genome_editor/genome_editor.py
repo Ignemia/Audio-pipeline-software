@@ -302,8 +302,9 @@ class GenomeEditor:
                 return self.s_Refuse(f"Too many neurons: at most {K.MAX_NEURONS}")
             if values > K.MAX_TRAINED_VALUES:
                 return self.s_Refuse(f"Too many values: at most {K.MAX_TRAINED_VALUES}")
-            if not any(key[1] == 0 and link.enabled for key, link in genome.connections.items()):
-                return self.s_Refuse("Nothing is connected to the speech output")
+            heard = {ends[1] for ends, link in genome.connections.items() if link.enabled}
+            if N.OPEN not in heard:
+                return self.s_Refuse("Nothing is connected to the output that opens")
             return ServiceResult.s_Ok(True, f"{len(genome.nodes)} neurons, {values} values")
         except Exception as exc:
             return self.s_Refuse(str(exc))

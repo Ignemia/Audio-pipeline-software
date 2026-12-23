@@ -67,14 +67,23 @@ class GpuGovernor:
         finally:
             pass
 
+    def m_room(self) -> float:
+        """Return how many megabytes still fit under the limit; infinite without a card."""
+        try:
+            if not self.__m_card:
+                return math.inf
+            _, used, total = Governor_Read(self.__m_card)
+            return (self.__m_limit * total - used) / self.MEGABYTE
+        except OSError:
+            return math.inf
+        finally:
+            pass
+
     def m_has_room(self, megabytes: float) -> bool:
         """True when so much more memory still fits under the limit."""
         try:
-            if not self.__m_card:
-                return True
-            _, used, total = Governor_Read(self.__m_card)
-            return used + megabytes * self.MEGABYTE <= self.__m_limit * total
-        except OSError:
+            return megabytes <= self.m_room()
+        except Exception:
             return True
         finally:
             pass

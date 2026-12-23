@@ -10,8 +10,10 @@ from tools.vad_training.liked_bar import LikedBar
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas import NetworkCanvas
 from tools.vad_training.network_canvas.utils import Network_From_Model
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_rating import TrainingRating
 
 
 class EvolutionHomeTab:
@@ -27,6 +29,7 @@ class EvolutionHomeTab:
         try:
             self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_store: EvolutionRunStore = store
+            self.__m_clock: RoundClock = RoundClock(store)
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure(1, weight=1)
             self.m_frame.grid_rowconfigure(0, weight=1)
@@ -41,10 +44,10 @@ class EvolutionHomeTab:
             self.__m_methods: Any = self.__m_card(side, "Best rating per method", 3)
             self.__m_ui.CTkLabel(
                 side, justify="left", wraplength=390, font=T.s_Font(11), text_color=T.DIM,
-                text="Rating: speech and resonance together, by the rule in the Rating tab. "
-                     "100 is perfect. A GRU only teaches HYBRID: its score says how much speech "
-                     "and whispers it lets through. Work left: training time the plan still "
-                     "needs, shared between the runners.",
+                text="Rating: opening for voices only and naming their kind, by the rule in the "
+                     "Rating tab. 100 is perfect. A GRU only teaches HYBRID: its score says how "
+                     "much speech, whispers and singing it lets through. Work left: training "
+                     "time of this round, at most what the Rounds tab says.",
             ).grid(row=4, column=0, columnspan=2, sticky="w", padx=4, pady=(8, 0))
             self.__m_rows: dict[str, tuple[Any, Any, Any]] = {}
             panel = self.__m_ui.CTkFrame(
@@ -171,7 +174,9 @@ class EvolutionHomeTab:
                 (row["seconds_left"] for row in rows if row["spec"].get("kind") == "gru"),
                 default=0.0,
             )
-            left = times.pop("gru", 0.0) + max(times.values(), default=0.0)  # GRU goes first
+            most = {part: 60.0 * minutes for part, minutes in self.__m_clock.m_get().items()}
+            left = min(times.pop("gru", 0.0), most[RoundClock.GRU])  # GRU goes first
+            left += min(max(times.values(), default=0.0), most[RoundClock.OTHERS])
             active = sum(1 for row in rows if row["state"] in ("running", "paused"))
             self.__m_set("Runs finished", f"{done} of {len(rows)}", f"{active} training now")
             note = f"with {sum(slots.values())} runners"
@@ -244,8 +249,9 @@ class EvolutionHomeTab:
             if size:
                 count = f" \u00b7 {size['neurons']:,} neurons, {size['links']:,} connections"
             self.__m_note.configure(
-                text=f"{top['at']} \u00b7 {title} \u00b7 speech {100 * top['auc']:.1f} "
-                     f"\u00b7 resonance {100 * top['resonance']:.1f}{count}"
+                text=f"{top['at']} \u00b7 {title} \u00b7 opening error "
+                     f"{100 * (1.0 - top['auc']):.1f} % \u00b7 "
+                     f"{TrainingRating.s_DescribeKinds(top['facts'])}{count}"
             )
             mark = (top["folder"], top["best"])
             if mark != self.__m_drawn:

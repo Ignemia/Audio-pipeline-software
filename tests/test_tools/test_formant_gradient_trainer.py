@@ -77,6 +77,11 @@ class TestFormantGradientTrainer:
         """It breaks, returns to a good version, goes on, and the best one stays on disk."""
         try:
             store, run = self.c_Cache(tmp_path), tmp_path / "run"
+            exam = tmp_path / "features_dev.npz"
+            with np.load(exam) as stored:
+                parts = dict(stored)
+            parts["labels"] = ~parts["labels"]  # the more it learns, the worse it does here
+            np.savez(exam, **parts)
             settings = TrainingSettings("gru")
             settings.m_change({"steps": 300, "generations": 1, "check_every": 5,
                                "learning_rate": 0.3, "units": 8, "layers": 1,

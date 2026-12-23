@@ -14,6 +14,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.manual_child_request import ManualChildRequest
+from tools.vad_training.quiet_window import QuietWindow
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_run_queue import TrainingRunQueue
 
@@ -76,7 +77,7 @@ class PretrainJob:
             subprocess.Popen(
                 command, cwd=str(repo), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                 env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                creationflags=QuietWindow.BACKGROUND,
             )
             return True
         except Exception:

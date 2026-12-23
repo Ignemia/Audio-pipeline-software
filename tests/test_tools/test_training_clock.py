@@ -159,9 +159,10 @@ class TestTrainingClock:
         """The final cutting of HYBRID ignores the cut for size, which would excuse any loss."""
         try:
             rule = TrainingRating()
-            facts: dict[str, Any] = {"speech": 0.9, "whisper": 0.0, "placement": [0.9] * 5,
-                                     "width": [0.9] * 5, "neurons": 60, "links": 2600}
-            worse = {**facts, "speech": 0.6, "links": 2000}
+            facts: dict[str, Any] = {"opening_error": 0.1, "whisper": 0.0, "kinds": [0.9] * 3,
+                                     "placement": [0.9] * 5, "width": [0.9] * 5,
+                                     "neurons": 60, "links": 2600}
+            worse = {**facts, "opening_error": 0.4, "links": 2000}
             assert abs(rule.m_rate(facts) - rule.m_rate(worse)) < 0.02, "both at the bottom"
             pruner = NetworkPruner({"links": 1}, 2.0)
             pruner.m_start_from(rule.m_quality(facts))

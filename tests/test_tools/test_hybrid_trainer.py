@@ -39,10 +39,12 @@ class TestHybridTrainer:
         try:
             from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
 
-            weights = Population_Genome_Weights(genome, np.zeros(16), np.ones(16), 11)
+            weights = Population_Genome_Weights(
+                genome, np.zeros(16), np.ones(16), N.OUTPUT_COUNT
+            )
             again = SpeechNetworkWeights.s_FromDict(weights.m_to_dict()).m_get_data()
             assert again is not None
-            network, rows, out = EvolvedSpeechNetwork(again), [], np.zeros(11)
+            network, rows, out = EvolvedSpeechNetwork(again), [], np.zeros(N.OUTPUT_COUNT)
             for hop in sound:
                 assert network.m_step_into(hop, out)
                 rows.append(out.copy())
@@ -221,6 +223,35 @@ class TestHybridTrainer:
         finally:
             pass
 
+    def test_shrinking_keeps_the_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The final training refuses a small network that got worse although its rating did not."""
+        try:
+            from tools.vad_training.hybrid_breeder.utils import NEARLY
+            from tools.vad_training.hybrid_trainer import HybridTrainer
+            from tools.vad_training.training_rating import TrainingRating
+
+            monkeypatch.setattr(TrainingRating, "m_quality", lambda *_: 0.9)
+            store, run = Problem.c_Cache(tmp_path), tmp_path / "run"
+            plan = TrainingSettings("hybrid")
+            assert plan.m_change({
+                "population": 8, "group": 4, "train_seconds": 0.7, "minutes": 0.2, "scenes": 8,
+                "final_share": 50, "excerpt": 2, "layer_neurons": 2, "layers_max": 3,
+            })
+            plan.m_save(run)
+            assert HybridTrainer(store, run).m_evolve(0, Problem.c_Genome(tmp_path)).m_is_ok()
+            lines = (run / HybridTrainer.HISTORY).read_text("utf-8").splitlines()
+            history = [__import__("json").loads(line) for line in lines]
+            links = [line["links"] for line in history]
+            assert min(links) < links[0], "the example must shrink"
+            lowest = min(line["dev_loss"] for line in history)
+            assert history[-1]["best_dev_loss"] <= lowest * (1.0 + NEARLY) + 1e-6
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_whispers_count_the_same_everywhere(self, tmp_path: Path) -> None:
         """Both scorers add the penalty; an ended run without the measurement gets it."""
         try:
@@ -232,14 +263,14 @@ class TestHybridTrainer:
 
             rng, genome = np.random.default_rng(3), self.c_Genome(tmp_path)
             features = rng.normal(0.0, 1.0, (6, 80, 16)).astype(np.float32)
-            labels = np.zeros((6, 80), dtype=bool)
-            labels[:4, 30:70] = True
+            labels = np.zeros((6, 80), dtype=np.int8)
+            labels[:2, 30:70], labels[2:4, 30:70] = 1, 2
             bands = rng.uniform(-0.5, 0.5, (6, 10)).astype(np.float32)
             bands[2:] = np.nan  # scenes 2 and 3 are whispered, 4 and 5 quiet
             found = []
-            for accepted in (1.0, 0.02):
+            for free in (1.0, 0.02):
                 rating = TrainingRating()
-                rating.m_from_dict({"accept_whisper": accepted})
+                rating.m_from_dict({"free_whisper": free})
                 judge = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu", rating)
                 assert judge.m_compile([genome])
                 loss = float(judge.m_evaluate(features, labels, bands)[0])
@@ -266,7 +297,7 @@ class TestHybridTrainer:
             assert measurer.m_update([row]) == 0, "a running run is left alone"
             assert measurer.m_update([{**row, "state": "finished"}]) == 1
             again = EvolutionRunFolder(run).m_read_status()["facts"]
-            assert "whisper_apart" in again
+            assert "whisper_apart" in again and len(again["kinds"]) == 3
             assert (again["neurons"], again["links"]) == (facts["neurons"], facts["links"])
             assert again["speech"] == pytest.approx(facts["speech"], abs=1e-3)
             (run / EvolutionRunFolder.FRONT_RUNNER).unlink()  # early runs kept only the app model

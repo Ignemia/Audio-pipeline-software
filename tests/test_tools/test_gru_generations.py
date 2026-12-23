@@ -1,13 +1,14 @@
 """GRUs of different shapes train together and are recombined after every generation."""
 
 import json
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import numpy as np
 import pytest
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
 from tests.test_tools.test_gru_converter import TestGruConverter as Networks
 from tools.vad_training.champion_seeder import ChampionSeeder
@@ -62,7 +63,8 @@ class TestGruGenerations:
         """Same values, same answers as the GRU of PyTorch; other widths work too."""
         try:
             stored, sound = Networks.c_Gru(9), torch.randn(3, 40, 16)
-            gru, head = torch.nn.GRU(16, 9, 2, batch_first=True), torch.nn.Linear(9, 11)
+            gru = torch.nn.GRU(16, 9, 2, batch_first=True)
+            head = torch.nn.Linear(9, N.OUTPUT_COUNT)
             gru.load_state_dict(stored["gru"])
             head.load_state_dict(stored["head"])
             with torch.no_grad():
@@ -72,7 +74,7 @@ class TestGruGenerations:
                 )
             funnel = GruStack(torch, (12, 8, 10))
             assert GruStack.s_Widths(funnel.m_values()) == (12, 8, 10)
-            assert funnel.m_forward(sound).shape == (3, 40, 11)
+            assert funnel.m_forward(sound).shape == (3, 40, N.OUTPUT_COUNT)
         except Exception:
             raise
         finally:
@@ -203,6 +205,28 @@ class TestGruGenerations:
         finally:
             pass
 
+    def test_time_for_all_is_shared_by_the_generations(self, tmp_path: Path) -> None:
+        """Each generation ends when its part is used up, and the last one with the whole."""
+        try:
+            store = Problem.c_Cache(tmp_path)
+            runs = self.c_Runs(tmp_path, 2 * [{"layers": 1.0, "units": 5}])
+            for run in runs:
+                plan = TrainingSettings.s_Load(run, "gru")
+                plan.m_change({"steps": 1_000_000, "generations": 3})
+                plan.m_save(run)
+            begun = time.time()
+            result = GruGenerationTrainer(store, runs, 6, "cpu", minutes=0.15).m_train()
+            assert result.m_is_ok(), result.m_get_message()
+            assert 8.0 < time.time() - begun < 40.0
+            for run in runs:
+                status = EvolutionRunFolder(run).m_read_status()
+                assert status["state"] == "finished" and status["generation"] == 3
+                assert 0 < status["step"] < 3_000_000 and status["left_seconds"] <= 3.1
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_queue_starts_them_together(self, tmp_path: Path) -> None:
         """One process for the card's GRUs, another one for GRU 6, and only with room left."""
         try:
@@ -225,7 +249,7 @@ class TestGruGenerations:
             assert Queue_Has_Room(full, rows[0], {}), "the only run may always start"
             assert not Queue_Has_Room(full, rows[0], {"another": 1})
             assert Queue_Has_Room(full, rows[5], {"another": 1}), "the processor has room"
-            assert np.isfinite(float(command[command.index("--minutes") + 1]))
+            assert command[command.index("--minutes") + 1] == "15.00", "for all of them"
         except Exception:
             raise
         finally:

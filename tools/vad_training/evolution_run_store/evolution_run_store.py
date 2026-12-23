@@ -34,7 +34,7 @@ class EvolutionRunStore:
     SEEDS: int = 5
     GRU_SEEDS: int = 6  # the last one runs on the processor
     PLAN: tuple[tuple[str, str, int], ...] = (
-        ("NEAT", "neat", 60), ("GRU", "gru", 60), ("HYBRID", "hybrid", 60),
+        ("NEAT", "neat", 15), ("GRU", "gru", 15), ("HYBRID", "hybrid", 15),
     )
 
     def __init__(self, root: Path) -> None:
@@ -172,7 +172,7 @@ class EvolutionRunStore:
             staged = per and ("generation" in last or "generation" in status)
             if facts:
                 rule = TeacherRating.s_LoadFor(self.m_root, spec)
-                row.update(auc=facts["speech"], resonance=rule.m_resonance(facts),
+                row.update(auc=rule.s_Opening(facts), resonance=rule.m_resonance(facts),
                            rating=rule.m_rate(facts))
             if not status or "state" not in status:
                 self.__m_guess(row, spec, folder, done, gradient)
@@ -194,6 +194,8 @@ class EvolutionRunStore:
                         pace = used / max(1, done)
                         rest = pace * max(0, wanted - done)
                         row["seconds_left"] = min(row["seconds_left"], rest)
+                if not over and status.get("left_seconds") is not None:  # of all GRUs together
+                    row["seconds_left"] = float(status["left_seconds"])
             return row
         except Exception:
             return {"name": str(spec.get("name", "?")), "state": "failed", "progress": 0.0,

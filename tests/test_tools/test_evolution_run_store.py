@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.evolution_run_store.utils import (
@@ -42,10 +43,10 @@ class TestEvolutionRunStore:
             generations = [{"generation": n, "best_dev_loss": 1.0 - n / 100} for n in range(50)]
             live = self.c_History(tmp_path / "live", generations, "{half")
             spec = {"name": "live", "minutes": 60, "kind": "neat"}
-            EvolutionRunFolder(live).m_write_status(state="running", trained_seconds=900)
+            EvolutionRunFolder(live).m_write_status(state="running", trained_seconds=225)
             row = store.m_read_run(spec)
             assert (row["state"], row["progress"], row["at"]) == ("running", 0.25, "Generation 50")
-            assert row["seconds_left"] == 2700.0 and len(row["curve"]) == 50
+            assert row["seconds_left"] == 675.0 and len(row["curve"]) == 50
             status = json.loads((live / "status.json").read_text())
             status["updated"] = time.time() - 1000
             (live / "status.json").write_text(json.dumps(status))
@@ -80,8 +81,9 @@ class TestEvolutionRunStore:
             long = {"budget_seconds": 7200.0, "trained_seconds": 3300.0}
             assert Left("running", **long) == "1 h 05 min left"
             assert Left("running", budget_seconds=0.0) == ""
+            assert Left("running", budget_seconds=0.0, left_seconds=300.0) == "5 min left"
             assert Run_Time_Left({"state": "running", "status": {}}, 1800.0, 10_000.0) == ""
-            assert Left("waiting") == "30 min planned"
+            assert Left("waiting") == "at most 30 min"
             assert Left("waiting", planned=0.0) == ""
             for state in ("finished", "stopped", "failed", "interrupted", "again"):
                 assert Left(state) == ""
@@ -91,16 +93,19 @@ class TestEvolutionRunStore:
             pass
 
     def test_rows_carry_the_time_left(self, tmp_path: Path) -> None:
-        """A planned run shows its whole time, a training one the rest, a GRU without one none."""
+        """A planned run shows the most it gets, a training one the rest, a GRU that of all GRUs."""
         try:
             store = EvolutionRunStore(tmp_path)
             spec = {"name": "run", "kind": "neat"}
-            assert store.m_read_run(spec)["left"] == "1 h 00 min planned"  # the set time
+            assert store.m_read_run(spec)["left"] == "at most 15 min"  # the set time
             EvolutionRunFolder(tmp_path / "run").m_write_status(
                 state="paused", trained_seconds=600.0, budget_seconds=1800.0
             )
             assert store.m_read_run(spec)["left"] == "20 min left"
-            assert store.m_read_run({"name": "gru", "kind": "gru"})["left"] == ""
+            gru = {"name": "gru", "kind": "gru"}
+            assert store.m_read_run(gru)["left"] == ""
+            EvolutionRunFolder(tmp_path / "gru").m_write_status(state="running", left_seconds=125.0)
+            assert store.m_read_run(gru)["left"] == "2 min left"
         except Exception:
             raise
         finally:
@@ -125,16 +130,16 @@ class TestEvolutionRunStore:
             late = {"stopped_by": "the finish time was reached"}
             assert Reason("stopped", late, 9) == "Stopped: the finish time was reached"
             assert "crashed" in Reason("interrupted", {}, 9)
-            layers = [0, 0, *[1] * 11]
+            layers = [0, 0, *[1] * N.OUTPUT_COUNT]
             small: dict[str, Any] = {
-                "inputs": 16, "outputs": 11, "layers": layers, "links": [[0]] * 40,
+                "inputs": 16, "outputs": N.OUTPUT_COUNT, "layers": layers, "links": [[0]] * 40,
             }
             assert Run_Network_Size(small) == {"neurons": 2, "links": 40}
             assert Run_Network_Size({**small, "units": [2, 64]}) == {
-                "neurons": 128, "links": 15360 + 24576 + 704,
+                "neurons": 128, "links": 15360 + 24576 + 896,
             }
             assert Run_Network_Size({**small, "units": [3, 10], "widths": [12, 8, 10]}) == {
-                "neurons": 30, "links": 1008 + 480 + 540 + 110,
+                "neurons": 30, "links": 1008 + 480 + 540 + 140,
             }
             assert Run_Network_Size({}) is None
         except Exception:
@@ -219,9 +224,9 @@ class TestEvolutionRunStore:
                 folder = self.c_History(
                     Path(row["folder"]), [{"generation": 1, "best_dev_loss": 1.0}]
                 )
-                facts = {"speech": 0.99 if good else 0.6, "noise": 0.01, "whisper": 0.0,
-                         "placement": [0.99] * 5, "width": [0.99] * 5, "links": 60,
-                         "neurons": 10}
+                facts = {"opening_error": 0.01 if good else 0.4, "noise": 0.01, "whisper": 0.0,
+                         "kinds": [0.9 if good else 0.6] * 3, "placement": [0.1] * 5,
+                         "width": [0.1] * 5, "links": 60, "neurons": 10}
                 EvolutionRunFolder(folder).m_write_status(
                     state="finished", kind="neat", trained_seconds=1.0, facts=facts
                 )
@@ -287,14 +292,15 @@ class TestEvolutionRunStore:
         try:
             store = EvolutionRunStore(tmp_path)
             assert store.m_read_model(tmp_path) is None
-            network = {"mean": [0.0] * 16, "layers": [0] * 11, "links": [[0, 3, 1.5]],
-                       "leak": [1.0] * 11, "outputs": 11}
+            count = N.OUTPUT_COUNT
+            network = {"mean": [0.0] * 16, "layers": [0] * count, "links": [[0, 3, 1.5]],
+                       "leak": [1.0] * count, "outputs": count}
             document = {"metadata": {"kind": "neat", "dev_auc": "0.84"},
                         "networks": {"main": network}}
             (tmp_path / "best_model.json").write_text(json.dumps(document), encoding="utf-8")
             model = store.m_read_model(tmp_path)
             assert model is not None
-            assert (model["inputs"], model["outputs"], model["dev_auc"]) == (16, 11, 0.84)
+            assert (model["inputs"], model["outputs"], model["dev_auc"]) == (16, count, 0.84)
         except Exception:
             raise
         finally:
@@ -336,13 +342,13 @@ class TestEvolutionRunStore:
             queue = TrainingRunQueue(store, tmp_path / "data")
             record = {"generation": 9, "best_dev_loss": 1.0}
             folder = self.c_History(tmp_path / "neat_seed0", [record])
-            EvolutionRunFolder(folder).m_write_status(state="stopped", trained_seconds=1800)
+            EvolutionRunFolder(folder).m_write_status(state="stopped", trained_seconds=450)
             for number in (9, 10):
                 (folder / f"checkpoint-{number}").write_bytes(b"")
             rows = [row for _, group in store.m_read_phases() for row in group]
             command = queue.m_command(rows[0])
             assert command[command.index("--checkpoint") + 1].endswith("checkpoint-10")
-            assert command[command.index("--minutes") + 1] == "30.00"
+            assert command[command.index("--minutes") + 1] == "7.50"
             assert "--checkpoint" not in queue.m_command(rows[1])
             assert "--genome" not in queue.m_command(rows[11])
             (folder / "front_runner.pkl").write_bytes(b"")

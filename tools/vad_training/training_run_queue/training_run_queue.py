@@ -14,6 +14,7 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.liked_network_store import LikedNetworkStore
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.round_pipeline import RoundPipeline
 from tools.vad_training.run_measurer import RunMeasurer
 from tools.vad_training.training_clock import TrainingClock
@@ -27,6 +28,7 @@ from tools.vad_training.training_run_queue.utils import (
     Queue_Family,
     Queue_Has_Room,
     Queue_Is_Blocked,
+    Queue_Is_Fresh,
     Queue_Is_Training,
     Queue_Keep_Awake,
     Queue_Measure_Earlier,
@@ -70,6 +72,7 @@ class TrainingRunQueue:
             self.__m_seeder: ChampionSeeder = ChampionSeeder(store)
             self.__m_pipeline: RoundPipeline = RoundPipeline(store)
             self.__m_governor: GpuGovernor = GpuGovernor()
+            self.__m_round: RoundClock = RoundClock(store, self.__m_governor)
             # what the queue process knows about its work; the window never uses it
             self.__m_clock: TrainingClock = TrainingClock(0.0)
             self.__m_slots: dict[str, int] = {}
@@ -116,17 +119,14 @@ class TrainingRunQueue:
             folder = Path(row["folder"])
             folder.mkdir(parents=True, exist_ok=True)
             method, saved = row["spec"].get("kind", "neat"), folder / HybridTrainer.POPULATION
-            fresh = row["state"] == "waiting" or method == "gru"
-            if method == "hybrid":  # it continues from its last whole generation
-                fresh = fresh or row["state"] == "again" or not saved.is_file()
-            if method == "neat" and not EvolutionRunFolder(folder).m_find_checkpoint():
-                fresh = True  # it broke off before anything was saved that it could go on from
-            if fresh:
+            if Queue_Is_Fresh(row):
                 Queue_Set_Aside(folder, method == "neat")
                 saved.unlink(missing_ok=True)  # a continued run keeps the rule it began with
                 TrainingRating.s_Load(self.__m_store.m_root).m_save(folder)
                 plan = TrainingSettings.s_Load(self.__m_store.m_root, method, row["name"])
                 plan.m_change(row["spec"].get("settings", {}))
+                if method != "gru" and self.__m_slots:  # started by hand it has its own limit
+                    self.__m_round.m_limit(plan, self.__m_slots, set(self.__m_active))
                 plan.m_save(folder)
                 name = self.__m_seeder.m_give(folder, method)
                 if name:

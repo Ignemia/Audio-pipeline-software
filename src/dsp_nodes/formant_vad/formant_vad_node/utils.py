@@ -93,6 +93,7 @@ def Fvad_Publish_Telemetry(
         metric(T.WARMUP_REMAINING, engine.m_get_warmup())
         metric(T.INPUT_LEVEL_DBFS, round(engine.m_get_input_level_db(), 1))
         metric(T.LEVEL_GATE_OPEN, engine.m_is_level_open())
+        metric(T.VOICE_KIND, engine.m_get_voice_kind().name.lower())
         decision = engine.m_get_decision()
         for formant in range(K.FORMANT_COUNT):
             metric(T.FORMANT_BASE_HZ[formant], round(float(decision.m_base_hz[formant]), 1))

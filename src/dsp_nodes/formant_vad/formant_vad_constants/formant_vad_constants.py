@@ -2,7 +2,7 @@
 
 
 class FormantVadConstants:
-    """Model file rules and the meaning of the eleven network outputs."""
+    """Model file rules and the meaning of the fourteen network outputs."""
 
     DEFAULT_NAME: str = "Formant activation VAD"
 
@@ -10,8 +10,7 @@ class FormantVadConstants:
     MODEL_FILE_NAME: str = "formant_vad.json"
     MODEL_DIR_REL: str = "assets/models"
     REPO_MARKER_FILE: str = "pyproject.toml"
-    SCHEMA_VERSION: int = 1
-    SCHEMA_GATED: int = 2  # networks with gated neurons
+    SCHEMA_VERSION: int = 3  # 1 and 2 had eleven outputs and knew no kinds of voice
     MAX_FILE_BYTES: int = 1048576
     MAIN_NETWORK: str = "main"
     KEY_SCHEMA: str = "schema"
@@ -21,14 +20,20 @@ class FormantVadConstants:
 
     # Network limits: they bound the work per 20 ms hop.
     INPUT_COUNT: int = 16
-    OUTPUT_COUNT: int = 11
+    OUTPUT_COUNT: int = 14
+    OPEN: int = 0  # this output opens the gate; the next ones are the kinds, as in VoiceKind
+    KIND_COUNT: int = 3
+    BAND_FIRST: int = 4  # base of formant 1
     MAX_NODES: int = 416  # with gates on all of them a pass takes less than half a millisecond
     MAX_LAYERS: int = 21  # twenty hidden layers and the outputs
     LOGIT_GAIN: float = 4.0
     GATED_LEAK_MAX: float = 0.99  # so that the hold gate of a neuron without memory can act
     GATE_LIMIT: float = 60.0  # of a gate's sum, far beyond "fully open"
 
-    # Meaning of the outputs: activate, then base and range of each formant in Hz.
+    # Meaning of the outputs: open, speech, whisper, singing, then base and range of each
+    # formant in Hz. The kinds only count while the gate is open.
+    KIND_SURE: float = 0.5  # probability from which a kind is believed
+    KIND_HOLD_MS: float = 200.0  # a new kind is taken over after this time
     FORMANT_COUNT: int = 5
     BASE_LIMITS_HZ: tuple[tuple[float, float], ...] = (
         (150.0, 700.0),
@@ -54,4 +59,7 @@ class FormantVadConstants:
     MSG_MODEL_OK: str = "Formant model loaded"
     MSG_MODEL_MISSING: str = "Formant model file not found"
     MSG_MODEL_POINTER: str = "Formant model is only a Git LFS pointer; run 'git lfs pull'"
+    MSG_MODEL_OLD: str = (
+        "Formant model knows no kinds of voice (it has eleven outputs); a new one must be trained"
+    )
     MSG_MODEL_INVALID: str = "Formant model file is not valid"

@@ -27,7 +27,8 @@ from tools.vad_training.training_run_queue.utils import (
 
 SLOTS: dict[str, int] = {"neat": 2, "gru": 0, "hybrid": 0}
 FACTS: dict[str, Any] = {
-    "speech": 0.6, "noise": 0.5, "whisper": 0.0, "placement": [0.5] * 5, "width": [0.5] * 5,
+    "opening_error": 0.4, "kinds": [0.6] * 3, "noise": 0.5, "whisper": 0.0,
+    "open_noise": 0.5, "placement": [0.5] * 5, "width": [0.5] * 5,
     "links": 60, "neurons": 10,
 }
 

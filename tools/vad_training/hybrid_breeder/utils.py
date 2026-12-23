@@ -73,7 +73,7 @@ def Hybrid_Random_Network(
         genome = copy.deepcopy(pattern)
         link = GeneGates.s_Plain(copy.deepcopy(next(iter(genome.connections.values()))))
         node = GeneGates.s_Plain(copy.deepcopy(genome.nodes[0]))
-        outputs = range(2 * K.HIGH_FORMANT_FIRST + 1)
+        outputs = range(N.BAND_FIRST + 2 * K.HIGH_FORMANT_FIRST)
         count = dice.randint(K.NEAT_HIDDEN_LEAST, K.NEAT_HIDDEN_MOST)
         hidden = [new_key() for _ in range(count)]
         genome.nodes, genome.connections, genome.fitness = {}, {}, None
