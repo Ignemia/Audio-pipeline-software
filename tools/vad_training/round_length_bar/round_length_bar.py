@@ -62,8 +62,9 @@ class RoundLengthBar:
                 return False
             known = self.__m_clock.m_set(typed)
             self.__m_on_message(
-                f"Saved: runs that start from now on share {known[RoundClock.GRU]:g} minutes for "
-                f"GRU and {known[RoundClock.OTHERS]:g} for HYBRID and NEAT."
+                f"Saved for runs that start from now on: {known[RoundClock.GRU]:g} minutes for "
+                f"a GRU, {known[RoundClock.OTHERS]:g} for HYBRID and NEAT, and "
+                f"{known[RoundClock.OTHERS] * RoundClock.LONG_TIMES:.0f} for HYBRID 5 and NEAT 1."
             )
             return True
         except (OSError, ValueError):

@@ -1,5 +1,6 @@
 """Training of small copies on a GRU's answers, scoped to ChampionTranslator."""
 
+import random
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -18,10 +19,9 @@ from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.teacher_rating.utils import Teacher_Losses
 from tools.vad_training.torch_module_host import TorchModuleHost
 
-# neurons and links in all; copies of all sizes train at once, which takes no longer than one
-SIZES: tuple[tuple[int, int], ...] = (
-    (96, 4096), (64, 3072), (48, 2048), (32, 1536), (32, 1024), (24, 768),
-)
+# the sizes that are tried: neurons in all and links in all, from small to large
+NEURONS: tuple[int, int] = (8, 96)
+LINKS: tuple[int, int] = (256, 4096)
 SCENES: int = 64
 EXCERPT_HOPS: int = 150
 RATE: float = 0.0078125
@@ -46,11 +46,18 @@ def Translator_Pattern(folder: Path) -> Any:
         pass
 
 
-def Translator_Sizes(units: int, layers: int) -> list[tuple[int, int]]:
-    """Return units per layer and links of the smaller copies of a GRU of this size."""
+def Translator_Variants(units: int, layers: int, count: int) -> list[tuple[int, int]]:
+    """Return units per layer and links of up to count versions, spread over all sizes.
+
+    The order mixes small and large ones, so that a search cut short has seen all sizes.
+    """
     try:
-        sizes = [(max(1, min(units, neurons // layers)), links) for neurons, links in SIZES]
-        return list(dict.fromkeys(sizes))
+        dice, found = random.Random(0), []
+        least, most = (max(1, min(units, neurons // layers)) for neurons in NEURONS)
+        for _ in range(count):
+            links = round(LINKS[0] * (LINKS[1] / LINKS[0]) ** dice.random())
+            found.append((dice.randint(least, most), links))
+        return list(dict.fromkeys(found))
     except Exception as exc:
         raise ValueError(f"no sizes: {exc}") from exc
     finally:

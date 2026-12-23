@@ -1,0 +1,225 @@
+"""The timetable of a round: which runs may start now and which have to end now."""
+
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.round_clock import RoundClock
+
+
+class RoundSchedule:
+    """GRU; then HYBRID 5 from minute 9:30; at the handover HYBRID 1, 2 and NEAT 1; when 1 and 2
+    are over HYBRID 3, 4 and NEAT 2 to 5. HYBRID 5 and NEAT 1 end with the others.
+
+    The handover is the first of: HYBRID 5 beats the best network of the round before, or the GRU
+    time is up. Then the GRUs end. A method without runners holds nobody up.
+    """
+
+    FILE: str = "schedule.json"
+    COPY_AFTER: float = 9.5  # minutes of GRU training before the best one is copied
+    LIVE: tuple[str, ...] = ("running", "paused")
+    ENDED: tuple[str, ...] = ("finished", "stopped", "interrupted", "failed")
+
+    def __init__(self, store: EvolutionRunStore) -> None:
+        """Bind the runs."""
+        try:
+            self.__m_store: EvolutionRunStore = store
+            self.__m_clock: RoundClock = RoundClock(store)
+            self.__m_told: set[str] = set()  # runs that were told to end
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize RoundSchedule") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Place(row: dict[str, Any]) -> tuple[str, int]:
+        """Return the method of a run and its number, 0 to 4."""
+        try:
+            return row["spec"].get("kind", "neat"), int(row["spec"].get("seed", 0))
+        except (KeyError, TypeError, ValueError):
+            return "", 0
+        finally:
+            pass
+
+    def m_minutes(self, rows: list[dict[str, Any]]) -> float:
+        """Return how long the GRUs of this round have been training, in minutes."""
+        try:
+            number, path = self.__m_store.m_get_round(), self.__m_store.m_root / self.FILE
+            stored = json.loads(EvolutionRunFolder.s_Read(path)) if path.is_file() else {}
+            if stored.get("round") == number:
+                return (time.time() - float(stored["began"])) / 60.0
+            if any(r["state"] in self.LIVE for r in rows if self.s_Place(r)[0] == "gru"):
+                body = json.dumps({"round": number, "began": time.time()})
+                EvolutionRunFolder.s_Write(path, body.encode("utf-8"))
+            return 0.0
+        except (OSError, ValueError, KeyError, TypeError):
+            return 0.0
+        finally:
+            pass
+
+    def m_copy_is_due(self, rows: list[dict[str, Any]], slots: dict[str, int]) -> bool:
+        """True once the best GRU should be copied for HYBRID 5."""
+        try:
+            waits = any(self.s_Place(r) == ("hybrid", 4) and r["state"] == "waiting" for r in rows)
+            if not waits or slots.get("hybrid", 0) < 1 or self.__m_copied():
+                return False
+            return self.__m_gru_over(rows, slots) or self.m_minutes(rows) >= self.COPY_AFTER
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_copy_started(self) -> bool:
+        """Remember that this round's GRU is being copied."""
+        try:
+            path = self.__m_store.m_root / self.FILE
+            stored = json.loads(EvolutionRunFolder.s_Read(path)) if path.is_file() else {}
+            number = self.__m_store.m_get_round()
+            stored = {"began": time.time(), **(stored if stored.get("round") == number else {})}
+            stored.update(round=number, copied=True)
+            EvolutionRunFolder.s_Write(path, json.dumps(stored).encode("utf-8"))
+            return True
+        except (OSError, ValueError, TypeError):
+            return False
+        finally:
+            pass
+
+    def __m_copied(self) -> bool:
+        """True when this round's GRU has been copied already."""
+        try:
+            path = self.__m_store.m_root / self.FILE
+            stored = json.loads(EvolutionRunFolder.s_Read(path)) if path.is_file() else {}
+            number = self.__m_store.m_get_round()
+            return bool(stored.get("copied")) and stored.get("round") == number
+        except (OSError, ValueError, TypeError):
+            return False
+        finally:
+            pass
+
+    def m_best_before(self) -> float:
+        """Return the best NEAT or HYBRID rating of the round before; 0 without one."""
+        try:
+            rounds = self.__m_store.m_read_rounds()
+            return max((float(row["rating"]) for _, group in rounds[1:2] for row in group
+                        if row["rating"] is not None
+                        and row["spec"].get("method", row["spec"].get("kind")) != "gru"),
+                       default=0.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_is_handover(self, rows: list[dict[str, Any]], slots: dict[str, int]) -> bool:
+        """True from the handover on."""
+        try:
+            places = {self.s_Place(row): row for row in rows}
+            started = (("hybrid", 0), ("hybrid", 1), ("neat", 0))
+            if any(places.get(place, {}).get("state", "waiting") != "waiting" for place in started):
+                return True
+            if self.__m_gru_over(rows, slots):
+                return True
+            if self.m_minutes(rows) >= self.__m_clock.m_get()[RoundClock.GRU]:
+                return True
+            first = places.get(("hybrid", 4))
+            rating = None if first is None else first["rating"]
+            return rating is not None and rating > self.m_best_before()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_turns(
+        self, rows: list[dict[str, Any]], ready: list[dict[str, Any]], slots: dict[str, int],
+        copying: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Return those of the ready runs that may start now, HYBRID before NEAT."""
+        try:
+            handover = self.m_is_handover(rows, slots)
+            second = handover and self.__m_over(rows, slots, (("hybrid", 0), ("hybrid", 1)))
+            places = {self.s_Place(row): row for row in rows}
+            first = places.get(("hybrid", 4))
+            heard = first is None or first["rating"] is not None or first["state"] in self.ENDED
+            heard = heard or slots.get("hybrid", 0) < 1
+            allowed: list[dict[str, Any]] = []
+            for row in ready:
+                kind, seed = self.s_Place(row)
+                if kind == "gru":
+                    may = not handover
+                elif (kind, seed) == ("hybrid", 4):
+                    may = not copying and (handover or self.__m_copied()
+                                           or self.m_copy_is_due(rows, slots))
+                elif kind == "hybrid":
+                    may = handover if seed < 2 else second
+                else:
+                    may = handover and heard if seed == 0 else second
+                if may:
+                    allowed.append(row)
+            return sorted(allowed, key=lambda row: self.s_Place(row)[0] == "neat")
+        except Exception as exc:
+            raise ValueError(f"nobody knows whose turn it is: {exc}") from exc
+        finally:
+            pass
+
+    def m_end(
+        self, rows: list[dict[str, Any]], slots: dict[str, int], active: set[str]
+    ) -> int:
+        """Tell own runs that are over to finish, once each; returns how many were told."""
+        try:
+            told = 0
+            for folder in self.m_must_end(rows, slots):
+                if folder in active and folder not in self.__m_told:
+                    link = EvolutionRunFolder(Path(folder))
+                    told += link.m_send_command(link.FINISH)
+                    self.__m_told.add(folder)
+            return told
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_must_end(self, rows: list[dict[str, Any]], slots: dict[str, int]) -> list[str]:
+        """Return the folders of runs that have to end now, as finished ones."""
+        try:
+            ending: list[str] = []
+            live = [row for row in rows if row["state"] in self.LIVE]
+            if self.m_is_handover(rows, slots):
+                ending += [r["folder"] for r in live if self.s_Place(r)[0] == "gru"]
+            last = (("hybrid", 2), ("hybrid", 3), *(("neat", seed) for seed in range(1, 5)))
+            planned = any(self.s_Place(row) in last for row in rows)
+            if planned and self.__m_over(rows, slots, last):
+                long = (("hybrid", 4), ("neat", 0))
+                ending += [r["folder"] for r in live if self.s_Place(r) in long]
+            return ending
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_gru_over(self, rows: list[dict[str, Any]], slots: dict[str, int]) -> bool:
+        """True when no GRU of this round trains or will."""
+        try:
+            own = [row for row in rows if self.s_Place(row)[0] == "gru"]
+            if not own or slots.get("gru", 0) < 1:
+                return True
+            return all(row["state"] in self.ENDED for row in own)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_over(
+        self, rows: list[dict[str, Any]], slots: dict[str, int], places: tuple[Any, ...]
+    ) -> bool:
+        """True when all these runs have ended or will never start."""
+        try:
+            return all(
+                row["state"] in self.ENDED or slots.get(self.s_Place(row)[0], 0) < 1
+                for row in rows if self.s_Place(row) in places
+            )
+        except Exception:
+            raise
+        finally:
+            pass

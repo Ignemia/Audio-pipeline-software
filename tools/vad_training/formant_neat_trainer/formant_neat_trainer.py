@@ -77,6 +77,7 @@ class FormantNeatTrainer:
             self.__m_rng: np.random.Generator = np.random.default_rng(0)
             self.__m_batches: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
             self.__m_batch_number: int = 0
+            self.__m_end: str = "stopped"  # how a command ended the run
             self.__m_batch_since: int = 0
             self.__m_best: tuple[float, Any] = (float("inf"), None)
             self.__m_history: list[dict[str, Any]] = []
@@ -378,7 +379,7 @@ class FormantNeatTrainer:
             self.__m_tell("running")
             while True:
                 if not self.__m_obey(population):
-                    return "stopped"
+                    return self.__m_end
                 began = time.time()
                 population.run(self.__m_evaluate, 1)
                 self.__m_trained += time.time() - began
@@ -419,7 +420,8 @@ class FormantNeatTrainer:
             link, paused = self.__m_link, False
             while True:
                 for command, payload in link.m_take_commands():
-                    if command == link.STOP:
+                    if command in (link.STOP, link.FINISH):
+                        self.__m_end = "stopped" if command == link.STOP else "finished"
                         link.m_write_status(stopped_by=payload or "")
                         Formant_Checkpoint(population, self.__m_folder / self.CHECKPOINT_PREFIX)
                         return False

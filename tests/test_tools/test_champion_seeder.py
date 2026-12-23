@@ -63,7 +63,7 @@ class TestChampionSeeder:
             done = ChampionTranslator(data).m_translate(leader["file"], place, minutes=0.1)
             assert done.m_is_ok(), done.m_get_message()
             assert seeder.m_needs_translation() is None, "once per network"
-            assert EvolutionRunFolder(place).m_read_status()[seeder.COPIED] <= 0.1
+            assert seeder.COPIED in EvolutionRunFolder(place).m_read_status()
             evolved = seeder.m_find("evolved")
             assert evolved is not None
             link = EvolutionRunFolder(place)

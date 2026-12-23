@@ -1,23 +1,18 @@
 """Shares the length of a round among its runs."""
 
 import json
-import math
 from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
-from tools.vad_training.gpu_governor import GpuGovernor
-from tools.vad_training.round_pipeline import RoundPipeline
 from tools.vad_training.training_settings import TrainingSettings
 
 
 class RoundClock:
-    """A round has two parts: GRU, then HYBRID and NEAT together. Each lasts the set minutes.
+    """The minutes of the GRUs and of every other run; HYBRID 5 and NEAT 1 go on to the end.
 
-    All GRUs train in one process and end together. Of the other runs only some train at a time:
-    never more than their runners, and no more than the graphics card has memory for. So they take
-    turns, and a run gets the time of one turn. NEAT begins a little later (RoundPipeline).
+    The schedule (RoundSchedule) says when a run starts and ends the two long ones.
     """
 
     FILE: str = "round.json"
@@ -27,13 +22,14 @@ class RoundClock:
     LOWEST: float = 1.0
     HIGHEST: float = 1440.0
     # megabytes of the graphics card that one more run takes; all GRUs train in one process
+    LONG: tuple[tuple[str, int], ...] = (("hybrid", 4), ("neat", 0))
+    LONG_TIMES: float = 35.0 / 15.0  # of the usual minutes, for the two long runs
     NEEDED: dict[str, float] = {"gru": 4000.0, "hybrid": 2300.0, "neat": 900.0}
 
-    def __init__(self, store: EvolutionRunStore, governor: GpuGovernor | None = None) -> None:
-        """Bind the runs; without a governor the card's memory does not count."""
+    def __init__(self, store: EvolutionRunStore) -> None:
+        """Bind the runs."""
         try:
             self.__m_store: EvolutionRunStore = store
-            self.__m_governor: GpuGovernor | None = governor
         except Exception as exc:
             raise RuntimeError("Failed to initialize RoundClock") from exc
         finally:
@@ -67,50 +63,23 @@ class RoundClock:
         finally:
             pass
 
-    def m_limit(self, plan: TrainingSettings, slots: dict[str, int], active: set[str]) -> float:
-        """Give a HYBRID or NEAT run that starts now its share; its own limit may be shorter."""
+    def m_limit(self, plan: TrainingSettings, place: tuple[str, int]) -> float:
+        """Set the minutes of a NEAT or HYBRID run that starts now; returns them.
+
+        place is (method, number). The final training of the long HYBRID run takes no longer than
+        that of the others.
+        """
         try:
-            rows = [row for _, group in self.__m_store.m_read_phases() for row in group]
-            kinds = {row["folder"]: row["spec"].get("kind", "") for row in rows}
-            room = math.inf
-            if self.__m_governor is not None:  # what runs under way hold belongs to the round
-                held = sum(self.NEEDED.get(kinds.get(folder, ""), 0.0) for folder in active)
-                own = self.NEEDED.get(plan.m_kind, 0.0)  # the queue has just kept this for it
-                room = self.__m_governor.m_room() + held + own
-            share = self.m_minutes(plan.m_kind, list(kinds.values()), slots, room)
-            share = min(plan.m_get("minutes") or share, share)
+            usual = self.m_get()[self.OTHERS]
+            share = min(plan.m_get("minutes") or usual, usual)
+            if place in self.LONG:
+                share = usual * self.LONG_TIMES
+                if plan.m_kind == "hybrid":
+                    cut = plan.m_get("final_share") * min(1.0, usual / share)
+                    plan.m_change({"final_share": round(cut, 2)})
             plan.m_change({"minutes": round(share, 2)})
             return share
         except Exception as exc:
-            raise ValueError(f"the round's time cannot be shared: {exc}") from exc
-        finally:
-            pass
-
-    def m_minutes(
-        self, kind: str, kinds: list[str], slots: dict[str, int], room: float = math.inf
-    ) -> float:
-        """Return the minutes of one HYBRID or NEAT run.
-
-        kinds names the method of every run of the round, room is the card's memory for training.
-        """
-        try:
-            whole = self.m_get()[self.OTHERS]
-            turns: dict[str, int] = {}
-            for name in ("hybrid", "neat"):  # HYBRID starts first and takes the memory it needs
-                count, wanted = kinds.count(name), min(slots.get(name, 0), kinds.count(name))
-                if not wanted:
-                    continue
-                needed = self.NEEDED[name]
-                fitting = wanted if math.isinf(room) else min(wanted, int(max(room, 0) // needed))
-                together = max(1, fitting)
-                turns[name] = math.ceil(count / together)
-                room -= together * needed
-            minutes = whole / turns.get(kind, 1)
-            if kind == "neat" and "hybrid" in turns:
-                late = RoundPipeline.HEAD_START * whole / turns["hybrid"]
-                minutes = (whole - late) / turns.get(kind, 1)
-            return max(self.LOWEST, minutes)
-        except Exception as exc:
-            raise ValueError(f"no share for {kind}: {exc}") from exc
+            raise ValueError(f"the run has no time: {exc}") from exc
         finally:
             pass

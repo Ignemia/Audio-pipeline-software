@@ -1,6 +1,5 @@
 """Breeds the networks of a HYBRID run: most children become simpler and train again."""
 
-import copy
 import math
 import pickle
 import random
@@ -20,6 +19,7 @@ from tools.vad_training.hybrid_likes import HybridLikes
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.network_simplifier import NetworkSimplifier
+from tools.vad_training.neuron_mutation import NeuronMutation
 from tools.vad_training.pair_breeder import PairBreeder
 from tools.vad_training.population_evaluator.utils import Population_Trained_Values
 from tools.vad_training.round_founders import RoundFounders
@@ -36,14 +36,16 @@ class HybridBreeder:
     All networks of a run share one numbering, so the same number is the same neuron in both
     parents. New parts start almost silent; the parts that matter least are removed first.
     Children of networks that did badly are changed more (MutationDrive); liked ones stay.
+    After some generations without a new best error, neurons are added and removed much more often.
     """
 
     WHISPER: float = 0.01
     GATED_AT_ONCE: int = 3  # neurons that get a gate at once
-    STRENGTH: float = 0.15
+    RISE_ADD: float = 5.0  # points per further generation without a new best
+    RISE_REMOVE: float = 2.0
+    MOST_RISE: float = 2.0  # the chances rise to this many times their first value
     NEURONS_AT_ONCE: int = 3
     LINK_SHARE: float = 0.02
-    WEAKEST: float = 0.25
     CUT_LEAST: float = 0.1
     CUT_MOST: float = 0.9
 
@@ -56,6 +58,9 @@ class HybridBreeder:
             self.__m_next: int = GenomeEditor.NEW_NODE_FIRST
             self.__m_numbers: dict[tuple[int, int], int] = {}
             self.__m_named: int = 0
+            self.__m_lowest: float = float("inf")
+            self.__m_stale: int = 0  # generations without a new best error
+            self.__m_neurons: NeuronMutation = NeuronMutation(self.__m_dice, self.m_new_key)
             self.m_likes: HybridLikes = HybridLikes(folder)
             self.__m_layers: LayerDepthBuilder = LayerDepthBuilder(
                 int(plan.m_get("layer_neurons")), seed, self.m_new_key
@@ -175,9 +180,14 @@ class HybridBreeder:
         finally:
             pass
 
-    def m_next(self, family: list[Any]) -> list[Any]:
-        """Return the next population; every network must have its fitness and its score."""
+    def m_next(self, family: list[Any], lowest: float = 0.0) -> list[Any]:
+        """Return the next population; every network must have its fitness and its score.
+
+        lowest is the lowest error the run has reached so far.
+        """
         try:
+            self.__m_stale = 0 if lowest < self.__m_lowest else self.__m_stale + 1
+            self.__m_lowest = min(self.__m_lowest, lowest)
             count = int(self.__m_plan.m_get("population"))
             ranked = Hybrid_Ranked(family)
             share = self.__m_plan.m_get("survivors") / 100.0
@@ -272,6 +282,8 @@ class HybridBreeder:
                 child = self.__m_simpler(child, structure)
             elif way < chance * (simpler + larger):
                 child = self.__m_fitting(parent, self.__m_larger(child, structure))
+            if self.m_is_stuck():
+                child = self.__m_fitting(child, self.__m_shake(self.s_Copy(child)))
             if self.__m_plan.m_get("gate_links") and self.__m_happens("gate_links"):
                 child = self.__m_fitting(child, self.__m_add_gates(self.s_Copy(child)))
             child.fitness = None
@@ -282,6 +294,60 @@ class HybridBreeder:
             return child
         except Exception as exc:
             raise ValueError(f"network cannot be changed: {exc}") from exc
+        finally:
+            pass
+
+    def m_is_stuck(self) -> bool:
+        """True when the best error has not fallen for the set number of generations."""
+        try:
+            after = self.__m_plan.m_get("stall_after")
+            return bool(after) and self.__m_stale >= after
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_shake(self, child: Any) -> Any:
+        """Add and remove neurons with the chances of a stuck run."""
+        try:
+            over = self.__m_stale - self.__m_plan.m_get("stall_after")
+            for name, rise, change in (
+                ("stall_add_neuron", self.RISE_ADD, self.__m_grow),
+                ("stall_remove_neuron", self.RISE_REMOVE, self.__m_shrink),
+            ):
+                first = self.__m_plan.m_get(name)
+                chance = min(self.MOST_RISE * first, first + rise * over)
+                if 100.0 * self.__m_dice.random() < chance:
+                    change(child)
+            return child
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_shrink(self, genome: Any) -> bool:
+        """Remove weak neurons, unless a needed layer would be lost."""
+        try:
+            before = self.s_Copy(genome)
+            if not self.__m_neurons.m_remove(genome):
+                return False
+            if LayerDepthBuilder.s_Depth(genome) >= self.__m_limits()[0]:
+                return True
+            genome.nodes, genome.connections = before.nodes, before.connections
+            genome.layer_plan = before.layer_plan
+            return False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_grow(self, genome: Any) -> bool:
+        """Add one to a few neurons with a share of the possible links."""
+        try:
+            share = self.__m_plan.m_get("new_links") / 100.0
+            return self.__m_neurons.m_add(genome, self.NEURONS_AT_ONCE, share)
+        except Exception:
+            raise
         finally:
             pass
 
@@ -310,8 +376,8 @@ class HybridBreeder:
             if self.__m_happens("change_layers") and LayerDepthBuilder.s_Depth(child) > low:
                 child = self.__m_layers.m_build(child, LayerDepthBuilder.s_Depth(child) - 1)
             before = self.s_Copy(child)
-            if self.__m_happens("remove_neuron"):
-                self.__m_remove_neurons(child)
+            if not self.m_is_stuck() and self.__m_happens("remove_neuron"):
+                self.__m_neurons.m_remove(child)
             most = min(self.CUT_MOST, math.sqrt(strength) * self.__m_plan.m_get("cut_most") / 100.0)
             most = max(self.CUT_LEAST, most)
             NetworkSimplifier.s_Cut(child, self.__m_dice.uniform(self.CUT_LEAST, most))
@@ -328,8 +394,9 @@ class HybridBreeder:
             depth = LayerDepthBuilder.s_Depth(child)
             if self.__m_happens("change_layers") and depth < high:
                 child = self.__m_layers.m_build(child, depth + 1)
-            if self.__m_happens("add_neuron"):
-                self.__m_add_neurons(child, round(strength * self.NEURONS_AT_ONCE))
+            if not self.m_is_stuck() and self.__m_happens("add_neuron"):
+                share = self.__m_plan.m_get("new_links") / 100.0
+                self.__m_neurons.m_add(child, round(strength * self.NEURONS_AT_ONCE), share)
             else:
                 self.__m_add_links(child, strength * self.LINK_SHARE)
             return child
@@ -401,60 +468,6 @@ class HybridBreeder:
         finally:
             pass
 
-    def __m_link(self, genome: Any, source: int, target: int, strength: float) -> bool:
-        """Add a weak random link; its number follows at the end."""
-        try:
-            link = GeneGates.s_Plain(copy.copy(next(iter(genome.connections.values()))))
-            link.key, link.enabled = (source, target), True
-            link.weight = self.__m_dice.gauss(0.0, strength)
-            genome.connections[(source, target)] = link
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_add_neurons(self, genome: Any, most: int) -> bool:
-        """Put new neurons into one layer: they hear bands and the layer before."""
-        try:
-            layers = genome.layer_plan
-            place = self.__m_dice.choice(sorted(set(layers.values())))
-            before = [key for key, depth in layers.items() if depth == place - 1]
-            after = [key for key, depth in layers.items() if depth == place + 1]
-            after += LayerDepthBuilder.s_Driven(genome)
-            for _ in range(self.__m_dice.randint(1, most)):
-                node, key = GeneGates.s_Plain(copy.copy(genome.nodes[0])), self.m_new_key()
-                node.key, node.bias = key, 0.0
-                node.time_constant = 10.0 ** self.__m_dice.random()
-                genome.nodes[key], layers[key] = node, place
-                for source in (*LayerDepthBuilder.s_Bands(genome), *before, key):
-                    self.__m_link(genome, source, key, self.STRENGTH)
-                for target in after:
-                    self.__m_link(genome, key, target, self.WHISPER)
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_remove_neurons(self, genome: Any) -> bool:
-        """Remove some of the neurons that others listen to least; one always stays."""
-        try:
-            influence = dict.fromkeys(genome.layer_plan, 0.0)
-            for (source, target), link in genome.connections.items():
-                if source in influence and source != target and link.enabled:
-                    influence[source] += abs(link.weight)
-            ranked = sorted(influence, key=influence.__getitem__)
-            weak = ranked[: max(1, round(self.WEAKEST * len(ranked)))]
-            most = max(self.NEURONS_AT_ONCE, round(self.WEAKEST * len(ranked) / 2))
-            count = min(self.__m_dice.randint(1, most), len(ranked) - 1, len(weak))
-            gone = set(self.__m_dice.sample(weak, max(0, count)))
-            return bool(gone) and NetworkSimplifier.s_Drop(genome, gone)
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_add_links(self, genome: Any, share: float) -> bool:
         """Connect neurons that were not connected; backwards means memory."""
         try:
@@ -464,7 +477,7 @@ class HybridBreeder:
             for _ in range(max(1, round(share * len(genome.connections)))):
                 ends = (self.__m_dice.choice(sources), self.__m_dice.choice(targets))
                 if ends not in genome.connections:
-                    self.__m_link(genome, *ends, self.WHISPER)
+                    self.__m_neurons.m_link(genome, *ends, self.WHISPER)
             return True
         except Exception:
             raise

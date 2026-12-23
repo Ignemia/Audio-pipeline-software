@@ -229,12 +229,12 @@ class TestGruGenerations:
             pass
 
     def test_queue_starts_them_together(self, tmp_path: Path) -> None:
-        """One process for the card's GRUs, another one for GRU 6, and only with room left."""
+        """One process for the card's GRUs, and only with room left."""
         try:
             store = EvolutionRunStore(tmp_path)
             rows = [row for _, group in store.m_read_phases() for row in group
                     if row["spec"]["kind"] == "gru"]
-            assert len(rows) == 6
+            assert len(rows) == 5
             whole = Queue_Family(rows[0], rows, {"gru": 5})
             assert [row["name"] for row in whole["family"]] == [f"GRU {n}" for n in range(2, 6)]
             queue = TrainingRunQueue(store, tmp_path)
@@ -243,17 +243,13 @@ class TestGruGenerations:
             assert command[command.index("--family") + 1 :] == [
                 str(Path(row["folder"])) for row in rows[1:5]
             ]
-            single = Queue_Family(rows[5], rows, {"gru": 6})
-            assert "family" not in single
-            assert "cpu" in queue.m_command(single) and "--family" not in queue.m_command(single)
             kept: list[float] = []
             full: Any = SimpleNamespace(
                 m_has_room=lambda needed: needed <= 0.0, m_promise=kept.append
             )
             assert Queue_Has_Room(full, rows[0], {}), "the only run may always start"
             assert not Queue_Has_Room(full, rows[0], {"another": 1})
-            assert Queue_Has_Room(full, rows[5], {"another": 1}), "the processor has room"
-            assert kept == [RoundClock.NEEDED["gru"], 0.0, 0.0], "only for a run that starts"
+            assert kept == [RoundClock.NEEDED["gru"], 0.0], "only for a run that starts"
             assert command[command.index("--minutes") + 1] == "15.00", "for all of them"
         except Exception:
             raise

@@ -110,6 +110,8 @@ class PopulationEvaluator:
                 layer[index, :nodes] = net.m_layers[order]
                 depth = max(depth, int(net.m_layers[-1]) + 1)
             torch = self.__m_torch
+            if self.__m_device.startswith("cuda"):  # other runs need what this one holds idle
+                torch.cuda.empty_cache()
             self.__m_tensors = tuple(
                 torch.from_numpy(array).to(self.__m_device)
                 for array in (weight, bias, leak, layer)
