@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_inference.delayed_hop_handler import DelayedHopHandler
 from src.dsp_inference.inference_constants import InferenceConstants
 
@@ -82,7 +82,10 @@ class InworldHopHandler(DelayedHopHandler):
             if measured.m_is_err() or times is None:
                 return ServiceResult.s_Err(measured.m_get_message(), StatusCode.ERROR, False)
             self.__m_p99_ms = float(
-                np.percentile(times[InferenceConstants.INWORLD_WARMUP_SKIP :], 99)
+                np.percentile(
+                    times[InferenceConstants.INWORLD_WARMUP_SKIP :],
+                    DspBaseConstants.LATE_PERCENTILE,
+                )
             )
             if self.__m_p99_ms > InferenceConstants.INWORLD_SLOW_P99_MS:
                 # A game may be running already: load anyway and only report it.

@@ -1,6 +1,9 @@
 """Constants of the inference library: model pins, locations, messages and DXGI ids."""
 
 
+from src.dsp_core import DspBaseConstants
+
+
 class InferenceConstants:
     """Single home of the pinned model facts and the loader messages."""
 
@@ -64,7 +67,7 @@ class InferenceConstants:
     SILERO_UPSTREAM_COMMIT: str = "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4"
     SILERO_UPSTREAM_URL: str = (
         "https://raw.githubusercontent.com/snakers4/silero-vad/"
-        "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/src/silero_vad/data/silero_vad.onnx"
+        f"{SILERO_UPSTREAM_COMMIT}/src/silero_vad/data/silero_vad.onnx"
     )
 
     DPDFNET_REVISION: str = "dd6818d00f50c836fed43a6243ebe49116de5964"
@@ -95,7 +98,7 @@ class InferenceConstants:
     FASTENHANCER_M_SIZE_BYTES: int = 2097348
 
     HOP_SAMPLES: int = 480
-    SAMPLE_RATE: int = 48000
+    SAMPLE_RATE: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
     MSG_CHANNEL_UNSUPPORTED: str = "The hop channel needs Windows"
     MSG_CHANNEL_FAILED: str = "The hop channel could not be opened"
 
@@ -106,7 +109,7 @@ class InferenceConstants:
     INWORLD_COMMIT: str = "2c7fa05d72bc006e2dfa98ccc347dbb2e97286c9"
     INWORLD_PACKAGE_URL: str = (
         "https://github.com/inworld-ai/voice-isolator/archive/"
-        "2c7fa05d72bc006e2dfa98ccc347dbb2e97286c9.zip"
+        f"{INWORLD_COMMIT}.zip"
     )
     INWORLD_TORCH: str = "2.11.0+cu128"
     INWORLD_TORCH_INDEX: str = "https://download.pytorch.org/whl/cu128"
@@ -118,7 +121,7 @@ class InferenceConstants:
     INWORLD_LOOKAHEAD_FRAMES: int = 2
     INWORLD_WINDOW_FRAMES: int = 400
     INWORLD_BLOCK_HOPS: int = 2
-    INWORLD_BLOCK_SAMPLES: int = 960
+    INWORLD_BLOCK_SAMPLES: int = INWORLD_BLOCK_HOPS * HOP_SAMPLES
     INWORLD_WARMUP_BLOCKS: int = 150
     INWORLD_WARMUP_SKIP: int = 50
     INWORLD_RESET_TIMEOUT_MS: float = 100.0

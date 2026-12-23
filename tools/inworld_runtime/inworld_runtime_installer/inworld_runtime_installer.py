@@ -16,7 +16,10 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
 
     MSG_PLATFORM: str = "Inworld needs Windows with an NVIDIA card, or a Mac with an Apple chip"
     MSG_NO_GPU: str = "No NVIDIA graphics card found (nvidia-smi is missing)"
-    MSG_NO_SPACE: str = "Not enough free disk space (10 GB needed)"
+    MSG_NO_SPACE: str = (
+        "Not enough free disk space "
+        f"({InferenceConstants.INWORLD_REQUIRED_FREE_BYTES // (1 << 30)} GB needed)"
+    )
     MSG_STEP_FAILED: str = "Installation step failed"
     MSG_WEIGHTS: str = "Downloaded weights do not match the pinned SHA-256"
     MSG_INSTALLED: str = "Inworld installed"

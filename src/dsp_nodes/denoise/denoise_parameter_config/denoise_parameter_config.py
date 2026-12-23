@@ -22,11 +22,6 @@ class DenoiseParameterConfig:
 
     USER_ENGINES: tuple[str, ...] = tuple(item.value for item in DenoiseEngineId)
 
-    DEMANDING_ENGINES: tuple[str, ...] = (
-        DenoiseEngineId.INWORLD.value,
-        DenoiseEngineId.FASTENHANCER_M.value,
-    )
-
     CHOICES: ClassVar[dict[str, tuple[str, ...]]] = {
         DenoiseParamKeys.MODEL: USER_ENGINES,
         DenoiseParamKeys.PRESET: tuple(item.value for item in DenoisePresetId),
@@ -73,7 +68,7 @@ class DenoiseParameterConfig:
         """Resolve "auto": demanding models go first on the graphics card, small ones do not."""
         try:
             if setting == DenoiseGpuPriority.AUTO.value:
-                return engine_id in DenoiseParameterConfig.DEMANDING_ENGINES
+                return engine_id in DenoiseConstants.DEMANDING_ENGINES
             return setting == DenoiseGpuPriority.ON.value
         except Exception:
             return False

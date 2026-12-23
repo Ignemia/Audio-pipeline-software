@@ -144,7 +144,9 @@ class DenoiseInferenceWorker:
         try:
             return self.__m_monitor
         except Exception:
-            return LateHopMonitor()
+            return LateHopMonitor(
+                DenoiseConstants.LATE_WINDOW_HOPS, DenoiseConstants.BUSY_PERCENTILE
+            )
         finally:
             pass
 

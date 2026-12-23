@@ -2,11 +2,13 @@
 
 import numpy as np
 
+from src.dsp_core import DspBaseConstants
+
 
 class LateHopMonitor:
     """Written by the worker thread, read by the status request."""
 
-    def __init__(self, window_hops: int = 200, busy_percentile: float = 75.0) -> None:
+    def __init__(self, window_hops: int, busy_percentile: float) -> None:
         """busy_percentile picks a typical hop when only some of the hops compute."""
         try:
             self.__m_window: int = window_hops
@@ -67,7 +69,10 @@ class LateHopMonitor:
         """Return the slowest one percent."""
         try:
             filled = self.__m_filled()
-            return float(np.percentile(self.__m_times[:filled], 99.0)) if filled else 0.0
+            if not filled:
+                return 0.0
+            times = self.__m_times[:filled]
+            return float(np.percentile(times, DspBaseConstants.LATE_PERCENTILE))
         except Exception:
             return 0.0
         finally:

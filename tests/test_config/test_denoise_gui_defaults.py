@@ -73,7 +73,7 @@ class TestDenoiseGuiDefaults:
             assert demanding is not None
             assert (
                 tuple(re.findall(r"'(\w+)'", demanding.group(1)))
-                == DenoiseParameterConfig.DEMANDING_ENGINES
+                == DenoiseConstants.DEMANDING_ENGINES
             )
 
             defaults = (SOURCE / "constants" / "pipelineDefaults.ts").read_text(encoding="utf-8")

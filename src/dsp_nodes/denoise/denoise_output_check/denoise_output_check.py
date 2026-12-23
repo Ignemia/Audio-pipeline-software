@@ -19,13 +19,17 @@ class DenoiseOutputCheck:
             rate = InferenceConstants.SAMPLE_RATE
             count = DenoiseConstants.OUTPUT_CHECK_HOPS * InferenceConstants.HOP_SAMPLES
             seconds = np.arange(count, dtype=np.float64) / rate
-            pitch = 120.0 + 40.0 * np.sin(2.0 * np.pi * 1.5 * seconds)
+            glide = np.sin(2.0 * np.pi * DenoiseConstants.OUTPUT_CHECK_GLIDE_HZ * seconds)
+            swing = DenoiseConstants.OUTPUT_CHECK_PITCH_SWING_HZ * glide
+            pitch = DenoiseConstants.OUTPUT_CHECK_PITCH_HZ + swing
             phase = 2.0 * np.pi * np.cumsum(pitch) / rate
             voice = np.zeros(count)
             for harmonic in range(1, DenoiseConstants.OUTPUT_CHECK_HARMONICS + 1):
                 voice += np.sin(harmonic * phase) / harmonic
-            syllables = 0.5 - 0.5 * np.cos(2.0 * np.pi * 4.0 * seconds)
-            hiss = np.random.default_rng(0).standard_normal(count) * 0.01
+            beat = 2.0 * np.pi * DenoiseConstants.OUTPUT_CHECK_SYLLABLE_HZ * seconds
+            syllables = 0.5 - 0.5 * np.cos(beat)
+            noise = np.random.default_rng(0).standard_normal(count)
+            hiss = noise * DenoiseConstants.OUTPUT_CHECK_HISS_LEVEL
             return voice / np.max(np.abs(voice)) * syllables + hiss
         except Exception as exc:
             raise RuntimeError("Output check signal failed") from exc
@@ -57,7 +61,8 @@ class DenoiseOutputCheck:
             if wanted <= DenoiseConstants.OUTPUT_CHECK_MIN_POWER:
                 return True  # the model itself removes this sound: nothing to compare
             error = LevelMeter.s_MeanSquare(result.astype(np.float64) - expected, expected.size)
-            ratio_db = float(DspUnitConverter.s_PowerRatioToDb(wanted / max(error, 1e-30)))
+            ratio = wanted / max(error, DenoiseConstants.OUTPUT_CHECK_ERROR_FLOOR)
+            ratio_db = float(DspUnitConverter.s_PowerRatioToDb(ratio))
             return ratio_db >= DenoiseConstants.OUTPUT_CHECK_MIN_SNR_DB
         except Exception:
             return False

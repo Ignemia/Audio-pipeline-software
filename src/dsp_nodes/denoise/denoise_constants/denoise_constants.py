@@ -31,6 +31,10 @@ class DenoiseConstants:
         DenoiseEngineId.FASTENHANCER_S: "FastEnhancer-S",
         DenoiseEngineId.FASTENHANCER_M: "FastEnhancer-M",
     }
+    DEMANDING_ENGINES: tuple[str, ...] = (
+        DenoiseEngineId.INWORLD.value,
+        DenoiseEngineId.FASTENHANCER_M.value,
+    )
     NAME_THE_PROCESSOR: str = "the processor"
 
     WARMUP_HOPS: int = 30
@@ -39,7 +43,7 @@ class DenoiseConstants:
     FASTENHANCER_WINDOW: int = 1024
     FASTENHANCER_S_HOP: int = 512
     FASTENHANCER_M_HOP: int = 320
-    HOP_MS: float = 10.0
+    HOP_MS: float = 1000.0 * InferenceConstants.HOP_SAMPLES / InferenceConstants.SAMPLE_RATE
     SPEED_CHECK_HOPS: int = 100
     SPEED_CHECK_LEVEL_DB: float = -40.0
     SPEED_CHECK_PERCENTILE: float = 95.0
@@ -50,6 +54,13 @@ class DenoiseConstants:
     OUTPUT_CHECK_LEVELS_DB: tuple[float, ...] = (-20.0, -55.0)
     OUTPUT_CHECK_MIN_SNR_DB: float = 20.0
     OUTPUT_CHECK_MIN_POWER: float = 1e-12
+    # The voice-like test sound of the output check: a gliding tone in syllables, plus hiss.
+    OUTPUT_CHECK_PITCH_HZ: float = 120.0
+    OUTPUT_CHECK_PITCH_SWING_HZ: float = 40.0
+    OUTPUT_CHECK_GLIDE_HZ: float = 1.5
+    OUTPUT_CHECK_SYLLABLE_HZ: float = 4.0
+    OUTPUT_CHECK_HISS_LEVEL: float = 0.01
+    OUTPUT_CHECK_ERROR_FLOOR: float = 1e-30
     MAX_BLOCK_SAMPLES: int = 16384
     RING_CAPACITY: int = 65536
     RATE_MARGIN_SAMPLES: int = 8

@@ -1,7 +1,7 @@
 """Decides whether a starting game deserves the warning."""
 
 from src.app.enums import GameSessionState
-from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParameterConfig
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseEngineId
 
 
 class GameWarningPolicy:
@@ -15,7 +15,7 @@ class GameWarningPolicy:
     ) -> bool:
         """Return True when the warning should open."""
         try:
-            demanding = engine in DenoiseParameterConfig.DEMANDING_ENGINES
+            demanding = engine in DenoiseConstants.DEMANDING_ENGINES
             return enabled and state == GameSessionState.STARTED and demanding
         except Exception:
             return False
