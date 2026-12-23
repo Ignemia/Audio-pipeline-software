@@ -4,7 +4,7 @@ import threading
 from collections.abc import Callable
 
 from src.common import WorkerThread
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspLog, ServiceResult, StatusCode
 from src.dsp_inference import InferenceDeviceKey
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
@@ -72,6 +72,7 @@ class DenoiseEngineLoader:
                 result = self.__m_load_locked(model, device, host_rate)
                 if result.m_is_err():
                     self.__m_message = result.m_get_message()
+            self.__m_log_outcome(result)
             if result.m_is_ok() and on_loaded is not None:
                 on_loaded()
             return result
@@ -79,6 +80,22 @@ class DenoiseEngineLoader:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             self.__m_loading = False
+
+    def __m_log_outcome(self, result: ServiceResult[bool]) -> bool:
+        """Write which model runs, or why none does, to the log."""
+        try:
+            choice = self.__m_choice
+            if result.m_is_err() or choice is None:
+                return DspLog.s_Warning(result.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+            return DspLog.s_Info(
+                result.m_get_message(),
+                DenoiseConstants.LOG_COMPONENT,
+                running=choice.m_describe(),
+            )
+        except Exception:
+            return False
+        finally:
+            pass
 
     def __m_load_locked(self, model: str, device: str, host_rate: int) -> ServiceResult[bool]:
         """Body of m_load: take the first choice that starts and is fast enough."""
@@ -101,6 +118,9 @@ class DenoiseEngineLoader:
                 engine = started.m_get_data()
                 if started.m_is_err() or engine is None:
                     reason = started.m_get_message()
+                    DspLog.s_Warning(
+                        reason, DenoiseConstants.LOG_COMPONENT, refused=choice.m_describe()
+                    )
                     problems.append(
                         DenoiseConstants.MSG_NOT_USABLE.format(
                             choice=choice.m_describe(), reason=reason

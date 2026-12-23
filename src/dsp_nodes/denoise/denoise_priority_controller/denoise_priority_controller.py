@@ -2,7 +2,9 @@
 
 from collections.abc import Callable
 
+from src.dsp_core import DspLog
 from src.dsp_inference import GpuSchedulingPriority
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
@@ -46,6 +48,8 @@ class DenoisePriorityController:
             applied = self.__m_priority.m_apply(wanted, engine.m_get_process_handle())
             self.__m_on = wanted and applied.m_is_ok()
             self.__m_message = applied.m_get_message() if wanted else ""
+            if wanted and applied.m_is_err():
+                DspLog.s_Warning(self.__m_message, DenoiseConstants.LOG_COMPONENT)
             return self.__m_on
         except Exception:
             return False

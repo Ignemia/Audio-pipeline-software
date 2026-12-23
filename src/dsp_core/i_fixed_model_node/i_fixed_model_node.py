@@ -3,9 +3,16 @@
 from abc import ABC, abstractmethod
 from enum import Enum
 
+from src.dsp_core.service_result import ServiceResult
+
 
 class IFixedModelNode(ABC):
     """A node whose model is chosen once; another choice needs an app restart."""
+
+    @abstractmethod
+    def m_load_engine(self) -> ServiceResult[bool]:
+        """Load the model now and block until it is ready (offline runs)."""
+        ...
 
     @abstractmethod
     def m_get_engine_id(self) -> Enum | None:

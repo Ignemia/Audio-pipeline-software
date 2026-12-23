@@ -11,7 +11,7 @@ from typing import IO
 
 import numpy as np
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspLog, ServiceResult, StatusCode
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_runtime_locator import InworldRuntimeLocator
 from src.dsp_inference.shared_hop_channel import SharedHopChannel
@@ -188,6 +188,9 @@ class InworldChildProcess:
                 try:
                     self.__m_process.wait(timeout=self.STOP_TIMEOUT_S)
                 except subprocess.TimeoutExpired:
+                    DspLog.s_Warning(
+                        InferenceConstants.MSG_INWORLD_HUNG, InferenceConstants.LOG_COMPONENT
+                    )
                     if self.__m_child_pid > 0:
                         os.kill(self.__m_child_pid, signal.SIGTERM)  # a hung child behind it
                     self.__m_process.kill()

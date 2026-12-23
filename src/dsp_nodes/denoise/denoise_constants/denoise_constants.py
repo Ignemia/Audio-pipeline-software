@@ -61,6 +61,9 @@ class DenoiseConstants:
     WORKER_JOIN_S: float = 2.0
     WORKER_THREAD_NAME: str = "ra-denoise"
     LOADER_THREAD_NAME: str = "ra-denoise-load"
+    LOG_COMPONENT: str = "denoise"
+    MSG_RESTARTING: str = "The noise removal model stopped; starting it again"
+    MSG_WORKER_FAILED: str = "The noise removal thread hit an error"
     LOADER_IDLE_S: float = 0.05
     LOADER_STOP_WAIT_S: float = 0.2
     PREVIEW_COPIES: int = 2  # the graph keeps one heard and one fading-out copy

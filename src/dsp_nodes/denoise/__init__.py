@@ -1,4 +1,19 @@
-"""AI denoise node package (M16)."""
+"""AI denoise node package (M16).
+
+Directly runnable for offline testing; the chosen model must be downloaded:
+    py <path>/denoise/__init__.py -i in.wav -o out.wav -p settings.json
+"""
+
+import sys
+from pathlib import Path
+
+# Direct execution cannot import src.* yet: put the repo root (folder holding pyproject.toml) on
+# sys.path first.
+if __name__ == "__main__":
+    sys.path.insert(
+        0,
+        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+    )
 
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
@@ -67,3 +82,9 @@ __all__ = [
     "MlxInworldEngine",
     "PairedHopEngine",
 ]
+
+
+if __name__ == "__main__":
+    from src.dsp_cli import NodeCliRunner
+
+    sys.exit(NodeCliRunner.s_Run(DenoiseNode, sys.argv[1:], DenoiseParamKeys))

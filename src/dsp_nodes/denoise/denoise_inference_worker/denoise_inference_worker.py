@@ -7,7 +7,7 @@ from collections.abc import Callable
 import numpy as np
 
 from src.common import WorkerThread
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspLog, ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants
 from src.dsp_math import (
     DspUnitConverter,
@@ -292,7 +292,11 @@ class DenoiseInferenceWorker:
                     self.__m_run_hop()
                     hops += 1
             return hops
-        except Exception:
+        except Exception as exc:
+            if not self.__m_fault:  # once, not for every block
+                DspLog.s_Error(
+                    DenoiseConstants.MSG_WORKER_FAILED, DenoiseConstants.LOG_COMPONENT, exc=exc
+                )
             self.__m_fault = True  # the thread must survive
             return 0
         finally:
@@ -367,11 +371,17 @@ class DenoiseInferenceWorker:
             now = self.__m_clock()
             full = len(self.__m_restarts) == DenoiseConstants.MAX_RESTARTS
             if full and now - self.__m_restarts[0] < DenoiseConstants.RESTART_WINDOW_S:
+                if not self.__m_fault:  # a dead engine comes here on every hop
+                    DspLog.s_Error(DenoiseConstants.MSG_CRASHED, DenoiseConstants.LOG_COMPONENT)
                 self.__m_fault = True
                 return False
             self.__m_restarts.append(now)
+            DspLog.s_Warning(DenoiseConstants.MSG_RESTARTING, DenoiseConstants.LOG_COMPONENT)
             engine.m_close()
-            started = engine.m_start().m_is_ok()
+            restarted = engine.m_start()
+            started = restarted.m_is_ok()
+            if not started:
+                DspLog.s_Warning(restarted.m_get_message(), DenoiseConstants.LOG_COMPONENT)
             if started and self.__m_on_restart is not None:
                 self.__m_on_restart()
             return started

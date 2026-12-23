@@ -152,6 +152,8 @@ class InferenceConstants:
     MSG_INWORLD_NO_CUDA: str = "No NVIDIA graphics card is available to Inworld"
     MSG_INWORLD_SLOW: str = "Inworld is ready, but this graphics card is slow right now"
     MSG_INWORLD_NOT_FINITE: str = "Inworld produced invalid audio"
+    LOG_COMPONENT: str = "inference"
+    MSG_INWORLD_HUNG: str = "The Inworld process did not stop and is ended by force"
     MSG_INWORLD_START_FAILED: str = "Inworld did not start"
     MSG_INWORLD_READY: str = "Inworld is ready"
 
