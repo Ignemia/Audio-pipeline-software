@@ -1,23 +1,21 @@
 """Build .venv-inworld with pinned packages and weights (user command only, several GB)."""
 
 import json
-import platform
 import shutil
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from src.common import FileDigest, ServiceActionCli, VisibleCommandRunner
+from src.common import FileDigest, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants as C
 from src.dsp_inference import InworldRuntimeLocator
-from tools.inworld_runtime.mlx_runtime_installer import MlxRuntimeInstaller
+from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
 
 
-class InworldRuntimeInstaller:
+class InworldRuntimeInstaller(IRuntimeInstaller):
     """Every package and file is pinned; the folder can be removed at any time."""
 
-    TOOL: str = "inworld_runtime"
     MSG_PLATFORM: str = "Inworld needs Windows with an NVIDIA card, or a Mac with an Apple chip"
     MSG_NO_GPU: str = "No NVIDIA graphics card found (nvidia-smi is missing)"
     MSG_NO_SPACE: str = "Not enough free disk space (10 GB needed)"
@@ -148,23 +146,5 @@ class InworldRuntimeInstaller:
             return ServiceResult.s_Ok(True, self.MSG_REMOVED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
-        finally:
-            pass
-
-    @staticmethod
-    def s_Main(argv: list[str]) -> int:
-        """CLI entry point."""
-        try:
-            apple = sys.platform == "darwin" and platform.machine() == "arm64"
-            installer = MlxRuntimeInstaller() if apple else InworldRuntimeInstaller()
-            actions = {
-                "install": installer.m_install,
-                "verify": installer.m_verify,
-                "remove": installer.m_remove,
-            }
-            return ServiceActionCli.s_Main(argv, InworldRuntimeInstaller.TOOL, actions)
-        except Exception as exc:
-            print(f"Inworld runtime command failed: {exc}", file=sys.stderr)
-            return 1
         finally:
             pass

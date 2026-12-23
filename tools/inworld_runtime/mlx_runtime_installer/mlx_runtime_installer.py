@@ -8,9 +8,10 @@ from src.common import VerifiedFileFetcher, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants as C
 from src.dsp_inference import MlxRuntimeLocator
+from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
 
 
-class MlxRuntimeInstaller:
+class MlxRuntimeInstaller(IRuntimeInstaller):
     """About 120 MB; not tried on a Mac yet."""
 
     MSG_STEP_FAILED: str = "Installation step failed"
