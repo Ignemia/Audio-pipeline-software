@@ -5,15 +5,14 @@ import time
 
 from src.app.app_restart_service import AppRestartService
 from src.app.application_launcher import ApplicationLauncher
+from src.app.game_warning_actions import GameWarningActions
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_policy import GameWarningPolicy
 from src.app.game_warning_service import GameWarningService
 from src.app.game_warning_window import GameWarningWindow
 from src.app.running_game_detector import RunningGameDetector
-from src.config import SettingsJsonKeys
 from src.diagnostics import RuntimeLog
 from src.dsp_core import AudioNode, IFixedModelNode, NodeIds
-from src.dsp_inference import InferenceConstants, ModelAssetCatalog, ModelAssetLocator
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 
 
@@ -35,27 +34,27 @@ class DenoiseSupervisor:
         can_restart: bool = True,
         restart: AppRestartService | None = None,
         warning: GameWarningService | None = None,
-        models: ModelAssetLocator | None = None,
+        actions: GameWarningActions | None = None,
     ) -> None:
         """can_restart is False when settings are not saved: a restart would lose the choice."""
         try:
             self.__m_launcher: ApplicationLauncher = launcher
             self.__m_can_restart: bool = can_restart
-            self.__m_models: ModelAssetLocator = models or ModelAssetLocator()
             self.__m_restart: AppRestartService = restart or AppRestartService(
                 save=self.__m_save,
                 stop=lambda: launcher.m_stop().m_is_ok(),
                 launch=AppRestartService.s_Launch,
                 leave=self.m_stop,
             )
+            buttons = actions or GameWarningActions(launcher)
             self.__m_warning: GameWarningService = warning or GameWarningService(
                 detector=RunningGameDetector(),
                 policy=GameWarningPolicy(),
                 window=GameWarningWindow(),
-                engine=self.__m_get_engine_beside_games,
-                enabled=self.__m_is_warning_enabled,
-                disable_warning=self.m_disable_warning,
-                use_smaller_model=self.m_use_smaller_model,
+                engine=buttons.m_get_engine_beside_games,
+                enabled=buttons.m_is_warning_enabled,
+                disable_warning=buttons.m_disable_warning,
+                use_smaller_model=buttons.m_use_smaller_model,
             )
             self.__m_stop: threading.Event = threading.Event()
             self.__m_refused: tuple[object, ...] | None = None
@@ -139,18 +138,6 @@ class DenoiseSupervisor:
         finally:
             pass
 
-    def __m_get_engine_beside_games(self) -> DenoiseEngineId | None:
-        """Return the model only while it shares the graphics card with games."""
-        try:
-            node = self.__m_get_node()
-            if not isinstance(node, IFixedModelNode) or not node.m_is_on_game_card():
-                return None
-            return self.__m_get_engine_id()
-        except Exception:
-            return None
-        finally:
-            pass
-
     def __m_get_pending_choice(self) -> tuple[object, ...] | None:
         """Return the saved model and device when they need a restart.
 
@@ -179,43 +166,6 @@ class DenoiseSupervisor:
         try:
             saved = self.__m_launcher.m_get_state_store().m_flush_now().m_is_ok()
             return saved and AppRestartService.s_CanLaunch()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_is_warning_enabled(self) -> bool:
-        """Return the global setting."""
-        try:
-            document = self.__m_launcher.m_get_state_store().m_get_document_snapshot()
-            return document.m_get_global_settings().m_is_game_warning_enabled()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_disable_warning(self) -> bool:
-        """Store "Don't warn me again"."""
-        try:
-            store = self.__m_launcher.m_get_state_store()
-            return store.m_update_global_settings({SettingsJsonKeys.GAME_WARNING: False}).m_is_ok()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_use_smaller_model(self) -> bool:
-        """Save FastEnhancer-S, or the processor without it; the next look restarts the app."""
-        try:
-            store = self.__m_launcher.m_get_state_store()
-            spec = ModelAssetCatalog.s_Get(InferenceConstants.ID_FASTENHANCER_S).m_get_data()
-            small = spec is not None and self.__m_models.m_resolve(spec).m_is_ok()
-            smaller: dict[str, object] = {DenoiseParamKeys.MODEL: DenoiseEngineId.AUTO.value}
-            if small:
-                smaller[DenoiseParamKeys.MODEL] = DenoiseEngineId.FASTENHANCER_S.value
-            else:
-                smaller[DenoiseParamKeys.DEVICE] = InferenceConstants.KEY_PROCESSOR
-            return store.m_update_node_settings(self.NODE_ID, params=smaller).m_is_ok()
         except Exception:
             return False
         finally:

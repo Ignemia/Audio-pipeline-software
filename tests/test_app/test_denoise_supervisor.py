@@ -5,11 +5,11 @@ from typing import Any
 from src.app import (
     AppRestartService,
     DenoiseSupervisor,
+    GameWarningActions,
     GameWarningPolicy,
     GameWarningService,
     RunningGameDetector,
 )
-from src.dsp_inference import ModelAssetLocator
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -45,9 +45,7 @@ class TestDenoiseSupervisor:
         finally:
             pass
 
-    def m_make(
-        self, can_restart: bool = True, models: ModelAssetLocator | None = None
-    ) -> DenoiseSupervisor:
+    def m_make(self, can_restart: bool = True) -> DenoiseSupervisor:
         """Build the supervisor around recorded restart steps."""
         try:
             warning = GameWarningService(
@@ -62,7 +60,7 @@ class TestDenoiseSupervisor:
             steps = AppRestartService(
                 save=lambda: True, stop=lambda: True, launch=self.m_launch, leave=lambda: True
             )
-            return DenoiseSupervisor(self.m_app, can_restart, steps, warning, models)
+            return DenoiseSupervisor(self.m_app, can_restart, steps, warning)
         except Exception:
             raise
         finally:
@@ -152,12 +150,13 @@ class TestDenoiseSupervisor:
             ):
                 self.m_launches = 0
                 self.m_use_game_card()
-                supervisor = self.m_make(models=StubModelAssetLocator(installed))
+                supervisor = self.m_make()
+                buttons = GameWarningActions(self.m_app, StubModelAssetLocator(installed))
                 store = self.m_app.m_get_state_store()
-                assert supervisor.m_disable_warning()
+                assert buttons.m_disable_warning()
                 settings = store.m_get_document_snapshot().m_get_global_settings()
                 assert not settings.m_is_game_warning_enabled()
-                assert supervisor.m_use_smaller_model()
+                assert buttons.m_use_smaller_model()
                 saved = store.m_get_document_snapshot().m_get_nodes()["denoise"].m_get_params()
                 assert saved[DenoiseParamKeys.MODEL] == model
                 assert saved.get(DenoiseParamKeys.DEVICE, "auto") == device
