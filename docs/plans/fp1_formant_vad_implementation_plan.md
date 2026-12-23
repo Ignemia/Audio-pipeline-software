@@ -4,7 +4,7 @@ Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. Steps I1 to I
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_training_plan.md`](./fp1_formant_vad_training_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
-A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers five optional outputs that carry the speaker's first to fifth formant ranges. One tiny recurrent network, evolved with NEAT, produces those eleven control values. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.
+A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers five optional outputs that carry the speaker's first to fifth formant ranges. One tiny recurrent network, evolved with NEAT, produces those bands, decides when the gate opens and says whether a voice speaks, whispers or sings. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.
 
 ## What it does
 
@@ -17,11 +17,12 @@ input -> Formant         +-> formant 1 output  optional
                          +-> formant 5 output  optional, off until a model drives it
 ```
 
-The network decides eleven things every 20 ms:
+The network decides fourteen things every 20 ms:
 
 | Output | Meaning | Limits |
 | :--- | :--- | :--- |
-| Activate | Is this speech? Opens or closes **all six** outputs | yes / no |
+| Open | Is this a voice? Opens or closes **all six** outputs | yes / no |
+| Speech, Whisper, Singing | What kind of voice it is; only counts while Open is on | yes / no each, the clearest one wins |
 | First formant base, range | Lower edge and width of the first band | 150-700 Hz, 150-900 Hz wide |
 | Second formant base, range | same for the second | 600-1800 Hz, 300-1600 Hz wide |
 | Third formant base, range | same for the third | 1500-3000 Hz, 300-1500 Hz wide |
@@ -44,7 +45,7 @@ The node gets its own tabbed settings page, because it has far more options than
 
 ### Network tab
 
-- Shows what goes in (the 16 band levels), every neuron and link, and what comes out (activate, five bases, five ranges).
+- Shows what goes in (the 16 band levels), every neuron and link, and what comes out (open, three kinds of voice, five bases, five ranges).
 - Links are drawn thicker for stronger weights and coloured by sign. Links back in time are drawn as loops. Neurons light up with their current value.
 - Selecting a neuron shows its inputs, weights, time constant and recent values. The sound networks can be selected from a list.
 - Pause freezes the picture for a closer look.
@@ -93,7 +94,7 @@ This test used the first 12 bands and is repeated with 16 for gate V. Pitch adde
 
 ```
 input -> 16 kHz -> 32 ms window every 20 ms -> 16 bands, cubed averages, minus each band's noise floor
-      -> main network -> activate + 5 bases + 5 ranges
+      -> main network -> open + speech, whisper, singing + 5 bases + 5 ranges
       -> one small network per sound -> your switches -> open or closed
       -> voice fingerprint -> closest saved voice -> starting point for the bands
 
@@ -105,7 +106,7 @@ input -> lookahead delay -> gate gain ------------------------> main output
 
 **Network**, for each node `j`, layer by layer: `s_j += leak_j * (tanh(b_j + sum(w_ji * x_i)) - s_j)`. Links from earlier layers use this hop's values. All other links use the previous hop's values, which gives the network its memory. A node may also have a hold gate and a reset gate (schema 2, see `fp1_gated_neurons_plan.md`): `hold = sigmoid(-logit(leak_j) + sum(h_ji * x_i))`, `reset = sigmoid(r_j + sum(g_ji * x_i))`, `s_j = hold * s_j + (1 - hold) * tanh(b_j + sum of present links + reset * sum of past links)`. Without gate weights that is the formula above.
 
-**Outputs.** The eleven output nodes of the main network give `y` in (-1, 1). Activate is `sigmoid(4 * y)`. Each base and range is `low * (high / low) ^ ((y + 1) / 2)` within the limits above.
+**Outputs.** The fourteen output nodes of the main network give `y` in (-1, 1). Open and the three kinds are `sigmoid(4 * y)`. A new kind is taken over when it has been the clearest one, above 0.5, for 200 ms; right after opening it counts at once. Each base and range is `low * (high / low) ^ ((y + 1) / 2)` within the limits above.
 
 **All six outputs share one delay**, so they stay in step with each other.
 
@@ -157,14 +158,14 @@ Buffers and delays are sized when cables change, never during a block. A bad mod
 
 - **D1**: Separate node named 'Formant activation VAD' (your decision). It replaces the v1.0 idea of a detector inside the Speech Gate. The Speech Gate, Silero and its fallback stay as they are.
 - **D2**: Base is the lower edge of a formant's band in Hz, range is its width: the band runs from base to base + range.
-- **D3**: Activate is one yes/no for all four outputs. The network gives a value from 0 to 1, and the usual sensitivity, hold and hysteresis turn it into a steady yes or no.
+- **D3**: Open is one yes/no for all six outputs. The network gives a value from 0 to 1, and the usual sensitivity, hold and hysteresis turn it into a steady yes or no.
 - **D4**: A formant output is active when a cable is connected to it. Without a cable it costs nothing, so no extra switch is needed.
 - **D5**: Real branching is built first. Today the pipeline runs all nodes in one line whatever the cables say. Plain chains keep the old code path and must stay bit-exact. A saved graph that already branches will sound different, because its branches will finally be separate.
 - **D6**: Streams from different branches are aligned in time before they are added. Otherwise the sum would sound hollow.
 - **D7**: Detection runs directly in the DSP thread: about 0.04 ms per hop in a prototype. If the time test fails on the slowest PC, it moves to a worker thread like the Speech Gate's.
 - **D8**: The five streams overlap and do not add up to the original voice. They are meant for effects, not for splitting and rejoining the voice unchanged.
 - **D9**: Listening to a single node on the canvas plays its main output. Listening to one formant output is a later addition.
-- **D10**: Each sound has its own tiny network instead of extra outputs on the main one. The main network keeps its eleven outputs, a sound can be added or left out without touching the others, and learning laughter cannot make speech detection worse.
+- **D10**: Each sound has its own tiny network instead of extra outputs on the main one. Singing is the exception since D26. A sound can be added or left out without touching the others, and learning laughter cannot make speech detection worse.
 - **D11**: A switch that is on lets the sound through. A switch that is off keeps the gate closed for it, unless speech is clearly stronger. So a laugh in the middle of a sentence never cuts off the words.
 - **D12**: The push-to-talk key follows the main output. If laughing is let through, the key is held too; otherwise nobody would hear it.
 - **D13**: This recognises sounds, not moods. It does not guess whether someone is happy or sad.
@@ -179,7 +180,8 @@ Buffers and delays are sized when cables change, never during a block. A bad mod
 - **O1**: OPEN, ask again when merging: patents. Analog Devices holds US 10,360,926 and US 10,964,339 on detectors that require activity in two formant bands. The section 'Patents' explains what this means.
 - **D23**: Five formants instead of three (your decision, 2026-12-21). Four input bands of 500 Hz are added from 3500 to 5500 Hz, because your 12 bands stop below the fourth formant. The added bands and limits are proposals.
 - **D24**: A microphone or call link with no sound above 4 kHz leaves formant outputs 4 and 5 silent. The main output must work the same there, and training includes such audio.
-- **D25**: Outputs 4 and 5 are off by default (your decision). The node offers them only when the loaded model drives them and they passed gate F. The network always has eleven outputs and 16 inputs, so no later format change is needed.
+- **D25**: Outputs 4 and 5 are off by default (your decision). The node offers them only when the loaded model drives them and they passed gate F. The network always has 14 outputs and 16 inputs, so no later format change is needed.
+- **D26**: The network itself says whether a voice speaks, whispers or sings (your decision, 2026-12-23), because equaliser, limiter and compressor may later depend on it. That use gets its own plan. The node reports the kind as `voice_kind`; no separate network for singing is needed, and the switch "Let singing through" will use this kind. Plan: `fp1_voice_kinds_plan.md`.
 - **D22**: Coughing/sneezing and burping are off by default (your decision). Throat clearing gets its own switch, on by default, because people use it as a signal. It sounds much like coughing and there are few clips, so if the two cannot be told apart (gate E), throat clearing joins the coughing switch.
 
 ## Classes
@@ -452,12 +454,14 @@ Runs a NEAT network: leaky tanh nodes, evaluated layer by layer.
 
 ### `FormantDecision` (new)
 
-The eleven network outputs in real units.
+The fourteen network outputs in real units.
 
-- `m_activate_probability: float (0 to 1)`
+- `m_open_probability: float (0 to 1)`
+- `m_kind_probabilities: np.ndarray (speech, whisper, singing)`
 - `m_base_hz: np.ndarray (5 lower edges)`
 - `m_range_hz: np.ndarray (5 widths)`
-- `m_update(raw: np.ndarray) -> bool`: Map 11 raw values to a probability and to Hz, inside the limits.
+- `m_update(raw: np.ndarray) -> bool`: Map 14 raw values to probabilities and to Hz, inside the limits.
+- `m_close() -> bool`: No voice and no kind; the bands stay.
 
 ### `FormantDetector` (new)
 
@@ -563,8 +567,9 @@ Names, model limits and output ranges.
 
 - `DEFAULT_NAME: str = "Formant activation VAD"`
 - `MODEL_FILE_NAME: str = "formant_vad.json"`
-- `SCHEMA_VERSION: int = 1`
-- `OUTPUT_COUNT: int = 11`
+- `SCHEMA_VERSION: int = 3` (older files had eleven outputs and are refused)
+- `OUTPUT_COUNT: int = 14`
+- `KIND_HOLD_MS: float = 200.0`
 - `FORMANT_COUNT: int = 5`
 - `EVENT_HOLD_MS: float = 300.0`
 - `MAX_NODES: int = 64`
@@ -586,7 +591,7 @@ Same keys as the Speech Gate, without backend, modelPath and singingOpensGate, p
 
 ### `FormantVadTelemetryKeys` (new)
 
-Speech Gate's keys plus the five bases, five ranges and which sound was recognised.
+Speech Gate's keys plus the kind of voice, the five bases, five ranges and which sound was recognised.
 
 ### `VoiceGateParameterConfig` (new)
 
@@ -603,6 +608,7 @@ Detector, minimum level, smoothing and state machine: one steady open or closed.
 
 - `m_run(audio: np.ndarray, count: int) -> int`: Process a block; returns the finished hops.
 - `m_is_open() -> bool`: The steady decision.
+- `m_get_voice_kind() -> VoiceKind`: The steady kind of voice; NONE while closed.
 - `m_is_faulted() -> bool`: No model, or the detector crashed.
 
 ### `FormantVadNode` (new)
@@ -638,7 +644,7 @@ Adds the node as optional: available from + Add Filter, not in the default chain
 | FP1-I-06 | `tests/test_dsp_math/test_formant_band_analyzer.py`: `test_tone_raises_only_its_band` | A sine at each band centre gives that band the largest value; silence and NaN are handled. |  |
 | FP1-I-07 | `tests/test_dsp_math/test_formant_band_analyzer.py`: `test_level_independent_and_causal` | 20 dB more input gives the same output; later samples never change earlier output. | 0.05 |
 | FP1-I-08 | `tests/test_dsp_math/test_smoothed_band_pass_filter.py`: `test_edges_glide_without_clicks` | Static response is within limits; moving the edges on a tone adds no step or click. | see KD-021 limits |
-| FP1-I-09 | `tests/test_dsp/test_evolved_speech_network.py`: `test_matches_hand_computed_network` | A small network with a loop and 11 outputs matches hand-computed values; reset repeats them. | 1e-6 |
+| FP1-I-09 | `tests/test_dsp/test_evolved_speech_network.py`: `test_matches_hand_computed_network` | A small network with a loop and several outputs matches hand-computed values; reset repeats them. | 1e-6 |
 | FP1-I-10 | `tests/test_dsp/test_speech_network_weights.py`: `test_rejects_bad_model_files` | Wrong schema, NaN, wrong shapes, too many nodes and oversized files give an error result, never an exception. |  |
 | FP1-I-11 | `tests/test_dsp/test_formant_detector.py`: `test_outputs_stay_inside_limits` | Any network output gives a probability in 0 to 1 and bands inside the limits, below 6 kHz. |  |
 | FP1-I-12 | `tests/test_dsp/test_formant_vad_node.py`: `test_main_output_matches_speech_gate` | Fed the same probabilities, the main output equals SpeechGateNode's. | 1e-6 |
