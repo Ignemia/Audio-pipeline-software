@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Guided_Type,
@@ -62,7 +63,7 @@ def Translator_Exercise(
 ) -> tuple[list[Any], int] | None:
     """Train copies side by side; returns them and the number of steps, None when told to stop."""
     try:
-        features, labels, targets = scenes
+        features, labels = scenes[:2]
         network = EvolvedTorchNetwork(torch, family, K.BAND_COUNT, features.device)
         optimiser = torch.optim.AdamW(network.m_get_parameters(), weight_decay=0.0)
         hops = features.shape[1]
@@ -81,10 +82,8 @@ def Translator_Exercise(
             heard = heard + VARIATION * torch.randn_like(heard[:, :1])
             wanted = teacher.m_answers(heard)[:, part]
             answers = network.m_forward(heard[:, part])
-            losses = Teacher_Losses(
-                torch, rule, answers, labels[pick, part], targets[pick], False
-            )
-            away = (answers - wanted)[:, :, K.BURN_IN_HOPS :]
+            losses = Teacher_Losses(torch, rule, answers, labels[pick, part], False)
+            away = (answers - wanted)[:, :, K.BURN_IN_HOPS :, : N.BAND_FIRST]  # not the bands
             losses = losses + IMITATION * (away**2).mean(dim=(1, 2, 3))
             optimiser.zero_grad()
             losses.sum().backward()

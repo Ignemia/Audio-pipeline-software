@@ -67,8 +67,8 @@ class NetworkTrial:
         finally:
             pass
 
-    def m_score(self, genomes: list[Any], run_folder: Path) -> list[dict[str, float]]:
-        """Return speech, noise, resonance, rating and error of each network."""
+    def m_score(self, genomes: list[Any], run_folder: Path) -> list[dict[str, Any]]:
+        """Return opening, kinds, noise, resonance, rating and error of each network."""
         try:
             if self.__m_dev is None:
                 with np.load(self.__m_features) as stored:
@@ -90,7 +90,8 @@ class NetworkTrial:
                 facts = Rating_Measure(outputs[index], labels, targets)
                 facts.update(Population_Size(genome))
                 rows.append(
-                    {"score": facts["speech"], "noise": facts["noise"],
+                    {"score": rating.s_Opening(facts), "noise": facts["noise"],
+                     "kinds": rating.s_DescribeKinds(facts),
                      "resonance": rating.m_resonance(facts),
                      "rating": rating.m_rate(facts),
                      "error": float(losses[index])}

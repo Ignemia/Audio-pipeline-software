@@ -82,6 +82,15 @@ class VoiceActivityReason(Enum):
     TEST = "test"
 
 
+class VoiceKind(IntEnum):
+    """What a voice is doing; the number is also the place of its output in the formant network."""
+
+    NONE = 0
+    SPEECH = 1
+    WHISPER = 2
+    SINGING = 3
+
+
 class DspLogSeverity(IntEnum):
     """Severity of DSP-library log entries (stdlib logging values, host-independent)."""
 

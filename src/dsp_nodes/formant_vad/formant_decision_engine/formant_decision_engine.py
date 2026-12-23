@@ -4,7 +4,7 @@ import time
 
 import numpy as np
 
-from src.dsp_core import DspLog, VoiceActivityState
+from src.dsp_core import DspLog, VoiceActivityState, VoiceKind
 from src.dsp_math import FormantBandConstants
 from src.dsp_nodes.formant_vad.formant_decision import FormantDecision
 from src.dsp_nodes.formant_vad.formant_detector import FormantDetector
@@ -45,6 +45,9 @@ class FormantDecisionEngine:
             self.__m_inference_us: float = 0.0
             self.__m_failed: bool = False
             self.__m_decision: FormantDecision = FormantDecision()
+            self.__m_kind: VoiceKind = VoiceKind.NONE
+            self.__m_next_kind: VoiceKind = VoiceKind.NONE
+            self.__m_next_ms: float = 0.0  # for how long the next kind has been heard
         except Exception as exc:
             raise RuntimeError("Failed to initialize FormantDecisionEngine") from exc
         finally:
@@ -93,7 +96,7 @@ class FormantDecisionEngine:
                 self.__m_inference_us = (time.perf_counter_ns() - started) / 1000.0 / hops
             for hop in range(hops):
                 self.__m_decision = self.__m_detector.m_get_decision(hop)
-                self.__m_on_hop(self.__m_decision.m_activate_probability)
+                self.__m_on_hop(self.__m_decision)
             return hops
         except Exception as exc:
             self.__m_failed = True
@@ -102,18 +105,52 @@ class FormantDecisionEngine:
         finally:
             pass
 
-    def __m_on_hop(self, raw_probability: float) -> bool:
+    def __m_on_hop(self, decision: FormantDecision) -> bool:
         """Apply the level condition, smooth, then step the state machine after the warm-up."""
         try:
-            level_checked = self.__m_level.m_apply(raw_probability, self.__m_fsm.m_is_open())
+            level_checked = self.__m_level.m_apply(
+                decision.m_open_probability, self.__m_fsm.m_is_open()
+            )
             self.__m_probability = self.__m_smoother.m_step(level_checked)
             if self.__m_warmup > 0:
                 self.__m_warmup -= 1
                 return True
             self.__m_fsm.m_step(self.__m_probability, self.HOP_MS)
+            return self.__m_follow_kind(decision.m_kind_probabilities)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_follow_kind(self, probabilities: np.ndarray) -> bool:
+        """Take over the likeliest kind: at once after opening, later when it has lasted."""
+        try:
+            if not self.__m_fsm.m_is_open():
+                self.__m_kind = self.__m_next_kind = VoiceKind.NONE
+                self.__m_next_ms = 0.0
+                return True
+            place = int(probabilities.argmax())
+            heard = VoiceKind(place + 1)
+            if probabilities[place] <= K.KIND_SURE or heard == self.__m_kind:
+                self.__m_next_kind, self.__m_next_ms = self.__m_kind, 0.0
+                return True
+            if heard != self.__m_next_kind:
+                self.__m_next_kind, self.__m_next_ms = heard, 0.0
+            self.__m_next_ms += self.HOP_MS
+            if self.__m_kind == VoiceKind.NONE or self.__m_next_ms >= K.KIND_HOLD_MS:
+                self.__m_kind, self.__m_next_ms = heard, 0.0
             return True
         except Exception:
             raise
+        finally:
+            pass
+
+    def m_get_voice_kind(self) -> VoiceKind:
+        """Return the steady kind of voice; NONE while closed or not known yet."""
+        try:
+            return self.__m_kind
+        except Exception:
+            return VoiceKind.NONE
         finally:
             pass
 
@@ -215,6 +252,8 @@ class FormantDecisionEngine:
             self.__m_fsm.m_reset()
             self.__m_warmup = K.WARMUP_HOPS
             self.__m_probability = 0.0
+            self.__m_kind = self.__m_next_kind = VoiceKind.NONE
+            self.__m_next_ms = 0.0
             self.__m_failed = False
             return self.__m_detector.m_reset()
         except Exception:

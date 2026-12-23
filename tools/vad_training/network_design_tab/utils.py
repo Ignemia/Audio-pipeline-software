@@ -45,9 +45,10 @@ def Design_Verdict(result: dict[str, Any]) -> tuple[str, str]:
         tint = T.SUCCESS if better else T.WARNING
         if abs(new["error"] - old["error"]) < 5e-4:
             verdict, tint = "No real difference to the original.", T.MUTED
-        gain = 100 * (new["score"] - old["score"])
         return (
-            f"Speech score {100 * new['score']:.1f} ({gain:+.1f})\n"
+            f"Opening error {100 * (1.0 - new['score']):.1f} % "
+            f"(was {100 * (1.0 - old['score']):.1f} %)\n"
+            f"Right kind: {new['kinds']}\n(was {old['kinds']})\n"
             f"Resonance {100 * new['resonance']:.1f} (was {100 * old['resonance']:.1f})\n"
             f"Noise let through {new['noise']:.0%} (was {old['noise']:.0%})\n"
             f"Error {new['error']:.3f} (was {old['error']:.3f})\n{verdict}", tint,

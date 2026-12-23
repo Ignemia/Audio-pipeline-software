@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -22,18 +23,21 @@ class TestTeacherRating:
     """The score, the training error, and the way back from a version that is too loud."""
 
     @staticmethod
-    def c_Facts(speech: float, whisper: float | None, noise: float) -> dict[str, Any]:
+    def c_Facts(
+        speech: float, whisper: float | None, noise: float, singing: float | None = None,
+        kinds: float | None = None,
+    ) -> dict[str, Any]:
         """The measurements of a GRU with average bands."""
         try:
-            return {**TrainingRating.AVERAGE_VOICE, "speech": 0.9, "open_speech": speech,
-                    "open_whisper": whisper, "open_noise": noise}
+            return {**TrainingRating.AVERAGE_VOICE, "open_speech": speech, "kinds": [kinds] * 3,
+                    "open_whisper": whisper, "open_singing": singing, "open_noise": noise}
         except Exception:
             raise
         finally:
             pass
 
     def test_score(self) -> None:
-        """Speech and whispers count, noise hardly does until there is too much of it."""
+        """Every voice and its kind count, noise hardly does until there is too much of it."""
         try:
             rule = TeacherRating()
             good = rule.m_rate(self.c_Facts(0.95, 0.9, 0.2))
@@ -42,6 +46,8 @@ class TestTeacherRating:
             assert rule.m_rate(self.c_Facts(1.0, 1.0, 0.5)) < 0.5 * good
             assert rule.m_rate(self.c_Facts(1.0, 1.0, 1.0)) < 0.05
             assert rule.m_rate(self.c_Facts(0.95, None, 0.2)) > good, "no whispers to test"
+            for singing, kinds in ((0.5, None), (None, 0.6)):
+                assert rule.m_rate(self.c_Facts(0.95, 0.9, 0.2, singing, kinds)) < 0.9 * good
             assert rule.m_rate({"speech": 0.9}) == 0.0, "measured before these numbers existed"
             assert not rule.m_is_loud(self.c_Facts(1.0, 1.0, 0.39))
             assert rule.m_is_loud(self.c_Facts(1.0, 1.0, 0.4))
@@ -72,11 +78,11 @@ class TestTeacherRating:
             from tools.vad_training.formant_gradient_trainer.utils import Formant_Losses
             from tools.vad_training.teacher_rating.utils import Teacher_Losses, Teacher_Open_Noise
 
-            truth = torch.zeros((6, 150), dtype=torch.bool)
-            truth[:3, 60:120] = True
+            truth = torch.zeros((6, 150), dtype=torch.int8)
+            truth[:2, 60:120], truth[2, 60:120] = 1, 2
             targets = torch.zeros((6, 10))
             targets[2] = float("nan")  # a whisper has no resonances
-            answers = torch.full((3, 6, 150, 11), 0.0)
+            answers = torch.full((3, 6, 150, N.OUTPUT_COUNT), 0.0)
             answers[..., 0] = -0.8
             answers[:, :2, 60:120, 0] = 0.8
             answers[1:, 2, 60:120, 0] = 0.8  # hears the whisper
@@ -86,9 +92,13 @@ class TestTeacherRating:
             assert shares[0] == 0.0 and 0.05 < shares[1] < 0.4 and shares[2] == 1.0
             for hard in (True, False):
                 deaf, hears, open_ = Teacher_Losses(
-                    torch, TeacherRating(), answers, truth, targets, hard
+                    torch, TeacherRating(), answers, truth, hard
                 ).tolist()
                 assert hears < deaf < open_
+                named = answers.clone()
+                named[..., 1:3] = torch.stack([truth == 1, truth == 2], dim=-1).float() - 0.5
+                right = Teacher_Losses(torch, TeacherRating(), named, truth, hard).tolist()
+                assert right[1] < hears, "the right kind counts too"
             usual = Formant_Losses(torch, TrainingRating(), answers, truth, targets, True).tolist()
             assert min(usual) != usual[2]
             measured = Rating_Measure(

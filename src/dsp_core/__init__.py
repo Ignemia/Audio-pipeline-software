@@ -19,6 +19,7 @@ from src.dsp_core.enums import (
     StatusCode,
     VoiceActivityReason,
     VoiceActivityState,
+    VoiceKind,
 )
 from src.dsp_core.hard_bypass_switch import HardBypassSwitch
 from src.dsp_core.i_async_worker_node import IAsyncWorkerNode
@@ -96,4 +97,5 @@ __all__ = [
     "VoiceActivityEvent",
     "VoiceActivityReason",
     "VoiceActivityState",
+    "VoiceKind",
 ]

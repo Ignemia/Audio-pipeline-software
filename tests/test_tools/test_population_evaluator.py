@@ -1,5 +1,6 @@
 """FP1-T-05: the batched GPU scorer gives what the app's network gives (needs torch and neat)."""
 
+import copy
 import random
 from pathlib import Path
 
@@ -9,13 +10,18 @@ import pytest
 from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
-from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
+from tools.vad_training.formant_neat_trainer.utils import (
+    Formant_Deal,
+    Formant_Errors,
+    Formant_Write_Settings,
+)
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
     Population_Node_Layers,
+    Population_Outliers,
     Population_Size,
 )
 from tools.vad_training.training_rating import TrainingRating
@@ -119,29 +125,33 @@ class TestPopulationEvaluator:
         finally:
             pass
 
-    def test_unlabelled_formant_is_left_out(self, tmp_path: Path) -> None:
-        """A scene without a label for one formant still trains the others and the activation."""
+    def test_bands_only_help_and_unlabelled_formants_are_left_out(self, tmp_path: Path) -> None:
+        """Good bands lower the error, bad ones never raise it; a missing label counts nothing."""
         try:
             genomes = self.c_Genomes(tmp_path, 4)
             rating = TrainingRating()
-            # without bands it would be a whisper
-            rating.m_from_dict({"accept_whisper": 1.0, "whisper_power": 0.0})
+            rating.m_from_dict({"resonance_bonus": 0.2})
             evaluator = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu", rating)
             assert evaluator.m_compile(genomes)
-            features = np.random.default_rng(2).standard_normal((2, 60, 16))
-            labels = np.zeros((2, 60), dtype=bool)
-            labels[0, 30:] = True
-            none, all_known = np.full((2, 10), np.nan), np.full((2, 10), 0.5)
-            partly = all_known.copy()
-            partly[:, 8:] = np.nan
-            activation = evaluator.m_evaluate(features, labels, none)
-            outputs = evaluator.m_outputs(features)[:, 0, 30:, 1:]
-            for bands, columns in ((all_known, 10), (partly, 8)):
-                extra = evaluator.m_evaluate(features, labels, bands) - activation
-                wanted = np.full((1, 1, 10), 0.5)
-                loss = Rating_Band_Loss(np, TrainingRating(), outputs[:, ::BAND_STRIDE], wanted)
-                expected = loss[:, :, : columns // 2].mean(axis=(1, 2)) / 5.0
-                np.testing.assert_allclose(extra, expected, rtol=1e-3)
+            features = np.random.default_rng(2).standard_normal((2, 1, 16)).repeat(60, axis=1)
+            labels = np.zeros((2, 60), dtype=np.int8)
+            labels[0, 30:] = 1
+            outputs = evaluator.m_outputs(features)[:, 0, 30::BAND_STRIDE, N.BAND_FIRST :]
+            own = outputs[0].mean(axis=0)  # what the first network says is right
+            without = evaluator.m_evaluate(features, labels, np.full((2, 10), np.nan))
+            for columns in (10, 8):
+                bands = np.full((2, 10), np.nan)
+                bands[0, :columns] = own[:columns]
+                gain = without - evaluator.m_evaluate(features, labels, bands)
+                loss = Rating_Band_Loss(np, rating, outputs, np.nan_to_num(bands[:1])[:, None])
+                mean = loss[:, :, : columns // 2].mean(axis=(1, 2))
+                better = np.clip(2.0 * (np.exp(-mean) - 0.5), 0.0, 1.0)
+                np.testing.assert_allclose(gain, np.log1p(0.2 * better), atol=1e-4)
+                assert gain[0] > 0.02 and gain.min() > -1e-6
+            whispered = np.where(labels > 0, 2, 0).astype(np.int8)  # nobody knows its bands
+            assert evaluator.m_evaluate(features, whispered, bands) == pytest.approx(
+                evaluator.m_evaluate(features, whispered, np.full((2, 10), np.nan))
+            )
         except Exception:
             raise
         finally:
@@ -152,16 +162,16 @@ class TestPopulationEvaluator:
         try:
             from tools.vad_training.formant_gradient_trainer.utils import Formant_Losses
 
-            labels = np.zeros((8, 100), dtype=bool)
-            labels[:4, 40:80] = True
+            labels = np.zeros((8, 100), dtype=np.int8)
+            labels[:2, 40:80], labels[2:4, 40:80] = 1, 2
             bands = np.zeros((8, 10), dtype=np.float32)
             bands[2:4] = np.nan  # whispered
             truth, wanted = torch.from_numpy(labels), torch.from_numpy(bands)
 
             def Loss(noise_open: float, whisper: float, hard: bool, **values: float) -> float:
                 """Error of a network open for a share of all noise, with one whisper answer."""
-                answers = np.full((1, 8, 100, 11), 0.0, dtype=np.float32)
-                answers[..., 0] = np.where(labels, 0.2, -0.2)
+                answers = np.full((1, 8, 100, N.OUTPUT_COUNT), 0.0, dtype=np.float32)
+                answers[..., 0] = np.where(labels > 0, 0.2, -0.2)
                 answers[0, 2:4, 40:80, 0] = whisper
                 answers[0, 4:, 100 - round(75 * noise_open) :, 0] = 0.2
                 rating = TrainingRating()
@@ -179,7 +189,7 @@ class TestPopulationEvaluator:
                 ]
                 assert costs[3] - costs[1] > 2.0 * (free[1] - free[0])
                 assert Loss(1.0, 0.2, hard) > Loss(0.1, -0.02, hard, survive_whisper=1.0)
-            fair = {"survive_whisper": 1.0, "accept_whisper": 1.0, "speech_power": 1.0}
+            fair = {"survive_whisper": 1.0, "free_whisper": 1.0, "speech_power": 1.0}
             gains = [
                 Loss(0.1, -0.2, True, whisper_power=power, **fair)
                 - Loss(0.1, 0.2, True, whisper_power=power, **fair) for power in (0.0, 8.0)
@@ -195,6 +205,72 @@ class TestPopulationEvaluator:
             assert judge.m_evaluate(features, labels, bands) == pytest.approx(
                 same + np.array(cuts), abs=1e-4
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_kind_counts_the_same(self, tmp_path: Path) -> None:
+        """The error does not change with the number of whispers; the kind costs when wrong."""
+        try:
+            from tools.vad_training.formant_gradient_trainer.utils import Formant_Losses
+
+            labels = np.zeros((6, 100), dtype=np.int8)
+            labels[:, 40:80] = np.array([1, 1, 1, 1, 2, 3])[:, None]
+            nothing = torch.full((6, 10), float("nan"))
+            answers = np.zeros((1, 6, 100, N.OUTPUT_COUNT), dtype=np.float32)
+            answers[..., 0] = np.where(labels > 0, 0.5, -0.5)
+            for kind in range(1, N.BAND_FIRST):
+                answers[..., kind] = np.where(labels == kind, 0.5, -0.5)
+
+            def Loss(values: np.ndarray, kinds: np.ndarray) -> float:
+                """The error of one network."""
+                return float(Formant_Losses(
+                    torch, TrainingRating(), torch.from_numpy(values), torch.from_numpy(kinds),
+                    nothing[: kinds.shape[0]], True,
+                )[0])
+
+            right = Loss(answers, labels)
+            assert Loss(answers[:, [0, 4, 5]], labels[[0, 4, 5]]) == pytest.approx(right, abs=1e-5)
+            swapped = answers[..., [0, 2, 1, *range(3, N.OUTPUT_COUNT)]]
+            assert Loss(swapped, labels) > right + 0.25
+            judge = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
+            genomes = self.c_Genomes(tmp_path, 5)
+            assert judge.m_compile(genomes)
+            sound = np.random.default_rng(6).normal(size=(6, 100, 16)).astype(np.float32)
+            same = Formant_Losses(
+                torch, TrainingRating(), torch.from_numpy(judge.m_outputs(sound)),
+                torch.from_numpy(labels), nothing, True,
+            ).numpy()
+            cuts = [TrainingRating().m_size_cut(**Population_Size(one)) for one in genomes]
+            assert judge.m_evaluate(sound, labels, nothing.numpy()) == pytest.approx(
+                same + np.array(cuts), abs=1e-4
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_large_networks_run_apart_from_the_others(self, tmp_path: Path) -> None:
+        """One far larger network gets its own run; no error changes by that."""
+        try:
+            genomes = self.c_Genomes(tmp_path, 6)
+            for key in range(100, 160):  # neurons without links change nothing
+                genomes[4].nodes[key] = copy.deepcopy(genomes[4].nodes[0])
+                genomes[4].nodes[key].key = key
+            assert Population_Outliers(genomes).tolist() == [False] * 4 + [True, False]
+            assert not Population_Outliers(genomes[:4]).any()
+            judge = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
+            sound = np.random.default_rng(7).normal(size=(2, 2, 60, 16)).astype(np.float32)
+            labels = np.zeros((2, 60), dtype=np.int8)
+            labels[0, 30:] = 1
+            batches = [(part, labels, np.full((2, 10), np.nan)) for part in sound]
+            groups = Formant_Deal(np.random.default_rng(1), genomes, [genomes[5].key], 2)
+            assert groups[0][0] == 5 and sorted(np.concatenate(groups)) == list(range(6))
+            errors = Formant_Errors(judge, genomes, groups, batches)
+            for group, batch in zip(groups, batches, strict=True):
+                assert judge.m_compile([genomes[index] for index in group])
+                assert errors[group] == pytest.approx(judge.m_evaluate(*batch), abs=1e-5)
         except Exception:
             raise
         finally:

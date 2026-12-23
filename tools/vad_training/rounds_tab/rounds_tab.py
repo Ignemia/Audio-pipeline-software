@@ -6,8 +6,11 @@ from typing import Any
 from tools.vad_training.evolution_overview_tab import EvolutionOverviewTab
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.round_clock import RoundClock
+from tools.vad_training.round_length_bar import RoundLengthBar
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.window_memory import WindowMemory
 
 
@@ -57,6 +60,8 @@ class RoundsTab:
                 border_color=T.ACCENT, hover_color=T.RAISED,
             )
             self.__m_new.grid(row=0, column=3, padx=(0, 12))
+            length = RoundLengthBar(bar, RoundClock(store), on_message)
+            length.m_frame.grid(row=1, column=0, columnspan=4, sticky="w", padx=16, pady=(0, 10))
             self.__m_page: EvolutionOverviewTab = EvolutionOverviewTab(
                 self.m_frame, store, "Rounds", scale, on_edit, on_start, on_message, memory
             )
@@ -89,8 +94,8 @@ class RoundsTab:
             if rated:
                 text += (
                     f" \u00b7 best: {rated[0]['name']} with rating {100 * rated[0]['rating']:.1f}"
-                    f" (speech {100 * rated[0]['auc']:.1f}, "
-                    f"resonance {100 * rated[0]['resonance']:.1f})"
+                    f" (opening error {100 * (1.0 - rated[0]['auc']):.1f} %; right kind: "
+                    f"{TrainingRating.s_DescribeKinds(rated[0]['facts'])})"
                 )
             self.__m_summary.configure(text=text)
             self.__m_new.configure(state="disabled" if busy else "normal")

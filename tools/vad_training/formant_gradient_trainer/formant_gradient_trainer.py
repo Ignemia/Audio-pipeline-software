@@ -1,23 +1,18 @@
 """Gradient training of a GRU, the raw material for HYBRID."""
 
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
 from tools.vad_training.champion_seeder import ChampionSeeder
-from tools.vad_training.champion_seeder.utils import (
-    Champion_Grow_Gru,
-    Champion_Vary_Gru,
-)
+from tools.vad_training.champion_seeder.utils import Champion_Grow_Gru, Champion_Vary_Gru
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
-from tools.vad_training.formant_gradient_trainer.utils import (
-    Formant_Gru_View,
-    Formant_Pace,
-)
+from tools.vad_training.formant_gradient_trainer.utils import Formant_Gru_View, Formant_Pace
 from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
@@ -82,6 +77,8 @@ class FormantGradientTrainer:
             self.__m_began: int = 0  # steps before this generation
             self.__m_turned: int = 0  # the step at which it last went back
             self.__m_stale: int = 0
+            self.__m_pressed: float = 0.0  # used part of this generation's time (m_press)
+            self.__m_left: float | None = None
             self.__m_told: float = 0.0
             self.__m_best: float = float("inf")  # of the whole run
             self.__m_kept: tuple[float, Any] = (float("inf"), None)  # best of this generation
@@ -203,12 +200,26 @@ class FormantGradientTrainer:
         finally:
             pass
 
+    def m_press(self, used: float, left: float) -> bool:
+        """Say what part of the generation's time is used, 0 to 1; it counts like its steps.
+
+        left is the time in seconds that all generations still have, for the window.
+        """
+        try:
+            self.__m_pressed = used
+            self.__m_left = round(left, 1) if math.isfinite(left) else None
+            return used < 1.0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_is_busy(self) -> bool:
-        """True while this generation has steps left."""
+        """True while this generation has steps and time left."""
         try:
             plan = self.__m_settings
             patience = plan.m_get("patience")
-            done = self.__m_step - self.__m_began >= plan.m_get("steps")
+            done = self.__m_step - self.__m_began >= plan.m_get("steps") or self.__m_pressed >= 1.0
             return self.m_is_open and not done and not 0 < patience <= self.__m_stale
         except Exception:
             raise
@@ -236,7 +247,9 @@ class FormantGradientTrainer:
                 self.m_is_open = False
             elif time.time() - self.__m_told > self.WAIT_SECONDS:
                 self.__m_told = time.time()
-                self.__m_link.m_write_status(state="running", waiting=True)
+                self.__m_link.m_write_status(
+                    state="running", waiting=True, left_seconds=self.__m_left
+                )
             return self.m_is_open
         except Exception:
             raise
@@ -355,20 +368,21 @@ class FormantGradientTrainer:
             began, torch, plan = time.time(), self.__m_torch, self.__m_settings
             if self.__m_stack is None or self.__m_data is None or self.__m_judge is None:
                 raise ValueError("m_open comes first")
-            features, labels, targets = self.__m_data.m_get("train")
+            features, labels, _ = self.__m_data.m_get("train")
             count = min(int(plan.m_get("scenes")), features.shape[0])
             pick = torch.randperm(features.shape[0])[:count].to(features.device)
             done, wanted = self.__m_step - self.__m_began, plan.m_get("steps")
             for group in self.__m_optimiser.param_groups:
                 group["lr"] = Formant_Pace(
-                    plan.m_get("learning_rate"), self.__m_step - self.__m_turned, done / wanted
+                    plan.m_get("learning_rate"), self.__m_step - self.__m_turned,
+                    max(done / wanted, self.__m_pressed),
                 )
             heard = features[pick].float()
             heard = heard + plan.m_get("variation") * torch.randn_like(heard[:, :1])
             self.__m_stack.m_practise(True)
             losses = Teacher_Losses(
                 torch, self.__m_judge.m_rule, self.__m_stack.m_forward(heard)[None],
-                labels[pick], targets[pick], False,
+                labels[pick], False,
             )
             self.__m_optimiser.zero_grad()
             self.__m_scaler.scale(losses.sum()).backward()
@@ -419,7 +433,7 @@ class FormantGradientTrainer:
             self.__m_told = time.time()
             self.__m_link.m_write_status(
                 state="running", step=self.__m_step, generation=self.__m_generation,
-                waiting=False, trained_seconds=round(self.m_used, 1),
+                waiting=False, trained_seconds=round(self.m_used, 1), left_seconds=self.__m_left,
             )
             if self.__m_watch.m_is_new(error):
                 self.__m_watch.m_keep(error, stack.m_values())
@@ -466,7 +480,7 @@ class FormantGradientTrainer:
                 raise ValueError("there is no network")
             note = {
                 "seed": self.__m_seed, "steps": self.__m_step, "dev_loss": round(score, 4),
-                "dev_auc": round(facts["speech"], 4), "facts": facts,
+                "dev_auc": TrainingRating.s_Opening(facts), "facts": facts,
                 "kind": FormantModelKind.GRU.value,
             }
             (mean, std), values = self.__m_data.m_scale, self.__m_stack.m_values()

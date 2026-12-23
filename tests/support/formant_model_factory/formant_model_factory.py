@@ -13,13 +13,15 @@ class FormantModelFactory:
 
     @staticmethod
     def s_LevelNetwork(threshold: float = 2.0) -> SpeechNetworkWeights:
-        """Return a one-layer network: Activate is positive when the bands average > threshold."""
+        """Return a one-layer network: Open is positive when the bands average > threshold."""
         try:
             inputs, outputs = FormantVadConstants.INPUT_COUNT, FormantVadConstants.OUTPUT_COUNT
             weights = np.zeros((outputs, inputs + outputs))
             weights[0, :inputs] = 1.0 / inputs
             bias = np.zeros(outputs)
-            bias[:7] = (-threshold, 0.0, 0.0, 0.1, -0.1, 0.2, -0.2)
+            first = FormantVadConstants.BAND_FIRST
+            bias[FormantVadConstants.OPEN] = -threshold
+            bias[first : first + 6] = (0.0, 0.0, 0.1, -0.1, 0.2, -0.2)
             return SpeechNetworkWeights(
                 np.zeros(inputs),
                 np.ones(inputs),

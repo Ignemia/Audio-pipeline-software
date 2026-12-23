@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_population_evaluator import TestPopulationEvaluator as Networks
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.genome_editor import GenomeEditor
@@ -88,7 +89,8 @@ class TestGatedNeurons:
                 GeneGates.s_Set(link, *(1e-6 * bool(value) for value in GeneGates.s_Of(link)))
             weak = before - len(links)
             NetworkSimplifier.s_Cut(genome, weak / before)
-            assert not self.c_Gates(genome), "the weakest strengths go, the links stay"
+            left = {target for _, target in self.c_Gates(genome)}
+            assert left <= {N.OPEN}, "the weakest strengths go, except those that open"
         except Exception:
             raise
         finally:

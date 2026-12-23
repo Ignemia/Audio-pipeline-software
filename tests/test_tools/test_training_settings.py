@@ -48,7 +48,7 @@ class TestTrainingSettings:
                 name: TrainingSettings.s_Load(tmp_path, "neat", name).m_get("population")
                 for name in ("NEAT 1", "NEAT 2", "NEAT 5")
             }
-            assert sizes == {"NEAT 1": 500, "NEAT 2": 700, "NEAT 5": 1024}
+            assert sizes == {"NEAT 1": 500, "NEAT 2": 700, "NEAT 5": 512}
             store = EvolutionRunStore(tmp_path)
             queue = TrainingRunQueue(store, tmp_path)
             started: list[list[str]] = []
@@ -68,7 +68,7 @@ class TestTrainingSettings:
             with pytest.raises(ValueError):
                 gru.m_change({"steps": 0})
             times = {kind: TrainingSettings(kind).m_seconds() for kind in ("neat", "gru", "hybrid")}
-            assert times == {"neat": 3600.0, "gru": math.inf, "hybrid": 3600.0}
+            assert times == {"neat": 900.0, "gru": math.inf, "hybrid": 900.0}
             assert (gru.m_get("steps"), gru.m_get("generations")) == (1000, 5)
             assert gru.m_change({"minutes": 0, "steps": 40000}) and gru.m_seconds() == math.inf
             with pytest.raises(ValueError):

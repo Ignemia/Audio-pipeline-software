@@ -114,7 +114,7 @@ class EvolvedTorchNetwork:
             pass
 
     def m_forward(self, features: Any) -> Any:
-        """Return (networks, scenes, hops, 11) values in (-1, 1) for (scenes, hops, inputs)."""
+        """Return (networks, scenes, hops, outputs) values in (-1, 1) for (scenes, hops, inputs)."""
         try:
             torch = self.__m_torch
             weights, bias, leak = self.__m_values

@@ -9,6 +9,7 @@ import numpy as np
 
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.genome_editor import GenomeEditor
+from tools.vad_training.leader_breeder import LeaderBreeder
 from tools.vad_training.liked_breeder import LikedBreeder
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.pair_breeder import PairBreeder
@@ -34,6 +35,7 @@ class GuidedReproduction(neat.DefaultReproduction):
             super().__init__(config, reporters, stagnation)
             self.__m_queue: list[ManualChildRequest] = []
             self.__m_newest: list[int] = []
+            self.m_leaders: LeaderBreeder = LeaderBreeder(config)
             self.m_likes: LikedBreeder = LikedBreeder(config)
             self.m_randoms: RandomPoolBreeder = RandomPoolBreeder(config)
             for name, empty in ((self.LINEAGE, set()), (self.KEPT, [])):
@@ -88,6 +90,7 @@ class GuidedReproduction(neat.DefaultReproduction):
     ) -> dict[int, Any]:
         """Breed normally, then let protected and hand-made networks replace ordinary children.
 
+        The best network of all runs comes last, so nothing takes its places.
         Every species keeps its best networks. With very many species those alone would exceed the
         population, which ends a run in neat-python, so each keeps fewer then.
         """
@@ -117,6 +120,7 @@ class GuidedReproduction(neat.DefaultReproduction):
                 self, config.genome_config, children, order, members, self.__m_adopt
             )
             self.m_randoms.m_breed(self, config, children, order, members)
+            self.m_leaders.m_breed(self, config.genome_config, children, order, members)
             if lineage:
                 for key in children:
                     if key not in fitness and set(self.ancestors.get(key, ())) & lineage:

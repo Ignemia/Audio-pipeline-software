@@ -13,6 +13,9 @@ from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.gpu_governor import GpuGovernor
+from tools.vad_training.hybrid_trainer import HybridTrainer
+from tools.vad_training.quiet_window import QuietWindow
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.run_measurer import RunMeasurer
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.training_clock import TrainingClock
@@ -20,9 +23,6 @@ from tools.vad_training.training_rating import TrainingRating
 
 SETTLE_SECONDS: float = 0.5
 LONGEST_LOOK: float = 60.0  # a longer pause between two looks: the computer slept
-
-# megabytes of the graphics card that one more run takes; all GRUs train in one process
-NEEDED: dict[str, float] = {"gru": 4000.0, "hybrid": 3200.0, "neat": 1500.0}
 
 
 def Queue_Next_Round(
@@ -227,6 +227,21 @@ def Queue_Set_Aside(folder: Path, networks: bool) -> int:
         pass
 
 
+def Queue_Is_Fresh(row: dict[str, Any]) -> bool:
+    """True for a run that starts from the beginning: a new one, or one with nothing to go on."""
+    try:
+        folder, method = Path(row["folder"]), row["spec"].get("kind", "neat")
+        if row["state"] == "waiting" or method == "gru":
+            return True
+        if method == "hybrid":  # it continues from its last whole generation
+            return row["state"] == "again" or not (folder / HybridTrainer.POPULATION).is_file()
+        return not EvolutionRunFolder(folder).m_find_checkpoint()
+    except Exception:
+        raise
+    finally:
+        pass
+
+
 def Queue_Second_Chance(
     rows: list[dict[str, Any]], active: set[str], tried: set[str], repeated: set[str]
 ) -> int:
@@ -327,7 +342,9 @@ def Queue_Arguments(store: EvolutionRunStore, data: Path, row: dict[str, Any]) -
     try:
         spec, folder = row["spec"], Path(row["folder"])
         kind = spec.get("kind", "neat")
-        if row["state"] == "again":
+        if kind == "gru":  # what all of them have together
+            row = {**row, "seconds_left": 60.0 * RoundClock(store).m_get()[RoundClock.GRU]}
+        elif row["state"] == "again":
             row = {**row, "seconds_left": 60.0 * float(spec.get("minutes", 20))}
         minutes = max(0.2, float(row["seconds_left"]) / 60.0)  # the run's settings come first
         command = [
@@ -392,7 +409,8 @@ def Queue_Tell_Runners(active: dict[str, Any], count: int) -> int:
 def Queue_Has_Room(governor: GpuGovernor, row: dict[str, Any], active: dict[str, Any]) -> bool:
     """True when the card has memory for one more run; the only run may always start."""
     try:
-        needed = 0.0 if row["spec"].get("device") else NEEDED.get(row["spec"].get("kind"), 0.0)
+        kind = row["spec"].get("kind", "")
+        needed = 0.0 if row["spec"].get("device") else RoundClock.NEEDED.get(kind, 0.0)
         return not active or governor.m_has_room(needed)
     except Exception:
         raise
@@ -433,7 +451,7 @@ def Queue_Spawn(command: list[str], folder: Path, log: Any) -> subprocess.Popen[
         settings = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
         return subprocess.Popen(
             command, cwd=str(folder), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-            env=settings, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            env=settings, creationflags=QuietWindow.BACKGROUND,
         )
     except Exception:
         raise

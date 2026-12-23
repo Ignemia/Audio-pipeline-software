@@ -13,7 +13,7 @@ class NetworkSimplifier:
     def s_Cut(genome: Any, share: float) -> int:
         """Remove this share of all links, weakest first, then neurons nobody hears any more.
 
-        Links into the speech output stay. A link to a gate counts and goes on its own. Returns
+        Links into the output that opens stay. A link to a gate counts and goes on its own. Returns
         how many links are gone.
         """
         try:
@@ -35,7 +35,7 @@ class NetworkSimplifier:
                     break
                 value = name == GeneGates.VALUE
                 last = value and ends[1] < N.OUTPUT_COUNT and inputs[ends[1]] < 2
-                if ends[1] == 0 or last:
+                if ends[1] == N.OPEN or last:
                     continue
                 setattr(links[ends], name, 0.0)
                 if not links[ends].weight and not any(GeneGates.s_Of(links[ends])):

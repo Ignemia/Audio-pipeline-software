@@ -200,9 +200,9 @@ class FormantGenome(neat.DefaultGenome):
 
     @staticmethod
     def s_OutputKeys(formant: int) -> tuple[int, int]:
-        """Return the output node keys of a formant: base and range (key 0 is Activate)."""
+        """Return the output node keys of a formant: base and range."""
         try:
-            return (1 + 2 * formant, 2 + 2 * formant)
+            return (N.BAND_FIRST + 2 * formant, N.BAND_FIRST + 2 * formant + 1)
         except Exception:
             return (0, 0)
         finally:

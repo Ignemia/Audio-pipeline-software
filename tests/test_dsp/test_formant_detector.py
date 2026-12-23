@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from src.dsp_core import VoiceKind
 from src.dsp_nodes.formant_vad import FormantDecision, FormantDetector, FormantVadConstants
 from tests.support.formant_model_factory import FormantModelFactory
 
@@ -35,7 +36,7 @@ class TestFormantDetector:
             for start in range(0, audio.shape[0], block):
                 part = audio[start : start + block]
                 for hop in range(detector.m_run(part, part.shape[0])):
-                    values.append(detector.m_get_decision(hop).m_activate_probability)
+                    values.append(detector.m_get_decision(hop).m_open_probability)
             return np.array(values)
         except Exception:
             raise
@@ -51,16 +52,24 @@ class TestFormantDetector:
             extremes = [np.full(count, -5.0), np.full(count, 5.0)]
             for raw in [*extremes, *rng.uniform(-1.0, 1.0, (200, count))]:
                 assert decision.m_update(raw)
-                assert 0.0 <= decision.m_activate_probability <= 1.0
+                assert 0.0 <= decision.m_open_probability <= 1.0
+                kinds = decision.m_kind_probabilities
+                assert kinds.shape == (3,) and 0.0 <= kinds.min() <= kinds.max() <= 1.0
                 for formant in range(FormantVadConstants.FORMANT_COUNT):
                     low, high = FormantVadConstants.BASE_LIMITS_HZ[formant]
                     base, width = decision.m_base_hz[formant], decision.m_range_hz[formant]
                     assert low - 1e-6 <= base <= high + 1e-6
                     assert 0.0 < width <= FormantVadConstants.RANGE_LIMITS_HZ[formant][1] + 1e-6
                     assert base + width <= FormantVadConstants.MAX_EDGE_HZ + 1e-6
-            before = decision.m_activate_probability
+            before = decision.m_open_probability
             assert not decision.m_update(np.full(count, np.nan))
-            assert decision.m_activate_probability == before
+            assert decision.m_open_probability == before
+            raw = np.zeros(count)
+            raw[FormantVadConstants.OPEN + int(VoiceKind.WHISPER)] = 0.5
+            assert decision.m_update(raw) and decision.m_open_probability == 0.5
+            assert int(decision.m_kind_probabilities.argmax()) + 1 == VoiceKind.WHISPER
+            assert decision.m_close() and decision.m_open_probability == 0.0
+            assert not decision.m_kind_probabilities.any()
         except Exception:
             raise
         finally:

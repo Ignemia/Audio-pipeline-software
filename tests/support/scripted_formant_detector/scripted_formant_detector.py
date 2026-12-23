@@ -9,9 +9,12 @@ from src.dsp_nodes.formant_vad import FormantDecision, FormantDetector
 class ScriptedFormantDetector(FormantDetector):
     """Counts hops exactly like the real detector but plays given probabilities."""
 
-    def __init__(self, probabilities: np.ndarray, fail_at_hop: int = -1) -> None:
-        """Store the script."""
+    def __init__(
+        self, probabilities: np.ndarray, fail_at_hop: int = -1, kinds: np.ndarray | None = None
+    ) -> None:
+        """Store the script; kinds names the VoiceKind that is heard in every hop."""
         try:
+            self.m_kinds: np.ndarray | None = kinds
             self.m_script: np.ndarray = probabilities
             self.m_fail_at_hop: int = fail_at_hop
             self.m_index: int = 0
@@ -59,7 +62,10 @@ class ScriptedFormantDetector(FormantDetector):
                     decision = FormantDecision()
                     last = self.m_script.shape[0] - 1
                     value = float(self.m_script[min(self.m_index, last)])
-                    decision.m_activate_probability = value
+                    decision.m_open_probability = value
+                    if self.m_kinds is not None:
+                        heard = int(self.m_kinds[min(self.m_index, last)])
+                        decision.m_kind_probabilities[:] = np.arange(1, 4) == heard
                     self.m_decisions.append(decision)
                     self.m_index += 1
             return len(self.m_decisions)

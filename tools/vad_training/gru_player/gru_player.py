@@ -32,7 +32,7 @@ class GruPlayer:
             pass
 
     def m_answers(self, sound: Any) -> Any:
-        """Return (scenes, hops, 11) values in (-1, 1) for (scenes, hops, bands)."""
+        """Return (scenes, hops, outputs) values in (-1, 1) for (scenes, hops, bands)."""
         try:
             torch = self.__m_torch
             with torch.no_grad():

@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
@@ -18,7 +19,6 @@ from tools.vad_training.formant_gradient_trainer.utils import (
     Formant_Pace,
     Formant_Store_Evolved,
 )
-from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gpu_governor import GpuGovernor
@@ -66,6 +66,7 @@ class HybridTrainer:
             self.__m_plan: TrainingSettings = TrainingSettings.s_Load(self.__m_folder, "hybrid")
             self.__m_torch: Any = None
             self.__m_data: FormantTensorData | None = None
+            self.__m_device: str = "cpu"
             self.__m_teacher: GruPlayer | None = None
             self.__m_best: tuple[float, Any] = (float("inf"), None)
             self.__m_lowest: float = float("inf")
@@ -87,7 +88,8 @@ class HybridTrainer:
         try:
             self.__m_torch = TorchModuleHost().m_require("torch")
             self.__m_seed = seed
-            self.__m_data = FormantTensorData(self.__m_store, self.__m_torch)
+            self.__m_data = FormantTensorData(self.__m_store, self.__m_torch, near=False)
+            self.__m_device = self.__m_data.m_device
             self.__m_prepare()
             breeder = HybridBreeder(self.__m_plan, seed + self.__m_generation, self.__m_folder)
             self.__m_likes = breeder.m_likes
@@ -159,7 +161,7 @@ class HybridTrainer:
             path = self.__m_folder / ChampionSeeder.GRU
             if path.is_file() and self.__m_plan.m_get("imitation") > 0.0:
                 self.__m_teacher = GruPlayer(
-                    self.__m_torch, GruPlayer.s_Read(self.__m_torch, path), train.device
+                    self.__m_torch, GruPlayer.s_Read(self.__m_torch, path), self.__m_device
                 )
             return True
         except Exception:
@@ -247,17 +249,17 @@ class HybridTrainer:
             size, steps = int(self.__m_plan.m_get("group")), 0
             # networks of similar depth share a group; the slowest group sets the pace
             family = sorted(family, key=LayerDepthBuilder.s_Depth, reverse=True)
-            exam = torch.randperm(train[0].shape[0])[: self.JUDGE_SCENES].to(train[0].device)
+            exam = torch.randperm(train[0].shape[0])[: self.JUDGE_SCENES]
+            scenes = tuple(part[exam].to(self.__m_device) for part in train)
             luck, trained = int(torch.randint(0, 2**31, (1,))), []
             for first in range(0, len(family), size):
                 network = EvolvedTorchNetwork(
-                    torch, family[first : first + size], K.BAND_COUNT, train[0].device
+                    torch, family[first : first + size], K.BAND_COUNT, self.__m_device
                 )
                 torch.manual_seed(luck)  # every group trains on the same scenes
                 steps = self.__m_exercise(network, steps)
                 if self.__m_stopped:
                     return []
-                scenes = tuple(part[exam] for part in train)
                 losses, answers = self.__m_judge(network, scenes)
                 scores = Hybrid_Scores(self.__m_rating, network.m_get_sizes(), answers, scenes)
                 for index, (loss, score) in enumerate(zip(losses, scores, strict=True)):
@@ -316,31 +318,31 @@ class HybridTrainer:
             torch, plan, began = self.__m_torch, self.__m_plan, time.perf_counter()
             features, labels, targets = self.__m_split("train")
             pick = torch.randperm(features.shape[0])[: int(plan.m_get("scenes"))]
-            pick = pick.to(features.device)
-            hops = features.shape[1]
+            hops, device = features.shape[1], self.__m_device
             excerpt = min(hops, round(plan.m_get("excerpt") * K.SAMPLE_RATE / K.HOP_SAMPLES))
             begin = int(torch.randint(0, hops - excerpt + 1, (1,)))
             part = slice(begin, begin + excerpt)
-            scenes = features[pick].float()
+            scenes = features[pick, : part.stop].to(device).float()
             heard = scenes[:, part]
             heard = heard + plan.m_get("variation") * torch.randn_like(heard[:, :1])
             for group in optimiser.param_groups:
                 group["lr"] = pace
             answers = network.m_forward(heard)
             losses = Formant_Losses(
-                torch, self.__m_rating, answers, labels[pick, part], targets[pick], False
+                torch, self.__m_rating, answers, labels[pick, part].to(device),
+                targets[pick].to(device), False,
             )
             weight = plan.m_get("imitation") * (1.0 - self.__m_progress())
             if self.__m_teacher is not None and weight > 0.0:
-                wanted = self.__m_teacher.m_answers(scenes[:, : part.stop])[:, part]
-                away = (answers - wanted)[:, :, K.BURN_IN_HOPS :]
+                wanted = self.__m_teacher.m_answers(scenes)[:, part]
+                away = (answers - wanted)[:, :, K.BURN_IN_HOPS :, : N.BAND_FIRST]  # no bands
                 losses = losses + weight * (away**2).mean(dim=(1, 2, 3))
             optimiser.zero_grad()
             losses.sum().backward()
             network.m_clip_gradients()
             optimiser.step()
             kept = network.m_keep_limits()
-            if features.device.type == "cuda":
+            if device == "cuda":
                 torch.cuda.synchronize()
                 self.__m_governor.m_rest(time.perf_counter() - began)
             return kept
@@ -379,7 +381,8 @@ class HybridTrainer:
     ) -> bool:
         """Judge the leaders on the dev scenes; keep the best network and one history line.
 
-        In the final training the pruner decides; a refused version leaves no trace.
+        In the final training the pruner decides, and the error may hardly rise; a refused
+        version leaves no trace.
         """
         try:
             dev = self.__m_split("dev")
@@ -394,7 +397,9 @@ class HybridTrainer:
             if pruner is None:
                 better = loss < self.__m_lowest or self.__m_is_smaller(winner, loss)
             else:
-                better = pruner.m_offer(winner, self.__m_rating.m_quality(facts))
+                # the rating does not see when the opening level moves or a kind gets lost
+                close = loss <= self.__m_lowest * (1.0 + NEARLY)
+                better = pruner.m_offer(winner, self.__m_rating.m_quality(facts) if close else 0.0)
                 if not better:
                     print(f"refused: {size}, dev loss {loss:.4f}", flush=True)
                     return self.__m_tell("running")
@@ -403,7 +408,7 @@ class HybridTrainer:
             if better:
                 self.__m_best, self.__m_facts = (loss, winner), facts
                 note = {"seed": self.__m_seed, "generations": self.__m_generation,
-                        "dev_loss": round(loss, 4), "dev_auc": round(facts["speech"], 4),
+                        "dev_loss": round(loss, 4), "dev_auc": TrainingRating.s_Opening(facts),
                         "hidden_layers": LayerDepthBuilder.s_Depth(winner), "kind": "hybrid"}
                 if self.__m_data is None:
                     raise RuntimeError("no scenes were loaded")
@@ -412,9 +417,7 @@ class HybridTrainer:
             self.__m_link.m_save_winner(self.__m_generation - 1, winner)
             record = {
                 "generation": self.__m_generation - 1, "batch_loss": batch_loss, "dev_loss": loss,
-                "best_dev_loss": self.__m_best[0], "dev_auc": Formant_Activation_Auc(
-                    outputs, labels
-                ),
+                "best_dev_loss": self.__m_best[0], "dev_auc": TrainingRating.s_Opening(facts),
                 "nodes": len(winner.nodes), "links": facts["links"],
                 "layers": LayerDepthBuilder.s_Depth(winner),
                 "steps": steps, "seconds": round(self.__m_trained - began, 1),
@@ -469,9 +472,9 @@ class HybridTrainer:
     def __m_tune(self, pruner: NetworkPruner, length: float) -> int:
         """Train the pruner's next version alone for a while and let it be judged."""
         try:
-            device, first = self.__m_split("train")[0].device, self.__m_trained
-            version, start = pruner.m_next(), 0.5 * self.__m_plan.m_get("learning_rate")
-            network = EvolvedTorchNetwork(self.__m_torch, [version], K.BAND_COUNT, device)
+            first, version = self.__m_trained, pruner.m_next()
+            start = 0.5 * self.__m_plan.m_get("learning_rate")
+            network = EvolvedTorchNetwork(self.__m_torch, [version], K.BAND_COUNT, self.__m_device)
             optimiser = self.__m_torch.optim.AdamW(
                 network.m_get_parameters(), weight_decay=self.DECAY
             )

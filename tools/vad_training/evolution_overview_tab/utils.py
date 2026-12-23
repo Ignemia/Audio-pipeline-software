@@ -57,19 +57,23 @@ def Overview_Describe(
             lines.append(f"{'Score as a teacher' if helper else 'Rating'} "
                          f"{100 * row['rating']:.1f}")
         if row["auc"] is not None:
-            lines.append(f"Speech {100 * row['auc']:.1f}")
+            lines.append(f"Opening error {100 * (1.0 - row['auc']):.1f} %")
+        kinds = rule.s_DescribeKinds(row["facts"] or {})
+        if kinds:
+            lines.append(f"Right kind: {kinds}")
         if row["resonance"] is not None:
             facts = row["facts"]
             lines.append(f"Resonance {100 * row['resonance']:.1f} (average voice: 50)")
             if helper:
                 for name, key in (("Speech", "open_speech"), ("Whispers", "open_whisper"),
-                                  ("Noise", "open_noise")):
+                                  ("Singing", "open_singing"), ("Noise", "open_noise")):
                     if facts.get(key) is not None:
                         lines.append(f"{name} let through {facts[key]:.0%}")
             else:
                 lines.append(f"Noise let through {facts['noise']:.0%}")
-                if facts.get("whisper") is not None:
-                    lines.append(f"Whispers dropped as noise {facts['whisper']:.0%}")
+                for name, key in (("Whispers", "whisper"), ("Singing", "singing")):
+                    if facts.get(key) is not None:
+                        lines.append(f"{name} dropped as noise {facts[key]:.0%}")
             cut = rule.m_size_cut(facts.get("neurons"), facts.get("links"))
             if cut > 0.0:
                 lines.append(f"Rating lost for the network's size {min(1.0, cut):.1%}")

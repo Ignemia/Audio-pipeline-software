@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 
+from src.dsp_core import VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gpu_governor import GpuGovernor
@@ -12,19 +13,24 @@ from tools.vad_training.population_evaluator.utils import (
     Population_Gates,
     Population_Genome_Weights,
     Population_Size,
-    Population_Speech_Found,
     Population_Trained_Values,
-    Population_Whispers_Dropped,
 )
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
-from tools.vad_training.training_rating.utils import BAND_STRIDE, Rating_Band_Loss
+from tools.vad_training.training_rating.utils import (
+    BAND_STRIDE,
+    Rating_Band_Gain,
+    Rating_Band_Loss,
+    Rating_Error,
+    Rating_Marks,
+    Rating_Sums,
+)
 
 
 class PopulationEvaluator:
     """Every genome as a row of padded tensors; each hop updates the layers one after another.
 
-    Node order inside a row: the eleven outputs first, then the hidden nodes. Evaluation order
+    Node order inside a row: the outputs first, then the hidden nodes. Evaluation order
     comes from the layer numbers, exactly like EvolvedSpeechNetwork.
     """
 
@@ -125,7 +131,7 @@ class PopulationEvaluator:
             pass
 
     def __m_walk(self, features: np.ndarray) -> Any:
-        """Yield the (genomes, 11, scenes) outputs of every hop of a (scenes, hops, 16) batch."""
+        """Yield (genomes, outputs, scenes) values for every hop of a (scenes, hops, 16) batch."""
         try:
             torch = self.__m_torch
             if self.__m_tensors is None:
@@ -180,7 +186,7 @@ class PopulationEvaluator:
             pass
 
     def m_outputs(self, features: np.ndarray) -> np.ndarray:
-        """Return every output of every genome: (genomes, scenes, hops, 11)."""
+        """Return every output of every genome: (genomes, scenes, hops, outputs)."""
         try:
             torch = self.__m_torch
             with torch.no_grad():
@@ -192,82 +198,60 @@ class PopulationEvaluator:
             pass
 
     def m_evaluate(
-        self, features: np.ndarray, labels: np.ndarray, bands: np.ndarray, *,
-        by_rating: bool = False,
+        self, features: np.ndarray, labels: np.ndarray, bands: np.ndarray
     ) -> np.ndarray:
-        """Return one loss per genome: the rating's speech, whisper and resonance parts.
+        """Return one error per genome by the rating's importances; 0 is perfect.
 
-        0 is perfect. The whisper part is the error of telling whispers from noise, both counted
-        alike however rare whispers are.
-
-        labels is (scenes, hops); bands is (scenes, 10) targets in (-1, 1). A NaN target is left
-        out on its own, so one unlabelled formant does not silence the others. by_rating also
-        adds the rating's own speech score and its count of dropped whispers, which the smooth
-        training loss only follows roughly.
+        labels is (scenes, hops) with a VoiceKind each; every kind counts the same however rare
+        it is. bands is (scenes, 10) targets in (-1, 1). A NaN target is left out on its own, so
+        one unlabelled formant does not silence the others. Good bands lower the error a little,
+        bad ones cost nothing.
         """
         try:
-            torch = self.__m_torch
+            torch, rule, card = self.__m_torch, self.__m_rating, self.__m_device
             with torch.no_grad():
-                truth = torch.from_numpy(labels).to(self.__m_device)
+                kinds = torch.from_numpy(labels.astype(np.int8)).to(card)
+                marks = Rating_Marks(torch, kinds)
                 targets = torch.from_numpy(np.nan_to_num(bands).astype(np.float32))
-                targets = targets.to(self.__m_device).unsqueeze(0)
-                known = torch.from_numpy(np.isfinite(bands[:, 0::2])).to(self.__m_device)
-                shares = torch.tensor(self.__m_rating.m_formant_weights, device=self.__m_device)
-                quiet = ~truth.any(dim=1)
-                whispered = ~known.any(dim=1)  # speech without any resonance band
-                genomes = self.__m_valid.shape[0]
-                positive = torch.zeros(genomes, device=self.__m_device)
-                negative = torch.zeros(genomes, device=self.__m_device)
-                band_sum = torch.zeros(genomes, device=self.__m_device)
-                band_count, dropped = 0.0, torch.zeros(genomes, device=self.__m_device)
-                leaked = torch.zeros(genomes, device=self.__m_device)
-                unsure = torch.zeros(genomes, device=self.__m_device)
-                opened = torch.zeros((genomes, labels.shape[0]), device=self.__m_device)
+                targets = targets.to(card).unsqueeze(0)
+                known = torch.from_numpy(np.isfinite(bands[:, 0::2])).to(card)
+                shares = torch.tensor(rule.m_formant_weights, device=card)
+                quiet, genomes = ~(kinds > 0).any(dim=1), self.__m_valid.shape[0]
+                sums: tuple[Any, ...] = ()
+                leaked, band_sum = (torch.zeros(genomes, device=card) for _ in range(2))
+                dropped, band_count = torch.zeros((genomes, N.KIND_COUNT), device=card), 0.0
+                opened = torch.zeros((genomes, labels.shape[0]), device=card)
                 above = opened.clone()
-                scores: list[Any] = []
                 for hop, step in enumerate(self.__m_walk(features)):
                     if hop < K.BURN_IN_HOPS:
                         continue
-                    logit = N.LOGIT_GAIN * step[:, 0, :]
-                    speech = truth[:, hop]
-                    if by_rating:
-                        scores.append(step[:, 0, :].clone())
-                    positive += (torch.nn.functional.softplus(-logit) * speech).sum(dim=1)
-                    negative += (torch.nn.functional.softplus(logit) * ~speech).sum(dim=1)
-                    whisper = speech & whispered
-                    dropped += ((logit <= 0.0) & whisper).sum(dim=1)
-                    unsure += (torch.nn.functional.softplus(-logit) * whisper).sum(dim=1)
-                    leaked += ((logit > 0.0) & ~speech).sum(dim=1)
+                    here = marks[:, :, hop]
+                    logit = N.LOGIT_GAIN * step[:, : N.BAND_FIRST, :]
+                    fresh = Rating_Sums(torch, logit, here)
+                    sums = fresh if not sums else tuple(
+                        old + new for old, new in zip(sums, fresh, strict=True)
+                    )
+                    now = (logit[:, N.OPEN] > 0.0).float()
+                    dropped += (1.0 - now) @ here[1:].T
+                    leaked += now @ here[0]
                     if hop % BAND_STRIDE == 0:
-                        use = known & speech[:, None]
-                        values = step[:, 1:, :].permute(0, 2, 1)
-                        error = Rating_Band_Loss(torch, self.__m_rating, values, targets)
+                        use = known * here[int(VoiceKind.SPEECH)][:, None]
+                        values = step[:, N.BAND_FIRST :, :].permute(0, 2, 1)
+                        error = Rating_Band_Loss(torch, rule, values, targets)
                         band_sum += (error * use).sum(dim=(1, 2))
                         band_count += float((use * shares).sum())
-                    now = (logit > 0.0).float()
                     opened = torch.maximum(opened, now * above)
                     above = now
-                used = truth[:, K.BURN_IN_HOPS :]
-                speech_hops = max(1.0, float(used.sum()))
-                other_hops = max(1.0, float((~used).sum()))
-                loss = 0.5 * (positive / speech_hops + negative / other_hops)
+                held = marks[:, :, K.BURN_IN_HOPS :].sum(dim=(1, 2))
+                penalty = rule.m_open_time_penalty * leaked / held[0].clamp(min=1.0)
                 if bool(quiet.any()):
-                    loss += self.__m_rating.m_opening_penalty * opened[:, quiet].mean(dim=1)
-                loss += self.__m_rating.m_open_time_penalty * leaked / other_hops
-                whispers = float((used & whispered[:, None]).sum())
-                power = self.__m_rating.m_speech_power
-                reward = self.__m_rating.m_whisper_power if whispers else 0.0
-                whispers, total = max(1.0, whispers), power + reward + 1.0
-                apart = 0.5 * (unsure / whispers + negative / other_hops)
-                loss = power * loss + reward * apart + band_sum / max(1e-6, band_count)
-                loss = loss / total
-                loss += self.__m_rating.m_whisper_cut(dropped / whispers)
-                if by_rating:
-                    heard = torch.stack(scores, dim=2)
-                    missed = Population_Whispers_Dropped(torch, heard, labels, bands)
-                    loss += self.__m_rating.m_whisper_cut(missed)
-                    found = Population_Speech_Found(torch, heard, labels).clamp(min=1e-3)
-                    loss -= power / total * torch.log(found)
+                    penalty += rule.m_opening_penalty * opened[:, quiet].mean(dim=1)
+                loss = Rating_Error(torch, rule, sums, held, penalty)
+                missed = dropped / held[1:].clamp(min=1.0)
+                loss += rule.m_whisper_cut(missed[:, int(VoiceKind.WHISPER) - 1])
+                loss += rule.m_singing_cut(missed[:, int(VoiceKind.SINGING) - 1])
+                mean = band_sum / max(1e-6, band_count)
+                loss -= Rating_Band_Gain(torch, rule, mean, band_count)
                 result = loss.cpu().numpy().astype(np.float64) + self.__m_size_cuts
             if self.__m_valid.any():
                 # Just worse than the worst: a huge value would flatten species selection.

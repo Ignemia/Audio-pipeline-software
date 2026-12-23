@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.enums import FormantModelKind
@@ -131,13 +132,15 @@ class TestChampionSeeder:
             changed = np.mean([np.mean(v != values[0]) for v in values[1:]])
             assert 0.2 < changed < 0.4 and np.abs(values[1] - values[0]).max() < 0.5
 
-            small, head = torch.nn.GRU(16, 8, 2, batch_first=True), torch.nn.Linear(8, 11)
+            small = torch.nn.GRU(16, 8, 2, batch_first=True)
+            head = torch.nn.Linear(8, N.OUTPUT_COUNT)
             stored = {"gru": small.state_dict(), "head": head.state_dict()}
             grown = Champion_Grow_Gru(torch, stored, 12, 2)
             assert grown is not None and Champion_Grow_Gru(torch, stored, 4, 2) is None
             assert Champion_Grow_Gru(torch, stored, 12, 1) is None
             grown["head"]["weight"][:, 8:] = 0.0
-            large, wide = torch.nn.GRU(16, 12, 2, batch_first=True), torch.nn.Linear(12, 11)
+            large = torch.nn.GRU(16, 12, 2, batch_first=True)
+            wide = torch.nn.Linear(12, N.OUTPUT_COUNT)
             large.load_state_dict(grown["gru"])
             wide.load_state_dict(grown["head"])
             sound = torch.randn(2, 40, 16)

@@ -171,15 +171,6 @@ class SpeechNetworkWeights:
         finally:
             pass
 
-    def m_get_schema(self) -> int:
-        """Return the oldest schema version that can describe this network."""
-        try:
-            return K.SCHEMA_GATED if self.m_is_gated() else K.SCHEMA_VERSION
-        except Exception:
-            return K.SCHEMA_GATED
-        finally:
-            pass
-
     def m_to_dict(self) -> dict[str, object]:
         """Return the JSON form; only existing links are listed, and gates only if there are any."""
         try:

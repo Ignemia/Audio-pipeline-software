@@ -8,11 +8,13 @@ import numpy as np
 from scipy.signal import fftconvolve, resample_poly
 
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.speaker_band_labeler import SpeakerBandLabeler
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 TRAIN, DEV, SEALED = "train", "dev", "sealed"
 WHISPERS: str = "whisper"  # folder of the whisper recordings: <source>/<train or dev>/<speaker>
+SONGS: str = "singing"  # the same for singing
 VOICE_BINS: slice = slice(6, 140)  # 300 to 7000 Hz of a 20 ms spectrum
 
 
@@ -32,8 +34,9 @@ def Formant_Split_Of(path: str) -> str:
             return TRAIN if folder == TRAIN else DEV
         if "fsd50k" in parts:
             return TRAIN if parts[parts.index("fsd50k") + 1] == "dev" else DEV
-        if WHISPERS in parts:
-            return TRAIN if parts[parts.index(WHISPERS) + 2] == TRAIN else DEV
+        for folder in (WHISPERS, SONGS):
+            if folder in parts:
+                return TRAIN if parts[parts.index(folder) + 2] == TRAIN else DEV
         if "ears" in parts or "esc50" in parts:
             return DEV
         bucket = int(hashlib.md5(parts[-1].encode()).hexdigest(), 16) % 10
@@ -137,6 +140,23 @@ def Formant_Speaker_Shares(speakers: list[str]) -> np.ndarray:
         return shares / shares.sum() if speakers else shares
     except Exception as exc:
         raise ValueError(f"speakers cannot be weighed: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Source_Shares(entries: list[ManifestEntry]) -> np.ndarray:
+    """Return how often each singing clip is drawn: sources by their set share, singers by root."""
+    try:
+        shares = np.zeros(len(entries), dtype=np.float64)
+        for source, wanted in K.SINGING_SOURCES.items():
+            held = [place for place, entry in enumerate(entries) if entry.m_source == source]
+            if held:
+                shares[held] = wanted * Formant_Speaker_Shares(
+                    [entries[place].m_speaker_id for place in held]
+                )
+        return shares / shares.sum() if shares.any() else shares
+    except Exception as exc:
+        raise ValueError(f"singing cannot be weighed: {exc}") from exc
     finally:
         pass
 

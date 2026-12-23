@@ -1,6 +1,8 @@
 """Trains several GRUs together, generation after generation."""
 
+import math
 import pickle
+import time
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +27,8 @@ class GruGenerationTrainer:
     """All GRUs train in one process, one step each in turn, so the training scenes are on the
     card only once. Each gets the same training time; one that is done with its steps leaves its
     time to the others. When all are done they are recombined, and the next generation starts.
+    With a time limit for all together, every generation gets an equal part of what is left, and
+    ends when that is used up.
 
     Never more than the wanted number of runners train at a time; the others wait for their turn.
     """
@@ -35,9 +39,13 @@ class GruGenerationTrainer:
     THREADS: int = 6  # of the processor, for a GRU that trains there
 
     def __init__(
-        self, store: FormantFeatureStore, folders: list[Path], runners: int, device: str = ""
+        self, store: FormantFeatureStore, folders: list[Path], runners: int, device: str = "",
+        minutes: float = 0.0,
     ) -> None:
-        """Bind the runs; device "cpu" trains on the processor and keeps every network's size."""
+        """Bind the runs; device "cpu" trains on the processor and keeps every network's size.
+
+        minutes is the time for everything, 0 means that only the steps count.
+        """
         try:
             self.__m_store: FormantFeatureStore = store
             self.__m_folders: list[Path] = [Path(folder) for folder in folders]
@@ -47,6 +55,10 @@ class GruGenerationTrainer:
                 FormantGradientTrainer(store, folder) for folder in self.__m_folders
             ]
             self.__m_spent: dict[str, float] = {}  # seconds in this generation
+            self.__m_limit: float = 60.0 * minutes or math.inf
+            self.__m_used: float = 0.0  # seconds of the limit, without pauses
+            self.__m_began: float = 0.0  # what was used when this generation started
+            self.__m_part: float = math.inf  # the seconds this generation may take
             self.__m_governor: GpuGovernor | None = None
         except Exception as exc:
             raise RuntimeError("Failed to initialize GruGenerationTrainer") from exc
@@ -56,7 +68,7 @@ class GruGenerationTrainer:
     def m_train(self) -> ServiceResult[str]:
         """Train every generation; each run keeps its best GRU. Returns the best one's path."""
         try:
-            torch = TorchModuleHost().m_require("torch")
+            torch, began = TorchModuleHost().m_require("torch"), time.time()
             if self.__m_device == "cpu":
                 torch.set_num_threads(self.THREADS)
             elif GpuGovernor.s_Reserve(torch, self.RESERVED):
@@ -71,7 +83,8 @@ class GruGenerationTrainer:
             sound = data.m_get("train")[0][: self.SOUND_SCENES].float()
             recombiner, joins = GruRecombiner(torch, judge, sound), self.__m_device != "cpu"
             pool: list[GruChild] = []
-            for number in range(1, max(line.m_generations() for line in self.__m_lines) + 1):
+            last = max(line.m_generations() for line in self.__m_lines)
+            for number in range(1, last + 1):
                 going = [line for line in self.__m_lines
                          if line.m_is_open and number <= line.m_generations()]
                 if not going:
@@ -79,8 +92,12 @@ class GruGenerationTrainer:
                 if number > 1:
                     self.__m_renew(number, going, recombiner.m_breed(pool, len(going), joins))
                 self.__m_spent = {line.m_name: 0.0 for line in going}
+                self.__m_used += time.time() - began
+                self.__m_began = self.__m_used
+                self.__m_part = max(1.0, self.__m_limit - self.__m_used) / (last + 1 - number)
                 while self.__m_turn(going):
                     pass
+                began = time.time()
                 pool = [child for line in going for child in line.m_pool()]
             result = self.__m_finish(pool, recombiner, joins)
             if not joins and result.m_is_ok():
@@ -116,6 +133,10 @@ class GruGenerationTrainer:
                 for command, payload in line.m_take_later():
                     if command == self.RUNNERS:
                         self.__m_runners = max(1, int(payload))
+                line.m_press(
+                    (self.__m_used - self.__m_began) / self.__m_part,
+                    self.__m_limit - self.__m_used,
+                )
             busy = [line for line in going if line.m_is_busy()]
             if not busy:
                 return False
@@ -125,7 +146,8 @@ class GruGenerationTrainer:
             self.__m_spent[line.m_name] += worked
             self.__m_keep_waiting(training)
             if self.__m_governor is not None:
-                self.__m_governor.m_rest(worked)
+                worked += self.__m_governor.m_rest(worked)
+            self.__m_used += worked
             return True
         except Exception:
             raise

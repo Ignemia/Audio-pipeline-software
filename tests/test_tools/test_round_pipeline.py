@@ -68,7 +68,7 @@ class TestRoundPipeline:
                         (folder / link.FRONT_RUNNER).write_bytes(pickle.dumps((1.0, None)))
                         link.m_write_status(
                             state="finished" if over else "running", facts=FACTS,
-                            trained_seconds=3600.0 * looks[0] / whole,
+                            trained_seconds=900.0 * looks[0] / whole,
                         )
                         if over:
                             alive[kind].discard(member["name"])
@@ -104,7 +104,7 @@ class TestRoundPipeline:
                 if kind in ("copy", "hybrid", "neat"):
                     assert others["gru"] == 0, "GRU is over"
                 if kind == "neat":
-                    assert ahead >= 360.0, "HYBRID was a tenth of its hour ahead"
+                    assert ahead >= 90.0, "HYBRID was a tenth of its 15 minutes ahead"
             assert kinds.index("neat") < 12, "NEAT does not wait for the end of HYBRID"
         except Exception:
             raise

@@ -66,13 +66,13 @@ class TestWindowMemory:
                 rating = getattr(app, page + "rating")
                 rating._RatingTab__m_sliders["speech_power"].m_set(6.0)
                 rating._RatingTab__m_changed()
-                limit = rating._RatingTab__m_sliders["accept_noise"]
+                limit = rating._RatingTab__m_sliders["accept_error"]
                 field = limit._ValueSlider__m_field
                 for text, value in (("7,5 %", 0.075), ("700", 0.075), ("12", 0.12)):
                     field.delete(0, "end")
                     field.insert(0, text)
                     limit._ValueSlider__m_typing()
-                    assert rating._RatingTab__m_rule.m_accept_noise == pytest.approx(value)
+                    assert rating._RatingTab__m_rule.m_accept_error == pytest.approx(value)
                 assert field.get() == "12", "typing is not rewritten"
                 assert rating._RatingTab__m_save.cget("state") == "normal"
                 app.m_show_tab("NEAT")
@@ -85,7 +85,7 @@ class TestWindowMemory:
                 minutes.delete(0, "end")
                 minutes.insert(0, "-1")
                 assert not panel._SettingsPanel__m_press_new()
-                assert "Not saved. Training time" in panel._SettingsPanel__m_title.cget("text")
+                assert "Not saved. Longest training" in panel._SettingsPanel__m_title.cget("text")
                 minutes.delete(0, "end")
                 minutes.insert(0, stored)
                 panel._SettingsPanel__m_typed()

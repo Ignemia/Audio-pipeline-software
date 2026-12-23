@@ -17,17 +17,21 @@ from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Apply_Settings,
     Formant_Band_Targets,
     Formant_Checkpoint,
+    Formant_Deal,
+    Formant_Errors,
     Formant_Found,
     Formant_Guided_Type,
     Formant_Look_Back,
     Formant_Make_Guided,
     Formant_Parents,
+    Formant_Read_Best,
     Formant_Restore,
     Formant_Scores,
     Formant_Write_Model,
     Formant_Write_Settings,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.leader_watch import LeaderWatch
 from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
@@ -35,6 +39,7 @@ from tools.vad_training.population_evaluator.utils import (
     Population_Size,
 )
 from tools.vad_training.population_log import PopulationLog
+from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -82,6 +87,7 @@ class FormantNeatTrainer:
             self.__m_living: Any = None
             self.__m_auc: float = 0.0
             self.__m_rating: TrainingRating = TrainingRating()
+            self.__m_leader: LeaderWatch = LeaderWatch(self.__m_folder, self.__m_rating)
             self.__m_floor: dict[str, Any] = {}
             self.__m_group_best: list[float] = []
             self.__m_settings: TrainingSettings = TrainingSettings("neat")
@@ -115,6 +121,7 @@ class FormantNeatTrainer:
             flat = self.__m_data["train"][0].reshape(-1, K.BAND_COUNT)
             mean, std = flat.mean(axis=0), flat.std(axis=0) + 1e-3
             self.__m_rating = TrainingRating.s_Load(self.__m_folder)
+            self.__m_leader = LeaderWatch(self.__m_folder, self.__m_rating)
             _, labels, bands = self.__m_data["dev"]
             self.__m_floor = Rating_Average_Voice(self.__m_data["train"][2], labels, bands)
             self.__m_rating.m_floor = self.__m_floor
@@ -154,15 +161,12 @@ class FormantNeatTrainer:
         finally:
             pass
 
-    def __m_split(self, members: list[Any]) -> list[np.ndarray]:
-        """Deal the candidates into batches at random, new hand-made ones evenly."""
+    def __m_follow(self) -> bool:
+        """Name the best network of all runs, which joins every batch of the next generation."""
         try:
-            count = len(self.__m_batches)
-            fresh = self.__m_living.reproduction.m_get_newest()
-            mine = [i for i, genome in enumerate(members) if genome.key in fresh]
-            rest = [i for i in range(len(members)) if i not in set(mine)]
-            order = mine + list(self.__m_rng.permutation(rest)) if count > 1 else mine + rest
-            return [np.array(order[start::count], dtype=np.int64) for start in range(count)]
+            count = int(self.__m_settings.m_get("batches"))
+            leaders = self.__m_living.reproduction.m_leaders
+            return leaders.m_follow(*self.__m_leader.m_find(), count)
         except Exception:
             raise
         finally:
@@ -179,12 +183,10 @@ class FormantNeatTrainer:
                 self.__m_draw_batches()
             evaluator = self.__m_scorer()
             members = [genome for _, genome in genomes]
-            losses = np.zeros(len(members))
-            groups = self.__m_split(members)
-            for group, batch in zip(groups, self.__m_batches, strict=True):
-                if not evaluator.m_compile([members[index] for index in group]):
-                    raise RuntimeError("population could not be compiled")
-                losses[group] = evaluator.m_evaluate(*batch)
+            breeding = self.__m_living.reproduction
+            first = [*breeding.m_leaders.m_get_placed(), *breeding.m_get_newest()]
+            groups = Formant_Deal(self.__m_rng, members, first, len(self.__m_batches))
+            losses = Formant_Errors(evaluator, members, groups, self.__m_batches)
             self.__m_group_best = [round(float(losses[group].min()), 4) for group in groups]
             if len(groups) > 1:  # batches differ in difficulty: compare within, not across
                 middles = [float(np.median(losses[group])) for group in groups]
@@ -199,6 +201,7 @@ class FormantNeatTrainer:
             facts = Formant_Look_Back(self.__m_living, parents, scores)
             PopulationLog(self.__m_folder).m_write(self.__m_generation, members, facts)
             self.__m_generation += 1
+            self.__m_follow()
             return True
         except Exception:
             raise
@@ -285,7 +288,9 @@ class FormantNeatTrainer:
                     neat.Checkpointer.restore_checkpoint, Path(self.__m_checkpoint)
                 )
                 self.__m_generation = population.generation
-                self.__m_restore_best(Path(self.__m_checkpoint).parent)
+                self.__m_best, self.__m_auc = Formant_Read_Best(
+                    Path(self.__m_checkpoint).parent, self.FRONT_RUNNER, self.BEST_MODEL
+                )
                 Formant_Make_Guided(population)
                 self.__m_trained = float(self.__m_link.m_read_status().get("trained_seconds", 0))
             else:
@@ -310,6 +315,8 @@ class FormantNeatTrainer:
             self.__m_living = population
             Formant_Apply_Settings(population.config, self.__m_settings)
             self.__m_rescore()
+            self.__m_leader.m_begin(RoundParents.s_Load(self.__m_folder), self.__m_measure)
+            self.__m_follow()
             if self.__m_generation == 0:
                 count = Formant_Found(population, self.__m_folder, self.__m_settings)
                 print(f"{count} networks come from the last round, others are random", flush=True)
@@ -323,17 +330,14 @@ class FormantNeatTrainer:
         finally:
             pass
 
-    def __m_restore_best(self, folder: Path) -> bool:
-        """Take over the front runner of the run being resumed (our own pickle file)."""
+    def __m_measure(self, genome: Any) -> dict[str, Any]:
+        """Return all that the rating asks about a network, on the dev scenes."""
         try:
-            stored = folder / self.FRONT_RUNNER
-            if not stored.is_file():
-                return False
-            with open(stored, "rb") as handle:
-                self.__m_best = pickle.load(handle)
-            model = json.loads((folder / self.BEST_MODEL).read_text(encoding="utf-8"))
-            self.__m_auc = float(model[N.KEY_METADATA].get("dev_auc", 0.0))
-            return True
+            features, labels, bands = self.__m_data["dev"]
+            evaluator = self.__m_scorer()
+            evaluator.m_compile([genome])
+            facts = Rating_Measure(evaluator.m_outputs(features)[0], labels, bands)
+            return {**facts, **Population_Size(genome), "floor": self.__m_floor}
         except Exception:
             raise
         finally:
@@ -381,7 +385,7 @@ class FormantNeatTrainer:
                 self.__m_tell("running")
                 done += 1
                 if self.__m_is_over(done, self.__m_trained - earlier):
-                    self.__m_checkpoint_now(population)
+                    Formant_Checkpoint(population, self.__m_folder / self.CHECKPOINT_PREFIX)
                     return "finished"
         except Exception:
             self.__m_tell("failed")
@@ -417,7 +421,7 @@ class FormantNeatTrainer:
                 for command, payload in link.m_take_commands():
                     if command == link.STOP:
                         link.m_write_status(stopped_by=payload or "")
-                        self.__m_checkpoint_now(population)
+                        Formant_Checkpoint(population, self.__m_folder / self.CHECKPOINT_PREFIX)
                         return False
                     if command == link.SETTINGS:
                         self.__m_settings.m_change(payload)
@@ -452,15 +456,6 @@ class FormantNeatTrainer:
         finally:
             pass
 
-    def __m_checkpoint_now(self, population: Any) -> bool:
-        """Save the population, so a resumed run loses nothing."""
-        try:
-            return Formant_Checkpoint(population, self.__m_folder / self.CHECKPOINT_PREFIX)
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_save(self, generations: int) -> ServiceResult[str]:
         """Write the front runner as a model file the app can load, with its dev score.
 
@@ -473,19 +468,14 @@ class FormantNeatTrainer:
                 return ServiceResult.s_Err("No usable network was found", StatusCode.ERROR)
             mean, std, _ = self.__m_data["standard"]
             weights = Population_Genome_Weights(genome, mean, std, N.OUTPUT_COUNT)
-            features, labels, bands = self.__m_data["dev"]
-            evaluator = self.__m_scorer()
-            evaluator.m_compile([genome])
-            self.__m_facts = Rating_Measure(evaluator.m_outputs(features)[0], labels, bands)
-            self.__m_facts.update(Population_Size(genome), floor=self.__m_floor)
-            score = self.__m_facts["speech"]
-            self.__m_auc = round(score, 4)
+            self.__m_facts = self.__m_measure(genome)
+            self.__m_auc = TrainingRating.s_Opening(self.__m_facts)
             guided = self.__m_living.reproduction.m_is_guided()
             note = {
                 "seed": self.__m_seed,
                 "generations": generations,
                 "dev_loss": round(loss, 4),
-                "dev_auc": round(score, 4),
+                "dev_auc": self.__m_auc,
                 "kind": "guided" if guided else "neat",
             }
             self.__m_link.m_write_status(facts=self.__m_facts)

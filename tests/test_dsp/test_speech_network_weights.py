@@ -29,11 +29,10 @@ class TestSpeechNetworkWeights:
         finally:
             pass
 
-    def test_gates_need_a_newer_file(self) -> None:
-        """Gates survive a file with schema 2; a network without gates looks as it always did."""
+    def test_gates_survive_a_file(self) -> None:
+        """Gates come back from a file; a network without gates does not mention them."""
         try:
             plain = FormantModelFactory.s_LevelNetwork()
-            assert plain.m_get_schema() == 1
             assert not {"hold_links", "reset_links", "reset_bias"} & set(plain.m_to_dict())
             hold, reset = np.zeros((2, *plain.m_weights.shape))
             hold[0, 1], reset[2, 3] = 0.5, -0.25
@@ -42,7 +41,7 @@ class TestSpeechNetworkWeights:
                 plain.m_mean, plain.m_std, plain.m_layers, plain.m_weights, plain.m_bias,
                 plain.m_leak, plain.m_output_count, (hold, reset, opened),
             )
-            assert gated.m_is_gated() and gated.m_get_schema() == 2
+            assert gated.m_is_gated() and not plain.m_is_gated()
             raw = json.loads(json.dumps(gated.m_to_dict()))
             loaded = SpeechNetworkWeights.s_FromDict(raw).m_get_data()
             assert loaded is not None
@@ -90,7 +89,7 @@ class TestSpeechNetworkWeights:
             pass
 
     def test_rejects_bad_model_files(self, tmp_path: Path) -> None:
-        """Missing, oversized, damaged, LFS-pointer and wrong-schema files are explained."""
+        """Missing, oversized, damaged, LFS-pointer, older and wrong files are explained."""
         try:
             document = FormantModelFactory.s_Document()
             main = document[FormantVadConstants.KEY_NETWORKS]
@@ -99,6 +98,7 @@ class TestSpeechNetworkWeights:
                 "not json": "{",
                 "list": "[]",
                 "schema": json.dumps({**document, FormantVadConstants.KEY_SCHEMA: 99}),
+                "old": json.dumps({**document, FormantVadConstants.KEY_SCHEMA: 2}),
                 "no main": json.dumps({**document, FormantVadConstants.KEY_NETWORKS: {}}),
                 "large": " " * (FormantVadConstants.MAX_FILE_BYTES + 1),
                 "pointer": "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 1\n",
@@ -111,6 +111,8 @@ class TestSpeechNetworkWeights:
                 assert result.m_is_err() and not detector.m_is_ready(), name
                 if name == "pointer":
                     assert "git lfs pull" in result.m_get_message()
+                if name == "old":
+                    assert result.m_get_message() == FormantVadConstants.MSG_MODEL_OLD
             assert FormantDetector().m_load(str(tmp_path / "none.json")).m_is_err()
         except Exception:
             raise

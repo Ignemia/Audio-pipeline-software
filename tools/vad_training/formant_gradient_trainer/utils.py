@@ -7,13 +7,19 @@ from typing import Any
 
 import numpy as np
 
+from src.dsp_core import VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Model
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
 from tools.vad_training.training_rating import TrainingRating
-from tools.vad_training.training_rating.utils import Rating_Band_Mean
+from tools.vad_training.training_rating.utils import (
+    Rating_Band_Bonus,
+    Rating_Error,
+    Rating_Marks,
+    Rating_Sums,
+)
 
 BEST_MODEL: str = "best_model.json"
 SOFT_OPEN_HOPS: int = 10
@@ -22,46 +28,41 @@ DRAWN_UNITS: int = 14  # of each GRU layer: the most important ones
 
 
 def Formant_Losses(
-    torch: Any, rating: TrainingRating, answers: Any, truth: Any, targets: Any, hard: bool
+    torch: Any, rating: TrainingRating, answers: Any, kinds: Any, targets: Any, hard: bool
 ) -> Any:
-    """Return the NEAT loss of every network in (networks, scenes, hops, 11) values.
+    """Return the NEAT error of every network in (networks, scenes, hops, outputs) values.
 
-    hard=True is exactly PopulationEvaluator's number (used to pick the model). For training the
-    "did a quiet scene open" step is replaced by the mean of its most confident hops, and open or
-    closed by how sure the network is.
+    kinds holds a VoiceKind per hop. hard=True is exactly PopulationEvaluator's number (used to
+    pick the model). For training the "did a quiet scene open" step is replaced by the mean of its
+    most confident hops, open or closed by how sure the network is, and resonances are left out.
     """
     try:
-        burn = K.BURN_IN_HOPS
-        logit = N.LOGIT_GAIN * answers[:, :, burn:, 0]
-        speech = truth[:, burn:]
-        positive = (torch.nn.functional.softplus(-logit) * speech).sum(dim=(1, 2))
-        negative = (torch.nn.functional.softplus(logit) * ~speech).sum(dim=(1, 2))
-        loss = 0.5 * (
-            positive / speech.sum().clamp(min=1) + negative / (~speech).sum().clamp(min=1)
-        )
-        quiet = ~truth.any(dim=1)
+        burn, count = K.BURN_IN_HOPS, N.BAND_FIRST
+        logit = N.LOGIT_GAIN * answers[:, :, burn:, :count].float()
+        marks = Rating_Marks(torch, kinds[:, burn:])
+        held, noise = marks.sum(dim=(1, 2)), marks[0]
+        flat = logit.permute(0, 3, 1, 2).flatten(2)
+        sums = Rating_Sums(torch, flat, marks.flatten(1))
+        gate = logit[..., N.OPEN]
+        opened = (gate > 0.0).float() if hard else torch.sigmoid(gate)
+        leaked = (opened * noise).sum(dim=(1, 2)) / held[0].clamp(min=1.0)
+        penalty = rating.m_open_time_penalty * leaked
+        quiet = ~(kinds > 0).any(dim=1)
         if bool(quiet.any()):
             if hard:
-                now = logit[:, quiet] > 0.0
-                opened = (now[..., 1:] & now[..., :-1]).any(dim=2).float()
+                now = gate[:, quiet] > 0.0
+                often = (now[..., 1:] & now[..., :-1]).any(dim=2).float()
             else:
-                likely = torch.sigmoid(logit[:, quiet])
-                opened = likely.topk(SOFT_OPEN_HOPS, dim=2).values.mean(dim=2)
-            loss = loss + rating.m_opening_penalty * opened.mean(dim=1)
-        leaking = (logit > 0.0).float() if hard else torch.sigmoid(logit)
-        leaked = (leaking * ~speech).sum(dim=(1, 2)) / (~speech).sum().clamp(min=1)
-        loss = loss + rating.m_open_time_penalty * leaked
-        whispered = speech & ~torch.isfinite(targets).any(dim=1)[:, None]
-        missed = (logit <= 0.0).float() if hard else torch.sigmoid(-logit)
-        dropped = (missed * whispered).sum(dim=(1, 2)) / whispered.sum().clamp(min=1)
-        bands = Rating_Band_Mean(torch, rating, answers, truth, targets)
-        unsure = (torch.nn.functional.softplus(-logit) * whispered).sum(dim=(1, 2))
-        unsure = unsure / whispered.sum().clamp(min=1)
-        apart = 0.5 * (unsure + negative / (~speech).sum().clamp(min=1))
-        reward = rating.m_whisper_power * whispered.any()  # an excerpt may hold no whisper
-        loss = rating.m_speech_power * loss + reward * apart + bands
-        loss = loss / (rating.m_speech_power + reward + 1.0)
-        return loss + rating.m_whisper_cut(dropped)  # cuts the whole rating, like m_rate
+                often = opened[:, quiet].topk(SOFT_OPEN_HOPS, dim=2).values.mean(dim=2)
+            penalty = penalty + rating.m_opening_penalty * often.mean(dim=1)
+        loss = Rating_Error(torch, rating, sums, held, penalty)
+        # dropped voices cut the whole rating, like m_rate
+        for kind, cut in (
+            (VoiceKind.WHISPER, rating.m_whisper_cut), (VoiceKind.SINGING, rating.m_singing_cut),
+        ):
+            missed = ((1.0 - opened) * marks[int(kind)]).sum(dim=(1, 2))
+            loss = loss + cut(missed / held[int(kind)].clamp(min=1.0))
+        return loss - Rating_Band_Bonus(torch, rating, answers, kinds, targets) if hard else loss
     except Exception as exc:
         raise RuntimeError(f"loss failed: {exc}") from exc
     finally:

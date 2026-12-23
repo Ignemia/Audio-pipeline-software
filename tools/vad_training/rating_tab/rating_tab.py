@@ -22,7 +22,8 @@ class RatingTab:
 
     DRAFT: str = "rating_draft"
     PERCENT: tuple[str, ...] = (
-        "accept_speech", "accept_noise", "accept_whisper", "accept_resonance", "survive_whisper",
+        "accept_error", "accept_kinds", "free_whisper", "survive_whisper", "free_singing",
+        "survive_singing", "resonance_bonus",
     )
 
     def __init__(
@@ -95,35 +96,53 @@ class RatingTab:
         """The importance sliders, the limits and the buttons."""
         try:
             main = self.__m_card(
-                side, "Speech against resonance",
-                "Speech enters the rating with this power. At 4, one percent better speech is "
-                "worth about four percent better resonance. No part can hide a bad other one. "
-                "Telling whispers from noise is a part of its own: a network that is always open "
-                "drops no whisper, but earns nothing here. "
-                "Dropped whispers cut the whole rating: nothing up to the accepted share (below), "
-                "then more and more, and all of it at the most a network survives. The two "
-                "penalties for noise steer the training only, not the ranking: one for a scene "
-                "without speech that opens at all, one for the share of noise let through.",
+                side, "What earns the rating",
+                "Each part counts with its importance, and none can hide a bad other one. "
+                "Opening for voices only: noise must not rank above speech, whispers or singing. "
+                "Telling whispers and singing from noise are parts of their own: a network that "
+                "is always open drops none, but earns nothing here. The right kind: speech, "
+                "whisper and singing are called what they are. The two penalties for noise steer "
+                "the training only, not the ranking: one for a scene without a voice that opens "
+                "at all, one for the share of noise let through.",
             )
-            self.__m_slider(main, "speech_power", "Importance of speech", 1.0, 10.0)
+            self.__m_slider(
+                main, "speech_power", "Importance of opening for voices only", 1.0, 10.0
+            )
             self.__m_slider(
                 main, "whisper_power", "Importance of telling whispers from noise", 0.0, 10.0
             )
+            self.__m_slider(
+                main, "singing_power", "Importance of telling singing from noise", 0.0, 10.0
+            )
+            self.__m_slider(main, "kinds_power", "Importance of the right kind", 0.0, 10.0)
             self.__m_slider(
                 main, "opening_penalty", "Penalty for opening on noise at all", 0.0, 1.0
             )
             self.__m_slider(
                 main, "open_time_penalty", "Penalty for time open on noise", 0.0, 10.0
             )
-            self.__m_slider(
-                main, "survive_whisper", "Most dropped whispers a network survives, %", 10.0, 100.0
+            lost = self.__m_card(
+                side, "Dropped whispers and singing",
+                "A whisper or a sung phrase is dropped as noise when less than half of it is "
+                "heard. This cuts the whole rating: nothing up to the first share, then more and "
+                "more, and all of it at the most a network survives.",
             )
+            for key, title in (
+                ("free_whisper", "Dropped whispers that cost nothing, %"),
+                ("survive_whisper", "Most dropped whispers a network survives, %"),
+                ("free_singing", "Dropped singing that costs nothing, %"),
+                ("survive_singing", "Most dropped singing a network survives, %"),
+            ):
+                low, high = TrainingRating.LIMITS[key]
+                self.__m_slider(lost, key, title, 100.0 * low, 100.0 * high)
             bands = self.__m_card(
-                side, "Resonance",
+                side, "Resonance: a reward only",
+                "Bands better than those of an average voice (50) add to the rating, at 100 the "
+                "whole reward. Worse ones cost nothing, and networks are not trained for them. "
                 "Placement: is the band in the right spot? Width: is it as wide as it should be? "
-                "50 is what fixed bands of an average voice reach, 100 is perfect. "
                 "A formant with importance 0 does not count at all.",
             )
+            self.__m_slider(bands, "resonance_bonus", "Reward at most, %", 0.0, 20.0)
             self.__m_slider(bands, "placement_share", "Width (0) or placement (1)", 0.0, 1.0)
             for number in range(1, TrainingRating.FORMANTS + 1):
                 self.__m_slider(bands, f"formant{number}", f"Importance of F{number}", 0.0, 2.0)
@@ -148,15 +167,12 @@ class RatingTab:
             ):
                 self.__m_slider(size, key, title, *TrainingRating.LIMITS[key])
             limits = self.__m_card(
-                side, "Acceptance", "A network is accepted only when it meets all of these. "
-                "A whisper is dropped as noise when less than half of it is heard."
+                side, "Acceptance", "A network that passes both tests is accepted; nothing else "
+                "can prevent it. Opening error: how often a moment of noise ranks above one of a "
+                "voice. The right kind is asked of speech, whispers and singing one by one."
             )
-            self.__m_slider(limits, "accept_speech", "Speech at least", 50.0, 100.0)
-            self.__m_slider(limits, "accept_noise", "Noise let through at most, %", 0.0, 100.0)
-            self.__m_slider(
-                limits, "accept_whisper", "Whispers dropped as noise at most, %", 0.0, 100.0
-            )
-            self.__m_slider(limits, "accept_resonance", "Resonance at least", 0.0, 100.0)
+            self.__m_slider(limits, "accept_error", "Opening error below, %", 0.0, 50.0)
+            self.__m_slider(limits, "accept_kinds", "Right kind at least, %", 50.0, 100.0)
             return True
         except Exception:
             raise
@@ -200,10 +216,11 @@ class RatingTab:
                 panel, text="", font=T.s_Font(12), text_color=T.MUTED, anchor="w"
             )
             self.__m_note.grid(row=1, column=0, sticky="ew", padx=16, pady=(4, 8))
-            columns = (("place", "", 36), ("name", "Network", 210), ("rating", "Rating", 70),
-                       ("speech", "Speech", 70), ("resonance", "Resonance", 86),
-                       ("noise", "Noise", 60), ("whisper", "Whispers dropped", 118),
-                       ("size", "Neurons / links", 110),
+            columns = (("place", "", 36), ("name", "Network", 210), ("rating", "Rating", 60),
+                       ("error", "Opening error", 96), ("speech", "Speech", 60),
+                       ("whisper", "Whisper", 64), ("singing", "Singing", 60),
+                       ("noise", "Noise", 54), ("lost", "Whispers / singing dropped", 176),
+                       ("resonance", "Resonance", 78), ("size", "Neurons / links", 100),
                        ("result", "Accepted", 220))
             self.__m_table: Any = ttk.Treeview(
                 panel, columns=[name for name, _, _ in columns], show="headings",
@@ -213,7 +230,6 @@ class RatingTab:
                 self.__m_table.heading(name, text=title, anchor="w")
                 self.__m_table.column(name, width=width, anchor="w", stretch=name == "result")
             self.__m_table.tag_configure("good", foreground=T.SUCCESS)
-            self.__m_table.tag_configure("floor", foreground=T.DIM)
             bar = self.__m_ui.CTkScrollbar(panel, command=self.__m_table.yview)
             self.__m_table.configure(yscrollcommand=bar.set)
             self.__m_table.grid(row=2, column=0, sticky="nsew", padx=(16, 0), pady=(0, 14))
@@ -273,32 +289,24 @@ class RatingTab:
         """Sort every measured network by the rule on screen."""
         try:
             rule, table = self.__m_rule, self.__m_table
-            entries = [(row["name"], row["facts"], False) for row in self.__m_rows]
-            floors = [row["facts"].get("floor") for row in self.__m_rows]
-            floor = next((found for found in floors if found), None)
-            if floor is not None:
-                best = max(row["facts"]["speech"] for row in self.__m_rows)
-                mixed = {**floor, "speech": best, "floor": floor, "whisper": None}
-                entries.append(("Best speech, average voice", mixed, True))
             rated = sorted(
-                ((rule.m_rate(f), name, f, fixed)
-                 for name, f, fixed in entries), key=lambda entry: -entry[0],
+                ((rule.m_rate(row["facts"]), row["name"], row["facts"]) for row in self.__m_rows),
+                key=lambda entry: -entry[0],
             )
             table.delete(*table.get_children())
-            place = 0
-            for rating, name, facts, fixed in rated:
-                problems = [] if fixed else rule.m_problems(facts)
-                place += 0 if fixed else 1
-                resonance = rule.m_resonance(facts)
-                result = "comparison only" if fixed else ", ".join(problems) or "yes"
-                missed, links = facts.get("whisper"), facts.get("links")
-                size = "" if links is None else f"{facts['neurons']} / {links:,}"
+            for place, (rating, name, facts) in enumerate(rated, 1):
+                problems = rule.m_problems(facts)
+                links = facts.get("links")
+                told = [self.s_Share(share) for share in facts.get("kinds") or [None] * 3]
+                lost = " / ".join(self.s_Share(facts.get(key)) for key in ("whisper", "singing"))
                 table.insert(
-                    "", "end", tags=("floor",) if fixed else () if problems else ("good",),
-                    values=("" if fixed else place, name, f"{100 * rating:.1f}",
-                            f"{100 * facts['speech']:.1f}", f"{100 * resonance:.1f}",
-                            "" if fixed else f"{facts['noise']:.0%}",
-                            "" if missed is None else f"{missed:.0%}", size, result),
+                    "", "end", tags=() if problems else ("good",),
+                    values=(place, name, f"{100 * rating:.1f}",
+                            f"{100 * (1.0 - rule.s_Opening(facts)):.1f} %", *told,
+                            self.s_Share(facts.get("noise")), lost,
+                            f"{100 * rule.m_resonance(facts):.1f}",
+                            "" if links is None else f"{facts['neurons']} / {links:,}",
+                            ", ".join(problems) or "yes"),
                 )
             saved = TrainingRating.s_Load(self.__m_store.m_root).m_to_dict()
             same = saved == rule.m_to_dict()
@@ -317,6 +325,16 @@ class RatingTab:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_Share(share: float | None) -> str:
+        """Return a share in percent; a dash when it was not tested."""
+        try:
+            return "-" if share is None else f"{share:.0%}"
+        except (TypeError, ValueError):
+            return "-"
         finally:
             pass
 

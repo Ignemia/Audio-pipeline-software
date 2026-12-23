@@ -172,11 +172,11 @@ class ChampionTranslator:
         """Write the network, one history line and the status."""
         try:
             error = max(1e-6, 1.0 - rating)
-            note = {"kind": "hybrid", "facts": facts, "dev_auc": round(facts["speech"], 4),
+            note = {"kind": "hybrid", "facts": facts, "dev_auc": TrainingRating.s_Opening(facts),
                     "hidden_layers": LayerDepthBuilder.s_Depth(genome)}
             path = Formant_Store_Evolved(folder, genome, data.m_scale, error, note)
             record = {"step": self.__m_steps, "batch_loss": error, "dev_loss": error,
-                      "best_dev_loss": error, "dev_auc": facts["speech"]}
+                      "best_dev_loss": error, "dev_auc": TrainingRating.s_Opening(facts)}
             history = folder / EvolutionRunStore.HISTORY_FILE
             EvolutionRunFolder.s_Write(history, (json.dumps(record) + "\n").encode("utf-8"))
             self.__m_link.m_write_status(

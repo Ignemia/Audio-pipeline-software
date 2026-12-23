@@ -1,6 +1,7 @@
 """What counts as a good network: the one rule every method is trained and compared by."""
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -10,22 +11,27 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 
 
 class TrainingRating:
-    """Rating = (speech ^ p x whispers ^ w x resonance) ^ (1 / (p + w + 1)).
+    """Rating = weighted geometric mean of opening, whispers, singing and the right kind.
 
-    All parts use one scale: 0.5 is worthless (speech: guessing; whispers: they look like noise;
-    resonance: the fixed bands of an average voice), 1 is perfect. As a product, no part can hide
-    a bad other one. A network that is always open tells nothing apart and earns nothing. Whispers
-    dropped as noise then cut the rating along a cubic curve: nothing up to the accepted share,
-    everything at the most a network can survive. The size of an evolved network is judged by
-    zones, for hidden neurons and for connections: nothing in the goldilocks zone, a small and
-    gradually rising cut up to the edge of the acceptable zone, and a very steep one beyond it.
+    Opening is 1 less the opening error, whispers and singing are how well they are told from
+    noise, the right kind how often speech, whisper and singing are called what they are. On this
+    one scale 0.5 is worthless and 1 perfect. As a product, no part can hide a bad other one. A
+    network that is always open tells nothing apart and earns nothing.
+
+    Whispers and singing dropped as noise then cut the rating along a cubic curve: nothing up to
+    the free share, everything at the most a network can survive. The size of an evolved network
+    is judged by zones, for hidden neurons and for connections: nothing in the goldilocks zone, a
+    small and gradually rising cut up to the edge of the acceptable zone, and a very steep one
+    beyond it. Resonances only ever add: up to the bonus, for bands better than the fixed ones of
+    an average voice. Accepted is a network by two tests: its opening error and the right kind.
     """
 
     FILE: str = "rating.json"
     FORMANTS: int = 5
-    # cut = LINEAR x way + (1 - LINEAR) x way^3; way: 0 at the accepted share, 1 at the survivable.
+    KINDS: tuple[str, ...] = ("speech", "whisper", "singing")  # in the order of VoiceKind
+    # cut = LINEAR x way + (1 - LINEAR) x way^3; way: 0 at the free share, 1 at the survivable.
     # With 2 % and 50 % this LINEAR makes 10 % dropped cost 10 % of the rating.
-    WHISPER_LINEAR: float = 0.589
+    CUT_LINEAR: float = 0.589
     LEAST_SPAN: float = 0.05  # between those two shares
     LEAST_LEFT: float = 0.01  # of the rating, so that eliminated networks still have an order
     LEAST_FLOOR: float = 0.05  # with a single voice the average is perfect: keep the scale sane
@@ -40,7 +46,13 @@ class TrainingRating:
         "opening_penalty": (0.0, 1.0),
         "open_time_penalty": (0.0, 10.0),
         "whisper_power": (0.0, 10.0),
+        "free_whisper": (0.0, 1.0),
         "survive_whisper": (0.1, 1.0),
+        "singing_power": (0.0, 10.0),
+        "free_singing": (0.0, 1.0),
+        "survive_singing": (0.1, 1.0),
+        "kinds_power": (0.0, 10.0),
+        "resonance_bonus": (0.0, 0.2),
         "neurons_acceptable_min": (0.0, 200.0),
         "neurons_goldilocks_min": (0.0, 200.0),
         "neurons_goldilocks_max": (0.0, 200.0),
@@ -51,10 +63,8 @@ class TrainingRating:
         "links_acceptable_max": (0.0, 8000.0),
         "small_penalty": (0.0, 0.5),
         "steep_penalty": (0.1, 10.0),  # never 0: a larger excess must always cost more
-        "accept_speech": (0.5, 1.0),
-        "accept_noise": (0.0, 1.0),
-        "accept_whisper": (0.0, 1.0),
-        "accept_resonance": (0.0, 1.0),
+        "accept_error": (0.0, 0.5),
+        "accept_kinds": (0.5, 1.0),
     }
 
     # the edges of each measure, from the smallest to the largest
@@ -70,7 +80,13 @@ class TrainingRating:
             self.m_opening_penalty: float = 0.1  # for a scene without speech that opens at all
             self.m_open_time_penalty: float = 6.0  # for the share of all noise let through
             self.m_whisper_power: float = 4.0  # for telling whispers from noise
+            self.m_free_whisper: float = 0.02  # share of dropped whispers that costs nothing
             self.m_survive_whisper: float = 0.5
+            self.m_singing_power: float = 2.0  # for telling singing from noise
+            self.m_free_singing: float = 0.10
+            self.m_survive_singing: float = 0.40
+            self.m_kinds_power: float = 4.0  # for the right kind of voice
+            self.m_resonance_bonus: float = 0.05  # most that good bands add
             self.m_neurons_acceptable_min: float = 8.0
             self.m_neurons_goldilocks_min: float = 12.0
             self.m_neurons_goldilocks_max: float = 32.0
@@ -82,10 +98,8 @@ class TrainingRating:
             self.m_small_penalty: float = 0.05
             self.m_steep_penalty: float = 2.0
             self.m_formant_weights: list[float] = [1.0] * self.FORMANTS
-            self.m_accept_speech: float = 0.90
-            self.m_accept_noise: float = 0.25
-            self.m_accept_whisper: float = 0.02
-            self.m_accept_resonance: float = 0.55
+            self.m_accept_error: float = 0.025
+            self.m_accept_kinds: float = 0.80
             self.m_floor: dict[str, Any] = self.AVERAGE_VOICE
         except Exception as exc:
             raise RuntimeError("Failed to initialize TrainingRating") from exc
@@ -184,22 +198,49 @@ class TrainingRating:
         finally:
             pass
 
+    def m_bonus(self, facts: dict[str, Any]) -> float:
+        """Return what the rating is multiplied by for its resonances: never less than 1."""
+        try:
+            better = 2.0 * (self.m_resonance(facts) - 0.5)
+            return 1.0 + self.m_resonance_bonus * min(1.0, max(0.0, better))
+        except Exception:
+            return 1.0
+        finally:
+            pass
+
     def m_whisper_cut(self, dropped: Any) -> Any:
-        """Return the share of the rating lost for a share of dropped whispers (number or tensor).
+        """Return the share of the rating lost for a share of dropped whispers."""
+        try:
+            return self.__m_cut(dropped, self.m_free_whisper, self.m_survive_whisper)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_singing_cut(self, dropped: Any) -> Any:
+        """Return the share of the rating lost for a share of dropped singing."""
+        try:
+            return self.__m_cut(dropped, self.m_free_singing, self.m_survive_singing)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_cut(self, dropped: Any, free: float, most: float) -> Any:
+        """Return the cut for a dropped share (number or tensor).
 
         Past the survivable share it keeps rising in a straight line, so training always has a
         direction to improve in.
         """
         try:
-            span = max(self.LEAST_SPAN, self.m_survive_whisper - self.m_accept_whisper)
-            way = (dropped - self.m_accept_whisper) / span
+            way = (dropped - free) / max(self.LEAST_SPAN, most - free)
             way = way * (way > 0.0)
             over = (way - 1.0) * (way > 1.0)
-            inside, cubic = way - over, 1.0 - self.WHISPER_LINEAR
-            curve = self.WHISPER_LINEAR * inside + cubic * inside**3
-            return curve + (self.WHISPER_LINEAR + 3.0 * cubic) * over
+            inside, cubic = way - over, 1.0 - self.CUT_LINEAR
+            curve = self.CUT_LINEAR * inside + cubic * inside**3
+            return curve + (self.CUT_LINEAR + 3.0 * cubic) * over
         except Exception as exc:
-            raise ValueError(f"whispers cannot be weighed: {exc}") from exc
+            raise ValueError(f"dropped voices cannot be weighed: {exc}") from exc
         finally:
             pass
 
@@ -232,19 +273,63 @@ class TrainingRating:
         finally:
             pass
 
+    def m_kind_parts(self, facts: dict[str, Any]) -> list[tuple[float | None, float]]:
+        """Return each kind's share of right answers with its part of the importance."""
+        try:
+            shares = facts.get("kinds") or []
+            return [(share, self.m_kinds_power / len(self.KINDS)) for share in shares]
+        except Exception:
+            return []
+        finally:
+            pass
+
+    @staticmethod
+    def s_Opening(facts: dict[str, Any]) -> float:
+        """Return how well a measured network opens for voices only: 1 less its opening error."""
+        try:
+            return round(1.0 - float(facts["opening_error"]), 4)
+        except (KeyError, TypeError, ValueError):
+            return 0.0
+        finally:
+            pass
+
+    @staticmethod
+    def s_DescribeKinds(facts: dict[str, Any]) -> str:
+        """Return in words how often each kind of voice is recognised; empty when not measured."""
+        try:
+            pairs = zip(TrainingRating.KINDS, facts["kinds"], strict=True)
+            return ", ".join(f"{name} {share:.0%}" for name, share in pairs if share is not None)
+        except (KeyError, TypeError, ValueError):
+            return ""
+        finally:
+            pass
+
+    @staticmethod
+    def s_Mean(parts: list[tuple[float | None, float]]) -> float:
+        """Return the geometric mean of (value, importance); None was not tested and is left out."""
+        try:
+            known = [(max(0.0, value), power) for value, power in parts if value is not None]
+            total = sum(power for _, power in known)
+            product = math.prod(value**power for value, power in known)
+            return product ** (1.0 / total) if total > 0.0 else 0.0
+        except Exception as exc:
+            raise ValueError(f"no mean: {exc}") from exc
+        finally:
+            pass
+
     def m_rate(self, facts: dict[str, Any]) -> float:
         """Return the overall rating, 0 to 1."""
         try:
-            power, apart = self.m_speech_power, facts.get("whisper_apart")
-            speech, reward = max(0.0, facts["speech"]), self.m_whisper_power
-            if apart is None:  # no whispers to test, or not measured yet
-                apart, reward = 1.0, 0.0
-            rating = speech**power * apart**reward * self.m_resonance(facts)
-            rating = rating ** (1.0 / (power + reward + 1.0))
-            cut = self.m_whisper_cut(facts.get("whisper") or 0.0)
-            size = self.m_size_cut(facts.get("neurons"), facts.get("links"))
-            left = max(0.0, 1.0 - cut) * max(0.0, 1.0 - size)
-            return float(rating * max(self.LEAST_LEFT, left))
+            rating = self.s_Mean([
+                (1.0 - facts["opening_error"], self.m_speech_power),
+                (facts.get("whisper_apart"), self.m_whisper_power),
+                (facts.get("singing_apart"), self.m_singing_power),
+                *self.m_kind_parts(facts),
+            ])
+            left = max(0.0, 1.0 - self.m_whisper_cut(facts.get("whisper") or 0.0))
+            left *= max(0.0, 1.0 - self.m_singing_cut(facts.get("singing") or 0.0))
+            left *= max(0.0, 1.0 - self.m_size_cut(facts.get("neurons"), facts.get("links")))
+            return min(1.0, float(rating * max(self.LEAST_LEFT, left) * self.m_bonus(facts)))
         except KeyError:
             return 0.0
         finally:
@@ -260,26 +345,22 @@ class TrainingRating:
             pass
 
     def m_problems(self, facts: dict[str, Any]) -> list[str]:
-        """Return what keeps a measured network from being accepted; empty when it passes."""
+        """Return what keeps a measured network from being accepted; empty when it passes.
+
+        Only these two tests count, whatever else the network does badly.
+        """
         try:
-            resonance = self.m_resonance(facts)
-            problems = []
-            if facts["speech"] < self.m_accept_speech:
+            error, problems = float(facts["opening_error"]), []
+            if error >= self.m_accept_error:
                 problems.append(
-                    f"speech {100 * facts['speech']:.1f} < {100 * self.m_accept_speech:.0f}"
+                    f"opening error {100 * error:.1f} %, must be below "
+                    f"{100 * self.m_accept_error:.1f} %"
                 )
-            if facts["noise"] > self.m_accept_noise:
-                problems.append(f"noise {facts['noise']:.0%} > {self.m_accept_noise:.0%}")
-            if "whisper" not in facts:
-                problems.append("whispers not measured")
-            elif (facts["whisper"] or 0.0) > self.m_accept_whisper:  # None: no whispers to test
-                problems.append(
-                    f"whispers dropped {facts['whisper']:.0%} > {self.m_accept_whisper:.0%}"
-                )
-            if resonance < self.m_accept_resonance:
-                problems.append(
-                    f"resonance {100 * resonance:.1f} < {100 * self.m_accept_resonance:.0f}"
-                )
+            for name, share in zip(self.KINDS, facts["kinds"], strict=True):
+                if share is not None and share < self.m_accept_kinds:
+                    problems.append(
+                        f"{name} recognised {share:.0%}, must be {self.m_accept_kinds:.0%}"
+                    )
             return problems
         except Exception:
             return ["not measured"]

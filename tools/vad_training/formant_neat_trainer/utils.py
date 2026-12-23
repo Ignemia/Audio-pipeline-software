@@ -3,13 +3,13 @@
 import copy
 import json
 import math
+import pickle
 import random
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy.stats import rankdata
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
@@ -19,13 +19,13 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.pair_breeder import PairBreeder
 from tools.vad_training.population_evaluator import PopulationEvaluator
-from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.population_evaluator.utils import Population_Outliers, Population_Size
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_founders import RoundFounders
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
-from tools.vad_training.training_rating.utils import Rating_Measure
+from tools.vad_training.training_rating.utils import Rating_Apart, Rating_Measure
 from tools.vad_training.training_settings import TrainingSettings
 
 SCORED_SCENES: int = 128  # for the final score of the parents
@@ -159,7 +159,8 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
 def Formant_Found(population: Any, folder: Path, settings: TrainingSettings) -> int:
     """Put the networks of the last round into a new population; returns how many.
 
-    They replace random small networks, which fill all other places.
+    They replace random small networks, which fill all other places. The best network of all
+    runs, if any is known yet, takes its places in every batch.
     """
     try:
         parents, breeding = RoundParents.s_Load(folder), population.reproduction
@@ -194,8 +195,10 @@ def Formant_Found(population: Any, folder: Path, settings: TrainingSettings) -> 
             breeding.m_found(genome, ChampionSeeder.PROTECTED)
             if any(original is like for like in parents.m_likes):
                 breeding.m_likes.m_like(LikedNetwork(genome, "last round"), genome)
-        breeding.m_randoms.m_start(set(keys[len(founders) :]))
-        config = population.config
+        config, everyone = population.config, population.population
+        spare = keys[len(founders) :] or keys[::-1]
+        breeding.m_leaders.m_breed(breeding, genes, everyone, list(spare), {})
+        breeding.m_randoms.m_start(set(keys[len(founders) :]) & set(everyone))
         population.species = config.species_set_type(
             config.species_set_config, population.reporters
         )
@@ -203,6 +206,61 @@ def Formant_Found(population: Any, folder: Path, settings: TrainingSettings) -> 
         return len(founders)
     except Exception as exc:
         raise ValueError(f"the first generation cannot be built: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Deal(
+    dice: np.random.Generator, members: list[Any], first: list[int], count: int
+) -> list[np.ndarray]:
+    """Deal the candidates into batches at random; those named in first evenly, in that order."""
+    try:
+        places = {genome.key: index for index, genome in enumerate(members)}
+        chosen = [places[key] for key in dict.fromkeys(first) if key in places]
+        rest = [index for index in range(len(members)) if index not in set(chosen)]
+        order = chosen + (list(dice.permutation(rest)) if count > 1 else rest)
+        return [np.array(order[start::count], dtype=np.int64) for start in range(count)]
+    except Exception as exc:
+        raise ValueError(f"candidates cannot be dealt: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Errors(
+    evaluator: PopulationEvaluator, members: list[Any], groups: list[np.ndarray],
+    batches: list[tuple[np.ndarray, np.ndarray, np.ndarray]],
+) -> np.ndarray:
+    """Return the error of every candidate on the scenes of its batch."""
+    try:
+        errors, large = np.zeros(len(members)), Population_Outliers(members)
+        for group, batch in zip(groups, batches, strict=True):
+            for part in (group[~large[group]], group[large[group]]):
+                if not part.size:
+                    continue
+                if not evaluator.m_compile([members[index] for index in part]):
+                    raise RuntimeError("population could not be compiled")
+                errors[part] = evaluator.m_evaluate(*batch)
+            lost = errors[group] >= evaluator.INVALID_LOSS  # all of one part were unusable
+            if lost.any() and not lost.all():
+                worst = errors[group[~lost]].max()
+                errors[group[lost]] = worst + evaluator.INVALID_MARGIN
+        return errors
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Formant_Read_Best(folder: Path, runner: str, model: str) -> tuple[tuple[float, Any], float]:
+    """Return the front runner of a run that goes on, and its opening score (our own files)."""
+    try:
+        if not (folder / runner).is_file():
+            return (float("inf"), None), 0.0
+        best = pickle.loads((folder / runner).read_bytes())
+        document = json.loads((folder / model).read_text(encoding="utf-8"))
+        return best, float(document[N.KEY_METADATA].get("dev_auc", 0.0))
+    except Exception as exc:
+        raise ValueError(f"the best network cannot be read: {exc}") from exc
     finally:
         pass
 
@@ -326,16 +384,15 @@ def Formant_Band_Targets(bands: np.ndarray) -> np.ndarray:
 
 
 def Formant_Activation_Auc(outputs: np.ndarray, labels: np.ndarray) -> float:
-    """Return how well output 0 ranks speech hops above the others (1.0 perfect)."""
+    """Return how well the first output ranks voices above noise (1.0 perfect).
+
+    Speech, whispers and singing count the same. This is 1 less the rating's opening error.
+    """
     try:
-        score = outputs[:, K.BURN_IN_HOPS :, 0].ravel()
-        truth = labels[:, K.BURN_IN_HOPS :].ravel()
-        positives = int(truth.sum())
-        if positives == 0 or positives == truth.shape[0]:
-            return float("nan")
-        ranks = rankdata(score)
-        above = ranks[truth].sum() - positives * (positives + 1) / 2
-        return float(above / (positives * (truth.shape[0] - positives)))
+        burn = K.BURN_IN_HOPS
+        ranks = Rating_Apart(outputs[:, burn:, N.OPEN], labels[:, burn:].astype(np.int8))
+        known = [rank for rank in ranks if rank is not None]
+        return sum(known) / len(known) if known else float("nan")
     except Exception:
         return float("nan")
     finally:
@@ -346,7 +403,7 @@ def Formant_Write_Model(path: Path, weights: SpeechNetworkWeights, note: dict[st
     """Write a model file the app can load."""
     try:
         document = {
-            N.KEY_SCHEMA: weights.m_get_schema(),
+            N.KEY_SCHEMA: N.SCHEMA_VERSION,
             N.KEY_METADATA: {key: str(value) for key, value in note.items()},
             N.KEY_NETWORKS: {N.MAIN_NETWORK: weights.m_to_dict()},
         }

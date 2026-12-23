@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator.utils import Population_Size
@@ -41,11 +42,11 @@ class TestFormantGenome:
 
     @staticmethod
     def c_HighLinks(genome: Any) -> int:
-        """Count links into outputs 7 to 10 or from the four high bands."""
+        """Count links into the outputs of formants 4 and 5 or from the four high bands."""
         try:
             return sum(
                 1 for source, target in genome.connections
-                if target in (7, 8, 9, 10) or source in (-13, -14, -15, -16)
+                if target in (10, 11, 12, 13) or source in (-13, -14, -15, -16)
             )
         except Exception:
             raise
@@ -62,8 +63,9 @@ class TestFormantGenome:
             assert all(genome.m_get_active_formants() == (0, 1, 2) for genome in genomes)
             sizes = [Population_Size(genome) for genome in genomes]
             assert {size["neurons"] for size in sizes} == set(range(8, 13))
-            assert max(TrainingRating().m_size_cut(**size) for size in sizes) <= 0.05, "accepted"
-            assert len({key for genome in genomes for key in genome.nodes if key > 10}) == 12
+            assert max(TrainingRating().m_size_cut(**size) for size in sizes) <= 0.06, "accepted"
+            hidden = {key for genome in genomes for key in genome.nodes if key >= N.OUTPUT_COUNT}
+            assert len(hidden) == 12
             for genome in genomes:
                 genome.mutate(settings)
             switched = [genome for genome in genomes if len(genome.m_get_active_formants()) > 3]

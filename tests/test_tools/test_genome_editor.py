@@ -52,13 +52,13 @@ class TestGenomeEditor:
             assert editor.m_remove((hidden[1],)).m_is_ok()
             assert editor.m_check().m_is_ok()
             edited = editor.m_get_genome()
-            weights = Population_Genome_Weights(edited, np.zeros(16), np.ones(16), 11)
+            weights = Population_Genome_Weights(edited, np.zeros(16), np.ones(16), N.OUTPUT_COUNT)
             assert weights.m_layers.shape[0] == len(edited.nodes)
             child = type(edited)(5000)
             edited.fitness, population.population[2].fitness = 2.0, 1.0
             settings = population.config.genome_config
             child.configure_crossover(edited, population.population[2], settings)
-            assert set(child.nodes) >= set(range(11))
+            assert set(child.nodes) >= set(range(N.OUTPUT_COUNT))
             after = pickle.dumps(self.c_Values(edited))
             while editor.m_undo():
                 pass

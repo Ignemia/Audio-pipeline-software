@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
@@ -43,7 +44,7 @@ class TeacherJudge:
             pass
 
     def m_measure(self, answers: Any, scenes: tuple[Any, Any, Any]) -> dict[str, Any]:
-        """Return the facts about one network's answers (scenes, hops, 11)."""
+        """Return the facts about one network's answers (scenes, hops, outputs)."""
         try:
             facts = Rating_Measure(
                 answers.float().cpu().numpy(), scenes[1].cpu().numpy(), scenes[2].cpu().numpy()
@@ -77,10 +78,10 @@ class TeacherJudge:
             pass
 
     def m_judge_error(self, answers: Any, scenes: tuple[Any, Any, Any]) -> float:
-        """Return the training error of answers (scenes, hops, 11), with LOUD when too loud."""
+        """Return the training error of answers (scenes, hops, outputs), with LOUD when too loud."""
         try:
             error = float(Teacher_Losses(
-                self.__m_torch, self.m_rule, answers[None], scenes[1], scenes[2], True
+                self.__m_torch, self.m_rule, answers[None], scenes[1], True
             )[0])
             loud = float(Teacher_Open_Noise(answers[None], scenes[1])[0]) >= TeacherRating.LOUDEST
             return error + self.LOUD * loud
@@ -100,7 +101,7 @@ class TeacherJudge:
             pass
 
     def m_open(self, genome: Any) -> Any:
-        """Return a copy whose speech output opens where the GRU's rule likes it best.
+        """Return a copy whose first output opens the gate where the GRU's rule likes it best.
 
         Only the bias of that output moves. The training scenes decide.
         """
@@ -111,7 +112,7 @@ class TeacherJudge:
                 family = []
                 for step in steps:
                     version = pickle.loads(pickle.dumps(best))
-                    node, limit = version.nodes[0], GenomeEditor.BIAS_LIMIT
+                    node, limit = version.nodes[N.OPEN], GenomeEditor.BIAS_LIMIT
                     node.bias = max(-limit, min(limit, node.bias + step))
                     family.append(version)
                 marks = []
@@ -127,7 +128,7 @@ class TeacherJudge:
             pass
 
     def __m_run(self, genomes: list[Any], scenes: tuple[Any, Any, Any]) -> Any:
-        """Return the answers of several networks (networks, scenes, hops, 11)."""
+        """Return the answers of several networks (networks, scenes, hops, outputs)."""
         try:
             sound = scenes[0]
             network = EvolvedTorchNetwork(self.__m_torch, genomes, K.BAND_COUNT, sound.device)

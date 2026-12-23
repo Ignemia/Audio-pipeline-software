@@ -121,7 +121,7 @@ class FormantDetector:
             decision = self.__m_decisions[self.__m_hop_count]
             if not usable or not network.m_step_into(features, self.__m_raw):
                 features.fill(0.0)
-                decision.m_activate_probability = 0.0  # unusable audio never opens the gate
+                decision.m_close()  # unusable audio never opens the gate
             else:
                 decision.m_update(self.__m_raw)
             self.__m_hop_count += 1
