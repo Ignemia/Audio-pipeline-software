@@ -20,7 +20,13 @@ const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const limit = computed(() => Number(props.s.limit ?? 28));
 const stability = computed(() => Number(props.s.stabilityMs ?? 0));
 const device = computed(() => String(props.s.device ?? 'auto'));
-const engine = computed(() => (props.s.model === 'auto' ? modelsFor(denoiseStore.status, device.value)[0] ?? 'dpdfnet8' : String(props.s.model)));
+// Automatic may have fallen back to another model, so the running one counts when it is on this device.
+const engine = computed(() => {
+  if (props.s.model !== 'auto') return String(props.s.model);
+  const node = denoiseStore.status?.node;
+  if (node?.engine && (device.value === 'auto' || findDevice(denoiseStore.status, device.value)?.key === node.device)) return node.engine;
+  return modelsFor(denoiseStore.status, device.value)[0] ?? 'dpdfnet8';
+});
 const onGameCard = computed(() => Boolean(findDevice(denoiseStore.status, device.value)?.used_by_games));
 const demanding = computed(() => DENOISE_DEMANDING.includes(engine.value));
 const priorityOn = computed(() => (props.s.gpuPriority === 'on' || (props.s.gpuPriority !== 'off' && demanding.value)));
@@ -43,20 +49,20 @@ function setPreset(id: string, presetLimit: number): void {
 
 <template>
   <div class="ra-param-grid">
-    <DenoiseLiveCard />
+    <DenoiseLiveCard :adv="adv" :is-muted="s.failPolicy === 'mute'" />
     <DenoiseDeviceCard :s="s" />
-    <div class="ra-param-card" style="grid-column: span 2;">
+    <div class="ra-param-card ra-param-card--wide">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Strength</span><HelpBtn k="denoise_limit" /></span>
         <span id="val-denoise-lim" class="ra-param-val">{{ limit >= DENOISE_LIMIT_MAX_DB ? 'Full' : `${limit} dB` }}</span>
       </div>
       <div class="ra-seg-options">
-        <button v-for="preset in DENOISE_PRESETS" :key="preset.id" :id="`btn-denoise-preset-${preset.id}`" class="ra-seg-opt-btn" :class="{ 'is-active': s.preset === preset.id }" @click="setPreset(preset.id, preset.limit)">{{ preset.label }}</button>
+        <button v-for="preset in DENOISE_PRESETS" :key="preset.id" :id="`btn-denoise-preset-${preset.id}`" class="ra-seg-opt-btn" :class="{ 'is-active': s.preset === preset.id }" :aria-pressed="s.preset === preset.id" @click="setPreset(preset.id, preset.limit)">{{ preset.label }}</button>
       </div>
-      <input id="slider-denoise-limit" type="range" class="ra-param-slider" :min="DENOISE_LIMIT_MIN_DB" :max="DENOISE_LIMIT_MAX_DB" step="1" :value="limit" @input="setLimit(val($event))">
+      <input id="slider-denoise-limit" type="range" class="ra-param-slider" aria-label="Noise removal strength" :min="DENOISE_LIMIT_MIN_DB" :max="DENOISE_LIMIT_MAX_DB" step="1" :value="limit" @input="setLimit(val($event))">
     </div>
-    <div v-if="onGameCard" id="ra-denoise-priority-card" class="ra-param-card" style="grid-column: span 2;">
-      <label class="ra-param-label-row" style="justify-content:flex-start; gap:8px; cursor:pointer;">
+    <div v-if="onGameCard" id="ra-denoise-priority-card" class="ra-param-card ra-param-card--wide">
+      <label class="ra-param-label-row ra-check-row">
         <input id="chk-denoise-priority" type="checkbox" :checked="priorityOn" @change="applyPopupToggle('gpuPriority', ($event.target as HTMLInputElement).checked ? 'on' : 'off')">
         <span>Prioritize denoise on GPU scheduler</span>
       </label>
@@ -69,8 +75,8 @@ function setPreset(id: string, presetLimit: number): void {
       <div class="ra-param-card">
         <div class="ra-param-label-row"><span class="ra-param-name-wrap"><span>When the PC can't keep up</span><HelpBtn k="denoise_fail" /></span></div>
         <div class="ra-seg-options">
-          <button class="ra-seg-opt-btn" :class="{ 'is-active': s.failPolicy !== 'mute' }" @click="applyPopupToggle('failPolicy', 'dry')">Let my mic through</button>
-          <button class="ra-seg-opt-btn" :class="{ 'is-active': s.failPolicy === 'mute' }" @click="applyPopupToggle('failPolicy', 'mute')">Mute</button>
+          <button class="ra-seg-opt-btn" :class="{ 'is-active': s.failPolicy !== 'mute' }" :aria-pressed="s.failPolicy !== 'mute'" @click="applyPopupToggle('failPolicy', 'dry')">Let my mic through</button>
+          <button class="ra-seg-opt-btn" :class="{ 'is-active': s.failPolicy === 'mute' }" :aria-pressed="s.failPolicy === 'mute'" @click="applyPopupToggle('failPolicy', 'mute')">Mute</button>
         </div>
       </div>
       <div class="ra-param-card">
@@ -78,7 +84,7 @@ function setPreset(id: string, presetLimit: number): void {
           <span class="ra-param-name-wrap"><span>Extra stability buffer</span><HelpBtn k="denoise_stability" /></span>
           <span class="ra-param-val">{{ stability }} ms</span>
         </div>
-        <input id="slider-denoise-stability" type="range" class="ra-param-slider" min="0" :max="DENOISE_STABILITY_MAX_MS" step="5" :value="stability" @input="s.stabilityMs = Number(val($event))">
+        <input id="slider-denoise-stability" type="range" class="ra-param-slider" aria-label="Extra stability buffer in milliseconds" min="0" :max="DENOISE_STABILITY_MAX_MS" step="5" :value="stability" @input="s.stabilityMs = Number(val($event))">
       </div>
     </template>
   </div>

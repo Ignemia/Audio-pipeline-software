@@ -1,9 +1,9 @@
 // Port of legacy updateNodeCardStats + the static node-card markup: badge text/class and
 // parameter rows for each canvas node, derived from the committed node state.
-import { denoiseEngineName } from '../constants/denoiseConstants';
+import { DENOISE_LIMIT_MAX_DB, denoiseEngineName } from '../constants/denoiseConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
 import { num } from './apiValues';
-import { denoiseStore } from './denoiseApi';
+import { denoiseStore, type DenoiseHealth } from './denoiseApi';
 import { outputRouting } from './wsOutputRouting';
 
 export interface CardRow {
@@ -54,21 +54,33 @@ function aecView(s: NodeBaseState): CardView {
   };
 }
 
+// Badge and status words of the denoise card; they say what the panel says.
+const DENOISE_CARD_WORDS: Record<DenoiseHealth, { badge: string; status: string }> = {
+  not_built: { badge: 'OFF', status: 'Not in pipeline' },
+  off: { badge: 'OFF', status: 'Off' },
+  warming_up: { badge: 'WAIT', status: 'Starting' },
+  running: { badge: 'AI', status: 'Running' },
+  dry: { badge: 'PAUSED', status: 'Paused: PC too slow' },
+  missing_model: { badge: 'INACTIVE', status: 'Not active' },
+  fault: { badge: 'PROBLEM', status: 'Problem' },
+};
+
 function denoiseView(s: NodeBaseState): CardView {
   const node = denoiseStore.status?.node;
   const built = Boolean(node && node.health !== 'not_built');
   const engine = node?.engine ? denoiseEngineName(node.engine) : denoiseEngineName(String(s.model ?? 'auto'));
   const troubled = node?.health === 'dry' || node?.health === 'fault';
   const resting = node?.health === 'running' && node.asleep;
-  const state = !node ? '--' : !built ? 'Not built yet' : resting ? 'resting' : node.health.replace('_', ' ');
+  const words = node?.health ? DENOISE_CARD_WORDS[node.health] : null;
+  const state = !words ? '--' : resting ? 'Resting' : words.status;
   return {
-    badge: built && node?.health === 'running' ? 'AI' : built ? 'CHECK' : 'PASS',
+    badge: words?.badge ?? '--',
     badgeClass: s.bypassed || !built ? 'ra-badge-bypassed' : troubled ? 'ra-badge-warning' : 'ra-badge-active',
     badgeId: 'stat-denoise-badge',
     rows: [
       { label: 'Engine:', value: engine, id: 'stat-denoise-model' },
       { label: 'Status:', value: state, id: 'stat-denoise-state' },
-      { label: 'Limit:', value: `${s.limit} dB`, id: 'stat-denoise-limit' },
+      { label: 'Strength:', value: Number(s.limit) >= DENOISE_LIMIT_MAX_DB ? 'Full' : `${s.limit} dB`, id: 'stat-denoise-limit' },
     ],
   };
 }

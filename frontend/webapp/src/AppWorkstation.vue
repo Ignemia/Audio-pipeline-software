@@ -11,7 +11,7 @@ import ProfilePicker from './components/ProfilePicker.vue';
 import TopRibbon from './components/TopRibbon.vue';
 import WorkstationHeader from './components/WorkstationHeader.vue';
 import { WIN_BOUNDS } from './constants/pipelineDefaults';
-import { askOnFirstStart } from './workstation/profilesApi';
+import { askOnFirstStart, closeProfiles, profileStore } from './workstation/profilesApi';
 import { showSettingsNotice } from './workstation/settingsNotice';
 import { disposeBridge, initBridge } from './workstation/wsBridge';
 import { cancelGlobalPopup, openGlobalPopup } from './workstation/wsGlobalPopup';
@@ -75,6 +75,10 @@ function onKeydown(ev: KeyboardEvent): void {
   if (ev.key !== 'Escape') return;
   if (ui.help) {
     closeHelp();
+    return;
+  }
+  if (profileStore.open) {
+    void closeProfiles();
     return;
   }
   cancelNodePopup();

@@ -10,7 +10,7 @@ from src.dsp_nodes.denoise.enums import DenoiseHealth
 
 
 class DenoiseStatusReporter:
-    """Only reads; never changes what runs."""
+    """Never changes what runs."""
 
     def __init__(
         self,
@@ -23,8 +23,19 @@ class DenoiseStatusReporter:
             self.__m_worker: DenoiseInferenceWorker = worker
             self.__m_loader: DenoiseEngineLoader = loader
             self.__m_priority: DenoisePriorityController = priority
+            self.__m_restart_problem: str = ""
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseStatusReporter") from exc
+        finally:
+            pass
+
+    def m_set_restart_problem(self, message: str) -> bool:
+        """Keep why a needed restart did not happen, for the next status."""
+        try:
+            self.__m_restart_problem = message
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -75,6 +86,7 @@ class DenoiseStatusReporter:
             status["on_game_card"] = loader.m_is_on_game_card()
             status["gpu_priority"] = self.__m_priority.m_is_on()
             status["gpu_priority_message"] = self.__m_priority.m_get_message()
+            status["restart_problem"] = self.__m_restart_problem
             return status
         except Exception as exc:
             raise RuntimeError(f"Denoise status failed: {exc}") from exc

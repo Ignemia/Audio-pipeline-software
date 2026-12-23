@@ -2,14 +2,22 @@
 import type { DenoiseDevice, DenoiseStatus } from '../../workstation/denoiseApi';
 import { denoiseEngineName } from '../../constants/denoiseConstants';
 
-export function statusHeadline(status: DenoiseStatus | null): string {
+const sentence = (text: string): string => `${text.replace(/\.$/, '')}.`;
+
+/** One sentence about what happens now; isMuted is the "can't keep up" choice Mute. */
+export function statusHeadline(status: DenoiseStatus | null, isMuted: boolean, isOffline: boolean): string {
+  if (isOffline) return 'The app is not answering. Check that it is still running.';
   if (!status) return 'Checking your computer…';
-  if (status.node.health === 'not_built') return 'AI Denoise is not part of this pipeline.';
-  if (status.node.health === 'missing_model') return 'Noise removal is not active yet. Download a model to start.';
-  if (status.node.health === 'dry') return 'Noise removal paused: the PC can\'t keep up. Your microphone is passing through.';
-  if (status.node.health === 'warming_up') return 'Starting the noise remover…';
-  if (status.node.health === 'running') return status.node.asleep ? 'Resting while you are silent.' : `Running ${denoiseEngineName(status.node.engine)}.`;
-  return status.node.message || 'Noise removal is off.';
+  const { health, engine, asleep, message } = status.node;
+  const voice = isMuted ? 'Your microphone is muted.' : 'Your microphone is passing through.';
+  if (health === 'not_built') return 'AI Denoise is not part of this pipeline.';
+  if (health === 'missing_model') return `Noise removal is not active. ${sentence(message || 'Download a model to start')} Your microphone is passing through.`;
+  if (health === 'dry') return `Noise removal paused: the PC can't keep up. ${voice}`;
+  // Without a loaded model the microphone always passes through.
+  if (health === 'fault') return `${sentence(message || 'Noise removal has a problem')} ${engine ? voice : 'Your microphone is passing through.'} Restart the app or pick another model.`;
+  if (health === 'warming_up') return 'Starting the noise remover…';
+  if (health === 'running') return asleep ? 'Resting while you are silent.' : `Running ${denoiseEngineName(engine)}.`;
+  return message || 'Noise removal is off.';
 }
 
 export function deviceLine(status: DenoiseStatus | null): string {
@@ -32,7 +40,8 @@ export function recommendation(device: DenoiseDevice): string {
 
 export function inworldLine(status: DenoiseStatus): string {
   if (status.inworld.installed) return `Installed${status.inworld.version ? ` (${status.inworld.version})` : ''}.`;
-  return `${(status.inworld.reason || 'Not installed').replace(/\.$/, '')}. To install it, run this command in the app folder:`;
+  const reason = sentence(status.inworld.reason || 'Not installed');
+  return status.inworld.install_command ? `${reason} To install it, run this command in the app folder:` : reason;
 }
 
 export function priorityWhy(demanding: boolean): string {
@@ -47,7 +56,8 @@ export function priorityEffect(on: boolean): string {
     : 'Your game goes first. When it keeps the card fully busy, parts of your voice may come through unfiltered, or be muted (see "When the PC can\'t keep up" in Advanced).';
 }
 
-export function restartHint(needed: boolean): string {
+export function restartHint(needed: boolean, problem: string): string {
+  if (problem) return `${sentence(problem)} The new choice is not running yet.`;
   return needed
     ? 'The app restarts when you save this choice. Your microphone pauses for a few seconds.'
     : 'One model stays loaded for the whole session. Another model or device restarts the app when you save.';

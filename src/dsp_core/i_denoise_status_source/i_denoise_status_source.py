@@ -15,3 +15,8 @@ class IDenoiseStatusSource(ABC):
     def m_publish_denoise_status(self) -> dict[str, object]:
         """Return what runs and whether a restart is needed; copy it into the telemetry."""
         ...
+
+    @abstractmethod
+    def m_set_restart_problem(self, message: str) -> bool:
+        """Say why a needed restart did not happen; an empty message clears it."""
+        ...

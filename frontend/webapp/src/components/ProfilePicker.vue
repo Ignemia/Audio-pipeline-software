@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { isLowQualityMic, LOW_QUALITY_MIC_HINT } from '../workstation/micOptions';
 import { applyProfile, closeProfiles, profileStore } from '../workstation/profilesApi';
 import { bridge, globalState } from '../workstation/wsState';
@@ -10,17 +10,21 @@ const profile = computed(() => profileStore.profiles.find((item) => item.id === 
 const isDone = computed(() => Boolean(profile.value) && profileStore.current === chosen.value);
 const micHint = computed(() => isLowQualityMic(bridge.inputDevices.find((dev) => dev.name === globalState.mic)));
 
+const dialog = ref<HTMLElement | null>(null);
+
 watch(() => profileStore.open, (open) => {
-  if (open) chosen.value = profileStore.current;
+  if (!open) return;
+  chosen.value = profileStore.current;
+  void nextTick(() => dialog.value?.focus()); // keyboard users start inside the dialog
 });
 </script>
 
 <template>
   <div id="profile-modal" class="ra-modal-overlay" :class="{ 'is-open': profileStore.open }">
-    <div class="ra-modal-window">
+    <div ref="dialog" class="ra-modal-window" role="dialog" aria-modal="true" aria-labelledby="ra-profile-title" tabindex="-1">
       <div class="ra-modal-header">
-        <div class="ra-modal-title">What do you mostly do?</div>
-        <button class="ra-btn-secondary" style="padding: 2px 8px; font-size: 13px;" title="Keep my settings" @click="closeProfiles()">✕</button>
+        <div id="ra-profile-title" class="ra-modal-title">What do you mostly do?</div>
+        <button class="ra-btn-secondary ra-modal-close-btn" title="Keep my settings" aria-label="Keep my settings" @click="closeProfiles()">✕</button>
       </div>
       <div class="ra-modal-body">
         <div class="ra-form-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
@@ -33,8 +37,10 @@ watch(() => profileStore.open, (open) => {
             :class="{ 'is-active': chosen === item.id }"
             role="button"
             tabindex="0"
+            :aria-pressed="chosen === item.id"
             @click="chosen = item.id"
             @keydown.enter="chosen = item.id"
+            @keydown.space.prevent="chosen = item.id"
           >
             <div class="ra-mode-card-header">
               <span class="ra-mode-card-title">{{ item.title }}</span>
@@ -43,7 +49,7 @@ watch(() => profileStore.open, (open) => {
             <div class="ra-form-hint">{{ item.text }}</div>
           </div>
         </div>
-        <label v-if="profile?.asks_for_earbuds" class="ra-form-label" style="display:flex; gap:8px; align-items:center; cursor:pointer;">
+        <label v-if="profile?.asks_for_earbuds" class="ra-form-label ra-check-row">
           <input id="chk-profile-earbuds" v-model="earbuds" type="checkbox">
           <span>I use earbuds or headphones, so no echo has to be removed</span>
         </label>

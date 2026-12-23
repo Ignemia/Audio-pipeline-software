@@ -5,6 +5,9 @@ export interface ParamClarification {
   higher: string;
   lower: string;
   suggestions: string;
+  // Names of the two rows when the setting is a choice, not a number.
+  higherTag?: string;
+  lowerTag?: string;
 }
 
 export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
@@ -281,8 +284,10 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
   denoise_model: {
     title: 'Noise removal model',
     desc: 'The AI model that separates your voice from the noise. The list shows the models that suit the device above. Automatic tests the speed when the app starts and keeps the best one that is fast enough. Another model restarts the app.',
+    higherTag: 'Cleaner',
     higher: 'Inworld, DPDFNet-8 and FastEnhancer-M: cleaner voice, more work.',
-    lower: 'DPDFNet-2 and FastEnhancer-S: lighter.',
+    lowerTag: 'Lighter',
+    lower: 'DPDFNet-2 and FastEnhancer-S: less work.',
     suggestions: 'Leave it on Automatic.'
   },
   denoise_limit: {
@@ -295,22 +300,26 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
   denoise_fail: {
     title: "When the PC can't keep up",
     desc: 'What plays for the moments when the model is too late.',
-    higher: 'Mute: nothing is heard until it recovers.',
-    lower: 'Let my mic through: you stay audible, with the noise.',
+    higherTag: 'Mute',
+    higher: 'Nothing is heard until noise removal recovers.',
+    lowerTag: 'Let my mic through',
+    lower: 'You stay audible, with the noise.',
     suggestions: 'Let my mic through (default).'
   },
   denoise_stability: {
     title: 'Extra stability buffer',
     desc: 'Extra time the noise remover gets before audio is due.',
-    higher: 'Fewer late frames, more delay.',
+    higher: 'Less late audio, more delay.',
     lower: 'Less delay.',
-    suggestions: '0 ms unless the status shows late frames.'
+    suggestions: '0 ms unless Advanced shows late audio.'
   },
   denoise_device: {
     title: 'Run noise removal on',
     desc: 'The part of your computer that does the work. Automatic uses the processor, so your games keep the whole graphics card. On a Mac it uses the graphics part once Inworld is installed.',
-    higher: 'Graphics card or AI processor (NPU): takes the work off the processor. A second card is best, because games do not use it.',
-    lower: 'Processor: works on every computer.',
+    higherTag: 'Graphics card or AI processor (NPU)',
+    higher: 'Takes the work off the processor. A second card is best, because games do not use it.',
+    lowerTag: 'Processor',
+    lower: 'Works on every computer.',
     suggestions: 'Automatic; or your second graphics card or NPU if you have one.'
   },
   lim_ceiling: {

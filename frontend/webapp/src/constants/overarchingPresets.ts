@@ -11,7 +11,7 @@ export interface OverarchingPreset {
 export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
   close_balanced: {
     label: 'Mic Close · Balanced',
-    summary: 'Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF & -6 dB @ 250 Hz mud scoop), sets Gate threshold to -40 dB, applies AI denoise (28 dB limit), gentle 3.2:1 compression, and +6.0 dB intelligibility boost at 4 kHz.',
+    summary: 'Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF & -6 dB @ 250 Hz mud scoop), sets Gate threshold to -40 dB, applies AI denoise (strength 28 dB), gentle 3.2:1 compression, and +6.0 dB intelligibility boost at 4 kHz.',
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = 0.707;
       nodeStates.gate.thresh = -40; nodeStates.gate.closeThresh = -46; nodeStates.gate.floor = -75;
@@ -27,7 +27,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
   },
   close_noisy: {
     label: 'Mic Close · Noisy Room / Keyboard',
-    summary: 'For close mic speech near mechanical keyboards, mouse clicks, or heavy fan noise. Fast-chatter Gate (-36 dB), AI denoise at a 35 dB suppression limit, punchy 3.5:1 compression, and de-mudded EQ with keyboard click roll-off.',
+    summary: 'For close mic speech near mechanical keyboards, mouse clicks, or heavy fan noise. Fast-chatter Gate (-36 dB), AI denoise at strength 35 dB, punchy 3.5:1 compression, and de-mudded EQ with keyboard click roll-off.',
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.hpf.cutoff = 90; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = 0.707;
       nodeStates.gate.thresh = -36; nodeStates.gate.closeThresh = -44; nodeStates.gate.floor = -85;
@@ -43,7 +43,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
   },
   close_construction: {
     label: 'Mic Close · Construction Outside',
-    summary: 'Heavy environmental disturbance. The AI denoiser (44 dB limit) removes drills and street rumbles, 100 Hz HPF brickwall roll-off, tight gate floor (-90 dB), and aggressive -15 dB sub-rumble EQ filtration.',
+    summary: 'Heavy environmental disturbance. The AI denoiser (strength 44 dB) removes drills and street rumbles, 100 Hz HPF brickwall roll-off, tight gate floor (-90 dB), and aggressive -15 dB sub-rumble EQ filtration.',
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.hpf.cutoff = 100; nodeStates.hpf.slope = '24 dB/oct'; nodeStates.hpf.qFactor = 0.707;
       nodeStates.gate.thresh = -34; nodeStates.gate.closeThresh = -42; nodeStates.gate.floor = -90;

@@ -459,6 +459,15 @@ class DenoiseNode(
         finally:
             pass
 
+    def m_set_restart_problem(self, message: str) -> bool:
+        """Say why a needed restart did not happen; an empty message clears it."""
+        try:
+            return self.__m_reporter.m_set_restart_problem(message)
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_publish_denoise_status(self) -> dict[str, object]:
         """Return what runs, how hard it works and whether a restart is needed.
 

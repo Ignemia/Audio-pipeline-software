@@ -49,7 +49,7 @@ function setOpen(open: boolean): void {
 
 export async function openProfiles(): Promise<boolean> {
   if (!(await loadProfiles())) {
-    showToast('Start the Python backend to choose a profile.', 'error');
+    showToast('The app is not running. Start it to choose a profile.', 'error');
     return false;
   }
   setOpen(true);

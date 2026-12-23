@@ -139,12 +139,12 @@ function onFileChange(ev: Event): void {
           </select>
           <div id="overarching-summary" class="ra-preset-details-summary">{{ summary }}</div>
         </div>
-        <button id="btn-open-profiles" class="ra-btn-secondary" style="align-self:flex-start;" @click="showProfiles()">Set up for what I do…</button>
+        <button id="btn-open-profiles" class="ra-btn-secondary ra-align-start" @click="showProfiles()">Set up for what I do…</button>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
 
         <div class="ra-settings-section-title">Gaming</div>
-        <label class="ra-form-label" style="display:flex; gap:8px; align-items:center; cursor:pointer;">
+        <label class="ra-form-label ra-check-row">
           <input id="chk-game-warning" type="checkbox" :checked="globalState.gameWarning" @change="setGameWarning(($event.target as HTMLInputElement).checked)">
           <span>Warn me when a game starts while a demanding noise removal model is loaded</span>
         </label>

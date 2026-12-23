@@ -593,3 +593,52 @@
   transition: all 0.15s;
   white-space: nowrap;
 }
+
+/* AI Denoise panel and first-start dialog */
+.ra-param-card--wide {
+  grid-column: span 2;
+}
+
+.ra-param-label-row--spaced {
+  margin-top: 10px;
+}
+
+.ra-param-label-row.ra-check-row,
+.ra-form-label.ra-check-row {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ra-form-hint.is-warning {
+  color: var(--warning);
+}
+
+.ra-command {
+  font-family: var(--font-mono);
+}
+
+.ra-denoise-stats {
+  margin-top: 8px;
+}
+
+.ra-seg-opt-btn.ra-denoise-use-btn {
+  flex: 0 0 auto;
+  margin-top: 6px;
+}
+
+.ra-seg-opt-btn.ra-denoise-download-btn {
+  flex: 0 0 auto;
+  min-width: 110px;
+}
+
+.ra-btn-secondary.ra-modal-close-btn {
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+.ra-align-start {
+  align-self: flex-start;
+}

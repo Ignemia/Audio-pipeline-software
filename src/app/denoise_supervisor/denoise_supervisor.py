@@ -12,7 +12,7 @@ from src.app.game_warning_window import GameWarningWindow
 from src.app.running_game_detector import RunningGameDetector
 from src.common import WorkerThread
 from src.diagnostics import RuntimeLog
-from src.dsp_core import AudioNode, IFixedModelNode, NodeIds
+from src.dsp_core import AudioNode, IDenoiseStatusSource, IFixedModelNode, NodeIds
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 
 
@@ -26,6 +26,7 @@ class DenoiseSupervisor:
     NODE_ID: str = NodeIds.DENOISE
     THREAD_NAME: str = "denoise-supervisor"
     REASON: str = "denoise model changed"
+    MSG_NOT_SAVING: str = "The app does not restart here, because settings are not being saved"
     CHOICES: tuple[str, str] = (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE)
 
     def __init__(
@@ -122,17 +123,36 @@ class DenoiseSupervisor:
         """Restart once when the saved model or device needs it; True when the app restarted."""
         try:
             choice = self.__m_get_pending_choice()
-            if choice is None or choice == self.__m_refused:
+            if choice is None:
+                self.__m_report_problem("")
+                return False
+            if not self.__m_can_restart:
+                self.__m_report_problem(self.MSG_NOT_SAVING)
+                return False
+            if choice == self.__m_refused:
                 return False
             started = time.monotonic()
             result = self.__m_restart.m_request_restart(self.REASON)
             if result.m_is_err():
                 self.__m_refused = choice  # one attempt per choice
                 RuntimeLog.s_Error(result.m_get_message())
+                self.__m_report_problem(result.m_get_message())
                 return False
             took = time.monotonic() - started
             RuntimeLog.s_Info(f"{result.m_get_message()} ({took:.1f} s)")
             return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_report_problem(self, message: str) -> bool:
+        """Put the reason into the node status, where the panel reads it."""
+        try:
+            node = self.__m_get_node()
+            if not isinstance(node, IDenoiseStatusSource):
+                return False
+            return node.m_set_restart_problem(message)
         except Exception:
             return False
         finally:
@@ -165,7 +185,7 @@ class DenoiseSupervisor:
         """
         try:
             node = self.__m_get_node()
-            if not self.__m_can_restart or not isinstance(node, IFixedModelNode):
+            if not isinstance(node, IFixedModelNode):
                 return None
             document = self.__m_launcher.m_get_state_store().m_get_document_snapshot()
             settings = document.m_get_nodes().get(self.NODE_ID)

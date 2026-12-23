@@ -17,11 +17,11 @@ const data = computed(() => (ui.help ? PARAM_CLARIFICATIONS[ui.help.key] ?? null
       <div class="ra-help-popover-desc">{{ data.desc }}</div>
       <div class="ra-help-impact-box">
         <div class="ra-impact-row">
-          <span class="ra-impact-tag ra-tag-high">▲ Higher:</span>
+          <span class="ra-impact-tag ra-tag-high">{{ data.higherTag ? `${data.higherTag}:` : '▲ Higher:' }}</span>
           <span>{{ data.higher }}</span>
         </div>
         <div class="ra-impact-row">
-          <span class="ra-impact-tag ra-tag-low">▼ Lower:</span>
+          <span class="ra-impact-tag ra-tag-low">{{ data.lowerTag ? `${data.lowerTag}:` : '▼ Lower:' }}</span>
           <span>{{ data.lower }}</span>
         </div>
       </div>

@@ -39,12 +39,13 @@ export interface DenoiseStatus {
   npu: { present: boolean; installed: boolean; install_command: string };
   models: DenoiseModel[];
   inworld: { installed: boolean; reason: string; version: string; install_command: string };
-  node: { health: DenoiseHealth | ''; message: string; engine: DenoiseEngineId | ''; device: string; device_name: string; on_game_card: boolean; asleep: boolean; speech_gate_first: boolean; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority_message: string; restart_required: boolean };
+  node: { health: DenoiseHealth | ''; message: string; engine: DenoiseEngineId | ''; device: string; device_name: string; on_game_card: boolean; asleep: boolean; speech_gate_first: boolean; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority_message: string; restart_required: boolean; restart_problem: string };
 }
 
 export const denoiseStore = reactive({
   status: null as DenoiseStatus | null,
   message: '',
+  offline: false,
 });
 
 function parseStatus(data: Record<string, unknown>): DenoiseStatus {
@@ -77,6 +78,7 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
       latency_ms: num(node.latency_ms), reduction_db: num(node.reduction_db),
       gpu_priority_message: text(node.gpu_priority_message),
       restart_required: Boolean(node.restart_required),
+      restart_problem: text(node.restart_problem),
     },
   };
 }
@@ -97,10 +99,12 @@ export async function fetchDenoiseStatus(): Promise<boolean> {
   try {
     const res = await apiCall('GET', DENOISE_STATUS_URL);
     const data = isSuccess(res) ? dataOf(res) : null;
+    denoiseStore.offline = !data;
     if (!data) return false;
     denoiseStore.status = await withDownloadState(parseStatus(data));
     return true;
   } catch {
+    denoiseStore.offline = true;
     return false;
   }
 }
