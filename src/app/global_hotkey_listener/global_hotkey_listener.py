@@ -5,14 +5,14 @@ import sys
 import threading
 from collections.abc import Callable
 
+from src.app.game_warning_constants import GameWarningConstants
+
 
 class GlobalHotkeyListener:
     """Owns one thread with a Windows message loop; the keys are free again after m_stop."""
 
     MESSAGE_HOTKEY: int = 0x0312
     MESSAGE_QUIT: int = 0x0012
-    THREAD_NAME: str = "game-warning-hotkeys"
-    READY_TIMEOUT_S: float = 1.0
 
     def __init__(self, modifiers: int, actions: dict[int, Callable[[], object]]) -> None:
         """actions maps virtual key codes to what they do."""
@@ -33,10 +33,10 @@ class GlobalHotkeyListener:
             if sys.platform != "win32" or self.__m_thread is not None:
                 return False
             self.__m_thread = threading.Thread(
-                target=self.__m_run, name=self.THREAD_NAME, daemon=True
+                target=self.__m_run, name=GameWarningConstants.HOTKEY_THREAD_NAME, daemon=True
             )
             self.__m_thread.start()
-            return self.__m_ready.wait(self.READY_TIMEOUT_S)
+            return self.__m_ready.wait(GameWarningConstants.HOTKEY_READY_TIMEOUT_S)
         except Exception:
             return False
         finally:
@@ -47,7 +47,7 @@ class GlobalHotkeyListener:
         try:
             if sys.platform != "win32" or self.__m_thread is None:
                 return False
-            self.__m_ready.wait(self.READY_TIMEOUT_S)
+            self.__m_ready.wait(GameWarningConstants.HOTKEY_READY_TIMEOUT_S)
             self.__m_thread = None
             user = ctypes.WinDLL("user32")
             return bool(user.PostThreadMessageW(self.__m_thread_id, self.MESSAGE_QUIT, 0, 0))

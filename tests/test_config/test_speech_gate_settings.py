@@ -1,6 +1,7 @@
 """Speech Gate settings: factory defaults, DOM id, import domains, schema stays V4 (D8)."""
 
 from src.config import DefaultSettingsFactory, SettingsSchemaConstants, SettingsValueDomainConstants
+from src.config.canvas_layout_constants import CanvasLayoutConstants
 from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
@@ -13,7 +14,7 @@ class TestSpeechGateSettings:
         try:
             M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
             assert DefaultSettingsFactory.s_ToDomNodeId("speech_gate") == "node-speech-gate"
-            assert "node-speech-gate" in DefaultSettingsFactory.DEFAULT_NODE_POSITIONS
+            assert "node-speech-gate" in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS
             params = DefaultSettingsFactory.DEFAULT_NODE_PARAMS["speech_gate"]
             assert params[K.KEY_LOOKAHEAD] == K.DEFAULT_LOOKAHEAD_MS
             assert params[K.KEY_SINGING] is False and params[K.KEY_ON] == K.DEFAULT_ON

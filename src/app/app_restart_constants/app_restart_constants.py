@@ -1,0 +1,15 @@
+"""Attempts, names and messages of an app restart."""
+
+
+class AppRestartConstants:
+    """What the restart service and the supervisor that asks for it say and try."""
+
+    LAUNCH_ATTEMPTS: int = 3
+    MSG_BUSY: str = "The app is already restarting"
+    MSG_NOT_SAVED: str = "The app did not restart because the settings could not be saved"
+    MSG_NOT_LAUNCHED: str = "The app closed but could not start again. Please start it yourself"
+    MSG_NOT_STOPPED: str = "The app did not stop cleanly before the restart"
+    # The supervisor that asks for a restart after a model change.
+    SUPERVISOR_THREAD_NAME: str = "denoise-supervisor"
+    REASON: str = "denoise model changed"
+    MSG_NOT_SAVING: str = "The app does not restart here, because settings are not being saved"

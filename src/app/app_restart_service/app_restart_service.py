@@ -7,6 +7,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
+from src.app.app_restart_constants import AppRestartConstants
 from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -17,12 +18,6 @@ class AppRestartService:
     A failed save keeps this app. A failed launch comes after the stop, so the app is closed then
     and the message says so.
     """
-
-    LAUNCH_ATTEMPTS: int = 3
-    MSG_BUSY: str = "The app is already restarting"
-    MSG_NOT_SAVED: str = "The app did not restart because the settings could not be saved"
-    MSG_NOT_LAUNCHED: str = "The app closed but could not start again. Please start it yourself"
-    MSG_NOT_STOPPED: str = "The app did not stop cleanly before the restart"
 
     def __init__(
         self,
@@ -47,16 +42,16 @@ class AppRestartService:
     def m_request_restart(self, reason: str) -> ServiceResult[bool]:
         """Restart now; blocks until the new process runs."""
         if not self.__m_lock.acquire(blocking=False):
-            return ServiceResult.s_Err(self.MSG_BUSY, StatusCode.ERROR)
+            return ServiceResult.s_Err(AppRestartConstants.MSG_BUSY, StatusCode.ERROR)
         try:
             if self.__m_done:
-                return ServiceResult.s_Err(self.MSG_BUSY, StatusCode.ERROR)
+                return ServiceResult.s_Err(AppRestartConstants.MSG_BUSY, StatusCode.ERROR)
             if not self.__m_save():
-                return ServiceResult.s_Err(self.MSG_NOT_SAVED, StatusCode.ERROR)
+                return ServiceResult.s_Err(AppRestartConstants.MSG_NOT_SAVED, StatusCode.ERROR)
             if not self.__m_stop():
-                RuntimeLog.s_Error(self.MSG_NOT_STOPPED)
+                RuntimeLog.s_Error(AppRestartConstants.MSG_NOT_STOPPED)
             if not self.__m_launch():
-                return ServiceResult.s_Err(self.MSG_NOT_LAUNCHED, StatusCode.ERROR)
+                return ServiceResult.s_Err(AppRestartConstants.MSG_NOT_LAUNCHED, StatusCode.ERROR)
             self.__m_done = True
             self.__m_leave()
             return ServiceResult.s_Ok(True, f"Restarted: {reason}")
@@ -84,7 +79,7 @@ class AppRestartService:
         """
         try:
             command = [sys.executable, *sys.orig_argv[1:]]
-            for _ in range(AppRestartService.LAUNCH_ATTEMPTS):
+            for _ in range(AppRestartConstants.LAUNCH_ATTEMPTS):
                 try:
                     if sys.platform != "win32":
                         sys.stdout.flush()

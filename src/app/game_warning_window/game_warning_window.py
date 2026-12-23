@@ -9,6 +9,7 @@ from src.app.enums import GameWarningAction
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_message_handler import GameWarningMessageHandler
 from src.app.game_warning_painter import GameWarningPainter
+from src.app.game_warning_theme_constants import GameWarningThemeConstants
 from src.app.global_hotkey_listener import GlobalHotkeyListener
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -20,8 +21,6 @@ class GameWarningWindow:
     whole process when its objects are freed by another thread.
     """
 
-    THREAD_NAME: str = "game-warning-window"
-    READY_TIMEOUT_S: float = 2.0
     CLASS_NAME: str = "#32770"  # the plain dialog window that Windows provides
     EX_STYLE: int = 0x08000088  # never activated, always on top, not in Alt+Tab
     STYLE: int = 0x80000000  # popup without a frame
@@ -30,11 +29,8 @@ class GameWarningWindow:
     CORNER_ATTRIBUTE: int = 33
     BORDER_ATTRIBUTE: int = 34
     ROUND_CORNERS: int = 2
-    BORDER_COLOR: int = 0x00644B40  # --border-hover as 0x00BBGGRR
     SHARP_ON_EVERY_MONITOR: int = -4
-    TIMER_MS: int = 100
     FIRST_BUTTON_ID: int = GameWarningMessageHandler.FIRST_BUTTON_ID
-    MARGIN_PX: int = 16
 
     def __init__(self, auto_dismiss_s: float = GameWarningConstants.AUTO_DISMISS_S) -> None:
         """Nothing is shown yet."""
@@ -58,10 +54,10 @@ class GameWarningWindow:
             threading.Thread(
                 target=self.__m_run,
                 args=(message, on_action, ready),
-                name=self.THREAD_NAME,
+                name=GameWarningConstants.WINDOW_THREAD_NAME,
                 daemon=True,
             ).start()
-            if not ready.wait(self.READY_TIMEOUT_S) or not self.__m_window:
+            if not ready.wait(GameWarningConstants.WINDOW_READY_TIMEOUT_S) or not self.__m_window:
                 return ServiceResult.s_Err("The warning did not open", StatusCode.ERROR)
             return ServiceResult.s_Ok(True, "Warning shown")
         except Exception as exc:
@@ -114,7 +110,7 @@ class GameWarningWindow:
                 },
             )
             hotkeys.m_start()
-            user.SetTimer(ctypes.c_void_p(window), 1, self.TIMER_MS, None)
+            user.SetTimer(ctypes.c_void_p(window), 1, GameWarningConstants.TIMER_MS, None)
             user.ShowWindow(ctypes.c_void_p(window), self.SHOW_WITHOUT_FOCUS)
             self.__m_window = window
             ready.set()
@@ -167,12 +163,12 @@ class GameWarningWindow:
                 raise RuntimeError("Windows refused the window")
             painter = GameWarningPainter(user.GetDpiForWindow(pointer(window)) / 96.0, message)
             width, height = painter.m_get_size()
-            left = max(0, user.GetSystemMetrics(0) - width - self.MARGIN_PX)
+            left = max(0, user.GetSystemMetrics(0) - width - GameWarningConstants.MARGIN_PX)
             user.SetWindowPos(
                 pointer(window),
                 None,
                 left,
-                self.MARGIN_PX,
+                GameWarningConstants.MARGIN_PX,
                 width,
                 height,
                 self.KEEP_ORDER_AND_FOCUS,
@@ -180,7 +176,7 @@ class GameWarningWindow:
             look = ctypes.WinDLL("dwmapi").DwmSetWindowAttribute  # ignored before Windows 11
             for attribute, value in (
                 (self.CORNER_ATTRIBUTE, self.ROUND_CORNERS),
-                (self.BORDER_ATTRIBUTE, self.BORDER_COLOR),
+                (self.BORDER_ATTRIBUTE, GameWarningThemeConstants.BORDER_COLOR),
             ):
                 look(pointer(window), attribute, ctypes.byref(ctypes.c_int(value)), 4)
             return int(window), painter

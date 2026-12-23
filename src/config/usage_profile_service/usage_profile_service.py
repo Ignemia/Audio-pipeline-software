@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import ClassVar
 
+from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import OverarchingPresetId, UsageProfile
 from src.config.pipeline_state_store_service import PipelineStateStoreService
@@ -29,20 +30,6 @@ class UsageProfileService:
             DenoiseParamKeys.FAIL_POLICY,
         ),
     }
-    CHAIN_PLACES: tuple[tuple[float, float], ...] = (
-        (40.0, 70.0),
-        (270.0, 70.0),
-        (500.0, 70.0),
-        (730.0, 70.0),
-        (960.0, 70.0),
-        (960.0, 235.0),
-        (730.0, 235.0),
-        (500.0, 235.0),
-    )
-    OTHER_PLACES_X: float = 40.0
-    OTHER_PLACES_Y: float = 400.0
-    OTHER_PLACES_STEP: float = 200.0
-
     def __init__(
         self,
         state_store: PipelineStateStoreService,
@@ -150,18 +137,18 @@ class UsageProfileService:
     def c_Places(chain: list[str]) -> dict[str, dict[str, float]]:
         """Return canvas positions: the chain on top, unused nodes in a row below."""
         try:
+            layout = CanvasLayoutConstants
             dom = DefaultSettingsFactory.s_ToDomNodeId
             places = {
                 dom(node_id): {"x": x, "y": y}
-                for node_id, (x, y) in zip(chain, UsageProfileService.CHAIN_PLACES, strict=False)
+                for node_id, (x, y) in zip(chain, layout.CHAIN_PLACES, strict=False)
             }
-            service = UsageProfileService
             others = [
                 node for node in DefaultSettingsFactory.DEFAULT_NODE_PARAMS if node not in chain
             ]
             for index, node_id in enumerate(others):
-                x = service.OTHER_PLACES_X + index * service.OTHER_PLACES_STEP
-                places[dom(node_id)] = {"x": x, "y": service.OTHER_PLACES_Y}
+                x = layout.OTHER_PLACES_X + index * layout.OTHER_PLACES_STEP
+                places[dom(node_id)] = {"x": x, "y": layout.OTHER_PLACES_Y}
             return places
         except Exception:
             return {}

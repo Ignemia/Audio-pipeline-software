@@ -29,6 +29,12 @@ class GameWarningConstants:
         ),
     )
     POLL_INTERVAL_S: float = 2.0
+    WINDOW_THREAD_NAME: str = "game-warning-window"
+    WINDOW_READY_TIMEOUT_S: float = 2.0
+    HOTKEY_THREAD_NAME: str = "game-warning-hotkeys"
+    HOTKEY_READY_TIMEOUT_S: float = 1.0
+    TIMER_MS: int = 100  # how often the countdown is redrawn
+    MARGIN_PX: int = 16  # distance from the top right corner of the screen
 
     NOTIFY_D3D_FULL_SCREEN: int = 3
     STEAM_KEY: str = "Software\\Valve\\Steam"

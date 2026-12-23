@@ -2,6 +2,7 @@
 
 import time
 
+from src.app.app_restart_constants import AppRestartConstants
 from src.app.app_restart_service import AppRestartService
 from src.app.application_launcher import ApplicationLauncher
 from src.app.game_warning_actions import GameWarningActions
@@ -24,9 +25,6 @@ class DenoiseSupervisor:
     """
 
     NODE_ID: str = NodeIds.DENOISE
-    THREAD_NAME: str = "denoise-supervisor"
-    REASON: str = "denoise model changed"
-    MSG_NOT_SAVING: str = "The app does not restart here, because settings are not being saved"
     CHOICES: tuple[str, str] = (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE)
 
     def __init__(
@@ -58,7 +56,7 @@ class DenoiseSupervisor:
                 use_smaller_model=buttons.m_use_smaller_model,
             )
             self.__m_thread: WorkerThread = WorkerThread(
-                self.THREAD_NAME, self.__m_run, is_daemon=False
+                AppRestartConstants.SUPERVISOR_THREAD_NAME, self.__m_run, is_daemon=False
             )
             self.__m_refused: tuple[object, ...] | None = None
         except Exception as exc:
@@ -127,12 +125,12 @@ class DenoiseSupervisor:
                 self.__m_report_problem("")
                 return False
             if not self.__m_can_restart:
-                self.__m_report_problem(self.MSG_NOT_SAVING)
+                self.__m_report_problem(AppRestartConstants.MSG_NOT_SAVING)
                 return False
             if choice == self.__m_refused:
                 return False
             started = time.monotonic()
-            result = self.__m_restart.m_request_restart(self.REASON)
+            result = self.__m_restart.m_request_restart(AppRestartConstants.REASON)
             if result.m_is_err():
                 self.__m_refused = choice  # one attempt per choice
                 RuntimeLog.s_Error(result.m_get_message())

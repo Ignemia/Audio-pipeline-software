@@ -3,6 +3,7 @@
 from copy import deepcopy
 from typing import ClassVar
 
+from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import UsageProfile
 from src.config.numeric_clamp_helper import NumericClampHelper
@@ -304,10 +305,10 @@ class SettingsSchemaMigrator:
                 if isinstance(raw_positions, dict) and Config_Matches_V2_Gate_Aec_Coords(
                     raw_positions, cls.COORD_MATCH_TOLERANCE
                 ):
-                    aec_coords = DefaultSettingsFactory.DEFAULT_NODE_POSITIONS[
+                    aec_coords = CanvasLayoutConstants.DEFAULT_NODE_POSITIONS[
                         SettingsSchemaConstants.AEC_DOM_ID
                     ]
-                    gate_coords = DefaultSettingsFactory.DEFAULT_NODE_POSITIONS[
+                    gate_coords = CanvasLayoutConstants.DEFAULT_NODE_POSITIONS[
                         SettingsSchemaConstants.GATE_DOM_ID
                     ]
                     raw_positions[SettingsSchemaConstants.AEC_DOM_ID] = {

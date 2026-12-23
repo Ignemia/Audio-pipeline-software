@@ -4,43 +4,12 @@ import ctypes
 import sys
 
 from src.app.game_warning_constants import GameWarningConstants
+from src.app.game_warning_theme_constants import GameWarningThemeConstants as Theme
 
 
 class GameWarningPainter:
     """Colours and measures come from ws-1-shell-canvas-nodes.styl; sizes are for 96 dpi."""
 
-    WIDTH: int = 440
-    HEIGHT: int = 240
-    HEADER: tuple[int, int, int, int] = (0, 0, 440, 36)
-    HEADER_LINE: tuple[int, int, int, int] = (0, 35, 440, 1)
-    DOT: tuple[int, int, int, int] = (16, 14, 8, 8)
-    HEADING: tuple[int, int, int, int] = (32, 8, 392, 20)
-    MESSAGE: tuple[int, int, int, int] = (13, 47, 414, 42)
-    NOTE: tuple[int, int, int, int] = (13, 93, 414, 20)
-    BUTTONS: tuple[tuple[int, int, int, int], ...] = (
-        (16, 122, 150, 46),
-        (174, 122, 250, 46),
-        (16, 176, 408, 46),
-    )
-    LABEL_TOP: int = 5
-    HOTKEY_TOP: int = 25
-    RADIUS: int = 6
-
-    BACKGROUND: int = 0xFF161A23
-    HEADER_COLOR: int = 0xFF12151D
-    BORDER: int = 0xFF262C3B
-    WARNING: int = 0xFFFB6340
-    TEXT: int = 0xFFE2E8F0
-    TEXT_MUTED: int = 0xFF8A96A8
-    TEXT_ON_COLOR: int = 0xFFFFFFFF
-    # Per button: fill, fill under the mouse, outline, label, hotkey.
-    BUTTON_COLORS: tuple[tuple[int, int, int, int, int], ...] = (
-        (0xFF1F2533, 0xFF2A3347, 0xFF404B64, TEXT, TEXT_MUTED),
-        (0xFF7C4FE0, 0xFF8E64EE, 0xFF9A78F2, TEXT_ON_COLOR, 0xFFE9E1FF),
-        (0xFFC42C4D, 0xFFDA3A5D, 0xFFF5365C, TEXT_ON_COLOR, 0xFFFFE3E9),
-    )
-    FONT_NAME: str = "Segoe UI"
-    BOLD_FONT_NAME: str = "Segoe UI Semibold"
     PIXEL_UNIT: int = 2
     PIXEL_FORMAT: int = 0x0026200A  # 32 bit with alpha
     SMOOTH_SHAPES: int = 4
@@ -77,16 +46,16 @@ class GameWarningPainter:
     def m_get_size(self) -> tuple[int, int]:
         """Width and height in screen pixels."""
         try:
-            return round(self.WIDTH * self.__m_scale), round(self.HEIGHT * self.__m_scale)
+            return round(Theme.WIDTH * self.__m_scale), round(Theme.HEIGHT * self.__m_scale)
         except Exception:
-            return self.WIDTH, self.HEIGHT
+            return Theme.WIDTH, Theme.HEIGHT
         finally:
             pass
 
     def m_find_button(self, x: int, y: int) -> int | None:
         """The button at a window position in screen pixels."""
         try:
-            for index, (left, top, width, height) in enumerate(self.BUTTONS):
+            for index, (left, top, width, height) in enumerate(Theme.BUTTONS):
                 inside = 0 <= x / self.__m_scale - left < width
                 if inside and 0 <= y / self.__m_scale - top < height:
                     return index
@@ -139,28 +108,28 @@ class GameWarningPainter:
     def __m_draw(self, canvas: ctypes.c_void_p, seconds_left: int, hovered: int | None) -> bool:
         """Header, text and buttons."""
         try:
-            self.__m_call("GdipGraphicsClear", canvas, ctypes.c_uint32(self.BACKGROUND))
-            self.__m_box(canvas, self.HEADER, 0, self.HEADER_COLOR)
-            self.__m_box(canvas, self.HEADER_LINE, 0, self.BORDER)
-            _, _, dot_width, _ = self.DOT
-            self.__m_box(canvas, self.DOT, dot_width // 2, self.WARNING)
+            self.__m_call("GdipGraphicsClear", canvas, ctypes.c_uint32(Theme.BACKGROUND))
+            self.__m_box(canvas, Theme.HEADER, 0, Theme.HEADER_COLOR)
+            self.__m_box(canvas, Theme.HEADER_LINE, 0, Theme.BORDER)
+            _, _, dot_width, _ = Theme.DOT
+            radius = dot_width // 2
+            self.__m_box(canvas, Theme.DOT, radius, Theme.WARNING)
+            heading = GameWarningConstants.HEADING
+            self.__m_text(canvas, heading, Theme.HEADING, 12, Theme.TEXT_MUTED, True, False)
+            self.__m_text(canvas, self.__m_message, Theme.MESSAGE, 14, Theme.TEXT, False, False)
             self.__m_text(
-                canvas, GameWarningConstants.HEADING, self.HEADING, 12, self.TEXT_MUTED, True, False
+                canvas, GameWarningConstants.NOTE, Theme.NOTE, 12, Theme.TEXT_MUTED, False, False
             )
-            self.__m_text(canvas, self.__m_message, self.MESSAGE, 14, self.TEXT, False, False)
-            self.__m_text(
-                canvas, GameWarningConstants.NOTE, self.NOTE, 12, self.TEXT_MUTED, False, False
-            )
-            for index, box in enumerate(self.BUTTONS):
-                fill, hover, outline, text, dim = self.BUTTON_COLORS[index]
+            for index, box in enumerate(Theme.BUTTONS):
+                fill, hover, outline, text, dim = Theme.BUTTON_COLORS[index]
                 left, top, width, height = box
-                self.__m_box(canvas, box, self.RADIUS, outline)
+                self.__m_box(canvas, box, Theme.RADIUS, outline)
                 inner = (left + 1, top + 1, width - 2, height - 2)
-                self.__m_box(canvas, inner, self.RADIUS - 1, hover if index == hovered else fill)
+                self.__m_box(canvas, inner, Theme.RADIUS - 1, hover if index == hovered else fill)
                 label = self.s_Label(index, seconds_left)
-                row = (left, top + self.LABEL_TOP, width, 20)
+                row = (left, top + Theme.LABEL_TOP, width, 20)
                 self.__m_text(canvas, label, row, 14, text, True, True)
-                row = (left, top + self.HOTKEY_TOP, width, 16)
+                row = (left, top + Theme.HOTKEY_TOP, width, 16)
                 hotkey_label = GameWarningConstants.BUTTONS[index].m_hotkey_label
                 self.__m_text(canvas, hotkey_label, row, 11, dim, False, True)
             return True
@@ -235,7 +204,7 @@ class GameWarningPainter:
     ) -> bool:
         """Write text into a box, wrapped at its width."""
         try:
-            name = self.BOLD_FONT_NAME if is_bold else self.FONT_NAME
+            name = Theme.BOLD_FONT_NAME if is_bold else Theme.FONT_NAME
             family = self.__m_make("GdipCreateFontFamilyFromName", ctypes.c_wchar_p(name), None)
             font = self.__m_make("GdipCreateFont", family, ctypes.c_float(size), 0, self.PIXEL_UNIT)
             layout = self.__m_make("GdipCreateStringFormat", 0, 0)

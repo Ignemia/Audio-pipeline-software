@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, ClassVar
 
 from src import AppMetadata
+from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
@@ -45,21 +46,6 @@ class DefaultSettingsFactory:
         ("limiter", "comp"),
         ("comp", "output"),
     )
-
-    DEFAULT_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
-        "node-input": (40.0, 70.0),
-        "node-gate": (300.0, 70.0),
-        "node-aec": (520.0, 70.0),
-        "node-hpf": (745.0, 70.0),
-        "node-speech-gate": (975.0, 70.0),
-        "node-denoise": (975.0, 235.0),
-        "node-limiter": (745.0, 235.0),
-        "node-comp": (520.0, 235.0),
-        "node-output": (300.0, 235.0),
-        "node-anc-input": (40.0, 390.0),
-        "node-anc-filter": (260.0, 390.0),
-        "node-eq": (860.0, 390.0),
-    }
 
     DEFAULT_NODE_PARAMS: ClassVar[dict[str, dict[str, object]]] = {
         "input": {
@@ -259,7 +245,7 @@ class DefaultSettingsFactory:
         try:
             return {
                 dom_id: NodePosition2D(x=coords[0], y=coords[1])
-                for dom_id, coords in DefaultSettingsFactory.DEFAULT_NODE_POSITIONS.items()
+                for dom_id, coords in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS.items()
             }
         except Exception:
             return {}
