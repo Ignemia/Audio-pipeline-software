@@ -7,6 +7,7 @@ from src.dsp_math import (
     BiquadDesigner,
     CurveInterpolatorFactory,
     CurveKnots,
+    CurveType,
     EqGainFitter,
     FilterKind,
     SosResponseEvaluator,
@@ -39,9 +40,10 @@ class EqDesigner:
             target = curve.m_evaluate(knots, np.log2(grid))
             removed = EqBandLayout.s_RemovedRanges(settings)
             sos = np.empty((0, 6), dtype=np.float64)
+            drawn_flat = float(np.max(np.abs(target), initial=0.0)) <= EqConstants.FLAT_LIMIT_DB
             if not kept.any():
-                sos = np.array([[0.0, 0.0, 0.0, 1.0, 0.0, 0.0]])
-            elif np.any(gains != 0.0):
+                sos = EqDesigner.s_Silence()
+            elif np.any(gains != 0.0) or not drawn_flat:
                 points = frequencies[kept]
                 fit_hz = np.concatenate([grid, np.minimum(points, top)])
                 order = np.argsort(fit_hz, kind="stable")
@@ -49,7 +51,11 @@ class EqDesigner:
                 weights = EqDesigner.s_Weights(fit_hz, points, removed)
                 weights[order >= len(grid)] *= EqConstants.POINT_WEIGHT
                 goal = curve.m_evaluate(knots, np.log2(fit_hz))
-                sos = EqDesigner.s_Sections(frequencies, kept, fit_hz, goal, weights, sample_rate)
+                positions, used = frequencies, kept
+                if settings.m_curve_type is CurveType.HANDLES:
+                    manual = np.asarray(settings.m_slope_manual, dtype=bool)
+                    positions, used = EqBandLayout.s_HandlePositions(frequencies, kept, manual)
+                sos = EqDesigner.s_Sections(positions, used, fit_hz, goal, weights, sample_rate)
                 sos = EqDesigner.s_AppendRemovals(sos, frequencies[kept], removed, sample_rate)
             response = settings.m_output_gain_db + SosResponseEvaluator.s_MagnitudeDb(
                 sos, grid, sample_rate
@@ -68,6 +74,16 @@ class EqDesigner:
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"EQ design failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def s_Silence() -> np.ndarray:
+        """One section that lets nothing through."""
+        try:
+            return np.array([[0.0, 0.0, 0.0, 1.0, 0.0, 0.0]])
+        except Exception as exc:
+            raise RuntimeError("EqDesigner.s_Silence failed") from exc
         finally:
             pass
 
@@ -120,7 +136,10 @@ class EqDesigner:
     def s_AppendRemovals(
         sos: np.ndarray, kept_hz: np.ndarray, removed: np.ndarray, sample_rate: int
     ) -> np.ndarray:
-        """Add one elliptic filter per removed region, deeper by whatever the bells boost there."""
+        """Add one elliptic filter per removed region, deeper by whatever the bells boost there.
+
+        Bands above the usable top of a low sample rate are kept at that top.
+        """
         try:
             limit = EqConstants.EDGE_NYQUIST_RATIO * sample_rate
             stages = [sos]
@@ -134,7 +153,12 @@ class EqDesigner:
                     + EqConstants.REMOVAL_MARGIN_DB
                     + max(float(boost), 0.0)
                 )
-                below, above = kept_hz[kept_hz < low], kept_hz[(kept_hz > high) & (kept_hz < limit)]
+                below, above = kept_hz[kept_hz < low], kept_hz[kept_hz > high]
+                if len(above) and above[0] >= limit:
+                    reaches_top = high * EqConstants.CLIPPED_EDGE_RATIO > limit
+                    above = above[:0] if reaches_top else np.array([limit])
+                if not len(below) and not len(above):
+                    return EqDesigner.s_Silence()
                 if len(below) and len(above):
                     kind, passed = FilterKind.BANDSTOP, (below[-1], above[0])
                     stopped = (low, high)

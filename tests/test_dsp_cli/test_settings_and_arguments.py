@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from src.dsp_cli import CliArgumentParser, CliExitCode, NodeCliRunner, NodeSettingsLoader
+from src.dsp_nodes.eq import EqNode, EqParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from tests.golden import GoldenSignalFactory
 from tests.support.cli_test_helper import CliTestHelper
@@ -124,6 +125,31 @@ class TestSettingsAndArguments:
                 NoiseGateNode, ["-i", str(in_wav), "-o", str(tmp_path / "o.wav")], GateParamKeys
             )
             assert code == CliExitCode.AUDIO_IO.value
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_settings_that_disagree_with_each_other_are_refused(self, tmp_path: Path) -> None:
+        """Seven bands without their slope lists fail loudly instead of writing dry audio."""
+        try:
+            in_wav = CliTestHelper.s_WriteWav(
+                tmp_path / "in.wav", GoldenSignalFactory.s_VocalLike(4096)
+            )
+            params: dict[str, object] = {
+                "bandCount": 7,
+                "frequencies": [60, 150, 400, 1000, 2400, 6000, 15000],
+                "gains": [0, 0, 0, 12, 0, 0, 0],
+            }
+            arguments = ["-i", str(in_wav), "-o", str(tmp_path / "o.wav")]
+            arguments += ["-p", str(tmp_path / "eq.json")]
+            (tmp_path / "eq.json").write_text(json.dumps(params))
+            code = NodeCliRunner.s_Run(EqNode, arguments, EqParamKeys)
+            assert code == CliExitCode.SETTINGS.value
+            assert not (tmp_path / "o.wav").exists()
+            params.update(slopes=[0] * 7, slopeManual=[0] * 7)
+            (tmp_path / "eq.json").write_text(json.dumps(params))
+            assert NodeCliRunner.s_Run(EqNode, arguments, EqParamKeys) == CliExitCode.OK.value
         except Exception:
             raise
         finally:

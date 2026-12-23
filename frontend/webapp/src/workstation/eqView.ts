@@ -69,6 +69,42 @@ export function slopeFromPointer(hz: number, db: number, pointerHz: number, poin
   return Math.max(-MAX_SLOPE_DB_PER_OCT, Math.min(MAX_SLOPE_DB_PER_OCT, (pointerDb - db) / octaves));
 }
 
+const HANDLE_OCTAVES = 0.3;
+const NEIGHBOUR_SHARE = 0.4;
+const EDGE_PX = 5;
+const GRAB_PX = 14;
+
+/**
+ * End of a tangent handle. It stays short of the neighbouring point, so both can be grabbed,
+ * and inside the plot, so a steep one can be grabbed again.
+ */
+export function handleEnd(
+  freqs: number[], index: number, db: number, slope: number, side: number, height: number
+): { hz: number; db: number } {
+  const hz = freqs[index];
+  const beside = freqs[index + side];
+  const gap = beside === undefined ? Infinity : Math.abs(Math.log2(beside / hz));
+  let octaves = Math.min(HANDLE_OCTAVES, NEIGHBOUR_SHARE * gap);
+  const rise = side * slope * octaves;
+  const room = Math.abs(yToDb(rise > 0 ? EDGE_PX : height - EDGE_PX, height) - db);
+  if (Math.abs(rise) > room) octaves *= room / Math.abs(rise);
+  return { hz: hz * Math.pow(2, side * octaves), db: db + side * slope * octaves };
+}
+
+/** The closest item within reach of the pointer; on a tie the earlier list wins. */
+export function nearestItem<T extends { x: number; y: number }>(items: T[], x: number, y: number): T | null {
+  let best: T | null = null;
+  let distance = GRAB_PX;
+  for (const item of items) {
+    const away = Math.hypot(x - item.x, y - item.y);
+    if (away < distance) {
+      distance = away;
+      best = item;
+    }
+  }
+  return best;
+}
+
 /** The slope lists with one point set by hand. */
 export function withSlope(
   count: number, slopes: number[], manual: number[], index: number, slope: number

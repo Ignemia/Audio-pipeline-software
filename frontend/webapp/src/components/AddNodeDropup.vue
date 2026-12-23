@@ -29,7 +29,7 @@ const CHAIN: DropupEntry[] = [
   { id: 'denoise', icon: '🧠', color: '#4ade80', name: 'AI Denoise', desc: 'AI noise removal on your processor, graphics card or NPU.' },
   { id: 'hpf', icon: '〰️', color: '#38bdf8', name: 'High-Pass Filter', desc: 'Removes desk bumps, AC sub-bass rumble, and mic boom.' },
   { id: 'comp', icon: '🎙️', color: '#fb923c', name: 'Vocal Compressor', desc: 'Normalizes vocal volume: boosts whispers and caps screams.' },
-  { id: 'eq', icon: '📊', color: '#818cf8', name: 'Graphic EQ & RTA', desc: 'Custom band parametric equalizer with live spectrum analyzer.' },
+  { id: 'eq', icon: '📊', color: '#818cf8', name: 'Graphic EQ', desc: 'Draw a tone curve with 3 to 32 bands, or remove a band completely.' },
   { id: 'limiter', icon: '🛡️', color: '#f87171', name: 'Peak Limiter', desc: 'Zero-overshoot brickwall ceiling to prevent clipping and screaming distortion.' },
 ];
 

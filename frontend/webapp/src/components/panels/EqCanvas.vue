@@ -5,7 +5,7 @@ import type { NodeBaseState } from '../../types/pipeline';
 import { drawEqCanvas, PLOT_MARGIN, type EqHandle, type EqPoint } from '../../workstation/eqCanvas';
 import { snapGain } from '../../workstation/eqGeometry';
 import { clampBandFrequency } from '../../workstation/eqMath';
-import { ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
+import { nearestItem, ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
 import { eqResponse, flushNodePreview, scheduleNodePreview } from '../../workstation/wsSync';
 
 const props = defineProps<{ s: NodeBaseState; adv: boolean }>();
@@ -44,17 +44,9 @@ function localXY(e: PointerEvent): { x: number; y: number; w: number; h: number 
   return { x, y, w: el.width, h: el.height };
 }
 
-function nearest<T extends EqPoint>(items: T[], x: number, y: number): T | null {
-  let best: T | null = null;
-  let distance = 14;
-  for (const item of items) {
-    const d = Math.hypot(x - item.x, y - item.y);
-    if (d < distance) {
-      distance = d;
-      best = item;
-    }
-  }
-  return best;
+/** The point or handle under the pointer, whichever is closer. */
+function itemAt(x: number, y: number): EqPoint | EqHandle | null {
+  return nearestItem<EqPoint | EqHandle>([...points, ...handles], x, y);
 }
 
 function moveHandle(at: ReturnType<typeof localXY>, hz: number, grabbed: EqHandle): void {
@@ -80,9 +72,9 @@ function drag(e: PointerEvent): void {
 
 function onDown(e: PointerEvent): void {
   const { x, y } = localXY(e);
-  handle = nearest(handles, x, y);
-  const hit = handle ?? nearest(points, x, y);
+  const hit = itemAt(x, y);
   if (!hit) return;
+  handle = 'side' in hit ? hit : null;
   dragged.value = hit.index;
   canvas.value?.setPointerCapture(e.pointerId);
   drag(e);
@@ -95,7 +87,7 @@ function onMove(e: PointerEvent): void {
     return;
   }
   const { x, y } = localXY(e);
-  const hit = nearest(handles, x, y) ?? nearest(points, x, y);
+  const hit = itemAt(x, y);
   hovered.value = hit ? hit.index : -1;
   if (canvas.value) canvas.value.style.cursor = hit ? 'grab' : 'crosshair';
 }

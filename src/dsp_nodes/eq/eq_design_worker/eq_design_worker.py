@@ -12,8 +12,6 @@ from src.dsp_nodes.eq.eq_settings import EqSettings
 class EqDesignWorker:
     """Designs off the audio thread; requests that pile up collapse into the newest one."""
 
-    LOG_SLOT: int = DspLog.s_RegisterComponent(EqConstants.WORKER_NAME)
-
     def __init__(self, slot: EqDesignSlot) -> None:
         """Publish into slot."""
         try:
@@ -44,13 +42,15 @@ class EqDesignWorker:
             pass
 
     def m_stop(self) -> ServiceResult[bool]:
-        """Stop the thread."""
+        """Stop the thread and drop what it had not reached, so a later start cannot revive it."""
         try:
             self.__m_stopping = True
             self.__m_wake.set()
             if self.__m_thread is not None:
                 self.__m_thread.join(EqConstants.WORKER_JOIN_SECONDS)
                 self.__m_thread = None
+            self.__m_pending = None
+            self.__m_wake.clear()
             return ServiceResult.s_Ok(True)
         except Exception as exc:
             return ServiceResult.s_Err(f"EQ worker stop failed: {exc}", StatusCode.ERROR, False)
@@ -91,7 +91,7 @@ class EqDesignWorker:
                 if result.m_is_ok() and design is not None:
                     self.__m_slot.m_publish(design)
                 else:
-                    DspLog.s_RtException(self.LOG_SLOT, RuntimeError(result.m_get_message()))
+                    DspLog.s_Error(result.m_get_message(), EqConstants.WORKER_NAME)
             return True
         except Exception as exc:
             raise RuntimeError("EqDesignWorker loop failed") from exc

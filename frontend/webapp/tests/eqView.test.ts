@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bandFrequencies, bandLists, clampBandFrequency, presetLists, typedFrequency } from '../src/workstation/eqMath.ts';
-import { dbToY, hzToRatio, parseResponse, ratioToHz, slopeAt, slopeFromPointer, withSlope, yToDb } from '../src/workstation/eqView.ts';
+import { dbToY, handleEnd, hzToRatio, nearestItem, parseResponse, ratioToHz, slopeAt, slopeFromPointer, withSlope, yToDb } from '../src/workstation/eqView.ts';
 
 test('a new band count gives lists of one length on the spec frequencies', () => {
   const lists = bandLists(bandFrequencies(10), [6, 6, 6, 6, 6, 6, 6, 6, 6, 6], 15);
@@ -73,4 +73,43 @@ test('an untouched frequency box keeps the exact frequency', () => {
   assert.equal(typedFrequency(1250, '1.3k'), 1250);
   assert.equal(typedFrequency(31.25, '31'), 31.25);
   assert.equal(typedFrequency(1250, '1.4k'), 1400);
+});
+
+test('at 32 bands every point and every handle can be grabbed', () => {
+  const freqs = bandFrequencies(32);
+  const width = 776;
+  const place = (hz: number, db: number) => ({ x: hzToRatio(hz) * width, y: dbToY(db, 155) });
+  const points = freqs.map((hz, index) => ({ ...place(hz, 0), index, side: 0 }));
+  const handles = freqs.flatMap((_, index) => [-1, 1].map((side) => {
+    const end = handleEnd(freqs, index, 0, 0, side, 155);
+    return { ...place(end.hz, end.db), index, side };
+  }));
+  for (const item of [...points, ...handles]) {
+    assert.equal(nearestItem([...points, ...handles], item.x, item.y), item);
+    const others = [...points, ...handles].filter((other) => other !== item);
+    assert.ok(others.every((other) => Math.hypot(other.x - item.x, other.y - item.y) > 4));
+  }
+});
+
+test('nothing out of reach is grabbed', () => {
+  assert.equal(nearestItem([{ x: 0, y: 0 }], 20, 0), null);
+});
+
+test('a steep handle stays inside the plot and keeps its slope', () => {
+  const freqs = bandFrequencies(10);
+  for (const db of [-18, -9, 0, 9, 18]) {
+    for (const slope of [-96, -71, 71, 96]) {
+      for (const side of [-1, 1]) {
+        const end = handleEnd(freqs, 5, db, slope, side, 155);
+        const y = dbToY(end.db, 155);
+        assert.ok(y >= 5 - 1e-6 && y <= 150 + 1e-6);
+        assert.ok(Math.abs((end.db - db) / Math.log2(end.hz / freqs[5]) - slope) < 1e-6);
+      }
+    }
+  }
+});
+
+test('a gentle handle keeps its usual length', () => {
+  const end = handleEnd(bandFrequencies(10), 5, 0, 6, 1, 155);
+  assert.ok(Math.abs(Math.log2(end.hz / 1000) - 0.3) < 1e-9);
 });

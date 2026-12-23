@@ -1,7 +1,7 @@
 // Equalizer plot: grid, removed regions, the two backend lines, points and tangent handles.
 import { gainTag } from './eqGeometry';
 import { formatHz } from './eqMath';
-import { dbToY, hzToRatio, slopeAt, type EqResponse } from './eqView';
+import { dbToY, handleEnd, hzToRatio, slopeAt, type EqResponse } from './eqView';
 
 export interface EqPoint { x: number; y: number; index: number }
 export interface EqHandle extends EqPoint { side: number }
@@ -18,7 +18,6 @@ export interface EqDrawInput {
 export interface EqDrawResult { points: EqPoint[]; handles: EqHandle[] }
 
 const MONO = 'Cascadia Code, Consolas, monospace';
-const HANDLE_OCTAVES = 0.3;
 const GRID_DB = [-18, -12, -6, 0, 6, 12, 18];
 const GRID_HZ = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
 
@@ -90,8 +89,9 @@ function drawHandles(ctx: CanvasRenderingContext2D, inp: EqDrawInput, i: number,
   const hz = inp.frequencies[i];
   const slope = inp.slopeManual[i] ? inp.slopes[i] : slopeAt(inp.response, hz);
   return [-1, 1].map((side) => {
-    const x = xOfHz(hz * Math.pow(2, side * HANDLE_OCTAVES), w);
-    const y = dbToY(inp.gains[i] + side * HANDLE_OCTAVES * slope, h);
+    const end = handleEnd(inp.frequencies, i, inp.gains[i], slope, side, h);
+    const x = xOfHz(end.hz, w);
+    const y = dbToY(end.db, h);
     ctx.strokeStyle = 'rgba(138, 150, 168, 0.6)';
     ctx.lineWidth = 1.2;
     line(ctx, point.x, point.y, x, y);

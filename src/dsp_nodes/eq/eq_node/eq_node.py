@@ -5,6 +5,7 @@ import numpy as np
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    DspLog,
     IAsyncWorkerNode,
     IResponseCurveNode,
     NodeIds,
@@ -33,17 +34,18 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         name: str = EqConstants.DEFAULT_NAME,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
+        followed_slot: EqDesignSlot | None = None,
     ) -> None:
-        """Build the flat node and its first design."""
+        """Build the flat node and its first design; with followed_slot, read designs from there."""
         try:
             self.__m_config: EqParameterConfig = EqParameterConfig()
-            self.__m_slot: EqDesignSlot = EqDesignSlot()
+            self.__m_slot: EqDesignSlot = followed_slot or EqDesignSlot()
             self.__m_worker: EqDesignWorker = EqDesignWorker(self.__m_slot)
             self.__m_bank: EqFilterBank = EqFilterBank(sample_rate)
             self.__m_requested: tuple[EqSettings, int] | None = None
             self.__m_report: tuple[tuple[EqSettings, int], dict[str, object]] | None = None
             self.__m_in_batch: bool = False
-            self.__m_follower: bool = False
+            self.__m_follower: bool = followed_slot is not None
             self.__m_in_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
             self.__m_out_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
             super().__init__(
@@ -88,7 +90,8 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             if version != before:
                 self.__m_request_design()
             return version
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Error("EQ design failed", self.m_node_id, exc=exc)
             return self.m_param_version
         finally:
             pass
@@ -252,8 +255,8 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
                 name=self.m_name,
                 sample_rate=self.m_sample_rate,
                 implementation_status=self.m_implementation_status,
+                followed_slot=self.__m_slot,
             )
-            clone.__m_follow(self.__m_slot)
             clone.m_sync_from(self)
             return clone
         except Exception as exc:
@@ -261,32 +264,21 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         finally:
             pass
 
-    def __m_follow(self, slot: EqDesignSlot) -> bool:
-        """Read slot and never design."""
-        try:
-            self.__m_slot = slot
-            self.__m_follower = True
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Filter one block."""
         try:
-            n = int(audio_buffer.shape[0])
-            if n <= 0:
+            count = int(audio_buffer.shape[0])
+            if count <= 0:
                 return audio_buffer
-            self.__m_in_buf = ScratchBuffer.s_Ensure(self.__m_in_buf, n)
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n)
-            src, out = self.__m_in_buf[:n], self.__m_out_buf[:n]
+            self.__m_in_buf = ScratchBuffer.s_Ensure(self.__m_in_buf, count)
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, count)
+            src, out = self.__m_in_buf[:count], self.__m_out_buf[:count]
             DspUnitConverter.s_SanitizeInto(audio_buffer, src)
             design = self.__m_slot.m_read()
             if design is not None:
                 self.__m_bank.m_apply(design)
                 Eq_Publish_Telemetry(self.m_telemetry, design)
-            self.__m_bank.m_process_into(src, out, n)
+            self.__m_bank.m_process_into(src, out, count)
             return out
         except Exception as exc:
             raise RuntimeError(f"EqNode processing failed: {exc}") from exc

@@ -17,6 +17,9 @@ class SettingsSchemaConstants:
     SCHEMA_V6: int = 6
     SCHEMA_V7: int = 7
     PARAM_MATCH_TOLERANCE: float = 1e-3
+    # Just above the 4.9 Hz the eq node requires (EQ-R13), as in the webapp.
+    EQ_MIN_BAND_GAP_HZ: float = 4.91
+    EQ_MAX_BAND_HZ: float = 20000.0
     COMP_NODE_ID: str = NodeIds.COMP
     LIMITER_NODE_ID: str = NodeIds.LIMITER
     GATE_NODE_ID: str = NodeIds.GATE
