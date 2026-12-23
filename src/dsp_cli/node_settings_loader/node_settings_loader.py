@@ -121,7 +121,7 @@ class NodeSettingsLoader:
 
     @staticmethod
     def s_Apply(node: AudioNode, settings: NodeSettings) -> ServiceResult[bool]:
-        """Apply mode, enabled flag, and each parameter; collect rejected keys."""
+        """Apply mode, enabled flag, and each parameter; then check them together."""
         try:
             if settings.m_mode is not None:
                 node.m_set_config_mode(NodeConfigMode(settings.m_mode))
@@ -131,6 +131,9 @@ class NodeSettingsLoader:
                 res = node.m_set_parameter(key, value)
                 if res.m_is_err():
                     errors.append(f"{key}: {res.m_get_message()}")
+            whole = node.m_validate_parameter_batch(settings.m_params)
+            if not errors and whole.m_is_err():
+                errors.append(whole.m_get_message())
             if errors:
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_SETTINGS_INVALID_PARAM}: " + "; ".join(errors),

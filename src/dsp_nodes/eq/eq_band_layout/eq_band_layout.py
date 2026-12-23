@@ -30,15 +30,35 @@ class EqBandLayout:
     def s_SectionCenters(frequencies: np.ndarray) -> np.ndarray:
         """Bells sit on their band; shelves turn between the end band and its neighbour."""
         try:
-            f = np.asarray(frequencies, dtype=np.float64)
-            few = len(f) < EqConstants.FEW_BANDS_LIMIT
+            bands_hz = np.asarray(frequencies, dtype=np.float64)
+            few = len(bands_hz) < EqConstants.FEW_BANDS_LIMIT
             share = EqConstants.FEW_SHELF_CORNER if few else EqConstants.SHELF_CORNER
-            centers = f.copy()
-            centers[0] = f[0] ** (1.0 - share) * f[1] ** share
-            centers[-1] = f[-1] ** (1.0 - share) * f[-2] ** share
+            centers = bands_hz.copy()
+            centers[0] = bands_hz[0] ** (1.0 - share) * bands_hz[1] ** share
+            centers[-1] = bands_hz[-1] ** (1.0 - share) * bands_hz[-2] ** share
             return centers
         except Exception as exc:
             raise RuntimeError("EqBandLayout.s_SectionCenters failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_HandlePositions(
+        frequencies: np.ndarray, kept: np.ndarray, manual: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Filter positions and kept flags with one more halfway to each side of a hand-set slope.
+
+        One filter per band cannot bend the sound between points that keep their gain.
+        """
+        try:
+            beside_manual = manual[:-1] | manual[1:]
+            middles = EqBandLayout.s_BandEdges(frequencies)[beside_manual]
+            middles_kept = (kept[:-1] & kept[1:])[beside_manual]
+            positions = np.concatenate([frequencies, middles])
+            order = np.argsort(positions, kind="stable")
+            return positions[order], np.concatenate([kept, middles_kept])[order]
+        except Exception as exc:
+            raise RuntimeError("EqBandLayout.s_HandlePositions failed") from exc
         finally:
             pass
 
@@ -57,8 +77,8 @@ class EqBandLayout:
     def s_BandEdges(frequencies: np.ndarray) -> np.ndarray:
         """Return the geometric means of neighbouring bands."""
         try:
-            f = np.asarray(frequencies, dtype=np.float64)
-            return np.sqrt(f[:-1] * f[1:])
+            bands_hz = np.asarray(frequencies, dtype=np.float64)
+            return np.sqrt(bands_hz[:-1] * bands_hz[1:])
         except Exception as exc:
             raise RuntimeError("EqBandLayout.s_BandEdges failed") from exc
         finally:

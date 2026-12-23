@@ -56,7 +56,8 @@ class EqParameterConfig:
             if not EqConstants.MIN_BANDS <= len(value) <= EqConstants.MAX_BANDS:
                 return None
             if key == EqParamKeys.SLOPE_MANUAL:
-                return [int(v) for v in value] if all(v in (0, 1) for v in value) else None
+                valid = all(flag in (0, 1) for flag in value)
+                return [int(flag) for flag in value] if valid else None
             limits = {
                 EqParamKeys.FREQUENCIES: (
                     EqConstants.MIN_FREQUENCY_HZ,
@@ -66,8 +67,8 @@ class EqParameterConfig:
                 EqParamKeys.SLOPES: (-float("inf"), float("inf")),
             }
             low, high = limits[key]
-            numbers = [cls.c_Number(v, low, high) for v in value]
-            return None if any(n is None for n in numbers) else numbers
+            numbers = [cls.c_Number(item, low, high) for item in value]
+            return None if any(number is None for number in numbers) else numbers
         except Exception:
             return None
         finally:
@@ -164,15 +165,15 @@ class EqParameterConfig:
     def m_get_settings(self, mode: NodeConfigMode) -> EqSettings:
         """Return the design input; Basic mode always draws the monotone spline."""
         try:
-            p = self.__m_params
+            params = self.__m_params
             advanced = mode == NodeConfigMode.ADVANCED
             return EqSettings(
-                tuple(p[EqParamKeys.FREQUENCIES]),
-                tuple(p[EqParamKeys.GAINS]),
-                CurveType(p[EqParamKeys.CURVE_TYPE]) if advanced else CurveType.PCHIP,
-                tuple(p[EqParamKeys.SLOPES]),
-                tuple(bool(v) for v in p[EqParamKeys.SLOPE_MANUAL]),
-                float(p[EqParamKeys.OUT_GAIN]),
+                tuple(params[EqParamKeys.FREQUENCIES]),
+                tuple(params[EqParamKeys.GAINS]),
+                CurveType(params[EqParamKeys.CURVE_TYPE]) if advanced else CurveType.PCHIP,
+                tuple(params[EqParamKeys.SLOPES]),
+                tuple(bool(flag) for flag in params[EqParamKeys.SLOPE_MANUAL]),
+                float(params[EqParamKeys.OUT_GAIN]),
             )
         except Exception as exc:
             raise RuntimeError("EqParameterConfig.m_get_settings failed") from exc

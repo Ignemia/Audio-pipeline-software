@@ -46,13 +46,21 @@ class EqConstants:
     POINT_WEIGHT: float = 6.0
     GRID_NYQUIST_RATIO: float = 0.45
     EDGE_NYQUIST_RATIO: float = 0.495
+    # A kept band above the sample rate's top still marks audible sound when the removed region
+    # ends at least this ratio below the top.
+    CLIPPED_EDGE_RATIO: float = 1.12
+    FLAT_LIMIT_DB: float = 1e-6
     RESPONSE_FLOOR_DB: float = -120.0
 
+    # New filters run unheard this long before the fade, so their start-up is not audible (EQ-R12).
+    WARMUP_MS: float = 20.0
     CROSSFADE_MS: float = 20.0
     SCRATCH_CAPACITY: int = 8192
     WORKER_JOIN_SECONDS: float = 2.0
     WORKER_NAME: str = "eq-design"
     MSG_BAD_VALUE: str = "Invalid EQ value for {key}"
-    MSG_LENGTHS: str = "EQ lists must all have bandCount entries"
+    MSG_LENGTHS: str = (
+        "EQ lists (frequencies, gains, slopes, slopeManual) must all have bandCount entries"
+    )
     MSG_SPACING: str = "EQ frequencies must rise by at least 4.9 Hz"
     MSG_UNKNOWN_PRESET: str = "Unknown EQ preset"

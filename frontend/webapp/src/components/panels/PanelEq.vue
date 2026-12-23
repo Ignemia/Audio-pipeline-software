@@ -116,7 +116,7 @@ function toggleV(): void {
     <div class="ra-eq-top-controls-bar">
       <div class="ra-eq-title-info">
         <span class="ra-eq-main-title">
-          <span>Graphic EQ &amp; RTA Spectrum</span>
+          <span>Graphic EQ</span>
           <HelpBtn k="eq_faders" />
         </span>
         <div class="ra-eq-band-count-group">

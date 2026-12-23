@@ -61,18 +61,6 @@ class BiquadSosCascade:
         finally:
             pass
 
-    def m_copy_state_from(self, source: "BiquadSosCascade") -> bool:
-        """Copy the filter state of a cascade with the same section count."""
-        try:
-            if source is None or source.m_get_section_count() != self.__m_sections:
-                return False
-            np.copyto(self.__m_zi, source.__m_zi)
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_process_into(self, src: np.ndarray, dst: np.ndarray) -> int:
         """Run float64 sosfilt over src[:n] and store float32 output in dst[:n]."""
         try:

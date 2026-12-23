@@ -24,6 +24,8 @@ class EqSectionDesigner:
         try:
             if center_hz <= 0.0 or quality <= 0.0 or sample_rate <= 0:
                 return False
+            # Names follow Vicanek 2016: a/b = filter coefficients, A/B = their squared-magnitude
+            # terms (big_*), p0..p2 = frequency terms at the centre, r1/r2 = matching targets.
             w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
             gain = 10.0 ** (abs(gain_db) / EqSectionDesigner.BELL_GAIN_DIVISOR_DB)
             damping = 1.0 / (2.0 * math.sqrt(gain) * quality)
@@ -101,6 +103,7 @@ class EqSectionDesigner:
         try:
             if center_hz <= 0.0 or quality <= 0.0 or sample_rate <= 0:
                 return False
+            # w0 = centre in radians per sample, a0 = common divisor (RBJ cookbook names).
             w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
             amp = 10.0 ** (gain_db / EqSectionDesigner.SHELF_GAIN_DIVISOR_DB)
             cos_w0 = math.cos(w0)

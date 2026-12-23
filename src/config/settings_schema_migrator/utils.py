@@ -1,6 +1,7 @@
 """Helper functions for SettingsSchemaMigrator version-by-version upgrades."""
 
 from copy import deepcopy
+from itertools import pairwise
 
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
@@ -211,11 +212,33 @@ def Config_Upgrade_V3_Node_Params(
         pass
 
 
+def Config_Spread_Eq_Frequencies(saved: object) -> list[object] | None:
+    """Return saved bands at least the node's minimum apart; None when they need no change."""
+    try:
+        if not isinstance(saved, list) or len(saved) < 2:
+            return None
+        bands = [float(band) for band in saved]
+        gap = SettingsSchemaConstants.EQ_MIN_BAND_GAP_HZ
+        if all(high - low >= gap for low, high in pairwise(bands)):
+            return None
+        for i in range(1, len(bands)):
+            bands[i] = round(max(bands[i], bands[i - 1] + gap), 2)
+        ceiling = SettingsSchemaConstants.EQ_MAX_BAND_HZ
+        for i in reversed(range(len(bands))):
+            bands[i] = round(min(bands[i], ceiling), 2)
+            ceiling = bands[i] - gap
+        return list(bands)
+    except Exception:
+        return None
+    finally:
+        pass
+
+
 def Config_Upgrade_V4_Eq_Params(
     raw_nodes: dict[str, object],
     legacy_gains: tuple[float, ...],
 ) -> bool:
-    """Flatten gains still equal to the old default and backfill the handle lists."""
+    """Flatten untouched old default gains, spread crowded bands and backfill the handle lists."""
     try:
         params = Config_Find_Node_Params(raw_nodes, NodeIds.EQ)
         chosen_preset = any(
@@ -235,6 +258,9 @@ def Config_Upgrade_V4_Eq_Params(
         ):
             params["gains"] = [0.0] * len(gains)
             params["curveType"] = "pchip"
+        spread = Config_Spread_Eq_Frequencies(params.get("frequencies"))
+        if spread is not None:
+            params["frequencies"] = spread
         params.setdefault("slopes", [0.0] * len(gains))
         params.setdefault("slopeManual", [0] * len(gains))
         return True

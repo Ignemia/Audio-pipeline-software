@@ -35,9 +35,11 @@ class BiquadDesigner:
     ) -> np.ndarray:
         """Return the lowest-order elliptic SOS cascade meeting the pass and stop edges."""
         try:
-            wp = list(pass_hz) if len(pass_hz) > 1 else pass_hz[0]
-            ws = list(stop_hz) if len(stop_hz) > 1 else stop_hz[0]
-            order, natural = signal.ellipord(wp, ws, ripple_db, attenuation_db, fs=sample_rate)
+            pass_edges = list(pass_hz) if len(pass_hz) > 1 else pass_hz[0]
+            stop_edges = list(stop_hz) if len(stop_hz) > 1 else stop_hz[0]
+            order, natural = signal.ellipord(
+                pass_edges, stop_edges, ripple_db, attenuation_db, fs=sample_rate
+            )
             return np.asarray(
                 signal.ellip(
                     order,

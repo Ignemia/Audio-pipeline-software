@@ -112,22 +112,3 @@ class TestEqSectionDesigner:
             raise
         finally:
             pass
-
-    def test_copied_cascade_continues_where_the_source_was(self) -> None:
-        """EQ-R12: a new bank can start from the running state."""
-        try:
-            cascade_cls = self.c_Math("BiquadSosCascade")
-            sos = signal.butter(4, 0.1, output="sos")
-            source, target = cascade_cls(), cascade_cls()
-            assert source.m_set_sos(sos) and target.m_set_sos(sos)
-            noise = np.random.default_rng(3).uniform(-1, 1, 512).astype(np.float32)
-            head, a, b = (np.zeros(256, dtype=np.float32) for _ in range(3))
-            source.m_process_into(noise[:256], head)
-            assert target.m_copy_state_from(source) is True
-            source.m_process_into(noise[256:], a)
-            target.m_process_into(noise[256:], b)
-            np.testing.assert_array_equal(a, b)
-        except Exception:
-            raise
-        finally:
-            pass
