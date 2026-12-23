@@ -1,8 +1,10 @@
 """Breeds the networks of a HYBRID run: most children become simpler and train again."""
 
 import copy
+import math
 import pickle
 import random
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -13,7 +15,9 @@ from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.hybrid_breeder.utils import Hybrid_Random_Network, Hybrid_Ranked
+from tools.vad_training.hybrid_likes import HybridLikes
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.pair_breeder import PairBreeder
 from tools.vad_training.population_evaluator.utils import Population_Trained_Values
@@ -30,6 +34,7 @@ class HybridBreeder:
 
     All networks of a run share one numbering, so the same number is the same neuron in both
     parents. New parts start almost silent; the parts that matter least are removed first.
+    Children of networks that did badly are changed more (MutationDrive); liked ones stay.
     """
 
     WHISPER: float = 0.01
@@ -38,15 +43,18 @@ class HybridBreeder:
     LINK_SHARE: float = 0.02
     WEAKEST: float = 0.25
     CUT_LEAST: float = 0.1
+    CUT_MOST: float = 0.9
 
-    def __init__(self, plan: TrainingSettings, seed: int) -> None:
-        """Bind the chances and limits."""
+    def __init__(self, plan: TrainingSettings, seed: int, folder: Path = Path()) -> None:
+        """Bind the chances and limits; folder is the run's own."""
         try:
             self.__m_plan: TrainingSettings = plan
             self.__m_dice: random.Random = random.Random(seed)
             self.__m_noise: np.random.Generator = np.random.default_rng(seed)
             self.__m_next: int = GenomeEditor.NEW_NODE_FIRST
             self.__m_numbers: dict[tuple[int, int], int] = {}
+            self.__m_named: int = 0
+            self.m_likes: HybridLikes = HybridLikes(folder)
             self.__m_layers: LayerDepthBuilder = LayerDepthBuilder(
                 int(plan.m_get("layer_neurons")), seed, self.m_new_key
             )
@@ -71,7 +79,23 @@ class HybridBreeder:
             for genome in family:
                 self.__m_next = max(self.__m_next, *(key + 1 for key in genome.nodes))
                 self.__m_number(genome)
+                if hasattr(genome, "parents"):
+                    self.__m_named = max(self.__m_named, genome.key)
+                else:  # saved before networks had numbers
+                    self.__m_name(genome)
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_name(self, genome: Any, *parents: Any) -> Any:
+        """Give a new network its number and remember its parents."""
+        try:
+            self.__m_named += 1
+            genome.key = self.__m_named
+            genome.parents = tuple(parent.key for parent in parents)
+            return genome
         except Exception:
             raise
         finally:
@@ -95,7 +119,7 @@ class HybridBreeder:
                     fresh = self.__m_layers.m_build(fresh, low)
                 self.__m_number(fresh)
                 family.append(fresh)
-            return family
+            return [self.__m_name(genome) for genome in family]
         except Exception as exc:
             raise ValueError(f"no first population: {exc}") from exc
         finally:
@@ -150,21 +174,61 @@ class HybridBreeder:
             pass
 
     def m_next(self, family: list[Any]) -> list[Any]:
-        """Return the next population; every network must have its fitness."""
+        """Return the next population; every network must have its fitness and its score."""
         try:
             count = int(self.__m_plan.m_get("population"))
             ranked = Hybrid_Ranked(family)
             share = self.__m_plan.m_get("survivors") / 100.0
             parents = ranked[: max(2, round(share * len(ranked)))]
+            for genome in family:
+                MutationDrive.s_Forget(genome)
+            MutationDrive(self.__m_plan.m_get("strongest")).m_rank(
+                parents, [getattr(parent, "score", 0.0) for parent in parents]
+            )
             children = ranked[: min(count, int(self.__m_plan.m_get("elites")))]
+            liked = self.m_likes.m_breed(
+                ranked, round(count * self.__m_plan.m_get("liked_share") / 100.0),
+                self.__m_enter, self.__m_child,
+            )
+            known = {genome.key for genome in children}
+            children += [genome for genome in liked if genome.key not in known]
+            children = children[:count]
             while len(children) < count:
                 first, second = self.__m_pick(parents), self.__m_pick(parents)
-                if first is not second and self.__m_happens("crossover"):
-                    first = self.m_crossed(first, second)
-                children.append(self.m_mutated(first))
+                paired = first is not second and self.__m_happens("crossover")
+                child = self.m_mutated(self.m_crossed(first, second) if paired else first)
+                children.append(self.__m_name(child, first, *((second,) if paired else ())))
+            self.m_likes.m_follow(children)
             return children
         except Exception as exc:
             raise ValueError(f"no next population: {exc}") from exc
+        finally:
+            pass
+
+    def __m_enter(self, genome: Any, own: bool) -> Any:
+        """Prepare a liked network that joins now; one from elsewhere gets numbers of this run."""
+        try:
+            fresh = self.s_Copy(genome) if own else self.__m_renumbered(genome, {})
+            if own and not getattr(fresh, "layer_plan", None):
+                fresh = self.__m_layers.m_build(fresh, LayerDepthBuilder.s_Depth(fresh))
+            fresh.fitness = None
+            self.__m_number(fresh)
+            return self.__m_name(fresh)
+        except Exception as exc:
+            raise ValueError(f"liked network cannot join: {exc}") from exc
+        finally:
+            pass
+
+    def __m_child(self, liked: Any, other: Any) -> Any:
+        """Return a changed child of a liked network, alone or with another one."""
+        try:
+            if other is None:
+                return self.__m_name(self.m_mutated(liked), liked)
+            mixed = self.__m_fitting(liked, self.m_mixed(liked, other))
+            MutationDrive.s_Mix(mixed, liked, other)
+            return self.__m_name(self.m_mutated(mixed), liked, other)
+        except Exception:
+            raise
         finally:
             pass
 
@@ -173,6 +237,7 @@ class HybridBreeder:
         try:
             fitter, other = (first, second) if first.fitness >= second.fitness else (second, first)
             child = self.s_Copy(fitter)
+            MutationDrive.s_Mix(child, first, second)
             for key, node in child.nodes.items():
                 twin = other.nodes.get(key)
                 if twin is None or self.__m_dice.random() < 0.5:
@@ -189,17 +254,23 @@ class HybridBreeder:
             pass
 
     def m_mutated(self, parent: Any) -> Any:
-        """Return a changed copy that keeps the limits."""
+        """Return a changed copy that keeps the limits.
+
+        A structure factor raises the chance to change the shape, and how much of it changes.
+        """
         try:
             child, way = self.s_Copy(parent), 100.0 * self.__m_dice.random()
+            structure, weights = MutationDrive.s_Of(parent)
+            simpler, larger = (self.__m_plan.m_get(name) for name in ("simpler", "larger"))
+            chance = min(structure, 100.0 / max(1e-9, simpler + larger))
+            if way < chance * simpler:
+                child = self.__m_simpler(child, structure)
+            elif way < chance * (simpler + larger):
+                child = self.__m_fitting(parent, self.__m_larger(child, structure))
             child.fitness = None
-            simpler = self.__m_plan.m_get("simpler")
-            if way < simpler:
-                child = self.__m_simpler(child)
-            elif way < simpler + self.__m_plan.m_get("larger"):
-                child = self.__m_fitting(parent, self.__m_larger(child))
-            child.fitness = None
-            Champion_Vary(child, self.__m_plan.m_get("seed_step") / 100.0, self.__m_noise)
+            MutationDrive.s_Forget(child)
+            step = weights * self.__m_plan.m_get("seed_step") / 100.0
+            Champion_Vary(child, step, self.__m_noise)
             self.__m_number(child)
             return child
         except Exception as exc:
@@ -207,7 +278,7 @@ class HybridBreeder:
         finally:
             pass
 
-    def __m_simpler(self, child: Any) -> Any:
+    def __m_simpler(self, child: Any, strength: float) -> Any:
         """Cut a large part of the weakest links, sometimes also neurons or a layer."""
         try:
             low, _ = self.__m_limits()
@@ -216,7 +287,8 @@ class HybridBreeder:
             before = self.s_Copy(child)
             if self.__m_happens("remove_neuron"):
                 self.__m_remove_neurons(child)
-            most = max(self.CUT_LEAST, self.__m_plan.m_get("cut_most") / 100.0)
+            most = min(self.CUT_MOST, math.sqrt(strength) * self.__m_plan.m_get("cut_most") / 100.0)
+            most = max(self.CUT_LEAST, most)
             NetworkSimplifier.s_Cut(child, self.__m_dice.uniform(self.CUT_LEAST, most))
             return child if LayerDepthBuilder.s_Depth(child) >= low else before
         except Exception:
@@ -224,7 +296,7 @@ class HybridBreeder:
         finally:
             pass
 
-    def __m_larger(self, child: Any) -> Any:
+    def __m_larger(self, child: Any, strength: float) -> Any:
         """Add neurons or links, sometimes also a layer."""
         try:
             _, high = self.__m_limits()
@@ -232,9 +304,9 @@ class HybridBreeder:
             if self.__m_happens("change_layers") and depth < high:
                 child = self.__m_layers.m_build(child, depth + 1)
             if self.__m_happens("add_neuron"):
-                self.__m_add_neurons(child)
+                self.__m_add_neurons(child, round(strength * self.NEURONS_AT_ONCE))
             else:
-                self.__m_add_links(child)
+                self.__m_add_links(child, strength * self.LINK_SHARE)
             return child
         except Exception:
             raise
@@ -313,7 +385,7 @@ class HybridBreeder:
         finally:
             pass
 
-    def __m_add_neurons(self, genome: Any) -> bool:
+    def __m_add_neurons(self, genome: Any, most: int) -> bool:
         """Put new neurons into one layer: they hear bands and the layer before."""
         try:
             layers = genome.layer_plan
@@ -321,7 +393,7 @@ class HybridBreeder:
             before = [key for key, depth in layers.items() if depth == place - 1]
             after = [key for key, depth in layers.items() if depth == place + 1]
             after += LayerDepthBuilder.s_Driven(genome)
-            for _ in range(self.__m_dice.randint(1, self.NEURONS_AT_ONCE)):
+            for _ in range(self.__m_dice.randint(1, most)):
                 node, key = copy.copy(genome.nodes[0]), self.m_new_key()
                 node.key, node.bias = key, 0.0
                 node.time_constant = 10.0 ** self.__m_dice.random()
@@ -354,13 +426,13 @@ class HybridBreeder:
         finally:
             pass
 
-    def __m_add_links(self, genome: Any) -> bool:
+    def __m_add_links(self, genome: Any, share: float) -> bool:
         """Connect neurons that were not connected; backwards means memory."""
         try:
             hidden = list(genome.layer_plan)
             sources = [*LayerDepthBuilder.s_Bands(genome), *hidden]
             targets = [*hidden, *LayerDepthBuilder.s_Driven(genome)]
-            for _ in range(max(1, round(self.LINK_SHARE * len(genome.connections)))):
+            for _ in range(max(1, round(share * len(genome.connections)))):
                 ends = (self.__m_dice.choice(sources), self.__m_dice.choice(targets))
                 if ends not in genome.connections:
                     self.__m_link(genome, *ends, self.WHISPER)

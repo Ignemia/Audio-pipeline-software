@@ -2,6 +2,7 @@
 
 import copy
 import json
+import math
 import random
 from collections.abc import Callable
 from pathlib import Path
@@ -17,10 +18,18 @@ from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.pair_breeder import PairBreeder
+from tools.vad_training.population_evaluator import PopulationEvaluator
+from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_founders import RoundFounders
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import Rating_Measure
 from tools.vad_training.training_settings import TrainingSettings
+
+SCORED_SCENES: int = 128  # for the final score of the parents
+SCORED_AT_ONCE: int = 64
 
 NEAT_SETTINGS: str = """
 [NEAT]
@@ -193,6 +202,78 @@ def Formant_Found(population: Any, folder: Path, settings: TrainingSettings) -> 
         return len(founders)
     except Exception as exc:
         raise ValueError(f"the first generation cannot be built: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Parents(population: Any) -> list[Any]:
+    """Return the networks that will breed: neat's own choice, the best share of every species."""
+    try:
+        share, parents = population.config.reproduction_config.survival_threshold, []
+        for species in population.species.species.values():
+            ranked = sorted(species.members.values(), key=lambda g: (g.fitness, g.key),
+                            reverse=True)
+            parents += ranked[: max(2, math.ceil(share * len(ranked)))]
+        return parents
+    except Exception as exc:
+        raise ValueError(f"parents cannot be found: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Scores(
+    evaluator: PopulationEvaluator, rating: TrainingRating, genomes: list[Any],
+    scenes: tuple[np.ndarray, np.ndarray, np.ndarray],
+) -> list[float]:
+    """Return the final score of every network on a part of the given training scenes."""
+    try:
+        features, labels, targets = (part[:SCORED_SCENES] for part in scenes)
+        scores: list[float] = []
+        for first in range(0, len(genomes), SCORED_AT_ONCE):
+            group = genomes[first : first + SCORED_AT_ONCE]
+            evaluator.m_compile(group)
+            for genome, outputs in zip(group, evaluator.m_outputs(features), strict=True):
+                facts = Rating_Measure(outputs, labels, targets)
+                scores.append(rating.m_rate({**facts, **Population_Size(genome)}))
+        return scores
+    except Exception as exc:
+        raise ValueError(f"networks cannot be scored: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Look_Back(
+    population: Any, parents: list[Any], scores: list[float]
+) -> dict[str, dict[int, Any]]:
+    """Return what the log keeps besides the errors, by network number."""
+    try:
+        breeding, marks = population.reproduction, {}
+        fresh = set(breeding.m_get_newest())
+        for key in population.population:
+            mark = PopulationLog.MINE if breeding.m_is_descendant(key) else 0
+            mark += PopulationLog.LIKED if breeding.m_likes.m_is_family(key) else 0
+            marks[key] = mark + (PopulationLog.FRESH if key in fresh else 0)
+        return {
+            "score": {genome.key: score for genome, score in zip(parents, scores, strict=True)},
+            "parents": breeding.ancestors, "species": population.species.genome_to_species,
+            "mark": marks,
+        }
+    except Exception as exc:
+        raise ValueError(f"generation cannot be described: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Checkpoint(population: Any, prefix: Path) -> bool:
+    """Save the population, so a resumed run loses nothing."""
+    try:
+        neat = TorchModuleHost().m_require("neat")
+        neat.Checkpointer(1, filename_prefix=str(prefix)).save_checkpoint(
+            population.config, population.population, population.species, population.generation
+        )
+        return True
+    except Exception:
+        raise
     finally:
         pass
 

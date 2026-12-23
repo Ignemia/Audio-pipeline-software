@@ -5,9 +5,13 @@ import random
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import Rating_Measure
 
 NEARLY: float = 0.02  # networks that differ by less count as equal, then the smaller one wins
 
@@ -36,6 +40,23 @@ def Hybrid_Choose(losses: list[float], networks: list[Any]) -> int:
         return min(near, key=lambda place: Population_Size(networks[place])["links"])
     except Exception as exc:
         raise ValueError(f"no network can be chosen: {exc}") from exc
+    finally:
+        pass
+
+
+def Hybrid_Scores(
+    rating: TrainingRating, sizes: list[dict[str, int]], answers: Any, scenes: tuple[Any, ...]
+) -> list[float]:
+    """Return each network's final score: with its error it decides how its children change."""
+    try:
+        labels, targets = (part.cpu().numpy() for part in scenes[1:])
+        return [
+            rating.m_rate({**Rating_Measure(outputs, labels, targets), **size})
+            if np.isfinite(outputs).all() else 0.0
+            for outputs, size in zip(answers.float().cpu().numpy(), sizes, strict=True)
+        ]
+    except Exception as exc:
+        raise ValueError(f"networks cannot be scored: {exc}") from exc
     finally:
         pass
 

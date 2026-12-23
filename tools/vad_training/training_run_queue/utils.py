@@ -13,6 +13,7 @@ from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.run_measurer import RunMeasurer
+from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.training_clock import TrainingClock
 from tools.vad_training.training_rating import TrainingRating
 
@@ -37,7 +38,8 @@ def Queue_Next_Round(
             print("no run of this round finished, so no new round starts", flush=True)
             return False
         rule = TrainingRating.s_Load(store.m_root)
-        good = [row["name"] for row in rows if row["facts"] and not rule.m_problems(row["facts"])]
+        good = [row["name"] for row in rows if row["facts"] and not TeacherRating.s_Is(row["spec"])
+                and not rule.m_problems(row["facts"])]
         if good:
             print(f"accepted: {', '.join(good)}; no new round starts", flush=True)
             return False

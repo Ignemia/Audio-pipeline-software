@@ -10,11 +10,14 @@ class RegressionWatch:
 
     Every stretch between two returns leaves its best version behind. Returns go to one of the
     five best of them, chosen by chance, so the search does not circle around one network.
+    A GRU that lets too much noise through ("loud") has less time and is changed more strongly.
     """
 
     VERSIONS: int = 5
     WEAKEST: float = 0.05
     STRONGEST: float = 0.5
+    LOUD_CHECKS: int = 8  # so many loud checks in a row are allowed
+    LOUD_WEAKEST: float = 0.25
 
     def __init__(self, worse: float, checks: int, seed: int) -> None:
         """Bind how much worse is bad (0.25: a quarter) and how many further checks decide."""
@@ -25,6 +28,7 @@ class RegressionWatch:
             self.__m_versions: list[tuple[float, Any]] = []
             self.__m_own: float = float("inf")
             self.__m_bad: int = 0
+            self.__m_loud: int = 0
             self.__m_count: int = 0
         except Exception as exc:
             raise RuntimeError("Failed to initialize RegressionWatch") from exc
@@ -53,13 +57,14 @@ class RegressionWatch:
         finally:
             pass
 
-    def m_see(self, error: float) -> bool:
+    def m_see(self, error: float, loud: bool = False) -> bool:
         """Take note of a check; True when it is time to go back."""
         try:
             best = min((known for known, _ in self.__m_versions), default=float("inf"))
             bad = not error <= best * (1.0 + self.__m_worse)
             self.__m_bad = self.__m_bad + 1 if bad and self.__m_versions else 0
-            return self.__m_bad > self.__m_checks
+            self.__m_loud = self.__m_loud + 1 if loud and self.__m_versions else 0
+            return self.__m_bad > self.__m_checks or self.__m_loud > self.LOUD_CHECKS
         except Exception:
             raise
         finally:
@@ -70,9 +75,10 @@ class RegressionWatch:
         try:
             ranked = sorted(self.__m_versions, key=lambda entry: entry[0])[: self.VERSIONS]
             self.__m_versions = ranked
-            self.__m_own, self.__m_bad = float("inf"), 0
+            weakest = self.LOUD_WEAKEST if self.__m_loud > self.LOUD_CHECKS else self.WEAKEST
+            self.__m_own, self.__m_bad, self.__m_loud = float("inf"), 0, 0
             self.__m_count += 1
-            strength = self.__m_dice.uniform(self.WEAKEST, self.STRONGEST)
+            strength = self.__m_dice.uniform(weakest, self.STRONGEST)
             return self.__m_dice.choice(ranked)[1], strength
         except Exception as exc:
             raise ValueError(f"no version to go back to: {exc}") from exc

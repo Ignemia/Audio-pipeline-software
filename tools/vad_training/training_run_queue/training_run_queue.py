@@ -118,7 +118,7 @@ class TrainingRunQueue:
                 row["name"], folder
             ):
                 print(f"{row['name']} gets your designs", flush=True)
-            if method == "neat":
+            if method != "gru":
                 LikedNetworkStore(self.__m_store.m_root).m_deliver(row["name"], folder)
             with open(folder.with_suffix(".log"), "ab") as log:
                 return Queue_Spawn(self.m_command(row), self.__m_repo, log)

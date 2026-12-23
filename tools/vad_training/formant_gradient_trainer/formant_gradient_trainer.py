@@ -2,6 +2,7 @@
 
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,8 @@ from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.regression_watch import RegressionWatch
+from tools.vad_training.teacher_rating import TeacherRating
+from tools.vad_training.teacher_rating.utils import Teacher_Losses, Teacher_Open_Noise
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -39,11 +42,12 @@ from tools.vad_training.training_settings import TrainingSettings
 
 
 class FormantGradientTrainer:
-    """One seed, on the same features, loss and dev scenes as the NEAT runs.
+    """One seed, on the same features and dev scenes as the NEAT runs.
 
-    A GRU is the raw material for HYBRID, so it searches boldly: the learning rate stays high and
-    setbacks are allowed. After a large one that lasts it goes back to one of its best versions,
-    changes that at random and rushes on. A translation still trains with a falling rate.
+    A GRU is the raw material for HYBRID, so it has a rule of its own (TeacherRating) and searches
+    boldly: the learning rate stays high and setbacks are allowed. After a large one that lasts,
+    or when it lets too much noise through, it goes back to one of its best versions, changes that
+    at random and rushes on. A translation still trains with a falling rate, on the NEAT loss.
     """
 
     HISTORY: str = "history.jsonl"
@@ -51,6 +55,7 @@ class FormantGradientTrainer:
     VIEW: str = "best_model_view.json"
     IMITATION: float = 4.0
     DECAY: float = 0.01
+    LOUD: float = 1000.0  # added to the error of a version that is too loud: it loses to any other
 
     def __init__(
         self,
@@ -78,6 +83,7 @@ class FormantGradientTrainer:
             self.__m_history: list[dict[str, float]] = []
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
             self.__m_rating: TrainingRating = TrainingRating.s_Load(self.__m_folder)
+            self.__m_losses: Callable[..., Any] = Formant_Losses
             self.__m_floor: dict[str, Any] = {}
             self.__m_settings: TrainingSettings = TrainingSettings("gru")
         except Exception as exc:
@@ -114,6 +120,9 @@ class FormantGradientTrainer:
                 )
             self.__m_torch = TorchModuleHost().m_require("torch")
             self.__m_kind = kind
+            if kind == FormantModelKind.GRU:
+                self.__m_rating = TeacherRating.s_LoadFor(self.__m_folder, {"kind": kind.value})
+                self.__m_losses = Teacher_Losses
             name = "gru" if kind == FormantModelKind.GRU else "translation"
             if (self.__m_folder / TrainingSettings.FILE).is_file():
                 self.__m_settings = TrainingSettings.s_Load(self.__m_folder, name)
@@ -218,12 +227,21 @@ class FormantGradientTrainer:
             count = 4 * int(self.__m_settings.m_get("scenes"))
             features, labels, targets = (part[:count] for part in self.__m_data["train"])
             with torch.no_grad():
-                return float(
-                    Formant_Losses(
-                        torch, self.__m_rating, self.__m_forward(features.float()), labels,
-                        targets, True,
-                    )[0]
-                )
+                answers = self.__m_forward(features.float())
+                loss = self.__m_losses(torch, self.__m_rating, answers, labels, targets, True)
+                return float(loss[0]) + self.__m_loud(answers, labels)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_loud(self, answers: Any, labels: Any) -> float:
+        """Return LOUD when a GRU lets through too much noise to go on, else 0."""
+        try:
+            if self.__m_kind != FormantModelKind.GRU:
+                return 0.0
+            share = float(Teacher_Open_Noise(answers, labels)[0])
+            return self.LOUD if share >= TeacherRating.LOUDEST else 0.0
         except Exception:
             raise
         finally:
@@ -303,7 +321,7 @@ class FormantGradientTrainer:
                 heard = heard + variation * torch.randn_like(heard[:, :1])
                 self.__m_practise(True)
                 answers = self.__m_forward(heard)
-                losses = Formant_Losses(
+                losses = self.__m_losses(
                     torch, self.__m_rating, answers, labels[pick, part], targets[pick], False
                 )
                 if self.__m_teacher is not None:
@@ -323,14 +341,15 @@ class FormantGradientTrainer:
                 self.__m_practise(False)
                 with torch.no_grad():
                     answers = self.__m_forward(dev_features)
-                    judged = Formant_Losses(
+                    judged = self.__m_losses(
                         torch, self.__m_rating, answers, dev_labels, dev_targets, True
                     )
+                    loud = self.__m_loud(answers, dev_labels)
                 score, outputs = float(judged[0]), answers[0].cpu().numpy()
-                stale = 0 if score < best else stale + 1
+                stale = 0 if score + loud < best else stale + 1
                 auc = Formant_Activation_Auc(outputs, dev_labels.cpu().numpy())
-                if score < best:
-                    best = score
+                if score + loud < best:
+                    best = score + loud
                     facts = Rating_Measure(outputs, dev_labels.cpu().numpy(), known)
                     evolved = self.__m_network
                     size = {"neurons": None, "links": None} if evolved is None else (
@@ -339,7 +358,7 @@ class FormantGradientTrainer:
                     facts.update(size, floor=self.__m_floor)
                     self.__m_link.m_write_status(facts=facts)
                     path = self.__m_save(seed, step, score, facts)
-                self.__m_record(step, float(losses[0].detach()), score, best, auc)
+                self.__m_record(step, float(losses[0].detach()), score, best % self.LOUD, auc)
                 over = last or 0 < plan.m_get("patience") <= stale
                 self.__m_link.m_write_status(
                     state="finished" if over else "running", step=step,
@@ -347,12 +366,13 @@ class FormantGradientTrainer:
                 )
                 if over:
                     break
-                if watch is not None and self.__m_is_time_to_go_back(watch, score):
+                if watch is not None and self.__m_is_time_to_go_back(watch, score + loud):
                     optimiser = torch.optim.AdamW(self.__m_parameters, weight_decay=self.DECAY)
                     turned = step
             if not path:
                 return ServiceResult.s_Err("No usable model was found", StatusCode.ERROR)
-            return ServiceResult.s_Ok(path, f"best dev loss {best:.3f} after {step} steps")
+            text = f"best dev loss {best % self.LOUD:.3f} after {step} steps"
+            return ServiceResult.s_Ok(path, text)
         except Exception as exc:
             return ServiceResult.s_Err(f"Fitting failed: {exc}", StatusCode.ERROR)
         finally:
@@ -367,7 +387,7 @@ class FormantGradientTrainer:
                     part: {name: value.detach().clone() for name, value in
                            module.state_dict().items()} for part, module in modules.items()
                 })
-            if not watch.m_see(score):
+            if not watch.m_see(score, score >= self.LOUD):
                 return False
             version, strength = watch.m_back()
             changed = Champion_Vary_Gru(self.__m_torch, version, strength)

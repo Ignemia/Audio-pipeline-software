@@ -28,6 +28,13 @@ class TrainingSettings:
     EXCERPT: tuple[Any, ...] = (
         "excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 3, False,
     )
+    STRONGEST: tuple[Any, ...] = (
+        "strongest", "Strongest change for bad networks (1: off)", 1, 16, 4, False,
+    )
+    LIKES: tuple[tuple[Any, ...], ...] = (
+        ("liked_share", "Children of networks you like or insert, %", 0, 50, 12, False),
+        ("liked_keep", "Generations that a like counts", 1, 100_000, 48, True),
+    )
     SPECS: dict[str, tuple[tuple[Any, ...], ...]] = {
         "neat": (
             ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
@@ -43,9 +50,9 @@ class TrainingSettings:
             ("weight_step", "Size of a weight change", 0.01, 5, 0.375, False),
             ("add_link", "Chance of a new link, %", 0, 100, 32, False),
             ("add_neuron", "Chance of a new neuron, %", 0, 100, 16, False),
+            STRONGEST,
             ("high_formant", "Chance to switch on F4 or F5, %", 0, 100, 12, False),
-            ("liked_share", "Children of networks you like or insert, %", 0, 50, 12, False),
-            ("liked_keep", "Generations that a like counts", 1, 100_000, 48, True),
+            *LIKES,
             ("random_share", "Best plus random neurons, first 20 generations, %", 0, 50, 6, False),
         ),
         "gru": (
@@ -85,6 +92,8 @@ class TrainingSettings:
             ("layers_max", "Most hidden layers", 1, 20, 8, True),
             ("layer_neurons", "Neurons in each added layer", 1, 64, 8, True),
             ("seed_step", "Random change of the values of a child, %", 0, 100, 3, False),
+            STRONGEST,
+            *LIKES,
             ("imitation", "Learning from the best GRU (0: not at all)", 0, 100, 4, False),
             ("scenes", "Sound scenes per batch", 8, 2048, 64, True),
             ("excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 2, False),

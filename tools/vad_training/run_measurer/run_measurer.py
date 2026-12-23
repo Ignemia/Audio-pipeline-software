@@ -22,7 +22,7 @@ class RunMeasurer:
     Runs that are under way are left alone: they write their own status.
     """
 
-    NEEDED: frozenset[str] = frozenset({"whisper_apart", "links"})
+    NEEDED: frozenset[str] = frozenset({"open_noise", "links"})
     ENDED: tuple[str, ...] = ("finished", "stopped", "interrupted", "again", "failed")
 
     def __init__(self, features: Path) -> None:

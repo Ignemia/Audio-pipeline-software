@@ -1,4 +1,4 @@
-"""Remembers which networks the user likes, for each round and NEAT runner."""
+"""Remembers which NEAT and HYBRID networks the user likes, for each round and runner."""
 
 import pickle
 from pathlib import Path

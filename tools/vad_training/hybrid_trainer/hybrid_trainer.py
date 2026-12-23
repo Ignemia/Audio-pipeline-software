@@ -23,10 +23,12 @@ from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.hybrid_breeder import HybridBreeder
-from tools.vad_training.hybrid_breeder.utils import NEARLY, Hybrid_Choose
+from tools.vad_training.hybrid_breeder.utils import NEARLY, Hybrid_Choose, Hybrid_Scores
+from tools.vad_training.hybrid_likes import HybridLikes
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.network_pruner import NetworkPruner
 from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
@@ -72,6 +74,7 @@ class HybridTrainer:
             self.__m_told: float = 0.0
             self.__m_stopped: bool = False
             self.__m_seed: int = 0
+            self.__m_likes: HybridLikes = HybridLikes(self.__m_folder)
         except Exception as exc:
             raise RuntimeError("Failed to initialize HybridTrainer") from exc
         finally:
@@ -84,13 +87,15 @@ class HybridTrainer:
             self.__m_seed = seed
             self.__m_data = FormantTensorData(self.__m_store, self.__m_torch)
             self.__m_prepare()
-            breeder = HybridBreeder(self.__m_plan, seed + self.__m_generation)
+            breeder = HybridBreeder(self.__m_plan, seed + self.__m_generation, self.__m_folder)
+            self.__m_likes = breeder.m_likes
             family = self.__m_start(breeder, genome_path)
             self.__m_tell("running")
             while not self.__m_is_evolved():
                 family = self.__m_generate(family)
                 if self.__m_stopped:
                     return ServiceResult.s_Ok(self.__m_model(), "stopped")
+                self.__m_hear()
                 family = breeder.m_next(family)
                 self.__m_keep(family)
             self.__m_finish()
@@ -102,6 +107,21 @@ class HybridTrainer:
         except Exception as exc:
             self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"HYBRID failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_hear(self) -> bool:
+        """Take over what the user likes, or no longer likes, since the last generation."""
+        try:
+            for command, payload in self.__m_link.m_take_later():
+                if command == self.__m_link.LIKE:
+                    self.__m_likes.m_like(payload, int(self.__m_plan.m_get("liked_keep")))
+                elif command == self.__m_link.FORGET:
+                    self.__m_likes.m_forget(payload)
+            return True
+        except ValueError as exc:
+            print(f"a like was not taken over: {exc}", flush=True)
+            return False
         finally:
             pass
 
@@ -154,6 +174,7 @@ class HybridTrainer:
                 self.__m_lowest = state.get("lowest", self.__m_best[0])
                 self.__m_facts = self.__m_link.m_read_status().get("facts") or {}
                 breeder.m_adopt(state["family"])
+                breeder.m_likes.m_set_state(state.get("likes", {}))
                 return list(state["family"])
             parents = RoundParents.s_Load(self.__m_folder)
             if parents.m_best is None and genome_path:
@@ -169,7 +190,8 @@ class HybridTrainer:
         """Save the next population, so a stopped run loses at most one generation."""
         try:
             state = {"generation": self.__m_generation, "trained": self.__m_trained,
-                     "best": self.__m_best, "lowest": self.__m_lowest, "family": family}
+                     "best": self.__m_best, "lowest": self.__m_lowest, "family": family,
+                     "likes": self.__m_likes.m_get_state()}
             EvolutionRunFolder.s_Write(self.__m_folder / self.POPULATION, pickle.dumps(state))
             return True
         except Exception:
@@ -206,7 +228,7 @@ class HybridTrainer:
                 state=state, kind="hybrid", seed=self.__m_seed, generation=self.__m_generation,
                 trained_seconds=round(self.__m_trained, 1),
                 budget_seconds=60.0 * self.__m_plan.m_get("minutes"),
-                population=int(self.__m_plan.m_get("population")),
+                population=int(self.__m_plan.m_get("population")), liked=self.__m_likes.m_report(),
             )
         except Exception:
             return False
@@ -231,12 +253,20 @@ class HybridTrainer:
                 steps = self.__m_exercise(network, steps)
                 if self.__m_stopped:
                     return []
-                losses = self.__m_judge(network, tuple(part[exam] for part in train))[0]
-                for index, loss in enumerate(losses):
+                scenes = tuple(part[exam] for part in train)
+                losses, answers = self.__m_judge(network, scenes)
+                scores = Hybrid_Scores(self.__m_rating, network.m_get_sizes(), answers, scenes)
+                for index, (loss, score) in enumerate(zip(losses, scores, strict=True)):
                     genome = network.m_genome(index)
-                    genome.fitness = -loss
+                    genome.fitness, genome.score = -loss, score
                     trained.append(genome)
             trained.sort(key=lambda genome: -genome.fitness)
+            PopulationLog(self.__m_folder).m_write(self.__m_generation, trained, {
+                "score": {genome.key: genome.score for genome in trained},
+                "parents": {genome.key: genome.parents for genome in trained},
+                "mark": {genome.key: PopulationLog.LIKED for genome in trained
+                         if self.__m_likes.m_is_family(genome.key)},
+            })
             self.__m_generation += 1
             self.__m_record(trained[: self.FINALISTS], -trained[0].fitness, steps, began)
             return trained
@@ -380,6 +410,7 @@ class HybridTrainer:
                 "nodes": len(winner.nodes), "links": facts["links"],
                 "layers": LayerDepthBuilder.s_Depth(winner),
                 "steps": steps, "seconds": round(self.__m_trained - began, 1),
+                "liked": self.__m_likes.m_is_family(winner.key),
             }
             with open(self.__m_folder / self.HISTORY, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(record) + "\n")

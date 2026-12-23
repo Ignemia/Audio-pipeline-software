@@ -1,4 +1,4 @@
-"""One network the user likes, as it is stored and sent to its NEAT runner."""
+"""One network the user likes, as it is stored and sent to its runner."""
 
 import hashlib
 from typing import Any
@@ -7,11 +7,12 @@ from typing import Any
 class LikedNetwork:
     """The mark follows from the network itself, so liking the same one twice is one like."""
 
-    def __init__(self, genome: Any, origin: str) -> None:
-        """Store the network and where it was seen."""
+    def __init__(self, genome: Any, origin: str, folder: str = "") -> None:
+        """Store the network, where it was seen (a text) and the folder of its run."""
         try:
             self.m_genome: Any = genome
             self.m_origin: str = origin
+            self.m_folder: str = folder
             self.m_mark: str = self.s_Mark(genome)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize LikedNetwork: {exc}") from exc

@@ -259,7 +259,7 @@ class TestHybridTrainer:
             assert FormantNeatTrainer(store, run, 60, 1).m_evolve(0).m_is_ok()
             link = EvolutionRunFolder(run)
             facts = link.m_read_status()["facts"]
-            old = {key: value for key, value in facts.items() if key != "whisper_apart"}
+            old = {key: value for key, value in facts.items() if key != "open_noise"}
             link.m_write_status(facts=old)
             row = {"facts": old, "folder": str(run), "state": "running"}
             measurer = RunMeasurer(tmp_path)
