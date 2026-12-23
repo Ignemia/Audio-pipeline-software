@@ -418,7 +418,7 @@ Every method also gets a docstring and the try/except/finally pattern.
 - `m_get_latency_samples() -> int`: Section 1.3; 0 when no model is installed.
 - `m_start_async_worker() -> ServiceResult[bool]`
 - `m_stop_async_worker() -> ServiceResult[bool]`
-- `m_get_denoise_status() -> dict[str, object]`: Engine, device, health, timing, reason.
+- `m_retry_load_after_download() -> bool`, `m_publish_denoise_status() -> dict[str, object]`: Engine, device, health, timing, reason.
 
 ## 5. Settings and constants
 
