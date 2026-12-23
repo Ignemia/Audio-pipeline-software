@@ -8,6 +8,7 @@ import pytest
 
 from src.diagnostics import DiagnosticsConstants
 from src.dsp_nodes.speech_gate import ModelAssetLocator
+from tests.support.second_screen import SecondScreen
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -42,3 +43,24 @@ def Guard_Real_Model_Assets() -> Iterator[None]:
             if before is None:
                 path.unlink(missing_ok=True)
             pytest.fail(f"A test modified the real model file {path}; use tmp_path model paths")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Windows_On_Second_Screen() -> Iterator[None]:
+    """Open test windows on the second screen, so that they do not cover the main one."""
+    tkinter = None
+    original = None
+    try:
+        try:
+            import tkinter
+
+            original = tkinter.Tk.__init__
+            tkinter.Tk.__init__ = SecondScreen.s_Opening(original)
+        except ImportError:
+            tkinter = None
+        yield
+    except Exception:
+        raise
+    finally:
+        if tkinter is not None and original is not None:
+            tkinter.Tk.__init__ = original
