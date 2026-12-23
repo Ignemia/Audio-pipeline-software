@@ -210,11 +210,13 @@ The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) 
 - Basic: one status sentence; **Run noise removal on** (Automatic, processor, each graphics card by name, NPU); **Noise removal model**, showing only what works on that device; strength buttons (Natural / Balanced / Strong / Maximum) with a 6 to 60 dB slider; model list with size, licence and **Download** button. A download starts only on click.
 - Automatic uses the processor on Windows. When a second graphics card or an NPU is free, a tip with **Use it** recommends it; nothing moves by itself.
 - An NPU that still needs its download shows the command `run.ps1 install-npu`. NPU and Mac are marked "not tried".
+- The status sentence says whether the microphone passes through or is muted, why noise removal is not active, and when the app does not answer.
+- The canvas card shows Engine, Status (Running, Resting, Starting, Paused: PC too slow, Not active, Problem, Off) and Strength.
 - While the speech gate is closed the status says **Resting while you are silent**. Without a speech gate before it, a hint explains what that would save.
-- Advanced adds: "When the PC can't keep up" (let the mic through / mute), extra stability buffer, and the Inworld row (installed, why it is unavailable, the install command).
+- Advanced adds: "When the PC can't keep up" (let the mic through / mute), extra stability buffer, processing time and late audio. Basic and Advanced show the Inworld row (installed, why it is unavailable, the install command) when Inworld can run on the chosen device.
 - **Prioritize denoise on GPU scheduler** (tick box, Basic and Advanced, only when noise removal runs on the card the game uses): on by default for Inworld and FastEnhancer-M, off for FastEnhancer-S. It explains why it is on or off and what each state means for the voice and the game.
 - Application Settings has **Warn me when a game starts…** (`game_warning`, on by default).
-- Below the model select a line says that one model stays loaded and that another choice restarts the app once it is saved; it turns amber while such a choice is open. The page reloads its settings after the restart ("The app restarted").
+- Below the model select a line says that one model stays loaded and that another choice restarts the app once it is saved; it turns amber while such a choice is open. When a needed restart is refused or fails, the line says why instead. The page reloads its settings after the restart ("The app restarted").
 - If Windows refuses the GPU priority the panel says "Windows did not allow this, so your game goes first."
 
 **Game-start warning** (`GameWarningWindow`, a separate always-on-top window in the top right corner of the main screen; nothing is drawn inside the game): appears once per game while Inworld or FastEnhancer-M runs on the card the game uses. The processor, a second card and an NPU never cause it.
