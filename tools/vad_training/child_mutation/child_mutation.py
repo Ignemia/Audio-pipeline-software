@@ -3,6 +3,8 @@
 import random
 from typing import Any
 
+from tools.vad_training.gene_gates import GeneGates
+
 
 class ChildMutation:
     """Every kind of change has its own switch; share says how many weights or links it hits.
@@ -46,9 +48,8 @@ class ChildMutation:
                 self.__m_connect(genome, settings)
             if self.m_change:
                 for link in self.__m_pick(self.__m_links(genome, True)):
-                    size = max(self.LEAST_SIZE, abs(link.weight))
-                    moved = link.weight + random.gauss(0.0, self.m_step) * size
-                    link.weight = max(-self.WEIGHT_LIMIT, min(self.WEIGHT_LIMIT, moved))
+                    link.weight = self.__m_moved(link.weight)
+                    GeneGates.s_Change(link, self.__m_moved)
             if self.m_flip:
                 for link in self.__m_pick(self.__m_links(genome, True)):
                     link.weight = -link.weight
@@ -57,6 +58,16 @@ class ChildMutation:
             return True
         except Exception as exc:
             raise ValueError(f"copy cannot be mutated: {exc}") from exc
+        finally:
+            pass
+
+    def __m_moved(self, value: float) -> float:
+        """Return a strength moved by a share of its size."""
+        try:
+            moved = value + random.gauss(0.0, self.m_step) * max(self.LEAST_SIZE, abs(value))
+            return max(-self.WEIGHT_LIMIT, min(self.WEIGHT_LIMIT, moved))
+        except Exception:
+            raise
         finally:
             pass
 

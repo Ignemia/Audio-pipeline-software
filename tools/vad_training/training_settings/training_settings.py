@@ -18,15 +18,11 @@ class TrainingSettings:
     FILE: str = "settings.json"
     CONTROL: str = " 5"
     # name, title, lowest, highest, standard, whole number
-    TIME: tuple[Any, ...] = ("minutes", "Training time per run, minutes", 0.1, 10_000, 20, False)
     SEEDS: tuple[Any, ...] = (
         "seeds", "Start networks from the best model (0: none)", 0, 5000, 96, True,
     )
     SEED_STEP: tuple[Any, ...] = (
         "seed_step", "How much changed copies differ at the start, %", 0, 100, 12, False,
-    )
-    EXCERPT: tuple[Any, ...] = (
-        "excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 3, False,
     )
     STRONGEST: tuple[Any, ...] = (
         "strongest", "Strongest change for bad networks (1: off)", 1, 16, 4, False,
@@ -50,6 +46,7 @@ class TrainingSettings:
             ("weight_step", "Size of a weight change", 0.01, 5, 0.375, False),
             ("add_link", "Chance of a new link, %", 0, 100, 32, False),
             ("add_neuron", "Chance of a new neuron, %", 0, 100, 16, False),
+            ("gate_links", "Links to the gates, %", 0, 100, 12, False),
             STRONGEST,
             ("high_formant", "Chance to switch on F4 or F5, %", 0, 100, 12, False),
             *LIKES,
@@ -57,8 +54,9 @@ class TrainingSettings:
         ),
         "gru": (
             ("steps", "Training steps (0: until the time is up)", 0, 10_000_000, 0, True),
-            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 60, False),
+            ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 10, False),
             SEEDS,
+            ("networks", "Add the best NEAT and HYBRID network (1: yes)", 0, 1, 0, True),
             SEED_STEP,
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
             ("layers", "Layers of memory units", 1, 4, 2, True),
@@ -86,6 +84,7 @@ class TrainingSettings:
             ("cut_most", "Most links cut from a simpler child, %", 1, 90, 48, False),
             ("remove_neuron", "Simpler: chance to lose neurons too, %", 0, 100, 32, False),
             ("add_neuron", "Growing: chance of new neurons (else links), %", 0, 100, 48, False),
+            ("gate_links", "Links to the gates, %", 0, 100, 12, False),
             ("change_layers", "Simpler or growing: chance of a layer, %", 0, 100, 16, False),
             ("prune_loss", "Rating points the final cutting may cost", 0, 50, 2, False),
             ("layers_min", "Fewest hidden layers", 1, 20, 1, True),
@@ -99,16 +98,6 @@ class TrainingSettings:
             ("excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 2, False),
             ("variation", "Random change of the sound colour", 0, 2, 0.09375, False),
             ("learning_rate", "Learning rate at the start", 0.00001, 0.5, 0.005859375, False),
-        ),
-        "translation": (  # a GRU into a NEAT-style network; not shown in the window
-            ("steps", "Training steps (0: until the time is up)", 0, 10_000_000, 0, True),
-            TIME,
-            ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
-            EXCERPT,
-            ("variation", "Random change of the sound colour", 0, 2, 0.09375, False),
-            ("learning_rate", "Learning rate at the start", 0.00001, 0.5, 0.005859375, False),
-            ("check_every", "Steps between checks", 1, 10_000, 24, True),
-            ("patience", "Stop after checks without progress (0: never)", 0, 100_000, 0, True),
         ),
     }
 

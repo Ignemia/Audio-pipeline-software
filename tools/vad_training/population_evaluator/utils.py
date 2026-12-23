@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.training_rating.utils import SPEECH_FOUND, WHISPER_HEARD, WHISPER_HOPS
 
 
@@ -61,7 +62,7 @@ def Population_Genome_Weights(
         layers = Population_Node_Layers(genome, output_count)
         order = Population_Node_Order(genome, output_count)
         slot = {key: index for index, key in enumerate(order)}
-        weights = np.zeros((len(order), inputs + len(order)))
+        weights, hold, reset = np.zeros((3, len(order), inputs + len(order)))
         for (source, target), link in genome.connections.items():
             if not link.enabled or target not in slot:
                 continue
@@ -69,20 +70,78 @@ def Population_Genome_Weights(
             if source >= 0 and source not in slot:
                 continue
             weights[slot[target], column] = link.weight
+            hold[slot[target], column], reset[slot[target], column] = GeneGates.s_Of(link)
         bias = np.array([genome.nodes[key].bias for key in order])
         leak = np.array([1.0 / max(1.0, genome.nodes[key].time_constant) for key in order])
         ranked = np.array([layers[key] for key in order])
-        return SpeechNetworkWeights(mean, std, ranked, weights, bias, leak, output_count)
+        opened = np.array([GeneGates.s_Bias(genome.nodes[key]) for key in order])
+        opened[~reset.any(axis=1)] = 0.0  # a neuron without that gate has no such value
+        return SpeechNetworkWeights(
+            mean, std, ranked, weights, bias, leak, output_count, (hold, reset, opened)
+        )
     except Exception as exc:
         raise ValueError(f"cannot convert genome: {exc}") from exc
     finally:
         pass
 
 
-def Population_Size(genome: Any) -> dict[str, int]:
-    """Return the hidden neurons and the active connections of a genome, as the rating counts."""
+def Population_Gates(
+    networks: list[SpeechNetworkWeights | None], inputs: int, size: int, outputs: int
+) -> tuple[np.ndarray, ...]:
+    """Pack the neurons that have gates for PopulationEvaluator; empty when there are none.
+
+    Returns the links (genomes, 3 x most gated neurons, inputs + size): those that carry the past
+    into the value, those to the hold gate and those to the reset gate. Then per gated neuron its
+    row, hold bias, reset bias, leak and whether it has each gate. Outputs are the first rows.
+    """
     try:
-        links = sum(1 for link in genome.connections.values() if link.enabled)
+        found = [
+            np.flatnonzero(net.m_hold.any(axis=1) | net.m_reset.any(axis=1))
+            if net is not None else np.zeros(0, dtype=np.intp) for net in networks
+        ]
+        most = max((nodes.shape[0] for nodes in found), default=0)
+        if not most:
+            return ()
+        count = len(networks)
+        links = np.zeros((count, 3, most, inputs + size), dtype=np.float32)
+        rows = np.zeros((count, most, 1), dtype=np.int64)
+        hold_bias, reset_bias, leak, has_hold, has_reset = np.zeros(
+            (5, count, most, 1), dtype=np.float32
+        )
+        for index, (net, nodes) in enumerate(zip(networks, found, strict=True)):
+            if net is None or not nodes.shape[0]:
+                continue
+            total, used = net.m_layers.shape[0], slice(0, nodes.shape[0])
+            place = (np.arange(total) + outputs) % total  # row of a node: outputs come first
+            columns = np.concatenate([np.arange(inputs), inputs + place])
+            back = np.ones((nodes.shape[0], inputs + total), dtype=bool)
+            back[:, :inputs] = False
+            back[:, inputs:] = net.m_layers[None, :] >= net.m_layers[nodes, None]
+            for kind, matrix in enumerate((net.m_weights[nodes] * back, net.m_hold[nodes],
+                                           net.m_reset[nodes])):
+                links[index, kind, used, :][:, columns] = matrix
+            own = np.minimum(net.m_leak[nodes], N.GATED_LEAK_MAX)
+            rows[index, used, 0] = place[nodes]
+            hold_bias[index, used, 0] = np.log((1.0 - own) / own)
+            reset_bias[index, used, 0] = net.m_reset_bias[nodes]
+            leak[index, used, 0] = net.m_leak[nodes]
+            has_hold[index, used, 0] = net.m_hold[nodes].any(axis=1)
+            has_reset[index, used, 0] = net.m_reset[nodes].any(axis=1)
+        packed = links.reshape(count, 3 * most, inputs + size)
+        return packed, rows, hold_bias, reset_bias, leak, has_hold, has_reset
+    except Exception as exc:
+        raise ValueError(f"gates cannot be packed: {exc}") from exc
+    finally:
+        pass
+
+
+def Population_Size(genome: Any) -> dict[str, int]:
+    """Return the hidden neurons and the active connections of a genome, as the rating counts.
+
+    Every weight to a gate counts as a connection too.
+    """
+    try:
+        links = sum(GeneGates.s_Count(link) for link in genome.connections.values() if link.enabled)
         return {"neurons": len(genome.nodes) - N.OUTPUT_COUNT, "links": links}
     except Exception as exc:
         raise ValueError(f"cannot measure genome: {exc}") from exc
@@ -91,9 +150,9 @@ def Population_Size(genome: Any) -> dict[str, int]:
 
 
 def Population_Trained_Values(genome: Any) -> int:
-    """Count links, biases and time constants of a genome."""
+    """Count links, also those to gates, biases and time constants of a genome."""
     try:
-        links = sum(1 for link in genome.connections.values() if link.enabled)
+        links = sum(GeneGates.s_Count(link) for link in genome.connections.values() if link.enabled)
         return links + 2 * len(genome.nodes)
     except Exception:
         return N.MAX_NODES * N.MAX_NODES

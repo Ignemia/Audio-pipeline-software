@@ -187,23 +187,27 @@ class DesignBoard:
         finally:
             pass
 
-    def __m_set_weight(self, value: float) -> bool:
-        """The strength slider was released."""
+    def __m_set_weight(self, value: float, strength: str) -> bool:
+        """One of the strength sliders was released."""
         try:
             if self.__m_editor is None or self.__m_item is None or len(self.__m_item) != 2:
                 return False
-            return self.__m_apply(self.__m_editor.m_set_weight(*self.__m_item, value))
+            return self.__m_apply(
+                self.__m_editor.m_set_weight(*self.__m_item, value, strength)
+            )
         except Exception:
             return False
         finally:
             pass
 
-    def __m_set_node(self, bias: float, memory: float) -> bool:
-        """Bias or memory was changed."""
+    def __m_set_node(self, bias: float, memory: float, opened: float | None) -> bool:
+        """Bias or memory was changed, or how open the reset gate is."""
         try:
             if self.__m_editor is None or self.__m_item is None:
                 return False
-            return self.__m_apply(self.__m_editor.m_set_node(self.__m_item[0], bias, memory))
+            return self.__m_apply(
+                self.__m_editor.m_set_node(self.__m_item[0], bias, memory, opened)
+            )
         except Exception:
             return False
         finally:

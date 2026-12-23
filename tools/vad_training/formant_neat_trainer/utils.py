@@ -147,6 +147,7 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
         genes.weight_mutate_power = settings.m_get("weight_step")
         genes.conn_add_prob = settings.m_get("add_link") / 100.0
         genes.node_add_prob = settings.m_get("add_neuron") / 100.0
+        genes.gate_add_prob = settings.m_get("gate_links") / 100.0
         K.HIGH_FORMANT_ON_PROBABILITY = settings.m_get("high_formant") / 100.0
         return True
     except Exception as exc:
@@ -345,7 +346,7 @@ def Formant_Write_Model(path: Path, weights: SpeechNetworkWeights, note: dict[st
     """Write a model file the app can load."""
     try:
         document = {
-            N.KEY_SCHEMA: N.SCHEMA_VERSION,
+            N.KEY_SCHEMA: weights.m_get_schema(),
             N.KEY_METADATA: {key: str(value) for key, value in note.items()},
             N.KEY_NETWORKS: {N.MAIN_NETWORK: weights.m_to_dict()},
         }

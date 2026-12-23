@@ -1,7 +1,9 @@
 """The start of a round: the user's recipe, for NEAT and for HYBRID (plan FP1-TRAIN D42)."""
 
 import json
+import os
 import pickle
+import time
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.liked_network_store import LikedNetworkStore
 from tools.vad_training.round_founders import RoundFounders
 from tools.vad_training.round_parents import RoundParents
+from tools.vad_training.round_pipeline import RoundPipeline
 from tools.vad_training.round_recipe import RoundRecipe
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -206,38 +209,50 @@ class TestRoundStart:
         finally:
             pass
 
-    def test_better_networks_reach_running_runs(self, tmp_path: Path) -> None:
-        """A NEAT network goes itself, a HYBRID network only with children; each once."""
+    def test_better_networks_reach_running_runs(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Each new best goes once: of NEAT when its run is over, of HYBRID while it trains."""
         try:
-            seeder, networks = self.c_World(tmp_path)
+            _, networks = self.c_World(tmp_path)
             folder = tmp_path / "runs/round2/neat_seed0"
             link = EvolutionRunFolder(folder)
             TrainingSettings("neat").m_save(folder)
             link.m_write_status(state="running")
             store = EvolutionRunStore(tmp_path / "runs")
+            pipeline = RoundPipeline(store)
             rows = [row for _, group in store.m_read_phases() for row in group]
             rows[0]["rating"] = 0.1
             rows[0]["facts"] = {"speech": 0.6, "placement": [0.5] * 5, "width": [0.5] * 5}
-            sent: set = set()
-            assert seeder.m_share(rows, sent) == 0, "the last round came with the start"
+            assert pipeline.m_share(rows) == 0, "the last round came with the start"
             for place, kind in ((1, "neat"), (11, "hybrid")):
                 source = tmp_path / f"runs/{kind}_seed0"
                 facts = {"speech": 0.9, "placement": [0.9] * 5, "width": [0.9] * 5, "noise": 0.1,
                          "links": 5000 if kind == "hybrid" else 60, "neurons": 20}
-                rows[place].update(state="finished", rating=0.5, folder=str(source), facts=facts)
-            assert seeder.m_share(rows, sent) == 2 and seeder.m_share(rows, sent) == 0
+                state = "running" if kind == "hybrid" else "finished"
+                rows[place].update(state=state, rating=0.5, folder=str(source), facts=facts)
+            assert pipeline.m_share(rows) == 3 and pipeline.m_share(rows) == 0
             requests = [request for _, request in link.m_take_commands()]
-            assert [request.m_mate is None for request in requests] == [True, False]
-            assert LikedNetwork.s_Mark(requests[1].m_mate) == LikedNetwork.s_Mark(networks[0])
+            assert [request.m_mate is None for request in requests] == [True, True, False]
+            assert LikedNetwork.s_Mark(requests[2].m_mate) == LikedNetwork.s_Mark(networks[0])
+            winner = tmp_path / "runs/hybrid_seed0" / link.FRONT_RUNNER
+            winner.write_bytes(pickle.dumps((0.4, networks[3])))
+            os.utime(winner, (time.time() + 9, time.time() + 9))
+            assert pipeline.m_share(rows) == 2, "a new best goes at once"
+            again = [request for _, request in link.m_take_commands()]
+            assert LikedNetwork.s_Mark(again[0].m_genome) == LikedNetwork.s_Mark(networks[3])
+            monkeypatch.setattr(ChampionSeeder, "GUEST_NEURONS", 0)
+            os.utime(winner, (time.time() + 19, time.time() + 19))
+            assert pipeline.m_share(rows) == 1, "of a large one only children enter"
 
             population = Breeding.c_Population(tmp_path)
-            assert population.reproduction.m_queue(requests[1])
+            assert population.reproduction.m_queue(requests[2])
             population.run(Breeding.c_Score, 1)
             keys = population.reproduction.ancestors
-            bred = [key for key in population.population if keys[key] == (requests[1].m_parent_id,)]
+            bred = [key for key in population.population if keys[key] == (requests[2].m_parent_id,)]
             marks = {LikedNetwork.s_Mark(population.population[key]) for key in bred}
-            assert len(bred) >= ChampionSeeder.SHARED and len(population.population) == 60
-            assert not marks & {LikedNetwork.s_Mark(requests[1].m_genome)}
+            assert len(bred) >= RoundPipeline.SHARED and len(population.population) == 60
+            assert not marks & {LikedNetwork.s_Mark(requests[2].m_genome)}
         except Exception:
             raise
         finally:

@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.gene_gates import GeneGates
 
 
 class NetworkSimplifier:
@@ -12,27 +13,37 @@ class NetworkSimplifier:
     def s_Cut(genome: Any, share: float) -> int:
         """Remove this share of all links, weakest first, then neurons nobody hears any more.
 
-        Links into the speech output stay. Returns how many links are gone.
+        Links into the speech output stay. A link to a gate counts and goes on its own. Returns
+        how many links are gone.
         """
         try:
-            links, before = genome.connections, len(genome.connections)
+            links = genome.connections
+            before = sum(map(GeneGates.s_Count, links.values()))
             for ends in [ends for ends, link in links.items() if not link.enabled]:
                 if sum(known[1] == ends[1] for known in links) > 1:
                     del links[ends]
             inputs: dict[int, int] = {}
-            for _, target in links:
-                inputs[target] = inputs.get(target, 0) + 1
-            wanted = round(share * len(links))
-            for ends in sorted(links, key=lambda ends: abs(links[ends].weight)):
+            strengths = []
+            for ends, link in links.items():
+                gates = [name for name in GeneGates.KINDS if getattr(link, name, 0.0)]
+                names = [GeneGates.VALUE] if link.weight or not gates else []
+                inputs[ends[1]] = inputs.get(ends[1], 0) + len(names)
+                strengths += [(abs(getattr(link, name)), ends, name) for name in names + gates]
+            wanted = round(share * len(strengths))
+            for _, ends, name in sorted(strengths, key=lambda strength: strength[0]):
                 if wanted <= 0:
                     break
-                if ends[1] == 0 or (ends[1] < N.OUTPUT_COUNT and inputs[ends[1]] < 2):
+                value = name == GeneGates.VALUE
+                last = value and ends[1] < N.OUTPUT_COUNT and inputs[ends[1]] < 2
+                if ends[1] == 0 or last:
                     continue
-                del links[ends]
-                inputs[ends[1]] -= 1
+                setattr(links[ends], name, 0.0)
+                if not links[ends].weight and not any(GeneGates.s_Of(links[ends])):
+                    del links[ends]
+                inputs[ends[1]] -= value
                 wanted -= 1
             NetworkSimplifier.s_DropUnheard(genome)
-            return before - len(genome.connections)
+            return before - sum(map(GeneGates.s_Count, genome.connections.values()))
         except Exception as exc:
             raise ValueError(f"network cannot be simplified: {exc}") from exc
         finally:

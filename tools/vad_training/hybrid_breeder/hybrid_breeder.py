@@ -13,6 +13,7 @@ import numpy as np
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.hybrid_breeder.utils import Hybrid_Random_Network, Hybrid_Ranked
 from tools.vad_training.hybrid_likes import HybridLikes
@@ -38,6 +39,7 @@ class HybridBreeder:
     """
 
     WHISPER: float = 0.01
+    GATED_AT_ONCE: int = 3  # neurons that get a gate at once
     STRENGTH: float = 0.15
     NEURONS_AT_ONCE: int = 3
     LINK_SHARE: float = 0.02
@@ -244,9 +246,12 @@ class HybridBreeder:
                     continue
                 # a neuron is taken whole: its inputs were trained to work together
                 node.bias, node.time_constant = twin.bias, twin.time_constant
+                GeneGates.s_TakeBias(node, twin)
                 for link in (link for ends, link in child.connections.items() if ends[1] == key):
                     known = other.connections.get(link.key)
-                    link.weight = known.weight if known is not None else link.weight
+                    if known is not None:
+                        link.weight = known.weight
+                        GeneGates.s_Take(link, known)
             return child
         except Exception:
             raise
@@ -267,6 +272,8 @@ class HybridBreeder:
                 child = self.__m_simpler(child, structure)
             elif way < chance * (simpler + larger):
                 child = self.__m_fitting(parent, self.__m_larger(child, structure))
+            if self.__m_plan.m_get("gate_links") and self.__m_happens("gate_links"):
+                child = self.__m_fitting(child, self.__m_add_gates(self.s_Copy(child)))
             child.fitness = None
             MutationDrive.s_Forget(child)
             step = weights * self.__m_plan.m_get("seed_step") / 100.0
@@ -275,6 +282,24 @@ class HybridBreeder:
             return child
         except Exception as exc:
             raise ValueError(f"network cannot be changed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_add_gates(self, child: Any) -> Any:
+        """Give a few neurons a hold or a reset gate that hears what they hear.
+
+        The gates start almost without effect; training makes them useful, or they are cut later.
+        """
+        try:
+            keys = sorted({ends[1] for ends, link in child.connections.items() if link.enabled})
+            count = min(len(keys), self.__m_dice.randint(1, self.GATED_AT_ONCE))
+            chosen, kind = self.__m_dice.sample(keys, count), self.__m_dice.choice(GeneGates.KINDS)
+            for ends, link in child.connections.items():
+                if ends[1] in chosen and link.enabled and not getattr(link, kind):
+                    setattr(link, kind, self.__m_dice.gauss(0.0, self.WHISPER))
+            return child
+        except Exception:
+            raise
         finally:
             pass
 
@@ -351,10 +376,14 @@ class HybridBreeder:
             pass
 
     def __m_fitting(self, parent: Any, child: Any) -> Any:
-        """Return the child, or a copy of its parent when it became too large."""
+        """Return the child, or a copy of its parent when it became too large.
+
+        A parent above the limits (a GRU that could not be cut down) may keep its size.
+        """
         try:
-            values = Population_Trained_Values(child)
-            fits = len(child.nodes) <= N.MAX_NODES and values <= K.MAX_TRAINED_VALUES
+            most = max(K.MAX_TRAINED_VALUES, Population_Trained_Values(parent))
+            fits = len(child.nodes) <= max(K.MAX_NEURONS, len(parent.nodes))
+            fits = fits and Population_Trained_Values(child) <= most
             return child if fits else self.s_Copy(parent)
         except Exception:
             raise
@@ -375,7 +404,7 @@ class HybridBreeder:
     def __m_link(self, genome: Any, source: int, target: int, strength: float) -> bool:
         """Add a weak random link; its number follows at the end."""
         try:
-            link = copy.copy(next(iter(genome.connections.values())))
+            link = GeneGates.s_Plain(copy.copy(next(iter(genome.connections.values()))))
             link.key, link.enabled = (source, target), True
             link.weight = self.__m_dice.gauss(0.0, strength)
             genome.connections[(source, target)] = link
@@ -394,7 +423,7 @@ class HybridBreeder:
             after = [key for key, depth in layers.items() if depth == place + 1]
             after += LayerDepthBuilder.s_Driven(genome)
             for _ in range(self.__m_dice.randint(1, most)):
-                node, key = copy.copy(genome.nodes[0]), self.m_new_key()
+                node, key = GeneGates.s_Plain(copy.copy(genome.nodes[0])), self.m_new_key()
                 node.key, node.bias = key, 0.0
                 node.time_constant = 10.0 ** self.__m_dice.random()
                 genome.nodes[key], layers[key] = node, place

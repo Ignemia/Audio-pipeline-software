@@ -99,40 +99,6 @@ def Formant_Pace(start: float, step: int, used: float) -> float:
         pass
 
 
-def Formant_Teacher(torch: Any, path: str, device: Any) -> tuple[Any, Any]:
-    """Return a stored GRU as (memory, output) modules."""
-    try:
-        stored = torch.load(path, weights_only=False, map_location="cpu")  # our own file
-        units = stored["head"]["weight"].shape[1]
-        layers = sum(1 for name in stored["gru"] if name.startswith("weight_ih"))
-        gru = torch.nn.GRU(K.BAND_COUNT, units, layers, batch_first=True).to(device)
-        head = torch.nn.Linear(units, N.OUTPUT_COUNT).to(device)
-        gru.load_state_dict(stored["gru"])
-        head.load_state_dict(stored["head"])
-        return gru, head
-    except Exception as exc:
-        raise RuntimeError(f"teacher cannot be loaded: {exc}") from exc
-    finally:
-        pass
-
-
-def Formant_Teacher_Answers(torch: Any, path: str, features: Any) -> Any:
-    """Return what a stored GRU answers on every scene."""
-    try:
-        gru, head = Formant_Teacher(torch, path, features.device)
-        with torch.no_grad():
-            return torch.cat(
-                [
-                    torch.tanh(head(gru(part.float())[0])).to(features.dtype)
-                    for part in features.split(256)
-                ]
-            )
-    except Exception as exc:
-        raise RuntimeError(f"teacher cannot be asked: {exc}") from exc
-    finally:
-        pass
-
-
 def Formant_Gru_View(
     gru: dict[str, Any], head: dict[str, Any], note: dict[str, Any]
 ) -> dict[str, Any]:

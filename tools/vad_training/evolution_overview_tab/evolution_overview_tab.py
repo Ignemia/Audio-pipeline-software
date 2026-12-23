@@ -270,7 +270,9 @@ class EvolutionOverviewTab:
                 ))
                 view = Network_From_Model(model) if model is not None else None
                 fresh = row["state"] == "waiting"
-                text = "This run has not started yet" if fresh else "No network yet"
+                text = "No network yet"
+                if fresh:
+                    text = "Not started yet: GRU goes first, then HYBRID, then NEAT"
                 return self.__m_network.m_show(view, text)
             record = self.__m_records[self.__m_generation]
             number = int(record.get("generation", record.get("step", 0)))

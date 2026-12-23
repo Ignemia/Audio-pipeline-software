@@ -6,6 +6,7 @@ import random
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.genome_editor import GenomeEditor
 
 
@@ -20,6 +21,7 @@ class PretrainMutation:
     NEURON_CHANCE: float = 0.02
     NEURONS_MOST: int = 2
     LINK_CHANCE: float = 0.33
+    GATE_CHANCE: float = 0.12
     LINK_SHARE: float = 0.1
     VALUE_CHANCE: float = 0.95
     FIRST_STEP: float = 1.0
@@ -48,6 +50,7 @@ class PretrainMutation:
                 self.__m_change_neurons(genome)
             if random.random() < self.LINK_CHANCE:
                 self.__m_change_links(genome)
+            genome.m_change_gates(self.GATE_CHANCE)
             if random.random() < self.VALUE_CHANCE or set(genome.connections) == known:
                 self.__m_change_values(genome, progress)
             for ends in set(genome.connections) - known:
@@ -130,11 +133,15 @@ class PretrainMutation:
                     link.weight = -link.weight
                 moved = link.weight + random.gauss(0.0, step) * size
                 link.weight = max(-limit, min(limit, moved))
+                GeneGates.s_Change(link, lambda value: max(-limit, min(limit, value + random.gauss(
+                    0.0, step) * max(self.LEAST_SIZE, abs(value)))))
             for _, node in sorted(genome.nodes.items()):
                 if random.random() >= share / 2.0:
                     continue
                 moved = node.bias + random.gauss(0.0, step) * max(self.LEAST_SIZE, abs(node.bias))
                 node.bias = max(-GenomeEditor.BIAS_LIMIT, min(GenomeEditor.BIAS_LIMIT, moved))
+                if GeneGates.s_Bias(node) != GeneGates.OPEN:
+                    node.reset_bias += random.gauss(0.0, step)
                 memory = node.time_constant * math.exp(random.gauss(0.0, 0.5 * step))
                 node.time_constant = max(1.0, min(GenomeEditor.MEMORY_LIMIT, memory))
             return True

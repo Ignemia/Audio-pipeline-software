@@ -4,6 +4,7 @@ from typing import Any
 
 from src.dsp_math import FormantBandConstants
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import Population_Node_Layers
 
 HIDDEN_ID: int = 1000  # model files have no neuron numbers: hidden ones are counted from here
@@ -37,18 +38,22 @@ def Network_From_Model(model: dict[str, Any]) -> dict[str, Any]:
             node = column - inputs
             return node - hidden if node >= hidden else HIDDEN_ID + node
 
+        gates = [(target, source) for target, source in model.get("gates", [])]
+        gated = {target for target, _ in gates}
+        known = {(target, source) for target, source, _ in model["links"]}
+        only = [(*ends, 0.0) for ends in sorted(set(gates) - known)]  # links that reach no value
         nodes = [Network_Input(index) for index in range(inputs)]
         for index, layer in enumerate(layers):
             leak, bias = model.get("leak"), model.get("bias")
             nodes.append(
                 {"id": Node_Id(inputs + index), "layer": layer,
                  "memory": HOP_MS / leak[index] if leak else None,
-                 "bias": bias[index] if bias else 0.0}
+                 "bias": bias[index] if bias else 0.0, "gated": index in gated}
             )
         links = [
             {"source": Node_Id(source), "target": Node_Id(inputs + target), "weight": weight,
              "back": source >= inputs and layers[source - inputs] >= layers[target]}
-            for target, source, weight in model["links"]
+            for target, source, weight in [*model["links"], *only]
         ]
         return {"nodes": nodes, "links": links}
     except Exception as exc:
@@ -61,10 +66,11 @@ def Network_From_Genome(genome: Any) -> dict[str, Any]:
     """Return {"nodes", "links"} for a neat-python genome; ids are its own neuron numbers."""
     try:
         layers = Population_Node_Layers(genome, N.OUTPUT_COUNT)
+        gated = set.union(*GeneGates.s_Neurons(genome))
         nodes = [Network_Input(index) for index in range(N.INPUT_COUNT)]
         nodes += [
             {"id": key, "layer": layers[key], "memory": HOP_MS * max(1.0, gene.time_constant),
-             "bias": gene.bias}
+             "bias": gene.bias, "gated": key in gated}
             for key, gene in sorted(genome.nodes.items())
         ]
         links = [
@@ -83,7 +89,7 @@ def Network_From_Genome(genome: Any) -> dict[str, Any]:
 def Network_Input(index: int) -> dict[str, Any]:
     """Return the drawable form of an input band."""
     try:
-        return {"id": -index - 1, "layer": -1, "memory": None, "bias": 0.0}
+        return {"id": -index - 1, "layer": -1, "memory": None, "bias": 0.0, "gated": False}
     except Exception:
         raise
     finally:

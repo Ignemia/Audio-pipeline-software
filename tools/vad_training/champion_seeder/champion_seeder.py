@@ -1,6 +1,7 @@
-"""Collects the networks of the round before for the runs that start next."""
+"""Collects the networks of the methods and rounds before for the runs that start next."""
 
 import json
+import pickle
 import shutil
 import time
 from pathlib import Path
@@ -10,18 +11,16 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.liked_network_store import LikedNetworkStore
 from tools.vad_training.liked_teacher_store import LikedTeacherStore
-from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.round_parents import RoundParents
-from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
 
 
 class ChampionSeeder:
-    """GRU makes the base for HYBRID, and HYBRID makes the partners NEAT breeds with.
+    """GRU makes the base for HYBRID, HYBRID populates NEAT, and both make the next GRUs.
 
-    A GRU cannot be copied into HYBRID: its neurons work differently. There a translation stands
-    in for it, a NEAT-style network taught to imitate the GRU (command "translate").
+    A GRU is far too large for HYBRID. There a translation stands in for it: a copy as gated
+    neurons, cut down as far as it stays nearly as good (command "translate").
     The leading GRU is the one the user liked last. Without likes it is the best rated one; once
     it is translated, only a GRU that trained after that can take its place, so a change of the
     rule alone never causes a new translation.
@@ -32,7 +31,9 @@ class ChampionSeeder:
     FOLDER: str = "champions"
     LARGE: int = 400  # links; NEAT's own networks are far smaller
     PROTECTED: int = 10
-    SHARED: int = 20  # networks sent into a running NEAT run at once
+    GUEST_NEURONS: int = 64  # a larger HYBRID network would slow all of NEAT: only children enter
+    NETWORKS: str = "networks.pkl"  # evolved networks that a GRU run starts from (GruFounder)
+    COPIED: str = "copied"  # in a translation's status; those that were taught lack it
     SILENT_SECONDS: float = 90.0  # a translation that says nothing for so long has ended
     ATTEMPTS: int = 2  # at a translation that fails; after that HYBRID starts without it
     ENDED: tuple[str, ...] = ("finished", "stopped", "interrupted")
@@ -98,7 +99,7 @@ class ChampionSeeder:
             translated = []
             for entry in found:
                 folder = self.m_translation(entry)
-                finished = EvolutionRunFolder(folder).m_read_status().get("state") == "finished"
+                finished = self.s_IsCopied(EvolutionRunFolder(folder).m_read_status())
                 if finished and (folder / EvolutionRunFolder.FRONT_RUNNER).is_file():
                     began = (folder / TrainingSettings.FILE).stat().st_mtime
                     translated.append((entry["rating"], began, entry))
@@ -137,7 +138,7 @@ class ChampionSeeder:
             folder = self.m_translation(leader)
             row = self.__m_store.m_read_run({"name": leader["name"], "folder": str(folder)})
             path = folder / EvolutionRunFolder.FRONT_RUNNER
-            if row["rating"] is None or not path.is_file() or row["state"] == "running":
+            if row["rating"] is None or not path.is_file() or not self.s_IsCopied(row["status"]):
                 return []
             name = f"{leader['name']}, translated"
             return [{"name": name, "file": str(path), "rating": row["rating"]}]
@@ -160,9 +161,21 @@ class ChampionSeeder:
             silent = time.time() - float(status.get("updated", 0.0)) > self.SILENT_SECONDS
             if state == "failed" or (state == "running" and silent):
                 return leader if int(status.get("attempts", 1)) < self.ATTEMPTS else None
+            if state == "finished":  # by a taught translation: they were far too loud
+                return None if self.s_IsCopied(status) else leader
             return leader if state in (None, "stopped") else None
         except Exception:
             return None
+        finally:
+            pass
+
+    @staticmethod
+    def s_IsCopied(status: dict[str, Any]) -> bool:
+        """True for the status of a finished translation that is a copy of its GRU."""
+        try:
+            return status.get("state") == "finished" and ChampionSeeder.COPIED in status
+        except AttributeError:
+            return False
         finally:
             pass
 
@@ -173,7 +186,7 @@ class ChampionSeeder:
                 status = EvolutionRunFolder(folder).m_read_status()
                 silent = time.time() - float(status.get("updated", 0.0))
                 if status.get("state") == "running" and silent < self.SILENT_SECONDS:
-                    whole = float(status.get("budget_seconds", 480.0))
+                    whole = float(status.get("budget_seconds", 150.0))
                     return max(1.0, whole - float(status.get("trained_seconds", 0.0)))
             return 0.0
         except (OSError, TypeError, ValueError):
@@ -184,15 +197,25 @@ class ChampionSeeder:
     def m_give(self, folder: Path, kind: str) -> str:
         """Prepare a run's folder before it starts; returns the name of the leading network."""
         try:
-            for name in (self.FILE, self.GRU, RoundParents.FILE):
+            for name in (self.FILE, self.GRU, self.NETWORKS, RoundParents.FILE):
                 (folder / name).unlink(missing_ok=True)
             teacher = self.m_find("gru")
             if kind == "gru":
                 liked = LikedTeacherStore(self.__m_store).m_current()  # each run starts from one
                 place = int("".join(filter(str.isdigit, folder.name)) or 0)
                 chosen = liked[place % len(liked)] if liked else teacher
-                if TrainingSettings.s_Load(folder, kind).m_get("seeds") < 1:
+                plan = TrainingSettings.s_Load(folder, kind)
+                if plan.m_get("seeds") < 1:
                     return ""
+                if plan.m_get("networks"):
+                    known = {}
+                    for form in ("neat", "hybrid"):
+                        parents = self.m_gather(form)[0]
+                        found = [*parents.m_likes, *parents.m_bests] or [parents.m_best]
+                        turn = place % len(found)  # so every run starts from another pair
+                        ordered = (*found[turn:], *found[:turn], *parents.m_finals)
+                        known[form] = [genome for genome in ordered if genome is not None]
+                    (folder / self.NETWORKS).write_bytes(pickle.dumps(known))
             else:
                 parents, chosen = self.m_gather(kind)
                 parents.m_save(folder)
@@ -236,17 +259,24 @@ class ChampionSeeder:
                       for form in ("neat", "hybrid") for row in self.__m_last(form)}
             large = []  # liked HYBRID networks: far too large to live in NEAT, it breeds with them
             for runner, like in LikedNetworkStore(self.__m_store.m_root).m_previous():
+                if like.m_only not in ("", kind):
+                    continue
                 genome = parents.m_note(like.m_genome, places.get(runner, f"liked for {runner}"))
                 heavy = Population_Size(genome)["links"] >= self.LARGE
                 (large if kind == "neat" and heavy else parents.m_likes).append(genome)
             if kind == "neat":
-                guests = self.__m_last("hybrid")
+                now = self.__m_now("hybrid")  # this round's own HYBRID runs are ahead of it
+                guests = now + self.__m_last("hybrid")
                 parents.m_guests = [
                     parents.m_note(self.s_Best(row), row["folder"]) for row in guests
                 ]
                 if guests:
-                    place = guests.index(max(guests, key=self.s_Rating))
+                    place = guests.index(max(now or guests, key=self.s_Rating))
                     parents.m_guest = parents.m_guests[place]
+                    size = Population_Size(parents.m_guest)["neurons"]
+                    if now and size <= self.GUEST_NEURONS:
+                        parents.m_base = parents.m_guest  # it enters itself too
+                        parents.m_best = parents.m_best or parents.m_base
                 if large:
                     parents.m_guests, parents.m_guest = large + parents.m_guests, large[0]
                 return parents, chosen
@@ -308,6 +338,17 @@ class ChampionSeeder:
         finally:
             pass
 
+    def __m_now(self, kind: str) -> list[dict[str, Any]]:
+        """Return the runs of a method that already have a network in this round."""
+        try:
+            rounds = self.__m_store.m_read_rounds()
+            return [row for row in (rounds[0][1] if rounds else [])
+                    if row["spec"].get("kind") == kind and self.s_Best(row) is not None]
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def s_Rating(row: dict[str, Any]) -> float:
         """Return a run's rating; runs without one come last."""
@@ -328,48 +369,6 @@ class ChampionSeeder:
         finally:
             pass
 
-    def m_share(self, rows: list[dict[str, Any]], sent: set[tuple[str, str]]) -> int:
-        """Send what ended in this round into NEAT runs under way that are worse.
-
-        The best NEAT network goes with changed copies. The best HYBRID network only sends its
-        children with the best NEAT network, because it is far larger. That is also why size does
-        not count here: with it, no HYBRID network would ever be better than a NEAT run.
-        """
-        try:
-            quality = TrainingRating.s_Load(self.__m_store.m_root).m_quality
-            over = [row for row in rows if row["state"] in self.ENDED and row["rating"] is not None]
-            best: dict[str, dict[str, Any] | None] = {
-                "neat": max((row for row in over if row["spec"].get("kind") == "neat"),
-                            key=self.s_Rating, default=None),
-                "hybrid": max((row for row in over if row["spec"].get("kind") == "hybrid"),
-                              key=lambda row: quality(row["facts"]), default=None),
-            }
-            count = 0
-            for kind, champion in best.items():
-                if champion is None:
-                    continue
-                level = champion["rating"] if kind == "neat" else quality(champion["facts"])
-                for row in rows:
-                    own = row["rating"] if kind == "neat" else quality(row["facts"])
-                    mark = (row["folder"], f"{champion['folder']}|{champion['rating']:.6f}")
-                    busy = row["state"] == "running" and row["spec"].get("kind") == "neat"
-                    if not busy or mark in sent or (own or 1.0) >= level:
-                        continue
-                    genome = self.s_Best(champion)
-                    mate = self.s_Best(best["neat"] or row) if kind == "hybrid" else None
-                    if genome is None or (kind == "hybrid" and mate is None):
-                        continue
-                    link = EvolutionRunFolder(Path(row["folder"]))
-                    plan = TrainingSettings.s_Load(link.m_path, "neat")
-                    if link.m_send_command(link.CHILD, self.s_Request(genome, plan, mate)):
-                        sent.add(mark)
-                        count += 1
-            return count
-        except Exception:
-            return 0
-        finally:
-            pass
-
     @staticmethod
     def s_Genome(path: Path) -> Any:
         """Read a network from one of our own files."""
@@ -377,19 +376,5 @@ class ChampionSeeder:
             return EvolutionRunFolder(path.parent).m_read_file(path.name)
         except Exception:
             return None
-        finally:
-            pass
-
-    @staticmethod
-    def s_Request(genome: Any, plan: TrainingSettings, mate: Any = None) -> ManualChildRequest:
-        """One original, protected at first, and changed copies; with a mate only children."""
-        try:
-            return ManualChildRequest(
-                genome, genome.key, ChampionSeeder.SHARED, hand_made=False, mate=mate,
-                keep_generations=ChampionSeeder.PROTECTED,
-                variant_step=max(1e-6, plan.m_get("seed_step") / 100.0),
-            )
-        except Exception:
-            raise
         finally:
             pass

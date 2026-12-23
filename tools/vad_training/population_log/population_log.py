@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import Population_Size
 
 
@@ -142,7 +143,7 @@ class PopulationLog:
             ):
                 node = copy.copy(node_gene)
                 node.key, node.bias, node.time_constant = number, bias, slow
-                genome.nodes[number] = node
+                genome.nodes[number] = GeneGates.s_Plain(node)
                 if layer >= 0:
                     genome.layer_plan[number] = layer
             for source, target, weight, on, mark in zip(
@@ -152,7 +153,18 @@ class PopulationLog:
                 link = copy.copy(link_gene)
                 link.key, link.weight, link.enabled = (source, target), weight, bool(on)
                 link.innovation = mark
-                genome.connections[(source, target)] = link
+                genome.connections[(source, target)] = GeneGates.s_Plain(link)
+            if "link_hold" in page.files:  # pages from before the gates have none
+                for link, hold, reset in zip(
+                    genome.connections.values(), page["link_hold"][links].tolist(),
+                    page["link_reset"][links].tolist(), strict=True,
+                ):
+                    GeneGates.s_Set(link, hold, reset)
+                for node, opened in zip(
+                    genome.nodes.values(), page["node_open"][nodes].tolist(), strict=True
+                ):
+                    if opened != GeneGates.OPEN:
+                        node.reset_bias = opened
             return genome
         except (OSError, ValueError, KeyError, StopIteration):
             return None
@@ -186,9 +198,11 @@ class PopulationLog:
             nodes, links = [], []
             for genome in members:
                 plan = getattr(genome, "layer_plan", None) or {}
-                nodes += [(key, node.bias, node.time_constant, plan.get(key, -1))
+                nodes += [(key, node.bias, node.time_constant, plan.get(key, -1),
+                           GeneGates.s_Bias(node))
                           for key, node in genome.nodes.items()]
-                links += [(*ends, link.weight, link.enabled, link.innovation)
+                links += [(*ends, link.weight, link.enabled, link.innovation,
+                           *GeneGates.s_Of(link))
                           for ends, link in genome.connections.items()]
             packed: dict[str, np.ndarray] = {
                 "node_count": np.array([len(g.nodes) for g in members], dtype=np.int32),
@@ -196,9 +210,10 @@ class PopulationLog:
             }
             for name, rows, fields in (
                 ("node", nodes, (("key", np.int64), ("bias", np.float32), ("time", np.float32),
-                                 ("layer", np.int16))),
+                                 ("layer", np.int16), ("open", np.float32))),
                 ("link", links, (("source", np.int64), ("target", np.int64),
-                                 ("weight", np.float32), ("on", np.bool_), ("mark", np.int64))),
+                                 ("weight", np.float32), ("on", np.bool_), ("mark", np.int64),
+                                 ("hold", np.float32), ("reset", np.float32))),
             ):
                 columns = list(zip(*rows, strict=True)) or [()] * len(fields)
                 for column, (field, kind) in zip(columns, fields, strict=True):

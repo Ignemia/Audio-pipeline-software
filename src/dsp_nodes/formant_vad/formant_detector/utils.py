@@ -32,7 +32,8 @@ def Formant_Read_Model(path: str) -> ServiceResult[dict[str, SpeechNetworkWeight
         if text.startswith(K.LFS_POINTER_PREFIX):
             return ServiceResult.s_Err(K.MSG_MODEL_POINTER, StatusCode.ERROR)
         document = json.loads(text)
-        if not isinstance(document, dict) or document.get(K.KEY_SCHEMA) != K.SCHEMA_VERSION:
+        known = (K.SCHEMA_VERSION, K.SCHEMA_GATED)
+        if not isinstance(document, dict) or document.get(K.KEY_SCHEMA) not in known:
             return ServiceResult.s_Err(f"{K.MSG_MODEL_INVALID}: schema", StatusCode.ERROR)
         networks: dict[str, SpeechNetworkWeights] = {}
         for name, raw in document[K.KEY_NETWORKS].items():

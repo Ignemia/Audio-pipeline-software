@@ -17,6 +17,8 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 class EvolutionHomeTab:
     """Tiles, phases and method comparison on the left; the best network on the right."""
 
+    BEFORE: dict[str, str] = {"hybrid": "after GRU", "neat": "after HYBRID"}  # see RoundPipeline
+
     def __init__(
         self, parent: Any, store: EvolutionRunStore, scale: float,
         on_edit: Callable[[dict[str, Any], int], Any], on_message: Callable[[str], Any],
@@ -164,7 +166,8 @@ class EvolutionHomeTab:
                 kind = row["spec"].get("kind")
                 if kind is not None:
                     loads[kind] = loads.get(kind, 0.0) + row["seconds_left"]
-            left = max([load / max(1, slots.get(k, 1)) for k, load in loads.items()] + [0.0])
+            times = {kind: load / max(1, slots.get(kind, 1)) for kind, load in loads.items()}
+            left = times.pop("gru", 0.0) + max(times.values(), default=0.0)  # GRU goes first
             active = sum(1 for row in rows if row["state"] in ("running", "paused"))
             self.__m_set("Runs finished", f"{done} of {len(rows)}", f"{active} training now")
             note = f"with {sum(slots.values())} runners"
@@ -177,7 +180,9 @@ class EvolutionHomeTab:
                 share = sum(row["progress"] for row in group) / max(1, len(group))
                 over = sum(1 for row in group if row["state"] == "finished")
                 tint = T.SUCCESS if over == len(group) else T.CYAN
-                text = f"{over} of {len(group)} \u00b7 {share:.0%}"
+                fresh = all(row["state"] == "waiting" for row in group)
+                before = self.BEFORE.get(group[0]["spec"].get("kind", "")) if fresh else None
+                text = f"{over} of {len(group)} \u00b7 {before or f'{share:.0%}'}"
                 self.__m_line(self.__m_phases, "p" + name, name, share, text, tint)
             scored = [row for row in (*rows, *earlier) if row["rating"] is not None
                       and not TeacherRating.s_Is(row["spec"])]

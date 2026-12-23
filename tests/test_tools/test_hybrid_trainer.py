@@ -127,7 +127,7 @@ class TestHybridTrainer:
                 known: dict[Any, int] = {}
                 for genome in family:
                     assert 2 <= LayerDepthBuilder.s_Depth(genome) <= 5
-                    assert len(genome.nodes) <= N.MAX_NODES
+                    assert len(genome.nodes) <= K.MAX_NEURONS
                     assert Population_Trained_Values(genome) <= K.MAX_TRAINED_VALUES
                     hidden = {key for key in genome.nodes if key >= N.OUTPUT_COUNT}
                     assert hidden == set(genome.layer_plan) and any(

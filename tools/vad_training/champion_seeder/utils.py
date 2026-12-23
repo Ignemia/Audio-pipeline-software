@@ -5,6 +5,8 @@ from typing import Any
 
 import numpy as np
 
+from tools.vad_training.gene_gates import GeneGates
+
 CHANGED_SHARE: float = 0.3
 WEIGHT_LIMIT: float = 8.0
 GATES: int = 3
@@ -19,10 +21,17 @@ def Champion_Vary(genome: Any, step: float, dice: np.random.Generator) -> bool:
                 return value
             return float(value + dice.normal(0.0, step) * max(0.3, abs(value)))
 
+        def Limited(value: float) -> float:
+            """Return the same for a weight, which has a limit."""
+            return max(-WEIGHT_LIMIT, min(WEIGHT_LIMIT, Moved(value)))
+
         for link in genome.connections.values():
-            link.weight = max(-WEIGHT_LIMIT, min(WEIGHT_LIMIT, Moved(link.weight)))
+            link.weight = Limited(link.weight)
+            GeneGates.s_Change(link, Limited)
         for node in genome.nodes.values():
             node.bias = Moved(node.bias)
+            if GeneGates.s_Bias(node) != GeneGates.OPEN:
+                node.reset_bias = Moved(node.reset_bias)
             node.time_constant = min(60.0, max(1.0, Moved(node.time_constant)))
         return True
     except Exception as exc:

@@ -9,6 +9,7 @@ import pytest
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_guided_reproduction import TestGuidedReproduction as Breeding
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
 
@@ -82,9 +83,9 @@ class TestGenomeEditor:
             assert editor.m_add_node(3).m_is_err()
             assert not editor.m_is_changed()
             last = editor.m_add_node(0)
-            for _ in range(N.MAX_NODES):
+            for _ in range(K.MAX_NEURONS):
                 last = editor.m_add_node(0)
-            assert last.m_is_err() and len(editor.m_get_genome().nodes) == N.MAX_NODES
+            assert last.m_is_err() and len(editor.m_get_genome().nodes) == K.MAX_NEURONS
         except Exception:
             raise
         finally:

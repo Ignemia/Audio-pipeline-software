@@ -1,7 +1,8 @@
-"""Runs a NEAT network: leaky tanh nodes, evaluated layer by layer."""
+"""Runs a NEAT network: leaky or gated tanh nodes, evaluated layer by layer."""
 
 import numpy as np
 
+from src.dsp_nodes.formant_vad.gated_speech_layer import GatedSpeechLayer
 from src.dsp_nodes.formant_vad.speech_network import SpeechNetwork
 from src.dsp_nodes.formant_vad.speech_network_weights import SpeechNetworkWeights
 
@@ -11,7 +12,7 @@ class EvolvedSpeechNetwork(SpeechNetwork):
 
     Links from earlier layers see this hop's values. Links from the same or a later layer, and
     from a node to itself, see the previous hop's values: that is the network's memory. Training
-    must evaluate in exactly this order.
+    must evaluate in exactly this order. Layers in which a node has gates are GatedSpeechLayers.
     """
 
     def __init__(self, weights: SpeechNetworkWeights) -> None:
@@ -23,12 +24,15 @@ class EvolvedSpeechNetwork(SpeechNetwork):
             self.__m_values: np.ndarray = np.zeros(self.__m_inputs + nodes, dtype=np.float64)
             self.__m_state: np.ndarray = self.__m_values[self.__m_inputs :]
             self.__m_layers: list[tuple[slice, np.ndarray, np.ndarray, np.ndarray]] = []
-            for layer in np.unique(weights.m_layers):
+            self.__m_gated: dict[int, GatedSpeechLayer] = {}  # by their place in the order
+            for place, layer in enumerate(np.unique(weights.m_layers)):
                 members = np.flatnonzero(weights.m_layers == layer)
                 rows = slice(int(members[0]), int(members[-1]) + 1)
                 self.__m_layers.append(
                     (rows, weights.m_weights[rows], weights.m_bias[rows], weights.m_leak[rows])
                 )
+                if weights.m_hold[rows].any() or weights.m_reset[rows].any():
+                    self.__m_gated[place] = GatedSpeechLayer(weights, int(layer))
         except Exception as exc:
             raise RuntimeError("Failed to initialize EvolvedSpeechNetwork") from exc
         finally:
@@ -46,7 +50,11 @@ class EvolvedSpeechNetwork(SpeechNetwork):
             standardised = values[: self.__m_inputs]
             np.subtract(features, self.__m_weights.m_mean, out=standardised)
             np.divide(standardised, self.__m_weights.m_std, out=standardised)
-            for rows, weights, bias, leak in self.__m_layers:
+            for place, (rows, weights, bias, leak) in enumerate(self.__m_layers):
+                gated = self.__m_gated.get(place)
+                if gated is not None:
+                    gated.m_step(values, self.__m_state[rows])
+                    continue
                 target = np.tanh(weights @ values + bias)
                 self.__m_state[rows] += leak * (target - self.__m_state[rows])
             out[:count] = self.__m_state[-count:]
@@ -66,10 +74,12 @@ class EvolvedSpeechNetwork(SpeechNetwork):
             pass
 
     def m_get_weight_count(self) -> int:
-        """Return links plus one bias and one time constant per node."""
+        """Return links (also those to gates), and per node its bias, time constant, reset bias."""
         try:
-            links = int(np.count_nonzero(self.__m_weights.m_weights))
-            return links + 2 * int(self.__m_weights.m_layers.shape[0])
+            net = self.__m_weights
+            links = sum(np.count_nonzero(kind) for kind in (net.m_weights, net.m_hold, net.m_reset))
+            opened = int(np.count_nonzero(net.m_reset.any(axis=1)))
+            return int(links) + 2 * int(net.m_layers.shape[0]) + opened
         except Exception:
             return 0
         finally:

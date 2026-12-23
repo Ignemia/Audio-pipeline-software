@@ -8,7 +8,10 @@ import pytest
 
 from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
@@ -26,7 +29,7 @@ class TestPopulationEvaluator:
     """Training scores must describe the network that ships."""
 
     @staticmethod
-    def c_Genomes(folder: Path, count: int) -> list:
+    def c_Genomes(folder: Path, count: int, gates: float = 0.0) -> list:
         """Random genomes with hidden layers, recurrent links and switched-off links."""
         try:
             from tools.vad_training.formant_genome import FormantGenome
@@ -41,6 +44,7 @@ class TestPopulationEvaluator:
                 neat.DefaultStagnation,
                 str(settings),
             )
+            config.genome_config.gate_add_prob = gates
             genomes = list(neat.Population(config).population.values())
             for index, genome in enumerate(genomes):
                 for _ in range(index):
@@ -51,13 +55,16 @@ class TestPopulationEvaluator:
         finally:
             pass
 
+    @pytest.mark.parametrize("gates", [0.0, 0.6])
     @pytest.mark.parametrize("device", ["cpu", "cuda"])
-    def test_batch_equals_single_network(self, tmp_path: Path, device: str) -> None:
-        """Every output of every genome at every hop matches EvolvedSpeechNetwork."""
+    def test_batch_equals_single_network(self, tmp_path: Path, device: str, gates: float) -> None:
+        """Every output of every genome at every hop matches EvolvedSpeechNetwork, also trained."""
         try:
             if device == "cuda" and not torch.cuda.is_available():
                 pytest.skip("no GPU")
-            genomes = self.c_Genomes(tmp_path, 24)
+            genomes = self.c_Genomes(tmp_path, 24, gates)
+            gated = [set.union(*GeneGates.s_Neurons(genome)) for genome in genomes]
+            assert (sum(map(bool, gated)) > 8) == bool(gates)
             layers = [Population_Node_Layers(g, N.OUTPUT_COUNT) for g in genomes]
             assert max(max(found.values()) for found in layers) >= 2
             rng = np.random.default_rng(1)
@@ -67,6 +74,18 @@ class TestPopulationEvaluator:
             evaluator = PopulationEvaluator(mean, std, device)
             assert evaluator.m_compile(genomes)
             batched = evaluator.m_outputs(features)
+            trained = EvolvedTorchNetwork(torch, genomes, inputs, device)
+            sound = torch.from_numpy(((features - mean) / std).astype(np.float32)).to(device)
+            with torch.no_grad():
+                same = trained.m_forward(sound).cpu().numpy()
+            np.testing.assert_allclose(same, batched, atol=2e-5)
+            for index, genome in enumerate(genomes):
+                again = trained.m_genome(index)
+                for key, link in genome.connections.items():
+                    strengths = (link.weight, *GeneGates.s_Of(link))
+                    copied = (again.connections[key].weight,
+                              *GeneGates.s_Of(again.connections[key]))
+                    assert copied == pytest.approx(strengths, abs=1e-6)
             out = np.zeros(outputs)
             for index, genome in enumerate(genomes):
                 weights = Population_Genome_Weights(genome, mean, std, outputs)
@@ -85,7 +104,7 @@ class TestPopulationEvaluator:
         """A network the app would refuse cannot win."""
         try:
             genomes = self.c_Genomes(tmp_path, 3)
-            for key in range(100, 100 + N.MAX_NODES):
+            for key in range(100, 100 + K.MAX_NEURONS):
                 genomes[1].nodes[key] = genomes[1].nodes[0]
             evaluator = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
             assert evaluator.m_compile(genomes)

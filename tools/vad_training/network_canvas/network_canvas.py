@@ -280,6 +280,12 @@ class NetworkCanvas:
                 if (key,) in (self.__m_picked, self.__m_hover):
                     halo = r + 5.0 * grow
                     brush.ellipse((x - halo, y - halo, x + halo, y + halo), fill=(94, 114, 228, 90))
+                if node.get("gated"):  # a ring around neurons with gates
+                    wide = r + 3.4 * grow
+                    brush.ellipse(
+                        (x - wide, y - wide, x + wide, y + wide), outline=ring,
+                        width=max(1, round(1.3 * grow)),
+                    )
                 brush.ellipse((x - r, y - r, x + r, y + r), fill=ring)
                 inner = r - 2.2 * grow
                 core = T.PANEL if key < N.OUTPUT_COUNT and key != 0 else ring
