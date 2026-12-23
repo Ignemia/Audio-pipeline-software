@@ -64,9 +64,12 @@ class TestTrainingSettings:
                 TrainingSettings("hybrid").m_change({"layers_min": 5, "layers_max": 3})
             gru = TrainingSettings("gru")
             with pytest.raises(ValueError, match="No time limit"):
-                gru.m_change({"minutes": 0})
+                TrainingSettings("neat").m_change({"minutes": 0})
+            with pytest.raises(ValueError):
+                gru.m_change({"steps": 0})
             times = {kind: TrainingSettings(kind).m_seconds() for kind in ("neat", "gru", "hybrid")}
-            assert times == {"neat": 3600.0, "gru": 600.0, "hybrid": 3600.0}, "GRU goes first"
+            assert times == {"neat": 3600.0, "gru": math.inf, "hybrid": 3600.0}
+            assert (gru.m_get("steps"), gru.m_get("generations")) == (1000, 5)
             assert gru.m_change({"minutes": 0, "steps": 40000}) and gru.m_seconds() == math.inf
             with pytest.raises(ValueError):
                 TrainingSettings("hybrid").m_change({"minutes": 0, "generations": 5})
@@ -79,10 +82,42 @@ class TestTrainingSettings:
         finally:
             pass
 
+    def test_every_gru_starts_with_a_network_of_its_own_size(self, tmp_path: Path) -> None:
+        """Runners have their own standards until something is stored for them."""
+        try:
+            widths = {
+                number: TrainingSettings.s_Load(tmp_path, "gru", f"GRU {number}").m_widths()
+                for number in range(1, 7)
+            }
+            assert widths == {
+                1: (192,), 2: (192, 192), 3: (192, 192, 192), 4: (12, 8, 10), 5: (64, 64),
+                6: (5, 3),
+            }
+            four = TrainingSettings("gru")
+            four.m_change({"layers": 4, "units": 12, "units_2": 8, "units_3": 10})
+            assert four.m_widths() == (12, 8, 10, 10)
+            (tmp_path / TrainingSettings.FILE).write_text(
+                '{"gru": {"units": 32, "steps": 0}, "GRU 1": {"steps": 0, "minutes": 10,'
+                ' "layers": 2, "units": 64, "learning_rate": 0.01}}'
+            )
+            one = TrainingSettings.s_Load(tmp_path, "gru", "GRU 1")
+            assert (one.m_widths(), one.m_get("steps"), one.m_get("minutes")) == ((192,), 1000, 0)
+            assert one.m_get("learning_rate") == 0.01, "what still fits is kept"
+            assert TrainingSettings.s_Load(tmp_path, "gru", "GRU 6").m_widths() == (5, 3)
+            assert TrainingSettings.s_Load(tmp_path, "gru").m_get("units") == 32
+            one.m_change({"layers": 2, "units": 64})
+            assert one.m_save(tmp_path, "GRU 1")
+            assert TrainingSettings.s_Load(tmp_path, "gru", "GRU 1").m_widths() == (64, 64)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_standard_values_are_powers_of_two_or_three_times_one(self) -> None:
         """All but times; typed values stay free."""
         try:
             times = {"minutes", "train_seconds", "final_share", "excerpt"}
+            times |= {"steps", "generations"}  # round numbers of the user for GRU
             for kind, specs in TrainingSettings.SPECS.items():
                 for name, _, low, high, standard, whole in specs:
                     assert low <= standard <= high, (kind, name)

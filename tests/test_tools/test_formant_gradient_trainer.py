@@ -78,8 +78,9 @@ class TestFormantGradientTrainer:
         try:
             store, run = self.c_Cache(tmp_path), tmp_path / "run"
             settings = TrainingSettings("gru")
-            settings.m_change({"steps": 300, "check_every": 5, "learning_rate": 0.3, "units": 8,
-                               "layers": 1, "setback": 1, "setback_checks": 2})
+            settings.m_change({"steps": 300, "generations": 1, "check_every": 5,
+                               "learning_rate": 0.3, "units": 8, "layers": 1,
+                               "setback": 1, "setback_checks": 2})
             settings.m_save(run)
             trainer = FormantGradientTrainer(store, run)
             result = trainer.m_train(FormantModelKind.GRU, 0)
@@ -99,7 +100,7 @@ class TestFormantGradientTrainer:
             store, run = self.c_Cache(tmp_path), tmp_path / "run"
             settings = TrainingSettings("gru")  # without minutes the steps alone end it
             settings.m_change(
-                {"steps": 200, "check_every": 40, "learning_rate": 0.05, "minutes": 0}
+                {"steps": 100, "generations": 2, "check_every": 20, "learning_rate": 0.05}
             )
             settings.m_save(run)
             trainer = FormantGradientTrainer(store, run)

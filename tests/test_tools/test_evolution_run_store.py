@@ -19,7 +19,7 @@ class TestEvolutionRunStore:
     """States, progress and commands follow the files the trainers write."""
 
     @staticmethod
-    def c_History(folder: Path, records: list[dict[str, float]], tail: str = "") -> Path:
+    def c_History(folder: Path, records: list[dict[str, Any]], tail: str = "") -> Path:
         """Write a history file."""
         try:
             folder.mkdir(parents=True, exist_ok=True)
@@ -84,7 +84,41 @@ class TestEvolutionRunStore:
             assert Run_Network_Size({**small, "units": [2, 64]}) == {
                 "neurons": 128, "links": 15360 + 24576 + 704,
             }
+            assert Run_Network_Size({**small, "units": [3, 10], "widths": [12, 8, 10]}) == {
+                "neurons": 30, "links": 1008 + 480 + 540 + 110,
+            }
             assert Run_Network_Size({}) is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_gru_says_its_generation_and_step(self, tmp_path: Path) -> None:
+        """Steps count through all generations; waiting and runs from before are told apart."""
+        try:
+            store = EvolutionRunStore(tmp_path)
+            spec = {"name": "GRU 1", "folder": "gru", "kind": "gru", "minutes": 60}
+            folder = self.c_History(tmp_path / "gru", [
+                {"step": 1640, "generation": 2, "best_dev_loss": 0.5, "origin": "GRU 2"},
+            ])
+            link = EvolutionRunFolder(folder)
+            link.m_write_status(state="running", kind="gru", trained_seconds=164.0,
+                                generation=2, generations=5, waiting=False)
+            row = store.m_read_run(spec)
+            assert row["at"] == "Generation 2 of 5, step 640 of 1,000"
+            assert row["progress"] == pytest.approx(1640 / 5000)
+            assert row["seconds_left"] == pytest.approx(336.0)
+            link.m_write_status(state="running", waiting=True)
+            assert store.m_read_run(spec)["at"] == "Generation 2 of 5, waiting for the others"
+            (folder / "history.jsonl").unlink()
+            assert store.m_read_run(spec)["at"] == "Generation 2 of 5, waiting for the others"
+            old = self.c_History(tmp_path / "before", [{"step": 4000, "best_dev_loss": 0.5}])
+            (old / "settings.json").write_text('{"gru": {"steps": 0, "minutes": 10}}')
+            EvolutionRunFolder(old).m_write_status(
+                state="finished", kind="gru", trained_seconds=600.0
+            )
+            row = store.m_read_run({**spec, "folder": "before"})
+            assert row["at"] == "Step 4,000" and row["ended"] == "Time limit of 10 min reached"
         except Exception:
             raise
         finally:
@@ -95,8 +129,11 @@ class TestEvolutionRunStore:
         try:
             phases = EvolutionRunStore(tmp_path / "new").m_read_phases()
             assert [(name, len(rows)) for name, rows in phases] == [
-                ("NEAT", 5), ("GRU", 5), ("HYBRID", 5),
+                ("NEAT", 5), ("GRU", 6), ("HYBRID", 5),
             ]
+            specs = [row["spec"] for row in phases[1][1]]
+            assert specs[5]["folder"] == "gru_seed5" and specs[5]["device"] == "cpu"
+            assert not any("device" in spec for spec in specs[:5])
             assert phases[2][1][3]["spec"]["source"] == "neat_seed3"
         except Exception:
             raise
@@ -258,12 +295,12 @@ class TestEvolutionRunStore:
             assert command[command.index("--checkpoint") + 1].endswith("checkpoint-10")
             assert command[command.index("--minutes") + 1] == "30.00"
             assert "--checkpoint" not in queue.m_command(rows[1])
-            assert "--genome" not in queue.m_command(rows[10])
+            assert "--genome" not in queue.m_command(rows[11])
             (folder / "front_runner.pkl").write_bytes(b"")
-            hybrid = queue.m_command(rows[10])
+            hybrid = queue.m_command(rows[11])
             assert hybrid[hybrid.index("--genome") + 1].endswith("front_runner.pkl")
             ready = queue.m_is_ready
-            assert ready(rows[0], rows, set()) and not ready(rows[10], rows, set())
+            assert ready(rows[0], rows, set()) and not ready(rows[11], rows, set())
             slots = queue.s_Slots("neat=2,gru=1,hybrid=3")
             going: set[str] = set()
             assert queue.m_choose(rows[1:5], rows, going, slots) is rows[1]
@@ -276,10 +313,10 @@ class TestEvolutionRunStore:
             assert queue.m_choose(rows[2:10], rows, {rows[1]["folder"]}, slots) is rows[2]
             busy = {rows[1]["folder"], rows[2]["folder"]}
             assert queue.m_choose(rows[3:10], rows, busy, slots) is rows[5]
-            assert queue.m_choose(rows[10:], rows, set(), slots) is None
+            assert queue.m_choose(rows[11:], rows, set(), slots) is None
             rows[0]["state"] = "finished"
             (folder / "front_runner.pkl").write_bytes(b"")
-            assert ready(rows[10], rows, set()) and not queue.m_is_active()
+            assert ready(rows[11], rows, set()) and not queue.m_is_active()
             assert queue.s_Deadline("") == 0.0
             assert 0 < queue.s_Deadline("10:45") - time.time() <= 86_400
             assert queue.s_Deadline("-1:30") == -5400.0 and queue.s_Deadline(" -0:05") == -300.0

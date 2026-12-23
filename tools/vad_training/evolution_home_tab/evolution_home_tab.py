@@ -167,6 +167,10 @@ class EvolutionHomeTab:
                 if kind is not None:
                     loads[kind] = loads.get(kind, 0.0) + row["seconds_left"]
             times = {kind: load / max(1, slots.get(kind, 1)) for kind, load in loads.items()}
+            times["gru"] = max(  # all GRUs train together: the longest one says when they end
+                (row["seconds_left"] for row in rows if row["spec"].get("kind") == "gru"),
+                default=0.0,
+            )
             left = times.pop("gru", 0.0) + max(times.values(), default=0.0)  # GRU goes first
             active = sum(1 for row in rows if row["state"] in ("running", "paused"))
             self.__m_set("Runs finished", f"{done} of {len(rows)}", f"{active} training now")

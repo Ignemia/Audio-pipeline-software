@@ -7,7 +7,12 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
-from tools.vad_training.evolution_run_store.utils import Run_End_Reason, Run_Network_Size
+from tools.vad_training.evolution_run_store.utils import (
+    Run_End_Reason,
+    Run_Gru_At,
+    Run_Network_Size,
+    Run_Old_Steps,
+)
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -26,6 +31,7 @@ class EvolutionRunStore:
     IDLE_SECONDS: float = 120.0
     FIRST_SECONDS: float = 900.0  # nobody knows yet how long a generation of this run takes
     SEEDS: int = 5
+    GRU_SEEDS: int = 6  # the last one runs on the processor
     PLAN: tuple[tuple[str, str, int], ...] = (
         ("NEAT", "neat", 60), ("GRU", "gru", 60), ("HYBRID", "hybrid", 60),
     )
@@ -117,14 +123,21 @@ class EvolutionRunStore:
             facts = status.get("facts") or {}
             kind = spec.get("kind")
             minutes, wanted, patience = float(spec.get("minutes", 0)), 0, 0
+            per, total = 0, 0  # steps of one GRU generation and their number
             if kind is not None:
                 own = (folder / TrainingSettings.FILE).is_file()
                 plan = TrainingSettings.s_Load(self.m_root, kind, str(spec["name"]))
                 if own:
                     plan = TrainingSettings.s_Load(folder, kind)
                 minutes = plan.m_get("minutes")
-                wanted = int(plan.m_get("steps" if kind == "gru" else "generations"))
                 patience = int(plan.m_get("patience")) if kind == "gru" else 0
+                if kind != "gru":
+                    wanted = int(plan.m_get("generations"))
+                else:
+                    old = Run_Old_Steps(folder / TrainingSettings.FILE) if own else None
+                    if old is None:
+                        per, total = int(plan.m_get("steps")), int(plan.m_get("generations"))
+                    wanted = per * total if old is None else old
             row = {
                 "name": spec["name"], "folder": str(folder), "spec": spec, "status": status,
                 "state": "waiting", "progress": 0.0, "at": "not started", "best": None,
@@ -138,6 +151,8 @@ class EvolutionRunStore:
                 row.update(state=self.__m_state(status, records), at="starting")
                 row["ended"] = Run_End_Reason(row, minutes, wanted, patience)
             if not records:
+                if per and "generation" in status:
+                    row["at"] = Run_Gru_At(row, {}, per, total)
                 return row
             last = records[-1]
             gradient = "step" in last
@@ -150,6 +165,7 @@ class EvolutionRunStore:
                 auc=model.get("dev_auc") or last.get("best_auc") or last.get("dev_auc"),
                 curve=[record["best_dev_loss"] for record in records if "best_dev_loss" in record],
             )
+            staged = per and ("generation" in last or "generation" in status)
             if facts:
                 rule = TeacherRating.s_LoadFor(self.m_root, spec)
                 row.update(auc=facts["speech"], resonance=rule.m_resonance(facts),
@@ -166,6 +182,8 @@ class EvolutionRunStore:
                 row["seconds_left"] = 0.0 if over else max(0.0, budget - used)
                 if wanted:
                     row["at"] += f" of {wanted:,}"
+                    if staged:
+                        row["at"] = Run_Gru_At(row, last, per, total)
                     if not over:
                         row["progress"] = min(0.999, max(row["progress"], done / wanted))
                         pace = used / max(1, done)
@@ -188,6 +206,8 @@ class EvolutionRunStore:
             pace = float(records[-1].get("seconds", 0.0)) if records else 0.0
             silent = time.time() - float(status.get("updated", 0.0))
             limit = max(self.IDLE_SECONDS, 15.0 * pace) if records else self.FIRST_SECONDS
+            if status.get("waiting"):  # it has nothing new to say while others train
+                limit = max(limit, self.FIRST_SECONDS)
             if state in ("running", "paused") and silent > limit:
                 return "interrupted"
             return state
@@ -233,9 +253,11 @@ class EvolutionRunStore:
             plan = []
             for title, kind, minutes in self.PLAN:
                 runs = []
-                for seed in range(self.SEEDS):
+                for seed in range(self.GRU_SEEDS if kind == "gru" else self.SEEDS):
                     run = {"name": f"{title} {seed + 1}", "folder": f"{prefix}{kind}_seed{seed}",
                            "kind": kind, "seed": seed, "minutes": minutes}
+                    if kind == "gru" and seed == self.GRU_SEEDS - 1:
+                        run["device"] = "cpu"
                     if kind == "hybrid":
                         run["source"] = f"{prefix}neat_seed{seed}"
                     runs.append(run)

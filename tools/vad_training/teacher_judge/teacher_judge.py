@@ -11,6 +11,7 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.teacher_rating import TeacherRating
+from tools.vad_training.teacher_rating.utils import Teacher_Losses, Teacher_Open_Noise
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
 
@@ -18,6 +19,7 @@ from tools.vad_training.training_rating.utils import Rating_Average_Voice, Ratin
 class TeacherJudge:
     """A network that takes another one's place is compared with it on the same dev scenes."""
 
+    LOUD: float = 1000.0  # added to the error of a GRU that is too loud: it loses to any other
     CALM: float = 0.34  # most noise when the opening point is chosen; the rule's limit is 0.4
     COARSE: tuple[float, ...] = tuple(float(step) for step in np.arange(-3.0, 3.01, 0.25))
     FINE: tuple[float, ...] = (-0.125, 0.0, 0.125)
@@ -60,6 +62,30 @@ class TeacherJudge:
             return self.m_rule.m_rate(self.m_measure(answers, scenes))
         except Exception:
             raise
+        finally:
+            pass
+
+    def m_error(self, stored: dict[str, Any]) -> float:
+        """Return the training error of a stored GRU on the dev scenes, with LOUD if it is."""
+        try:
+            scenes = self.__m_data.m_get("dev")
+            answers = GruPlayer(self.__m_torch, stored, scenes[0].device).m_answers(scenes[0])
+            return self.m_judge_error(answers, scenes)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_judge_error(self, answers: Any, scenes: tuple[Any, Any, Any]) -> float:
+        """Return the training error of answers (scenes, hops, 11), with LOUD when too loud."""
+        try:
+            error = float(Teacher_Losses(
+                self.__m_torch, self.m_rule, answers[None], scenes[1], scenes[2], True
+            )[0])
+            loud = float(Teacher_Open_Noise(answers[None], scenes[1])[0]) >= TeacherRating.LOUDEST
+            return error + self.LOUD * loud
+        except Exception as exc:
+            raise ValueError(f"answers cannot be judged: {exc}") from exc
         finally:
             pass
 

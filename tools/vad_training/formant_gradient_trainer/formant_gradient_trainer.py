@@ -5,10 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import (
     Champion_Grow_Gru,
@@ -21,37 +18,37 @@ from tools.vad_training.formant_gradient_trainer.utils import (
     Formant_Gru_View,
     Formant_Pace,
 )
-from tools.vad_training.formant_neat_trainer.utils import (
-    Formant_Activation_Auc,
-)
+from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gru_child import GruChild
 from tools.vad_training.gru_founder import GruFounder
 from tools.vad_training.gru_player import GruPlayer
+from tools.vad_training.gru_stack import GruStack
+from tools.vad_training.gru_tailor import GruTailor
 from tools.vad_training.regression_watch import RegressionWatch
 from tools.vad_training.teacher_judge import TeacherJudge
-from tools.vad_training.teacher_rating import TeacherRating
-from tools.vad_training.teacher_rating.utils import Teacher_Losses, Teacher_Open_Noise
+from tools.vad_training.teacher_rating.utils import Teacher_Losses
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
-from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
 from tools.vad_training.training_settings import TrainingSettings
 
 
 class FormantGradientTrainer:
-    """One seed, on the same features and dev scenes as the NEAT runs.
+    """One GRU, on the same features and dev scenes as the NEAT runs.
 
-    A GRU is the raw material for HYBRID, so it has a rule of its own (TeacherRating) and searches
-    boldly: the learning rate stays high and setbacks are allowed. After a large one that lasts,
-    or when it lets too much noise through, it goes back to one of its best versions, changes that
-    at random and rushes on.
+    A GRU is the raw material for HYBRID, so it has a rule of its own (TeacherRating). It trains
+    in generations: the learning rate falls within each one, and GruGenerationTrainer hands it a
+    new network for the next. Setbacks are allowed. After a large one that lasts, or when it lets
+    too much noise through, it goes back to one of its best versions and changes that at random.
     """
 
     HISTORY: str = "history.jsonl"
     BEST_CHECKPOINT: str = "best_model.pt"
     VIEW: str = "best_model_view.json"
     DECAY: float = 0.01
-    LOUD: float = 1000.0  # added to the error of a version that is too loud: it loses to any other
+    WAIT_SECONDS: float = 5.0  # a GRU that waits for the others says so this often
+    FIRST_SCENES: int = 512  # training scenes on which the start networks are compared
 
     def __init__(
         self,
@@ -61,30 +58,53 @@ class FormantGradientTrainer:
         steps: int = 0,
         batch_scenes: int = K.BATCH_SCENES,
     ) -> None:
-        """Bind the data and the limits; steps 0 means until the time cap or no more progress."""
+        """Bind the data and the limits, which count only for a folder without settings."""
         try:
             self.__m_store: FormantFeatureStore = store
             self.__m_folder: Path = Path(run_folder)
-            self.__m_minutes: float = minutes
-            self.__m_steps: int = steps
-            self.__m_batch_scenes: int = batch_scenes
+            self.__m_limits: dict[str, float] = {"minutes": minutes, "scenes": batch_scenes}
+            if steps:
+                self.__m_limits["steps"] = steps
             self.__m_torch: Any = None
-            self.__m_data: dict[str, tuple[Any, Any, Any]] = {}
-            self.__m_scale: tuple[np.ndarray, np.ndarray] = (np.zeros(0), np.ones(0))
-            self.__m_parameters: list[Any] = []
-            self.__m_modules: list[Any] = []
-            self.__m_tensors: FormantTensorData | None = None
-            self.__m_history: list[dict[str, float]] = []
+            self.__m_data: FormantTensorData | None = None
+            self.__m_judge: TeacherJudge | None = None
+            self.__m_stack: GruStack | None = None
+            self.__m_optimiser: Any = None
+            self.__m_scaler: Any = None
+            self.__m_watch: RegressionWatch = RegressionWatch(1.0, 1, 0)
+            self.__m_history: list[dict[str, Any]] = []
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
-            self.__m_rating: TeacherRating = TeacherRating()
-            self.__m_floor: dict[str, Any] = {}
             self.__m_settings: TrainingSettings = TrainingSettings("gru")
+            self.__m_seed: int = 0
+            self.__m_step: int = 0  # through all generations
+            self.__m_generation: int = 1
+            self.__m_origin: str = ""  # of this generation, until its first check has told it
+            self.__m_began: int = 0  # steps before this generation
+            self.__m_turned: int = 0  # the step at which it last went back
+            self.__m_stale: int = 0
+            self.__m_told: float = 0.0
+            self.__m_best: float = float("inf")  # of the whole run
+            self.__m_kept: tuple[float, Any] = (float("inf"), None)  # best of this generation
+            self.__m_path: str = ""
+            self.m_used: float = 0.0  # seconds of training
+            self.m_is_open: bool = False  # False: stopped, out of time or finished
+            self.m_name: str = f"GRU {self.s_Seed(self.__m_folder) + 1}"
         except Exception as exc:
             raise RuntimeError("Failed to initialize FormantGradientTrainer") from exc
         finally:
             pass
 
-    def m_get_history(self) -> list[dict[str, float]]:
+    @staticmethod
+    def s_Seed(folder: Path) -> int:
+        """Return the number at the end of a run's folder name."""
+        try:
+            return int("".join(filter(str.isdigit, Path(folder).name)) or 0)
+        except ValueError:
+            return 0
+        finally:
+            pass
+
+    def m_get_history(self) -> list[dict[str, Any]]:
         """Return one record per dev check."""
         try:
             return list(self.__m_history)
@@ -94,7 +114,7 @@ class FormantGradientTrainer:
             pass
 
     def m_train(self, kind: FormantModelKind, seed: int) -> ServiceResult[str]:
-        """Train and save the GRU with the lowest dev loss; returns its path."""
+        """Train alone, each generation from the best version so far; returns the model's path."""
         try:
             if kind != FormantModelKind.GRU:
                 return ServiceResult.s_Err(
@@ -106,301 +126,355 @@ class FormantGradientTrainer:
                     f"{self.__m_folder} already holds a run: choose another folder",
                     StatusCode.INVALID_PARAMETER,
                 )
-            self.__m_torch = TorchModuleHost().m_require("torch")
-            name = kind.value
-            self.__m_rating.m_from_dict(TrainingRating.s_Load(self.__m_folder).m_to_dict())
-            if (self.__m_folder / TrainingSettings.FILE).is_file():
-                self.__m_settings = TrainingSettings.s_Load(self.__m_folder, name)
-            else:
-                self.__m_settings = TrainingSettings(name)
-                self.__m_settings.m_change(
-                    {"steps": self.__m_steps, "minutes": self.__m_minutes,
-                     "scenes": self.__m_batch_scenes}
-                )
-            self.__m_torch.manual_seed(seed)
-            data = self.__m_tensors = FormantTensorData(self.__m_store, self.__m_torch)
-            self.__m_scale = data.m_scale
-            self.__m_data = {split: data.m_get(split) for split in ("train", "dev")}
-            self.__m_build_gru(int(self.__m_settings.m_get("units")))
-            self.__m_seed_gru()
-            self.__m_folder.mkdir(parents=True, exist_ok=True)
-            self.__m_link.m_write_status(
-                state="running", kind=kind.value, seed=seed, step=0,
-                budget_seconds=self.__m_settings.m_get("minutes") * 60.0, trained_seconds=0.0,
-            )
-            result = self.__m_fit(seed)
-            stopped = self.__m_link.m_read_status().get("state") in ("stopped", "again")
-            if result.m_is_err() and not stopped:
-                self.__m_link.m_write_status(state="failed")
-            return result
+            torch = TorchModuleHost().m_require("torch")
+            self.m_open(torch, FormantTensorData(self.__m_store, torch), seed)
+            for number in range(1, self.m_generations() + 1):
+                if number > 1 and self.m_is_open:
+                    best = min(self.m_pool(), key=lambda child: child.m_error)
+                    self.m_begin(number, best)
+                while self.m_is_open and self.m_is_busy():
+                    self.m_step()
+            return self.m_close()
         except Exception as exc:
             self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"Gradient training failed: {exc}", StatusCode.ERROR)
         finally:
             pass
 
-    def __m_build_gru(self, units: int) -> bool:
-        """A small gated network: the yardstick NEAT is compared with."""
+    def m_open(self, torch: Any, data: FormantTensorData, seed: int) -> bool:
+        """Read the settings and build the first network; the data may be shared."""
         try:
-            torch = self.__m_torch
-            device = self.__m_data["train"][0].device
-            layers = int(self.__m_settings.m_get("layers"))
-            drop = self.__m_settings.m_get("dropout") / 100.0
-            gru = torch.nn.GRU(
-                K.BAND_COUNT, units, layers, batch_first=True, dropout=drop if layers > 1 else 0.0
-            ).to(device)
-            head = torch.nn.Linear(units, N.OUTPUT_COUNT).to(device)
-            self.__m_modules = [gru, head]
-            self.__m_parameters = [*gru.parameters(), *head.parameters()]
+            if (self.__m_folder / self.HISTORY).is_file():
+                raise ValueError(f"{self.__m_folder} already holds a run")
+            self.__m_torch, self.__m_data, self.__m_seed = torch, data, seed
+            if (self.__m_folder / TrainingSettings.FILE).is_file():
+                self.__m_settings = TrainingSettings.s_Load(self.__m_folder, "gru")
+            else:
+                self.__m_settings.m_change(self.__m_limits)
+            self.__m_judge = TeacherJudge(torch, data, TrainingRating.s_Load(self.__m_folder))
+            torch.manual_seed(seed)
+            plan = self.__m_settings
+            self.__m_folder.mkdir(parents=True, exist_ok=True)
+            self.__m_link.m_write_status(
+                state="running", kind="gru", seed=seed, step=0, generation=1, waiting=True,
+                generations=self.m_generations(), trained_seconds=0.0,
+                budget_seconds=60.0 * plan.m_get("minutes"),
+            )
+            values = self.__m_first_values()
+            self.__m_stack = self.__m_build(values or plan.m_widths(), values)
+            self.m_is_open = True
+            self.__m_renew()
+            return True if values is None else self.__m_check(None)
+        except Exception:
+            self.__m_link.m_write_status(state="failed")
+            raise
+        finally:
+            pass
+
+    def m_generations(self) -> int:
+        """Return how many generations are wanted."""
+        try:
+            return int(self.__m_settings.m_get("generations"))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_begin(self, number: int, child: GruChild) -> bool:
+        """Start a generation with a new network, which is judged first."""
+        try:
+            self.__m_generation, self.__m_began = number, self.__m_step
+            self.__m_stack = self.__m_build(child.m_values, child.m_values)
+            self.__m_origin = child.m_origin
+            self.__m_kept = (float("inf"), None)
+            self.__m_renew()
+            return self.__m_check(None)
+        except Exception as exc:
+            raise ValueError(f"{self.m_name} cannot go on with {child.m_origin}: {exc}") from exc
+        finally:
+            pass
+
+    def m_best_error(self) -> float:
+        """Return the lowest error of the whole run."""
+        try:
+            return self.__m_best
+        except Exception:
+            return float("inf")
+        finally:
+            pass
+
+    def m_is_busy(self) -> bool:
+        """True while this generation has steps left."""
+        try:
+            plan = self.__m_settings
+            patience = plan.m_get("patience")
+            done = self.__m_step - self.__m_began >= plan.m_get("steps")
+            return self.m_is_open and not done and not 0 < patience <= self.__m_stale
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_pool(self) -> list[GruChild]:
+        """Return this generation's best version and the last one, when that is another."""
+        try:
+            if self.__m_stack is None or self.__m_judge is None:
+                return []
+            error, values = self.__m_kept
+            pool = [] if values is None else [GruChild(values, error, self.m_name)]
+            last = self.__m_stack.m_values()
+            return [*pool, GruChild(last, self.__m_judge.m_error(last), self.m_name)]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_wait(self) -> bool:
+        """Obey the window and say that it waits for the others."""
+        try:
+            if self.__m_link.m_obey() < 0.0:
+                self.m_is_open = False
+            elif time.time() - self.__m_told > self.WAIT_SECONDS:
+                self.__m_told = time.time()
+                self.__m_link.m_write_status(state="running", waiting=True)
+            return self.m_is_open
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_close(self, final: GruChild | None = None) -> ServiceResult[str]:
+        """Finish; final is a last combination, kept when it is better than all before."""
+        try:
+            if final is not None and final.m_error < self.__m_best:
+                self.m_begin(self.__m_generation, final)
+            state = self.__m_link.m_read_status().get("state")
+            if state not in ("stopped", "again"):
+                self.__m_link.m_write_status(
+                    state="finished" if self.__m_path else "failed", step=self.__m_step,
+                    waiting=False, trained_seconds=round(self.m_used, 1),
+                )
+            self.m_is_open = False
+            if not self.__m_path:
+                return ServiceResult.s_Err("No usable model was found", StatusCode.ERROR)
+            text = (f"{self.m_name}: best dev loss {self.__m_best % TeacherJudge.LOUD:.3f} after "
+                    f"{self.__m_step} steps")
+            return ServiceResult.s_Ok(self.__m_path, text)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Training cannot be finished: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_take_later(self) -> list[tuple[str, Any]]:
+        """Return commands for the whole family that arrived with this run."""
+        try:
+            return self.__m_link.m_take_later()
+        except Exception:
+            return []
+        finally:
+            pass
+
+    def __m_build(self, shape: Any, values: dict[str, Any] | None) -> GruStack:
+        """Return a network with these values, or a random one; shape: widths or values."""
+        try:
+            if self.__m_data is None:
+                raise ValueError("there is no data")
+            drop, device = self.__m_settings.m_get("dropout") / 100.0, self.__m_data.m_device
+            if values is not None:
+                return GruStack.s_Open(self.__m_torch, values, device, drop)
+            return GruStack(self.__m_torch, tuple(shape), drop, device)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_renew(self) -> bool:
+        """Start anew what belongs to one generation: optimiser and setbacks."""
+        try:
+            if self.__m_stack is None:
+                raise ValueError("there is no network")
+            torch, plan = self.__m_torch, self.__m_settings
+            self.__m_optimiser = torch.optim.AdamW(
+                self.__m_stack.m_parameters(), weight_decay=self.DECAY
+            )
+            self.__m_scaler = torch.amp.GradScaler("cuda", enabled=self.__m_stack.m_is_fast)
+            self.__m_watch = RegressionWatch(
+                plan.m_get("setback") / 100.0, int(plan.m_get("setback_checks")),
+                self.__m_seed + self.__m_generation,
+            )
+            self.__m_turned, self.__m_stale = self.__m_step, 0
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_seed_gru(self) -> bool:
-        """Start from the best GRU so far, or the best of its slightly changed variants.
+    def __m_first_values(self) -> dict[str, Any] | None:
+        """Return the best start network made from the best GRU so far; None: start at random.
 
-        A run set to do so adds the best evolved networks first (GruFounder). A best GRU larger
-        than the settings say keeps its size.
+        A run set to do so adds the best evolved networks first (GruFounder). The best GRU gets
+        more layers when the settings want them, but it cannot lose any.
         """
         try:
             torch, path = self.__m_torch, self.__m_folder / ChampionSeeder.GRU
-            if not path.is_file():
-                return False
+            if not path.is_file() or self.__m_data is None or self.__m_judge is None:
+                return None
             stored, plan = GruPlayer.s_Read(torch, path), self.__m_settings
-            units, layers = int(plan.m_get("units")), int(plan.m_get("layers"))
+            widths, old = plan.m_widths(), GruStack.s_Widths(stored)
+            narrow = max(widths) < max(old) and not plan.s_IsControl(self.m_name)
+            if len(widths) < len(old) or narrow:
+                print(f"{self.m_name} is built differently from the best GRU: it starts at "
+                      "random", flush=True)
+                return None
             values = None
-            if plan.m_get("networks") and self.__m_tensors is not None:
-                judge = TeacherJudge(torch, self.__m_tensors, self.__m_rating)
-                values = GruFounder(torch, judge).m_build(stored, self.__m_folder, units)
+            if plan.m_get("networks"):
+                founder = GruFounder(torch, self.__m_judge)
+                values = founder.m_build(stored, self.__m_folder, max(widths))
             if values is None:
-                size = max(units, stored["head"]["weight"].shape[1])
-                values = Champion_Grow_Gru(torch, stored, size, layers)
+                values = Champion_Grow_Gru(torch, stored, max(*widths, *old), len(old))
             if values is None:
-                print("the best GRU is built differently: starting fresh", flush=True)
-                return False
-            self.__m_build_gru(values["head"]["weight"].shape[1])
-            gru, head = self.__m_modules
-            self.__m_practise(False)
-            step = self.__m_settings.m_get("seed_step") / 100.0
-            best, chosen = float("inf"), values
-            for number in range(int(self.__m_settings.m_get("seeds"))):
+                return None
+            values = GruTailor.s_Deepen(torch, values, len(widths))
+            step, best, chosen = plan.m_get("seed_step") / 100.0, float("inf"), values
+            scenes = tuple(part[: self.FIRST_SCENES] for part in self.__m_data.m_get("train"))
+            for number in range(int(plan.m_get("seeds"))):
                 family = Champion_Vary_Gru(torch, values, step) if number else values
-                gru.load_state_dict(family["gru"])
-                head.load_state_dict(family["head"])
-                loss = self.__m_first_loss()
-                if loss < best:
-                    best, chosen = loss, family
-            gru.load_state_dict(chosen["gru"])
-            head.load_state_dict(chosen["head"])
+                answers = GruPlayer(torch, family, scenes[0].device).m_answers(scenes[0])
+                error = self.__m_judge.m_judge_error(answers, (scenes[0], scenes[1], scenes[2]))
+                if error < best:
+                    best, chosen = error, family
+            return chosen
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_step(self) -> float:
+        """Train one step, with a check when it is due; returns the seconds it took."""
+        try:
+            began, torch, plan = time.time(), self.__m_torch, self.__m_settings
+            if self.__m_stack is None or self.__m_data is None or self.__m_judge is None:
+                raise ValueError("m_open comes first")
+            features, labels, targets = self.__m_data.m_get("train")
+            count = min(int(plan.m_get("scenes")), features.shape[0])
+            pick = torch.randperm(features.shape[0])[:count].to(features.device)
+            done, wanted = self.__m_step - self.__m_began, plan.m_get("steps")
+            for group in self.__m_optimiser.param_groups:
+                group["lr"] = Formant_Pace(
+                    plan.m_get("learning_rate"), self.__m_step - self.__m_turned, done / wanted
+                )
+            heard = features[pick].float()
+            heard = heard + plan.m_get("variation") * torch.randn_like(heard[:, :1])
+            self.__m_stack.m_practise(True)
+            losses = Teacher_Losses(
+                torch, self.__m_judge.m_rule, self.__m_stack.m_forward(heard)[None],
+                labels[pick], targets[pick], False,
+            )
+            self.__m_optimiser.zero_grad()
+            self.__m_scaler.scale(losses.sum()).backward()
+            self.__m_scaler.unscale_(self.__m_optimiser)
+            torch.nn.utils.clip_grad_norm_(self.__m_stack.m_parameters(), 1.0)
+            self.__m_scaler.step(self.__m_optimiser)
+            self.__m_scaler.update()
+            loss = float(losses[0].detach())  # waits until the card is done
+            self.__m_step += 1
+            waited = self.__m_link.m_obey()
+            if waited < 0.0:
+                self.m_is_open = False
+                return time.time() - began
+            self.m_used += time.time() - began - waited
+            if self.m_used > plan.m_seconds():
+                self.m_is_open = False
+            last = not self.m_is_busy()
+            if self.__m_step % int(plan.m_get("check_every")) == 0 or self.__m_step == 1 or last:
+                self.__m_check(loss)
+            return time.time() - began - waited
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check(self, loss: float | None) -> bool:
+        """Judge the network, keep it when it is better, and go back after a setback."""
+        try:
+            if self.__m_stack is None or self.__m_data is None or self.__m_judge is None:
+                raise ValueError("m_open comes first")
+            stack, scenes = self.__m_stack, self.__m_data.m_get("dev")
+            stack.m_practise(False)
+            with self.__m_torch.no_grad():
+                answers = stack.m_forward(scenes[0].float())
+            error = self.__m_judge.m_judge_error(answers, scenes)
+            self.__m_stale = 0 if error < self.__m_kept[0] else self.__m_stale + 1
+            if error < self.__m_kept[0]:
+                self.__m_kept = error, stack.m_values()
+            if error < self.__m_best:
+                self.__m_best = error
+                facts = self.__m_judge.m_measure(answers, scenes)
+                facts.update(neurons=None, links=None)
+                self.__m_link.m_write_status(facts=facts)
+                self.__m_path = self.__m_save(error % TeacherJudge.LOUD, facts)
+            auc = Formant_Activation_Auc(answers.cpu().numpy(), scenes[1].cpu().numpy())
+            shown = error % TeacherJudge.LOUD
+            self.__m_record(shown if loss is None else loss, shown, auc)
+            self.__m_told = time.time()
+            self.__m_link.m_write_status(
+                state="running", step=self.__m_step, generation=self.__m_generation,
+                waiting=False, trained_seconds=round(self.m_used, 1),
+            )
+            if self.__m_watch.m_is_new(error):
+                self.__m_watch.m_keep(error, stack.m_values())
+            if self.__m_watch.m_see(error, error >= TeacherJudge.LOUD):
+                version, strength = self.__m_watch.m_back()
+                stack.m_load(Champion_Vary_Gru(self.__m_torch, version, strength))
+                self.__m_optimiser = self.__m_torch.optim.AdamW(
+                    stack.m_parameters(), weight_decay=self.DECAY
+                )
+                self.__m_turned = self.__m_step
+                print(f"{self.m_name}, setback {self.__m_watch.m_get_count()}: back to an earlier "
+                      f"version, changed by {100.0 * strength:.0f} %", flush=True)
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_first_loss(self) -> float:
-        """Return the loss of the current values on a fixed part of the training scenes."""
-        try:
-            torch = self.__m_torch
-            count = 4 * int(self.__m_settings.m_get("scenes"))
-            features, labels, targets = (part[:count] for part in self.__m_data["train"])
-            with torch.no_grad():
-                answers = self.__m_forward(features.float())
-                loss = Teacher_Losses(torch, self.__m_rating, answers, labels, targets, True)
-                return float(loss[0]) + self.__m_loud(answers, labels)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_loud(self, answers: Any, labels: Any) -> float:
-        """Return LOUD when a GRU lets through too much noise to go on, else 0."""
-        try:
-            share = float(Teacher_Open_Noise(answers, labels)[0])
-            return self.LOUD if share >= TeacherRating.LOUDEST else 0.0
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_forward(self, features: Any) -> Any:
-        """Return (1, scenes, hops, 11) values in (-1, 1)."""
-        try:
-            torch = self.__m_torch
-            gru, head = self.__m_modules
-            memory = gru(features)[0]
-            if gru.training:
-                drop = self.__m_settings.m_get("dropout") / 100.0
-                memory = torch.nn.functional.dropout(memory, drop)
-            return torch.tanh(head(memory))[None]
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_fit(self, seed: int) -> ServiceResult[str]:
-        """Adam until the time cap, the step limit or no more dev progress."""
-        try:
-            torch = self.__m_torch
-            features, labels, targets = self.__m_data["train"]
-            dev_features, dev_labels, dev_targets = self.__m_data["dev"]
-            plan = self.__m_settings
-            optimiser = torch.optim.AdamW(self.__m_parameters, weight_decay=self.DECAY)
-            turned = 0
-            watch = RegressionWatch(
-                plan.m_get("setback") / 100.0, int(plan.m_get("setback_checks")), seed
-            )
-            best, stale, step, path = float("inf"), 0, 0, ""
-            variation = plan.m_get("variation")
-            known = dev_targets.cpu().numpy()
-            wanted, every = int(plan.m_get("steps")), int(plan.m_get("check_every"))
-            self.__m_floor = Rating_Average_Voice(
-                targets.cpu().numpy(), dev_labels.cpu().numpy(), known
-            )
-            self.__m_rating.m_floor = self.__m_floor
-            began = time.time()
-            while True:
-                count = min(int(plan.m_get("scenes")), features.shape[0])
-                pick = torch.randperm(features.shape[0])[:count].to(features.device)
-                for group in optimiser.param_groups:
-                    group["lr"] = Formant_Pace(plan.m_get("learning_rate"), step - turned, 0.0)
-                heard = features[pick].float()
-                heard = heard + variation * torch.randn_like(heard[:, :1])
-                self.__m_practise(True)
-                answers = self.__m_forward(heard)
-                losses = Teacher_Losses(
-                    torch, self.__m_rating, answers, labels[pick], targets[pick], False
-                )
-                optimiser.zero_grad()
-                losses.sum().backward()
-                torch.nn.utils.clip_grad_norm_(self.__m_parameters, 1.0)
-                optimiser.step()
-                step += 1
-                waited = self.__m_link.m_obey()
-                if waited < 0.0:
-                    break
-                began += waited
-                last = bool(wanted and step >= wanted)
-                last = last or time.time() - began > plan.m_seconds()
-                if step % every and step > 1 and not last:
-                    continue
-                self.__m_practise(False)
-                with torch.no_grad():
-                    answers = self.__m_forward(dev_features)
-                    judged = Teacher_Losses(
-                        torch, self.__m_rating, answers, dev_labels, dev_targets, True
-                    )
-                    loud = self.__m_loud(answers, dev_labels)
-                score, outputs = float(judged[0]), answers[0].cpu().numpy()
-                stale = 0 if score + loud < best else stale + 1
-                auc = Formant_Activation_Auc(outputs, dev_labels.cpu().numpy())
-                if score + loud < best:
-                    best = score + loud
-                    facts = Rating_Measure(outputs, dev_labels.cpu().numpy(), known)
-                    facts.update(neurons=None, links=None, floor=self.__m_floor)
-                    self.__m_link.m_write_status(facts=facts)
-                    path = self.__m_save(seed, step, score, facts)
-                self.__m_record(step, float(losses[0].detach()), score, best % self.LOUD, auc)
-                over = last or 0 < plan.m_get("patience") <= stale
-                self.__m_link.m_write_status(
-                    state="finished" if over else "running", step=step,
-                    trained_seconds=round(time.time() - began, 1),
-                )
-                if over:
-                    break
-                if self.__m_is_time_to_go_back(watch, score + loud):
-                    optimiser = torch.optim.AdamW(self.__m_parameters, weight_decay=self.DECAY)
-                    turned = step
-            if not path:
-                return ServiceResult.s_Err("No usable model was found", StatusCode.ERROR)
-            text = f"best dev loss {best % self.LOUD:.3f} after {step} steps"
-            return ServiceResult.s_Ok(path, text)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Fitting failed: {exc}", StatusCode.ERROR)
-        finally:
-            pass
-
-    def __m_is_time_to_go_back(self, watch: RegressionWatch, score: float) -> bool:
-        """Keep good versions; after a lasting setback load a changed one. True: it went back."""
-        try:
-            modules = dict(zip(("gru", "head"), self.__m_modules, strict=True))
-            if watch.m_is_new(score):
-                watch.m_keep(score, {
-                    part: {name: value.detach().clone() for name, value in
-                           module.state_dict().items()} for part, module in modules.items()
-                })
-            if not watch.m_see(score, score >= self.LOUD):
-                return False
-            version, strength = watch.m_back()
-            changed = Champion_Vary_Gru(self.__m_torch, version, strength)
-            for part, module in modules.items():
-                module.load_state_dict(changed[part])
-            print(f"setback {watch.m_get_count()}: back to an earlier version, changed by "
-                  f"{100.0 * strength:.0f} %", flush=True)
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_practise(self, on: bool) -> bool:
-        """Switch the random gaps of a GRU on for training and off for judging."""
-        try:
-            for module in self.__m_modules:
-                module.train(on)
-            return on
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_record(self, step: int, loss: float, score: float, best: float, auc: float) -> bool:
+    def __m_record(self, loss: float, score: float, auc: float) -> bool:
         """Append and print one dev check."""
         try:
-            record = {
-                "step": float(step),
-                "batch_loss": loss,
-                "dev_loss": score,
-                "best_dev_loss": best,
-                "dev_auc": auc,
+            best = self.__m_best % TeacherJudge.LOUD
+            record: dict[str, Any] = {
+                "step": float(self.__m_step), "generation": self.__m_generation,
+                "batch_loss": loss, "dev_loss": score, "best_dev_loss": best, "dev_auc": auc,
             }
+            if self.__m_origin:
+                record["origin"], self.__m_origin = self.__m_origin, ""
             self.__m_history.append(record)
             with open(self.__m_folder / self.HISTORY, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(record) + "\n")
-            print(
-                f"step {step:6d}  dev loss {score:.3f}  best {best:.3f}  auc {auc:.3f}",
-                flush=True,
-            )
+            print(f"{self.m_name} step {self.__m_step:6d}  dev loss {score:.3f}  best {best:.3f}  "
+                  f"auc {auc:.3f}  {record.get('origin', '')}", flush=True)
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_save(self, seed: int, step: int, score: float, facts: dict[str, Any]) -> str:
+    def __m_save(self, score: float, facts: dict[str, Any]) -> str:
         """Write the best model so far, replacing the file whole."""
         try:
+            if self.__m_stack is None or self.__m_data is None:
+                raise ValueError("there is no network")
             note = {
-                "seed": seed,
-                "steps": step,
-                "dev_loss": round(score, 4),
-                "dev_auc": round(facts["speech"], 4),
-                "facts": facts,
+                "seed": self.__m_seed, "steps": self.__m_step, "dev_loss": round(score, 4),
+                "dev_auc": round(facts["speech"], 4), "facts": facts,
                 "kind": FormantModelKind.GRU.value,
             }
-            mean, std = self.__m_scale
-            gru, head = self.__m_modules
+            (mean, std), values = self.__m_data.m_scale, self.__m_stack.m_values()
             path = self.__m_folder / self.BEST_CHECKPOINT
             partial = path.with_suffix(".tmp")
-            self.__m_torch.save(
-                {"gru": gru.state_dict(), "head": head.state_dict(), "mean": mean, "std": std,
-                 "note": note},
-                partial,
-            )
+            self.__m_torch.save({**values, "mean": mean, "std": std, "note": note}, partial)
             self.__m_link.s_Swap(partial, path)
-            view = Formant_Gru_View(gru.state_dict(), head.state_dict(), note)
+            view = Formant_Gru_View(values["gru"], values["head"], note)
             self.__m_link.s_Write(self.__m_folder / self.VIEW, json.dumps(view).encode("utf-8"))
             return str(path)
         except Exception:

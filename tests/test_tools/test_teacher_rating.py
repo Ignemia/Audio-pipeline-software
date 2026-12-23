@@ -122,22 +122,20 @@ class TestTeacherRating:
     ) -> None:
         """The stored GRU is a quiet one even when a loud one had the smaller error."""
         try:
-            from tools.vad_training.formant_gradient_trainer import (
-                FormantGradientTrainer,
-                formant_gradient_trainer,
-            )
+            from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
+            from tools.vad_training.teacher_judge import teacher_judge
 
-            real, calls = formant_gradient_trainer.Teacher_Open_Noise, []
+            real, calls = teacher_judge.Teacher_Open_Noise, []
 
             def Shares(answers: Any, truth: Any) -> Any:
                 """Every version after the second check counts as loud."""
                 calls.append(1)
                 return real(answers, truth) * 0.0 + (0.9 if len(calls) > 2 else 0.1)
 
-            monkeypatch.setattr(formant_gradient_trainer, "Teacher_Open_Noise", Shares)
+            monkeypatch.setattr(teacher_judge, "Teacher_Open_Noise", Shares)
             plan = TrainingSettings("gru")
-            plan.m_change({"steps": 200, "check_every": 20, "units": 6, "layers": 1, "seeds": 0,
-                           "learning_rate": 0.02})
+            plan.m_change({"steps": 200, "generations": 1, "check_every": 20, "units": 6,
+                           "layers": 1, "seeds": 0, "learning_rate": 0.02})
             plan.m_save(tmp_path / "gru")
             trainer = FormantGradientTrainer(Problem.c_Cache(tmp_path), tmp_path / "gru")
             assert trainer.m_train(FormantModelKind.GRU, 0).m_is_ok()

@@ -3,26 +3,19 @@
 from pathlib import Path
 from typing import Any
 
-from src.dsp_nodes.formant_vad import FormantVadConstants as N
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gru_stack import GruStack
 
 
 class GruPlayer:
-    """Size and number of layers follow from the stored values."""
+    """Number and width of the layers follow from the stored values."""
 
     SCENES_AT_ONCE: int = 256
 
     def __init__(self, torch: Any, stored: dict[str, Any], device: Any) -> None:
-        """Build the modules and load the values."""
+        """Build the layers and load the values."""
         try:
             self.__m_torch: Any = torch
-            units = stored["head"]["weight"].shape[1]
-            layers = sum(1 for name in stored["gru"] if name.startswith("weight_ih"))
-            self.__m_gru: Any = torch.nn.GRU(K.BAND_COUNT, units, layers, batch_first=True)
-            self.__m_head: Any = torch.nn.Linear(units, N.OUTPUT_COUNT)
-            for module, name in ((self.__m_gru, "gru"), (self.__m_head, "head")):
-                module.load_state_dict(stored[name])
-                module.to(device)
+            self.__m_stack: GruStack = GruStack.s_Open(torch, stored, device)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize GruPlayer: {exc}") from exc
         finally:
@@ -44,7 +37,7 @@ class GruPlayer:
             torch = self.__m_torch
             with torch.no_grad():
                 return torch.cat([
-                    torch.tanh(self.__m_head(self.__m_gru(part.float())[0]))
+                    self.__m_stack.m_forward(part.float())
                     for part in sound.split(self.SCENES_AT_ONCE)
                 ])
         except Exception as exc:

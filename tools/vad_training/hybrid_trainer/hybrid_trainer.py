@@ -21,6 +21,7 @@ from tools.vad_training.formant_gradient_trainer.utils import (
 from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.hybrid_breeder import HybridBreeder
 from tools.vad_training.hybrid_breeder.utils import NEARLY, Hybrid_Choose, Hybrid_Scores
@@ -75,6 +76,7 @@ class HybridTrainer:
             self.__m_stopped: bool = False
             self.__m_seed: int = 0
             self.__m_likes: HybridLikes = HybridLikes(self.__m_folder)
+            self.__m_governor: GpuGovernor = GpuGovernor()
         except Exception as exc:
             raise RuntimeError("Failed to initialize HybridTrainer") from exc
         finally:
@@ -311,7 +313,7 @@ class HybridTrainer:
     def __m_step(self, network: EvolvedTorchNetwork, optimiser: Any, pace: float) -> bool:
         """One training step of all networks in a group on the same scenes."""
         try:
-            torch, plan = self.__m_torch, self.__m_plan
+            torch, plan, began = self.__m_torch, self.__m_plan, time.perf_counter()
             features, labels, targets = self.__m_split("train")
             pick = torch.randperm(features.shape[0])[: int(plan.m_get("scenes"))]
             pick = pick.to(features.device)
@@ -337,7 +339,11 @@ class HybridTrainer:
             losses.sum().backward()
             network.m_clip_gradients()
             optimiser.step()
-            return network.m_keep_limits()
+            kept = network.m_keep_limits()
+            if features.device.type == "cuda":
+                torch.cuda.synchronize()
+                self.__m_governor.m_rest(time.perf_counter() - began)
+            return kept
         except Exception:
             raise
         finally:
@@ -348,7 +354,7 @@ class HybridTrainer:
     ) -> tuple[list[float], Any]:
         """Return each network's loss by the rating, and its answers."""
         try:
-            features, labels, targets = scenes
+            (features, labels, targets), began = scenes, time.perf_counter()
             with self.__m_torch.no_grad():
                 answers = network.m_forward(features.float())
                 losses = Formant_Losses(
@@ -359,6 +365,8 @@ class HybridTrainer:
                 value + cut if np.isfinite(value) else 1e9
                 for value, cut in zip(losses.tolist(), cuts, strict=True)
             ]
+            if features.device.type == "cuda":
+                self.__m_governor.m_rest(time.perf_counter() - began)
             return found, answers
         except Exception:
             raise

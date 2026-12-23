@@ -12,6 +12,7 @@ from typing import Any
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.run_measurer import RunMeasurer
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.training_clock import TrainingClock
@@ -19,6 +20,9 @@ from tools.vad_training.training_rating import TrainingRating
 
 SETTLE_SECONDS: float = 0.5
 LONGEST_LOOK: float = 60.0  # a longer pause between two looks: the computer slept
+
+# megabytes of the graphics card that one more run takes; all GRUs train in one process
+NEEDED: dict[str, float] = {"gru": 4000.0, "hybrid": 2000.0, "neat": 1500.0}
 
 
 def Queue_Next_Round(
@@ -334,11 +338,89 @@ def Queue_Arguments(store: EvolutionRunStore, data: Path, row: dict[str, Any]) -
             checkpoint = EvolutionRunFolder(folder).m_find_checkpoint()
             return command + (["--checkpoint", checkpoint] if checkpoint else [])
         command += ["--kind", kind]
+        if kind == "gru":
+            command += ["--runners", str(row.get("runners", 1)), "--device", spec.get("device", "")]
+            family = [str(Path(member["folder"])) for member in row.get("family", ())]
+            return command + (["--family", *family] if family else [])
         if kind == "hybrid":
             source = store.m_folder({"name": spec["source"]})
             genome = source / EvolutionRunFolder.FRONT_RUNNER
             command += ["--genome", str(genome)] if genome.is_file() else []
         return command
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Queue_Family(
+    row: dict[str, Any], ready: list[dict[str, Any]], slots: dict[str, int]
+) -> dict[str, Any]:
+    """Return a GRU run with all others that can start now: they train in one process.
+
+    The number of runners says how many of them train at a time. One for the processor is alone.
+    """
+    try:
+        def Joins(other: dict[str, Any]) -> bool:
+            """True for a GRU that trains on the graphics card."""
+            return other["spec"].get("kind") == "gru" and not other["spec"].get("device")
+
+        if not Joins(row):
+            return row
+        family = [other for other in ready if other is not row and Joins(other)]
+        return {**row, "family": family, "runners": max(1, slots.get("gru", 1))}
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Queue_Tell_Runners(active: dict[str, Any], count: int) -> int:
+    """Tell GRUs that train together how many may do so at a time; returns how many were told."""
+    try:
+        told = 0
+        for folder in active:
+            if Path(folder).name.startswith("gru"):
+                told += EvolutionRunFolder(Path(folder)).m_send_command("runners", count)
+        return told
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Queue_Has_Room(governor: GpuGovernor, row: dict[str, Any], active: dict[str, Any]) -> bool:
+    """True when the card has memory for one more run; the only run may always start."""
+    try:
+        needed = 0.0 if row["spec"].get("device") else NEEDED.get(row["spec"].get("kind"), 0.0)
+        return not active or governor.m_has_room(needed)
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Queue_Translate(
+    store: EvolutionRunStore, seeder: ChampionSeeder, command: list[str]
+) -> tuple[subprocess.Popen[bytes] | None, Path]:
+    """Start translating the leading GRU, when that is needed; returns process and folder."""
+    try:
+        leader = seeder.m_needs_translation()
+        if leader is None:
+            return None, Path()
+        folder = seeder.m_translation(leader)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / EvolutionRunStore.HISTORY_FILE).unlink(missing_ok=True)  # a stopped attempt
+        TrainingRating.s_Load(store.m_root).m_save(folder)
+        link = EvolutionRunFolder(folder)
+        earlier = link.m_read_status()
+        again = earlier.get("state") in ("running", "failed")
+        attempts = int(earlier.get("attempts", 1)) + 1 if again else 1
+        link.m_write_status(state="running", kind="hybrid", attempts=attempts)
+        print(f"translating {leader['name']} for HYBRID", flush=True)
+        whole = [*command, "--run", str(folder), "--genome", leader["file"]]
+        with open(folder.with_suffix(".log"), "ab") as log:
+            return Queue_Spawn(whole, Path(__file__).resolve().parents[3], log), folder
     except Exception:
         raise
     finally:

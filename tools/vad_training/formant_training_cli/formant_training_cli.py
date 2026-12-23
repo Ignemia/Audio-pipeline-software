@@ -19,9 +19,11 @@ from tools.vad_training.formant_training_cli.utils import (
     Formant_Speaker_Bands,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gru_generation_trainer import GruGenerationTrainer
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.pretrain_job import PretrainJob
 from tools.vad_training.training_run_queue import TrainingRunQueue
+from tools.vad_training.training_settings import TrainingSettings
 
 
 class FormantTrainingCli:
@@ -51,6 +53,9 @@ class FormantTrainingCli:
             parser.add_argument("--checkpoint", default="")
             parser.add_argument("--kind", choices=("gru", "hybrid"), default="gru")
             parser.add_argument("--genome", default="")
+            parser.add_argument("--family", nargs="*", default=[], help="runs that train with it")
+            parser.add_argument("--runners", type=int, default=1)
+            parser.add_argument("--device", choices=("", "cpu"), default="")
             parser.add_argument("--steps", type=int, default=0)
             parser.add_argument("--slots", default="neat=2,gru=2,hybrid=2")
             parser.add_argument(
@@ -99,6 +104,9 @@ class FormantTrainingCli:
             run = args.run or f"{K.DEFAULT_RUN_DIR}/{args.kind}_seed{args.seed}"
             if args.kind == "hybrid":
                 result = HybridTrainer(store, Path(run).resolve()).m_evolve(args.seed, args.genome)
+            elif (Path(run) / TrainingSettings.FILE).is_file():  # planned by the window
+                folders = [Path(folder).resolve() for folder in (run, *args.family)]
+                result = GruGenerationTrainer(store, folders, args.runners, args.device).m_train()
             else:
                 trainer = FormantGradientTrainer(
                     store, Path(run).resolve(), minutes=args.minutes, steps=args.steps

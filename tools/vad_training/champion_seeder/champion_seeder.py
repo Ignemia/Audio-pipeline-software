@@ -33,6 +33,7 @@ class ChampionSeeder:
     PROTECTED: int = 10
     GUEST_NEURONS: int = 64  # a larger HYBRID network would slow all of NEAT: only children enter
     NETWORKS: str = "networks.pkl"  # evolved networks that a GRU run starts from (GruFounder)
+    COPY: str = "copy.pkl"  # in the folder of a GRU small enough to be copied as a whole
     COPIED: str = "copied"  # in a translation's status; those that were taught lack it
     SILENT_SECONDS: float = 90.0  # a translation that says nothing for so long has ended
     ATTEMPTS: int = 2  # at a translation that fails; after that HYBRID starts without it
@@ -280,6 +281,11 @@ class ChampionSeeder:
                 if large:
                     parents.m_guests, parents.m_guest = large + parents.m_guests, large[0]
                 return parents, chosen
+            rounds = self.__m_store.m_read_rounds()
+            for row in rounds[0][1] if rounds else []:  # this round's small GRU
+                small = self.s_Genome(Path(row["folder"]) / self.COPY)
+                if small is not None:
+                    parents.m_likes.append(parents.m_note(small, row["folder"]))
             base = next(iter(self.__m_translations()), None)
             genome = None if base is None else self.s_Genome(Path(base["file"]))
             if base is not None and genome is not None:

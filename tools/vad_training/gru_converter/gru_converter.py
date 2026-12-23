@@ -162,7 +162,7 @@ class GruConverter:
                     joined = pieces[0].dim() == 1 or name == "weight_ih_l0"
                     blocks.append(torch.cat(pieces) if joined else torch.block_diag(*pieces))
                 gru[name] = torch.cat(blocks)
-            weight = torch.from_numpy(shares.astype(np.float32))
+            weight = torch.from_numpy(shares.astype(np.float32)).to(parts[0]["head"]["weight"])
             heads = [part["head"] for part in parts]
             return {"gru": gru, "head": {
                 "weight": torch.cat([weight[place][:, None] * head["weight"]

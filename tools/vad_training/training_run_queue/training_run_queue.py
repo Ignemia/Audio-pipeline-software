@@ -11,6 +11,7 @@ from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.liked_network_store import LikedNetworkStore
 from tools.vad_training.round_pipeline import RoundPipeline
@@ -23,6 +24,8 @@ from tools.vad_training.training_run_queue.utils import (
     Queue_Claim,
     Queue_Close,
     Queue_Deadline,
+    Queue_Family,
+    Queue_Has_Room,
     Queue_Is_Blocked,
     Queue_Is_Training,
     Queue_Keep_Awake,
@@ -36,6 +39,8 @@ from tools.vad_training.training_run_queue.utils import (
     Queue_Silent,
     Queue_Spawn,
     Queue_Take,
+    Queue_Tell_Runners,
+    Queue_Translate,
     Queue_Update_Tried,
 )
 from tools.vad_training.training_settings import TrainingSettings
@@ -64,6 +69,7 @@ class TrainingRunQueue:
             self.__m_repo: Path = Path(__file__).resolve().parents[3]
             self.__m_seeder: ChampionSeeder = ChampionSeeder(store)
             self.__m_pipeline: RoundPipeline = RoundPipeline(store)
+            self.__m_governor: GpuGovernor = GpuGovernor()
             # what the queue process knows about its work; the window never uses it
             self.__m_clock: TrainingClock = TrainingClock(0.0)
             self.__m_slots: dict[str, int] = {}
@@ -92,7 +98,20 @@ class TrainingRunQueue:
             pass
 
     def m_start_run(self, row: dict[str, Any]) -> subprocess.Popen[bytes]:
-        """Start one run now; its messages go to <run>.log."""
+        """Start a run, with those in row["family"] in one process; messages go to <run>.log."""
+        try:
+            for member in row.get("family", ()):
+                self.m_prepare(member)
+            folder = self.m_prepare(row)
+            with open(folder.with_suffix(".log"), "ab") as log:
+                return Queue_Spawn(self.m_command(row), self.__m_repo, log)
+        except Exception as exc:
+            raise RuntimeError(f"Could not start {row.get('name')}: {exc}") from exc
+        finally:
+            pass
+
+    def m_prepare(self, row: dict[str, Any]) -> Path:
+        """Put everything into a run's folder that it starts from; returns the folder."""
         try:
             folder = Path(row["folder"])
             folder.mkdir(parents=True, exist_ok=True)
@@ -104,14 +123,12 @@ class TrainingRunQueue:
                 fresh = True  # it broke off before anything was saved that it could go on from
             if fresh:
                 Queue_Set_Aside(folder, method == "neat")
-                saved.unlink(missing_ok=True)
-            if fresh:  # a continued run keeps the rule it was started with
+                saved.unlink(missing_ok=True)  # a continued run keeps the rule it began with
                 TrainingRating.s_Load(self.__m_store.m_root).m_save(folder)
-                kind = row["spec"].get("kind", "neat")
-                plan = TrainingSettings.s_Load(self.__m_store.m_root, kind, row["name"])
+                plan = TrainingSettings.s_Load(self.__m_store.m_root, method, row["name"])
                 plan.m_change(row["spec"].get("settings", {}))
                 plan.m_save(folder)
-                name = self.__m_seeder.m_give(folder, kind)
+                name = self.__m_seeder.m_give(folder, method)
                 if name:
                     print(f"{row['name']} starts from {name}", flush=True)
             EvolutionRunFolder(folder).m_take_commands()  # nothing old may stop a new start
@@ -121,10 +138,9 @@ class TrainingRunQueue:
                 print(f"{row['name']} gets your designs", flush=True)
             if method != "gru":
                 LikedNetworkStore(self.__m_store.m_root).m_deliver(row["name"], folder)
-            with open(folder.with_suffix(".log"), "ab") as log:
-                return Queue_Spawn(self.m_command(row), self.__m_repo, log)
-        except Exception as exc:
-            raise RuntimeError(f"Could not start {row.get('name')}: {exc}") from exc
+            return folder
+        except Exception:
+            raise
         finally:
             pass
 
@@ -278,6 +294,7 @@ class TrainingRunQueue:
                 self.__m_clock = TrainingClock(float(limit))
             if changed is not None:
                 self.__m_slots = {kind: int(count) for kind, count in changed.items()}
+                Queue_Tell_Runners(self.__m_active, self.__m_slots.get("gru", 0))
             clock, slots, active = self.__m_clock, self.__m_slots, self.__m_active
             Queue_Beat(root / self.STATE_FILE, sorted(active), clock)
             if (root / self.STOP_FILE).is_file():  # a run may have started after the click
@@ -315,8 +332,8 @@ class TrainingRunQueue:
                 ready = []
             ready.sort(key=lambda row: row["state"] in ("stopped", "interrupted"))
             chosen = self.m_choose(ready, rows, set(active), slots)
-            if chosen is not None:
-                self.__m_begin(chosen)
+            if chosen is not None and Queue_Has_Room(self.__m_governor, chosen, active):
+                self.__m_begin(Queue_Family(chosen, ready, slots))
             time.sleep(self.CHECK_SECONDS)
             return False
         except Exception:
@@ -326,18 +343,17 @@ class TrainingRunQueue:
 
     def __m_begin(self, row: dict[str, Any]) -> bool:
         """Start a run; when that fails it is tried once more."""
-        folder = row["folder"]
+        group = (row, *row.get("family", ()))
+        folders = {member["folder"] for member in group}
         try:
-            self.__m_tried.add(folder)
-            if row.get("repeated"):
-                self.__m_repeated.add(folder)
-            self.__m_active[folder] = self.m_start_run(row)
+            self.__m_tried |= folders
+            self.__m_repeated |= {member["folder"] for member in group if member.get("repeated")}
+            self.__m_active.update(dict.fromkeys(folders, self.m_start_run(row)))
             return True
         except RuntimeError as exc:
             print(exc, flush=True)
-            if folder not in self.__m_repeated:
-                self.__m_repeated.add(folder)
-                self.__m_tried.discard(folder)
+            self.__m_tried -= folders - self.__m_repeated
+            self.__m_repeated |= folders
             return False
         finally:
             pass
@@ -403,26 +419,11 @@ class TrainingRunQueue:
     def __m_translate(self) -> subprocess.Popen[bytes] | None:
         """Start translating the leading GRU for HYBRID, when that is needed."""
         try:
-            leader = self.__m_seeder.m_needs_translation()
-            if leader is None:
-                return None
-            folder = self.__m_seeder.m_translation(leader)
-            folder.mkdir(parents=True, exist_ok=True)
-            (folder / EvolutionRunStore.HISTORY_FILE).unlink(missing_ok=True)  # a stopped attempt
-            root = self.__m_store.m_root
-            TrainingRating.s_Load(root).m_save(folder)
-            link, self.__m_translation = EvolutionRunFolder(folder), folder
-            earlier = link.m_read_status()
-            again = earlier.get("state") in ("running", "failed")
-            attempts = int(earlier.get("attempts", 1)) + 1 if again else 1
-            link.m_write_status(state="running", kind="hybrid", attempts=attempts)
-            print(f"translating {leader['name']} for HYBRID", flush=True)
-            command = [
-                self.s_Python(), str(self.__m_repo / self.CLI), "translate", "--data",
-                str(self.__m_data), "--run", str(folder), "--genome", leader["file"],
-            ]
-            with open(folder.with_suffix(".log"), "ab") as log:
-                return Queue_Spawn(command, self.__m_repo, log)
+            command = [self.s_Python(), str(self.__m_repo / self.CLI), "translate", "--data",
+                       str(self.__m_data)]
+            started, folder = Queue_Translate(self.__m_store, self.__m_seeder, command)
+            self.__m_translation = folder
+            return started
         except Exception as exc:
             print(f"translation could not start: {exc}", flush=True)
             return None

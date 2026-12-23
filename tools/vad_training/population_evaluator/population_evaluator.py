@@ -1,11 +1,13 @@
 """Scores a whole NEAT generation at once on the GPU, with the app's evaluation order."""
 
+import time
 from typing import Any
 
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.population_evaluator.utils import (
     Population_Gates,
     Population_Genome_Weights,
@@ -28,6 +30,7 @@ class PopulationEvaluator:
 
     INVALID_LOSS: float = 1e9
     INVALID_MARGIN: float = 0.1
+    REST_HOPS: int = 64  # the card rests this often within one run
 
     def __init__(
         self,
@@ -49,6 +52,7 @@ class PopulationEvaluator:
             self.__m_valid: np.ndarray = np.zeros(0, dtype=bool)
             self.__m_depth: int = 1
             self.__m_size_cuts: np.ndarray = np.zeros(0)
+            self.__m_governor: GpuGovernor = GpuGovernor()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize PopulationEvaluator: {exc}") from exc
         finally:
@@ -134,6 +138,7 @@ class PopulationEvaluator:
             values = torch.zeros((genomes, inputs + size, scenes), device=self.__m_device)
             masks = [(layer == depth).unsqueeze(2) for depth in range(self.__m_depth)]
             leak3, bias3 = leak.unsqueeze(2), bias.unsqueeze(2)
+            began, card = time.perf_counter(), self.__m_device != "cpu"
             for hop in range(hops):
                 values[:, :inputs, :] = stream[:, hop, :].T.unsqueeze(0)
                 for mask in masks:
@@ -146,6 +151,10 @@ class PopulationEvaluator:
                         mask, state + taken * (target - state), state
                     )
                 yield values[:, inputs : inputs + N.OUTPUT_COUNT, :]
+                if card and ((hop + 1) % self.REST_HOPS == 0 or hop + 1 == hops):
+                    torch.cuda.synchronize()  # CUDA calls only queue the work
+                    self.__m_governor.m_rest(time.perf_counter() - began)
+                    began = time.perf_counter()
         except Exception:
             raise
         finally:
