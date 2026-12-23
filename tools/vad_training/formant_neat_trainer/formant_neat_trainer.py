@@ -16,19 +16,25 @@ from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Apply_Settings,
     Formant_Band_Targets,
+    Formant_Checkpoint,
     Formant_Found,
     Formant_Guided_Type,
+    Formant_Look_Back,
     Formant_Make_Guided,
+    Formant_Parents,
     Formant_Restore,
+    Formant_Scores,
     Formant_Write_Model,
     Formant_Write_Settings,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
     Population_Size,
 )
+from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -186,7 +192,12 @@ class FormantNeatTrainer:
                     losses[group] += float(np.mean(middles)) - middle
             for genome, loss in zip(members, losses, strict=True):
                 genome.fitness = -float(loss)
+            parents = Formant_Parents(self.__m_living)
+            scores = Formant_Scores(evaluator, self.__m_rating, parents, self.__m_batches[0])
+            MutationDrive(settings.m_get("strongest")).m_rank(parents, scores)
             self.__m_judge(members, losses, time.perf_counter() - started)
+            facts = Formant_Look_Back(self.__m_living, parents, scores)
+            PopulationLog(self.__m_folder).m_write(self.__m_generation, members, facts)
             self.__m_generation += 1
             return True
         except Exception:
@@ -444,12 +455,7 @@ class FormantNeatTrainer:
     def __m_checkpoint_now(self, population: Any) -> bool:
         """Save the population, so a resumed run loses nothing."""
         try:
-            neat = TorchModuleHost().m_require("neat")
-            prefix = str(self.__m_folder / self.CHECKPOINT_PREFIX)
-            neat.Checkpointer(1, filename_prefix=prefix).save_checkpoint(
-                population.config, population.population, population.species, population.generation
-            )
-            return True
+            return Formant_Checkpoint(population, self.__m_folder / self.CHECKPOINT_PREFIX)
         except Exception:
             raise
         finally:

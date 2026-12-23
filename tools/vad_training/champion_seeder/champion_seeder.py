@@ -9,6 +9,7 @@ from typing import Any
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.liked_network_store import LikedNetworkStore
+from tools.vad_training.liked_teacher_store import LikedTeacherStore
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.round_parents import RoundParents
@@ -21,6 +22,9 @@ class ChampionSeeder:
 
     A GRU cannot be copied into HYBRID: its neurons work differently. There a translation stands
     in for it, a NEAT-style network taught to imitate the GRU (command "translate").
+    The leading GRU is the one the user liked last. Without likes it is the best rated one; once
+    it is translated, only a GRU that trained after that can take its place, so a change of the
+    rule alone never causes a new translation.
     """
 
     FILE: str = "champion.json"
@@ -69,8 +73,11 @@ class ChampionSeeder:
             pass
 
     def m_find(self, form: str) -> dict[str, Any] | None:
-        """Return the best network in "gru" or "evolved" form: name, file and rating."""
+        """Return the leading network in "gru" or "evolved" form: name, file and rating."""
         try:
+            liked = LikedTeacherStore(self.__m_store).m_current() if form == "gru" else []
+            if liked:
+                return liked[0]
             found = []
             for row in self.__m_candidates():
                 path = self.s_File(row, form)
@@ -78,8 +85,35 @@ class ChampionSeeder:
                     found.append({"name": row["name"], "file": str(path), "rating": row["rating"]})
             if form == "evolved":
                 found += self.__m_translations()
-            return max(found, key=lambda entry: entry["rating"], default=None)
+            best = max(found, key=lambda entry: entry["rating"], default=None)
+            return self.__m_leader(found) or best if form == "gru" else best
         except Exception:
+            return None
+        finally:
+            pass
+
+    def __m_leader(self, found: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """Return the translated GRU, or a better one that trained later; None without any."""
+        try:
+            translated = []
+            for entry in found:
+                folder = self.m_translation(entry)
+                finished = EvolutionRunFolder(folder).m_read_status().get("state") == "finished"
+                if finished and (folder / EvolutionRunFolder.FRONT_RUNNER).is_file():
+                    began = (folder / TrainingSettings.FILE).stat().st_mtime
+                    translated.append((entry["rating"], began, entry))
+            if not translated:
+                return None
+            rating, _, held = max(translated, key=lambda known: known[0])
+            latest = max(began for _, began, _ in translated)
+            later = []
+            for entry in found:
+                records = Path(entry["file"]).parent / EvolutionRunStore.HISTORY_FILE
+                ended = records if records.is_file() else Path(entry["file"])
+                if entry["rating"] > rating and ended.stat().st_mtime > latest:
+                    later.append(entry)
+            return max(later, key=lambda entry: entry["rating"], default=held)
+        except (OSError, ValueError):
             return None
         finally:
             pass
@@ -87,11 +121,10 @@ class ChampionSeeder:
     def m_translation(self, champion: dict[str, Any]) -> Path:
         """Return the folder for the translation of a GRU (one per network)."""
         try:
-            source = Path(champion["file"])
-            stamp = f"{source.parent.parent.name}_{source.parent.name}_{source.stat().st_mtime_ns}"
-            return self.__m_store.m_root / self.FOLDER / stamp
-        except OSError as exc:
-            raise ValueError(f"champion is gone: {exc}") from exc
+            stamp = champion.get("stamp") or LikedTeacherStore.s_Stamp(Path(champion["file"]))
+            return self.__m_store.m_root / self.FOLDER / str(stamp)
+        except ValueError:
+            raise
         finally:
             pass
 
@@ -155,14 +188,17 @@ class ChampionSeeder:
                 (folder / name).unlink(missing_ok=True)
             teacher = self.m_find("gru")
             if kind == "gru":
-                chosen = teacher
+                liked = LikedTeacherStore(self.__m_store).m_current()  # each run starts from one
+                place = int("".join(filter(str.isdigit, folder.name)) or 0)
+                chosen = liked[place % len(liked)] if liked else teacher
                 if TrainingSettings.s_Load(folder, kind).m_get("seeds") < 1:
                     return ""
             else:
                 parents, chosen = self.m_gather(kind)
                 parents.m_save(folder)
-            if teacher is not None and kind != "neat":  # HYBRID also learns from its answers
-                shutil.copyfile(teacher["file"], folder / self.GRU)
+            source = chosen if kind == "gru" else teacher
+            if source is not None and kind != "neat":  # HYBRID also learns from its answers
+                shutil.copyfile(source["file"], folder / self.GRU)
             if chosen is None:
                 return ""
             (folder / self.FILE).write_text(json.dumps(chosen), encoding="utf-8")
@@ -196,11 +232,13 @@ class ChampionSeeder:
                 "name": leader["name"], "rating": leader["rating"],
                 "file": str(Path(leader["folder"]) / EvolutionRunFolder.FRONT_RUNNER),
             }
-            places = {row["name"]: row["folder"] for row in self.__m_last("neat")}
+            places = {row["name"]: row["folder"]
+                      for form in ("neat", "hybrid") for row in self.__m_last(form)}
+            large = []  # liked HYBRID networks: far too large to live in NEAT, it breeds with them
             for runner, like in LikedNetworkStore(self.__m_store.m_root).m_previous():
-                parents.m_likes.append(
-                    parents.m_note(like.m_genome, places.get(runner, f"liked for {runner}"))
-                )
+                genome = parents.m_note(like.m_genome, places.get(runner, f"liked for {runner}"))
+                heavy = Population_Size(genome)["links"] >= self.LARGE
+                (large if kind == "neat" and heavy else parents.m_likes).append(genome)
             if kind == "neat":
                 guests = self.__m_last("hybrid")
                 parents.m_guests = [
@@ -209,6 +247,8 @@ class ChampionSeeder:
                 if guests:
                     place = guests.index(max(guests, key=self.s_Rating))
                     parents.m_guest = parents.m_guests[place]
+                if large:
+                    parents.m_guests, parents.m_guest = large + parents.m_guests, large[0]
                 return parents, chosen
             base = next(iter(self.__m_translations()), None)
             genome = None if base is None else self.s_Genome(Path(base["file"]))

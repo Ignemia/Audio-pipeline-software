@@ -5,6 +5,7 @@ from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 neat: Any = TorchModuleHost().m_require("neat")
@@ -43,12 +44,23 @@ class FormantGenome(neat.DefaultGenome):
         finally:
             config.num_hidden, config.node_indexer = usual
 
+    def __getstate__(self) -> dict[str, Any]:
+        """Leave out what only counts within one generation, in files and in copies."""
+        try:
+            return {name: value for name, value in self.__dict__.items()
+                    if name != MutationDrive.STORED}
+        except Exception:
+            raise
+        finally:
+            pass
+
     def configure_crossover(self, genome1: Any, genome2: Any, config: Any) -> bool:
         """Normal crossover; the layers come from the fitter parent, like its extra neurons."""
         try:
             super().configure_crossover(genome1, genome2, config)
             fitter = genome1 if genome1.fitness > genome2.fitness else genome2
             self.layer_plan: dict[int, int] = dict(getattr(fitter, "layer_plan", None) or {})
+            MutationDrive.s_Mix(self, genome1, genome2)
             return True
         except Exception:
             raise
@@ -71,17 +83,23 @@ class FormantGenome(neat.DefaultGenome):
             pass
 
     def mutate(self, config: Any) -> bool:
-        """Normal mutation, then with a small probability switch one formant on."""
+        """Normal mutation, then with a small probability switch one formant on.
+
+        Children of networks that did badly are changed more strongly (MutationDrive).
+        """
+        usual = MutationDrive.s_Strengthen(config, MutationDrive.s_Of(self))
         try:
             super().mutate(config)
             off = self.__m_off_formants()
             if off and random.random() < K.HIGH_FORMANT_ON_PROBABILITY:
                 self.__m_switch_on(config, random.choice(off))
+            MutationDrive.s_Forget(self)
             return True
         except Exception:
             raise
         finally:
-            pass
+            for name, value in usual.items():
+                setattr(config, name, value)
 
     def m_get_active_formants(self) -> tuple[int, ...]:
         """Return which of the five formants (0 to 4) this genome drives."""

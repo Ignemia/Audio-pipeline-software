@@ -8,7 +8,7 @@ from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store.utils import Run_End_Reason, Run_Network_Size
-from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.training_settings import TrainingSettings
 
 
@@ -148,7 +148,7 @@ class EvolutionRunStore:
                 curve=[record["best_dev_loss"] for record in records if "best_dev_loss" in record],
             )
             if facts:
-                rule = TrainingRating.s_Load(self.m_root)
+                rule = TeacherRating.s_LoadFor(self.m_root, spec)
                 row.update(auc=facts["speech"], resonance=rule.m_resonance(facts),
                            rating=rule.m_rate(facts))
             if not status or "state" not in status:

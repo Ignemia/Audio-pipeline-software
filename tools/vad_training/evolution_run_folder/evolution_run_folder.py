@@ -35,6 +35,7 @@ class EvolutionRunFolder:
             self.__m_own: dict[str, Any] = {}
             self.__m_sent: int = 0
             self.__m_asked: float = 0.0
+            self.__m_later: list[tuple[str, Any]] = []
         except Exception as exc:
             raise RuntimeError("Failed to initialize EvolutionRunFolder") from exc
         finally:
@@ -91,7 +92,10 @@ class EvolutionRunFolder:
             pass
 
     def m_obey(self) -> float:
-        """Trainer: carry out pause and stop; returns the seconds spent paused, -1 for stop."""
+        """Trainer: carry out pause and stop; returns the seconds spent paused, -1 for stop.
+
+        Other commands wait for m_take_later.
+        """
         try:
             paused, since = False, time.time()
             if since - self.__m_asked < 0.5:
@@ -103,7 +107,10 @@ class EvolutionRunFolder:
                         state = "stopped" if command == self.STOP else "again"
                         self.m_write_status(state=state, stopped_by=payload or "")
                         return -1.0
-                    paused = command == self.PAUSE
+                    if command in (self.PAUSE, self.RESUME):
+                        paused = command == self.PAUSE
+                    else:
+                        self.__m_later.append((command, payload))
                 if not paused:
                     waited = time.time() - since
                     if waited > 0.5:
@@ -113,6 +120,16 @@ class EvolutionRunFolder:
                 time.sleep(0.5)
         except Exception:
             raise
+        finally:
+            pass
+
+    def m_take_later(self) -> list[tuple[str, Any]]:
+        """Trainer: return the commands that came in while it obeyed, and forget them."""
+        try:
+            taken, self.__m_later = self.__m_later, []
+            return taken
+        except Exception:
+            return []
         finally:
             pass
 

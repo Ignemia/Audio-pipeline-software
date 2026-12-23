@@ -13,7 +13,7 @@ from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Model
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
 from tools.vad_training.training_rating import TrainingRating
-from tools.vad_training.training_rating.utils import BAND_STRIDE, Rating_Band_Loss
+from tools.vad_training.training_rating.utils import Rating_Band_Mean
 
 BEST_MODEL: str = "best_model.json"
 SOFT_OPEN_HOPS: int = 10
@@ -54,13 +54,7 @@ def Formant_Losses(
         whispered = speech & ~torch.isfinite(targets).any(dim=1)[:, None]
         missed = (logit <= 0.0).float() if hard else torch.sigmoid(-logit)
         dropped = (missed * whispered).sum(dim=(1, 2)) / whispered.sum().clamp(min=1)
-        first = -(-burn // BAND_STRIDE) * BAND_STRIDE
-        values = answers[:, :, first::BAND_STRIDE, 1:]
-        wanted = targets[:, None, :]
-        use = torch.isfinite(wanted[..., 0::2]) & truth[:, first::BAND_STRIDE, None]
-        error = Rating_Band_Loss(torch, rating, values, torch.nan_to_num(wanted))
-        shares = torch.tensor(rating.m_formant_weights, device=answers.device)
-        bands = (error * use).sum(dim=(1, 2, 3)) / (use * shares).sum().clamp(min=1e-6)
+        bands = Rating_Band_Mean(torch, rating, answers, truth, targets)
         unsure = (torch.nn.functional.softplus(-logit) * whispered).sum(dim=(1, 2))
         unsure = unsure / whispered.sum().clamp(min=1)
         apart = 0.5 * (unsure + negative / (~speech).sum().clamp(min=1))
