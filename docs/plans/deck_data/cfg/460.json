@@ -1,1 +1,1 @@
-{"class_id":460,"class_name":"FailPolicy","file":"src/dsp_nodes/speech_gate/enums.py","methods":{}}
+{"class_id":460,"class_name":"IoNodeConstants","file":"src/dsp_nodes/io_common/io_node_constants/io_node_constants.py","methods":{}}
