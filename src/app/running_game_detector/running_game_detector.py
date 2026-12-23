@@ -12,7 +12,7 @@ class RunningGameDetector:
     def __init__(self, probe: Callable[[], bool] | None = None) -> None:
         """probe replaces the Windows checks in tests."""
         try:
-            self.__m_probe: Callable[[], bool] = probe or GameActivityProbe().m_is_game_running
+            self.__m_probe: Callable[[], bool] = probe or GameActivityProbe().m_check_for_game
             self.__m_playing: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize RunningGameDetector") from exc

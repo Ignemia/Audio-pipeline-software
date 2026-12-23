@@ -49,6 +49,7 @@ class StorageConstants:
     MSG_FILE_TOO_LARGE: str = "Settings file exceeds 2 MiB size limit"
     MSG_INVALID_JSON: str = "Settings file is not valid JSON"
     MSG_NON_FINITE_JSON: str = "Settings file contains unsupported NaN or Infinity token"
+    MSG_SET_ASIDE_FAILED: str = "The settings file of a newer version could not be renamed"
     MSG_SAVE_FAILED: str = "Failed to persist settings file"
     PREFIX_PRIMARY_REJECTED: str = "Primary settings rejected"
     PREFIX_QUARANTINED: str = "Quarantined corrupt file to"

@@ -188,7 +188,7 @@ class TestDenoiseNode:
             half = tone.size // 2
             ratio = float(np.sqrt(np.mean(out[half:] ** 2) / np.mean(tone[half:] ** 2)))
             assert ratio == pytest.approx(0.25, abs=0.05)
-            assert node.m_get_denoise_status()["health"] == DenoiseHealth.RUNNING.value
+            assert node.m_publish_denoise_status()["health"] == DenoiseHealth.RUNNING.value
             assert node.m_stop_async_worker().m_is_ok()
         except Exception:
             raise

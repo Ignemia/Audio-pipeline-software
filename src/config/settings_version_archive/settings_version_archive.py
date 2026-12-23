@@ -9,6 +9,7 @@ from src.common import AtomicFileWriter
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
+from src.dsp_core import ServiceResult, StatusCode
 
 
 class SettingsVersionArchive:
@@ -54,21 +55,30 @@ class SettingsVersionArchive:
         finally:
             pass
 
-    def m_set_newer_aside(self) -> str:
-        """Rename a file that a newer app version wrote; return its new name, "" for any other."""
+    def m_read_newer_version(self) -> int:
+        """Return the schema version of a file that a newer app wrote, 0 for any other."""
         try:
             if self.__m_path.stat().st_size > SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES:
-                return ""
+                return 0
             raw = json.loads(self.__m_path.read_text(encoding=StorageConstants.UTF8_ENCODING))
             version = raw.get(SettingsJsonKeys.SCHEMA_VERSION) if isinstance(raw, dict) else None
             newest = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            if not isinstance(version, int) or version <= newest:
-                return ""
+            return version if isinstance(version, int) and version > newest else 0
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_set_aside(self, version: int) -> ServiceResult[str]:
+        """Rename the live file to its versioned name; data is that name, an error keeps it."""
+        try:
             target = self.m_free_path(version)
             os.replace(self.__m_path, target)
-            return target.name
-        except Exception:
-            return ""
+            return ServiceResult.s_Ok(target.name, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{StorageConstants.MSG_SET_ASIDE_FAILED}: {exc}", code=StatusCode.ERROR
+            )
         finally:
             pass
 

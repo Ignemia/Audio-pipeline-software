@@ -5,7 +5,8 @@ import { apiCall, dataOf, isSuccess } from './wsHttp';
 const SEEN_KEY = 'ra.settings.notice';
 const TOAST_MS = 15000;
 
-function isNew(notice: string): boolean {
+// Marks the notice as seen; true for the first claim only.
+function claimNotice(notice: string): boolean {
   try {
     if (window.localStorage.getItem(SEEN_KEY) === notice) return false;
     window.localStorage.setItem(SEEN_KEY, notice);
@@ -21,7 +22,7 @@ export async function showSettingsNotice(): Promise<boolean> {
     const data = isSuccess(res) ? dataOf(res) : null;
     const status = data?.settings_status as Record<string, unknown> | undefined;
     const notice = typeof status?.notice === 'string' ? status.notice : '';
-    if (!notice || !isNew(notice)) return false;
+    if (!notice || !claimNotice(notice)) return false;
     return showToast(notice, 'info', TOAST_MS);
   } catch {
     return false;

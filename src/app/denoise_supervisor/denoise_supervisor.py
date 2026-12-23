@@ -97,10 +97,29 @@ class DenoiseSupervisor:
             pass
 
     def m_tick(self) -> bool:
-        """Look once; True when the app restarted."""
+        """Look once for a game start and a model change; True when the app restarted."""
         try:
-            if self.__m_get_engine_id() is not None:
-                self.__m_warning.m_tick()  # before that, a game start would be missed
+            self.__m_watch_game()
+            return self.__m_restart_for_new_choice()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_watch_game(self) -> bool:
+        """Look for a game once a model runs; True when a warning opened."""
+        try:
+            if self.__m_get_engine_id() is None:
+                return False  # looking now would miss the game start later
+            return self.__m_warning.m_tick()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_restart_for_new_choice(self) -> bool:
+        """Restart once when the saved model or device needs it; True when the app restarted."""
+        try:
             choice = self.__m_get_pending_choice()
             if choice is None or choice == self.__m_refused:
                 return False

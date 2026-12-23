@@ -16,7 +16,7 @@ from src.api.enums import HttpMethod
 from src.api.settings_controller.utils import (
     Api_Apply_Checked_Document,
     Api_Apply_Ui_Layout_Update,
-    Api_Keep_Omitted_Routing,
+    Api_Keep_Omitted_Global,
     Api_Validate_Document_Against_Graph,
 )
 from src.config import (
@@ -191,7 +191,7 @@ class SettingsController(BaseApiController):
                     SettingsSchemaConstants.MSG_INVALID_ROOT,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            raw_doc = Api_Keep_Omitted_Routing(
+            raw_doc = Api_Keep_Omitted_Global(
                 raw_doc,
                 self.__m_state_store.m_get_document_snapshot().m_get_global_settings(),
             )

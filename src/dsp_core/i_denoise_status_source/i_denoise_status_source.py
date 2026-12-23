@@ -7,6 +7,11 @@ class IDenoiseStatusSource(ABC):
     """Answers GET /api/denoise/status for the live node."""
 
     @abstractmethod
-    def m_get_denoise_status(self) -> dict[str, object]:
-        """Return what runs, how hard it works, and whether a restart is needed."""
+    def m_retry_load_after_download(self) -> bool:
+        """Allow another load when the missing model has been downloaded meanwhile."""
+        ...
+
+    @abstractmethod
+    def m_publish_denoise_status(self) -> dict[str, object]:
+        """Return what runs and whether a restart is needed; copy it into the telemetry."""
         ...

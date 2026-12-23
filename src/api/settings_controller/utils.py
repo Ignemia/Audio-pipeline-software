@@ -16,14 +16,15 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService
 
 
-def Api_Keep_Omitted_Routing(
+def Api_Keep_Omitted_Global(
     raw_doc: dict[str, object],
     current: GlobalSettingsModel,
 ) -> dict[str, object]:
-    """Return raw_doc with server output-routing keys its global section omits kept from current.
+    """Return raw_doc with the server-kept global keys it omits taken from current.
 
-    A full PUT /api/settings from a client that does not manage routing (master destination,
-    monitor target, flagged virtual inputs) must not silently reset it to None/browser.
+    These are the output routing (master destination, monitor target, flagged virtual inputs)
+    and the answer to the first-start question. A full PUT /api/settings from a client that
+    does not know them must not silently reset them.
     """
     try:
         raw_global = raw_doc.get(SettingsJsonKeys.GLOBAL)

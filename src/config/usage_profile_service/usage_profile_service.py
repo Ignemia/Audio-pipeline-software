@@ -86,11 +86,27 @@ class UsageProfileService:
                 nodes.pop(NodeIds.AEC, None)
             section = UsageProfileService.c_Section
             raw = self.__m_store.m_get_state_dict()
+            UsageProfileService.c_WriteNodes(raw, nodes)
+            UsageProfileService.c_WriteGraph(raw, list(nodes))
+            shared = section(raw, K.GLOBAL)
+            shared[K.USAGE_PROFILE] = profile.value
+            shared[K.ACTIVE_OVERARCHING] = OverarchingPresetId.CUSTOM.value
+            return UserSettingsDocument.s_FromDict(raw, strict=True)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def c_WriteNodes(raw: dict[str, object], nodes: dict[str, dict[str, object]]) -> bool:
+        """Switch the profile's nodes on with its parameters, keeping the KEPT ones."""
+        try:
+            section = UsageProfileService.c_Section
             saved = section(raw, K.NODES)
             for node_id, params in nodes.items():
                 entry = section(saved, node_id)
                 before = section(entry, K.PARAMS)
-                for key in self.KEPT.get(node_id, ()):
+                for key in UsageProfileService.KEPT.get(node_id, ()):
                     params[key] = before.get(key, params.get(key))
                 entry.update(
                     {
@@ -100,7 +116,18 @@ class UsageProfileService:
                         K.PARAMS: params,
                     }
                 )
-            chain = [GraphConstants.INPUT_NODE_ID, *nodes, GraphConstants.OUTPUT_NODE_ID]
+            return True
+        except Exception as exc:
+            raise ValueError(f"Profile nodes failed: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_WriteGraph(raw: dict[str, object], node_ids: list[str]) -> bool:
+        """Wire the nodes in a row, listen at the output and lay them out."""
+        try:
+            section = UsageProfileService.c_Section
+            chain = [GraphConstants.INPUT_NODE_ID, *node_ids, GraphConstants.OUTPUT_NODE_ID]
             graph = section(raw, K.GRAPH)
             graph[K.ACTIVE_NODES] = chain
             graph[K.EDGES] = [
@@ -109,13 +136,11 @@ class UsageProfileService:
             ]
             output = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
             graph[K.AUDITION] = output.m_to_dict()
-            section(section(raw, K.LAYOUT), K.NODE_POSITIONS).update(self.c_Places(chain))
-            shared = section(raw, K.GLOBAL)
-            shared[K.USAGE_PROFILE] = profile.value
-            shared[K.ACTIVE_OVERARCHING] = OverarchingPresetId.CUSTOM.value
-            return UserSettingsDocument.s_FromDict(raw, strict=True)
+            places = UsageProfileService.c_Places(chain)
+            section(section(raw, K.LAYOUT), K.NODE_POSITIONS).update(places)
+            return True
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            raise ValueError(f"Profile wiring failed: {exc}") from exc
         finally:
             pass
 

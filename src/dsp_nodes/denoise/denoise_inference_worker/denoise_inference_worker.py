@@ -287,17 +287,40 @@ class DenoiseInferenceWorker:
             pass
 
     def __m_run_hop(self) -> bool:
-        """Clean one hop, mark it good or bad, and restart a dead engine."""
+        """Clean one hop, pass it on, account for it, and restart a dead engine."""
         try:
             engine = self.__m_engine
             if engine is None:
                 return False
+            good, spent_ms = self.__m_infer_hop(engine)
+            self.__m_write_hop(good)
+            self.__m_account_hop(good, spent_ms)
+            if not good and not engine.m_is_alive():
+                self.__m_restart_engine(engine)
+            return good
+        except Exception as exc:
+            raise RuntimeError(f"Denoise hop failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_infer_hop(self, engine: DenoiseEngine) -> tuple[bool, float]:
+        """Run the model; return whether the hop is usable (silence if not) and its time in ms."""
+        try:
             began = time.perf_counter()
             good = engine.m_process_hop(self.__m_hop_in, self.__m_hop_out)
             spent_ms = (time.perf_counter() - began) * 1000.0
             good = good and bool(np.isfinite(self.__m_hop_out).all())
             if not good:
                 self.__m_hop_out.fill(0.0)
+            return good, spent_ms
+        except Exception as exc:
+            raise RuntimeError(f"Denoise inference failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_write_hop(self, good: bool) -> bool:
+        """Resample the cleaned hop and queue it with its good or bad marks."""
+        try:
             samples = self.__m_hop_out
             if not self.__m_to_host.m_is_identity():
                 samples = self.__m_to_host.m_process(samples)
@@ -305,17 +328,24 @@ class DenoiseInferenceWorker:
             marks.fill(1.0 if good else 0.0)
             self.__m_marks.m_write(marks)  # before the audio: the reader trusts the audio position
             self.__m_output.m_write(samples)
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Denoise output failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_account_hop(self, good: bool, spent_ms: float) -> bool:
+        """Record the compute time and misses; a good hop clears the fault."""
+        try:
             late = not good or self.__m_missed != self.__m_seen_missed
             self.__m_seen_missed = self.__m_missed
             self.__m_monitor.m_record(spent_ms, late)
             self.__m_hop_ok = good
             if good:
                 self.__m_fault = False
-            elif not engine.m_is_alive():
-                self.__m_restart_engine(engine)
-            return good
+            return True
         except Exception as exc:
-            raise RuntimeError(f"Denoise hop failed: {exc}") from exc
+            raise RuntimeError(f"Denoise statistics failed: {exc}") from exc
         finally:
             pass
 

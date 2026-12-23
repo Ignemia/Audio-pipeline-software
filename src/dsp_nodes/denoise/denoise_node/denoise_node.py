@@ -387,29 +387,32 @@ class DenoiseNode(
         finally:
             pass
 
-    def __m_is_resting(self, n: int) -> bool:
-        """Advance the sleep state; everything is cleared once, on falling asleep."""
+    def __m_update_sleep(self, n: int) -> SleepState:
+        """Advance the sleep state by one block and return it."""
         try:
             is_present, is_silent, between = self.__m_upstream
             margin = DspUnitConverter.s_MsToSamples(C.SLEEP_MARGIN_MS, self.m_sample_rate)
             drain = self.__m_stream.m_get_delay_samples() + between + margin
-            before = self.__m_sleep.m_get_state()
-            state = self.__m_sleep.m_update(is_present, is_silent, n, drain)
-            if state == SleepState.ASLEEP and before != state:
-                self.__m_stream.m_restart_stream(C.CLEAR_MODEL_MEMORY)
-            return state == SleepState.ASLEEP
+            return self.__m_sleep.m_update(is_present, is_silent, n, drain)
+        except Exception:
+            return SleepState.ACTIVE
+        finally:
+            pass
+
+    def __m_request_engine(self) -> bool:
+        """Audio thread: while audio runs, ask the loader to load in the background."""
+        try:
+            return self.__m_async and self.__m_loader.m_request(
+                *self.__m_asked(), self.m_sample_rate, self.m_on_engine_loaded
+            )
         except Exception:
             return False
         finally:
             pass
 
     def __m_play_without_engine(self, audio_buffer: np.ndarray, n: int) -> np.ndarray:
-        """Nothing loaded: ask for the engine, then play what the fail policy says."""
+        """Nothing loaded: play what the fail policy says."""
         try:
-            if self.__m_async:
-                self.__m_loader.m_request(
-                    *self.__m_asked(), self.m_sample_rate, self.m_on_engine_loaded
-                )
             policy = DenoiseParameterConfig.s_Text(self.m_parameters, P.FAIL_POLICY)
             mute = policy == DenoiseFailPolicy.MUTE.value
             silent = mute and self.__m_loader.m_is_loading()
@@ -428,10 +431,14 @@ class DenoiseNode(
             if n <= 0 or n > C.MAX_BLOCK_SAMPLES:
                 return audio_buffer
             if not self.__m_ready:
+                self.__m_request_engine()
                 return self.__m_play_without_engine(audio_buffer, n)
             if self.__m_stream.m_needs_geometry(n):
                 self.__m_stream.m_set_geometry(n, self.__m_stability_ms())
-            if self.__m_is_resting(n):
+            before = self.__m_sleep.m_get_state()
+            if self.__m_update_sleep(n) == SleepState.ASLEEP:
+                if before != SleepState.ASLEEP:  # clear everything once, on falling asleep
+                    self.__m_stream.m_restart_stream(C.CLEAR_MODEL_MEMORY)
                 return self.__m_stream.m_get_silence(n)
             out = self.__m_stream.m_process(audio_buffer, n, self.__m_async)
             self.__m_reporter.m_publish_block(
@@ -443,10 +450,21 @@ class DenoiseNode(
         finally:
             pass
 
-    def m_get_denoise_status(self) -> dict[str, object]:
-        """Status request: what runs, how hard it works, and whether a restart is needed."""
+    def m_retry_load_after_download(self) -> bool:
+        """Status thread: after a finished download, let the next audio block load the model."""
         try:
-            self.__m_loader.m_retry_when_installed(*self.__m_asked())
+            return self.__m_loader.m_retry_when_installed(*self.__m_asked())
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_publish_denoise_status(self) -> dict[str, object]:
+        """Return what runs, how hard it works and whether a restart is needed.
+
+        The simple values are also copied into the telemetry.
+        """
+        try:
             status = self.__m_reporter.m_build(
                 self.__m_reporter.m_get_health(self.m_enabled, self.__m_ready),
                 1000.0 * self.m_get_latency_samples() / self.m_sample_rate,

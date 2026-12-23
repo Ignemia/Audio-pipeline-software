@@ -40,7 +40,7 @@ class TestDenoiseFixedModel:
             H.s_Run(node, H.s_Tone(1.0), 512)
             assert factory.m_planned == ["auto@auto"]
             assert factory.m_created == [DenoiseEngineId.DPDFNET_2]
-            assert node.m_get_denoise_status()["engine"] == "dpdfnet2"
+            assert node.m_publish_denoise_status()["engine"] == "dpdfnet2"
         except Exception:
             raise
         finally:
@@ -74,17 +74,17 @@ class TestDenoiseFixedModel:
             node = H.s_Make(factory)
             tone = H.s_Tone(1.0)
             H.s_Run(node, tone, 480)
-            assert node.m_get_denoise_status()["health"] == DenoiseHealth.RUNNING.value
+            assert node.m_publish_denoise_status()["health"] == DenoiseHealth.RUNNING.value
             engine.m_late = True
             for _ in range(10):
                 H.s_Run(node, tone, 480)
-            status = node.m_get_denoise_status()
+            status = node.m_publish_denoise_status()
             assert status["health"] == DenoiseHealth.DRY.value and status["engine"] == "dpdfnet8"
             assert float(str(status["late_percent"])) > 90.0
             engine.m_late = False
             for _ in range(3):
                 H.s_Run(node, tone, 480)
-            status = node.m_get_denoise_status()
+            status = node.m_publish_denoise_status()
             assert (
                 status["health"] == DenoiseHealth.RUNNING.value and status["engine"] == "dpdfnet8"
             )
@@ -104,7 +104,7 @@ class TestDenoiseFixedModel:
                 assert node.m_set_parameter(key, other).m_is_ok()
                 assert node.m_is_restart_required() is True
                 H.s_Run(node, H.s_Tone(0.2), 480)
-                assert node.m_get_denoise_status()["engine"] == "dpdfnet8"
+                assert node.m_publish_denoise_status()["engine"] == "dpdfnet8"
                 assert node.m_set_parameter(key, "auto").m_is_ok()
                 assert node.m_is_restart_required() is False
             for key, value in ((P.LIMIT, 12.0), (P.FAIL_POLICY, "mute"), (P.GPU_PRIORITY, "off")):

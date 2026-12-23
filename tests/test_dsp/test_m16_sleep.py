@@ -96,7 +96,7 @@ class TestDenoiseSleep:
             gate = StubGateNode()
             self.c_Run((gate, node), gate, H.s_Tone(2.0), (CLOSE_AT, 2 * CLOSE_AT))
             hops = engine.m_hops
-            assert node.m_get_denoise_status()["asleep"] is True
+            assert node.m_publish_denoise_status()["asleep"] is True
             hum = np.full(BLOCK, 1e-5, np.float32)
             for _ in range(20):
                 assert not Pipeline_Evaluate_Chain(hum, (gate, node)).any()
@@ -140,7 +140,7 @@ class TestDenoiseSleep:
             signal = H.s_Tone(2.0)
             self.c_Run(chains[case], gate, signal, (0, signal.size))
             assert engine.m_hops == signal.size // H.HOP
-            status = node.m_get_denoise_status()
+            status = node.m_publish_denoise_status()
             assert status["asleep"] is False and status["speech_gate_first"] is False
         except Exception:
             raise

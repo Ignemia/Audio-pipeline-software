@@ -1,7 +1,10 @@
 """Settings files across app versions: nothing the user set up is ever lost."""
 
 import json
+import os
 from pathlib import Path
+
+import pytest
 
 from src.config import (
     LocalJsonSettingsRepository,
@@ -108,6 +111,35 @@ class TestSettingsUpgradeFiles:
             assert repo.m_save(outcome.m_get_document()).m_is_ok()
             kept = [item.read_text(encoding="utf-8") for item in tmp_path.glob("settings.v*.json")]
             assert kept == [newer, newer]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_newer_file_that_cannot_be_renamed_is_never_overwritten(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A locked file of a newer version: not quarantined, and saving fails instead."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            newer = self.c_Write(path, CURRENT + 1, 64)
+            real_replace = os.replace
+
+            def Refuse_Rename(source: str | Path, target: str | Path) -> bool:
+                """Fail for the live file only, as a lock on it would."""
+                if Path(source) == path:
+                    raise PermissionError("locked")
+                real_replace(source, target)
+                return True
+
+            monkeypatch.setattr(os, "replace", Refuse_Rename)
+            outcome = repo.m_load().m_get_data()
+            assert outcome is not None
+            assert outcome.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
+            assert repo.m_save(outcome.m_get_document()).m_is_err()
+            assert path.read_text(encoding="utf-8") == newer
+            assert not list(tmp_path.glob("*.corrupt.*"))
         except Exception:
             raise
         finally:

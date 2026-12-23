@@ -62,13 +62,31 @@ class StftFrameProcessor:
             self.__m_ola_acc = np.zeros(n_fft, dtype=np.float32)
             self.__m_synthesis = self.__m_win
             if is_exact:
-                total = StftFrameProcessor.s_OverlapSum(win_sq, hop)
-                self.__m_synthesis = (self.__m_win / total).astype(np.float32)
-                self.__m_cola_inv_scale = DspConstants.UNITY
-                return True
+                return self.__m_set_exact_synthesis(win_sq, hop)
+            return self.__m_set_mean_cola(win_sq, hop)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_set_exact_synthesis(self, squared_window: np.ndarray, hop: int) -> bool:
+        """Divide the synthesis window by the window sum of each sample."""
+        try:
+            total = StftFrameProcessor.s_OverlapSum(squared_window, hop)
+            self.__m_synthesis = (self.__m_win / total).astype(np.float32)
+            self.__m_cola_inv_scale = DspConstants.UNITY
+            return True
+        except Exception as exc:
+            raise RuntimeError("STFT exact synthesis failed") from exc
+        finally:
+            pass
+
+    def __m_set_mean_cola(self, squared_window: np.ndarray, hop: int) -> bool:
+        """Scale the whole output by the inverse of the mean window sum."""
+        try:
             overlap_sum = np.zeros(hop, dtype=np.float64)
-            for offset in range(0, n_fft, hop):
-                overlap_sum += win_sq[offset : offset + hop]
+            for offset in range(0, squared_window.shape[0], hop):
+                overlap_sum += squared_window[offset : offset + hop]
             mean_cola = float(np.mean(overlap_sum))
             self.__m_cola_inv_scale = (
                 DspConstants.UNITY / mean_cola
@@ -76,8 +94,8 @@ class StftFrameProcessor:
                 else DspPrimitiveConstants.COLA_DEFAULT_SCALE
             )
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("STFT COLA scale failed") from exc
         finally:
             pass
 

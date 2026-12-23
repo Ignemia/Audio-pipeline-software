@@ -13,10 +13,13 @@ class DenoiseApiWiring:
 
     @staticmethod
     def s_GetNodeStatus(graph: AudioGraphService) -> dict[str, object]:
-        """Return what the live node reports."""
+        """Let the live node retry a missing model, then return its report."""
         try:
             node = graph.m_get_node(DenoiseApiWiring.NODE_ID).m_get_data()
-            return node.m_get_denoise_status() if isinstance(node, IDenoiseStatusSource) else {}
+            if not isinstance(node, IDenoiseStatusSource):
+                return {}
+            node.m_retry_load_after_download()
+            return node.m_publish_denoise_status()
         except Exception:
             return {"health": "fault", "message": ""}
         finally:

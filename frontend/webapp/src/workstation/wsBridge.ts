@@ -278,12 +278,16 @@ function noteGameWarning(settings: unknown): boolean {
   return typeof enabled === 'boolean';
 }
 
-// Another process id means the app restarted (new denoise model): show its settings, not our old ones.
-async function noteServerInstance(raw: unknown): Promise<boolean> {
+// Remembers the server's process id; true when it changed, which means the app restarted.
+function noteServerInstance(raw: unknown): boolean {
   if (typeof raw !== 'number') return false;
   const restarted = serverInstance !== null && serverInstance !== raw;
   serverInstance = raw;
-  if (!restarted) return false;
+  return restarted;
+}
+
+// After a restart (new denoise model): show the new process's settings, not our old ones.
+async function reloadAfterRestart(): Promise<boolean> {
   bridge.isHydrating = true;
   try {
     await loadDevices();
@@ -297,15 +301,20 @@ async function noteServerInstance(raw: unknown): Promise<boolean> {
   }
 }
 
+// What a health poll carries besides the health itself.
+async function applyHealthPoll(data: Record<string, unknown>): Promise<boolean> {
+  noteEngineStatus(data.engine_status);
+  noteGameWarning(data.settings);
+  return noteServerInstance(data.instance) ? reloadAfterRestart() : false;
+}
+
 export async function refreshDspHealth(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
     const res = await apiCall('GET', '/api/state');
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) return false;
-    noteEngineStatus(data.engine_status);
-    noteGameWarning(data.settings);
-    await noteServerInstance(data.instance);
+    await applyHealthPoll(data);
     return applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
   } catch {
     return false;

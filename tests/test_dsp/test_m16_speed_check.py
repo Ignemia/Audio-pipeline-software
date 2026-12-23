@@ -53,7 +53,7 @@ class TestDenoiseSpeedCheck:
                 patch.setattr(factory, "m_plan", lambda *_: ServiceResult.s_Ok(choices))
                 patch.setattr(DenoiseSpeedCheck, "m_measure", lambda *_: next(times))
                 node = H.s_Make(factory, {"model": model})
-            status = node.m_get_denoise_status()
+            status = node.m_publish_denoise_status()
             assert status["engine"] == "dpdfnet2" and "DPDFNet-8" in str(status["message"])
         except Exception:
             raise

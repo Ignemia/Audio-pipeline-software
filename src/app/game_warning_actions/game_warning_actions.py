@@ -59,15 +59,24 @@ class GameWarningActions:
         """Save FastEnhancer-S, or the processor without it; the supervisor then restarts."""
         try:
             store = self.__m_launcher.m_get_state_store()
-            spec = ModelAssetCatalog.s_Get(InferenceConstants.ID_FASTENHANCER_S).m_get_data()
-            small = spec is not None and self.__m_models.m_resolve(spec).m_is_ok()
-            smaller: dict[str, object] = {DenoiseParamKeys.MODEL: DenoiseEngineId.AUTO.value}
-            if small:
-                smaller[DenoiseParamKeys.MODEL] = DenoiseEngineId.FASTENHANCER_S.value
-            else:
-                smaller[DenoiseParamKeys.DEVICE] = InferenceConstants.KEY_PROCESSOR
+            smaller = self.__m_smaller_choice()
             return store.m_update_node_settings(NodeIds.DENOISE, params=smaller).m_is_ok()
         except Exception:
             return False
+        finally:
+            pass
+
+    def __m_smaller_choice(self) -> dict[str, object]:
+        """Return the settings of FastEnhancer-S, or of the processor without that model."""
+        try:
+            spec = ModelAssetCatalog.s_Get(InferenceConstants.ID_FASTENHANCER_S).m_get_data()
+            if spec is not None and self.__m_models.m_resolve(spec).m_is_ok():
+                return {DenoiseParamKeys.MODEL: DenoiseEngineId.FASTENHANCER_S.value}
+            return {
+                DenoiseParamKeys.MODEL: DenoiseEngineId.AUTO.value,
+                DenoiseParamKeys.DEVICE: InferenceConstants.KEY_PROCESSOR,
+            }
+        except Exception as exc:
+            raise RuntimeError(f"No smaller model choice: {exc}") from exc
         finally:
             pass

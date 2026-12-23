@@ -104,7 +104,7 @@ class TestDenoiseStatusApi:
             node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
             router = ApiRouter()
             probe = self.c_Probe("NVIDIA GeForce RTX 5070", GpuVendor.NVIDIA, 12000)
-            controller = DenoiseController(probe, lambda: {}, node.m_get_denoise_status)
+            controller = DenoiseController(probe, lambda: {}, node.m_publish_denoise_status)
             assert controller.m_register_routes(router)
             DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(3.0), 480)
             _, body = router.m_dispatch(HttpMethod.GET, "/api/denoise/status")

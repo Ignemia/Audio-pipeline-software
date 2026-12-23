@@ -170,10 +170,10 @@ class TestDenoiseSupervisor:
         """T-16004-04: only a model beside the game counts for warning and priority."""
         try:
             assert not self.m_node.m_is_on_game_card()
-            assert self.m_node.m_get_denoise_status()["on_game_card"] is False
+            assert self.m_node.m_publish_denoise_status()["on_game_card"] is False
             self.m_use_game_card()
             assert self.m_node.m_is_on_game_card()
-            assert self.m_node.m_get_denoise_status()["device"] == "gpu-game"
+            assert self.m_node.m_publish_denoise_status()["device"] == "gpu-game"
         except Exception:
             raise
         finally:
