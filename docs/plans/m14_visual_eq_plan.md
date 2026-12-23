@@ -6,7 +6,7 @@ per your decisions: drawn curve = target with the real response shown, ±18 dB, 
 six curve types in Advanced mode, flat default, spec band lists, M15 spectrum left room only.
 You asked for tests written from the spec first, then test-driven implementation.
 
-Worktree `Audio pipeline software-eq`, branch `feature/M-14-visual_graphic_eq` (from `dev` 03ec4c0).
+Worktree `Audio pipeline software-eq`, branch `feature/M-14-M-15-visual_graphic_eq` (from `dev` 03ec4c0).
 I build it myself; no worker agents.
 
 ## Test-first rules
