@@ -34,7 +34,7 @@ class TestDenoiseGuiDefaults:
             block = constants[constants.index("function denoiseEngineName") :]
             names = dict(re.findall(r"(\w+): '([^']+)'", block))
             assert names.pop(DenoiseEngineId.AUTO.value)
-            assert names == {str(k): v for k, v in DenoiseConstants.ENGINE_NAMES.items()}
+            assert names == DenoiseConstants.ENGINE_NAMES
 
             api = (SOURCE / "workstation" / "denoiseApi.ts").read_text(encoding="utf-8")
             for name, enum in (
