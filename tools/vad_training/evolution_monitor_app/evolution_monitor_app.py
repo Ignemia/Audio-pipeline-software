@@ -70,6 +70,7 @@ class EvolutionMonitorApp:
             self.__m_store = EvolutionRunStore(root)
             self.__m_memory = WindowMemory(root)
             self.__m_queue = TrainingRunQueue(self.__m_store, Path(data_dir))
+            QuietWindow.s_Hold()
             window = ui.CTk(fg_color=T.APP)
             QuietWindow.s_Calm(window)
             window.title(self.TITLE)

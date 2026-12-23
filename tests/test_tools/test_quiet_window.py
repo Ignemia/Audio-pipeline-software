@@ -23,25 +23,33 @@ class TestQuietWindow:
         """A new window is visible, but not the active one, also when shown again."""
         try:
             ui: Any = pytest.importorskip("customtkinter")
-            user = ctypes.windll.user32
-            user.GetForegroundWindow.restype = ctypes.c_void_p
-            user.GetAncestor.restype = ctypes.c_void_p
+            user = ctypes.WinDLL("user32")
+            for name in ("GetForegroundWindow", "GetActiveWindow", "GetAncestor"):
+                getattr(user, name).restype = ctypes.c_void_p
+            QuietWindow.s_Release()
+            assert QuietWindow.s_Hold() and QuietWindow.s_Hold(), "twice is the same as once"
             window = ui.CTk()
             QuietWindow.s_Calm(window)
+            seen: list[tuple[bool, bool]] = []
 
-            def Look() -> bool:
-                """Whether the window is shown but not the active one."""
+            def Look(ask: bool = False) -> None:
+                """Note whether the window is shown, and whether it is the active one."""
                 own = user.GetAncestor(ctypes.c_void_p(window.winfo_id()), 2)
-                return bool(window.winfo_viewable()) and own != user.GetForegroundWindow()
+                if ask:
+                    user.SetActiveWindow(ctypes.c_void_p(own))
+                active = own in (user.GetForegroundWindow(), user.GetActiveWindow())
+                seen.append((bool(window.winfo_viewable()), active))
 
-            seen: list[bool] = []
-            window.after(250, lambda: seen.append(Look()))
+            window.after(250, Look)
             window.after(300, window.withdraw)
             window.after(350, window.deiconify)
-            window.after(600, lambda: seen.append(Look()))
-            window.after(650, window.destroy)
+            window.after(600, Look)
+            window.after(650, lambda: Look(True))
+            window.after(700, window.destroy)
             window.mainloop()
-            assert seen == [True, True]
+            assert seen[:2] == [(True, False)] * 2, "it opens behind"
+            assert seen[2] == (True, True), "later it can be used like any other window"
+            assert not QuietWindow.s_Release(), "it ended by itself"
         except Exception:
             raise
         finally:
