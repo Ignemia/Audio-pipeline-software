@@ -1,6 +1,6 @@
 """Inworld in the node: a crash restarts the same model."""
 
-from src.dsp_nodes.denoise import DenoiseHealth
+from src.dsp_nodes.denoise import DenoiseHealth, DenoiseInferenceWorker
 from tests.support.denoise_harness import DenoiseHarness as H
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.virtual_clock import VirtualClock
@@ -14,7 +14,7 @@ class TestInworldInNode:
         try:
             clock = VirtualClock()
             engine = FakeDenoiseEngine()
-            worker = H.s_Class("DenoiseInferenceWorker")(clock=clock.m_now)
+            worker = DenoiseInferenceWorker(clock=clock.m_now)
             assert engine.m_start().m_is_ok()
             assert worker.m_configure(H.RATE, engine).m_is_ok()
             hop = H.s_Tone(0.01)

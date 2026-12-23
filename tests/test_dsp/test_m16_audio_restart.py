@@ -28,7 +28,7 @@ class TestAudioRestart:
         """Return a node that has not loaded anything yet; its engine quarters the voice."""
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=GAIN))
-            node = H.s_Class("DenoiseNode")(engine_factory=factory)
+            node = DenoiseNode(engine_factory=factory)
             assert node.m_apply_parameter_batch({DenoiseParamKeys.LIMIT: H.WET_ONLY_DB}).m_is_ok()
             return node
         except Exception:

@@ -35,7 +35,7 @@ export function modelSize(bytes: number): string {
 }
 
 export function inworldLine(status: DenoiseStatus): string {
-  if (status.inworld.usable) return `Installed${status.inworld.version ? ` (${status.inworld.version})` : ''}.`;
+  if (status.inworld.installed) return `Installed${status.inworld.version ? ` (${status.inworld.version})` : ''}.`;
   return `${(status.inworld.reason || 'Not installed').replace(/\.$/, '')}. To install it, run this command in the app folder:`;
 }
 

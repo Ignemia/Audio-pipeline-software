@@ -43,16 +43,6 @@ class ModelAssetSpec:
             pass
 
     @property
-    def m_title(self) -> str:
-        """Human name."""
-        try:
-            return self.__m_title
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    @property
     def m_file_name(self) -> str:
         """File name under assets/models."""
         try:
@@ -83,42 +73,12 @@ class ModelAssetSpec:
             pass
 
     @property
-    def m_size_bytes(self) -> int:
-        """Download size, shown before the user starts it."""
-        try:
-            return self.__m_size_bytes
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    @property
-    def m_license_id(self) -> str:
-        """SPDX licence id."""
-        try:
-            return self.__m_license_id
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    @property
     def m_license_url(self) -> str:
         """Licence text saved next to the model."""
         try:
             return self.__m_license_url
         except Exception:
             return ""
-        finally:
-            pass
-
-    @property
-    def m_commercial_ok(self) -> bool:
-        """False marks a model that must not move to the Rust rewrite."""
-        try:
-            return self.__m_commercial_ok
-        except Exception:
-            return False
         finally:
             pass
 

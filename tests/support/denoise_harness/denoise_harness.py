@@ -4,31 +4,16 @@ from typing import Any
 
 import numpy as np
 
-from src.dsp_nodes.denoise import DenoiseParamKeys
+from src.dsp_nodes.denoise import DenoiseNode, DenoiseParamKeys
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
-from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 
 class DenoiseHarness:
     """Assumed contract: plan section 14.5. Synchronous until m_start_async_worker()."""
 
-    MILESTONE: str = "M16"
-    MODULE: str = "src.dsp_nodes.denoise"
     RATE: int = 48000
     HOP: int = 480
     WET_ONLY_DB: float = 60.0
-
-    @staticmethod
-    def s_Class(name: str) -> Any:
-        """Return a planned denoise class, or skip while it does not exist."""
-        try:
-            return MilestonePlanLoader.s_Require(
-                DenoiseHarness.MILESTONE, DenoiseHarness.MODULE, name
-            )
-        except Exception:
-            raise
-        finally:
-            pass
 
     @staticmethod
     def s_Make(
@@ -38,7 +23,7 @@ class DenoiseHarness:
     ) -> Any:
         """Build a node, apply params, and load its engine when the factory has one."""
         try:
-            node = DenoiseHarness.s_Class("DenoiseNode")(sample_rate=rate, engine_factory=factory)
+            node = DenoiseNode(sample_rate=rate, engine_factory=factory)
             applied = node.m_apply_parameter_batch(
                 {DenoiseParamKeys.LIMIT: DenoiseHarness.WET_ONLY_DB, **(params or {})}
             )

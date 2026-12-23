@@ -41,37 +41,10 @@ class FakeDpdfNetSessionHost(OnnxSessionHost):
         finally:
             pass
 
-    def m_is_loaded(self) -> bool:
-        """Return True."""
-        try:
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
     def m_get_input_names(self) -> tuple[str, ...]:
         """Return the two input names."""
         try:
             return ("spec", "state_in")
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_get_input_shape(self, name: str) -> tuple[int, ...]:
-        """Return the tensor shapes."""
-        try:
-            return (self.STATE_SIZE,) if name == "state_in" else (1, 1, 481, 2)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_get_output_names(self) -> tuple[str, ...]:
-        """Return the two output names."""
-        try:
-            return ("spec_e", "state_out")
         except Exception:
             raise
         finally:

@@ -27,17 +27,3 @@ class GpuAdapterInfo:
             raise RuntimeError("Failed to initialize GpuAdapterInfo") from exc
         finally:
             pass
-
-    def m_to_dict(self) -> dict[str, object]:
-        """API form."""
-        try:
-            return {
-                "index": self.m_index,
-                "name": self.m_name,
-                "vendor": self.m_vendor.value,
-                "vram_mb": self.m_vram_mb,
-            }
-        except Exception:
-            return {}
-        finally:
-            pass

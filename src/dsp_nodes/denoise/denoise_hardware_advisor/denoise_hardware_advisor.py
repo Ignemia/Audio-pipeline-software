@@ -9,16 +9,6 @@ class DenoiseHardwareAdvisor:
     """The per-device preselection of the plan's section 2."""
 
     @staticmethod
-    def s_IsInworldUsable(runtime: dict[str, object]) -> bool:
-        """Return True when the separate Inworld runtime is installed and healthy."""
-        try:
-            return bool(runtime.get("installed")) and not runtime.get("reason")
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @staticmethod
     def s_Order(device: InferenceDeviceInfo, inworld_usable: bool) -> tuple[DenoiseEngineId, ...]:
         """Return the models of a device, the preselected one first."""
         try:

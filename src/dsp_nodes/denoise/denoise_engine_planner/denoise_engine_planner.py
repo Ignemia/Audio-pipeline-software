@@ -125,7 +125,7 @@ class DenoiseEnginePlanner:
         what was asked for.
         """
         try:
-            usable = DenoiseHardwareAdvisor.s_IsInworldUsable(self.__m_inworld_state())
+            usable = bool(self.__m_inworld_state().get("installed"))
             place = self.__m_place(model, device, usable)
             order = DenoiseHardwareAdvisor.s_Order(place, usable)
             allowed = DenoiseModelMatrix.s_ModelsFor(place)

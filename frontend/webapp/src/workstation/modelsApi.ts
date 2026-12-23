@@ -1,5 +1,5 @@
 // Model files on the server, for every panel that uses one. A download only ever starts from a button.
-import { num, text } from './apiValues';
+import { list, num, text } from './apiValues';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 
 export const MODELS_URL = '/api/models';
@@ -20,21 +20,35 @@ export function downloadStateOf(value: unknown): DownloadState {
   return (DOWNLOAD_STATES as readonly string[]).includes(text(value)) ? (value as DownloadState) : 'idle';
 }
 
+function parseModelFile(data: Record<string, unknown>): ModelFileStatus {
+  return {
+    state: downloadStateOf(data.state),
+    present: Boolean(data.present),
+    sha256Ok: Boolean(data.sha256_ok),
+    sizeBytes: num(data.size_bytes),
+    error: text(data.error),
+    loaded: Boolean(data.loaded),
+  };
+}
+
 export async function fetchModelFile(modelId: string): Promise<ModelFileStatus | null> {
   try {
     const res = await apiCall('GET', `${MODELS_URL}/${modelId}`);
     const data = isSuccess(res) ? dataOf(res) : null;
-    if (!data) return null;
-    return {
-      state: downloadStateOf(data.state),
-      present: Boolean(data.present),
-      sha256Ok: Boolean(data.sha256_ok),
-      sizeBytes: num(data.size_bytes),
-      error: text(data.error),
-      loaded: Boolean(data.loaded),
-    };
+    return data ? parseModelFile(data) : null;
   } catch {
     return null;
+  }
+}
+
+// Every model file by its id, in one request; empty when the server does not answer.
+export async function fetchModelFiles(): Promise<Map<string, ModelFileStatus>> {
+  try {
+    const res = await apiCall('GET', MODELS_URL);
+    const data = isSuccess(res) ? dataOf(res) : null;
+    return new Map(list(data?.models).map((item) => [text(item.id), parseModelFile(item)]));
+  } catch {
+    return new Map();
   }
 }
 

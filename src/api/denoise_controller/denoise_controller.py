@@ -18,7 +18,6 @@ from src.dsp_inference import (
     WindowsMlCatalog,
 )
 from src.dsp_nodes.denoise import (
-    DenoiseConstants,
     DenoiseEngineFactory,
     DenoiseHardwareAdvisor,
     DenoiseHealth,
@@ -35,14 +34,14 @@ class DenoiseController(BaseApiController):
         self,
         devices: InferenceDeviceCatalog,
         inworld_state: Callable[[], dict[str, object]],
-        node_status: Callable[[], dict[str, object]] | None = None,
+        node_status: Callable[[], dict[str, object]],
         locator: ModelAssetLocator | None = None,
     ) -> None:
         """Bind the device list, the Inworld runtime probe and the live node status."""
         try:
             self.__m_devices: InferenceDeviceCatalog = devices
             self.__m_inworld_state: Callable[[], dict[str, object]] = inworld_state
-            self.__m_node_status: Callable[[], dict[str, object]] | None = node_status
+            self.__m_node_status: Callable[[], dict[str, object]] = node_status
             self.__m_locator: ModelAssetLocator = locator or ModelAssetLocator()
         except Exception:
             raise
@@ -107,14 +106,9 @@ class DenoiseController(BaseApiController):
             pass
 
     def __m_node(self) -> dict[str, object]:
-        """Return the live node status, or a placeholder when the pipeline has no such node."""
+        """Return the live node status, or a fault when it cannot be read."""
         try:
-            if self.__m_node_status is not None:
-                return self.__m_node_status()
-            return {
-                "health": DenoiseHealth.NOT_BUILT.value,
-                "message": DenoiseConstants.MSG_NOT_BUILT,
-            }
+            return self.__m_node_status()
         except Exception:
             return {"health": DenoiseHealth.FAULT.value, "message": ""}
         finally:
@@ -127,8 +121,7 @@ class DenoiseController(BaseApiController):
         try:
             devices = self.__m_devices.m_list()
             inworld = dict(self.__m_inworld_state())
-            usable = DenoiseHardwareAdvisor.s_IsInworldUsable(inworld)
-            inworld["usable"] = usable
+            usable = bool(inworld.get("installed"))
             free = DenoiseHardwareAdvisor.s_Recommend(devices)
             return ServiceResult.s_Ok(
                 {

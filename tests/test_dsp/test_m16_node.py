@@ -8,7 +8,7 @@ import tracemalloc
 import numpy as np
 import pytest
 
-from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
+from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth, DenoiseNode
 from src.dsp_nodes.denoise import DenoiseParamKeys as P
 from tests.support.denoise_harness import DenoiseHarness as H
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -167,7 +167,7 @@ class TestDenoiseNode:
     def test_process_core_source_has_no_forbidden_calls(self) -> None:
         """Static guard: no allocation helpers, waits, files or prints on the audio thread."""
         try:
-            source = inspect.getsource(H.s_Class("DenoiseNode").m_process_core)
+            source = inspect.getsource(DenoiseNode.m_process_core)
             assert [call for call in FORBIDDEN if call in source] == []
         except Exception:
             raise

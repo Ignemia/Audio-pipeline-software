@@ -3,11 +3,10 @@
 import os
 import subprocess
 import sys
-from typing import Any
 
 import pytest
 
-from tests.support.milestone_plan_loader import MilestonePlanLoader
+from src.app import AppRestartService
 
 
 class TestAppRestartService:
@@ -34,10 +33,10 @@ class TestAppRestartService:
         finally:
             pass
 
-    def m_make_service(self) -> Any:
+    def m_make_service(self) -> AppRestartService:
         """Build the service around the recorded steps."""
         try:
-            return MilestonePlanLoader.s_Require("M16", "src.app", "AppRestartService")(
+            return AppRestartService(
                 save=lambda: self.m_step("save"),
                 stop=lambda: self.m_step("stop"),
                 launch=lambda: self.m_step("launch"),
@@ -90,14 +89,13 @@ class TestAppRestartService:
     ) -> None:
         """A container ends with its first process, so a child would not survive it."""
         try:
-            service = MilestonePlanLoader.s_Require("M16", "src.app", "AppRestartService")
             calls: list[tuple[str, list[str]]] = []
             monkeypatch.setattr(sys, "platform", platform)
             monkeypatch.setattr(os, "execv", lambda _, argv: calls.append(("replace", argv)))
             monkeypatch.setattr(
                 subprocess, "Popen", lambda argv, **_: calls.append(("child", argv))
             )
-            service.s_Launch()
+            AppRestartService.s_Launch()
             expected = "child" if platform == "win32" else "replace"
             assert calls[0] == (expected, [sys.executable, *sys.orig_argv[1:]])
         except Exception:

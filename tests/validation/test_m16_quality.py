@@ -11,6 +11,7 @@ from src.dsp_inference import (
     ModelAssetLocator,
     OnnxSessionHost,
 )
+from src.dsp_nodes.denoise import DpdfNetEngine
 from tests.support import SampleAudioConstants
 from tests.support.denoise_harness import DenoiseHarness as H
 
@@ -52,13 +53,12 @@ class TestDenoiseQuality:
     def test_improves_project_samples(self) -> None:
         """Each of the three pairs gets better, by at least 4 dB on average."""
         try:
-            engine_class = H.s_Class("DpdfNetEngine")
             spec = ModelAssetCatalog.s_Get(ModelAssetId.DPDFNET_8.value).m_get_data()
             assert spec is not None
             path = ModelAssetLocator().m_resolve(spec)
             if path.m_is_err() or not OnnxSessionHost.s_IsRuntimeAvailable():
                 pytest.skip("DPDFNet-8 or onnxruntime is not installed")
-            engine = engine_class(str(path.m_get_data()))
+            engine = DpdfNetEngine(str(path.m_get_data()))
             assert engine.m_start().m_is_ok()
             gains = []
             for speaker in (1, 2, 3):

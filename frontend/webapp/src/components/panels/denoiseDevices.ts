@@ -24,11 +24,11 @@ export function findDevice(status: DenoiseStatus | null, key: string): DenoiseDe
 export function modelsFor(status: DenoiseStatus | null, key: string): string[] {
   if (key !== 'auto') return findDevice(status, key)?.models ?? PROCESSOR_MODELS;
   const apple = findDevice(status, 'apple');
-  return apple && status?.inworld.usable ? apple.models : findDevice(status, 'cpu')?.models ?? PROCESSOR_MODELS;
+  return apple && status?.inworld.installed ? apple.models : findDevice(status, 'cpu')?.models ?? PROCESSOR_MODELS;
 }
 
 export function isInstalled(status: DenoiseStatus | null, model: string): boolean {
   if (!status) return true;
-  if (model === 'inworld') return status.inworld.usable;
+  if (model === 'inworld') return status.inworld.installed;
   return Boolean(status.models.find((item) => item.id === model)?.installed);
 }

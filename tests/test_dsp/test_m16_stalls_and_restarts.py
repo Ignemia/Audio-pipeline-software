@@ -16,6 +16,7 @@ from src.dsp_inference import (
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseEngineLoader,
+    DenoiseInferenceWorker,
     DenoisePriorityController,
     MlxInworldEngine,
 )
@@ -129,7 +130,7 @@ class TestStallsAndRestarts:
         try:
             engine = FakeDenoiseEngine()
             factory = FakeDenoiseEngineFactory(engine, place=FakeDenoiseEngineFactory.GAME_CARD)
-            worker = H.s_Class("DenoiseInferenceWorker")()
+            worker = DenoiseInferenceWorker()
             api = FakeGpuPriorityApi()
             loader = DenoiseEngineLoader(factory, worker)
             boost = DenoisePriorityController(

@@ -1,7 +1,7 @@
 // AI Denoise: its devices, models and state.
 import { reactive } from 'vue';
 import { list, num, record, text } from './apiValues';
-import { downloadStateOf, fetchModelFile, requestModelDownload, type DownloadState } from './modelsApi';
+import { downloadStateOf, fetchModelFiles, requestModelDownload, type DownloadState } from './modelsApi';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 
 export const DENOISE_STATUS_URL = '/api/denoise/status';
@@ -38,8 +38,8 @@ export interface DenoiseStatus {
   recommended_device: string;
   npu: { present: boolean; installed: boolean; install_command: string };
   models: DenoiseModel[];
-  inworld: { installed: boolean; usable: boolean; reason: string; version: string; install_command: string };
-  node: { health: DenoiseHealth | ''; message: string; engine: DenoiseEngineId | ''; device: string; device_name: string; on_game_card: boolean; asleep: boolean; speech_gate_first: boolean; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority: boolean; gpu_priority_message: string; restart_required: boolean };
+  inworld: { installed: boolean; reason: string; version: string; install_command: string };
+  node: { health: DenoiseHealth | ''; message: string; engine: DenoiseEngineId | ''; device: string; device_name: string; on_game_card: boolean; asleep: boolean; speech_gate_first: boolean; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority_message: string; restart_required: boolean };
 }
 
 export const denoiseStore = reactive({
@@ -65,7 +65,7 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
       state: downloadStateOf(item.state), error: text(item.error),
     })),
     inworld: {
-      installed: Boolean(inworld.installed), usable: Boolean(inworld.usable), reason: text(inworld.reason),
+      installed: Boolean(inworld.installed), reason: text(inworld.reason),
       version: text(inworld.version), install_command: text(inworld.install_command),
     },
     node: {
@@ -75,15 +75,16 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
       asleep: Boolean(node.asleep), speech_gate_first: Boolean(node.speech_gate_first),
       infer_ms: num(node.infer_ms), late_percent: num(node.late_percent),
       latency_ms: num(node.latency_ms), reduction_db: num(node.reduction_db),
-      gpu_priority: Boolean(node.gpu_priority), gpu_priority_message: text(node.gpu_priority_message),
+      gpu_priority_message: text(node.gpu_priority_message),
       restart_required: Boolean(node.restart_required),
     },
   };
 }
 
 async function withDownloadState(status: DenoiseStatus): Promise<DenoiseStatus> {
+  const files = await fetchModelFiles();
   for (const model of status.models) {
-    const file = await fetchModelFile(model.id);
+    const file = files.get(model.id);
     if (file) {
       model.state = file.state;
       model.error = file.error;

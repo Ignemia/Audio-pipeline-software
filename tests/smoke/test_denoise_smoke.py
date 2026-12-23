@@ -7,6 +7,7 @@ import pytest
 
 from src.dsp_core import NodeIds, NodeImplementationStatus, NodeRegistry
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
+from src.dsp_nodes.denoise import DenoiseNode
 from src.dsp_nodes.highpass import HighPassFilterNode
 from src.dsp_nodes.limiter import PeakLimiterNode
 from tests.smoke.smoke_constants import SmokeConstants
@@ -57,13 +58,12 @@ class TestSmokeDenoise:
     def test_catalog_builds_the_real_node(self) -> None:
         """The stub is gone from the default catalog."""
         try:
-            node_class = H.s_Class("DenoiseNode")
             registry = NodeRegistry()
             assert DefaultNodeCatalog.s_RegisterAll(registry).m_is_ok()
             meta = next(m for m in registry.m_list_meta() if m.m_node_id == NodeIds.DENOISE)
             assert meta.m_implementation_status == NodeImplementationStatus.IMPLEMENTED
             built = registry.m_create(NodeIds.DENOISE, SmokeConstants.RATE).m_get_data()
-            assert isinstance(built, node_class)
+            assert isinstance(built, DenoiseNode)
         except Exception:
             raise
         finally:

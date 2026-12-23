@@ -3,6 +3,8 @@
 from typing import Any
 
 from src.api import ApiRouter, DenoiseController, HttpMethod
+from src.app.denoise_api_wiring import DenoiseApiWiring
+from src.dsp_graph import AudioGraphService
 from src.dsp_inference import GpuVendor, InferenceDeviceCatalog
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -31,7 +33,12 @@ class TestDenoiseStatusApi:
         try:
             router = ApiRouter()
             state: dict[str, object] = {"installed": installed, "reason": reason}
-            assert DenoiseController(probe, lambda: state).m_register_routes(router)
+            controller = DenoiseController(
+                probe,
+                lambda: state,
+                lambda: DenoiseApiWiring.s_GetNodeStatus(AudioGraphService()),
+            )
+            assert controller.m_register_routes(router)
             status, body = router.m_dispatch(HttpMethod.GET, "/api/denoise/status")
             assert status == 200
             data = body["data"]
@@ -51,7 +58,7 @@ class TestDenoiseStatusApi:
             assert processor["key"] == "cpu" and processor["models"] == ["dpdfnet8", "dpdfnet2"]
             assert card["used_by_games"] is True
             assert card["models"] == ["fastenhancer_s", "fastenhancer_m", "inworld"]
-            assert data["inworld"]["usable"] is False
+            assert data["inworld"]["installed"] is False
             assert data["inworld"]["reason"] == "not installed"
             assert data["recommended_device"] == "" and data["npu"]["present"] is False
             assert [m["id"] for m in data["models"]] == [

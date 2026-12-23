@@ -1,10 +1,14 @@
 """Game-start warning: once per game, only for demanding models, and its three buttons."""
 
-from typing import Any
-
+from src.app import (
+    GameSessionState,
+    GameWarningAction,
+    GameWarningPolicy,
+    GameWarningService,
+    RunningGameDetector,
+)
 from src.dsp_nodes.denoise import DenoiseEngineId
 from tests.support.fake_game_warning_window import FakeGameWarningWindow
-from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 WARNING = (
     "You are running a GPU demanding AI denoise model, your game performance might take a hit."
@@ -23,16 +27,6 @@ class TestGameWarning:
             self.m_calls: list[str] = []
             self.m_window: FakeGameWarningWindow = FakeGameWarningWindow()
             return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @staticmethod
-    def c_App(name: str) -> Any:
-        """Return a planned src.app symbol or skip."""
-        try:
-            return MilestonePlanLoader.s_Require("M16", "src.app", name)
         except Exception:
             raise
         finally:
@@ -69,12 +63,12 @@ class TestGameWarning:
         finally:
             pass
 
-    def m_make_service(self) -> Any:
+    def m_make_service(self) -> GameWarningService:
         """Build the coordinator around the scripted parts."""
         try:
-            return self.c_App("GameWarningService")(
-                detector=self.c_App("RunningGameDetector")(probe=lambda: self.m_game),
-                policy=self.c_App("GameWarningPolicy")(),
+            return GameWarningService(
+                detector=RunningGameDetector(probe=lambda: self.m_game),
+                policy=GameWarningPolicy(),
                 window=self.m_window,
                 engine=lambda: self.m_engine,
                 enabled=lambda: self.m_enabled,
@@ -89,19 +83,18 @@ class TestGameWarning:
     def test_detector_reports_a_start_once(self) -> None:
         """NONE, STARTED once, RUNNING, NONE, and STARTED again for the next game."""
         try:
-            state = self.c_App("GameSessionState")
-            detector = self.c_App("RunningGameDetector")(probe=lambda: self.m_game)
+            detector = RunningGameDetector(probe=lambda: self.m_game)
             seen = []
             for game in (False, True, True, True, False, True):
                 self.m_game = game
                 seen.append(detector.m_poll())
             assert seen == [
-                state.NONE,
-                state.STARTED,
-                state.RUNNING,
-                state.RUNNING,
-                state.NONE,
-                state.STARTED,
+                GameSessionState.NONE,
+                GameSessionState.STARTED,
+                GameSessionState.RUNNING,
+                GameSessionState.RUNNING,
+                GameSessionState.NONE,
+                GameSessionState.STARTED,
             ]
         except Exception:
             raise
@@ -111,8 +104,8 @@ class TestGameWarning:
     def test_broken_probe_means_no_game(self) -> None:
         """A failing Windows call neither raises nor warns."""
         try:
-            detector = self.c_App("RunningGameDetector")(probe=self.c_Broken)
-            assert detector.m_poll() == self.c_App("GameSessionState").NONE
+            detector = RunningGameDetector(probe=self.c_Broken)
+            assert detector.m_poll() == GameSessionState.NONE
         except Exception:
             raise
         finally:
@@ -160,11 +153,10 @@ class TestGameWarning:
     def test_warning_actions(self) -> None:
         """Dismiss only closes; the others also act, exactly once; no action runs by itself."""
         try:
-            action = self.c_App("GameWarningAction")
             for button, expected in (
-                (action.DISMISS, []),
-                (action.NEVER_AGAIN, ["disable"]),
-                (action.SMALLER_MODEL, ["smaller"]),
+                (GameWarningAction.DISMISS, []),
+                (GameWarningAction.NEVER_AGAIN, ["disable"]),
+                (GameWarningAction.SMALLER_MODEL, ["smaller"]),
             ):
                 self.setup_method()
                 service = self.m_make_service()
