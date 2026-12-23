@@ -1,6 +1,5 @@
 """One model per session: chosen at startup, kept when late, changed only by a restart."""
 
-from src.dsp_inference import GpuSchedulingPriority
 from src.dsp_nodes.denoise import (
     DenoiseEngineId,
     DenoiseEngineLoader,
@@ -52,7 +51,7 @@ class TestDenoiseFixedModel:
         try:
             worker = DenoiseInferenceWorker()
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
-            loader = DenoiseEngineLoader(factory, worker, GpuSchedulingPriority())
+            loader = DenoiseEngineLoader(factory, worker)
             seen: list[DenoiseHealth] = []
 
             def on_loaded() -> bool:

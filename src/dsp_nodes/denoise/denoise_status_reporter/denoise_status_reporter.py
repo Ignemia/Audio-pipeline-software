@@ -4,6 +4,7 @@ from src.dsp_core import NodeTelemetry
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.denoise_priority_controller import DenoisePriorityController
 from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys as T
 from src.dsp_nodes.denoise.enums import DenoiseHealth
 
@@ -11,11 +12,17 @@ from src.dsp_nodes.denoise.enums import DenoiseHealth
 class DenoiseStatusReporter:
     """Only reads; never changes what runs."""
 
-    def __init__(self, worker: DenoiseInferenceWorker, loader: DenoiseEngineLoader) -> None:
+    def __init__(
+        self,
+        worker: DenoiseInferenceWorker,
+        loader: DenoiseEngineLoader,
+        priority: DenoisePriorityController,
+    ) -> None:
         """Bind the parts that know what runs."""
         try:
             self.__m_worker: DenoiseInferenceWorker = worker
             self.__m_loader: DenoiseEngineLoader = loader
+            self.__m_priority: DenoisePriorityController = priority
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseStatusReporter") from exc
         finally:
@@ -66,8 +73,8 @@ class DenoiseStatusReporter:
             status["message"] = C.MSG_CRASHED if crashed else loader.m_get_message()
             status["device_name"] = choice.m_device.m_name if choice is not None else ""
             status["on_game_card"] = loader.m_is_on_game_card()
-            status["gpu_priority"] = loader.m_is_priority_on()
-            status["gpu_priority_message"] = loader.m_get_priority_message()
+            status["gpu_priority"] = self.__m_priority.m_is_on()
+            status["gpu_priority_message"] = self.__m_priority.m_get_message()
             return status
         except Exception as exc:
             raise RuntimeError(f"Denoise status failed: {exc}") from exc

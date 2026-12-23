@@ -6,6 +6,7 @@ from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_engine_planner import DenoiseEnginePlanner
+from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
 from src.dsp_nodes.denoise.denoise_hardware_advisor import DenoiseHardwareAdvisor
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_model_matrix import DenoiseModelMatrix
@@ -14,6 +15,7 @@ from src.dsp_nodes.denoise.denoise_output_check import DenoiseOutputCheck
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.denoise_preset_catalog import DenoisePresetCatalog
+from src.dsp_nodes.denoise.denoise_priority_controller import DenoisePriorityController
 from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.denoise_status_reporter import DenoiseStatusReporter
 from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
@@ -40,6 +42,7 @@ __all__ = [
     "DenoiseEngineId",
     "DenoiseEngineLoader",
     "DenoiseEnginePlanner",
+    "DenoiseEngineQualifier",
     "DenoiseFailPolicy",
     "DenoiseGpuPriority",
     "DenoiseHardwareAdvisor",
@@ -52,6 +55,7 @@ __all__ = [
     "DenoiseParameterConfig",
     "DenoisePresetCatalog",
     "DenoisePresetId",
+    "DenoisePriorityController",
     "DenoiseSpeedCheck",
     "DenoiseStatusReporter",
     "DenoiseStreamAligner",

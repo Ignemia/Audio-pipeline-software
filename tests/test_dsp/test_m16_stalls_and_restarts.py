@@ -16,6 +16,7 @@ from src.dsp_inference import (
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseEngineLoader,
+    DenoisePriorityController,
     MlxInworldEngine,
 )
 from tests.support.denoise_harness import DenoiseHarness as H
@@ -130,11 +131,12 @@ class TestStallsAndRestarts:
             factory = FakeDenoiseEngineFactory(engine, place=FakeDenoiseEngineFactory.GAME_CARD)
             worker = H.s_Class("DenoiseInferenceWorker")()
             api = FakeGpuPriorityApi()
-            loader = DenoiseEngineLoader(
-                factory, worker, GpuSchedulingPriority(api.m_set, api.m_get)
+            loader = DenoiseEngineLoader(factory, worker)
+            boost = DenoisePriorityController(
+                worker, GpuSchedulingPriority(api.m_set, api.m_get), loader.m_get_choice
             )
             assert loader.m_load("inworld", "auto", H.RATE).m_is_ok()
-            assert loader.m_apply_priority("on") and len(api.m_requested) == 1
+            assert boost.m_apply("on") and len(api.m_requested) == 1
             engine.m_alive = False
             for _ in range(2):
                 worker.m_step_sync(H.s_Tone(0.01), H.HOP)

@@ -1,23 +1,15 @@
 """Loads the one engine of the session, once, away from the audio thread."""
 
-import math
 import threading
 from collections.abc import Callable
 
 from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import (
-    GpuSchedulingPriority,
-    InferenceConstants,
-    InferenceDevice,
-    InferenceDeviceInfo,
-)
+from src.dsp_inference import InferenceConstants
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
-from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
+from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
-from src.dsp_nodes.denoise.denoise_output_check import DenoiseOutputCheck
-from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseHealth
 from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
 
@@ -25,17 +17,12 @@ from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
 class DenoiseEngineLoader:
     """Remembers what was asked for and what runs, so a later change can ask for a restart."""
 
-    def __init__(
-        self,
-        factory: IDenoiseEngineFactory,
-        worker: DenoiseInferenceWorker,
-        priority: GpuSchedulingPriority,
-    ) -> None:
+    def __init__(self, factory: IDenoiseEngineFactory, worker: DenoiseInferenceWorker) -> None:
         """Nothing is loaded yet."""
         try:
             self.__m_factory: IDenoiseEngineFactory = factory
             self.__m_worker: DenoiseInferenceWorker = worker
-            self.__m_priority: GpuSchedulingPriority = priority
+            self.__m_qualifier: DenoiseEngineQualifier = DenoiseEngineQualifier(factory)
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_choice: DenoiseEngineChoice | None = None
             self.__m_preview_model: str = ""
@@ -44,13 +31,9 @@ class DenoiseEngineLoader:
             self.__m_loading: bool = False
             self.__m_no_model: bool = False
             self.__m_message: str = C.MSG_WAITING
-            self.__m_priority_setting: str = ""
-            self.__m_priority_on: bool = False
-            self.__m_priority_message: str = ""
             self.__m_wake: threading.Event = threading.Event()
             self.__m_job: tuple[str, str, int, Callable[[], bool]] | None = None
             self.__m_thread: WorkerThread = WorkerThread(C.LOADER_THREAD_NAME, self.__m_serve)
-            worker.m_set_on_restart(self.__m_renew_priority)
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseEngineLoader") from exc
         finally:
@@ -110,7 +93,7 @@ class DenoiseEngineLoader:
                 return ServiceResult.s_Err(C.MSG_STILL_RUNNING, StatusCode.ERROR, False)
             problems: list[str] = []
             for choice in choices:
-                started = self.__m_start(choice, is_preview)
+                started = self.__m_qualifier.m_start(choice, is_preview)
                 engine = started.m_get_data()
                 if started.m_is_err() or engine is None:
                     reason = started.m_get_message()
@@ -135,69 +118,6 @@ class DenoiseEngineLoader:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
-
-    def __m_start(
-        self, choice: DenoiseEngineChoice, is_preview: bool
-    ) -> ServiceResult[DenoiseEngine]:
-        """Start one choice, time it, and compare its sound on kinds of chips that are new."""
-        engine: DenoiseEngine | None = None
-        try:
-            created = self.__m_factory.m_create(choice)
-            engine = created.m_get_data()
-            if created.m_is_err() or engine is None:
-                return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR)
-            started = engine.m_start()
-            problem = started.m_get_message() if started.m_is_err() else ""
-            if not problem and not is_preview:
-                problem = self.__m_check_speed(engine)
-            if not problem and choice.m_device.m_kind == InferenceDevice.NPU:
-                problem = self.__m_check_output(engine, choice)
-            if problem:
-                engine.m_close()
-                return ServiceResult.s_Err(problem, StatusCode.ERROR)
-            engine.m_reset()
-            return ServiceResult.s_Ok(engine, "")
-        except Exception as exc:
-            if engine is not None:
-                engine.m_close()
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
-        finally:
-            pass
-
-    def __m_check_speed(self, engine: DenoiseEngine) -> str:
-        """Return why the engine is too slow for this computer, or an empty string."""
-        try:
-            check = self.__m_factory.m_create_speed_check()
-            p95_ms = check.m_measure(engine)
-            if check.s_IsFastEnough(p95_ms):
-                return ""
-            if not math.isfinite(p95_ms):
-                return C.MSG_UNSTABLE
-            return C.MSG_TOO_SLOW.format(ms=p95_ms, limit=C.SPEED_LIMIT_P95_MS)
-        except Exception as exc:
-            return str(exc)
-        finally:
-            pass
-
-    def __m_check_output(self, engine: DenoiseEngine, choice: DenoiseEngineChoice) -> str:
-        """Return why the engine cannot be trusted, or an empty string."""
-        reference: DenoiseEngine | None = None
-        try:
-            processor = InferenceDeviceInfo.s_Processor(C.NAME_THE_PROCESSOR)
-            created = self.__m_factory.m_create(DenoiseEngineChoice(choice.m_engine_id, processor))
-            reference = created.m_get_data()
-            if created.m_is_err() or reference is None:
-                return created.m_get_message()
-            started = reference.m_start()
-            if started.m_is_err():
-                return started.m_get_message()
-            compared = DenoiseOutputCheck().m_matches(engine, reference)
-            return compared.m_get_message() if compared.m_is_err() else ""
-        except Exception as exc:
-            return str(exc)
-        finally:
-            if reference is not None:
-                reference.m_close()
 
     def m_arm(self) -> bool:
         """Before audio runs: start the thread that waits for m_request."""
@@ -359,53 +279,5 @@ class DenoiseEngineLoader:
             return self.__m_choice is not None and self.__m_choice.m_device.m_is_game_card
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_apply_priority(self, setting: str) -> bool:
-        """Put denoise before or behind games on their graphics card; True when before.
-
-        On any other device nobody competes with a game, so nothing is changed.
-        """
-        try:
-            self.__m_priority_setting = setting
-            engine = self.__m_worker.m_get_engine()
-            choice = self.__m_choice
-            if engine is None or choice is None or not self.m_is_on_game_card():
-                return False
-            wanted = DenoiseParameterConfig.s_IsPriorityOn(setting, choice.m_engine_id.value)
-            applied = self.__m_priority.m_apply(wanted, engine.m_get_process_handle())
-            self.__m_priority_on = wanted and applied.m_is_ok()
-            self.__m_priority_message = applied.m_get_message() if wanted else ""
-            return self.__m_priority_on
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_renew_priority(self) -> bool:
-        """Worker thread: a restarted engine is a new process with the normal priority."""
-        try:
-            return self.m_apply_priority(self.__m_priority_setting)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_is_priority_on(self) -> bool:
-        """Return True when Windows accepted the higher priority."""
-        try:
-            return self.__m_priority_on
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_get_priority_message(self) -> str:
-        """Return why the priority was refused, or an empty string."""
-        try:
-            return self.__m_priority_message
-        except Exception:
-            return ""
         finally:
             pass

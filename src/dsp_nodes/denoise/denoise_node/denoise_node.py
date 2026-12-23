@@ -36,6 +36,7 @@ from src.dsp_nodes.denoise.denoise_node.utils import (
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
+from src.dsp_nodes.denoise.denoise_priority_controller import DenoisePriorityController
 from src.dsp_nodes.denoise.denoise_status_reporter import DenoiseStatusReporter
 from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
@@ -75,14 +76,17 @@ class DenoiseNode(
             self.__m_priority: GpuSchedulingPriority = gpu_priority or GpuSchedulingPriority()
             self.__m_worker: DenoiseInferenceWorker = DenoiseInferenceWorker()
             self.__m_loader: DenoiseEngineLoader = DenoiseEngineLoader(
-                self.__m_factory, self.__m_worker, self.__m_priority
+                self.__m_factory, self.__m_worker
+            )
+            self.__m_boost: DenoisePriorityController = DenoisePriorityController(
+                self.__m_worker, self.__m_priority, self.__m_loader.m_get_choice
             )
             self.__m_mixer: DryWetMixer = DryWetMixer(sample_rate, C.MAX_BLOCK_SAMPLES)
             self.__m_stream: DenoiseStreamAligner = DenoiseStreamAligner(
                 self.__m_worker, self.__m_mixer
             )
             self.__m_reporter: DenoiseStatusReporter = DenoiseStatusReporter(
-                self.__m_worker, self.__m_loader
+                self.__m_worker, self.__m_loader, self.__m_boost
             )
             self.__m_sleep: SilenceSleepController = SilenceSleepController()
             self.__m_upstream: tuple[bool, bool, int] = (False, False, 0)
@@ -207,7 +211,7 @@ class DenoiseNode(
     def __m_apply_priority(self) -> bool:
         """Set the GPU priority; previews leave it alone."""
         try:
-            return not self.__m_is_shadow and self.__m_loader.m_apply_priority(
+            return not self.__m_is_shadow and self.__m_boost.m_apply(
                 DenoiseParameterConfig.s_Text(self.m_parameters, P.GPU_PRIORITY)
             )
         except Exception:
