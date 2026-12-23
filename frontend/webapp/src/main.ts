@@ -7,5 +7,6 @@ import './styles/ws-4-dynamics-denoise-dropup.styl';
 import './styles/ws-5-live-monitor-aec.styl';
 import './styles/ws-6-telemetry-health.styl';
 import './styles/ws-7-output-routing.styl';
+import './styles/ws-8-eq-faders.styl';
 
 createApp(AppWorkstation).mount('#ra-workstation-root');
