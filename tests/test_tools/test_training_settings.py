@@ -117,7 +117,7 @@ class TestTrainingSettings:
         """All but times; typed values stay free."""
         try:
             times = {"minutes", "train_seconds", "final_share", "excerpt"}
-            times |= {"steps", "generations"}  # round numbers of the user for GRU
+            times |= {"steps", "generations", "stall_after"}  # round numbers of the user
             for kind, specs in TrainingSettings.SPECS.items():
                 for name, _, low, high, standard, whole in specs:
                     assert low <= standard <= high, (kind, name)

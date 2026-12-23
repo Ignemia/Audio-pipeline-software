@@ -183,11 +183,11 @@ class TestEvolutionRunStore:
         try:
             phases = EvolutionRunStore(tmp_path / "new").m_read_phases()
             assert [(name, len(rows)) for name, rows in phases] == [
-                ("NEAT", 5), ("GRU", 6), ("HYBRID", 5),
+                ("NEAT", 5), ("GRU", 5), ("HYBRID", 5),
             ]
             specs = [row["spec"] for row in phases[1][1]]
-            assert specs[5]["folder"] == "gru_seed5" and specs[5]["device"] == "cpu"
-            assert not any("device" in spec for spec in specs[:5])
+            assert specs[4]["folder"] == "gru_seed4"
+            assert not any("device" in spec for spec in specs)
             assert phases[2][1][3]["spec"]["source"] == "neat_seed3"
         except Exception:
             raise
@@ -350,12 +350,12 @@ class TestEvolutionRunStore:
             assert command[command.index("--checkpoint") + 1].endswith("checkpoint-10")
             assert command[command.index("--minutes") + 1] == "7.50"
             assert "--checkpoint" not in queue.m_command(rows[1])
-            assert "--genome" not in queue.m_command(rows[11])
+            assert "--genome" not in queue.m_command(rows[10])
             (folder / "front_runner.pkl").write_bytes(b"")
-            hybrid = queue.m_command(rows[11])
+            hybrid = queue.m_command(rows[10])
             assert hybrid[hybrid.index("--genome") + 1].endswith("front_runner.pkl")
             ready = queue.m_is_ready
-            assert ready(rows[0], rows, set()) and not ready(rows[11], rows, set())
+            assert ready(rows[0], rows, set()) and not ready(rows[10], rows, set())
             slots = queue.s_Slots("neat=2,gru=1,hybrid=3")
             going: set[str] = set()
             assert queue.m_choose(rows[1:5], rows, going, slots) is rows[1]
@@ -368,10 +368,10 @@ class TestEvolutionRunStore:
             assert queue.m_choose(rows[2:10], rows, {rows[1]["folder"]}, slots) is rows[2]
             busy = {rows[1]["folder"], rows[2]["folder"]}
             assert queue.m_choose(rows[3:10], rows, busy, slots) is rows[5]
-            assert queue.m_choose(rows[11:], rows, set(), slots) is None
+            assert queue.m_choose(rows[10:], rows, set(), slots) is None
             rows[0]["state"] = "finished"
             (folder / "front_runner.pkl").write_bytes(b"")
-            assert ready(rows[11], rows, set()) and not queue.m_is_active()
+            assert ready(rows[10], rows, set()) and not queue.m_is_active()
             assert queue.s_Deadline("") == 0.0
             assert 0 < queue.s_Deadline("10:45") - time.time() <= 86_400
             assert queue.s_Deadline("-1:30") == -5400.0 and queue.s_Deadline(" -0:05") == -300.0

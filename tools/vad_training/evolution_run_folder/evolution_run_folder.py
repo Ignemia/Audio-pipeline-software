@@ -27,6 +27,7 @@ class EvolutionRunFolder:
     AGAIN: str = "again"
     LIKE: str = "like"
     FORGET: str = "forget"
+    FINISH: str = "finish"  # the schedule: end now, as a finished run
 
     def __init__(self, folder: Path) -> None:
         """Bind the folder; it may not exist yet."""
@@ -92,7 +93,7 @@ class EvolutionRunFolder:
             pass
 
     def m_obey(self) -> float:
-        """Trainer: carry out pause and stop; returns the seconds spent paused, -1 for stop.
+        """Trainer: carry out pause, stop and finish; returns the seconds paused, -1 to end.
 
         Other commands wait for m_take_later.
         """
@@ -103,8 +104,8 @@ class EvolutionRunFolder:
             self.__m_asked = since
             while True:
                 for command, payload in self.m_take_commands():
-                    if command in (self.STOP, self.AGAIN):
-                        state = "stopped" if command == self.STOP else "again"
+                    if command in (self.STOP, self.AGAIN, self.FINISH):
+                        state = {self.STOP: "stopped", self.AGAIN: "again"}.get(command, "finished")
                         self.m_write_status(state=state, stopped_by=payload or "")
                         return -1.0
                     if command in (self.PAUSE, self.RESUME):

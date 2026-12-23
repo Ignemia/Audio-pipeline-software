@@ -1,6 +1,7 @@
 """Copies a GRU into a network of gated neurons and makes that small enough for HYBRID."""
 
 import json
+import pickle
 import time
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_translator.utils import (
     Translator_Exercise,
     Translator_Pattern,
-    Translator_Sizes,
+    Translator_Variants,
 )
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
@@ -31,14 +32,18 @@ from tools.vad_training.training_settings import TrainingSettings
 class ChampionTranslator:
     """The full copy answers like the GRU but has far too many links to breed with.
 
-    So smaller copies, made of its most important units and strongest links, train side by side on
-    its answers and by its rule. The smallest one that lost at most a tenth of the GRU's rating is
-    handed on. When none is good enough the full copy goes, so that limit always holds.
+    So many smaller versions, made of its most important units and strongest links, are tried: each
+    batch of them trains for a moment on the GRU's answers. The best ones then train longer, and
+    the version that scores highest, size included, is handed on to HYBRID.
     """
 
-    MINUTES: float = 2.5
-    WORST: float = 0.10
-    FIRST: float = 0.35  # part of the time before the last links are cut
+    MINUTES: float = 5.0
+    VARIANTS: int = 500  # at most; the time may run out first
+    BATCH: int = 24
+    FINALISTS: int = 6
+    JUDGED: int = 8  # versions on the dev scenes at once: memory
+    SCREEN: float = 0.6  # part of the time for trying versions
+    FIRST: float = 0.35  # part of the finalists' training before their last links are cut
     REPORT_SECONDS: float = 2.0
 
     def __init__(self, store: FormantFeatureStore) -> None:
@@ -70,21 +75,20 @@ class ChampionTranslator:
             data = FormantTensorData(self.__m_store, self.__m_torch)
             stored = GruPlayer.s_Read(self.__m_torch, Path(gru_path))
             judge = TeacherJudge(self.__m_torch, data, TrainingRating.s_Load(folder))
-            versions = self.__m_shrink(stored, data, judge, Translator_Pattern(folder), minutes)
+            versions = self.__m_search(stored, data, judge, Translator_Pattern(folder), minutes)
             if not versions:
                 return ServiceResult.s_Err("stopped", StatusCode.ERROR)
             own = judge.m_rate_gru(stored)
-            chosen = None
+            judged = []
             for genome, facts in zip(versions, self.__m_judged(judge, versions), strict=True):
-                rating = judge.m_rule.m_rate(facts)
-                lost = 1.0 - rating / max(1e-9, own)
                 size = Population_Size(genome)
+                facts = {**facts, **size}
+                rating = judge.m_rule.m_rate(facts)
+                judged.append((TrainingRating.s_Load(folder).m_rate(facts), genome, facts, rating))
                 print(f"{size['neurons']} neurons, {size['links']} links: rating {own:.3f} -> "
                       f"{rating:.3f}", flush=True)
-                if lost <= self.WORST or chosen is None:  # the full copy comes first
-                    chosen = genome, {**facts, **size}, rating, lost
-            if chosen is None:
-                raise RuntimeError("no version was judged")
+            _, genome, facts, rating = max(judged, key=lambda entry: entry[0])
+            chosen = genome, facts, rating, 1.0 - rating / max(1e-9, own)
             return self.__m_save(folder, data, *chosen)
         except Exception as exc:
             self.__m_link.m_write_status(state="failed")
@@ -93,38 +97,69 @@ class ChampionTranslator:
             pass
 
     def __m_judged(self, judge: TeacherJudge, versions: list[Any]) -> list[dict[str, Any]]:
-        """Return the facts of every version; the full copy is far larger, so it runs alone."""
+        """Return the facts of every version, a few at a time; the first runs alone.
+
+        The first one given may be the full copy, which is far larger than the others.
+        """
         try:
-            return judge.m_facts(versions[:1]) + (
-                judge.m_facts(versions[1:]) if len(versions) > 1 else []
-            )
+            facts = judge.m_facts(versions[:1])
+            for first in range(1, len(versions), self.JUDGED):
+                facts += judge.m_facts(versions[first : first + self.JUDGED])
+            return facts
         except Exception:
             raise
         finally:
             pass
 
-    def __m_shrink(
+    def __m_search(
         self, stored: dict[str, Any], data: FormantTensorData, judge: TeacherJudge, pattern: Any,
         minutes: float,
     ) -> list[Any]:
-        """Return the full copy and trained smaller ones, largest first; empty after a stop."""
+        """Return the full copy and the trained best smaller versions; empty after a stop."""
         try:
             train = data.m_get("train")
             sound = train[0][:48, :300].float().cpu().numpy()
             full = GruConverter.s_ToEvolved(stored, pattern, sound)
             layers = LayerDepthBuilder.s_Depth(full)
-            family, limits = [], []
-            for units, links in Translator_Sizes(stored["head"]["weight"].shape[1], layers):
-                small = GruConverter.s_ToEvolved(stored, pattern, sound, (units,) * layers)
-                before = Population_Size(small)["links"]
-                self.s_Cut(small, round((before * min(before, links)) ** 0.5))
-                family.append(small)
-                limits.append(links)
             teacher = GruPlayer(self.__m_torch, stored, train[0].device)
-            began = time.time()
+            began, copies = time.time(), {}
+            plans = Translator_Variants(stored["head"]["weight"].shape[1], layers, self.VARIANTS)
+            screen, batches = 60.0 * minutes * self.SCREEN, -(-len(plans) // self.BATCH)
+            best: list[tuple[float, int, Any, int]] = []
+            for first in range(0, len(plans), self.BATCH):
+                if first and time.time() - began > screen:
+                    break
+                family, limits = [], []
+                for units, links in plans[first : first + self.BATCH]:
+                    if units not in copies:
+                        copies[units] = GruConverter.s_ToEvolved(
+                            stored, pattern, sound, (units,) * layers
+                        )
+                    small = pickle.loads(pickle.dumps(copies[units]))  # our own object
+                    self.s_Cut(small, links)
+                    family.append(small)
+                    limits.append(links)
+                trained = Translator_Exercise(
+                    self.__m_torch, family, teacher, train, judge.m_rule, screen / batches,
+                    False, lambda: self.__m_obey(began),
+                )
+                if trained is None:
+                    return []
+                family, steps = trained
+                self.__m_steps += steps
+                rule = TrainingRating.s_Load(self.__m_link.m_path)
+                for number, (genome, facts) in enumerate(
+                    zip(family, self.__m_judged(judge, family), strict=True)
+                ):
+                    mark = rule.m_rate({**facts, **Population_Size(genome)})
+                    best.append((mark, first + number, genome, limits[number]))
+                best = sorted(best, key=lambda entry: entry[:2], reverse=True)[: self.FINALISTS]
+            print(f"{min(first + self.BATCH, len(plans))} versions tried", flush=True)
+            family = [entry[2] for entry in best]
+            left = max(0.0, 60.0 * minutes - (time.time() - began))
             for share, falling in ((self.FIRST, False), (1.0 - self.FIRST, True)):
                 trained = Translator_Exercise(
-                    self.__m_torch, family, teacher, train, judge.m_rule, 60.0 * minutes * share,
+                    self.__m_torch, family, teacher, train, judge.m_rule, left * share,
                     falling, lambda: self.__m_obey(began),
                 )
                 if trained is None:
@@ -132,8 +167,8 @@ class ChampionTranslator:
                 family, steps = trained
                 self.__m_steps += steps
                 if not falling:
-                    for genome, links in zip(family, limits, strict=True):
-                        self.s_Cut(genome, links)
+                    for genome, entry in zip(family, best, strict=True):
+                        self.s_Cut(genome, entry[3])
             return [full, *(judge.m_open(genome) for genome in family)]
         except Exception:
             raise

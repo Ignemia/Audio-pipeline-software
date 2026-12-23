@@ -16,7 +16,9 @@ from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.liked_network_store import LikedNetworkStore
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.round_pipeline import RoundPipeline
+from tools.vad_training.round_schedule import RoundSchedule
 from tools.vad_training.run_measurer import RunMeasurer
+from tools.vad_training.run_watch import RunWatch
 from tools.vad_training.training_clock import TrainingClock
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_run_queue.utils import (
@@ -34,11 +36,9 @@ from tools.vad_training.training_run_queue.utils import (
     Queue_Measure_Earlier,
     Queue_Next_Round,
     Queue_Pace,
-    Queue_Patience,
     Queue_Read,
     Queue_Second_Chance,
     Queue_Set_Aside,
-    Queue_Silent,
     Queue_Spawn,
     Queue_Take,
     Queue_Tell_Runners,
@@ -58,7 +58,6 @@ class TrainingRunQueue:
     CLI: str = "tools/vad_training/formant_training_cli/__init__.py"
     CHECK_SECONDS: float = 2.0
     ALIVE_SECONDS: float = 60.0  # a queue that says nothing for so long is gone
-    HUNG_SECONDS: float = 900.0
     TROUBLES: int = 30  # so many errors within the span end the queue
     TROUBLE_SPAN: float = 900.0
     OPEN_STATES: tuple[str, ...] = ("waiting", "stopped", "interrupted", "again")
@@ -72,7 +71,9 @@ class TrainingRunQueue:
             self.__m_seeder: ChampionSeeder = ChampionSeeder(store)
             self.__m_pipeline: RoundPipeline = RoundPipeline(store)
             self.__m_governor: GpuGovernor = GpuGovernor()
-            self.__m_round: RoundClock = RoundClock(store, self.__m_governor)
+            self.__m_round: RoundClock = RoundClock(store)
+            self.__m_schedule: RoundSchedule = RoundSchedule(store)
+            self.__m_watch: RunWatch = RunWatch(store)
             # what the queue process knows about its work; the window never uses it
             self.__m_clock: TrainingClock = TrainingClock(0.0)
             self.__m_slots: dict[str, int] = {}
@@ -84,7 +85,6 @@ class TrainingRunQueue:
             self.__m_repeated: set[str] = set()
             self.__m_ended: set[str] = set()
             self.__m_seen: dict[str, str] = {}
-            self.__m_signs: dict[str, tuple[Any, float, float]] = {}
         except Exception as exc:
             raise RuntimeError("Failed to initialize TrainingRunQueue") from exc
         finally:
@@ -126,7 +126,7 @@ class TrainingRunQueue:
                 plan = TrainingSettings.s_Load(self.__m_store.m_root, method, row["name"])
                 plan.m_change(row["spec"].get("settings", {}))
                 if method != "gru" and self.__m_slots:  # started by hand it has its own limit
-                    self.__m_round.m_limit(plan, self.__m_slots, set(self.__m_active))
+                    self.__m_round.m_limit(plan, RoundSchedule.s_Place(row))
                 plan.m_save(folder)
                 name = self.__m_seeder.m_give(folder, method)
                 if name:
@@ -307,7 +307,9 @@ class TrainingRunQueue:
             tried -= {r["folder"] for r in rows if r["state"] == "again"} - set(active)
             Queue_Update_Tried(rows, self.__m_seen, tried)
             Queue_Second_Chance(rows, set(active), tried, self.__m_repeated)
-            self.__m_end_silent(rows)
+            self.__m_watch.m_end_silent(
+                rows, self.__m_active, self.__m_translator, self.__m_translation
+            )
             if self.__m_is_over(clock, rows, active, self.__m_ended):
                 print(time.strftime("%H:%M:%S"), "time is up, every run saves and stops")
                 self.m_stop_all(clock.m_get_reason())
@@ -316,11 +318,12 @@ class TrainingRunQueue:
                 row for row in rows if row["folder"] not in active
                 and self.m_is_ready(row, rows, tried) and slots.get(row["spec"]["kind"], 0) > 0
             ]
-            learning = order.m_goes_on("gru", rows, ready, set(active))
-            if not learning and clock.m_may_start() and slots.get("hybrid", 0) > 0:
+            plan = self.__m_schedule
+            if clock.m_may_start() and plan.m_copy_is_due(rows, slots):
                 self.__m_translator = self.__m_translator or self.__m_translate()
             waits = self.__m_translator is not None
-            ready = order.m_turns(rows, ready, set(active), waits)
+            ready = plan.m_turns(rows, ready, slots, waits)
+            plan.m_end(rows, slots, set(active))
             clock.m_tick(Queue_Is_Training(rows, ready, set(active), slots))
             ready = ready if clock.m_may_start() else []
             if order.m_share(rows):
@@ -372,29 +375,6 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def __m_end_silent(self, rows: list[dict[str, Any]]) -> bool:
-        """End own processes that hang: their runner would stay taken for ever."""
-        try:
-            working = dict(self.__m_active)
-            looks = [
-                (row["folder"], row["status"].get("updated"),
-                 Queue_Patience(self.__m_store, row, self.HUNG_SECONDS))
-                for row in rows if row["folder"] in working
-            ]
-            if self.__m_translator is not None:
-                name = str(self.__m_translation)
-                status = EvolutionRunFolder(self.__m_translation).m_read_status()
-                looks.append((name, status.get("updated"), self.HUNG_SECONDS))
-                working[name] = self.__m_translator
-            for folder in Queue_Silent(looks, self.__m_signs):
-                print(f"{folder} says nothing any more and is ended", flush=True)
-                working[folder].kill()
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_is_over(
         self, clock: TrainingClock, rows: list[dict[str, Any]], active: dict[str, Any],
         ended: set[str],
@@ -422,6 +402,8 @@ class TrainingRunQueue:
                        str(self.__m_data)]
             started, folder = Queue_Translate(self.__m_store, self.__m_seeder, command)
             self.__m_translation = folder
+            if started is not None:
+                self.__m_schedule.m_copy_started()
             return started
         except Exception as exc:
             print(f"translation could not start: {exc}", flush=True)

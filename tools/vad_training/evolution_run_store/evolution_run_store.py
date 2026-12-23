@@ -32,7 +32,7 @@ class EvolutionRunStore:
     IDLE_SECONDS: float = 120.0
     FIRST_SECONDS: float = 900.0  # nobody knows yet how long a generation of this run takes
     SEEDS: int = 5
-    GRU_SEEDS: int = 6  # the last one runs on the processor
+    GRU_SEEDS: int = 5
     PLAN: tuple[tuple[str, str, int], ...] = (
         ("NEAT", "neat", 15), ("GRU", "gru", 15), ("HYBRID", "hybrid", 15),
     )
@@ -263,8 +263,6 @@ class EvolutionRunStore:
                 for seed in range(self.GRU_SEEDS if kind == "gru" else self.SEEDS):
                     run = {"name": f"{title} {seed + 1}", "folder": f"{prefix}{kind}_seed{seed}",
                            "kind": kind, "seed": seed, "minutes": minutes}
-                    if kind == "gru" and seed == self.GRU_SEEDS - 1:
-                        run["device"] = "cpu"
                     if kind == "hybrid":
                         run["source"] = f"{prefix}neat_seed{seed}"
                     runs.append(run)

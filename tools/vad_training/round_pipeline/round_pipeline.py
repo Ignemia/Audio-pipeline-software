@@ -14,15 +14,10 @@ from tools.vad_training.training_settings import TrainingSettings
 
 
 class RoundPipeline:
-    """All GRU runs train first. HYBRID starts from the best GRU once they are over. NEAT starts
-    from the first winner of HYBRID as soon as one HYBRID run has used a tenth of its time.
-
-    From then on every new best network of HYBRID goes into the next generation of every NEAT run.
-    A method without runners, or whose runs are all over, holds nobody up.
+    """Every new best network of HYBRID goes into the next generation of every NEAT run, and the
+    best one of a finished NEAT run into the NEAT runs that are worse.
     """
 
-    HEAD_START: float = 0.10  # of a HYBRID run, before NEAT begins
-    HEAD_SECONDS: float = 360.0  # the same for a run without any limit
     LIVE: tuple[str, ...] = ("running", "paused")
     SHARED: int = 20  # networks sent into a running NEAT run at once
     PROTECTED: int = ChampionSeeder.PROTECTED
@@ -34,64 +29,6 @@ class RoundPipeline:
             self.__m_sent: set[tuple[str, str]] = set()
         except Exception as exc:
             raise RuntimeError("Failed to initialize RoundPipeline") from exc
-        finally:
-            pass
-
-    def m_goes_on(
-        self, kind: str, rows: list[dict[str, Any]], ready: list[dict[str, Any]], active: set[str]
-    ) -> bool:
-        """True while a method trains, or has runs that could start now (ready)."""
-        try:
-            open_runs = {row["folder"] for row in ready} | active
-            return any(
-                row["spec"].get("kind") == kind
-                and (row["state"] in self.LIVE or row["folder"] in open_runs) for row in rows
-            )
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_turns(
-        self, rows: list[dict[str, Any]], ready: list[dict[str, Any]], active: set[str],
-        translating: bool = False,
-    ) -> list[dict[str, Any]]:
-        """Return those of the ready runs whose method may start now, in the order to start them.
-
-        HYBRID comes before NEAT: a round's time counts on it getting its memory first.
-        While the best GRU is translated, its base, HYBRID counts as going on but starts no run.
-        """
-        try:
-            turns, began = {"gru"}, ready
-            if translating:
-                began = [row for row in ready if row["spec"].get("kind") != "hybrid"
-                         or row["state"] != "waiting"]
-            if not self.m_goes_on("gru", rows, ready, active):
-                turns.add("hybrid")
-                hybrid = translating or self.m_goes_on("hybrid", rows, ready, active)
-                if not hybrid or any(self.m_is_ahead(row) for row in rows):
-                    turns.add("neat")
-            return sorted(
-                (row for row in began if row["spec"].get("kind") in turns),
-                key=lambda row: (row["spec"]["kind"] == "neat",
-                                 row["state"] in ("stopped", "interrupted")),
-            )
-        except Exception as exc:
-            raise ValueError(f"nobody knows whose turn it is: {exc}") from exc
-        finally:
-            pass
-
-    def m_is_ahead(self, row: dict[str, Any]) -> bool:
-        """True for a HYBRID run of this round with a winner and a tenth of its time used."""
-        try:
-            if row["spec"].get("kind") != "hybrid" or not row["facts"]:
-                return False
-            winner = Path(row["folder"]) / EvolutionRunFolder.FRONT_RUNNER
-            trained = float(row["status"].get("trained_seconds", 0.0))
-            begun = row["progress"] >= self.HEAD_START or trained >= self.HEAD_SECONDS
-            return begun and winner.is_file()
-        except (KeyError, OSError):
-            return False
         finally:
             pass
 

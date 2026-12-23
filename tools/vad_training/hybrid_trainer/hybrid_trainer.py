@@ -100,7 +100,7 @@ class HybridTrainer:
                 if self.__m_stopped:
                     return ServiceResult.s_Ok(self.__m_model(), "stopped")
                 self.__m_hear()
-                family = breeder.m_next(family)
+                family = breeder.m_next(family, self.__m_lowest)
                 self.__m_keep(family)
             self.__m_finish()
             if not self.__m_stopped:

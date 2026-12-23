@@ -133,15 +133,18 @@ class ChampionSeeder:
     def __m_translations(self) -> list[dict[str, Any]]:
         """Return the finished translation of the leading GRU, if any."""
         try:
-            leader = self.m_find("gru")
-            if leader is None:
+            done = [
+                folder for folder in (self.__m_store.m_root / self.FOLDER).glob("*/")
+                if self.s_IsCopied(EvolutionRunFolder(folder).m_read_status())
+            ]
+            if not done:
                 return []
-            folder = self.m_translation(leader)
-            row = self.__m_store.m_read_run({"name": leader["name"], "folder": str(folder)})
+            folder = max(done, key=lambda path: (path / "status.json").stat().st_mtime)
+            row = self.__m_store.m_read_run({"name": "the GRU", "folder": str(folder)})
             path = folder / EvolutionRunFolder.FRONT_RUNNER
             if row["rating"] is None or not path.is_file() or not self.s_IsCopied(row["status"]):
                 return []
-            name = f"{leader['name']}, translated"
+            name = "the GRU, translated"
             return [{"name": name, "file": str(path), "rating": row["rating"]}]
         except Exception:
             return []
@@ -154,7 +157,7 @@ class ChampionSeeder:
         A stopped attempt does not count; one that failed or broke off is repeated once.
         """
         try:
-            leader = self.m_find("gru")
+            leader = self.__m_running() or self.m_find("gru")
             if leader is None:
                 return None
             status = EvolutionRunFolder(self.m_translation(leader)).m_read_status()
@@ -167,6 +170,23 @@ class ChampionSeeder:
             return leader if state in (None, "stopped") else None
         except Exception:
             return None
+        finally:
+            pass
+
+    def __m_running(self) -> dict[str, Any] | None:
+        """Return the best GRU of this round, also while it trains; None without one."""
+        try:
+            rounds = self.__m_store.m_read_rounds()
+            found = [
+                {"name": row["name"], "file": str(path), "rating": row["rating"]}
+                for row in (rounds[0][1] if rounds else [])
+                if row["spec"].get("kind") == "gru" and row["state"] == "running"
+                and row["rating"] is not None
+                and (path := self.s_File(row, "gru")) is not None
+            ]
+            return max(found, key=lambda entry: entry["rating"], default=None)
+        except Exception:
+            raise
         finally:
             pass
 
@@ -220,6 +240,8 @@ class ChampionSeeder:
             else:
                 parents, chosen = self.m_gather(kind)
                 parents.m_save(folder)
+                if kind == "hybrid":
+                    self.__m_continue(folder)
             source = chosen if kind == "gru" else teacher
             if source is not None and kind != "neat":  # HYBRID also learns from its answers
                 shutil.copyfile(source["file"], folder / self.GRU)
@@ -229,6 +251,25 @@ class ChampionSeeder:
             return str(chosen["name"])
         except OSError:
             return ""
+        finally:
+            pass
+
+    def __m_continue(self, folder: Path) -> bool:
+        """HYBRID 3 and 4 go on with the networks of HYBRID 1 and 2."""
+        try:
+            number = {"hybrid_seed2": 0, "hybrid_seed3": 1}.get(folder.name)
+            if number is None:
+                return False
+            saved = folder.parent / f"hybrid_seed{number}" / "population.pkl"
+            if not saved.is_file():
+                return False
+            family = pickle.loads(saved.read_bytes())["family"]  # our own file
+            state = {"generation": 0, "trained": 0.0, "best": (float("inf"), None),
+                     "lowest": float("inf"), "family": family, "likes": {}}
+            EvolutionRunFolder.s_Write(folder / "population.pkl", pickle.dumps(state))
+            return True
+        except (OSError, KeyError, pickle.UnpicklingError, EOFError):
+            return False
         finally:
             pass
 
