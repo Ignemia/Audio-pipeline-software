@@ -407,7 +407,7 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the
 | Persistence | `/api/settings`, `/api/settings/reset` |
 | Settings file transfer (Task 21-001A) | `/api/settings/export`, `/api/settings/import` |
 
-Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `eq`, `limiter`, `output`, `anc_input`, `anc_filter`) come from `NodeIds` in `src/dsp_core`; DOM ids such as `node-anc-input` are normalised by `NodeIdNormalizer` (`src/api/graph_edge_parser.py`). Node availability, order and the implemented/stub flag come from the backend node registry.
+Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `eq`, `limiter`, `output`, `anc_input`, `anc_filter`) come from `NodeIds` in `src/dsp_core`; DOM ids such as `node-anc-input` are normalised by `NodeIdNormalizer` (`src/common`). Node availability, order and the implemented/stub flag come from the backend node registry.
 
 **Health & fault-containment keys**: `GET /api/state` also carries `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}`. `Phase2WorkstationBridge.loadInitialState()` consumes `engine_config`, `environment`, `settings`, `settings_status`, `audition`, `is_recording` **and both health keys**, and `refreshDspHealth()` re-polls `/api/state` every `5 s` to keep them current — see §5.5 (**Part B shipped**). Live node telemetry for the dynamics readout cards (§5.2–§5.3) comes separately from `GET /api/telemetry/snapshot`, which `mockup.js` polls every `160 ms`.
 

@@ -394,7 +394,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | Library | Responsibility | May import |
 | :--- | :--- | :--- |
 | `src/dsp_core` | Contracts (`AudioNode` with its guarded `process()` template + `apply_parameter_batch()`, `ServiceResult`, `StatusCode`, bypass contract `IBypassTransition` / `BypassAction` / `HardBypassSwitch`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), fault containment (`NodeFaultState`, `NodeFaultConstants`, `DspErrorText`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
-| `src/common` | General helpers without any audio in them: `WorkerThread` (one background thread that can be stopped and started without ever running twice; use it for every new background loop), `TextEnum` (options read from text), `JsonNumber` (strict numbers from requests and files), `PresetCatalog` (preset lookup), `AtomicFileWriter`, `FileDigest`, `VerifiedFileFetcher` (download with a pinned SHA-256), `VisibleCommandRunner` and `ServiceActionCli` for the tools | `dsp_core` |
+| `src/common` | General helpers without any audio in them: `WorkerThread` (one background thread that can be stopped and started without ever running twice; use it for every new background loop), `TextEnum` (options read from text), `JsonNumber` (strict numbers from requests and files), `PresetCatalog` (preset lookup), `AtomicFileWriter`, `FileDigest`, `VerifiedFileFetcher` (download with a pinned SHA-256), `VisibleCommandRunner` and `ServiceActionCli` for the tools, `NodeIdNormalizer` | `dsp_core` |
 | `src/win32` | Windows calls through ctypes: `ComMethodCaller`, `GuidStruct`, `WindowsComApartmentScope`, `ProcessHandle`, `AudioThreadPriority`. Importing it is safe on every system | `dsp_core` |
 | `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` with a linear or raised-cosine curve), `SwitchableSosFilter` (base of the detector filters in the gate and compressor), click-free node bypass (`BypassCrossfader`), and parts for heavy filters: `DryWetMixer` (click-free mix when the processed signal comes late), `SilenceSleepController` (rest while only silence arrives), `LateHopMonitor` (compute times and misses) | `dsp_core` |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `dsp_core`, `dsp_math` |
@@ -481,7 +481,7 @@ resonant-audio/
     │   browser_audio_stream_service, controller_constants, device_controller, engine_control_controller,
     │   graph_controller, graph_edge_parser, graph_edge_parser_constants, health_controller,
     │   http_control_server_service, http_server_constants, http_status_mapper, i_recording_file_resolver,
-    │   mime_type_catalog, node_id_normalizer, output_routing_constants, output_routing_controller,
+    │   mime_type_catalog, output_routing_constants, output_routing_controller,
     │   recording_controller, resonant_http_request_handler, settings_controller, static_asset_service,
     │   telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service,
