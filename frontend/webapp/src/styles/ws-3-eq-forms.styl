@@ -401,24 +401,6 @@
   box-shadow: 0 0 6px rgba(245, 54, 92, 0.3);
 }
 
-.ra-fader-slider-v {
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 22px;
-  height: 92px;
-  accent-color: var(--accent);
-  cursor: pointer;
-  transition: filter 0.15s ease, accent-color 0.15s ease;
-}
-
-/* Red color change when slider is dropped all the way down (LP) or at top (HP) */
-
-.ra-fader-slider-v.is-extreme-low,
-.ra-fader-slider-v.is-extreme-high {
-  accent-color: #f5365c !important;
-  filter: drop-shadow(0 0 6px rgba(245, 54, 92, 0.8));
-}
-
 .ra-fader-val-input {
   font-family: var(--font-mono);
   font-size: 9px;

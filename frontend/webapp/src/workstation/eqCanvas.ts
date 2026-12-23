@@ -92,10 +92,10 @@ function drawHandles(ctx: CanvasRenderingContext2D, inp: EqDrawInput, i: number,
   return [-1, 1].map((side) => {
     const x = xOfHz(hz * Math.pow(2, side * HANDLE_OCTAVES), w);
     const y = dbToY(inp.gains[i] + side * HANDLE_OCTAVES * slope, h);
-    ctx.strokeStyle = 'rgba(45, 206, 137, 0.6)';
+    ctx.strokeStyle = 'rgba(138, 150, 168, 0.6)';
     ctx.lineWidth = 1.2;
     line(ctx, point.x, point.y, x, y);
-    drawDot(ctx, x, y, '#2dce89', 3);
+    drawDot(ctx, x, y, '#8a96a8', 3);
     return { x, y, index: i, side };
   });
 }

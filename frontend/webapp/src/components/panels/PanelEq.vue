@@ -172,7 +172,7 @@ function toggleV(): void {
 
     <label class="ra-eq-band-label">
       Output gain
-      <input type="range" :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="Number(s.outGain) || 0"
+      <input type="range" class="ra-eq-output-slider" :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="Number(s.outGain) || 0"
         @input="s.outGain = Number(target($event).value)">
       {{ fmtGain(Number(s.outGain) || 0) }} dB
     </label>
