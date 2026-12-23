@@ -130,7 +130,7 @@ Whole singers are kept for development: 4 of VocalSet, 8 of vocadito, 5 of EMVD.
 
 | Class | Task |
 |---|---|
-| new `QuietWindow` | `s_Calm(window)` replaces the call with which tkinter puts a new window in front; `s_Show(window)`; `BACKGROUND`: start flags for programs without a console and below normal priority |
+| new `QuietWindow` | `s_Hold()`, before the first window is created: tkinter's own call that activates it does nothing until the window is shown (measured: without it the program in use loses the keyboard while the window is still hidden). `s_Release()` ends that. `s_Calm(window)` replaces the call that raises a new window; `s_Show(window)`; `BACKGROUND`: start flags for programs without a console and below normal priority |
 
 ## 8. Order and checks
 
