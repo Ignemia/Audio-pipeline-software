@@ -20,6 +20,7 @@ from tools.vad_training.gru_generation_trainer import GruGenerationTrainer
 from tools.vad_training.gru_recombiner import GruRecombiner
 from tools.vad_training.gru_stack import GruStack
 from tools.vad_training.gru_tailor import GruTailor
+from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_run_queue.utils import Queue_Family, Queue_Has_Room
 from tools.vad_training.training_settings import TrainingSettings
@@ -245,10 +246,14 @@ class TestGruGenerations:
             single = Queue_Family(rows[5], rows, {"gru": 6})
             assert "family" not in single
             assert "cpu" in queue.m_command(single) and "--family" not in queue.m_command(single)
-            full: Any = SimpleNamespace(m_has_room=lambda needed: needed <= 0.0)
+            kept: list[float] = []
+            full: Any = SimpleNamespace(
+                m_has_room=lambda needed: needed <= 0.0, m_promise=kept.append
+            )
             assert Queue_Has_Room(full, rows[0], {}), "the only run may always start"
             assert not Queue_Has_Room(full, rows[0], {"another": 1})
             assert Queue_Has_Room(full, rows[5], {"another": 1}), "the processor has room"
+            assert kept == [RoundClock.NEEDED["gru"], 0.0, 0.0], "only for a run that starts"
             assert command[command.index("--minutes") + 1] == "15.00", "for all of them"
         except Exception:
             raise

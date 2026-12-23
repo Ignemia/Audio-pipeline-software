@@ -88,6 +88,10 @@ class TestGpuGovernor:
             assert governor.m_room() == pytest.approx(2048.0)
             assert governor.m_has_room(2048.0)
             assert not governor.m_has_room(3072.0)
+            assert governor.m_promise(1024.0) == 1024.0, "a program starts and will need it"
+            assert governor.m_has_room(1024.0) and not governor.m_has_room(1100.0)
+            state["now"] += GpuGovernor.PROMISED
+            assert governor.m_has_room(2048.0), "by now it is part of what is used"
         except Exception:
             raise
         finally:

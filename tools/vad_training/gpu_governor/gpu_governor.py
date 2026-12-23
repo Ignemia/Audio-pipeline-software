@@ -22,6 +22,7 @@ class GpuGovernor:
     HIGHEST: float = 8.0
     LONGEST: float = 2.0  # seconds of one rest
     MEGABYTE: float = 1024.0 * 1024.0
+    PROMISED: float = 30.0  # seconds until a program that starts holds its memory
 
     def __init__(self, limit: float = LIMIT) -> None:
         """Bind the limit and open the card, if there is one."""
@@ -30,6 +31,7 @@ class GpuGovernor:
             self.__m_card: tuple[Any, ...] = Governor_Open()
             self.__m_factor: float = 1.0  # seconds of rest per second of work
             self.__m_read: float = float("-inf")
+            self.__m_promises: list[tuple[float, float]] = []  # when they end, megabytes
         except Exception as exc:
             raise RuntimeError("Failed to initialize GpuGovernor") from exc
         finally:
@@ -67,13 +69,29 @@ class GpuGovernor:
         finally:
             pass
 
+    def m_promise(self, megabytes: float) -> float:
+        """Keep memory for a program that starts now; returns all that is kept.
+
+        Its memory is not in use yet, so the next program would be let in as well.
+        """
+        try:
+            now = time.monotonic()
+            self.__m_promises = [known for known in self.__m_promises if known[0] > now]
+            if megabytes > 0.0:
+                self.__m_promises.append((now + self.PROMISED, megabytes))
+            return sum(kept for _, kept in self.__m_promises)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_room(self) -> float:
         """Return how many megabytes still fit under the limit; infinite without a card."""
         try:
             if not self.__m_card:
                 return math.inf
             _, used, total = Governor_Read(self.__m_card)
-            return (self.__m_limit * total - used) / self.MEGABYTE
+            return (self.__m_limit * total - used) / self.MEGABYTE - self.m_promise(0.0)
         except OSError:
             return math.inf
         finally:

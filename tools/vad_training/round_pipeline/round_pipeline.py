@@ -56,8 +56,9 @@ class RoundPipeline:
         self, rows: list[dict[str, Any]], ready: list[dict[str, Any]], active: set[str],
         translating: bool = False,
     ) -> list[dict[str, Any]]:
-        """Return those of the ready runs whose method may start now.
+        """Return those of the ready runs whose method may start now, in the order to start them.
 
+        HYBRID comes before NEAT: a round's time counts on it getting its memory first.
         While the best GRU is translated, its base, HYBRID counts as going on but starts no run.
         """
         try:
@@ -70,7 +71,11 @@ class RoundPipeline:
                 hybrid = translating or self.m_goes_on("hybrid", rows, ready, active)
                 if not hybrid or any(self.m_is_ahead(row) for row in rows):
                     turns.add("neat")
-            return [row for row in began if row["spec"].get("kind") in turns]
+            return sorted(
+                (row for row in began if row["spec"].get("kind") in turns),
+                key=lambda row: (row["spec"]["kind"] == "neat",
+                                 row["state"] in ("stopped", "interrupted")),
+            )
         except Exception as exc:
             raise ValueError(f"nobody knows whose turn it is: {exc}") from exc
         finally:

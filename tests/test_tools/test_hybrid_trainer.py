@@ -244,7 +244,7 @@ class TestHybridTrainer:
             lines = (run / HybridTrainer.HISTORY).read_text("utf-8").splitlines()
             history = [__import__("json").loads(line) for line in lines]
             links = [line["links"] for line in history]
-            assert min(links) < links[0], "the example must shrink"
+            assert links[-1] < max(links), "the example must shrink"
             lowest = min(line["dev_loss"] for line in history)
             assert history[-1]["best_dev_loss"] <= lowest * (1.0 + NEARLY) + 1e-6
         except Exception:
