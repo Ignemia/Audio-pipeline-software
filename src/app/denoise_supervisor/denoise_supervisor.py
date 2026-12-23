@@ -1,6 +1,5 @@
 """Watches the denoise node while the app runs: game-start warning and model-change restarts."""
 
-import threading
 import time
 
 from src.app.app_restart_service import AppRestartService
@@ -11,6 +10,7 @@ from src.app.game_warning_policy import GameWarningPolicy
 from src.app.game_warning_service import GameWarningService
 from src.app.game_warning_window import GameWarningWindow
 from src.app.running_game_detector import RunningGameDetector
+from src.common import WorkerThread
 from src.diagnostics import RuntimeLog
 from src.dsp_core import AudioNode, IFixedModelNode, NodeIds
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
@@ -56,7 +56,9 @@ class DenoiseSupervisor:
                 disable_warning=buttons.m_disable_warning,
                 use_smaller_model=buttons.m_use_smaller_model,
             )
-            self.__m_stop: threading.Event = threading.Event()
+            self.__m_thread: WorkerThread = WorkerThread(
+                self.THREAD_NAME, self.__m_run, is_daemon=False
+            )
             self.__m_refused: tuple[object, ...] | None = None
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseSupervisor") from exc
@@ -66,8 +68,7 @@ class DenoiseSupervisor:
     def m_start(self) -> bool:
         """Start watching; the thread waits until the app has started."""
         try:
-            threading.Thread(target=self.__m_run, name=self.THREAD_NAME, daemon=False).start()
-            return True
+            return self.__m_thread.m_start().m_is_ok()
         except Exception:
             return False
         finally:
@@ -76,7 +77,7 @@ class DenoiseSupervisor:
     def m_stop(self) -> bool:
         """End the thread after its current step; never waits, a restart may be running."""
         try:
-            self.__m_stop.set()
+            self.__m_thread.m_request_stop()
             self.__m_warning.m_close()
             return True
         except Exception:
@@ -87,7 +88,7 @@ class DenoiseSupervisor:
     def __m_run(self) -> bool:
         """Thread body."""
         try:
-            while not self.__m_stop.wait(GameWarningConstants.POLL_INTERVAL_S):
+            while not self.__m_thread.m_wait_for_stop(GameWarningConstants.POLL_INTERVAL_S):
                 if self.__m_launcher.m_is_running():
                     self.m_tick()
             return True

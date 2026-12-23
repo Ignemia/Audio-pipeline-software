@@ -38,8 +38,7 @@ class InworldChildProcess:
         """
         try:
             self.__m_locator: InworldRuntimeLocator = locator or InworldRuntimeLocator()
-            default = Path(__file__).resolve().parents[1] / "inworld_child_main"
-            self.__m_script: str = child_script or str(default / "__init__.py")
+            self.__m_script: str = child_script or InworldRuntimeLocator.s_ChildScript()
             self.__m_python: str | None = python_path
             self.__m_cuda_index: int = cuda_index
             self.__m_start_timeout_s: float = start_timeout_s

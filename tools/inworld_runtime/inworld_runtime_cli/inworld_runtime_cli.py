@@ -1,9 +1,9 @@
 """Command line of the Inworld runtime: picks the installer of this platform."""
 
-import platform
 import sys
 
 from src.common import ServiceActionCli
+from src.dsp_inference import InferenceDeviceCatalog
 from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
 from tools.inworld_runtime.inworld_runtime_installer import InworldRuntimeInstaller
 from tools.inworld_runtime.mlx_runtime_installer import MlxRuntimeInstaller
@@ -18,8 +18,9 @@ class InworldRuntimeCli:
     def s_Installer() -> IRuntimeInstaller:
         """Return the installer for this computer."""
         try:
-            apple = sys.platform == "darwin" and platform.machine() == "arm64"
-            return MlxRuntimeInstaller() if apple else InworldRuntimeInstaller()
+            if InferenceDeviceCatalog.s_IsApple():
+                return MlxRuntimeInstaller()
+            return InworldRuntimeInstaller()
         except Exception as exc:
             raise RuntimeError(f"No Inworld installer: {exc}") from exc
         finally:

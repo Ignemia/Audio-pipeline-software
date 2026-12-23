@@ -44,6 +44,17 @@ class InworldRuntimeLocator:
             pass
 
     @staticmethod
+    def s_ChildScript() -> str:
+        """Return the program of the Inworld process."""
+        try:
+            folder = Path(__file__).resolve().parents[1] / "inworld_child_main"
+            return str(folder / "__init__.py")
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    @staticmethod
     def s_ExpectedStamp() -> dict[str, str]:
         """Return the versions this build of the app needs."""
         try:

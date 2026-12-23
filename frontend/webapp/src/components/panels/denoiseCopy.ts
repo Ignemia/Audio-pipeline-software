@@ -30,10 +30,6 @@ export function recommendation(device: DenoiseDevice): string {
     : `${device.name} is not used by your games. It can run a noise remover without slowing them down.`;
 }
 
-export function modelSize(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function inworldLine(status: DenoiseStatus): string {
   if (status.inworld.installed) return `Installed${status.inworld.version ? ` (${status.inworld.version})` : ''}.`;
   return `${(status.inworld.reason || 'Not installed').replace(/\.$/, '')}. To install it, run this command in the app folder:`;

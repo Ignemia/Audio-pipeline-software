@@ -8,8 +8,10 @@ from typing import Any
 
 import pytest
 
+from src.dsp_inference import ModelAssetCatalog, ModelAssetId
 from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tools.model_fetcher import PinnedModelFetcher
 
 PAYLOAD = b"pretend-onnx-bytes"
 
@@ -85,6 +87,18 @@ class TestSileroModelFetcher:
             root = Path(__file__).resolve().parents[2]
             ignore = (root / ".gitignore").read_text(encoding="utf-8")
             assert "assets/models/*.onnx" in ignore
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_catalog_path_keeps_the_licence_file_name(self, tmp_path: Path) -> None:
+        """Fetched by id or by itself, the Silero licence has one name."""
+        try:
+            spec = ModelAssetCatalog.s_Get(ModelAssetId.SILERO).m_get_data()
+            assert spec is not None
+            path = PinnedModelFetcher.s_LicensePath(spec, tmp_path)
+            assert path == tmp_path / "LICENSE-silero-vad"
         except Exception:
             raise
         finally:

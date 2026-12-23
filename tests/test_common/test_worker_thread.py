@@ -188,3 +188,23 @@ class TestWorkerThread:
         finally:
             gate.set()
             assert worker.m_stop(1.0).m_is_ok()
+
+    def test_process_waits_for_a_thread_that_is_not_a_daemon(self) -> None:
+        """is_daemon reaches the thread; a body may ask itself to stop without waiting."""
+        try:
+            seen: list[bool] = []
+
+            def body() -> None:
+                """Note the thread kind and ask to stop from inside."""
+                seen.append(threading.current_thread().daemon)
+                seen.append(worker.m_request_stop())
+                seen.append(worker.m_wait_for_stop(5.0))
+
+            worker = WorkerThread("test-non-daemon", body, is_daemon=False)
+            assert worker.m_start().m_is_ok()
+            assert worker.m_stop(5.0).m_is_ok()
+            assert seen == [False, True, True]
+        except Exception:
+            raise
+        finally:
+            pass

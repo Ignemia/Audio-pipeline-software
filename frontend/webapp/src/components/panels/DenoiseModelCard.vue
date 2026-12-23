@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { denoiseStore, startDenoiseDownload } from '../../workstation/denoiseApi';
-import { inworldLine, modelSize } from './denoiseCopy';
+import { modelSize } from '../../workstation/modelsApi';
+import { inworldLine } from './denoiseCopy';
 import { modelsFor } from './denoiseDevices';
 import ModelDownloadButton from './ModelDownloadButton.vue';
 

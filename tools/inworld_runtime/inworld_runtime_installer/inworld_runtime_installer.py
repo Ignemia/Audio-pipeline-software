@@ -4,7 +4,6 @@ import json
 import shutil
 import sys
 from collections.abc import Callable
-from pathlib import Path
 
 from src.common import FileDigest, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
@@ -119,10 +118,9 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
     def m_verify(self) -> ServiceResult[bool]:
         """Run the child's warm-up check and show its delay and speed."""
         try:
-            script = Path(__file__).resolve().parents[3] / "src" / "dsp_inference"
             command = [
                 str(self.__m_locator.m_python_path()),
-                str(script / "inworld_child_main" / "__init__.py"),
+                InworldRuntimeLocator.s_ChildScript(),
                 "--verify",
             ]
             code = self.__m_run(command, self.__m_locator.m_child_environment())

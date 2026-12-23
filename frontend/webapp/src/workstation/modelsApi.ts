@@ -20,6 +20,11 @@ export function downloadStateOf(value: unknown): DownloadState {
   return (DOWNLOAD_STATES as readonly string[]).includes(text(value)) ? (value as DownloadState) : 'idle';
 }
 
+/** Size of a model file as the panels show it. */
+export function modelSize(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function parseModelFile(data: Record<string, unknown>): ModelFileStatus {
   return {
     state: downloadStateOf(data.state),

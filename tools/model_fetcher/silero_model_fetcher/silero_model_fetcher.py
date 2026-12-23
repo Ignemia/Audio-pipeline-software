@@ -6,18 +6,19 @@ from pathlib import Path
 
 from src.common import VerifiedFileFetcher
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import ModelAssetLocator
+from src.dsp_inference import ModelAssetCatalog, ModelAssetId, ModelAssetLocator
 from src.dsp_nodes.speech_gate import SpeechGateConstants
+from tools.model_fetcher.pinned_model_fetcher import PinnedModelFetcher
 
 
 class SileroModelFetcher:
     """The pinned Silero files on top of the general VerifiedFileFetcher."""
 
-    LICENSE_URL: str = (
-        "https://raw.githubusercontent.com/snakers4/silero-vad/"
-        f"{SpeechGateConstants.SILERO_UPSTREAM_COMMIT}/LICENSE"
+    LICENSE_URL: str = next(
+        spec.m_license_url
+        for spec in ModelAssetCatalog.s_All()
+        if spec.m_model_id == ModelAssetId.SILERO
     )
-    LICENSE_FILE_NAME: str = "LICENSE-silero-vad"
     MSG_OK: str = "Silero VAD model fetched and verified"
 
     def __init__(
@@ -55,21 +56,16 @@ class SileroModelFetcher:
     def s_FetchModelAndLicense(
         dest_dir: str | Path, opener: Callable[[str], bytes] | None = None
     ) -> ServiceResult[str]:
-        """Fetch the MIT LICENSE first, then the pinned model; returns the model path.
-
-        Licence first: the model is never installed without it, and a licence failure leaves the
-        download retryable instead of reporting an installed model as failed.
-        """
+        """Fetch the MIT LICENSE first, then the pinned model; returns the model path."""
         try:
-            licence = SileroModelFetcher(
-                SileroModelFetcher.LICENSE_URL,
-                "",
-                opener,
-                SileroModelFetcher.LICENSE_FILE_NAME,
-            ).m_fetch(dest_dir)
-            if licence.m_is_err():
-                return ServiceResult.s_Err(licence.m_get_message(), StatusCode.ERROR, "")
-            return SileroModelFetcher(opener=opener).m_fetch(dest_dir)
+            found = ModelAssetCatalog.s_Get(ModelAssetId.SILERO)
+            spec = found.m_get_data()
+            if spec is None:
+                return ServiceResult.s_Err(found.m_get_message(), StatusCode.ERROR, "")
+            fetched = PinnedModelFetcher(opener).m_fetch_license_first(spec, dest_dir)
+            if fetched.m_is_err():
+                return fetched
+            return ServiceResult.s_Ok(str(fetched.m_get_data()), SileroModelFetcher.MSG_OK)
         except Exception as exc:
             return ServiceResult.s_Err(f"Model fetch failed: {exc}", StatusCode.ERROR, "")
         finally:

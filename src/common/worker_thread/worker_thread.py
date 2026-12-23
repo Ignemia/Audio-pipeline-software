@@ -18,11 +18,14 @@ class WorkerThread:
     LEAVE_TIMEOUT_S: float = 1.0
     MSG_STILL_RUNNING: str = "The background thread did not stop in time"
 
-    def __init__(self, name: str, body: Callable[[], object]) -> None:
-        """Nothing runs until m_start."""
+    def __init__(
+        self, name: str, body: Callable[[], object], is_daemon: bool = True
+    ) -> None:
+        """Nothing runs until m_start; the process waits for a thread that is not a daemon."""
         try:
             self.__m_name: str = name
             self.__m_body: Callable[[], object] = body
+            self.__m_is_daemon: bool = is_daemon
             self.__m_guard: threading.Lock = threading.Lock()
             self.__m_thread: threading.Thread | None = None
             self.__m_stop_wanted: threading.Event = threading.Event()
@@ -95,7 +98,7 @@ class WorkerThread:
             self.__m_stop_wanted.clear()
             self.__m_is_leaving = False
             self.__m_thread = threading.Thread(
-                target=self.__m_main, name=self.__m_name, daemon=True
+                target=self.__m_main, name=self.__m_name, daemon=self.__m_is_daemon
             )
             self.__m_thread.start()
             return ServiceResult.s_Ok(True, "")
@@ -104,11 +107,21 @@ class WorkerThread:
         finally:
             pass
 
-    def m_stop(self, timeout_s: float) -> ServiceResult[bool]:
-        """Ask the body to return and wait for it (idempotent); an error when it is too busy."""
+    def m_request_stop(self) -> bool:
+        """Ask the body to return without waiting; the body may call this itself."""
         try:
             with self.__m_guard:
                 self.__m_stop_wanted.set()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_stop(self, timeout_s: float) -> ServiceResult[bool]:
+        """Ask the body to return and wait for it (idempotent); an error when it is too busy."""
+        try:
+            self.m_request_stop()
             if self.__m_thread is not None:
                 self.__m_thread.join(timeout_s)
             if self.m_is_running():

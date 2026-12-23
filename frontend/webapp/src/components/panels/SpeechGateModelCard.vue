@@ -9,6 +9,7 @@ import {
   speechGateModel,
   startModelDownload,
 } from '../../workstation/speechGateModelApi';
+import { modelSize } from '../../workstation/modelsApi';
 import ModelDownloadButton from './ModelDownloadButton.vue';
 
 // Detector model + push-to-talk hook status: shows whether the Silero model is installed, offers the
@@ -16,7 +17,7 @@ import ModelDownloadButton from './ModelDownloadButton.vue';
 const status = computed(() => speechGateModel.status);
 const running = computed(() => status.value.state === 'running');
 const ready = computed(() => status.value.present && status.value.sha256Ok);
-const sizeText = computed(() => `${(status.value.sizeBytes / (1024 * 1024)).toFixed(1)} MB`);
+const sizeText = computed(() => modelSize(status.value.sizeBytes));
 
 // The file only changes during a download, but it is read again each time the panel opens.
 let isFirst = true;

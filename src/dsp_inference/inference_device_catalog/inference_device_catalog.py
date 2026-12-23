@@ -24,10 +24,21 @@ class InferenceDeviceCatalog:
         try:
             self.__m_adapters: GpuAdapterProbe = adapter_probe or GpuAdapterProbe()
             self.__m_npu: NpuProbe = npu_probe or NpuProbe()
-            apple = sys.platform == "darwin" and platform.machine() == "arm64"
-            self.__m_is_apple: bool = apple if is_apple is None else is_apple
+            self.__m_is_apple: bool = (
+                InferenceDeviceCatalog.s_IsApple() if is_apple is None else is_apple
+            )
         except Exception as exc:
             raise RuntimeError("Failed to initialize InferenceDeviceCatalog") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_IsApple() -> bool:
+        """Return True on a Mac with an Apple chip."""
+        try:
+            return sys.platform == "darwin" and platform.machine() == "arm64"
+        except Exception:
+            return False
         finally:
             pass
 
