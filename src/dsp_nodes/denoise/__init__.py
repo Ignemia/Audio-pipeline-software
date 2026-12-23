@@ -5,6 +5,7 @@ from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
+from src.dsp_nodes.denoise.denoise_engine_planner import DenoiseEnginePlanner
 from src.dsp_nodes.denoise.denoise_hardware_advisor import DenoiseHardwareAdvisor
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_model_matrix import DenoiseModelMatrix
@@ -26,6 +27,7 @@ from src.dsp_nodes.denoise.enums import (
     DenoisePresetId,
 )
 from src.dsp_nodes.denoise.fast_enhancer_engine import FastEnhancerEngine
+from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
 from src.dsp_nodes.denoise.inworld_engine import InworldEngine
 from src.dsp_nodes.denoise.mlx_inworld_engine import MlxInworldEngine
 from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
@@ -37,6 +39,7 @@ __all__ = [
     "DenoiseEngineFactory",
     "DenoiseEngineId",
     "DenoiseEngineLoader",
+    "DenoiseEnginePlanner",
     "DenoiseFailPolicy",
     "DenoiseGpuPriority",
     "DenoiseHardwareAdvisor",
@@ -55,6 +58,7 @@ __all__ = [
     "DenoiseTelemetryKeys",
     "DpdfNetEngine",
     "FastEnhancerEngine",
+    "IDenoiseEngineFactory",
     "InworldEngine",
     "MlxInworldEngine",
     "PairedHopEngine",

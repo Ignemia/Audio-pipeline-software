@@ -1,7 +1,6 @@
 """AI Denoise: one model per session on a worker thread, mixed with the delayed microphone."""
 
 import threading
-from typing import Any
 
 import numpy as np
 
@@ -40,6 +39,7 @@ from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
 from src.dsp_nodes.denoise.denoise_status_reporter import DenoiseStatusReporter
 from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
+from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
 
 
 class DenoiseNode(
@@ -62,7 +62,7 @@ class DenoiseNode(
         name: str = C.DEFAULT_NAME,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
-        engine_factory: Any = None,
+        engine_factory: IDenoiseEngineFactory | None = None,
         gpu_priority: GpuSchedulingPriority | None = None,
     ) -> None:
         """engine_factory and gpu_priority replace the real ones in tests."""
@@ -71,7 +71,7 @@ class DenoiseNode(
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_config: DenoiseParameterConfig = DenoiseParameterConfig()
             self.m_parameters.update(self.__m_config.m_get_defaults())
-            self.__m_factory: Any = engine_factory or DenoiseEngineFactory()
+            self.__m_factory: IDenoiseEngineFactory = engine_factory or DenoiseEngineFactory()
             self.__m_priority: GpuSchedulingPriority = gpu_priority or GpuSchedulingPriority()
             self.__m_worker: DenoiseInferenceWorker = DenoiseInferenceWorker()
             self.__m_loader: DenoiseEngineLoader = DenoiseEngineLoader(

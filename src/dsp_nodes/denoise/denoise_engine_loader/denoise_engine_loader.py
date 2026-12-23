@@ -3,7 +3,6 @@
 import math
 import threading
 from collections.abc import Callable
-from typing import Any
 
 from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
@@ -20,17 +19,21 @@ from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorke
 from src.dsp_nodes.denoise.denoise_output_check import DenoiseOutputCheck
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseHealth
+from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
 
 
 class DenoiseEngineLoader:
     """Remembers what was asked for and what runs, so a later change can ask for a restart."""
 
     def __init__(
-        self, factory: Any, worker: DenoiseInferenceWorker, priority: GpuSchedulingPriority
+        self,
+        factory: IDenoiseEngineFactory,
+        worker: DenoiseInferenceWorker,
+        priority: GpuSchedulingPriority,
     ) -> None:
         """Nothing is loaded yet."""
         try:
-            self.__m_factory: Any = factory
+            self.__m_factory: IDenoiseEngineFactory = factory
             self.__m_worker: DenoiseInferenceWorker = worker
             self.__m_priority: GpuSchedulingPriority = priority
             self.__m_lock: threading.Lock = threading.Lock()

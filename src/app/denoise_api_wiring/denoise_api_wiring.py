@@ -3,8 +3,7 @@
 from src.api import ApiRouter, DenoiseController
 from src.dsp_core import IDenoiseStatusSource
 from src.dsp_graph import AudioGraphService
-from src.dsp_inference import InferenceDeviceCatalog
-from src.dsp_nodes.denoise import DenoiseEngineFactory
+from src.dsp_inference import InferenceDeviceCatalog, InworldRuntimeProbe
 
 
 class DenoiseApiWiring:
@@ -29,7 +28,7 @@ class DenoiseApiWiring:
         try:
             controller = DenoiseController(
                 InferenceDeviceCatalog(),
-                DenoiseEngineFactory.s_ProbeInworld,
+                InworldRuntimeProbe.s_Probe,
                 lambda: DenoiseApiWiring.s_GetNodeStatus(graph),
             )
             return controller.m_register_routes(router)

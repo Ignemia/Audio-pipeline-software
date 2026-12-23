@@ -17,6 +17,7 @@ from src.dsp_inference.inference_device_info import InferenceDeviceInfo
 from src.dsp_inference.inworld_child_process import InworldChildProcess
 from src.dsp_inference.inworld_hop_handler import InworldHopHandler
 from src.dsp_inference.inworld_runtime_locator import InworldRuntimeLocator
+from src.dsp_inference.inworld_runtime_probe import InworldRuntimeProbe
 from src.dsp_inference.mlx_hop_handler import MlxHopHandler
 from src.dsp_inference.mlx_runtime_locator import MlxRuntimeLocator
 from src.dsp_inference.model_asset_catalog import ModelAssetCatalog
@@ -42,6 +43,7 @@ __all__ = [
     "InworldChildProcess",
     "InworldHopHandler",
     "InworldRuntimeLocator",
+    "InworldRuntimeProbe",
     "MlxHopHandler",
     "MlxRuntimeLocator",
     "ModelAssetCatalog",

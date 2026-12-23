@@ -2,11 +2,17 @@
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceDevice, InferenceDeviceInfo
-from src.dsp_nodes.denoise import DenoiseEngineChoice, DenoiseEngineId, DenoiseSpeedCheck
+from src.dsp_nodes.denoise import (
+    DenoiseEngine,
+    DenoiseEngineChoice,
+    DenoiseEngineId,
+    DenoiseSpeedCheck,
+    IDenoiseEngineFactory,
+)
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 
 
-class FakeDenoiseEngineFactory:
+class FakeDenoiseEngineFactory(IDenoiseEngineFactory):
     """Same methods as DenoiseEngineFactory; engine None = nothing installed."""
 
     PROCESSOR: InferenceDeviceInfo = InferenceDeviceInfo(InferenceDevice.CPU, "cpu", "Processor")
@@ -48,7 +54,7 @@ class FakeDenoiseEngineFactory:
         finally:
             pass
 
-    def m_create(self, choice: DenoiseEngineChoice) -> ServiceResult[FakeDenoiseEngine]:
+    def m_create(self, choice: DenoiseEngineChoice) -> ServiceResult[DenoiseEngine]:
         """Hand out the scripted engine."""
         try:
             self.m_created.append(choice.m_engine_id)
