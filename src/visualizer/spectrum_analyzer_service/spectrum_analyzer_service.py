@@ -106,7 +106,7 @@ class SpectrumAnalyzerService(ISpectrumSource):
             pass
 
     def __m_collect(self) -> int:
-        """Append the audio that arrived since the last picture; return its length."""
+        """Append the audio that arrived since the last picture; return its length (0 = none)."""
         try:
             if self.__m_tap.m_get_dropped_blocks() != self.__m_seen_drops:
                 self.__m_forget_audio()
@@ -122,8 +122,8 @@ class SpectrumAnalyzerService(ISpectrumSource):
                 history[-count:] = arrived[:count]
             self.__m_collected = min(self.__m_collected + count, self.__m_before.shape[0])
             return count
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError("Spectrum audio cannot be collected") from exc
         finally:
             pass
 
@@ -160,8 +160,10 @@ class SpectrumAnalyzerService(ISpectrumSource):
     ) -> np.ndarray:
         """Return the displayed levels of one side."""
         try:
-            if not ready or self.__m_analyzer.m_analyze_into(history, self.__m_levels_db) == 0:
+            if not ready:
                 self.__m_levels_db.fill(BlendedBandAnalyzer.FLOOR_DB)
+            elif self.__m_analyzer.m_analyze_into(history, self.__m_levels_db) == 0:
+                raise RuntimeError("Band levels cannot be computed")
             return fall.m_update(self.__m_levels_db, elapsed_s)
         except Exception as exc:
             raise RuntimeError("Spectrum side cannot be measured") from exc

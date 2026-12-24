@@ -11,7 +11,7 @@ import pytest
 
 from src.dsp_graph import GraphEdge
 from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
-from src.dsp_math import FftEngine
+from src.dsp_math import BlendedBandAnalyzer, FftEngine
 from src.visualizer.spectrum_constants import SpectrumConstants
 from src.visualizer.spectrum_tap import SpectrumTap
 from tests.support.counting_lock import CountingLock
@@ -394,6 +394,33 @@ class TestSpectrumAnalyzer:
                 band = Ref.s_Nearest(frame.m_freqs_hz, 3000.0)
                 near = frame.m_after_db[band - 1 : band + 2].max()
                 assert frame.m_active and abs(near) <= 0.5
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_broken_analyzer_raises_instead_of_showing_silence(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """RTA-R10: silence is a measurement; a failure reaches the stream, which logs it."""
+        try:
+            rig = SpectrumRig()
+            assert rig.m_service.m_start()
+            rig.m_process(Ref.s_Tone(1000.0, 48000, 48000).astype(np.float32))
+            with monkeypatch.context() as patch:
+                patch.setattr(BlendedBandAnalyzer, "m_analyze_into", lambda *_: 0)
+                with pytest.raises(RuntimeError):
+                    rig.m_frame()
+
+            def fail_to_read(*_: object) -> int:
+                """Stand in for a reader that breaks."""
+                raise ValueError("broken")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(SpectrumTap, "m_read_into", fail_to_read)
+                with pytest.raises(RuntimeError):
+                    rig.m_frame()
+            assert rig.m_frame().m_active
         except Exception:
             raise
         finally:
