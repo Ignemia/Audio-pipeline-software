@@ -110,22 +110,6 @@
       ]
     },
     {
-      "name": "BiquadSosCascade",
-      "stereotype": "class",
-      "change": "edit",
-      "layer": "dsp_math",
-      "module": "src/dsp_math/biquad_sos_cascade/biquad_sos_cascade.py",
-      "doc": "Adds state copy.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_copy_state_from",
-          "signature": "(source: BiquadSosCascade) -> bool",
-          "doc": "Copy filter state."
-        }
-      ]
-    },
-    {
       "name": "CurveKnots",
       "stereotype": "class",
       "change": "new",
@@ -415,6 +399,11 @@
           "doc": "Edges between bands."
         },
         {
+          "name": "s_HandlePositions",
+          "signature": "(frequencies: np.ndarray, kept: np.ndarray, manual: np.ndarray) -> tuple[np.ndarray, np.ndarray]",
+          "doc": "Extra filters beside hand-set slopes."
+        },
+        {
           "name": "s_RemovedRanges",
           "signature": "(settings: EqSettings) -> np.ndarray",
           "doc": "Merged regions."
@@ -495,7 +484,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/eq/eq_filter_bank/eq_filter_bank.py",
-      "doc": "Two cascades and a crossfade.",
+      "doc": "Two cascades, a warm-up and a crossfade.",
       "attributes": [],
       "methods": [
         {

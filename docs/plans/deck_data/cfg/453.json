@@ -1,1 +1,1 @@
-{"class_id":453,"class_name":"GateConstants","file":"src/dsp_nodes/gate/gate_constants/gate_constants.py","methods":{}}
+{"class_id":453,"class_name":"DenoiseTelemetryKeys","file":"src/dsp_nodes/denoise/denoise_telemetry_keys/denoise_telemetry_keys.py","methods":{}}
