@@ -243,4 +243,4 @@ CI: `.github/workflows/tests.yml` (lint; Windows Python 3.12–3.14 required, Wi
 ---
 
 ## 📄 License
-Free and open source under [AGPL-3.0-or-later](./LICENSE), with a commercial licence available for closed-source use: see [LICENSING.md](./LICENSING.md). Third-party parts: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+The Python version is experimental and completely free and open source under [AGPL-3.0-or-later](./LICENSE). The planned Rust version will be a closed-source application, bought once per major version and without DRM. Details, and why: [LICENSING.md](./LICENSING.md). Third-party parts: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

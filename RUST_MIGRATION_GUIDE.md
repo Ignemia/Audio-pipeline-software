@@ -4,6 +4,8 @@ This guide documents the technical roadmap, library ecosystem, and architectural
 
 > **Naming Note**: *ResonantAudio* is just an AI-generated placeholder name used during the Python POC so there is something to work with. Coming up with an original, creative product name is part of the Rust migration.
 
+> **Licence Note**: the Rust version will be closed source and bought once per major version, without DRM; this Python version stays AGPL-3.0-or-later. Its dependencies must therefore allow closed-source use (no GPL or AGPL crates). See [`LICENSING.md`](./LICENSING.md).
+
 ---
 
 ## 1. Python to Rust Component Mapping
