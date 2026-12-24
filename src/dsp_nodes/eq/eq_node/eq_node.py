@@ -13,7 +13,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import DspUnitConverter, ScratchBuffer
+from src.dsp_math import BypassCrossfader, DspUnitConverter, ScratchBuffer
 from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
@@ -54,6 +54,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
+            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.m_parameters = self.__m_config.m_snapshot_params()
             self.__m_request_design()
         except Exception as exc:
@@ -62,7 +63,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             pass
 
     def __m_request_design(self) -> bool:
-        """Design the current settings if they are new: on the worker when it runs, else here."""
+        """Have the current settings designed if they are new."""
         try:
             if self.__m_follower or not self.__m_config.m_check_consistency({}).m_is_ok():
                 return False
@@ -70,13 +71,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             if request == self.__m_requested:
                 return False
             self.__m_requested = request
-            if self.__m_worker.m_is_running():
-                return self.__m_worker.m_submit(*request)
-            result = EqDesigner.s_Design(*request)
-            design = result.m_get_data()
-            if result.m_is_err() or design is None:
-                raise RuntimeError(result.m_get_message())
-            return self.__m_slot.m_publish(design)
+            return self.__m_worker.m_submit(*request)
         except Exception as exc:
             raise RuntimeError(f"EQ design request failed: {exc}") from exc
         finally:
@@ -227,7 +222,10 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             pass
 
     def m_stop_async_worker(self) -> ServiceResult[bool]:
-        """Stop the design thread and finish any request it had not reached."""
+        """Stop the design thread and design any request it had not reached.
+
+        A thread too busy to stop in time takes this last request too, so only one designs.
+        """
         try:
             result = self.__m_worker.m_stop()
             self.__m_requested = None
