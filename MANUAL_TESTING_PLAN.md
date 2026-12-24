@@ -737,3 +737,17 @@ Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plan
 
 ### Observed Verification Notes
 - **Live Result**: pending.
+
+---
+
+## 🧪 Test Case 31 (BACKLOG.md "Listen to the equalizer voice presets", Task 14-002): Voice Presets
+
+1. Open the **Graphic EQ** popup, speak and choose each preset. Each sounds like its name, without clicks.
+2. Radio Host, Voice Clarity, ASMR, For Extreme Voices: switch **Pitch configuration**. Repeat with a low and a high voice.
+3. Move a point: the list shows Custom. Move Output gain: the preset stays.
+4. Save the curve as a preset, rename it, restart the app: it is still there. Delete it: the sound stays.
+5. Hide a preset. In Advanced mode, Show again brings it back. Flat cannot be hidden.
+6. Application Settings, **Reset Defaults**: your own presets are still in the list.
+
+### Observed Verification Notes
+- **Live Result**: pending.

@@ -689,10 +689,23 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [x] Implementation code review (2026-12-23, findings fixed)
   - [x] Write unit tests (Flat $0\text{ dB}$ identity test, band boost/cut accuracy, custom frequency spacing stability, analytical curve vs. empirical FFT impulse response match)
   - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
+    - [x] Integration testing
+    - [x] Smoke tests
     - [ ] Black box testing
     - [ ] Manual testing (Drag EQ band nodes vertically and horizontally in the browser popup, switch 7/10/15/Custom bands, and verify live tonal shaping)
+
+### Task 14-002: Voice Presets for the Equalizer (`src/dsp_nodes/eq/`, `src/config/`)
+- [ ] Ten built-in voice presets from research, a pitch configuration for four of them, Custom, own presets and hiding (plan `docs/plans/m14_002_voice_presets_plan.md`)
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review (2026-12-24)
+  - [x] Write unit tests (every curve within 1 dB of its points, library rules, upgrade to schema 8, API, recorded voices)
+  - [ ] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (listen to every preset with a low and a high voice)
 
 ---
 
@@ -706,8 +719,8 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [x] Implementation code review (2026-12-24, findings fixed)
   - [x] Write unit tests (a full-scale sine reads 0 ±0.5 dB in its band, fall of 35 ±2 dB/s, a +12 dB point reads 12 ±1 dB after minus before, flat gain exact within 0.1 dB)
   - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
+    - [x] Integration testing
+    - [x] Smoke tests
     - [ ] Black box testing
     - [ ] Manual testing (Speak into mic with Graphic EQ popup open and verify real-time vocal harmonics animate smoothly behind the EQ curve)
 

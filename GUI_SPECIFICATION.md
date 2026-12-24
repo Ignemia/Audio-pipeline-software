@@ -113,7 +113,11 @@ Popup of node `eq`; layout as in the mockup. The signal behaviour is in `DSP_SPE
   handles. In the last, each point shows two opposite gray handles that set its slope. A handle ends before the
   neighbouring point and inside the plot; a press takes the closest point or handle.
 - **Faders:** thin track with a short line as the handle in the accent colour, red when the band is removed.
-- **Presets:** a preset is a complete curve: it also sets the band frequencies of the chosen band count.
+- **Presets:** a preset is a complete curve of 15 bands; output gain and the locks stay. **Pitch configuration**
+  (Low / General / High, or Very deep / Very high) fits some of them to the user's own voice. Any manual change of
+  the curve selects "Custom", which can be saved under a name, renamed and deleted. Every preset except Flat can be
+  hidden; Advanced mode lists the hidden ones. Reset Defaults keeps own and hidden presets. Rules EP-R1 to EP-R7 and the curves:
+  [`m14_002_voice_presets_plan.md`](./docs/plans/m14_002_voice_presets_plan.md).
 - **Output gain:** -18 to +18 dB.
 
 | Id | Requirement |
@@ -127,7 +131,7 @@ While the equalizer popup is open, the voice moves behind the curve. Nothing is 
 
 | Id | Requirement |
 |---|---|
-| RTA-U1 | Own scale, -90 to 0 dBFS bottom to top, behind grid labels, lines and points; higher values are cut only when drawn |
+| RTA-U1 | Same dB per pixel as the curve: -51 to -8 dBFS bottom to top, behind grid labels, lines and points; values outside are cut only when drawn. The level after the equalizer is drawn without the output gain, so a point below 0 dB always shows as a drop |
 | RTA-U2 | "Spectrum" button in the header; off closes the stream |
 | RTA-U3 | "View A/B" button in the header; disabled while Spectrum is off |
 | RTA-U4 | Dragging a point stays smooth: own canvas layer, at most 30 pictures a second |

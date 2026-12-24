@@ -11,17 +11,21 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 ## Finish testing the visual equalizer (M14)
 
 - **Tag:** `Manual testing pending`
-- **State:** implemented with unit tests on 2026-12-22, **not** marked finished. Integration, smoke and API
-  tests were not run (FP-1 training was running), including `tests/test_api/test_eq_api.py` and the older API
-  and smoke tests edited for the equalizer. The popup has not been opened in a browser.
+- **State:** implemented, code reviewed; unit, API, integration and smoke tests pass (2026-12-24).
 - **Manual tests:** Test Case 29
+- **Issues:** none
+
+## Listen to the equalizer voice presets (M14 Task 14-002)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented, code reviewed and automatically tested on 2026-12-24. The High curves were never heard on a real high voice.
+- **Manual tests:** Test Case 31
 - **Issues:** none
 
 ## Finish testing the live spectrum (M15)
 
 - **Tag:** `Manual testing pending`
-- **State:** implemented with unit tests on 2026-12-24, **not** marked finished. Integration and smoke tests were
-  not run (FP-1 training was running).
+- **State:** implemented, code reviewed; unit, API, integration and smoke tests pass (2026-12-24).
 - **Covers:** the live spectrum behind the equalizer curve, the **Spectrum** and **View A/B** buttons
 - **Manual tests:** Test Case 30
 - **Issues:** none

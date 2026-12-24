@@ -369,7 +369,7 @@ All points removed gives silence. +18 dB is a plain boost.
 | EQ-R11 | Basic mode uses `pchip` whatever is stored |
 | EQ-R12 | A change during audio: no sample step above 1.5 times the steady maximum, new level within 0.5 dB after 60 ms, no filter design on the audio thread, no added latency, never louder than 1.1 times the loudest of the input and the two curves |
 | EQ-R13 | Lists not of length `bandCount`, frequencies not rising or under 4.9 Hz apart: rejected, nothing changes |
-| EQ-R14 | Saved gains equal to the old default (-14, -8, -5, -6, -2, 1, 4, 6, 2.5, 0 dB) become flat once; edited curves and chosen presets are kept |
+| EQ-R14 | Saved gains equal to the old default (-14, -8, -5, -6, -2, 1, 4, 6, 2.5, 0 dB) become flat once; edited curves are kept. Schema 8: a chosen old preset becomes Custom, the curve stays |
 | EQ-R15 | Band frequencies as in 8.1 |
 | EQ-R16 | The A/B audition copy sounds the same as the live node |
 

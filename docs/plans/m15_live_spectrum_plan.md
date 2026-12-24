@@ -45,7 +45,7 @@ Showing what you hear instead needs a tap in the listening path, and does not sh
 | RTA-R10 | Silence, a stopped engine or a lost connection makes the picture fall to nothing, never freeze |
 | RTA-R11 | Before and after end at the same sample: a flat gain shows exactly, within 0.1 dB |
 | RTA-R12 | No visible join: on speech the step from 1 to 2.5 kHz is at most 1.5 dB above that of a typical band pair |
-| RTA-U1 | Own scale, -90 to 0 dBFS bottom to top, behind grid labels, lines and points; higher values are cut only when drawn |
+| RTA-U1 | Same dB per pixel as the curve: -51 to -8 dBFS bottom to top, behind grid labels, lines and points; values outside are cut only when drawn. The level after the equalizer is drawn without the output gain, so a point below 0 dB always shows as a drop |
 | RTA-U2 | "Spectrum" button in the header; off closes the stream |
 | RTA-U3 | "View A/B" button in the header; disabled while Spectrum is off |
 | RTA-U4 | Dragging a point stays smooth: own canvas layer, at most 30 pictures a second |

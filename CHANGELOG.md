@@ -11,6 +11,15 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Voice Presets for the Equalizer (M14 task 14-002, implemented; listening tests open)
+
+- Flat, Radio Host, Voice Clarity, ASMR, Balanced, General Boost, Dynamic Voice, Less Nasal, For Extreme Voices and
+  Walkie Talkie replace the seven old presets. **Pitch configuration** fits four of them to low or high voices.
+- Changing the curve selects Custom. Own curves can be saved, renamed and deleted; presets can be hidden.
+- Reset Defaults keeps your own and hidden presets. If saved presets cannot be read, the file with them is copied first.
+- The spectrum behind the curve uses the curve's dB scale and leaves out the output gain.
+- Settings schema 8: a chosen old preset becomes Custom, the sound stays the same.
+
 ## Live Spectrum behind the Equalizer Curve (M15, implemented; integration and hands-on testing open)
 
 - While the equalizer popup is open, the real voice moves behind the curve: a cyan area after the equalizer and a
