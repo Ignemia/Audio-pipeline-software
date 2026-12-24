@@ -1,1 +1,1 @@
-{"class_id":301,"class_name":"AuditionConstants","file":"src/dsp_graph/audition_constants/audition_constants.py","methods":{}}
+{"class_id":301,"class_name":"TelemetryKeys","file":"src/dsp_core/telemetry_keys/telemetry_keys.py","methods":{}}

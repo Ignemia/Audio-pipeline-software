@@ -1,1 +1,1 @@
-{"class_id":510,"class_name":"LimiterReactionMode","file":"src/dsp_nodes/limiter/enums.py","methods":{}}
+{"class_id":510,"class_name":"HpfParamKeys","file":"src/dsp_nodes/highpass/hpf_param_keys/hpf_param_keys.py","methods":{}}

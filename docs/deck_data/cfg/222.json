@@ -1,1 +1,1 @@
-{"class_id":222,"class_name":"SampleCaptureState","file":"src/diagnostics/enums.py","methods":{}}
+{"class_id":222,"class_name":"DiagnosticsConstants","file":"src/diagnostics/diagnostics_constants/diagnostics_constants.py","methods":{}}

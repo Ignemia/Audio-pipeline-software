@@ -1,0 +1,499 @@
+{
+  "schema": 1,
+  "milestone_id": "m14",
+  "task_id": "14-002",
+  "version": "1.1",
+  "status": "implementing",
+  "title": "Voice Presets",
+  "summary": "Ready-made voice curves with a pitch configuration, own presets and hiding.",
+  "source_md": "docs/plans/m14_002_voice_presets_plan.md",
+  "research": [
+    {
+      "id": "VP-1",
+      "label": "ProSoundWeb, How to EQ speech for intelligibility",
+      "url": "https://www.prosoundweb.com/church-sound-how-to-eq-speech-for-maximum-intelligibility/"
+    },
+    {
+      "id": "VP-2",
+      "label": "Sound On Sound, nasal-sounding vocals",
+      "url": "https://www.soundonsound.com/sound-advice/q-can-use-eq-fix-my-nasal-sounding-vocals"
+    },
+    {
+      "id": "VP-3",
+      "label": "iZotope, How to EQ vocals",
+      "url": "https://www.izotope.com/en/learn/how-to-eq-vocals"
+    }
+  ],
+  "classes": [
+    {
+      "name": "EqVoicePreset",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_voice_preset/eq_voice_preset.py",
+      "doc": "Id, title and note of a built-in preset and its gains for every pitch it offers.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_gains",
+          "signature": "(pitch: VoicePitch | None) -> tuple[float, ...] | None",
+          "doc": "Return the gains of a pitch (None asks for the general one), or None without them."
+        },
+        {
+          "name": "m_list_references",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return the texts that name each curve: \"id\" alone, or \"id:pitch\" for each pitch."
+        }
+      ]
+    },
+    {
+      "name": "EqPresetCatalog",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_preset_catalog/eq_preset_catalog.py",
+      "doc": "Fifteen-band curves of every built-in preset, in the order they are listed.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_List",
+          "signature": "() -> tuple[EqVoicePreset, ...]",
+          "doc": "Return the built-in presets in display order."
+        },
+        {
+          "name": "s_Find",
+          "signature": "(preset_id: object) -> EqVoicePreset | None",
+          "doc": "Return the preset with this id, or None."
+        },
+        {
+          "name": "s_References",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return the reference of every curve: \"flat\", \"radio:low\", \"radio:general\" and so on."
+        },
+        {
+          "name": "s_GetPreset",
+          "signature": "(reference: object) -> dict[str, object] | None",
+          "doc": "Return the parameters of \"id\" or \"id:pitch\", or None; output gain is not part of them."
+        }
+      ]
+    },
+    {
+      "name": "EqOwnPreset",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/eq_own_preset/eq_own_preset.py",
+      "doc": "Id, name, curve and hidden flag of a saved preset; never changed in place.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_id",
+          "signature": "() -> str",
+          "doc": "Return the id made by the app."
+        },
+        {
+          "name": "m_get_title",
+          "signature": "() -> str",
+          "doc": "Return the name the user gave."
+        },
+        {
+          "name": "m_get_curve",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return a copy of the saved curve."
+        },
+        {
+          "name": "m_is_hidden",
+          "signature": "() -> bool",
+          "doc": "Return True when the user hid it from the list."
+        },
+        {
+          "name": "m_with_updates",
+          "signature": "(title: str | None, hidden: bool | None) -> 'EqOwnPreset'",
+          "doc": "Return a copy with another name or hidden flag."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return the form used in the settings file and by the API."
+        },
+        {
+          "name": "s_FromDict",
+          "signature": "(raw: object) -> ServiceResult['EqOwnPreset']",
+          "doc": "Read one saved entry; any wrong part refuses the whole entry."
+        }
+      ]
+    },
+    {
+      "name": "EqPresetRules",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/eq_preset_rules/eq_preset_rules.py",
+      "doc": "What an own preset may hold; the curve is judged by the eq node's own rules.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_CheckTitle",
+          "signature": "(raw: object) -> ServiceResult[str]",
+          "doc": "Return the name without outer spaces, or why it cannot be used."
+        },
+        {
+          "name": "s_CheckCurve",
+          "signature": "(raw: object) -> ServiceResult[dict[str, object]]",
+          "doc": "Return the curve in the node's canonical form, or what the node would refuse."
+        },
+        {
+          "name": "s_IsOwnId",
+          "signature": "(raw: object) -> bool",
+          "doc": "Return True for a text that can be the id of an own preset."
+        }
+      ]
+    },
+    {
+      "name": "EqPresetLibraryModel",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/eq_preset_library_model/eq_preset_library_model.py",
+      "doc": "Own presets in the order they were saved and the hidden built-in ids; never changed.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_own",
+          "signature": "() -> tuple[EqOwnPreset, ...]",
+          "doc": "Return the own presets."
+        },
+        {
+          "name": "m_find_own",
+          "signature": "(preset_id: str) -> EqOwnPreset | None",
+          "doc": "Return the own preset with this id, or None."
+        },
+        {
+          "name": "m_get_hidden_builtins",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return the ids of the hidden built-in presets."
+        },
+        {
+          "name": "m_get_problems",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return what was dropped while reading."
+        },
+        {
+          "name": "m_is_title_taken",
+          "signature": "(title: str, own_id: str) -> bool",
+          "doc": "Return True when a preset other than own_id has this name, ignoring case."
+        },
+        {
+          "name": "m_with_own",
+          "signature": "(preset: EqOwnPreset) -> ServiceResult['EqPresetLibraryModel']",
+          "doc": "Return the library with preset added, or put in place of the one with its id."
+        },
+        {
+          "name": "m_without_own",
+          "signature": "(preset_id: str) -> 'EqPresetLibraryModel'",
+          "doc": "Return the library without this own preset."
+        },
+        {
+          "name": "m_with_builtin_hidden",
+          "signature": "(preset_id: str, hidden: bool) -> ServiceResult['EqPresetLibraryModel']",
+          "doc": "Return the library with a built-in preset hidden or shown; Flat always shows."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return the form used in the settings file."
+        },
+        {
+          "name": "s_FromDict",
+          "signature": "(raw: object) -> 'EqPresetLibraryModel'",
+          "doc": "Read the saved section; a bad entry is dropped and named, the rest is kept."
+        }
+      ]
+    },
+    {
+      "name": "EqPresetLibraryService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/eq_preset_library_service/eq_preset_library_service.py",
+      "doc": "Every change is made and saved in one step; a refused change leaves all as it was.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_library",
+          "signature": "() -> ServiceResult[dict[str, object]]",
+          "doc": "Return the whole library."
+        },
+        {
+          "name": "m_save",
+          "signature": "(title: object, curve: object) -> ServiceResult[dict[str, object]]",
+          "doc": "Keep curve as a new own preset; the library also names its saved_id."
+        },
+        {
+          "name": "m_rename",
+          "signature": "(preset_id: str, title: object) -> ServiceResult[dict[str, object]]",
+          "doc": "Give an own preset another name."
+        },
+        {
+          "name": "m_set_hidden",
+          "signature": "(preset_id: str, hidden: object) -> ServiceResult[dict[str, object]]",
+          "doc": "Hide a preset from the list or show it again."
+        },
+        {
+          "name": "m_update",
+          "signature": "(preset_id: str, changes: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Apply \"title\", \"hidden\" or both; neither is applied when one of them is refused."
+        },
+        {
+          "name": "m_delete",
+          "signature": "(preset_id: str) -> ServiceResult[dict[str, object]]",
+          "doc": "Delete an own preset; an equalizer that showed it keeps its curve as Custom."
+        }
+      ]
+    },
+    {
+      "name": "EqPresetController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/eq_preset_controller/eq_preset_controller.py",
+      "doc": "Exposes /api/eq/presets: list, save, rename, hide and delete.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_register_routes",
+          "signature": "(router: ApiRouter) -> bool",
+          "doc": "Register the four routes."
+        },
+        {
+          "name": "m_get_presets",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "GET: the built-in and own presets."
+        },
+        {
+          "name": "m_save_preset",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "POST: keep a curve under a name."
+        },
+        {
+          "name": "m_update_preset",
+          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "PUT: rename an own preset, hide or show any preset but Flat."
+        },
+        {
+          "name": "m_delete_preset",
+          "signature": "(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "DELETE: remove an own preset."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "EqPresetCatalog",
+      "dst": "EqVoicePreset",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "EqPresetController",
+      "dst": "EqPresetLibraryService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "EqPresetLibraryService",
+      "dst": "EqPresetLibraryModel",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "EqPresetLibraryModel",
+      "dst": "EqOwnPreset",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "EqPresetLibraryService",
+      "dst": "EqPresetRules",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "save",
+      "title": "Saving a custom curve",
+      "participants": [
+        "EqPresetController",
+        "EqPresetLibraryService",
+        "EqPresetRules",
+        "EqPresetLibraryModel"
+      ],
+      "messages": [
+        {
+          "from": "EqPresetController",
+          "to": "EqPresetLibraryService",
+          "text": "save the named curve",
+          "note": "POST /api/eq/presets"
+        },
+        {
+          "from": "EqPresetLibraryService",
+          "to": "EqPresetRules",
+          "text": "check name and curve",
+          "note": "the equalizer node rules"
+        },
+        {
+          "from": "EqPresetLibraryService",
+          "to": "EqPresetLibraryModel",
+          "text": "add the preset",
+          "note": "written to the settings file at once"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Curves and catalogue",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/eq/eq_preset_catalog/eq_preset_catalog.py"
+      ],
+      "tests": [
+        "T-14002-01",
+        "T-14002-02"
+      ],
+      "gate": "the listed tests"
+    },
+    {
+      "id": "S2",
+      "title": "Own and hidden presets, schema 8, API",
+      "layer": "config",
+      "files": [
+        "src/config/eq_preset_library_service/eq_preset_library_service.py",
+        "src/api/eq_preset_controller/eq_preset_controller.py"
+      ],
+      "tests": [
+        "T-14002-03",
+        "T-14002-04",
+        "T-14002-05",
+        "T-14002-06"
+      ],
+      "gate": "the listed tests"
+    },
+    {
+      "id": "S3",
+      "title": "Preset bar and spectrum scale",
+      "layer": "frontend",
+      "files": [
+        "frontend/webapp/src/components/EqPresetBar.vue",
+        "frontend/webapp/src/workstation/eqPresets.ts"
+      ],
+      "tests": [
+        "T-14002-07"
+      ],
+      "gate": "webapp tests and screenshots"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-14002-01",
+      "file": "tests/test_dsp/test_eq_presets.py",
+      "name": "EP-R1, R7 curves",
+      "verifies": "EP-R1, R7 curves",
+      "threshold": "within 1 dB of every kept point",
+      "status": "written"
+    },
+    {
+      "id": "T-14002-02",
+      "file": "tests/test_dsp/test_eq_presets_voices.py",
+      "name": "Presets on the recorded voices",
+      "verifies": "Presets on the recorded voices",
+      "threshold": "loudness change -5 to +4 LU",
+      "status": "written"
+    },
+    {
+      "id": "T-14002-03",
+      "file": "tests/test_config/test_eq_preset_library.py",
+      "name": "EP-R4, R5, R6 library rules",
+      "verifies": "EP-R4, R5, R6 library rules",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-14002-04",
+      "file": "tests/test_config/test_eq_preset_transfer.py",
+      "name": "EP-R4 export and import",
+      "verifies": "EP-R4 export and import",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-14002-05",
+      "file": "tests/test_config/test_eq_preset_upgrade.py",
+      "name": "Upgrade to schema 8",
+      "verifies": "Upgrade to schema 8",
+      "threshold": "curves unchanged",
+      "status": "written"
+    },
+    {
+      "id": "T-14002-06",
+      "file": "tests/test_api/test_eq_preset_api.py",
+      "name": "Routes and refusals",
+      "verifies": "Routes and refusals",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-14002-07",
+      "file": "frontend/webapp/tests/eqPresets.test.ts",
+      "name": "EP-R2, R3 pitch and Custom",
+      "verifies": "EP-R2, R3 pitch and Custom",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-14002-08",
+      "file": "tests/test_api/test_profiles_api.py",
+      "name": "A profile never undoes a preset saved meanwhile",
+      "verifies": "A profile never undoes a preset saved meanwhile",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-14002-09",
+      "file": "frontend/webapp/tests/eqPresetStore.test.ts",
+      "name": "A late delete reply still clears the preset",
+      "verifies": "A late delete reply still clears the preset",
+      "threshold": "exact",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Pitch is a separate button, labelled Pitch configuration (user)."
+    },
+    {
+      "id": "D2",
+      "text": "Any manual change of the curve selects Custom (user)."
+    },
+    {
+      "id": "D3",
+      "text": "Own presets can be saved; presets can be hidden and shown again (user)."
+    },
+    {
+      "id": "D4",
+      "text": "The name \"For Extreme Voices\" says that it protects such voices (user)."
+    },
+    {
+      "id": "D5",
+      "text": "A preset always loads 15 bands and leaves the output gain alone."
+    },
+    {
+      "id": "D6",
+      "text": "The seven old presets are replaced."
+    }
+  ]
+}

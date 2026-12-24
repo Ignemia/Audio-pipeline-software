@@ -1,1 +1,1 @@
-{"class_id":436,"class_name":"CompressorDetectMode","file":"src/dsp_nodes/compressor/enums.py","methods":{}}
+{"class_id":436,"class_name":"CompressorParamKeys","file":"src/dsp_nodes/compressor/compressor_param_keys/compressor_param_keys.py","methods":{}}
