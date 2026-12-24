@@ -52,3 +52,14 @@ class TestRunnerPlaces:
             raise
         finally:
             pass
+
+    def test_a_run_that_goes_on_is_not_over(self) -> None:
+        """Also while it still reads stopped."""
+        try:
+            rows = [{"folder": "a", "state": "stopped"}, {"folder": "b", "state": "stopped"}]
+            marked = RunnerPlaces.s_MarkActive(rows, {"a": None})
+            assert [row["state"] for row in marked] == ["running", "stopped"]
+        except Exception:
+            raise
+        finally:
+            pass

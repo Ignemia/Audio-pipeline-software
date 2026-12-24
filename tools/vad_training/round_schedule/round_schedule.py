@@ -13,7 +13,8 @@ from tools.vad_training.round_clock import RoundClock
 class RoundSchedule:
     """GRU; HYBRID 5 from minute 9:30, and NEAT 5 once HYBRID 5 has trained 5 minutes; at the
     handover HYBRID 1 and 2; when those are over HYBRID 3, 4 and NEAT 1 to 4. HYBRID 5 and NEAT 5
-    have no time limit and end when all other HYBRID and NEAT runs are over.
+    have no time limit, keep one runner place of their method each, and end when all other
+    HYBRID and NEAT runs are over. NEAT 1 to 4 and HYBRID 1 to 4 share the other places in order.
 
     The handover is the first of: HYBRID 5 beats the best network of the round before, or the GRU
     time is up. Then the GRUs end. A method without runners holds nobody up.
@@ -156,7 +157,7 @@ class RoundSchedule:
                     may = due if seed == 4 else second
                 if may:
                     allowed.append(row)
-            return sorted(allowed, key=lambda row: self.s_Place(row)[0] == "neat")
+            return self.__m_places(rows, ready, allowed, slots)
         except Exception as exc:
             raise ValueError(f"nobody knows whose turn it is: {exc}") from exc
         finally:
@@ -205,7 +206,39 @@ class RoundSchedule:
             if long is None or slots.get("hybrid", 0) < 1 or long["state"] in self.ENDED:
                 return handover
             trained = float(long.get("status", {}).get("trained_seconds", 0.0))
-            return trained >= 60.0 * self.__m_clock.m_get()[RoundClock.AFTER]
+            wait = 60.0 * self.__m_clock.m_get()[RoundClock.AFTER]
+            return trained >= wait and long["rating"] is not None  # it has a network to hand on
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_places(
+        self, rows: list[dict[str, Any]], ready: list[dict[str, Any]],
+        allowed: list[dict[str, Any]], slots: dict[str, int],
+    ) -> list[dict[str, Any]]:
+        """Keep a runner place of each method for its long run; HYBRID first, then by number.
+
+        With one runner only there is no place to keep: the others go first, or they never would.
+        """
+        try:
+            long, waits = RoundClock.LONG_RUNS, {row["folder"] for row in ready}
+            full: set[str] = set()  # methods whose ordinary runs hold all places but the kept one
+            for row in rows:
+                kind, count = self.s_Place(row)[0], slots.get(self.s_Place(row)[0], 0)
+                coming = row["state"] in (*self.LIVE, "waiting") or row["folder"] in waits
+                if self.s_Place(row) not in long or not coming or count < 2:
+                    continue
+                busy = sum(1 for other in rows if other["state"] in self.LIVE
+                           and self.s_Place(other)[0] == kind and self.s_Place(other) not in long)
+                if busy >= count - 1:
+                    full.add(kind)
+            kept = [row for row in allowed
+                    if self.s_Place(row) in long or self.s_Place(row)[0] not in full]
+            return sorted(kept, key=lambda row: (
+                self.s_Place(row)[0] == "neat",
+                (self.s_Place(row) in long) != (slots.get(self.s_Place(row)[0], 0) > 1),
+                self.s_Place(row)[1]))
         except Exception:
             raise
         finally:

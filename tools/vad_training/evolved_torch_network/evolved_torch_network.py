@@ -37,6 +37,7 @@ class EvolvedTorchNetwork:
             self.__m_widths: list[int] = []
             self.__m_slots: list[dict[int, int]] = []
             self.__m_gates: list[int] = []  # gated neurons in each layer
+            self.__m_segments: int = 1
             self.__m_place()
             size, places = sum(self.__m_widths), len(self.__m_widths)
             self.__m_rows: list[int] = [
@@ -96,6 +97,16 @@ class EvolvedTorchNetwork:
         finally:
             pass
 
+    def m_set_segments(self, count: int) -> bool:
+        """Set into how many parts a training step cuts the hops; 1 keeps every value."""
+        try:
+            self.__m_segments = max(1, count)
+            return True
+        except TypeError:
+            return False
+        finally:
+            pass
+
     def m_get_count(self) -> int:
         """Return how many networks are trained."""
         try:
@@ -124,7 +135,11 @@ class EvolvedTorchNetwork:
             pass
 
     def m_forward(self, features: Any) -> Any:
-        """Return (networks, scenes, hops, outputs) values in (-1, 1) for (scenes, hops, inputs)."""
+        """Return (networks, scenes, hops, outputs) values in (-1, 1) for (scenes, hops, inputs).
+
+        With more than one segment (m_set_segments) a training step keeps only the values at the
+        segment borders and calculates each segment once more on the way back.
+        """
         try:
             torch = self.__m_torch
             weights, bias, leak = self.__m_values
@@ -141,26 +156,55 @@ class EvolvedTorchNetwork:
             leaks = leak[:, None].split(widths, dim=2)
             state = torch.zeros((*features.shape[:1], leak.shape[1]), device=bias.device)
             state = state.expand(len(self.__m_genomes), -1, -1)
-            steps = []
-            gated = any(self.__m_gates)
-            for hop in features.unbind(dim=1):
-                if gated:
-                    now = torch.matmul(hop, heard) + bias[:, None]
-                    state, last = self.__m_gated_hop(now, state, memory, onward, leaks)
-                    steps.append(last)
-                    continue
-                rest = torch.baddbmm(torch.matmul(hop, heard) + bias[:, None], state, memory)
-                fresh = []
-                for place, old in enumerate(state.split(widths, dim=2)):
-                    part, rest = rest.split((widths[place], rest.shape[2] - widths[place]), dim=2)
-                    fresh.append(torch.lerp(old, torch.tanh(part), leaks[place]))
-                    if place < len(onward):
-                        rest = torch.baddbmm(rest, fresh[-1], onward[place])
-                state = torch.cat(fresh, dim=2)
-                steps.append(fresh[-1])
-            return torch.stack(steps, dim=2)
+
+            def Run(part: Any, before: Any) -> tuple[Any, Any]:
+                """Return the outputs of these hops and the neurons after them."""
+                try:
+                    now, steps = before, []
+                    for hop in part.unbind(dim=1):
+                        heard_now = torch.matmul(hop, heard) + bias[:, None]
+                        if any(self.__m_gates):
+                            now, last = self.__m_gated_hop(heard_now, now, memory, onward, leaks)
+                        else:
+                            now, last = self.__m_plain_hop(heard_now, now, memory, onward, leaks)
+                        steps.append(last)
+                    return torch.stack(steps, dim=2), now
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            if self.__m_segments < 2 or not torch.is_grad_enabled():
+                return Run(features, state)[0]
+            outputs = []
+            for part in features.chunk(self.__m_segments, dim=1):
+                made, state = torch.utils.checkpoint.checkpoint(
+                    Run, part, state, use_reentrant=False
+                )
+                outputs.append(made)
+            return torch.cat(outputs, dim=2)
         except Exception as exc:
             raise RuntimeError(f"network run failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_plain_hop(
+        self, heard: Any, state: Any, memory: Any, onward: list[Any], leaks: tuple[Any, ...]
+    ) -> tuple[Any, Any]:
+        """Advance networks without gates one hop; returns all neurons and the outputs."""
+        try:
+            torch, fresh = self.__m_torch, []
+            rest = torch.baddbmm(heard, state, memory)
+            for place, old in enumerate(state.split(self.__m_widths, dim=2)):
+                part, rest = rest.split(
+                    (self.__m_widths[place], rest.shape[2] - self.__m_widths[place]), dim=2
+                )
+                fresh.append(torch.lerp(old, torch.tanh(part), leaks[place]))
+                if place < len(onward):
+                    rest = torch.baddbmm(rest, fresh[-1], onward[place])
+            return torch.cat(fresh, dim=2), fresh[-1]
+        except Exception:
+            raise
         finally:
             pass
 

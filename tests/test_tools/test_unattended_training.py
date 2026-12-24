@@ -132,7 +132,7 @@ class TestUnattendedTraining:
 
             monkeypatch.setattr(queue, "m_start_run", Start)
             assert queue.m_run(SLOTS) == 0
-            assert started[:5] == [f"NEAT {number}" for number in range(1, 6)]
+            assert sorted(started[:5]) == [f"NEAT {number}" for number in range(1, 6)]
         except Exception:
             raise
         finally:

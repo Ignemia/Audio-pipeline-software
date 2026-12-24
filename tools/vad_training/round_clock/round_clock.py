@@ -46,8 +46,8 @@ class RoundClock:
         NEURONS_MIN: (8, 1, 1000), NEURONS_MAX: (96, 1, 1000),
         LINKS_MIN: (256, 8, 100_000), LINKS_MAX: (4096, 8, 100_000), SCREEN: (60, 1, 95),
         SHARED: (20, 2, 200), PROTECTED: (10, 1, 1000), GUEST_NEURONS: (64, 0, 160),
-        CARD: (80, 20, 95), NEEDS_GRU: (4000, 0, 100_000), NEEDS_HYBRID: (2300, 0, 100_000),
-        NEEDS_NEAT: (600, 0, 100_000), HUNG: (15, 1, 1440),
+        CARD: (80, 20, 95), NEEDS_GRU: (4000, 0, 100_000), NEEDS_HYBRID: (1600, 0, 100_000),
+        NEEDS_NEAT: (800, 0, 100_000), HUNG: (15, 1, 1440),
     }
     STANDARD: dict[str, float] = {name: float(value[0]) for name, value in VALUES.items()}
     LOWEST: float = 1.0  # minutes of a part of a round

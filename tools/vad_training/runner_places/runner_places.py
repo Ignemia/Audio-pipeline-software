@@ -26,6 +26,20 @@ class RunnerPlaces:
         finally:
             pass
 
+    @staticmethod
+    def s_MarkActive(rows: list[dict[str, Any]], active: dict[str, Any]) -> list[dict[str, Any]]:
+        """Return the rows with every started run as running.
+
+        A run that goes on still reads "stopped" for some seconds, and would count as over.
+        """
+        try:
+            return [{**row, "state": "running"} if row["folder"] in active
+                    and row["state"] not in ("running", "paused") else row for row in rows]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_keep(
         self, rows: list[dict[str, Any]], active: list[str], slots: dict[str, int],
         tried: set[str],

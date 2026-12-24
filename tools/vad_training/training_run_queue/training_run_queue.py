@@ -305,6 +305,7 @@ class TrainingRunQueue:
             rows = [row for _, group in self.__m_store.m_read_phases() for row in group]
             if not rows:
                 raise RuntimeError("the plan cannot be read")
+            rows = RunnerPlaces.s_MarkActive(rows, self.__m_active)
             if self.__m_measurer.m_update(rows):
                 return False
             tried -= {r["folder"] for r in rows if r["state"] == "again"} - set(active)
