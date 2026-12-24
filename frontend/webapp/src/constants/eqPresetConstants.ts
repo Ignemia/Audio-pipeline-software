@@ -41,4 +41,5 @@ export const PRESET_TEXT = {
   badReply: 'The app sent a preset list that cannot be read.',
   notSent: 'Not saved yet. Please try again.',
   hiddenActive: 'Hidden from the list. It stays loaded.',
+  chainLoadFailed: 'The equalizer kept its curve: the voice presets could not be loaded.',
 } as const;

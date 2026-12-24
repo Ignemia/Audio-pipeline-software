@@ -81,11 +81,6 @@ export function bandLists(oldFreqs: number[], oldGains: number[], count: number)
   return listsFor(next, resampleGains(oldFreqs, oldGains, next));
 }
 
-/** The bands of a preset curve, on the fixed frequencies of its band count. */
-export function presetLists(presetGains: number[]): EqBandLists {
-  return listsFor(bandFrequencies(presetGains.length), [...presetGains]);
-}
-
 /** A typed or dragged frequency kept inside the range and between its neighbours. */
 export function clampBandFrequency(freqs: number[], index: number, wanted: number): number {
   const low = index > 0 ? Math.ceil((freqs[index - 1] + EQ_SPACING_HZ) * 100) / 100 : EQ_MIN_HZ;

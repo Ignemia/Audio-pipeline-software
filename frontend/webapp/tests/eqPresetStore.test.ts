@@ -16,7 +16,7 @@ registerHooks({
 });
 
 const { bridge, nodeStates, popup } = await import('../src/workstation/wsState.ts');
-const { deletePreset, eqPresetState, loadEqLibrary, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
+const { deletePreset, eqPresetState, loadEqLibrary, loadVoicePreset, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
 
 const FREQS = [100, 1000, 8000];
 const CURVE = {
@@ -104,4 +104,18 @@ test('a refused change gives the text of the backend', async () => {
   assert.equal(eqPresetState.error, '', 'shown at the name field, not in the bar');
   assert.equal(await deletePreset('p-1'), false);
   assert.equal(eqPresetState.error, 'That name is taken.');
+});
+
+test('an all-filter preset loads its voice preset in the pitch in use, or leaves the curve alone', async () => {
+  const curves = { low: [1, 1, 1], general: [2, 2, 2], high: [3, 3, 3] };
+  const library = libraryWith([]);
+  library.presets.push({ id: 'radio', title: 'Radio Host', note: '', hidden: false, curves } as never);
+  globalThis.fetch = (async () => envelope(library)) as typeof fetch;
+  const state = { ...equalizer(), _activePreset: 'radio:high' } as never as { gains: number[]; _activePreset: string };
+  assert.equal(await loadVoicePreset(state as never, 'radio'), true);
+  assert.deepEqual([state._activePreset, state.gains], ['radio:high', [3, 3, 3]]);
+  assert.equal(await loadVoicePreset(state as never, 'gone'), false);
+  globalThis.fetch = (async () => { throw new Error('down'); }) as typeof fetch;
+  assert.equal(await loadVoicePreset(state as never, 'flat'), false);
+  assert.deepEqual([state._activePreset, state.gains], ['radio:high', [3, 3, 3]]);
 });

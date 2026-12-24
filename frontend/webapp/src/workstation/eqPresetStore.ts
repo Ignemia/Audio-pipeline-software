@@ -81,6 +81,15 @@ export function choosePitch(pitch: VoicePitch): boolean {
   return apply(state, pitchKey(active.id, pitch));
 }
 
+/** Load a voice preset outside the popup, in the pitch in use; false when it could not be done. */
+export async function loadVoicePreset(state: NodeBaseState, presetId: string): Promise<boolean> {
+  const pitch = parsePresetKey(state._activePreset)?.pitch ?? eqPresetState.chosenPitch;
+  const reply = await fetchLibrary();
+  if (!reply.ok) return false;
+  const key = keyForOption(reply.library, presetId, pitch);
+  return key !== null && loadPreset(state, reply.library, key);
+}
+
 /** Send one change of the library and take the new list. Only one change runs at a time. */
 async function change(
   send: () => Promise<LibraryReply>, done: (savedId: string) => void = () => {}

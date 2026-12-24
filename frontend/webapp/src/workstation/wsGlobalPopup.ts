@@ -1,8 +1,10 @@
 // Port of the legacy global settings popup controller (mode cards, overarching preset, devices).
 import { reactive } from 'vue';
+import { PRESET_TEXT } from '../constants/eqPresetConstants';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import type { ConfigMode, NodeId } from '../types/pipeline';
-import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize } from './wsBridge';
+import { loadVoicePreset } from './eqPresetStore';
+import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize, showToast } from './wsBridge';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { outputRouting, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
 import { syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
@@ -108,7 +110,8 @@ export function applyGlobalPopup(): void {
   if (shouldApplyPreset && preset.apply) {
     globalState.activeOverarching = globalTemp.overarching;
     preset.apply(nodeStates);
-    for (const key of Object.keys(nodeStates) as NodeId[]) delete nodeStates[key]._activePreset;
+    // The equalizer keeps its preset name until its new voice preset is in.
+    for (const key of Object.keys(nodeStates) as NodeId[]) if (key !== 'eq') delete nodeStates[key]._activePreset;
   }
 
   globalState.mic = globalTemp.mic;
@@ -117,8 +120,16 @@ export function applyGlobalPopup(): void {
   globalState.buffer = globalTemp.buffer;
   player.setEngineBufferSize(parseInt(globalState.buffer, 10));
   const choice = globalTemp.monitorChoice || monitorChoiceOf(false, globalTemp.phones);
-  void applyMonitorChoice(choice).then(() => finishGlobalApply(shouldApplyPreset));
+  const equalizer = shouldApplyPreset && preset?.eqPreset ? loadChainEqualizer(preset.eqPreset) : Promise.resolve(true);
+  void Promise.all([applyMonitorChoice(choice), equalizer]).then(() => finishGlobalApply(shouldApplyPreset));
   ui.globalOpen = false;
+}
+
+/** The equalizer curve of an all-filter preset; says so when it could not be loaded. */
+async function loadChainEqualizer(presetId: string): Promise<boolean> {
+  const loaded = await loadVoicePreset(nodeStates.eq, presetId);
+  if (!loaded) showToast(PRESET_TEXT.chainLoadFailed, 'error');
+  return loaded;
 }
 
 function finishGlobalApply(shouldApplyPreset: boolean): void {
