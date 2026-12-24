@@ -64,8 +64,8 @@ class TestEqPresetTransfer:
         try:
             source = Rig(tmp_path / "a")
             own = source.m_save("Mine")
-            assert source.m_service.m_set_hidden("walkie", True).m_is_ok()
-            assert source.m_service.m_set_hidden(own, True).m_is_ok()
+            assert source.m_service.m_update("walkie", {"hidden": True}).m_is_ok()
+            assert source.m_service.m_update(own, {"hidden": True}).m_is_ok()
             exported = self.c_Export(source)
             assert SECTION in exported["sections"]
             probe = LoaderProbe(DefaultSettingsFactory.s_CreateDefaultDocument(), exported)
@@ -137,7 +137,7 @@ class TestEqPresetTransfer:
         try:
             rig = Rig(tmp_path)
             rig.m_save("Mine")
-            assert rig.m_service.m_set_hidden("asmr", True).m_is_ok()
+            assert rig.m_service.m_update("asmr", {"hidden": True}).m_is_ok()
             current = rig.m_store.m_get_document_snapshot()
             probe = LoaderProbe(current, payload)
             assert self.c_Library(probe.m_get_document()) == self.c_Library(current)

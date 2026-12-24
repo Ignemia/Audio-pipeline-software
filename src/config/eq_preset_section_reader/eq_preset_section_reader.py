@@ -1,0 +1,146 @@
+"""Reads the preset library section of a settings file, for loading and for importing."""
+
+from collections.abc import Callable
+
+from src.config.eq_own_preset import EqOwnPreset
+from src.config.eq_preset_library_constants import EqPresetLibraryConstants
+from src.config.eq_preset_library_model import EqPresetLibraryModel
+from src.config.settings_json_keys import SettingsJsonKeys
+
+
+class EqPresetSectionReader:
+    """Adds the usable entries of a section to a library and reports every refused one."""
+
+    SECTION: str = SettingsJsonKeys.EQ_PRESETS
+
+    def __init__(
+        self,
+        report_refused: Callable[[str, object, str], bool],
+        report_applied: Callable[[str, object, object], bool] | None = None,
+        can_replace: bool = False,
+    ) -> None:
+        """Keep where to report to.
+
+        report_refused gets the path, the value and the reason; report_applied gets the path,
+        the old and the new value. With can_replace an entry takes the place of the preset that
+        has its id, otherwise a second preset with the same id is refused.
+        """
+        try:
+            self.__m_report_refused: Callable[[str, object, str], bool] = report_refused
+            self.__m_report_applied: Callable[[str, object, object], bool] | None = report_applied
+            self.__m_can_replace: bool = can_replace
+        except Exception as exc:
+            raise ValueError("Failed to initialize EqPresetSectionReader") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_ReadSaved(section: object) -> EqPresetLibraryModel:
+        """Read the section of the settings file; the library names what was dropped."""
+        try:
+            problems: list[str] = []
+
+            def note_problem(path: str, _value: object, reason: str) -> bool:
+                """Remember one refused part as text."""
+                try:
+                    problems.append(f"{path}: {reason}")
+                    return True
+                except Exception:
+                    return False
+                finally:
+                    pass
+
+            library = EqPresetSectionReader(note_problem).m_read(section, EqPresetLibraryModel())
+            return EqPresetLibraryModel(
+                library.m_get_own(), library.m_get_hidden_builtins(), problems
+            )
+        except Exception as exc:
+            return EqPresetLibraryModel(problems=(f"{EqPresetSectionReader.SECTION}: {exc}",))
+        finally:
+            pass
+
+    def m_read(self, section: object, base: EqPresetLibraryModel) -> EqPresetLibraryModel:
+        """Return base with the own presets and the hidden list of the section."""
+        try:
+            keys = EqPresetLibraryConstants
+            if section is None:
+                return base
+            if not isinstance(section, dict):
+                self.__m_report_refused(self.SECTION, section, keys.MSG_SECTION)
+                return base
+            for key, value in section.items():
+                if key not in (keys.KEY_OWN, keys.KEY_HIDDEN):
+                    self.__m_report_refused(f"{self.SECTION}.{key}", value, keys.MSG_UNKNOWN_KEY)
+            library = base
+            if keys.KEY_OWN in section:
+                library = self.__m_add_own(section[keys.KEY_OWN], library)
+            if keys.KEY_HIDDEN in section:
+                library = self.__m_take_hidden(section[keys.KEY_HIDDEN], library)
+            return library
+        except Exception as exc:
+            self.__m_report_refused(self.SECTION, None, str(exc))
+            return base
+        finally:
+            pass
+
+    def __m_add_own(self, entries: object, library: EqPresetLibraryModel) -> EqPresetLibraryModel:
+        """Return library with every usable own preset of the list."""
+        try:
+            keys = EqPresetLibraryConstants
+            path = f"{self.SECTION}.{keys.KEY_OWN}"
+            if not isinstance(entries, list):
+                self.__m_report_refused(path, entries, keys.MSG_LIST)
+                return library
+            for index, entry in enumerate(entries):
+                entry_path = f"{path}[{index}]"
+                parsed = EqOwnPreset.s_FromDict(entry)
+                preset = parsed.m_get_data()
+                if parsed.m_is_err() or preset is None:
+                    self.__m_report_refused(entry_path, entry, parsed.m_get_message())
+                    continue
+                is_known = library.m_find_own(preset.m_get_id()) is not None
+                if is_known and not self.__m_can_replace:
+                    self.__m_report_refused(entry_path, entry, keys.MSG_DUPLICATE_ID)
+                    continue
+                added = library.m_with_own(preset)
+                grown = added.m_get_data()
+                if added.m_is_err() or grown is None:
+                    self.__m_report_refused(entry_path, entry, added.m_get_message())
+                    continue
+                library = grown
+                if self.__m_report_applied is not None:
+                    self.__m_report_applied(entry_path, None, preset.m_get_title())
+            return library
+        except Exception as exc:
+            raise ValueError("Failed to read the own presets") from exc
+        finally:
+            pass
+
+    def __m_take_hidden(
+        self, preset_ids: object, library: EqPresetLibraryModel
+    ) -> EqPresetLibraryModel:
+        """Return library with this list of hidden built-in presets instead of its own."""
+        try:
+            keys = EqPresetLibraryConstants
+            path = f"{self.SECTION}.{keys.KEY_HIDDEN}"
+            if not isinstance(preset_ids, list):
+                self.__m_report_refused(path, preset_ids, keys.MSG_LIST)
+                return library
+            chosen = EqPresetLibraryModel(library.m_get_own())
+            for index, preset_id in enumerate(preset_ids):
+                changed = chosen.m_with_builtin_hidden(preset_id, True)
+                grown = changed.m_get_data()
+                if changed.m_is_err() or grown is None:
+                    self.__m_report_refused(
+                        f"{path}[{index}]", preset_id, keys.MSG_UNKNOWN_HIDDEN
+                    )
+                    continue
+                chosen = grown
+            before = library.m_get_hidden_builtins()
+            if self.__m_report_applied is not None and chosen.m_get_hidden_builtins() != before:
+                self.__m_report_applied(path, list(before), preset_ids)
+            return chosen
+        except Exception as exc:
+            raise ValueError("Failed to read the hidden presets") from exc
+        finally:
+            pass

@@ -20,6 +20,11 @@ class EqConstants:
         8000.0,
         16000.0,
     )
+    # The bands of the built-in presets.
+    PRESET_FREQUENCIES: tuple[float, ...] = (
+        25.0, 40.0, 63.0, 100.0, 160.0, 250.0, 400.0, 630.0,
+        1000.0, 1600.0, 2500.0, 4000.0, 6300.0, 10000.0, 16000.0,
+    )  # fmt: skip
     MIN_GAIN_DB: float = -18.0
     MAX_GAIN_DB: float = 18.0
     MIN_FREQUENCY_HZ: float = 20.0
@@ -62,5 +67,5 @@ class EqConstants:
     MSG_LENGTHS: str = (
         "EQ lists (frequencies, gains, slopes, slopeManual) must all have bandCount entries"
     )
-    MSG_SPACING: str = "EQ frequencies must rise by at least 4.9 Hz"
+    MSG_SPACING: str = f"EQ frequencies must rise by at least {MIN_SPACING_HZ} Hz"
     MSG_UNKNOWN_PRESET: str = "Unknown EQ preset"

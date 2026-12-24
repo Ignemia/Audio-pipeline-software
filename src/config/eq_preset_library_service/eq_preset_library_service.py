@@ -123,24 +123,6 @@ class EqPresetLibraryService:
         finally:
             pass
 
-    def m_rename(self, preset_id: str, title: object) -> ServiceResult[dict[str, object]]:
-        """Give an own preset another name."""
-        try:
-            return self.m_update(preset_id, {EqPresetLibraryConstants.KEY_TITLE: title})
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Preset rename failed: {exc}", StatusCode.ERROR)
-        finally:
-            pass
-
-    def m_set_hidden(self, preset_id: str, hidden: object) -> ServiceResult[dict[str, object]]:
-        """Hide a preset from the list or show it again."""
-        try:
-            return self.m_update(preset_id, {EqPresetLibraryConstants.KEY_HIDDEN: hidden})
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Preset hide failed: {exc}", StatusCode.ERROR)
-        finally:
-            pass
-
     def m_update(
         self, preset_id: str, changes: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:

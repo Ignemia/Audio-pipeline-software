@@ -20,8 +20,8 @@ class TestEqPresetLibrary:
             rig = Rig(tmp_path)
             preset_id = rig.m_save("  My Voice  ")
             assert re.fullmatch(Rules.OWN_ID_PATTERN, preset_id)
-            assert rig.m_service.m_set_hidden("radio", True).m_is_ok()
-            assert rig.m_service.m_set_hidden(preset_id, True).m_is_ok()
+            assert rig.m_service.m_update("radio", {"hidden": True}).m_is_ok()
+            assert rig.m_service.m_update(preset_id, {"hidden": True}).m_is_ok()
             again = Rig(tmp_path)
             assert again.m_library()["own"] == [
                 {"id": preset_id, "title": "My Voice", "hidden": True, "curve": Rig.s_Curve()}
@@ -122,7 +122,7 @@ class TestEqPresetLibrary:
             full = rig.m_service.m_save("One more", Rig.s_Curve())
             assert full.m_get_message() == Rules.MSG_LIMIT
             assert len(rig.m_titles()) == 50
-            assert rig.m_service.m_rename(ids[0], "Renamed when full").m_is_ok()
+            assert rig.m_service.m_update(ids[0], {"title": "Renamed when full"}).m_is_ok()
             assert rig.m_service.m_delete(ids[1]).m_is_ok()
             rig.m_save("One more")
             assert len(Rig(tmp_path).m_titles()) == 50
@@ -137,12 +137,12 @@ class TestEqPresetLibrary:
             rig = Rig(tmp_path)
             first = rig.m_save("First")
             rig.m_save("Second")
-            assert rig.m_service.m_rename(first, "FIRST").m_is_ok()
-            taken = rig.m_service.m_rename(first, "second")
+            assert rig.m_service.m_update(first, {"title": "FIRST"}).m_is_ok()
+            taken = rig.m_service.m_update(first, {"title": "second"})
             assert taken.m_get_message() == Rules.MSG_TITLE_TAKEN
-            builtin = rig.m_service.m_rename("radio", "Mine")
+            builtin = rig.m_service.m_update("radio", {"title": "Mine"})
             assert builtin.m_get_message() == Rules.MSG_RENAME_BUILTIN
-            unknown = rig.m_service.m_rename("p-missing", "Mine")
+            unknown = rig.m_service.m_update("p-missing", {"title": "Mine"})
             assert unknown.m_get_message() == Rules.MSG_UNKNOWN_ID
             assert rig.m_titles() == ["FIRST", "Second"]
         except Exception:
@@ -156,16 +156,17 @@ class TestEqPresetLibrary:
             rig = Rig(tmp_path)
             own = rig.m_save("Mine")
             for preset_id in ("walkie", "asmr", "walkie", own):
-                assert rig.m_service.m_set_hidden(preset_id, True).m_is_ok()
+                assert rig.m_service.m_update(preset_id, {"hidden": True}).m_is_ok()
             assert rig.m_hidden() == ["asmr", "walkie", own]
-            flat = rig.m_service.m_set_hidden("flat", True)
+            flat = rig.m_service.m_update("flat", {"hidden": True})
             assert flat.m_get_message() == Rules.MSG_FLAT_VISIBLE
-            assert rig.m_service.m_set_hidden("flat", False).m_is_ok()
-            assert rig.m_service.m_set_hidden("asmr", False).m_is_ok()
-            assert rig.m_service.m_set_hidden(own, False).m_is_ok()
+            assert rig.m_service.m_update("flat", {"hidden": False}).m_is_ok()
+            assert rig.m_service.m_update("asmr", {"hidden": False}).m_is_ok()
+            assert rig.m_service.m_update(own, {"hidden": False}).m_is_ok()
             assert rig.m_hidden() == ["walkie"]
-            assert rig.m_service.m_set_hidden("asmr", "yes").m_is_err()
-            assert rig.m_service.m_set_hidden("nope", True).m_get_message() == Rules.MSG_UNKNOWN_ID
+            assert rig.m_service.m_update("asmr", {"hidden": "yes"}).m_is_err()
+            unknown = rig.m_service.m_update("nope", {"hidden": True})
+            assert unknown.m_get_message() == Rules.MSG_UNKNOWN_ID
         except Exception:
             raise
         finally:
@@ -194,7 +195,7 @@ class TestEqPresetLibrary:
             rig = Rig(tmp_path)
             own = rig.m_save("Mine")
             rig.m_set_equalizer(f"own:{own}")
-            assert rig.m_service.m_set_hidden(own, True).m_is_ok()
+            assert rig.m_service.m_update(own, {"hidden": True}).m_is_ok()
             assert rig.m_equalizer().m_get_active_preset() == f"own:{own}"
             params = rig.m_equalizer().m_get_params()
             assert rig.m_service.m_delete(own).m_is_ok()

@@ -114,7 +114,7 @@ class TestSchema8Upgrade:
         try:
             rig = Rig(tmp_path)
             rig.m_set_equalizer("boost")
-            assert rig.m_service.m_set_hidden("asmr", True).m_is_ok()
+            assert rig.m_service.m_update("asmr", {"hidden": True}).m_is_ok()
             probe = LoaderProbe(
                 rig.m_store.m_get_document_snapshot(), self.c_Old("bright", [3.0] * 10)
             )

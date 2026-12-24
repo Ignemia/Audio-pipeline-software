@@ -42,15 +42,6 @@ class EqOwnPreset:
         finally:
             pass
 
-    def m_get_curve(self) -> dict[str, object]:
-        """Return a copy of the saved curve."""
-        try:
-            return deepcopy(self.__m_curve)
-        except Exception:
-            return {}
-        finally:
-            pass
-
     def m_is_hidden(self) -> bool:
         """Return True when the user hid it from the list."""
         try:

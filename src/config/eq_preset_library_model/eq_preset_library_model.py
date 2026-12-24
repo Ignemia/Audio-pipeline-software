@@ -4,7 +4,6 @@ from collections.abc import Iterable
 
 from src.config.eq_own_preset import EqOwnPreset
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
-from src.config.settings_json_keys import SettingsJsonKeys
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqPresetCatalog
 
@@ -121,7 +120,7 @@ class EqPresetLibraryModel:
                 return ServiceResult.s_Err(
                     EqPresetLibraryConstants.MSG_UNKNOWN_ID, StatusCode.INVALID_PARAMETER
                 )
-            if hidden and preset_id == EqPresetLibraryConstants.FIXED_PRESET_ID:
+            if hidden and preset_id == EqPresetCatalog.FLAT_ID:
                 return ServiceResult.s_Err(
                     EqPresetLibraryConstants.MSG_FLAT_VISIBLE, StatusCode.INVALID_PARAMETER
                 )
@@ -142,61 +141,5 @@ class EqPresetLibraryModel:
             }
         except Exception as exc:
             raise ValueError("Failed to serialize the preset library") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_FromDict(raw: object) -> "EqPresetLibraryModel":
-        """Read the saved section; a bad entry is dropped and named, the rest is kept."""
-        try:
-            keys = EqPresetLibraryConstants
-            section = SettingsJsonKeys.EQ_PRESETS
-            if raw is None:
-                return EqPresetLibraryModel()
-            if not isinstance(raw, dict):
-                return EqPresetLibraryModel(problems=(f"{section}: {keys.MSG_SECTION}",))
-            problems = [
-                f"{section}.{key}: {keys.MSG_UNKNOWN_KEY}"
-                for key in raw
-                if key not in (keys.KEY_OWN, keys.KEY_HIDDEN)
-            ]
-            library = EqPresetLibraryModel()
-            saved_own = raw.get(keys.KEY_OWN, [])
-            if not isinstance(saved_own, list):
-                problems.append(f"{section}.{keys.KEY_OWN}: {keys.MSG_LIST}")
-                saved_own = []
-            for index, entry in enumerate(saved_own):
-                where = f"{section}.{keys.KEY_OWN}[{index}]"
-                parsed = EqOwnPreset.s_FromDict(entry)
-                preset = parsed.m_get_data()
-                if parsed.m_is_err() or preset is None:
-                    problems.append(f"{where}: {parsed.m_get_message()}")
-                    continue
-                if library.m_find_own(preset.m_get_id()) is not None:
-                    problems.append(f"{where}: {keys.MSG_DUPLICATE_ID}")
-                    continue
-                added = library.m_with_own(preset)
-                grown = added.m_get_data()
-                if added.m_is_err() or grown is None:
-                    problems.append(f"{where}: {added.m_get_message()}")
-                    continue
-                library = grown
-            saved_hidden = raw.get(keys.KEY_HIDDEN, [])
-            if not isinstance(saved_hidden, list):
-                problems.append(f"{section}.{keys.KEY_HIDDEN}: {keys.MSG_LIST}")
-                saved_hidden = []
-            for index, preset_id in enumerate(saved_hidden):
-                changed = library.m_with_builtin_hidden(preset_id, True)
-                grown = changed.m_get_data()
-                if changed.m_is_err() or grown is None:
-                    where = f"{section}.{keys.KEY_HIDDEN}[{index}]"
-                    problems.append(f"{where}: {keys.MSG_UNKNOWN_HIDDEN}")
-                    continue
-                library = grown
-            return EqPresetLibraryModel(
-                library.m_get_own(), library.m_get_hidden_builtins(), problems
-            )
-        except Exception as exc:
-            return EqPresetLibraryModel(problems=(f"{SettingsJsonKeys.EQ_PRESETS}: {exc}",))
         finally:
             pass

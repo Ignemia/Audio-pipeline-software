@@ -15,17 +15,15 @@ class EqPresetCatalog:
     docs/dsp_research/eq_voice_presets.md.
     """
 
-    FREQUENCIES: ClassVar[tuple[float, ...]] = (
-        25.0, 40.0, 63.0, 100.0, 160.0, 250.0, 400.0, 630.0,
-        1000.0, 1600.0, 2500.0, 4000.0, 6300.0, 10000.0, 16000.0,
-    )  # fmt: skip
+    FLAT_ID: str = "flat"
+    FREQUENCIES: ClassVar[tuple[float, ...]] = EqConstants.PRESET_FREQUENCIES
     CUT: float = EqConstants.REMOVE_GAIN_DB
     EXTREME_NOTE: str = (
         "For very high or very deep voices. Keeps them natural; does not change your pitch."
     )
     PRESETS: ClassVar[tuple[EqVoicePreset, ...]] = (
         EqVoicePreset(
-            "flat",
+            FLAT_ID,
             "Flat",
             {VoicePitch.GENERAL: (0.0,) * len(FREQUENCIES)},
         ),
