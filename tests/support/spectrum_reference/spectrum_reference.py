@@ -7,6 +7,8 @@ class SpectrumReference:
     """Band layout from the specification (centres 1000 * G^(k/12), G = 10^0.3) and signals."""
 
     OCTAVE_RATIO: float = 10.0**0.3
+    AUDIBLE_DB: float = -60.0
+    FRAMES_NEEDED: int = 20  # audible pictures a band needs before its median says anything
 
     @classmethod
     def c_Centers(cls, rate: int) -> np.ndarray:
@@ -87,6 +89,22 @@ class SpectrumReference:
             spectrum[0] = spectrum[-1] = 0.0
             noise = np.fft.irfft(spectrum, period)
             return np.tile(noise * (0.05 / np.std(noise)), repeats).astype(np.float32)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_MedianShift(before: np.ndarray, after: np.ndarray) -> np.ndarray:
+        """After minus before in every band while the voice is audible there; NaN if it is not."""
+        try:
+            audible = before > SpectrumReference.AUDIBLE_DB
+            shift = np.full(before.shape[1], np.nan)
+            enough = np.sum(audible, axis=0) >= SpectrumReference.FRAMES_NEEDED
+            for band in np.flatnonzero(enough):
+                rows = audible[:, band]
+                shift[band] = np.median(after[rows, band] - before[rows, band])
+            return shift
         except Exception:
             raise
         finally:

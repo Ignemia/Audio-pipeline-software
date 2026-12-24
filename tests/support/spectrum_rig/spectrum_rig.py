@@ -24,19 +24,25 @@ class SpectrumRig:
         rate: int = 48000,
         block: int = 480,
         in_chain: bool = True,
+        pipeline: AudioPipelineService | None = None,
     ) -> None:
-        """Wire the graph; without eq_node a unity gain stands in under the id "eq"."""
+        """Wire the graph; without eq_node a unity gain stands in under the id "eq".
+
+        A given pipeline is used as it is; it has to contain its own "eq" node.
+        """
         try:
             self.m_rate: int = rate
             self.m_block: int = block
             self.m_eq: AudioNode = eq_node or DummyGainNode("eq", "Eq", 1.0)
-            graph = AudioGraphService()
-            graph.m_register_node(DummyGainNode("input", "In", 1.0))
-            graph.m_register_node(self.m_eq)
-            graph.m_register_node(DummyGainNode("output", "Out", 1.0))
-            path = ["input", "eq", "output"] if in_chain else ["input", "output"]
-            graph.m_replace_edges([GraphEdge(a, b) for a, b in pairwise(path)])
-            self.m_pipeline: AudioPipelineService = AudioPipelineService(graph, rate, block)
+            if pipeline is None:
+                graph = AudioGraphService()
+                graph.m_register_node(DummyGainNode("input", "In", 1.0))
+                graph.m_register_node(self.m_eq)
+                graph.m_register_node(DummyGainNode("output", "Out", 1.0))
+                path = ["input", "eq", "output"] if in_chain else ["input", "output"]
+                graph.m_replace_edges([GraphEdge(a, b) for a, b in pairwise(path)])
+                pipeline = AudioPipelineService(graph, rate, block)
+            self.m_pipeline: AudioPipelineService = pipeline
             assert self.m_pipeline.m_update_sample_rate(rate).m_is_ok()
             self.m_clock: VirtualClock = VirtualClock(100.0)
             self.m_tap: SpectrumTap = SpectrumTap()

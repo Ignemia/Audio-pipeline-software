@@ -15,8 +15,6 @@ CLEAN = SampleAudioConstants.CLEAN_NAMES
 ALL_VOICES = CLEAN + SampleAudioConstants.NOISY_NAMES
 CLIP_S = 8.0
 SETTLE_FRAMES = 15  # the collected audio is complete and the first rise is over
-AUDIBLE_DB = -60.0
-FRAMES_NEEDED = 20  # a band needs this many audible pictures before its median says anything
 # Deeper than this, and a quarter octave next to it, the analyser's window reads the louder
 # neighbouring bands and not the curve itself.
 CUT_DB = -10.0
@@ -35,21 +33,6 @@ class TestSpectrumVoiceSamples:
             assert all(frame.m_active for frame in frames)
             before = np.array([frame.m_before_db for frame in frames])
             return frames[0].m_freqs_hz, before, np.array([f.m_after_db for f in frames])
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @staticmethod
-    def c_MedianShift(before: np.ndarray, after: np.ndarray) -> np.ndarray:
-        """After minus before in every band while the voice is audible there; NaN if it is not."""
-        try:
-            audible = before > AUDIBLE_DB
-            shift = np.full(before.shape[1], np.nan)
-            for band in np.flatnonzero(np.sum(audible, axis=0) >= FRAMES_NEEDED):
-                rows = audible[:, band]
-                shift[band] = np.median(after[rows, band] - before[rows, band])
-            return shift
         except Exception:
             raise
         finally:
@@ -131,7 +114,7 @@ class TestSpectrumVoiceSamples:
             drawn_hz = np.asarray(report["freqs_hz"], dtype=np.float64)
             drawn_db = np.asarray(report["response_db"], dtype=np.float64)
             drawn = np.interp(np.log(freqs), np.log(drawn_hz), drawn_db)
-            shift = self.c_MedianShift(before, after)
+            shift = Ref.s_MedianShift(before, after)
             measured = (freqs >= 200.0) & ~np.isnan(shift)
             lowest_near = np.array(
                 [
@@ -158,7 +141,7 @@ class TestSpectrumVoiceSamples:
             freqs, before, after = self.c_Pictures(
                 SpectrumRig(node), SampleAudio.s_Named(name, CLIP_S)
             )
-            shift = self.c_MedianShift(before, after)
+            shift = Ref.s_MedianShift(before, after)
             low = (freqs < 120.0) & ~np.isnan(shift)
             high = (freqs > 400.0) & ~np.isnan(shift)
             assert np.sum(low) >= 3 and np.sum(high) >= 30
