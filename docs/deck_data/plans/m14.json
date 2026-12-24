@@ -873,6 +873,14 @@
         "T-14001-10"
       ],
       "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "T-14001-11",
+      "file": "tests/smoke/test_smoke_nodes.py",
+      "name": "Smoke test on the recorded voice",
+      "verifies": "A shaped curve raises the lows and lowers the highs of a real voice",
+      "threshold": "within 1.5 dB",
+      "status": "written"
     }
   ],
   "tests": [

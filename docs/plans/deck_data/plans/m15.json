@@ -498,6 +498,14 @@
       "verifies": "The spectrum follows the shaped curve until the bypass; also the smoke test",
       "threshold": "see the test docstrings",
       "status": "written"
+    },
+    {
+      "id": "T-15001-09",
+      "file": "frontend/webapp/tests/eqPlotNotice.test.ts",
+      "name": "The line on the plot",
+      "verifies": "Missing curve, missing spectrum, no live audio and silence are told apart",
+      "threshold": "exact",
+      "status": "written"
     }
   ],
   "decisions": [
