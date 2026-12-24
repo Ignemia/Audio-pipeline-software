@@ -15,14 +15,15 @@ class EqPresetLibraryConstants:
     OWN_ID_PREFIX: str = "p-"
     OWN_ID_PATTERN: str = r"[a-z0-9-]{1,40}"
     ACTIVE_OWN_PREFIX: str = "own:"
-    CURVE_KEYS: tuple[str, ...] = (
+    # These describe one curve together: all of them fit, or none can be used.
+    BAND_KEYS: tuple[str, ...] = (
         EqParamKeys.BAND_COUNT,
         EqParamKeys.FREQUENCIES,
         EqParamKeys.GAINS,
         EqParamKeys.SLOPES,
         EqParamKeys.SLOPE_MANUAL,
-        EqParamKeys.CURVE_TYPE,
     )
+    CURVE_KEYS: tuple[str, ...] = (*BAND_KEYS, EqParamKeys.CURVE_TYPE)
 
     KEY_FREQUENCIES: str = "frequencies"
     KEY_PRESETS: str = "presets"

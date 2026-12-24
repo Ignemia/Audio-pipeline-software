@@ -42,6 +42,14 @@ class StorageConstants:
     MSG_PRESETS_NOT_KEPT: str = (
         "Some equalizer presets could not be read, and the file with them could not be copied."
     )
+    DAMAGED_CURVE_MARK: str = "damaged-equalizer"
+    MSG_CURVE_KEPT: str = (
+        "Some saved equalizer settings could not be read. The file with them is kept as {name}."
+    )
+    MSG_CURVE_NOT_KEPT: str = (
+        "Some saved equalizer settings could not be read, and the file with them could not be "
+        "copied."
+    )
     MSG_NEWER_OLD_USED: str = (
         "Your settings were saved by a newer version of the app and are kept as {name}. "
         "Your last settings from before that are used."

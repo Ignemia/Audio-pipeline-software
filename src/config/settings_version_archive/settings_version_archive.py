@@ -56,26 +56,45 @@ class SettingsVersionArchive:
             pass
 
     def m_keep_damaged_presets(self, raw_text: str) -> str:
-        """Copy a file whose presets were refused, because the next save leaves them out.
+        """Copy a file whose presets were refused and return what to tell the user."""
+        try:
+            name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_PRESETS_MARK)
+            return StorageConstants.MSG_PRESETS_KEPT.format(name=name)
+        except Exception:
+            return StorageConstants.MSG_PRESETS_NOT_KEPT
+        finally:
+            pass
 
-        Returns what to tell the user. The same content is copied only once.
+    def m_keep_damaged_curve(self, raw_text: str) -> str:
+        """Copy a file whose equalizer was refused and return what to tell the user."""
+        try:
+            name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_CURVE_MARK)
+            return StorageConstants.MSG_CURVE_KEPT.format(name=name)
+        except Exception:
+            return StorageConstants.MSG_CURVE_NOT_KEPT
+        finally:
+            pass
+
+    def __m_copy_once(self, raw_text: str, mark: str) -> str:
+        """Copy a file whose next save leaves something out; return the name of the copy.
+
+        The same content is copied only once per mark.
         """
         try:
             stem, suffix = self.__m_path.stem, self.__m_path.suffix
-            mark = StorageConstants.DAMAGED_PRESETS_MARK
             payload = raw_text.encode(StorageConstants.UTF8_ENCODING)
             for copy in self.__m_path.parent.glob(f"{stem}.{mark}*{suffix}"):
                 if copy.read_bytes() == payload:
-                    return StorageConstants.MSG_PRESETS_KEPT.format(name=copy.name)
+                    return copy.name
             target = self.__m_path.with_name(f"{stem}.{mark}{suffix}")
             if target.exists():
                 stamp = datetime.now(timezone.utc).strftime(StorageConstants.VERSIONED_TIME_FMT)
                 target = self.__m_path.with_name(f"{stem}.{mark}-{stamp}{suffix}")
             temp = Path(f"{target}{SettingsSchemaConstants.TEMP_SUFFIX}")
             AtomicFileWriter.s_Write(target, payload, temp)
-            return StorageConstants.MSG_PRESETS_KEPT.format(name=target.name)
-        except Exception:
-            return StorageConstants.MSG_PRESETS_NOT_KEPT
+            return target.name
+        except Exception as exc:
+            raise RuntimeError("Failed to copy the settings file") from exc
         finally:
             pass
 
