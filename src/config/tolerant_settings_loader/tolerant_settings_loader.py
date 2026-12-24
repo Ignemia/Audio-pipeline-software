@@ -229,6 +229,8 @@ class TolerantSettingsLoader:
                 cleaned = self.__m_clean_node_entry(nid, entry, path, report, refusals)
                 if not cleaned:
                     continue
+                if self.__m_is_preset_outdated(nid, cleaned, anchor):
+                    cleaned[SettingsJsonKeys.ACTIVE_PRESET] = None
                 merge_res = NodeSettingsModel.s_FromDict(nid, cleaned, base=anchor)
                 parsed_node = merge_res.m_get_data()
                 if merge_res.m_is_err() or parsed_node is None:
@@ -254,14 +256,17 @@ class TolerantSettingsLoader:
 
         An equalizer curve is taken over as a whole: when a part is wrong or the parts do not
         fit together (counting the current values the file leaves out), all of it is refused.
+        The name of another preset is refused when the file brings no curve for it.
         """
         refused = dict.fromkeys(
             SettingsImportConstants.EQ_CURVE_FIELDS, SettingsImportConstants.MSG_EQ_CURVE_REFUSED
         )
         try:
             raw_params = entry.get(SettingsJsonKeys.PARAMS)
-            if node_id != NodeIds.EQ or raw_params is None:
+            if node_id != NodeIds.EQ:
                 return {}
+            if raw_params is None:
+                raw_params = {}
             if not isinstance(raw_params, dict):
                 return refused
             curve: dict[str, object] = {}
@@ -276,11 +281,38 @@ class TolerantSettingsLoader:
                     return refused
                 curve[key] = outcome.m_get_value()
             if not curve:
-                return {}
+                name = entry.get(SettingsJsonKeys.ACTIVE_PRESET)
+                if name is None or name == current.m_get_active_preset():
+                    return {}
+                return {
+                    SettingsJsonKeys.ACTIVE_PRESET: (
+                        SettingsImportConstants.MSG_EQ_PRESET_WITHOUT_CURVE
+                    )
+                }
             together = {**current.m_get_params(), **curve}
             return {} if EqParameterConfig().m_check_consistency(together).m_is_ok() else refused
         except Exception:
             return refused
+        finally:
+            pass
+
+    def __m_is_preset_outdated(
+        self, node_id: str, cleaned: dict[str, object], current: NodeSettingsModel
+    ) -> bool:
+        """Whether the accepted values change the equalizer curve without naming its preset."""
+        try:
+            params = cleaned.get(SettingsJsonKeys.PARAMS)
+            if node_id != NodeIds.EQ or not isinstance(params, dict):
+                return False
+            if SettingsJsonKeys.ACTIVE_PRESET in cleaned:
+                return False
+            current_params = current.m_get_params()
+            return any(
+                key in params and params[key] != current_params.get(key)
+                for key in EqPresetLibraryConstants.CURVE_KEYS
+            )
+        except Exception:
+            return True
         finally:
             pass
 

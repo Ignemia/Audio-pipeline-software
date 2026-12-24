@@ -152,7 +152,7 @@ class TestEqCurveImportApi:
             pass
 
     def test_a_list_that_fits_the_current_bands_is_taken_over(self, tmp_path: Path) -> None:
-        """A file may hold only a part of the curve."""
+        """A file may hold only a part of the curve; the old preset name no longer fits it."""
         try:
             h = self.c_Start(tmp_path)
             try:
@@ -160,6 +160,45 @@ class TestEqCurveImportApi:
                 actions, saved = self.c_Import(h, {"params": {"gains": gains}})
                 assert actions == {"gains": ImportAction.APPLIED.value}
                 self.c_CheckCurve(h, saved, {**CURRENT, "gains": gains})
+                assert saved[SettingsJsonKeys.ACTIVE_PRESET] is None
+            finally:
+                h.m_shutdown()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("params", [CURRENT, INDEPENDENT], ids=["same curve", "no curve"])
+    def test_a_file_that_leaves_the_curve_alone_keeps_the_preset(
+        self, tmp_path: Path, params: dict[str, Any]
+    ) -> None:
+        """The preset name still belongs to the curve."""
+        try:
+            h = self.c_Start(tmp_path)
+            try:
+                actions, saved = self.c_Import(h, {"params": params})
+                assert set(actions.values()) == {ImportAction.APPLIED.value}
+                self.c_CheckCurve(h, saved, {**CURRENT, **params})
+                assert saved[SettingsJsonKeys.ACTIVE_PRESET] == PRESET
+            finally:
+                h.m_shutdown()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("extra", [{}, {"params": INDEPENDENT}], ids=["alone", "with gain"])
+    def test_a_preset_name_without_its_curve_is_refused(
+        self, tmp_path: Path, extra: dict[str, Any]
+    ) -> None:
+        """The name of another preset would be shown next to the current curve."""
+        try:
+            h = self.c_Start(tmp_path)
+            try:
+                actions, saved = self.c_Import(h, {"active_preset": OTHER_PRESET, **extra})
+                assert actions[SettingsJsonKeys.ACTIVE_PRESET] == ImportAction.REJECTED.value
+                self.c_CheckCurve(h, saved, {**CURRENT, **extra.get("params", {})})
+                assert saved[SettingsJsonKeys.ACTIVE_PRESET] == PRESET
             finally:
                 h.m_shutdown()
         except Exception:
