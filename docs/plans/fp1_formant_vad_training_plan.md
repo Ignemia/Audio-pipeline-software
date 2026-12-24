@@ -258,6 +258,7 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D87**: A run keeps the best rated network it has found as its front runner and in its population, not the one with the lowest error. In rounds 6 to 10 better rated networks were overwritten (77.9 by one of 73.1) (your correction).
 - **D88**: The set number of runners holds during a round: with fewer, the runs started last save and stop. A run that does not fit on the card no longer holds up smaller ones, and waiting for the card counts as training time.
 - **D89**: A NEAT run judges the pushed-in best network of all next to its batch winners, so it takes it over as its own best when it rates higher. The HYBRID final training measures its smaller versions against the champion's own error.
+- **D90**: A NEAT or HYBRID network becomes part of a GRU run only when it beats that GRU in the GRU's own score (your decision). Running HYBRID runs do not take NEAT's best network (your decision).
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
