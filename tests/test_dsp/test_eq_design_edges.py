@@ -7,7 +7,7 @@ from src.dsp_math import CurveType, SosResponseEvaluator
 from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_designer import EqDesigner
 from src.dsp_nodes.eq.eq_settings import EqSettings
-from tests.support.eq_probe import EqProbe as P
+from tests.support.eq_probe import EqProbe
 
 
 class TestEqDesignEdges:
@@ -16,7 +16,7 @@ class TestEqDesignEdges:
     @staticmethod
     def c_Design(
         gains: list[float],
-        rate: int = P.RATE,
+        rate: int = EqProbe.RATE,
         curve: CurveType = CurveType.PCHIP,
         slope_1k: float = 0.0,
     ) -> EqDesign:
@@ -24,7 +24,7 @@ class TestEqDesignEdges:
         try:
             slopes = tuple(slope_1k if i == 5 else 0.0 for i in range(10))
             manual = tuple(slope != 0.0 for slope in slopes)
-            settings = EqSettings(P.BANDS_10, tuple(gains), curve, slopes, manual, 0.0)
+            settings = EqSettings(EqProbe.BANDS_10, tuple(gains), curve, slopes, manual, 0.0)
             result = EqDesigner.s_Design(settings, rate)
             design = result.m_get_data()
             assert result.m_is_ok() and design is not None, result.m_get_message()
@@ -63,7 +63,7 @@ class TestEqDesignEdges:
         try:
             gains = [-18.0] * removed + [0.0] * (10 - removed)
             design = self.c_Design(gains, rate=rate)
-            edge = float(np.sqrt(P.BANDS_10[removed - 1] * P.BANDS_10[removed]))
+            edge = float(np.sqrt(EqProbe.BANDS_10[removed - 1] * EqProbe.BANDS_10[removed]))
             inside = design.m_freqs_hz <= edge
             assert np.max(design.m_response_db[inside]) <= -48.0
             poles = [np.roots(section[3:]) for section in design.m_sos]

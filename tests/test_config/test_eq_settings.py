@@ -12,7 +12,7 @@ from src.config import (
     SettingsValueDomainResolver,
 )
 from src.dsp_core import NodeIds
-from tests.support.eq_probe import EqProbe as P
+from tests.support.eq_probe import EqProbe
 
 
 class TestEqSettings:
@@ -58,7 +58,7 @@ class TestEqSettings:
         try:
             params: Any = DefaultSettingsFactory.s_CreateDefaultNodes()["eq"].m_get_params()
             assert params["gains"] == [0.0] * 10
-            assert params["frequencies"] == list(P.BANDS_10)
+            assert params["frequencies"] == list(EqProbe.BANDS_10)
             assert params["curveType"] == "pchip"
             assert params["slopes"] == [0.0] * 10 and params["slopeManual"] == [0] * 10
         except Exception:
@@ -78,7 +78,7 @@ class TestEqSettings:
     def test_r14_old_default_gains_are_flattened(self) -> None:
         """EQ-R14: the former default becomes flat."""
         try:
-            params = self.c_Migrated(self.c_Document(list(P.OLD_DEFAULT_GAINS)))
+            params = self.c_Migrated(self.c_Document(list(EqProbe.OLD_DEFAULT_GAINS)))
             assert params["gains"] == [0.0] * 10
         except Exception:
             raise
@@ -89,7 +89,7 @@ class TestEqSettings:
     def test_r14_edited_curves_are_kept(self, index: int) -> None:
         """EQ-R14: one different value means the user chose it."""
         try:
-            gains = [float(g) for g in P.OLD_DEFAULT_GAINS]
+            gains = [float(g) for g in EqProbe.OLD_DEFAULT_GAINS]
             gains[index] += 1.0
             assert self.c_Migrated(self.c_Document(gains))["gains"] == gains
         except Exception:
@@ -112,7 +112,7 @@ class TestEqSettings:
     def test_denoiser_versions_also_upgrade(self, version: int) -> None:
         """Versions 5 and 6 (M16) still get the flat default."""
         try:
-            doc = self.c_Document(list(P.OLD_DEFAULT_GAINS))
+            doc = self.c_Document(list(EqProbe.OLD_DEFAULT_GAINS))
             doc[SettingsJsonKeys.SCHEMA_VERSION] = version
             assert self.c_Migrated(doc)["gains"] == [0.0] * 10
         except Exception:
@@ -136,9 +136,9 @@ class TestEqSettings:
     def test_r14_a_chosen_preset_is_not_flattened(self) -> None:
         """EQ-R14: picking the close-mic preset is a user choice, even with the old values."""
         try:
-            doc = self.c_Document(list(P.OLD_DEFAULT_GAINS))
+            doc = self.c_Document(list(EqProbe.OLD_DEFAULT_GAINS))
             doc[SettingsJsonKeys.NODES]["eq"][SettingsJsonKeys.ACTIVE_PRESET] = "close"
-            assert self.c_Migrated(doc)["gains"] == [float(g) for g in P.OLD_DEFAULT_GAINS]
+            assert self.c_Migrated(doc)["gains"] == [float(g) for g in EqProbe.OLD_DEFAULT_GAINS]
         except Exception:
             raise
         finally:
@@ -158,7 +158,7 @@ class TestEqSettings:
             doc = self.c_Document([6.0] * 10)
             doc[SettingsJsonKeys.NODES]["eq"][SettingsJsonKeys.PARAMS]["frequencies"] = saved
             params = self.c_Migrated(doc)
-            assert P.c_Node().m_apply_parameter_batch(params).m_is_ok()
+            assert EqProbe.c_Node().m_apply_parameter_batch(params).m_is_ok()
             moved = [abs(new - old) for new, old in zip(params["frequencies"], saved, strict=True)]
             assert max(moved) <= 4.92 * len(saved)
             assert params["gains"] == [6.0] * 10

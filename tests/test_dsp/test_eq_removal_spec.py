@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from tests.support.eq_probe import EqProbe as P
+from tests.support.eq_probe import EqProbe
 
 
 class TestEqRemovalSpec:
@@ -16,7 +16,7 @@ class TestEqRemovalSpec:
         """Edges of the region removed by points first..last (EQ 8.3)."""
         try:
             low = 0.0 if first == 0 else float(np.sqrt(bands[first - 1] * bands[first]))
-            top = P.RATE / 2.0
+            top = EqProbe.RATE / 2.0
             high = top if last == len(bands) - 1 else float(np.sqrt(bands[last] * bands[last + 1]))
             return low, high
         except Exception:
@@ -44,10 +44,10 @@ class TestEqRemovalSpec:
     ) -> None:
         """EQ-R7: every frequency of the region, whatever the neighbours."""
         try:
-            bands = P.c_Bands(count)
+            bands = EqProbe.c_Bands(count)
             gains = [neighbour_db] * count
             gains[index] = -18.0
-            freqs, measured = P.c_Response(P.c_Configured(bands, gains))
+            freqs, measured = EqProbe.c_Response(EqProbe.c_Configured(bands, gains))
             region = self.c_Region(bands, index, index)
             assert np.max(measured[self.c_Inside(freqs, region)]) <= -48.0
         except Exception:
@@ -59,7 +59,8 @@ class TestEqRemovalSpec:
         """EQ-R7: still 48 dB with bands 1/6 octave apart."""
         try:
             bands = [float(1000.0 * 2.0 ** (k / 6.0)) for k in range(5)]
-            freqs, measured = P.c_Response(P.c_Configured(bands, [0.0, 0.0, -18.0, 0.0, 0.0]))
+            node = EqProbe.c_Configured(bands, [0.0, 0.0, -18.0, 0.0, 0.0])
+            freqs, measured = EqProbe.c_Response(node)
             assert np.max(measured[self.c_Inside(freqs, self.c_Region(bands, 2, 2))]) <= -48.0
         except Exception:
             raise
@@ -73,8 +74,9 @@ class TestEqRemovalSpec:
         try:
             gains = [kept_db] * 10
             gains[index] = -18.0
-            freqs, measured = P.c_Response(P.c_Configured(list(P.BANDS_10), gains))
-            kept = [f for i, f in enumerate(P.BANDS_10) if i != index]
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), gains)
+            freqs, measured = EqProbe.c_Response(node)
+            kept = [f for i, f in enumerate(EqProbe.BANDS_10) if i != index]
             assert np.max(np.abs(np.interp(kept, freqs, measured) - kept_db)) <= 1.2
         except Exception:
             raise
@@ -84,9 +86,9 @@ class TestEqRemovalSpec:
     def test_r9_neighbouring_removals_leave_no_gap(self) -> None:
         """EQ-R9: one region, reported once."""
         try:
-            bands = list(P.BANDS_10)
+            bands = list(EqProbe.BANDS_10)
             gains = [-18.0 if i in (3, 4, 5) else 0.0 for i in range(10)]
-            node = P.c_Configured(bands, gains)
+            node = EqProbe.c_Configured(bands, gains)
             report = node.m_get_response_curve()
             assert report.m_is_ok(), report.m_get_message()
             removed = report.m_get_data()["removed"]
@@ -94,7 +96,7 @@ class TestEqRemovalSpec:
             assert len(removed) == 1
             assert removed[0]["low_hz"] == pytest.approx(region[0], rel=0.01)
             assert removed[0]["high_hz"] == pytest.approx(region[1], rel=0.01)
-            freqs, measured = P.c_Response(node)
+            freqs, measured = EqProbe.c_Response(node)
             assert np.max(measured[self.c_Inside(freqs, region)]) <= -48.0
         except Exception:
             raise
@@ -104,9 +106,9 @@ class TestEqRemovalSpec:
     def test_r9_all_points_removed_is_silence(self) -> None:
         """EQ-R9: nothing gets through."""
         try:
-            node = P.c_Configured(list(P.BANDS_10), [-18.0] * 10)
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), [-18.0] * 10)
             noise = np.random.default_rng(7).uniform(-0.5, 0.5, 9600).astype(np.float32)
-            assert np.max(np.abs(P.c_Run(node, noise))) <= 1e-4
+            assert np.max(np.abs(EqProbe.c_Run(node, noise))) <= 1e-4
         except Exception:
             raise
         finally:

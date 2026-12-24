@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from tests.support.eq_probe import EqProbe as P
+from tests.support.eq_probe import EqProbe
 from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 
@@ -22,7 +22,7 @@ class TestEqRealtimeSpec:
     def c_Sine(cls) -> np.ndarray:
         """A 1 kHz tone."""
         try:
-            t = np.arange(cls.TOTAL) / P.RATE
+            t = np.arange(cls.TOTAL) / EqProbe.RATE
             return (0.1 * np.sin(2.0 * np.pi * 1000.0 * t)).astype(np.float32)
         except Exception:
             raise
@@ -44,9 +44,9 @@ class TestEqRealtimeSpec:
         """Play the tone and change the curve on a block boundary."""
         try:
             tone = cls.c_Sine()
-            first = P.c_Run(node, tone[: cls.CHANGE_AT])
+            first = EqProbe.c_Run(node, tone[: cls.CHANGE_AT])
             assert node.m_apply_parameter_batch({"gains": gains}).m_is_ok()
-            return np.concatenate([first, P.c_Run(node, tone[cls.CHANGE_AT :])])
+            return np.concatenate([first, EqProbe.c_Run(node, tone[cls.CHANGE_AT :])])
         except Exception:
             raise
         finally:
@@ -58,7 +58,7 @@ class TestEqRealtimeSpec:
         try:
             start = [start_db if i == 5 else 0.0 for i in range(10)]
             end = [end_db if i == 5 else 0.0 for i in range(10)]
-            out = self.c_RunWithChange(P.c_Configured(list(P.BANDS_10), start), end)
+            out = self.c_RunWithChange(EqProbe.c_Configured(list(EqProbe.BANDS_10), start), end)
             before = out[self.CHANGE_AT // 2 : self.CHANGE_AT]
             after = out[-self.CHANGE_AT :]
             steady = max(np.max(np.abs(np.diff(before))), np.max(np.abs(np.diff(after))))
@@ -94,17 +94,17 @@ class TestEqRealtimeSpec:
                 finally:
                     pass
 
-            node = P.c_Configured(list(P.BANDS_10), [0.0] * 10)
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), [0.0] * 10)
             monkeypatch.setattr(designer, "s_Design", staticmethod(spy))
-            tone = self.c_Sine()[: P.BLOCK]
+            tone = self.c_Sine()[: EqProbe.BLOCK]
             assert node.m_start_async_worker().m_is_ok()
             try:
-                P.c_Run(node, tone)
+                EqProbe.c_Run(node, tone)
                 assert node.m_apply_parameter_batch({"gains": [12.0] * 10}).m_is_ok()
                 deadline = time.monotonic() + 2.0
                 level = 0.0
                 while time.monotonic() < deadline and level < 0.2:
-                    level = float(np.max(np.abs(P.c_Run(node, tone))))
+                    level = float(np.max(np.abs(EqProbe.c_Run(node, tone))))
                     time.sleep(0.001)
                 assert level >= 0.2
                 assert threads and threading.get_ident() not in threads
@@ -118,10 +118,10 @@ class TestEqRealtimeSpec:
     def test_r12_adds_no_latency(self) -> None:
         """EQ-R12: a boost answers on the first sample; no warm-up after bypass."""
         try:
-            node = P.c_Configured(list(P.BANDS_10), [6.0] * 10)
-            impulse = np.zeros(P.BLOCK, dtype=np.float32)
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), [6.0] * 10)
+            impulse = np.zeros(EqProbe.BLOCK, dtype=np.float32)
             impulse[0] = 1.0
-            out = P.c_Run(node, impulse)
+            out = EqProbe.c_Run(node, impulse)
             assert int(np.argmax(np.abs(out))) == 0 and out[0] > 0.5
             assert node.m_prepare_resume() == 0
         except Exception:

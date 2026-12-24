@@ -6,7 +6,7 @@ from src.api.graph_controller.utils import Api_Serialize_Node_State
 from src.dsp_core import NodeIds, NodeImplementationStatus
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from tests.support.eq_probe import EqProbe as P
+from tests.support.eq_probe import EqProbe
 
 
 class TestEqAvailability:
@@ -19,7 +19,7 @@ class TestEqAvailability:
                 e for e in DefaultNodeCatalog.s_Entries() if e.m_meta.m_node_id == NodeIds.EQ
             )
             assert entry.m_meta.m_implementation_status == NodeImplementationStatus.IMPLEMENTED
-            assert entry.m_node_class is type(P.c_Node())
+            assert entry.m_node_class is type(EqProbe.c_Node())
         except Exception:
             raise
         finally:
@@ -28,7 +28,7 @@ class TestEqAvailability:
     def test_node_state_carries_the_response(self) -> None:
         """8.6: equal-length lists and no removed region when flat."""
         try:
-            state: Any = Api_Serialize_Node_State(P.c_Node())
+            state: Any = Api_Serialize_Node_State(EqProbe.c_Node())
             report = state["response"]
             count = len(report["freqs_hz"])
             assert count >= 100

@@ -42,15 +42,6 @@ class EqOwnPreset:
         finally:
             pass
 
-    def m_is_hidden(self) -> bool:
-        """Return True when the user hid it from the list."""
-        try:
-            return self.__m_hidden
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_with_updates(self, title: str | None = None, hidden: bool | None = None) -> "EqOwnPreset":
         """Return a copy with another name or hidden flag."""
         try:

@@ -10,7 +10,7 @@ import pytest
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_designer import EqDesigner
-from tests.support.eq_probe import EqProbe as P
+from tests.support.eq_probe import EqProbe
 
 
 class TestEqTransitions:
@@ -25,7 +25,7 @@ class TestEqTransitions:
         try:
             noise = np.random.default_rng(3).standard_normal(cls.TOTAL) * 0.1
             source = noise.astype(np.float32)
-            node = P.c_Configured(list(P.BANDS_10), first)
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), first)
             blocks: list[np.ndarray] = []
             for start in range(0, cls.TOTAL, block):
                 if start >= cls.CHANGE_AT > start - block:
@@ -33,7 +33,7 @@ class TestEqTransitions:
                 blocks.append(node.m_process(source[start : start + block].copy()).copy())
             steady = [np.max(np.abs(source))]
             for gains in (first, second):
-                alone = P.c_Run(P.c_Configured(list(P.BANDS_10), gains), source)
+                alone = EqProbe.c_Run(EqProbe.c_Configured(list(EqProbe.BANDS_10), gains), source)
                 steady.append(np.max(np.abs(alone)))
             return float(np.max(np.abs(np.concatenate(blocks)))), float(max(steady))
         except Exception:
@@ -87,9 +87,9 @@ class TestEqTransitions:
             worker = EqDesignWorker(EqDesignSlot())
             settings: list[Any] = ["running", "queued"]
             assert worker.m_start().m_is_ok()
-            assert worker.m_submit(settings[0], P.RATE)
+            assert worker.m_submit(settings[0], EqProbe.RATE)
             assert busy.wait(2.0)
-            assert worker.m_submit(settings[1], P.RATE)
+            assert worker.m_submit(settings[1], EqProbe.RATE)
             assert worker.m_stop().m_is_ok()
             assert worker.m_start().m_is_ok()
             time.sleep(0.2)
@@ -103,7 +103,7 @@ class TestEqTransitions:
     def test_an_audition_copy_designs_nothing(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EQ-R12: the copy is made on the audio thread, so making it must not design."""
         try:
-            node = P.c_Configured(list(P.BANDS_10), [6.0] * 10)
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), [6.0] * 10)
             calls: list[int] = []
 
             def count_design(*_request: object) -> Any:
@@ -118,8 +118,8 @@ class TestEqTransitions:
 
             monkeypatch.setattr(EqDesigner, "s_Design", staticmethod(count_design))
             clone = node.m_create_audition_clone()
-            tone = np.full(P.BLOCK, 0.1, dtype=np.float32)
-            assert np.array_equal(P.c_Run(node, tone), P.c_Run(clone, tone))
+            tone = np.full(EqProbe.BLOCK, 0.1, dtype=np.float32)
+            assert np.array_equal(EqProbe.c_Run(node, tone), EqProbe.c_Run(clone, tone))
             assert calls == []
         except Exception:
             raise

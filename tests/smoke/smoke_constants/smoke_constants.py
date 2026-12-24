@@ -24,6 +24,13 @@ class SmokeConstants:
     PEAK_LIMIT: float = 1.0
     GATE_THRESH: float = -35.0
     GATE_CLOSE: float = -45.0
+    # A curve on the ten default bands, and what it does between two frequencies.
+    EQ_GAINS: tuple[float, ...] = (6.0, 6.0, 6.0, 6.0, 6.0, 0.0, -6.0, -12.0, -12.0, -12.0)
+    EQ_REGIONS: tuple[tuple[float, float, float], ...] = (
+        (100.0, 400.0, 6.0),
+        (5000.0, 14000.0, -12.0),
+    )
+    EQ_TOL_DB: float = 1.5
     MESSAGE: str = "x"
     V4_CHAIN: tuple = (
         NodeIds.INPUT,
