@@ -101,7 +101,8 @@ class HybridTrainer:
                     return ServiceResult.s_Ok(self.__m_model(), "stopped")
                 self.__m_hear()
                 family = breeder.m_next(
-                    family, self.__m_lowest, self.__m_rating.m_rate(self.__m_facts))
+                    family, self.__m_lowest, self.__m_rating.m_rate(self.__m_facts),
+                    self.__m_best[1])
                 self.__m_keep(family)
             self.__m_finish()
             if not self.__m_stopped:
@@ -394,18 +395,17 @@ class HybridTrainer:
             facts = Rating_Measure(outputs, labels, dev[2].cpu().numpy())
             facts.update(Population_Size(winner), floor=self.__m_rating.m_floor)
             size = f"{facts['neurons']} neurons, {facts['links']} links"
-            if pruner is None:
-                better = loss < self.__m_lowest or self.__m_is_smaller(winner, loss)
-            else:
+            if pruner is not None:
                 # the rating does not see when the opening level moves or a kind gets lost
                 close = loss <= self.__m_lowest * (1.0 + NEARLY)
-                better = pruner.m_offer(winner, self.__m_rating.m_quality(facts) if close else 0.0)
-                if not better:
+                if not pruner.m_offer(winner, self.__m_rating.m_quality(facts) if close else 0.0):
                     print(f"refused: {size}, dev loss {loss:.4f}", flush=True)
                     return self.__m_tell("running")
                 self.__m_generation += 1
             self.__m_lowest = min(self.__m_lowest, loss)
-            if better:
+            # the front runner is the best rated network, never one that only has a lower error
+            known = self.__m_rating.m_rate(self.__m_facts) if self.__m_facts else -1.0
+            if (self.__m_rating.m_rate(facts), -loss) > (known, -self.__m_best[0]):
                 self.__m_best, self.__m_facts = (loss, winner), facts
                 note = {"seed": self.__m_seed, "generations": self.__m_generation,
                         "dev_loss": round(loss, 4), "dev_auc": TrainingRating.s_Opening(facts),
@@ -436,18 +436,6 @@ class HybridTrainer:
         finally:
             pass
 
-    def __m_is_smaller(self, winner: Any, loss: float) -> bool:
-        """True when a network nearly as good as the best error so far has fewer links."""
-        try:
-            if self.__m_best[1] is None:
-                return True
-            links = [Population_Size(genome)["links"] for genome in (self.__m_best[1], winner)]
-            return links[1] < links[0] and loss <= self.__m_lowest * (1.0 + NEARLY)
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_finish(self) -> bool:
         """Train the winner alone and make it smaller, step by step, until the time is up."""
         try:
@@ -458,6 +446,7 @@ class HybridTrainer:
                 return False
             pruner = NetworkPruner(self.__m_best[1], self.__m_plan.m_get("prune_loss"))
             pruner.m_start_from(self.__m_rating.m_quality(self.__m_facts))
+            self.__m_lowest = self.__m_best[0]  # versions keep to the champion's own error
             end = self.__m_trained + length
             while self.__m_trained < end:
                 self.__m_tune(pruner, min(end - self.__m_trained, length / self.FINAL_PARTS))

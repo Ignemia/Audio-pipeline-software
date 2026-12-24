@@ -257,7 +257,7 @@ class EvolutionOverviewTab:
             winner = self.__m_view.get() == self.WINNER and self.__m_generation >= 0
             folder = Path(row["folder"])
             mark = (row["folder"], self.__m_generation if winner else -1, row["best"], row["state"],
-                    row.get("ended"), str(row["status"].get("liked")))
+                    row.get("ended"), str(row["status"].get("liked")), row["rating"])
             if mark == self.__m_drawn:
                 return True
             self.__m_drawn = mark

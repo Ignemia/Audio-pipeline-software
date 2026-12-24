@@ -177,10 +177,13 @@ class HybridBreeder:
         finally:
             pass
 
-    def m_next(self, family: list[Any], lowest: float = 0.0, rating: float = 0.0) -> list[Any]:
+    def m_next(
+        self, family: list[Any], lowest: float = 0.0, rating: float = 0.0, champion: Any = None
+    ) -> list[Any]:
         """Return the next population; every network must have its fitness and its score.
 
-        lowest is the lowest error the run has reached so far, rating that of its best network.
+        lowest is the lowest error the run has reached so far, rating that of its best network,
+        champion that network: an exact copy of it is always part of the next population.
         """
         try:
             self.__m_stale = 0 if lowest < self.__m_lowest else self.__m_stale + 1
@@ -213,6 +216,12 @@ class HybridBreeder:
                 child = self.m_mutated(self.m_crossed(first, second) if paired else first)
                 children.append(self.__m_name(child, first, *((second,) if paired else ())))
             children += fresh
+            if champion is not None:
+                spot = next((place for place, child in enumerate(children)
+                             if child.key == champion.key), max(0, count - len(fresh) - 1))
+                children[spot] = self.s_Copy(champion)
+                children[spot].fitness = None
+                MutationDrive.s_Forget(children[spot])
             self.m_likes.m_follow(children)
             return children
         except Exception as exc:

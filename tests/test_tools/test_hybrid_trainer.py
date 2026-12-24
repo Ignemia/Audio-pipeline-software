@@ -232,10 +232,19 @@ class TestHybridTrainer:
         try:
             from tools.vad_training.hybrid_breeder.utils import NEARLY
             from tools.vad_training.hybrid_trainer import HybridTrainer
+            from tools.vad_training.network_pruner import NetworkPruner
             from tools.vad_training.training_rating import TrainingRating
 
             monkeypatch.setattr(TrainingRating, "m_quality", lambda *_: 0.9)
             store, run = Problem.c_Cache(tmp_path), tmp_path / "run"
+            real, before = NetworkPruner.m_start_from, []
+
+            def Start(pruner: NetworkPruner, rating: float) -> bool:
+                """Note how many generations the main training had."""
+                before.append(len((run / HybridTrainer.HISTORY).read_text("utf-8").splitlines()))
+                return real(pruner, rating)
+
+            monkeypatch.setattr(NetworkPruner, "m_start_from", Start)
             plan = TrainingSettings("hybrid")
             assert plan.m_change({
                 "population": 8, "group": 4, "train_seconds": 0.7, "minutes": 0.2, "scenes": 8,
@@ -247,8 +256,8 @@ class TestHybridTrainer:
             history = [__import__("json").loads(line) for line in lines]
             links = [line["links"] for line in history]
             assert links[-1] < max(links), "the example must shrink"
-            lowest = min(line["dev_loss"] for line in history)
-            assert history[-1]["best_dev_loss"] <= lowest * (1.0 + NEARLY) + 1e-6
+            champion = history[before[0] - 1]["best_dev_loss"]
+            assert history[-1]["best_dev_loss"] <= champion * (1.0 + NEARLY) + 1e-6
         except Exception:
             raise
         finally:

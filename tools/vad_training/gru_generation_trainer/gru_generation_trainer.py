@@ -18,9 +18,11 @@ from tools.vad_training.gru_child import GruChild
 from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.gru_recombiner import GruRecombiner
+from tools.vad_training.gru_surge import GruSurge
 from tools.vad_training.teacher_judge import TeacherJudge
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_settings import TrainingSettings
 
 
 class GruGenerationTrainer:
@@ -28,7 +30,8 @@ class GruGenerationTrainer:
     card only once. Each gets the same training time; one that is done with its steps leaves its
     time to the others. When all are done they are recombined, and the next generation starts.
     With a time limit for all together, every generation gets an equal part of what is left, and
-    ends when that is used up.
+    ends when that is used up. While the error stands still, wider networks join (GruSurge); the
+    first run's settings say how. Every round starts its random networks anew.
 
     Never more than the wanted number of runners train at a time; the others wait for their turn.
     """
@@ -37,6 +40,7 @@ class GruGenerationTrainer:
     SOUND_SCENES: int = 48  # on which the important units are found
     RESERVED: float = 0.6  # most of the card's memory this process may take
     THREADS: int = 6  # of the processor, for a GRU that trains there
+    ROUND_SEEDS: int = 1000  # apart, so that no round repeats the random networks of another
 
     def __init__(
         self, store: FormantFeatureStore, folders: list[Path], runners: int, device: str = "",
@@ -75,7 +79,8 @@ class GruGenerationTrainer:
                 self.__m_governor = GpuGovernor()
             data = FormantTensorData(self.__m_store, torch, self.__m_device)
             for line, folder in zip(self.__m_lines, self.__m_folders, strict=True):
-                line.m_open(torch, data, line.s_Seed(folder))
+                seed = line.s_Seed(folder) + self.ROUND_SEEDS * line.s_Seed(folder.parent)
+                line.m_open(torch, data, seed)
                 self.__m_keep_waiting([])
             if self.__m_governor is not None:
                 torch.cuda.empty_cache()
@@ -83,6 +88,10 @@ class GruGenerationTrainer:
             sound = data.m_get("train")[0][: self.SOUND_SCENES].float()
             recombiner, joins = GruRecombiner(torch, judge, sound), self.__m_device != "cpu"
             pool: list[GruChild] = []
+            plan = TrainingSettings.s_Load(self.__m_folders[0], "gru")
+            surge = GruSurge(torch, judge, sound, self.__m_lines[0].s_Seed(
+                self.__m_folders[0].parent
+            ))
             last = max(line.m_generations() for line in self.__m_lines)
             for number in range(1, last + 1):
                 going = [line for line in self.__m_lines
@@ -90,7 +99,10 @@ class GruGenerationTrainer:
                 if not going:
                     break
                 if number > 1:
-                    self.__m_renew(number, going, recombiner.m_breed(pool, len(going), joins))
+                    children = recombiner.m_breed(pool, len(going), joins)
+                    if joins:
+                        children = surge.m_next(pool, children, plan.m_get)
+                    surge.m_note(self.__m_renew(number, going, children))
                 self.__m_spent = {line.m_name: 0.0 for line in going}
                 self.__m_used += time.time() - began
                 self.__m_began = self.__m_used
@@ -112,15 +124,16 @@ class GruGenerationTrainer:
 
     def __m_renew(
         self, number: int, going: list[FormantGradientTrainer], children: list[GruChild]
-    ) -> bool:
+    ) -> dict[str, GruChild]:
         """Hand the new networks out; the runs, and so their settings, change places each time."""
         try:
-            turn = number % len(going)
+            turn, handed = number % len(going), {}
             for line, child in zip(going[turn:] + going[:turn], children, strict=False):
                 print(f"generation {number}, {line.m_name}: {child.m_origin}, error "
                       f"{child.m_error:.3f}", flush=True)
                 line.m_begin(number, child)
-            return True
+                handed[line.m_name] = child
+            return handed
         except Exception:
             raise
         finally:
@@ -188,7 +201,7 @@ class GruGenerationTrainer:
         """Combine a last time without training; the best run keeps the result if it is better."""
         try:
             ended = [line for line in self.__m_lines if line.m_is_open]
-            final = recombiner.m_breed(pool, 2, joins)[0] if ended and pool else None
+            final = recombiner.m_final(pool, joins) if ended and pool else None
             leader = min(ended, key=lambda line: line.m_best_error(), default=None)
             results = {
                 line.m_name: line.m_close(final if line is leader else None)

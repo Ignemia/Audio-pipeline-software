@@ -97,6 +97,13 @@ class TrainingSettings:
             ("patience", "Stop after checks without progress (0: never)", 0, 100_000, 0, True),
             ("setback", "Setback: error worse than the best by, %", 1, 1000, 24, False),
             ("setback_checks", "Goes back when that lasts for more checks", 0, 1000, 6, True),
+            ("grow_after", "Grow after generations without a lower error (0: never)",
+             0, 1000, 1, True),
+            ("grow_gain", "Grow: an error counts as lower from, %", 0, 100, 0.5, False),
+            ("grow_units", "Grow: more new units with every wave", 1, 512, 32, True),
+            ("grow_waves", "Grow: waves before they start small again", 1, 32, 3, True),
+            ("grow_most", "Grow: most units per layer", 8, 1024, 384, True),
+            ("grow_shake", "Grow: strongest change of the old values, %", 0, 100, 24, False),
         ),
         "hybrid": (
             ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
