@@ -653,7 +653,7 @@ Changes Task 16-003. Where this differs from sections 1, 5, 7, 8 and 9, this sec
 - Inworld processes 20 ms blocks from the start (10 ms more delay: about 92 ms at a 512-sample buffer). Its start check reports a slow card and no longer refuses.
 
 ### 14.2 Prioritize denoise on GPU scheduler
-- Setting `gpuPriority`: `auto` (default), `on`, `off`. `auto` = on for Inworld and DPDFNet-8, off for DPDFNet-2. The tick box shows the effective value; touching it stores `on` or `off`.
+- Setting `gpuPriority`: `auto` (default), `on`, `off`. `auto` = on for Inworld and FastEnhancer-M, off for the other models. The tick box shows the effective value; touching it stores `on` or `off`.
 - Applies at once, without a restart: `D3DKMTSetProcessSchedulingPriorityClass`, High when on, Normal when off, on the app process (DPDFNet) or the Inworld child. Never Realtime, which could freeze the desktop.
 - Measured 2026-12-22: a normal (non-administrator) process may set High. Its effect against a running game is **not measured**; if S12 shows none, the option is removed.
 
@@ -669,9 +669,9 @@ Panel texts:
 | Refused by Windows | Windows did not allow this, so your game goes first. |
 
 ### 14.3 Game warning
-- Detected every 2 s: a full-screen program, a window covering its monitor, or a running Steam game. One warning per game session, only for Inworld and DPDFNet-8.
+- Detected every 2 s: a full-screen program, a window covering its monitor, or a running Steam game. One warning per game session, only for Inworld and FastEnhancer-M.
 - Text: "You are running a GPU demanding AI denoise model, your game performance might take a hit."
-- Actions: **Dismiss** (Ctrl+Shift+F9), **Switch to a smaller model** (Ctrl+Shift+F10), **Don't show me this warning again** (Ctrl+Shift+F11). Switching saves DPDFNet-2 and restarts the app, so the mic pauses for a few seconds.
+- Actions: **Dismiss** (Ctrl+Shift+F9), **Switch to a smaller model** (Ctrl+Shift+F10), **Don't show me this warning again** (Ctrl+Shift+F11). Switching saves FastEnhancer-S, or the processor without that model, and restarts the app, so the mic pauses for a few seconds.
 - A separate always-on-top window (as built: section 15). Nothing is injected into games (anti-cheat risk). It may not appear over exclusive full screen.
 - New setting `gameWarning` (global, on by default), so "don't warn me again" can be undone in Application Settings.
 

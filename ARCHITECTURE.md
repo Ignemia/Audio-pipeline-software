@@ -478,7 +478,7 @@ resonant-audio/
 ├── installer/                  # Packaging placeholder (M21)
 └── src/
     ├── __init__.py
-    ├── api/                    # one class per directory (48): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (49): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants,
     │   base_api_controller, browser_audio_stream_service, controller_constants, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, graph_controller,
@@ -487,6 +487,7 @@ resonant-audio/
     │   i_sse_stream_service, input_reconnect_constants, input_reconnect_pass, mime_type_catalog, model_controller,
     │   model_download_service, output_reconnect_supervisor, output_routing_constants, output_routing_controller,
     │   profile_controller, recording_controller, resonant_http_request_handler, settings_controller,
+    │   settings_layout_updater,
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
     │   vad_hook_broadcaster_service, vad_hook_constants, vad_hook_controller
@@ -551,7 +552,7 @@ resonant-audio/
     │   │                          limiter_telemetry_keys, peak_limiter_node
     │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
     │   │                          hpf_preset_catalog, hpf_telemetry_keys
-    │   ├── speech_gate/    gate_fade_envelope, heuristic_vad_runner, resonant_cnn_constants, resonant_cnn_runner,
+    │   ├── speech_gate/    gate_fade_envelope, gate_scratch_buffers, heuristic_vad_runner, resonant_cnn_constants, resonant_cnn_runner,
     │   │                          silero_vad_runner, speech_decision_engine, speech_gate_constants,
     │   │                          speech_gate_event_ring, speech_gate_node, speech_gate_param_keys,
     │   │                          speech_gate_parameter_config, speech_gate_preset_catalog, speech_gate_state_machine,
@@ -568,6 +569,7 @@ resonant-audio/
     │   │                          denoise_hardware_advisor, denoise_inference_worker, denoise_model_matrix,
     │   │                          denoise_node, denoise_output_check, denoise_param_keys, denoise_parameter_config,
     │   │                          denoise_preset_catalog, denoise_preview_copies, denoise_priority_controller,
+    │   │                          denoise_rest_controller,
     │   │                          denoise_speed_check, denoise_status_reporter, denoise_stream_aligner,
     │   │                          denoise_telemetry_keys, dpdf_net_engine, fast_enhancer_engine,
     │   │                          i_denoise_engine_factory, inworld_engine, mlx_inworld_engine, paired_hop_engine
@@ -582,16 +584,16 @@ resonant-audio/
     │                           #   TelemetryTraceRecorder, DebugSampleCaptureService, DebugSampleManifest, DebugRetentionPolicy
     │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     ├── (planned, not yet created) hardware/ profiler, scripting/ sandbox API, mcp/ server
-    ├── app/                    # one class per directory (28): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
+    ├── app/                    # one class per directory (29): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, default_pipeline_catalog, denoise_api_wiring, denoise_supervisor,
     │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     â”‚   game_warning_theme_constants,
-    │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, main_entry_point,
+    │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   running_game_detector, settings_api_wiring, speech_gate_api_wiring
-    ├── config/                 # one class per directory (48):
-    │   canvas_layout_constants, config_package_info, default_settings_factory, environment_constants, environment_json_keys,
+    ├── config/                 # one class per directory (49):
+    │   canvas_layout_constants, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
     │   global_settings_model, i_settings_repository, import_classification, import_domain_messages,
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths,
     │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,

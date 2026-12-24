@@ -22,7 +22,7 @@ The verification drafts fixed the visible symptoms, but five gaps remain:
 - `SettingsController`, around replace (`PUT /api/settings`), reset and import, from the routing snapshot up to the notify;
 - `OutputRoutingController`, around `m_put_routing`, `m_apply_saved`, `m_run_refresh` and `m_retry_failed`.
 
-An `RLock` is used because the settings notify re-enters `OutputRoutingController.m_reload_from_store` on the same thread. The default `None` builds a private lock, so existing tests and constructors keep working. The server keeps preserving omitted routing keys (`Api_Keep_Omitted_Routing`), a documented exception to pure `PUT` replace (RFC 9110 §9.3.4): routing is owned by its own endpoint. An imported destination that does not exist on this machine shows `missing` (documented in the GUI spec).
+An `RLock` is used because the settings notify re-enters `OutputRoutingController.m_reload_from_store` on the same thread. The default `None` builds a private lock, so existing tests and constructors keep working. The server keeps preserving omitted routing keys (`Api_Keep_Omitted_Global`), a documented exception to pure `PUT` replace (RFC 9110 §9.3.4): routing is owned by its own endpoint. An imported destination that does not exist on this machine shows `missing` (documented in the GUI spec).
 
 ### 1.2 Atomic refresh (item 3)
 `DeviceController(..., refresh_guard: Callable[[Callable[[], object]], object] | None = None)` replaces `before_refresh` / `after_refresh`. `m_refresh_devices` calls `refresh_guard(scan)` when a guard is set, and `scan()` otherwise.
