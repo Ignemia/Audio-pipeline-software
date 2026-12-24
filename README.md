@@ -243,4 +243,4 @@ CI: `.github/workflows/tests.yml` (lint; Windows Python 3.12–3.14 required, Wi
 ---
 
 ## 📄 License
-Dual-licensed under Apache-2.0 OR MIT (declared in `pyproject.toml`).
+Free and open source under [AGPL-3.0-or-later](./LICENSE), with a commercial licence available for closed-source use: see [LICENSING.md](./LICENSING.md). Third-party parts: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

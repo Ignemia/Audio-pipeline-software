@@ -293,3 +293,8 @@ experimental  (standalone: unapproved experiments, not integrated into main)
 - [ ] `python tools/docs_extractor/__init__.py` was re-run and `--verify` reports no drift.
 - [ ] Relevant documentation files (`DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md`, etc.) have been updated.
 
+## Licence of contributions
+
+ResonantAudio is AGPL-3.0-or-later and is also offered under commercial licences (see [LICENSING.md](./LICENSING.md)).
+By submitting a contribution you confirm that you may do so, you license it under AGPL-3.0-or-later, and you grant
+Ignemia a perpetual, worldwide, royalty-free right to license it under other terms as well. You keep your copyright.

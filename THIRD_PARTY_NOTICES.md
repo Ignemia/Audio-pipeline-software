@@ -1,0 +1,36 @@
+# Third-party notices
+
+The AGPL licence of ResonantAudio does not replace the licences below. Each part keeps its own.
+
+## Bundled models (`assets/models/`)
+
+| Model | Licence | Text | Source |
+|---|---|---|---|
+| DPDFNet-2, DPDFNet-8 (48 kHz HR) | Apache-2.0 | `LICENSE-dpdfnet2`, `LICENSE-dpdfnet8` | https://github.com/ceva-ip/DPDFNet |
+| FastEnhancer-S, FastEnhancer-M | MIT, Copyright (c) 2025 AHN Sung Hwan | `LICENSE-fastenhancer_s`, `LICENSE-fastenhancer_m` | https://github.com/aask1357/fastenhancer |
+| Silero VAD | MIT, Copyright (c) 2020-present Silero Team | `LICENSE-silero-vad` | https://github.com/snakers4/silero-vad |
+
+## Libraries installed with the app
+
+Their licence files are part of each installed package.
+
+| Library | Licence |
+|---|---|
+| NumPy, SciPy | BSD-3-Clause |
+| psutil | BSD-3-Clause |
+| sounddevice (and the PortAudio library it loads) | MIT |
+| ONNX Runtime | MIT |
+| DirectML, shipped inside `onnxruntime-directml` | Microsoft software licence terms (not open source) |
+| Vue, axios, lodash-es, three.js (built into the web pages) | MIT |
+
+## Optional downloads (only when you run the install command)
+
+| Part | Command | Licence |
+|---|---|---|
+| Inworld Voice Isolator, code and weights, Copyright 2026 Inworld AI | `run.ps1 install-inworld` | Apache-2.0; `LICENSE` and `NOTICE` are saved beside the download |
+| Inworld MLX port by Moonbox (Apple chips) | `run.sh install-inworld` | Apache-2.0; `LICENSE` and `NOTICE` are saved beside the download |
+| PyTorch, torchaudio | part of the Inworld install | BSD-style |
+| NVIDIA CUDA and cuDNN libraries, shipped inside the CUDA build of PyTorch | part of the Inworld install | NVIDIA's licence terms (not open source) |
+| triton-windows, safetensors, huggingface_hub, setuptools, soundfile | part of the Inworld install | MIT, Apache-2.0 or BSD |
+| MLX (Apple chips) | `run.sh install-inworld` | MIT |
+| Windows ML packages and Intel's NPU provider | `run.ps1 install-npu` | Microsoft and Intel licence terms (not open source) |

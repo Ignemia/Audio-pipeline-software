@@ -13,6 +13,12 @@ once Phase 3 is fully implemented.
 
 Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
 
+## Licence: AGPL-3.0-or-later, with a commercial licence (2026-12-24)
+
+- The project moves from "Apache-2.0 OR MIT" to **AGPL-3.0-or-later**; closed-source use needs a commercial licence (`LICENSING.md`). Earlier published versions keep their old terms.
+- Third-party licences are listed in `THIRD_PARTY_NOTICES.md`; contributors grant the right to relicense (`CONTRIBUTING.md`).
+- The NVIDIA install of Inworld now pins every package and saves Inworld's `LICENSE` and `NOTICE`.
+
 ## Shared helpers instead of copies (2026-12-22)
 
 - **New libraries:** `src/common` (background thread, safe file writing, checked downloads, tool commands) and `src/win32` (Windows calls). AI Denoise, the speech gate, audio input and output, settings and the installers use them instead of their own copies.
