@@ -419,6 +419,14 @@
       "verifies": "RTA-U1 to U4 drawing and choices",
       "threshold": "see the plan, Requirements",
       "status": "written"
+    },
+    {
+      "id": "T-15001-07",
+      "file": "tests/test_visualizer/test_spectrum_voice_samples.py",
+      "name": "Recorded voices from tests/samples",
+      "verifies": "RTA-R4, R5, R6, R8 and equalizer switching on three speakers, clean and noisy",
+      "threshold": "see the test docstrings",
+      "status": "written"
     }
   ],
   "decisions": [
