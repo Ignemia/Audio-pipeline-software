@@ -5,7 +5,7 @@ import shutil
 import sys
 from collections.abc import Callable
 
-from src.common import FileDigest, VisibleCommandRunner
+from src.common import FileDigest, VerifiedFileFetcher, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, InworldRuntimeLocator
 from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
@@ -33,13 +33,15 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
         self,
         locator: InworldRuntimeLocator | None = None,
         run_command: Callable[[list[str], dict[str, str]], int] | None = None,
+        opener: Callable[[str], bytes] | None = None,
     ) -> None:
-        """run_command is replaced in tests."""
+        """run_command and opener are replaced in tests."""
         try:
             self.__m_locator: InworldRuntimeLocator = locator or InworldRuntimeLocator()
             self.__m_run: Callable[[list[str], dict[str, str]], int] = (
                 run_command or VisibleCommandRunner.s_Run
             )
+            self.__m_fetcher: VerifiedFileFetcher = VerifiedFileFetcher(opener)
         except Exception as exc:
             raise RuntimeError("Failed to initialize InworldRuntimeInstaller") from exc
         finally:
@@ -84,7 +86,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                 [sys.executable, "-m", "venv", str(runtime)],
                 [*pip, "--upgrade", "pip"],
                 [*pip, *torch, "--index-url", InferenceConstants.INWORLD_TORCH_INDEX],
-                [*pip, "numpy", "safetensors", "soundfile", "huggingface_hub", "setuptools"],
+                [*pip, *InferenceConstants.INWORLD_PACKAGES],
                 [*pip, f"triton-windows=={InferenceConstants.INWORLD_TRITON_WINDOWS}"],
                 [*pip, "--no-deps", InferenceConstants.INWORLD_PACKAGE_URL],
                 [python, "-c", fetch],
@@ -116,12 +118,33 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                 or FileDigest.s_OfFile(str(weights[0])) != InferenceConstants.INWORLD_WEIGHTS_SHA256
             ):
                 return ServiceResult.s_Err(self.MSG_WEIGHTS, StatusCode.ERROR, False)
+            licences = self.m_save_licences()
+            if licences.m_is_err():
+                return licences
             stamp.write_text(
                 json.dumps(InworldRuntimeLocator.s_ExpectedStamp(), indent=2), encoding="utf-8"
             )
             verified = self.m_verify()
             note = "" if verified.m_is_ok() else self.MSG_CHECK_LATER
             return ServiceResult.s_Ok(True, self.MSG_INSTALLED + note)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{self.MSG_STEP_FAILED}: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_save_licences(self) -> ServiceResult[bool]:
+        """Keep Inworld's LICENSE and NOTICE, from the installed commit, beside the download."""
+        try:
+            base = (
+                f"{InferenceConstants.INWORLD_LICENSE_URL_PREFIX}{InferenceConstants.INWORLD_COMMIT}"
+            )
+            for name in InferenceConstants.INWORLD_LICENSE_FILES:
+                target = self.__m_locator.m_get_dir() / name
+                fetched = self.__m_fetcher.m_fetch(f"{base}/{name}", "", target)
+                if fetched.m_is_err():
+                    message = f"{self.MSG_STEP_FAILED}: {fetched.m_get_message()}"
+                    return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+            return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(f"{self.MSG_STEP_FAILED}: {exc}", StatusCode.ERROR, False)
         finally:

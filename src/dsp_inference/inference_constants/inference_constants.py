@@ -114,6 +114,18 @@ class InferenceConstants:
     INWORLD_TORCH: str = "2.11.0+cu128"
     INWORLD_TORCH_INDEX: str = "https://download.pytorch.org/whl/cu128"
     INWORLD_TRITON_WINDOWS: str = "3.9.0.post30"
+    # The rest of the environment, at the versions the installed app was tried with.
+    INWORLD_PACKAGES: tuple[str, ...] = (
+        "numpy==2.5.5",
+        "safetensors==0.8.0",
+        "soundfile==0.14.0",
+        "huggingface_hub==2.8.0",
+        "setuptools==78.1.0",
+    )
+    INWORLD_LICENSE_URL_PREFIX: str = (
+        "https://raw.githubusercontent.com/inworld-ai/voice-isolator/"
+    )
+    INWORLD_LICENSE_FILES: tuple[str, ...] = ("LICENSE", "NOTICE")
     INWORLD_REPO_ID: str = "inworld/voice-isolator"
     INWORLD_WEIGHTS_FILE: str = "denoiser_realtime.safetensors"
     INWORLD_WEIGHTS_REVISION: str = "9b0285b3fe8403aa8e2f1dbb2165a80a4294c970"

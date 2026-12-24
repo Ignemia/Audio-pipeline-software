@@ -75,6 +75,33 @@ class TestInworldRuntimeLocator:
         finally:
             pass
 
+    def test_install_pins_packages_and_keeps_licences(self, tmp_path: Path) -> None:
+        """Every extra package has a version; LICENSE and NOTICE come from the pinned commit."""
+        try:
+            asked: list[str] = []
+
+            def c_Open(url: str) -> bytes:
+                asked.append(url)
+                return b"text"
+
+            runtime = tmp_path / InferenceConstants.INWORLD_RUNTIME_DIR
+            runtime.mkdir()
+            installer = InworldRuntimeInstaller(
+                InworldRuntimeLocator(str(runtime)), opener=c_Open
+            )
+            steps = installer.m_get_steps()
+            packages = next(step for step in steps if "numpy==" in " ".join(step))
+            assert set(InferenceConstants.INWORLD_PACKAGES) <= set(packages)
+            assert all("==" in name for name in InferenceConstants.INWORLD_PACKAGES)
+            assert installer.m_save_licences().m_is_ok()
+            for name in InferenceConstants.INWORLD_LICENSE_FILES:
+                assert (runtime / name).read_bytes() == b"text"
+            assert len(asked) == 2 and all(InferenceConstants.INWORLD_COMMIT in u for u in asked)
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
     def test_engine_runs_a_child_process(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Start, pair hops into 20 ms blocks, report the delay, stop (echo child)."""
