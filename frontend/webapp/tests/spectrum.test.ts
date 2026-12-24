@@ -1,0 +1,213 @@
+// M15: the live spectrum behind the equalizer curve (plan RTA-R10, U1 to U3).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { PLOT_MARGIN, xOfHz } from '../src/workstation/eqView.ts';
+import { paintSpectrumLayer, seriesToDraw, spectrumPoints, spectrumY } from '../src/workstation/spectrumLayer.ts';
+import { readChoice, SHOW_KEY, spectrumPrefs, toggleViewAb, VIEW_AB_KEY, writeChoice } from '../src/workstation/spectrumPrefs.ts';
+import {
+  fallFrame, parseSpectrumMessage, SpectrumStream, SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, SPECTRUM_STREAM_URL,
+  wantsSpectrumStream,
+} from '../src/workstation/spectrumStream.ts';
+import type { SpectrumFrame, SpectrumSource } from '../src/workstation/spectrumStream.ts';
+
+const frame: SpectrumFrame = { seq: 1, active: true, freqs: [100, 1000], before: [-40, -50], after: [-30, -60] };
+const message = (over: Record<string, unknown> = {}): string =>
+  JSON.stringify({ v: 1, seq: 1, active: true, freqs_hz: [100, 1000], before_db: [-40, -50], after_db: [-30, -60], ...over });
+
+test('the scale runs from -90 dBFS at the bottom to 0 at the top and cuts only what is drawn', () => {
+  assert.equal(spectrumY(0, 180), 0);
+  assert.equal(spectrumY(-45, 180), 90);
+  assert.equal(spectrumY(-90, 180), 180);
+  assert.equal(spectrumY(6, 180), 0);
+  assert.equal(spectrumY(-120, 180), 180);
+});
+
+test('the frequency axis is the curve\'s', () => {
+  const points = spectrumPoints([20, 1000, 20000], [-30, -30, -30], 600, 90);
+  assert.equal(points[0].x, PLOT_MARGIN);
+  assert.equal(points[2].x, 600 - PLOT_MARGIN);
+  assert.equal(points[1].x, xOfHz(1000, 600));
+  assert.equal(points[1].y, 30);
+});
+
+test('View A/B adds the level before; the level after is the same either way', () => {
+  const both = seriesToDraw(frame, true);
+  const only = seriesToDraw(frame, false);
+  assert.deepEqual(both.map((one) => one.side), ['after', 'before']);
+  assert.deepEqual(only.map((one) => one.side), ['after']);
+  assert.deepEqual(both[0], only[0]);
+});
+
+test('nothing is drawn without a frame or with every level under the scale', () => {
+  assert.deepEqual(seriesToDraw(null, true), []);
+  assert.deepEqual(seriesToDraw({ ...frame, before: [-120, -90], after: [-120, -100] }, true), []);
+  assert.deepEqual(seriesToDraw({ ...frame, after: [-120, -120] }, true).map((one) => one.side), ['before']);
+});
+
+test('the layer is sized for the screen density and only resized when needed', () => {
+  let resizes = 0;
+  const size = { width: 0, height: 0 };
+  const calls: string[] = [];
+  const context = new Proxy({} as Record<string, unknown>, {
+    get: (target, key: string) => key in target ? target[key] : (...args: unknown[]) => {
+      calls.push(`${key} ${args.join(' ')}`);
+      return { width: 20 };
+    },
+  });
+  const canvas = {
+    clientWidth: 600, clientHeight: 150,
+    get width() { return size.width; },
+    set width(value: number) { resizes++; size.width = value; },
+    get height() { return size.height; },
+    set height(value: number) { size.height = value; },
+    getContext: () => context,
+  } as unknown as HTMLCanvasElement;
+  assert.equal(paintSpectrumLayer(canvas, frame, true, 1.5), true);
+  assert.equal(paintSpectrumLayer(canvas, frame, true, 1.5), true);
+  assert.deepEqual([size.width, size.height, resizes], [900, 225, 1]);
+  assert.ok(calls.includes('setTransform 1.5 0 0 1.5 0 0'));
+  assert.equal(calls.filter((call) => call.startsWith('fillText')).length, 4);
+  calls.length = 0;
+  paintSpectrumLayer(canvas, null, true, 1.5);
+  assert.deepEqual(calls.map((call) => call.split(' ')[0]), ['setTransform', 'clearRect']);
+});
+
+test('a valid message gives a frame', () => {
+  assert.deepEqual(parseSpectrumMessage(message()), frame);
+});
+
+test('a broken or foreign message is dropped', () => {
+  for (const raw of [
+    'not json', 'null', '[]', message({ v: 2 }), message({ seq: '1' }), message({ active: 1 }),
+    message({ before_db: [-40] }), message({ after_db: [-30, null] }), message({ freqs_hz: [0, 1000] }),
+    message({ after_db: undefined }),
+  ]) assert.equal(parseSpectrumMessage(raw), null, raw);
+});
+
+const storage = (values: Record<string, string>) => () => ({
+  getItem: (key: string) => values[key] ?? null,
+  setItem: (key: string, value: string) => { values[key] = value; },
+});
+const blocked = (): never => { throw new Error('storage blocked'); };
+
+test('a choice is on until switched off, and is remembered', () => {
+  const values: Record<string, string> = {};
+  assert.equal(readChoice(SHOW_KEY, storage(values)), true);
+  assert.equal(writeChoice(SHOW_KEY, false, storage(values)), true);
+  assert.equal(readChoice(SHOW_KEY, storage(values)), false);
+  assert.equal(readChoice(VIEW_AB_KEY, storage(values)), true);
+  writeChoice(SHOW_KEY, true, storage(values));
+  assert.equal(readChoice(SHOW_KEY, storage(values)), true);
+});
+
+test('broken or missing storage leaves the choices usable', () => {
+  assert.equal(readChoice(SHOW_KEY, storage({ [SHOW_KEY]: '{garbage' })), true);
+  assert.equal(readChoice(SHOW_KEY, blocked), true);
+  assert.equal(writeChoice(SHOW_KEY, false, blocked), false);
+  assert.deepEqual([spectrumPrefs.showSpectrum, spectrumPrefs.viewAb], [true, true]); // no window here
+  assert.equal(toggleViewAb(), false);
+  assert.equal(spectrumPrefs.viewAb, false);
+});
+
+test('the stream is wanted only for a visible equalizer popup with Spectrum on and a backend', () => {
+  const open = { eqPopupOpen: true, showSpectrum: true, online: true, hidden: false };
+  assert.equal(wantsSpectrumStream(open), true);
+  for (const change of [{ eqPopupOpen: false }, { showSpectrum: false }, { online: false }, { hidden: true }]) {
+    assert.equal(wantsSpectrumStream({ ...open, ...change }), false, JSON.stringify(change));
+  }
+});
+
+class FakeSource implements SpectrumSource {
+  readyState = 1;
+  closed = false;
+  onerror: ((ev: Event) => unknown) | null = null;
+  private listener: ((ev: Event) => void) | null = null;
+  addEventListener(_type: string, listener: (ev: Event) => void): void { this.listener = listener; }
+  close(): void { this.closed = true; }
+  send(data: string): void { this.listener?.({ data } as unknown as Event); }
+  fail(readyState: number): void { this.readyState = readyState; this.onerror?.({} as Event); }
+}
+
+function harness() {
+  const sources: FakeSource[] = [];
+  const timers = new Map<number, { run: () => void; delayMs: number }>();
+  let nextId = 0;
+  const stream = new SpectrumStream({
+    openSource: (url) => {
+      assert.equal(url, SPECTRUM_STREAM_URL);
+      sources.push(new FakeSource());
+      return sources[sources.length - 1];
+    },
+    setTimer: (run, delayMs) => { timers.set(++nextId, { run, delayMs }); return nextId; },
+    clearTimer: (id) => { timers.delete(id); },
+  });
+  const seen: (SpectrumFrame | null)[] = [];
+  stream.subscribe((got) => seen.push(got));
+  const fire = (): number => {
+    const [id, timer] = [...timers][0];
+    timers.delete(id);
+    timer.run();
+    return timer.delayMs;
+  };
+  return { stream, sources, timers, seen, fire };
+}
+
+test('one connection while wanted, and a late listener gets the latest frame', () => {
+  const { stream, sources, seen } = harness();
+  assert.equal(sources.length, 0);
+  stream.setWanted(true);
+  stream.setWanted(true);
+  assert.equal(sources.length, 1);
+  sources[0].send(message());
+  sources[0].send('broken');
+  assert.deepEqual(seen.at(-1), frame);
+  const late: (SpectrumFrame | null)[] = [];
+  const leave = stream.subscribe((got) => late.push(got));
+  assert.deepEqual(late, [frame]);
+  leave();
+  sources[0].send(message({ seq: 2 }));
+  assert.equal(late.length, 1);
+});
+
+test('closing empties the picture, drops the timers and ignores the old source', () => {
+  const { stream, sources, timers, seen } = harness();
+  stream.setWanted(true);
+  sources[0].send(message());
+  stream.setWanted(false);
+  assert.equal(sources[0].closed, true);
+  assert.equal(seen.at(-1), null);
+  assert.equal(timers.size, 0);
+  sources[0].send(message({ seq: 2 }));
+  assert.equal(seen.at(-1), null);
+});
+
+test('without messages the picture falls to nothing instead of freezing', () => {
+  const { stream, sources, timers, seen, fire } = harness();
+  stream.setWanted(true);
+  sources[0].send(message());
+  assert.equal(fire(), SPECTRUM_STALE_MS);
+  assert.ok((seen.at(-1) as SpectrumFrame).after[0] < -30);
+  for (let steps = 0; timers.size > 0 && steps < 200; steps++) fire();
+  assert.equal(seen.at(-1), null);
+  assert.equal(timers.size, 0);
+});
+
+test('a fall step lowers both sides and ends once nothing shows', () => {
+  const lower = fallFrame(frame, 10) as SpectrumFrame;
+  assert.deepEqual([lower.before, lower.after], [[-50, -60], [-40, -70]]);
+  assert.equal(fallFrame(frame, 60), null);
+});
+
+test('only a refused source is retried by timer', () => {
+  const { stream, sources, timers, fire } = harness();
+  stream.setWanted(true);
+  sources[0].fail(0); // the browser reconnects by itself
+  assert.equal(timers.size, 0);
+  sources[0].fail(2);
+  assert.equal(sources[0].closed, true);
+  assert.equal(fire(), SPECTRUM_RETRY_MS);
+  assert.equal(sources.length, 2);
+  sources[1].fail(2);
+  stream.setWanted(false);
+  assert.equal(timers.size, 0);
+});

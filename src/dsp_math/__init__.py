@@ -3,8 +3,10 @@
 from src.dsp_math.audio_format_adapter import AudioFormatAdapter
 from src.dsp_math.audio_hop_framer import AudioHopFramer
 from src.dsp_math.b_spline_interpolator import BSplineInterpolator
+from src.dsp_math.band_power_analyzer import BandPowerAnalyzer
 from src.dsp_math.biquad_designer import BiquadDesigner
 from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
+from src.dsp_math.blended_band_analyzer import BlendedBandAnalyzer
 from src.dsp_math.bypass_crossfader import BypassCrossfader
 from src.dsp_math.cascaded_box_smoother import CascadedBoxSmoother
 from src.dsp_math.catmull_rom_interpolator import CatmullRomInterpolator
@@ -16,6 +18,7 @@ from src.dsp_math.consumer_phase_fill_estimator import ConsumerPhaseFillEstimato
 from src.dsp_math.curve_interpolator_factory import CurveInterpolatorFactory
 from src.dsp_math.curve_knots import CurveKnots
 from src.dsp_math.dc_blocker_filter import DcBlockerFilter
+from src.dsp_math.decay_ballistics import DecayBallistics
 from src.dsp_math.dry_wet_mixer import DryWetMixer
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
@@ -132,4 +135,7 @@ __all__ = [
     "HandleSplineInterpolator",
     "CurveType",
     "EqSectionKind",
+    "BandPowerAnalyzer",
+    "BlendedBandAnalyzer",
+    "DecayBallistics",
 ]

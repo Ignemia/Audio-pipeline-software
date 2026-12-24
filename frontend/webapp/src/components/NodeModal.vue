@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { Component } from 'vue';
 import type { NodeId } from '../types/pipeline';
+import { spectrumPrefs, toggleShowSpectrum, toggleViewAb } from '../workstation/spectrumPrefs';
 import { applyNodePopup, cancelNodePopup, onPopupBodyMutated, popupTitle, setNodeConfigMode, togglePopupBypass } from '../workstation/wsPopup';
 import { bridge, popup, reviewHref } from '../workstation/wsState';
 import { popupRecordLabel, toggleRecord } from '../workstation/wsTransport';
@@ -40,7 +41,7 @@ const isAdv = computed(() => popup.configMode === 'adv');
 <template>
   <div id="node-modal" class="ra-modal-overlay" :class="{ 'is-open': Boolean(popup.nodeType) }">
     <div id="node-modal-window" class="ra-modal-window" :class="{ 'ra-modal-window-wide': popup.nodeType === 'eq' }">
-      <div class="ra-modal-header">
+      <div class="ra-modal-header" :class="{ 'has-spectrum-switch': popup.nodeType === 'eq' }">
         <div class="ra-modal-title-left">
           <span id="popup-node-title" class="ra-modal-title">{{ popupTitle() }}</span>
           <div id="popup-mode-toggle" class="ra-mode-switch-wrap">
@@ -56,6 +57,14 @@ const isAdv = computed(() => popup.configMode === 'adv');
             <span id="popup-rec-label">{{ popupRecordLabel }}</span>
           </button>
           <a id="popup-review-btn" class="ra-live-pill-btn ra-live-review-link ra-popup-review-link" :href="reviewHref" title="Open Side-by-Side A/B Review">📊 Review ↗</a>
+          <!-- Display choices of this browser: not node settings, so neither previewed nor saved with the node. -->
+          <div v-if="popup.nodeType === 'eq'" class="ra-mode-switch-wrap">
+            <button id="btn-eq-spectrum" type="button" class="ra-mode-switch-btn" :class="{ 'is-active': spectrumPrefs.showSpectrum }"
+              :aria-pressed="spectrumPrefs.showSpectrum" title="Show your live voice spectrum behind the curve" @click="toggleShowSpectrum()">Spectrum</button>
+            <button id="btn-eq-view-ab" type="button" class="ra-mode-switch-btn" :class="{ 'is-active': spectrumPrefs.viewAb }"
+              :aria-pressed="spectrumPrefs.viewAb" :disabled="!spectrumPrefs.showSpectrum"
+              title="Show the level before the equalizer too" @click="toggleViewAb()">View A/B</button>
+          </div>
         </div>
         <button class="ra-btn-secondary" style="padding: 2px 8px; font-size: 13px;" title="Cancel changes" @click="cancelNodePopup()">✕</button>
       </div>

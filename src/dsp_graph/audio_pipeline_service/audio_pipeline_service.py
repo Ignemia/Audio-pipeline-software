@@ -19,6 +19,7 @@ from src.dsp_graph.audio_pipeline_service.utils import (
     Pipeline_Evaluate_Chain,
     Pipeline_Inject_Reference,
 )
+from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.audition_selection import AuditionSelection
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
@@ -52,7 +53,7 @@ class AudioPipelineService:
             self.__m_audition_nodes: tuple[AudioNode, ...] = ()
             self.__m_scratch_monitor: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_scratch_silence: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
-            self.__m_tap_sink: IAudioTapSink | None = None
+            self.__m_taps: AudioTapFanOut = AudioTapFanOut()
             self.__m_released_plan: CompiledExecutionPlan | None = None
             self.__m_wired_ids: frozenset[str] | None = None
         except Exception as exc:
@@ -60,11 +61,19 @@ class AudioPipelineService:
         finally:
             pass
 
-    def m_set_tap_sink(self, sink: IAudioTapSink | None) -> bool:
-        """Install (or with None remove) the debug audio tap offered the master-chain outputs."""
+    def m_add_tap_sink(self, sink: IAudioTapSink) -> bool:
+        """Offer the raw input and every master-chain output to one more listener."""
         try:
-            self.__m_tap_sink = sink
-            return True
+            return self.__m_taps.m_add_sink(sink)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_remove_tap_sink(self, sink: IAudioTapSink) -> bool:
+        """Stop offering audio to this listener."""
+        try:
+            return self.__m_taps.m_remove_sink(sink)
         except Exception:
             return False
         finally:
@@ -368,8 +377,7 @@ class AudioPipelineService:
         """Compute Master DAG output and crossfaded Monitor output for one block."""
         try:
             n = int(raw_input.shape[0])
-            tap = self.__m_tap_sink
-            active_tap = tap if tap is not None and tap.m_is_armed() else None
+            active_tap = self.__m_taps if self.__m_taps.m_is_armed() else None
             if active_tap is not None:
                 active_tap.m_offer(DspBaseConstants.TAP_RAW_ID, raw_input)
             self.__m_scratch_monitor = ScratchBuffer.s_Ensure(self.__m_scratch_monitor, n)

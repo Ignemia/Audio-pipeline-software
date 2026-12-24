@@ -298,9 +298,18 @@
 }
 
 .ra-eq-canvas-box canvas {
+  position: relative; // above the spectrum layer
   cursor: crosshair;
   user-select: none;
   touch-action: none;
+}
+
+.ra-eq-canvas-box canvas.ra-eq-spectrum {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .ra-eq-faders-row {

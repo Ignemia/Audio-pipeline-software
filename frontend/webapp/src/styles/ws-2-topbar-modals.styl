@@ -318,6 +318,37 @@
   color: #fff;
 }
 
+.ra-mode-switch-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The equalizer's header carries one control more: keep it on one line, tighter in a small window. */
+
+.ra-modal-header.has-spectrum-switch .ra-modal-title-left > * {
+  white-space: nowrap;
+}
+
+.ra-app-window.is-compact .ra-modal-header.has-spectrum-switch {
+  padding: 0 10px;
+
+  .ra-modal-title-left {
+    gap: 6px;
+  }
+
+  .ra-modal-title {
+    font-size: 12px;
+  }
+
+  .ra-mode-switch-btn,
+  .ra-btn-bypass-badge,
+  .ra-live-pill-btn {
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 10.5px;
+  }
+}
+
 .ra-btn-bypass-badge {
   background: var(--bg-input);
   border: 1px solid var(--border);

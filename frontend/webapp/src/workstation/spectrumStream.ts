@@ -1,0 +1,154 @@
+// Live spectrum stream (M-15): one EventSource outside the components, since the equalizer panel is
+// rebuilt on every preset change. No application state is read here; see spectrumFeed.ts.
+import { SPECTRUM_FLOOR_DB } from './spectrumLayer.ts';
+
+export const SPECTRUM_STREAM_URL = '/api/spectrum/stream';
+export const SPECTRUM_EVENT_NAME = 'spectrum';
+export const SPECTRUM_RETRY_MS = 5000;
+export const SPECTRUM_STALE_MS = 500;
+export const SPECTRUM_FALL_STEP_MS = 33;
+export const SPECTRUM_FALL_STEP_DB = 1.2; // about the 35 dB/s the backend falls with
+const SOURCE_CLOSED = 2; // EventSource.CLOSED: the browser will not retry by itself
+
+export interface SpectrumFrame {
+  seq: number;
+  active: boolean;
+  freqs: number[];
+  before: number[];
+  after: number[];
+}
+
+export interface SpectrumConditions {
+  eqPopupOpen: boolean;
+  showSpectrum: boolean;
+  online: boolean;
+  hidden: boolean;
+}
+
+export interface SpectrumSource {
+  readonly readyState: number;
+  onerror: ((ev: Event) => unknown) | null;
+  addEventListener(type: string, listener: (ev: Event) => void): void;
+  close(): void;
+}
+
+export interface SpectrumStreamDeps {
+  openSource(url: string): SpectrumSource | null;
+  setTimer(run: () => void, delayMs: number): number;
+  clearTimer(id: number): void;
+}
+
+export type SpectrumListener = (frame: SpectrumFrame | null) => void;
+
+const isNumberList = (value: unknown): value is number[] => Array.isArray(value) && value.every((item) => Number.isFinite(item));
+
+/** A message of version 1 with lists of one length, or null. */
+export function parseSpectrumMessage(raw: string): SpectrumFrame | null {
+  try {
+    const data = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!data || data.v !== 1 || typeof data.seq !== 'number' || typeof data.active !== 'boolean') return null;
+    const { freqs_hz: freqs, before_db: before, after_db: after } = data;
+    if (!isNumberList(freqs) || !isNumberList(before) || !isNumberList(after)) return null;
+    if (before.length !== freqs.length || after.length !== freqs.length || freqs.some((hz) => hz <= 0)) return null;
+    return { seq: data.seq, active: data.active, freqs, before, after };
+  } catch {
+    return null;
+  }
+}
+
+/** Open only while somebody can see the picture and the application answers. */
+export function wantsSpectrumStream(now: SpectrumConditions): boolean {
+  return now.eqPopupOpen && now.showSpectrum && now.online && !now.hidden;
+}
+
+/** The frame one fall step lower, or null once nothing is left to see. */
+export function fallFrame(frame: SpectrumFrame, stepDb: number): SpectrumFrame | null {
+  const lower = (db: number): number => db - stepDb;
+  const next = { ...frame, before: frame.before.map(lower), after: frame.after.map(lower) };
+  const visible = (db: number): boolean => db > SPECTRUM_FLOOR_DB;
+  return next.before.some(visible) || next.after.some(visible) ? next : null;
+}
+
+export class SpectrumStream {
+  private readonly deps: SpectrumStreamDeps;
+  private readonly listeners = new Set<SpectrumListener>();
+  private source: SpectrumSource | null = null;
+  private frame: SpectrumFrame | null = null;
+  private wanted = false;
+  private staleTimer: number | null = null;
+  private retryTimer: number | null = null;
+
+  public constructor(deps: SpectrumStreamDeps) {
+    this.deps = deps;
+  }
+
+  /** The listener gets the latest frame at once, so a rebuilt panel does not start empty. */
+  public subscribe(listener: SpectrumListener): () => void {
+    this.listeners.add(listener);
+    listener(this.frame);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public setWanted(wanted: boolean): boolean {
+    if (wanted === this.wanted) return false;
+    this.wanted = wanted;
+    if (wanted) return this.open();
+    this.close();
+    this.stopTimers();
+    return this.publish(null);
+  }
+
+  private publish(frame: SpectrumFrame | null): boolean {
+    this.frame = frame;
+    this.listeners.forEach((listener) => listener(frame));
+    return true;
+  }
+
+  private open(): boolean {
+    const source = this.deps.openSource(SPECTRUM_STREAM_URL);
+    if (!source) return false;
+    this.source = source;
+    source.addEventListener(SPECTRUM_EVENT_NAME, (ev: Event) => {
+      const frame = source === this.source ? parseSpectrumMessage((ev as MessageEvent<string>).data) : null;
+      if (!frame) return;
+      this.publish(frame);
+      this.armStale(SPECTRUM_STALE_MS);
+    });
+    source.onerror = () => {
+      // Anything but CLOSED is retried by the browser; the stale timer empties the picture meanwhile.
+      if (source !== this.source || source.readyState !== SOURCE_CLOSED) return;
+      this.close();
+      this.retryTimer = this.deps.setTimer(() => {
+        this.retryTimer = null;
+        if (this.wanted) this.open();
+      }, SPECTRUM_RETRY_MS);
+    };
+    return true;
+  }
+
+  // Without messages the picture falls to nothing instead of freezing (RTA-R10).
+  private armStale(delayMs: number): void {
+    if (this.staleTimer !== null) this.deps.clearTimer(this.staleTimer);
+    this.staleTimer = this.deps.setTimer(() => {
+      this.staleTimer = null;
+      if (!this.frame) return;
+      const lower = fallFrame(this.frame, SPECTRUM_FALL_STEP_DB);
+      this.publish(lower);
+      if (lower) this.armStale(SPECTRUM_FALL_STEP_MS);
+    }, delayMs);
+  }
+
+  private close(): void {
+    this.source?.close();
+    this.source = null;
+  }
+
+  private stopTimers(): void {
+    if (this.staleTimer !== null) this.deps.clearTimer(this.staleTimer);
+    if (this.retryTimer !== null) this.deps.clearTimer(this.retryTimer);
+    this.staleTimer = null;
+    this.retryTimer = null;
+  }
+}

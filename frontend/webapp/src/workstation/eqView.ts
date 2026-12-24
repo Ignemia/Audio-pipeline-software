@@ -5,6 +5,7 @@ const MIN_HZ = 20;
 const SPAN = 1000; // 20 Hz to 20 kHz
 const FULL_SCALE_DB = 18;
 const HALF_HEIGHT_USED = 0.42;
+export const PLOT_MARGIN = 12;
 
 export interface EqResponse {
   freqs: number[];
@@ -19,6 +20,11 @@ export function hzToRatio(hz: number): number {
 
 export function ratioToHz(ratio: number): number {
   return MIN_HZ * Math.pow(SPAN, ratio);
+}
+
+/** Horizontal position on the plot's log axis; the curve and the spectrum share it. */
+export function xOfHz(hz: number, width: number): number {
+  return PLOT_MARGIN + hzToRatio(hz) * (width - 2 * PLOT_MARGIN);
 }
 
 export function dbToY(db: number, height: number): number {

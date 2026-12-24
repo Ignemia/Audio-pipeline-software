@@ -1,0 +1,70 @@
+"""Expected bands and test signals of the live spectrum, derived without the production code."""
+
+import numpy as np
+
+
+class SpectrumReference:
+    """Band layout from the specification (centres 1000 * G^(k/12), G = 10^0.3) and signals."""
+
+    OCTAVE_RATIO: float = 10.0**0.3
+
+    @classmethod
+    def c_Centers(cls, rate: int) -> np.ndarray:
+        """Centres from 20 Hz to 20 kHz whose 1/6-octave upper edge stays below half the rate."""
+        try:
+            centers = 1000.0 * cls.OCTAVE_RATIO ** (np.arange(-84, 72) / 12.0)
+            upper = centers * cls.OCTAVE_RATIO ** (1.0 / 12.0)
+            return centers[(centers >= 20.0) & (centers <= 20000.0) & (upper <= rate / 2.0)]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Nearest(centers: np.ndarray, frequency_hz: float) -> int:
+        """Index of the band whose centre is closest to frequency_hz on a log scale."""
+        try:
+            return int(np.argmin(np.abs(np.log(centers / frequency_hz))))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Tone(frequency_hz: float, count: int, rate: int, phase: float = 0.7) -> np.ndarray:
+        """A full-scale sine."""
+        try:
+            return np.sin(2.0 * np.pi * frequency_hz * np.arange(count) / rate + phase)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_PinkNoise(count: int, rate: int, seed: int) -> np.ndarray:
+        """Noise with power proportional to 1/f, standard deviation 0.1."""
+        try:
+            spectrum = np.fft.rfft(np.random.default_rng(seed).standard_normal(count))
+            freqs = np.fft.rfftfreq(count, 1.0 / rate)
+            spectrum[1:] /= np.sqrt(freqs[1:])
+            spectrum[0] = 0.0
+            noise = np.fft.irfft(spectrum, count)
+            return noise * (0.1 / np.std(noise))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_PeriodicNoise(period: int, repeats: int, seed: int) -> np.ndarray:
+        """Flat noise that repeats every period samples, standard deviation 0.05."""
+        try:
+            phases = np.random.default_rng(seed).random(period // 2 + 1)
+            spectrum = np.exp(2j * np.pi * phases)
+            spectrum[0] = spectrum[-1] = 0.0
+            noise = np.fft.irfft(spectrum, period)
+            return np.tile(noise * (0.05 / np.std(noise)), repeats).astype(np.float32)
+        except Exception:
+            raise
+        finally:
+            pass

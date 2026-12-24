@@ -7,6 +7,7 @@ from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.audio_stream_constants import AudioStreamConstants
 from src.api.base_api_controller import BaseApiController
+from src.api.base_sse_stream_service import BaseSseStreamService
 from src.api.browser_audio_stream_service import BrowserAudioStreamService
 from src.api.controller_constants import ControllerConstants
 from src.api.debug_controller import DebugController
@@ -37,6 +38,8 @@ from src.api.profile_controller import ProfileController
 from src.api.recording_controller import RecordingController
 from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
 from src.api.settings_controller import SettingsController
+from src.api.spectrum_stream_constants import SpectrumStreamConstants
+from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
@@ -60,6 +63,7 @@ __all__ = [
     "ApiRouter",
     "AudioStreamConstants",
     "BaseApiController",
+    "BaseSseStreamService",
     "BrowserAudioStreamService",
     "ControllerConstants",
     "DebugController",
@@ -93,6 +97,8 @@ __all__ = [
     "ResonantHttpRequestHandler",
     "ProfileController",
     "SettingsController",
+    "SpectrumStreamConstants",
+    "SpectrumStreamService",
     "SseClientChannel",
     "SseClientRegistry",
     "SsePacketSerializer",

@@ -1,7 +1,7 @@
 // Equalizer plot: grid, removed regions, the two backend lines, points and tangent handles.
 import { gainTag } from './eqGeometry';
 import { formatHz } from './eqMath';
-import { dbToY, handleEnd, hzToRatio, slopeAt, type EqResponse } from './eqView';
+import { dbToY, handleEnd, slopeAt, xOfHz, type EqResponse } from './eqView';
 
 export interface EqPoint { x: number; y: number; index: number }
 export interface EqHandle extends EqPoint { side: number }
@@ -21,12 +21,6 @@ const MONO = 'Cascadia Code, Consolas, monospace';
 const GRID_DB = [-18, -12, -6, 0, 6, 12, 18];
 const GRID_HZ = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
 
-export const PLOT_MARGIN = 12;
-
-export function xOfHz(hz: number, width: number): number {
-  return PLOT_MARGIN + hzToRatio(hz) * (width - 2 * PLOT_MARGIN);
-}
-
 function line(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): void {
   ctx.beginPath();
   ctx.moveTo(x0, y0);
@@ -35,8 +29,7 @@ function line(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number,
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-  ctx.fillStyle = '#07090f';
-  ctx.fillRect(0, 0, w, h);
+  ctx.clearRect(0, 0, w, h); // the box has the background colour, and the spectrum lies behind
   ctx.lineWidth = 1;
   ctx.font = `8.5px ${MONO}`;
   for (const db of GRID_DB) {

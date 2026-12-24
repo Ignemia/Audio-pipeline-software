@@ -4,10 +4,10 @@ import threading
 import time
 from collections.abc import Callable
 
+from src.api.base_sse_stream_service import BaseSseStreamService
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
-from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.vad_hook_constants import VadHookConstants as K
 from src.common import WorkerThread
 from src.dsp_core import (
@@ -21,7 +21,7 @@ from src.dsp_core import (
 )
 
 
-class VadHookBroadcasterService:
+class VadHookBroadcasterService(BaseSseStreamService):
     """Polls every primary speech source, serializes each edge once and never blocks on clients.
 
     A forced active:false is broadcast whenever a source disappears and on stop, so an
@@ -248,7 +248,7 @@ class VadHookBroadcasterService:
                 res = self.__m_registry.m_register(K.CHANNEL_CAPACITY)
                 channel = res.m_get_data()
                 if res.m_is_err() or channel is None:
-                    return res
+                    return ServiceResult.s_Err(self.m_get_capacity_message(), StatusCode.ERROR)
                 frame = SsePacketSerializer.s_VadSnapshotFrame(self.__m_build_snapshot())
                 if frame:
                     channel.m_push(frame)
@@ -288,20 +288,6 @@ class VadHookBroadcasterService:
             return self.__m_registry.m_unregister(channel)
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_get_stream_headers(self) -> dict[str, str]:
-        """Return the SSE response headers (no CORS header: same rule as telemetry)."""
-        try:
-            return {
-                "Content-Type": TelemetryStreamConstants.CONTENT_TYPE,
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Connection": "close",
-                "X-Accel-Buffering": "no",
-            }
-        except Exception:
-            return {}
         finally:
             pass
 

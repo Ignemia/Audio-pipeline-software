@@ -1,11 +1,16 @@
 <script setup lang="ts">
-// Equalizer plot with point and tangent-handle dragging. The lines are the backend's.
-import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
+// Equalizer plot with point and tangent-handle dragging. The lines are the backend's. The live
+// spectrum is drawn on its own canvas behind, outside Vue's reactivity (M-15).
+import { onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import type { NodeBaseState } from '../../types/pipeline';
-import { drawEqCanvas, PLOT_MARGIN, type EqHandle, type EqPoint } from '../../workstation/eqCanvas';
+import { drawEqCanvas, type EqHandle, type EqPoint } from '../../workstation/eqCanvas';
 import { snapGain } from '../../workstation/eqGeometry';
 import { clampBandFrequency } from '../../workstation/eqMath';
-import { nearestItem, ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
+import { nearestItem, PLOT_MARGIN, ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
+import { spectrumStream } from '../../workstation/spectrumFeed';
+import { paintSpectrumLayer } from '../../workstation/spectrumLayer';
+import { spectrumPrefs } from '../../workstation/spectrumPrefs';
+import type { SpectrumFrame } from '../../workstation/spectrumStream';
 import { eqResponse, flushNodePreview, scheduleNodePreview } from '../../workstation/wsSync';
 
 const props = defineProps<{ s: NodeBaseState; adv: boolean }>();
@@ -17,6 +22,21 @@ let handle: EqHandle | null = null;
 let points: EqPoint[] = [];
 let handles: EqHandle[] = [];
 let observer: ResizeObserver | null = null;
+const spectrumCanvas = ref<HTMLCanvasElement | null>(null);
+let spectrum: SpectrumFrame | null = null; // not reactive: a new frame must not redraw the equalizer
+let spectrumDraw: number | null = null;
+let leaveSpectrum: (() => void) | null = null;
+
+/** At most one spectrum picture per animation frame. */
+function requestSpectrumDraw(): void {
+  if (spectrumDraw !== null) return;
+  spectrumDraw = window.requestAnimationFrame(() => {
+    spectrumDraw = null;
+    paintSpectrumLayer(spectrumCanvas.value, spectrum, spectrumPrefs.viewAb, window.devicePixelRatio || 1);
+  });
+}
+
+watch(() => spectrumPrefs.viewAb, requestSpectrumDraw);
 
 const list = (key: string): number[] => (Array.isArray(props.s[key]) ? (props.s[key] as number[]) : []);
 
@@ -100,14 +120,26 @@ function onUp(): void {
 }
 
 onMounted(() => {
-  observer = new ResizeObserver(() => resized.value++);
+  observer = new ResizeObserver(() => {
+    resized.value++;
+    requestSpectrumDraw();
+  });
   if (canvas.value?.parentElement) observer.observe(canvas.value.parentElement);
+  leaveSpectrum = spectrumStream.subscribe((frame) => {
+    spectrum = frame;
+    requestSpectrumDraw();
+  });
 });
-onBeforeUnmount(() => observer?.disconnect());
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  leaveSpectrum?.();
+  if (spectrumDraw !== null) window.cancelAnimationFrame(spectrumDraw);
+});
 </script>
 
 <template>
   <div class="ra-eq-canvas-box">
+    <canvas ref="spectrumCanvas" class="ra-eq-spectrum" aria-hidden="true"></canvas>
     <canvas id="eq-canvas" ref="canvas" style="width: 100%; height: 100%; display: block;"
       @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @mouseleave="hovered = -1"></canvas>
   </div>
