@@ -14,11 +14,13 @@ from src.config.settings_schema_migrator.utils import (
     Config_Matches_Legacy_V1_Positions,
     Config_Matches_Topology,
     Config_Matches_V2_Gate_Aec_Coords,
+    Config_Upgrade_V0_Flat_Keys,
     Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
     Config_Upgrade_V4_Denoise,
     Config_Upgrade_V4_Eq_Params,
     Config_Upgrade_V5_Denoise,
+    Config_Upgrade_V7_Eq_Preset,
 )
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge
@@ -185,26 +187,7 @@ class SettingsSchemaMigrator:
     def c_UpgradeV0ToV1(cls, upgraded: dict[str, object]) -> bool:
         """Promote legacy v0 flat keys into nested global/nodes/graph/layout/ui sections."""
         try:
-            global_sec = upgraded.get(SettingsJsonKeys.GLOBAL)
-            if not isinstance(global_sec, dict):
-                global_sec = {}
-                upgraded[SettingsJsonKeys.GLOBAL] = global_sec
-            for flat_key in (
-                SettingsJsonKeys.APP_MODE,
-                SettingsJsonKeys.ACTIVE_OVERARCHING,
-                SettingsJsonKeys.HARDWARE_TIER,
-                SettingsJsonKeys.BUFFER_SIZE,
-                SettingsJsonKeys.BUFFER_ALIAS,
-                SettingsJsonKeys.MIC_ALIAS,
-                SettingsJsonKeys.INPUT_DEVICE_NAME,
-            ):
-                if flat_key in upgraded and flat_key not in global_sec:
-                    global_sec[flat_key] = upgraded.pop(flat_key)
-
-            upgraded.setdefault(SettingsJsonKeys.NODES, {})
-            upgraded.setdefault(SettingsJsonKeys.GRAPH, {})
-            upgraded.setdefault(SettingsJsonKeys.LAYOUT, {})
-            upgraded.setdefault(SettingsJsonKeys.UI, {})
+            Config_Upgrade_V0_Flat_Keys(upgraded)
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V1
             return True
         except Exception:
@@ -438,6 +421,20 @@ class SettingsSchemaMigrator:
         finally:
             pass
 
+    @classmethod
+    def c_UpgradeV7ToV8(cls, upgraded: dict[str, object]) -> bool:
+        """Turn a chosen old EQ preset into Custom; the curve stays."""
+        try:
+            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
+            if isinstance(raw_nodes, dict):
+                Config_Upgrade_V7_Eq_Preset(raw_nodes)
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V8
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     @staticmethod
     def s_Migrate(raw: dict[str, object]) -> ServiceResult[dict[str, object]]:
         """Upgrade legacy schema payloads sequentially or reject invalid/future versions."""
@@ -475,6 +472,7 @@ class SettingsSchemaMigrator:
                 SettingsSchemaMigrator.c_UpgradeV4ToV5,
                 SettingsSchemaMigrator.c_UpgradeV5ToV6,
                 SettingsSchemaMigrator.c_UpgradeV6ToV7,
+                SettingsSchemaMigrator.c_UpgradeV7ToV8,
             )
             for run_upgrade in upgrade_steps[parsed_ver:]:
                 run_upgrade(upgraded)

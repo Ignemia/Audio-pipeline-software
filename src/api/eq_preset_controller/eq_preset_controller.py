@@ -1,0 +1,103 @@
+"""REST access to the equalizer voice presets."""
+
+from __future__ import annotations
+
+import threading
+
+from src.api.api_route import ApiRoute
+from src.api.api_route_constants import ApiRouteConstants
+from src.api.api_router import ApiRouter
+from src.api.base_api_controller import BaseApiController
+from src.api.enums import HttpMethod
+from src.config import EqPresetLibraryConstants, EqPresetLibraryService
+from src.dsp_core import ServiceResult, StatusCode
+
+
+class EqPresetController(BaseApiController):
+    """Exposes /api/eq/presets: list, save, rename, hide and delete."""
+
+    def __init__(
+        self, service: EqPresetLibraryService, write_lock: threading.RLock | None = None
+    ) -> None:
+        """write_lock is shared with settings replace and import, so they cannot undo a change."""
+        try:
+            self.__m_service: EqPresetLibraryService = service
+            self.__m_lock: threading.RLock = (
+                write_lock if write_lock is not None else threading.RLock()
+            )
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize EqPresetController") from exc
+        finally:
+            pass
+
+    def m_register_routes(self, router: ApiRouter) -> bool:
+        """Register the four routes."""
+        try:
+            listing = ApiRouteConstants.ROUTE_EQ_PRESETS
+            item = ApiRouteConstants.ROUTE_EQ_PRESET_ITEM
+            routes = (
+                ApiRoute(HttpMethod.GET, listing, self.m_get_presets),
+                ApiRoute(HttpMethod.POST, listing, self.m_save_preset),
+                ApiRoute(HttpMethod.PUT, item, self.m_update_preset),
+                ApiRoute(HttpMethod.DELETE, item, self.m_delete_preset),
+            )
+            return all(router.m_register_route(route) for route in routes)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_presets(
+        self, _params: dict[str, str], _payload: dict[str, object]
+    ) -> ServiceResult[dict[str, object]]:
+        """GET: the built-in and own presets."""
+        try:
+            return self.__m_service.m_get_library()
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Preset list failed: {exc}")
+        finally:
+            pass
+
+    def m_save_preset(
+        self, _params: dict[str, str], payload: dict[str, object]
+    ) -> ServiceResult[dict[str, object]]:
+        """POST: keep a curve under a name."""
+        try:
+            title_key = EqPresetLibraryConstants.KEY_TITLE
+            curve_key = EqPresetLibraryConstants.KEY_CURVE
+            if set(payload) != {title_key, curve_key}:
+                return ServiceResult.s_Err(
+                    EqPresetLibraryConstants.MSG_SAVE_BODY, StatusCode.INVALID_PARAMETER
+                )
+            with self.__m_lock:
+                return self.__m_service.m_save(payload[title_key], payload[curve_key])
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Preset save failed: {exc}")
+        finally:
+            pass
+
+    def m_update_preset(
+        self, params: dict[str, str], payload: dict[str, object]
+    ) -> ServiceResult[dict[str, object]]:
+        """PUT: rename an own preset, hide or show any preset but Flat."""
+        try:
+            preset_id = params.get(ApiRouteConstants.PARAM_PRESET_ID, "")
+            with self.__m_lock:
+                return self.__m_service.m_update(preset_id, payload)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Preset change failed: {exc}")
+        finally:
+            pass
+
+    def m_delete_preset(
+        self, params: dict[str, str], _payload: dict[str, object]
+    ) -> ServiceResult[dict[str, object]]:
+        """DELETE: remove an own preset."""
+        try:
+            preset_id = params.get(ApiRouteConstants.PARAM_PRESET_ID, "")
+            with self.__m_lock:
+                return self.__m_service.m_delete(preset_id)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Preset delete failed: {exc}")
+        finally:
+            pass

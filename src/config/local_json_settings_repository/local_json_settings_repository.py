@@ -127,13 +127,14 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             data = parsed.m_get_data()
             if parsed.m_is_ok() and data is not None:
                 doc, migrated, raw = data
+                self.__m_keep_refused_presets(doc, raw, warnings)
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
                         document=doc,
                         origin=StorageOrigin.DISK_PRIMARY,
                         source_path=self.__m_settings_path,
                         migrated=migrated,
-                        warnings=(),
+                        warnings=tuple(warnings),
                         notice=self.__m_upgrade_notice(raw, migrated),
                     ),
                     StorageConstants.MSG_LOADED_PRIMARY,
@@ -182,6 +183,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 else StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING
             )
             warnings.append(recovery_msg)
+            self.__m_keep_refused_presets(doc, raw, warnings)
             return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
                     document=doc,
@@ -229,6 +231,21 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             return self.__m_archive.m_keep_before_upgrade(raw_text) if migrated else ""
         except Exception:
             return StorageConstants.MSG_UPGRADED_NO_COPY
+        finally:
+            pass
+
+    def __m_keep_refused_presets(
+        self, document: UserSettingsDocument, raw_text: str, warnings: list[str]
+    ) -> bool:
+        """Copy the file when presets in it were refused; True when there were any."""
+        try:
+            if not document.m_get_eq_presets().m_get_problems():
+                return False
+            warnings.append(self.__m_archive.m_keep_damaged_presets(raw_text))
+            return True
+        except Exception:
+            warnings.append(StorageConstants.MSG_PRESETS_NOT_KEPT)
+            return True
         finally:
             pass
 

@@ -20,6 +20,7 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.tolerant_settings_loader.utils import (
+    Config_Merge_Eq_Presets,
     Config_Record_Skipped_Content,
     Config_Resolve_Version,
 )
@@ -102,6 +103,9 @@ class TolerantSettingsLoader:
                 merged_nodes,
                 report,
             )
+            eq_presets = Config_Merge_Eq_Presets(
+                work.get(SettingsJsonKeys.EQ_PRESETS), current.m_get_eq_presets(), report
+            )
             Config_Record_Skipped_Content(work, report)
 
             merged = current.m_with_updates(
@@ -110,6 +114,7 @@ class TolerantSettingsLoader:
                 active_nodes=active_nodes,
                 edges=edges,
                 node_positions=merged_positions,
+                eq_presets=eq_presets,
             )
             return ServiceResult.s_Ok(merged, SettingsImportConstants.MSG_IMPORT_OK)
         except Exception as exc:

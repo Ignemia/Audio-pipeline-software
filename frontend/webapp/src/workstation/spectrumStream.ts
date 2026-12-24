@@ -1,6 +1,6 @@
 // Live spectrum stream (M-15): one EventSource outside the components, since the equalizer panel is
 // rebuilt on every preset change. No application state is read here; see spectrumFeed.ts.
-import { SPECTRUM_FLOOR_DB } from './spectrumLayer.ts';
+import { SPECTRUM_SILENCE_DB } from './spectrumLayer.ts';
 
 export const SPECTRUM_STREAM_URL = '/api/spectrum/stream';
 export const SPECTRUM_EVENT_NAME = 'spectrum';
@@ -65,7 +65,7 @@ export function wantsSpectrumStream(now: SpectrumConditions): boolean {
 export function fallFrame(frame: SpectrumFrame, stepDb: number): SpectrumFrame | null {
   const lower = (db: number): number => db - stepDb;
   const next = { ...frame, before: frame.before.map(lower), after: frame.after.map(lower) };
-  const visible = (db: number): boolean => db > SPECTRUM_FLOOR_DB;
+  const visible = (db: number): boolean => db > SPECTRUM_SILENCE_DB;
   return next.before.some(visible) || next.after.some(visible) ? next : null;
 }
 

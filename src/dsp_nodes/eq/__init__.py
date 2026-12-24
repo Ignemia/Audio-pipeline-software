@@ -28,6 +28,7 @@ from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
 from src.dsp_nodes.eq.eq_preset_catalog import EqPresetCatalog
 from src.dsp_nodes.eq.eq_settings import EqSettings
 from src.dsp_nodes.eq.eq_telemetry_keys import EqTelemetryKeys
+from src.dsp_nodes.eq.eq_voice_preset import EqVoicePreset, VoicePitch
 
 __all__ = [
     "EqConstants",
@@ -42,6 +43,8 @@ __all__ = [
     "EqDesignWorker",
     "EqFilterBank",
     "EqPresetCatalog",
+    "EqVoicePreset",
+    "VoicePitch",
     "EqNode",
 ]
 

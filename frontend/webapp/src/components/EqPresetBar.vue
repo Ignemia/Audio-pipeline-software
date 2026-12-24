@@ -1,0 +1,115 @@
+<script setup lang="ts">
+// Preset bar of the equalizer popup: list, pitch button, save, rename, delete and hide.
+import { computed, ref, watch } from 'vue';
+import { FLAT_PRESET_ID, PRESET_TEXT } from '../constants/eqPresetConstants';
+import type { NodeBaseState } from '../types/pipeline';
+import { activePreset, hiddenPresets, ownKey, pitchLabel, presetOptions } from '../workstation/eqPresets';
+import {
+  choosePitch, choosePreset, deletePreset, eqPresetState, renamePreset, saveAsPreset, setPresetHidden,
+} from '../workstation/eqPresetStore';
+import EqHiddenPresets from './EqHiddenPresets.vue';
+import EqPresetNameField from './EqPresetNameField.vue';
+
+const props = defineProps<{ state: NodeBaseState; adv: boolean }>();
+
+const library = computed(() => eqPresetState.library);
+const active = computed(() => (library.value ? activePreset(library.value, props.state._activePreset) : null));
+const options = computed(() => (library.value ? presetOptions(library.value, props.state._activePreset) : null));
+const hidden = computed(() => (library.value ? hiddenPresets(library.value) : []));
+const selected = computed(() => {
+  if (!active.value) return '';
+  return active.value.own ? ownKey(active.value.id) : active.value.id;
+});
+const note = computed(() => active.value?.note ?? '');
+const canHide = computed(() => active.value !== null && !active.value.hidden && active.value.id !== FLAT_PRESET_ID);
+
+const naming = ref<'save' | 'rename' | null>(null);
+const nameError = ref('');
+const confirmingDelete = ref(false);
+
+function closeField(): void {
+  naming.value = null;
+  nameError.value = '';
+}
+
+watch(() => props.state._activePreset, () => {
+  closeField();
+  confirmingDelete.value = false;
+});
+
+function openField(kind: 'save' | 'rename'): void {
+  nameError.value = '';
+  naming.value = kind;
+}
+
+async function submitName(title: string): Promise<void> {
+  const error = naming.value === 'rename' && active.value
+    ? await renamePreset(active.value.id, title)
+    : await saveAsPreset(title);
+  if (error) nameError.value = error;
+  else closeField();
+}
+
+function askDelete(): void {
+  if (!active.value) return;
+  if (!confirmingDelete.value) {
+    confirmingDelete.value = true;
+    return;
+  }
+  confirmingDelete.value = false;
+  void deletePreset(active.value.id);
+}
+</script>
+
+<template>
+  <div class="ra-eq-preset-bar">
+    <div class="ra-eq-preset-bar__row">
+      <label class="ra-preset-bar-label" for="ra-eq-preset-select">📋 Preset:</label>
+      <select id="ra-eq-preset-select" class="ra-preset-select ra-eq-preset-bar__select" :value="selected"
+        :disabled="!options" @change.stop="choosePreset(($event.target as HTMLSelectElement).value)">
+        <option v-if="!active" value="">{{ eqPresetState.loading ? PRESET_TEXT.loading : PRESET_TEXT.custom }}</option>
+        <template v-if="options">
+          <optgroup :label="PRESET_TEXT.builtinGroup">
+            <option v-for="o in options.builtins" :key="o.value" :value="o.value">{{ o.title }}</option>
+          </optgroup>
+          <optgroup v-if="options.own.length" :label="PRESET_TEXT.ownGroup">
+            <option v-for="o in options.own" :key="o.value" :value="o.value">{{ o.title }}</option>
+          </optgroup>
+        </template>
+      </select>
+
+      <div v-if="active && active.pitches.length" class="ra-eq-preset-bar__pitch" role="group"
+        aria-labelledby="ra-eq-preset-pitch-label" :title="PRESET_TEXT.pitchHint">
+        <span id="ra-eq-preset-pitch-label" class="ra-preset-bar-label">{{ PRESET_TEXT.pitchLabel }}:</span>
+        <div class="ra-mode-switch-wrap">
+          <button v-for="p in active.pitches" :key="p" type="button" class="ra-mode-switch-btn"
+            :class="{ 'is-active': active.pitch === p }" :aria-pressed="active.pitch === p" @click="choosePitch(p)">
+            {{ pitchLabel(active.id, p) }}
+          </button>
+        </div>
+      </div>
+
+      <button v-if="library && !active && naming !== 'save'" id="ra-eq-preset-save" type="button" class="ra-eq-chip-btn"
+        @click="openField('save')">Save as preset</button>
+      <template v-if="active?.own">
+        <button type="button" class="ra-eq-chip-btn" @click="openField('rename')">Rename</button>
+        <button type="button" class="ra-eq-chip-btn ra-eq-preset-bar__delete" :class="{ 'is-confirming': confirmingDelete }"
+          :disabled="eqPresetState.busy" @click="askDelete" @blur="confirmingDelete = false">
+          {{ confirmingDelete ? 'Really delete?' : 'Delete' }}
+        </button>
+      </template>
+      <button v-if="active && canHide" type="button" class="ra-eq-chip-btn" :disabled="eqPresetState.busy"
+        title="Take this preset off the list. Advanced mode brings it back." @click="setPresetHidden(active.id, true)">
+        Hide
+      </button>
+    </div>
+
+    <EqPresetNameField v-if="naming" :key="naming" :initial="naming === 'rename' ? (active?.title ?? '') : ''"
+      :error="nameError" :busy="eqPresetState.busy" @submit="submitName" @cancel="closeField" />
+    <p v-if="eqPresetState.error" class="ra-eq-preset-bar__error" role="alert">{{ eqPresetState.error }}</p>
+    <p v-if="note" class="ra-eq-preset-bar__note">{{ note }}</p>
+    <p v-if="active?.hidden" class="ra-eq-preset-bar__note">{{ PRESET_TEXT.hiddenActive }}</p>
+    <EqHiddenPresets v-if="adv && hidden.length" :items="hidden" :busy="eqPresetState.busy"
+      @show="setPresetHidden($event, false)" />
+  </div>
+</template>

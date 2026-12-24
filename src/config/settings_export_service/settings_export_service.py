@@ -64,7 +64,11 @@ class SettingsExportService:
     ) -> dict[str, object] | list[object] | None:
         """Return one canonical section of the document, trimmed to audio-setup content."""
         try:
-            if section in (SettingsExportSections.GLOBAL, SettingsExportSections.NODES):
+            if section in (
+                SettingsExportSections.GLOBAL,
+                SettingsExportSections.NODES,
+                SettingsExportSections.EQ_PRESETS,
+            ):
                 block = full.get(section.m_get_payload_key())
                 return dict(block) if isinstance(block, dict) else None
 

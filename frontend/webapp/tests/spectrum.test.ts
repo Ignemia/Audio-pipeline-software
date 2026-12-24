@@ -1,8 +1,12 @@
 // M15: the live spectrum behind the equalizer curve (plan RTA-R10, U1 to U3).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PLOT_MARGIN, xOfHz } from '../src/workstation/eqView.ts';
-import { paintSpectrumLayer, seriesToDraw, spectrumPoints, spectrumY } from '../src/workstation/spectrumLayer.ts';
+import { EQ_MAX_DB } from '../src/workstation/eqGeometry.ts';
+import { dbToY, PLOT_MARGIN, xOfHz } from '../src/workstation/eqView.ts';
+import {
+  outputGainInSpectrum, paintSpectrumLayer, seriesToDraw, spectrumPoints, spectrumY, SPECTRUM_BOTTOM_DB,
+  SPECTRUM_SILENCE_DB, SPECTRUM_TOP_DB,
+} from '../src/workstation/spectrumLayer.ts';
 import { readChoice, SHOW_KEY, spectrumPrefs, toggleViewAb, VIEW_AB_KEY, writeChoice } from '../src/workstation/spectrumPrefs.ts';
 import {
   fallFrame, parseSpectrumMessage, SpectrumStream, SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, SPECTRUM_STREAM_URL,
@@ -14,12 +18,45 @@ const frame: SpectrumFrame = { seq: 1, active: true, freqs: [100, 1000], before:
 const message = (over: Record<string, unknown> = {}): string =>
   JSON.stringify({ v: 1, seq: 1, active: true, freqs_hz: [100, 1000], before_db: [-40, -50], after_db: [-30, -60], ...over });
 
-test('the scale runs from -90 dBFS at the bottom to 0 at the top and cuts only what is drawn', () => {
-  assert.equal(spectrumY(0, 180), 0);
-  assert.equal(spectrumY(-45, 180), 90);
-  assert.equal(spectrumY(-90, 180), 180);
+test('the top edge is -8 dBFS and levels outside the plot are cut only when drawn', () => {
+  assert.equal(SPECTRUM_TOP_DB, -8);
+  assert.equal(spectrumY(SPECTRUM_TOP_DB, 180), 0);
   assert.equal(spectrumY(6, 180), 0);
-  assert.equal(spectrumY(-120, 180), 180);
+  assert.ok(Math.abs(spectrumY(SPECTRUM_BOTTOM_DB, 180) - 180) < 1e-9);
+  assert.ok(Math.abs(spectrumY(-120, 180) - 180) < 1e-9);
+});
+
+test('one dB is as many pixels on the spectrum as on the curve', () => {
+  for (const height of [90, 155, 300]) {
+    for (const [high, low] of [[-10, -16], [-20, -38], [-30, -31]]) {
+      const spectrum = spectrumY(low, height) - spectrumY(high, height);
+      const curve = dbToY(low - high, height) - dbToY(0, height);
+      assert.ok(Math.abs(spectrum - curve) < 1e-9, `${high} to ${low} at ${height} px`);
+    }
+  }
+});
+
+test('the level after is drawn without the output gain, so a cut lies below before', () => {
+  // The curve cuts 6 dB at the first frequency and the output gain adds 10 dB on top.
+  const heard: SpectrumFrame = { ...frame, before: [-30, -30], after: [-26, -20] };
+  const [after, before] = seriesToDraw(heard, true, 10);
+  assert.deepEqual(after.levels, [-36, -30]);
+  assert.deepEqual(before.levels, [-30, -30]);
+  assert.ok(spectrumY(after.levels[0], 155) > spectrumY(before.levels[0], 155));
+  assert.deepEqual(seriesToDraw(heard, true)[0].levels, [-26, -20]);
+});
+
+test('a bypassed equalizer has no output gain to take off', () => {
+  assert.equal(outputGainInSpectrum({ bypassed: false, outGain: 4.5 }), 4.5);
+  assert.equal(outputGainInSpectrum({ bypassed: true, outGain: 4.5 }), 0);
+  assert.equal(outputGainInSpectrum({ bypassed: false }), 0);
+});
+
+test('a fading picture ends only when no output gain could still show it', () => {
+  assert.ok(SPECTRUM_SILENCE_DB + EQ_MAX_DB < SPECTRUM_BOTTOM_DB);
+  const quiet: SpectrumFrame = { ...frame, before: [-70, -120], after: [-88, -120] };
+  assert.notEqual(fallFrame(quiet, 1), null);
+  assert.equal(fallFrame(quiet, 20), null);
 });
 
 test('the frequency axis is the curve\'s', () => {
@@ -27,7 +64,7 @@ test('the frequency axis is the curve\'s', () => {
   assert.equal(points[0].x, PLOT_MARGIN);
   assert.equal(points[2].x, 600 - PLOT_MARGIN);
   assert.equal(points[1].x, xOfHz(1000, 600));
-  assert.equal(points[1].y, 30);
+  assert.equal(points[1].y, spectrumY(-30, 90));
 });
 
 test('View A/B adds the level before; the level after is the same either way', () => {

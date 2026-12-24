@@ -1,9 +1,11 @@
-// Live spectrum behind the equalizer curve (M-15): its own level scale, the curve's frequency axis.
-import { xOfHz } from './eqView.ts';
+// Live spectrum behind the equalizer curve (M-15): the curve's frequency axis and dB per pixel.
+import type { NodeBaseState } from '../types/pipeline.ts';
+import { PLOT_SPAN_DB, xOfHz } from './eqView.ts';
 import type { SpectrumFrame } from './spectrumStream.ts';
 
-export const SPECTRUM_FLOOR_DB = -90; // bottom edge of the plot
-export const SPECTRUM_TOP_DB = 0; // top edge, dBFS
+export const SPECTRUM_TOP_DB = -8; // top edge of the plot, dBFS
+export const SPECTRUM_BOTTOM_DB = SPECTRUM_TOP_DB - PLOT_SPAN_DB; // bottom edge: the scale of the curve
+export const SPECTRUM_SILENCE_DB = -90; // quieter than this, nothing is left of a fading picture
 
 const AFTER_FILL = 'rgba(56, 189, 248, 0.15)';
 const AFTER_LINE = 'rgba(56, 189, 248, 0.6)';
@@ -24,20 +26,28 @@ export interface PlotPoint { x: number; y: number }
 
 /** Height of a level on the spectrum's scale; levels outside it are cut here, only for drawing. */
 export function spectrumY(db: number, height: number): number {
-  const shown = Math.max(SPECTRUM_FLOOR_DB, Math.min(SPECTRUM_TOP_DB, db));
-  return ((SPECTRUM_TOP_DB - shown) / (SPECTRUM_TOP_DB - SPECTRUM_FLOOR_DB)) * height;
+  const shown = Math.max(SPECTRUM_BOTTOM_DB, Math.min(SPECTRUM_TOP_DB, db));
+  return ((SPECTRUM_TOP_DB - shown) / PLOT_SPAN_DB) * height;
 }
 
 export function spectrumPoints(freqs: number[], levels: number[], width: number, height: number): PlotPoint[] {
   return freqs.map((hz, i) => ({ x: xOfHz(hz, width), y: spectrumY(levels[i], height) }));
 }
 
-/** What to draw, lowest first: the level after the equalizer and, with View A/B, the level before it. */
-export function seriesToDraw(frame: SpectrumFrame | null, viewAb: boolean): SpectrumSeries[] {
+/** The output gain contained in the level after the equalizer; a bypassed one adds none. */
+export function outputGainInSpectrum(state: NodeBaseState): number {
+  return state.bypassed ? 0 : Number(state.outGain) || 0;
+}
+
+/**
+ * What to draw, lowest first: the level after the equalizer and, with View A/B, the level before it.
+ * The output gain is taken off the level after, so it lies below "before" exactly where the curve cuts.
+ */
+export function seriesToDraw(frame: SpectrumFrame | null, viewAb: boolean, outGainDb = 0): SpectrumSeries[] {
   if (!frame) return [];
-  const series: SpectrumSeries[] = [{ side: 'after', levels: frame.after }];
+  const series: SpectrumSeries[] = [{ side: 'after', levels: frame.after.map((db) => db - outGainDb) }];
   if (viewAb) series.push({ side: 'before', levels: frame.before });
-  return series.filter((one) => one.levels.some((db) => db > SPECTRUM_FLOOR_DB));
+  return series.filter((one) => one.levels.some((db) => db > SPECTRUM_BOTTOM_DB));
 }
 
 function trace(ctx: CanvasRenderingContext2D, points: PlotPoint[]): void {
@@ -69,9 +79,10 @@ function drawNames(ctx: CanvasRenderingContext2D, width: number): void {
 }
 
 export function drawSpectrum(
-  ctx: CanvasRenderingContext2D, frame: SpectrumFrame | null, viewAb: boolean, width: number, height: number
+  ctx: CanvasRenderingContext2D, frame: SpectrumFrame | null, viewAb: boolean, width: number, height: number,
+  outGainDb = 0
 ): void {
-  const series = seriesToDraw(frame, viewAb);
+  const series = seriesToDraw(frame, viewAb, outGainDb);
   if (!frame || series.length === 0) return;
   ctx.lineWidth = 1;
   ctx.lineJoin = 'round';
@@ -88,7 +99,8 @@ export function drawSpectrum(
 
 /** Redraw the layer canvas at the screen's pixel density; its size is set only when it changed. */
 export function paintSpectrumLayer(
-  canvas: HTMLCanvasElement | null, frame: SpectrumFrame | null, viewAb: boolean, pixelRatio: number
+  canvas: HTMLCanvasElement | null, frame: SpectrumFrame | null, viewAb: boolean, pixelRatio: number,
+  outGainDb = 0
 ): boolean {
   const ctx = canvas ? canvas.getContext('2d') : null;
   if (!canvas || !ctx || !canvas.clientWidth || !canvas.clientHeight) return false;
@@ -100,6 +112,6 @@ export function paintSpectrumLayer(
   if (canvas.height !== deviceHeight) canvas.height = deviceHeight;
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  drawSpectrum(ctx, frame, viewAb, width, height);
+  drawSpectrum(ctx, frame, viewAb, width, height, outGainDb);
   return true;
 }

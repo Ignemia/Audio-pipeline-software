@@ -12,6 +12,7 @@ class SettingsJsonKeys:
     GRAPH: str = "graph"
     LAYOUT: str = "layout"
     UI: str = "ui"
+    EQ_PRESETS: str = "eq_presets"
 
     APP_MODE: str = "app_mode"
     ACTIVE_OVERARCHING: str = "active_overarching"

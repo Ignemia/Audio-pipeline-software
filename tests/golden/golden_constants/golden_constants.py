@@ -2,7 +2,7 @@
 
 from src.dsp_math import CurveType
 from src.dsp_nodes.compressor import CompressorDetectMode, CompressorParamKeys
-from src.dsp_nodes.eq import EqParamKeys, EqPresetCatalog
+from src.dsp_nodes.eq import EqConstants, EqParamKeys
 from src.dsp_nodes.highpass import HpfParamKeys, HpfPresetCatalog, HpfPresetId, HpfSlopeOrder
 from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode
 
@@ -58,7 +58,14 @@ class GoldenConstants:
     DENOISE_CASE: str = "denoise_identity"
     DENOISE_ENGINE_GAIN: float = 0.25
     DENOISE_LIMIT_DB: float = 12.0
-    EQ_FAR: dict = EqPresetCatalog.s_GetPreset("far") or {}
+    # The former "far" preset, spelled out: the recorded output belongs to exactly this input.
+    EQ_FAR: dict = {
+        EqParamKeys.BAND_COUNT: 10,
+        EqParamKeys.FREQUENCIES: list(EqConstants.DEFAULT_FREQUENCIES),
+        EqParamKeys.GAINS: [-6.0, 0.0, 5.5, 4.0, -5.0, -2.0, 3.0, 6.0, 2.0, -3.0],
+        EqParamKeys.SLOPES: [0.0] * 10,
+        EqParamKeys.SLOPE_MANUAL: [0] * 10,
+    }
     EQ_CASES: dict = {
         "node_eq_flat": {},
         "node_eq_far": EQ_FAR,

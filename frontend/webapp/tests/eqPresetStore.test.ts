@@ -1,0 +1,60 @@
+// M14 task 14-002: a preset deleted while the equalizer popup is closed and opened again.
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+
+// The store imports without file endings, as Vite allows; Node needs them. The live preview is left out.
+const NO_PREVIEW = 'data:text/javascript,export const scheduleNodePreview = () => {};';
+registerHooks({
+  resolve(specifier, context, next) {
+    const ours = context.parentURL?.includes('/webapp/src/') ?? false;
+    const bare = ours && specifier.startsWith('.') && !/\.\w+$/.test(specifier);
+    if (ours && specifier === './wsSync') return { url: NO_PREVIEW, shortCircuit: true };
+    return next(bare ? `${specifier}.ts` : specifier, context);
+  },
+});
+
+const { bridge, nodeStates, popup } = await import('../src/workstation/wsState.ts');
+const { deletePreset, eqPresetState, loadEqLibrary } = await import('../src/workstation/eqPresetStore.ts');
+
+const FREQS = [100, 1000, 8000];
+const CURVE = {
+  bandCount: 3, frequencies: FREQS, gains: [1, 2, 3], slopes: [0, 0, 0], slopeManual: [0, 0, 0], curveType: 'bezier',
+};
+const libraryWith = (ids: string[]) => ({
+  frequencies: FREQS,
+  presets: [{ id: 'flat', title: 'Flat', note: '', hidden: false, curves: { general: [0, 0, 0] } }],
+  own: ids.map((id) => ({ id, title: id, hidden: false, curve: CURVE })),
+});
+const envelope = (data: unknown) => new Response(
+  JSON.stringify({ success: true, data }), { status: 200, headers: { 'Content-Type': 'application/json' } },
+);
+const equalizer = () => ({ bypassed: false, ...structuredClone(CURVE), outGain: 0, _activePreset: 'own:p-1' });
+
+test('a delete that ends after the popup was opened again still forgets the preset', async () => {
+  let saved = ['p-1', 'p-2'];
+  let finishDelete = (): void => {};
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    if (init?.method !== 'DELETE') return envelope(libraryWith(saved));
+    await new Promise<void>((resolve) => { finishDelete = resolve; });
+    saved = ['p-2'];
+    return envelope(libraryWith(saved));
+  }) as typeof fetch;
+  bridge.online = true;
+  const open = (): void => {
+    popup.nodeType = 'eq';
+    popup.tempState = equalizer() as never;
+    popup.snapshot = equalizer() as never;
+  };
+  nodeStates.eq = equalizer() as never;
+  open();
+  assert.equal(await loadEqLibrary(), true);
+  const deleting = deletePreset('p-1');
+  open();
+  await loadEqLibrary();
+  finishDelete();
+  assert.equal(await deleting, true);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  for (const state of [popup.tempState, popup.snapshot, nodeStates.eq]) assert.equal(state?._activePreset, null);
+  assert.deepEqual(eqPresetState.library?.own.map((own) => own.id), ['p-2']);
+});

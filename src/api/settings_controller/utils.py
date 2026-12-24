@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from src.api.controller_constants import ControllerConstants
 from src.config import (
+    EqPresetLibraryModel,
     GlobalSettingsModel,
     OutputRoutingSettings,
     RuntimeEnvironmentPolicy,
@@ -38,6 +39,21 @@ def Api_Keep_Omitted_Global(
         out: dict[str, object] = dict(raw_doc)
         out[SettingsJsonKeys.GLOBAL] = merged
         return out
+    except Exception:
+        return raw_doc
+    finally:
+        pass
+
+
+def Api_Keep_Omitted_Presets(
+    raw_doc: dict[str, object],
+    current: EqPresetLibraryModel,
+) -> dict[str, object]:
+    """Return raw_doc with the saved preset library when the client sends none."""
+    try:
+        if SettingsJsonKeys.EQ_PRESETS in raw_doc:
+            return raw_doc
+        return {**raw_doc, SettingsJsonKeys.EQ_PRESETS: current.m_to_dict()}
     except Exception:
         return raw_doc
     finally:

@@ -5,6 +5,8 @@ const MIN_HZ = 20;
 const SPAN = 1000; // 20 Hz to 20 kHz
 const FULL_SCALE_DB = 18;
 const HALF_HEIGHT_USED = 0.42;
+/** Decibels from the plot's top edge to its bottom edge; the curve and the spectrum share this scale. */
+export const PLOT_SPAN_DB = FULL_SCALE_DB / HALF_HEIGHT_USED;
 export const PLOT_MARGIN = 12;
 
 export interface EqResponse {
@@ -28,11 +30,11 @@ export function xOfHz(hz: number, width: number): number {
 }
 
 export function dbToY(db: number, height: number): number {
-  return height / 2 - (db / FULL_SCALE_DB) * height * HALF_HEIGHT_USED;
+  return height / 2 - (db / PLOT_SPAN_DB) * height;
 }
 
 export function yToDb(y: number, height: number): number {
-  return ((height / 2 - y) / (height * HALF_HEIGHT_USED)) * FULL_SCALE_DB;
+  return ((height / 2 - y) / height) * PLOT_SPAN_DB;
 }
 
 /** The `response` object of the eq node state, or null when it is absent or inconsistent. */

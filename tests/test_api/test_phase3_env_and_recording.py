@@ -38,7 +38,7 @@ class TestPhase3EnvAndRecordingApi:
                 "comp",
                 "output",
             ]
-            assert "denoise" in env[EnvironmentJsonKeys.LOCKED_NODES]
+            assert "anc_filter" in env[EnvironmentJsonKeys.LOCKED_NODES]
             assert "comp" not in env[EnvironmentJsonKeys.LOCKED_NODES]
             assert "limiter" not in env[EnvironmentJsonKeys.LOCKED_NODES]
 
@@ -56,7 +56,9 @@ class TestPhase3EnvAndRecordingApi:
                 "output",
             ]
 
-            code, _ = h.m_request_json("PUT", "/api/nodes/denoise", {"params": {"cutoff": 100.0}})
+            code, _ = h.m_request_json(
+                "PUT", "/api/nodes/anc_filter", {"params": {"cutoff": 100.0}}
+            )
             assert code == 400
 
             code, _ = h.m_request_json(
@@ -64,14 +66,16 @@ class TestPhase3EnvAndRecordingApi:
                 "/api/graph/edges",
                 {
                     "edges": [
-                        {"fromNode": "node-input", "toNode": "node-denoise", "toPin": "pin-in"},
-                        {"fromNode": "node-denoise", "toNode": "node-output", "toPin": "pin-in"},
+                        {"fromNode": "node-input", "toNode": "node-anc_filter", "toPin": "pin-in"},
+                        {"fromNode": "node-anc_filter", "toNode": "node-output", "toPin": "pin-in"},
                     ]
                 },
             )
             assert code == 400
 
-            code, _ = h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["denoise"]})
+            code, _ = h.m_request_json(
+                "POST", "/api/audition", {"selected_node_ids": ["anc_filter"]}
+            )
             assert code == 400
 
             code, _ = h.m_request_json("PUT", "/api/nodes/comp", {"params": {"ratio": 3.0}})
@@ -80,7 +84,7 @@ class TestPhase3EnvAndRecordingApi:
             code, cur_settings = h.m_request_json("GET", "/api/settings")
             assert code == 200
             bad_doc = dict(cur_settings["data"]["settings"])
-            bad_doc["graph"]["active_nodes"] = ["input", "denoise", "output"]
+            bad_doc["graph"]["active_nodes"] = ["input", "anc_filter", "output"]
             code, _ = h.m_request_json("PUT", "/api/settings", {"settings": bad_doc})
             assert code == 400
         except Exception:
@@ -145,8 +149,7 @@ class TestPhase3EnvAndRecordingApi:
         try:
             assert h.m_request_json("PUT", "/api/global", {"input_device_index": 2})[0] == 200
             assert (
-                h.m_request_json("PUT", "/api/nodes/output", {"params": {"trim": -6.0}})[0]
-                == 200
+                h.m_request_json("PUT", "/api/nodes/output", {"params": {"trim": -6.0}})[0] == 200
             )
             assert (
                 h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0]
@@ -173,8 +176,7 @@ class TestPhase3EnvAndRecordingApi:
             assert manifest["input_device_name"] == "Legacy Headset Mic"
             assert manifest["input_device_index"] == 2
             assert (
-                manifest["node_params_snapshot"]["input"]["params"]["dev"]
-                == "Legacy Headset Mic"
+                manifest["node_params_snapshot"]["input"]["params"]["dev"] == "Legacy Headset Mic"
             )
         except Exception:
             raise

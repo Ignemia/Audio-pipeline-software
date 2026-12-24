@@ -140,7 +140,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             pass
 
     def m_apply_preset(self, preset_id: str) -> ServiceResult[bool]:
-        """Apply a catalog preset atomically."""
+        """Apply the curve named "id" or "id:pitch" atomically; output gain is kept."""
         try:
             values = EqPresetCatalog.s_GetPreset(preset_id)
             if values is None:

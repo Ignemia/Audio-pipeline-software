@@ -1,6 +1,7 @@
 """Thread-safe workstation state store with debounced layout persistence."""
 
 import threading
+from collections.abc import Callable
 
 from src.config.debounced_flush_timer import DebouncedFlushTimer
 from src.config.default_settings_factory import DefaultSettingsFactory
@@ -88,7 +89,8 @@ class PipelineStateStoreService:
                 else:
                     self.__m_document = outcome.m_get_document().m_clone()
                 self.__m_origin = outcome.m_get_origin()
-                self.__m_warnings = list(outcome.m_get_warnings())
+                dropped = self.__m_document.m_get_eq_presets().m_get_problems()
+                self.__m_warnings = [*outcome.m_get_warnings(), *dropped]
                 self.__m_notice = outcome.m_get_notice()
                 self.__m_last_saved_iso = self.__m_document.m_get_saved_at_iso()
                 self.__m_dirty = False
@@ -186,6 +188,28 @@ class PipelineStateStoreService:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_update_document(
+        self, change: Callable[[UserSettingsDocument], ServiceResult[UserSettingsDocument]]
+    ) -> ServiceResult[UserSettingsDocument]:
+        """Change the document in one step and save it; a refused or unsaved change is dropped."""
+        try:
+            with self.__m_lock:
+                previous = self.__m_document
+                changed = change(previous.m_clone())
+                next_doc = changed.m_get_data()
+                if changed.m_is_err() or next_doc is None:
+                    return changed
+                self.__m_replace_internal_locked(next_doc)
+                flushed = self.m_flush_now()
+                if flushed.m_is_err():
+                    self.__m_document = previous
+                    return ServiceResult.s_Err(flushed.m_get_message(), code=flushed.m_get_code())
+                return ServiceResult.s_Ok(self.__m_document.m_clone(), changed.m_get_message())
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
         finally:
             pass
 
@@ -403,12 +427,12 @@ class PipelineStateStoreService:
             pass
 
     def m_reset_to_defaults(self, persist: bool = True) -> ServiceResult[UserSettingsDocument]:
-        """Restore factory defaults across all settings and optionally persist immediately."""
+        """Restore factory defaults; the user's own and hidden equalizer presets stay."""
         try:
             with self.__m_lock:
                 fresh = Config_Create_Environment_Default_Document(
                     self.__m_defaults, self.__m_env_policy, self.__m_graph
-                )
+                ).m_with_updates(eq_presets=self.__m_document.m_get_eq_presets())
                 self.__m_timer.m_cancel()
                 self.__m_replace_internal_locked(fresh)
                 self.__m_warnings.clear()

@@ -8,7 +8,7 @@ import { snapGain } from '../../workstation/eqGeometry';
 import { clampBandFrequency } from '../../workstation/eqMath';
 import { nearestItem, PLOT_MARGIN, ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
 import { spectrumStream } from '../../workstation/spectrumFeed';
-import { paintSpectrumLayer } from '../../workstation/spectrumLayer';
+import { outputGainInSpectrum, paintSpectrumLayer } from '../../workstation/spectrumLayer';
 import { spectrumPrefs } from '../../workstation/spectrumPrefs';
 import type { SpectrumFrame } from '../../workstation/spectrumStream';
 import { eqResponse, flushNodePreview, scheduleNodePreview } from '../../workstation/wsSync';
@@ -32,11 +32,12 @@ function requestSpectrumDraw(): void {
   if (spectrumDraw !== null) return;
   spectrumDraw = window.requestAnimationFrame(() => {
     spectrumDraw = null;
-    paintSpectrumLayer(spectrumCanvas.value, spectrum, spectrumPrefs.viewAb, window.devicePixelRatio || 1);
+    const ratio = window.devicePixelRatio || 1;
+    paintSpectrumLayer(spectrumCanvas.value, spectrum, spectrumPrefs.viewAb, ratio, outputGainInSpectrum(props.s));
   });
 }
 
-watch(() => spectrumPrefs.viewAb, requestSpectrumDraw);
+watch([() => spectrumPrefs.viewAb, () => outputGainInSpectrum(props.s)], requestSpectrumDraw);
 
 const list = (key: string): number[] => (Array.isArray(props.s[key]) ? (props.s[key] as number[]) : []);
 

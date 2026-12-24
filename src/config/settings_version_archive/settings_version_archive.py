@@ -55,6 +55,30 @@ class SettingsVersionArchive:
         finally:
             pass
 
+    def m_keep_damaged_presets(self, raw_text: str) -> str:
+        """Copy a file whose presets were refused, because the next save leaves them out.
+
+        Returns what to tell the user. The same content is copied only once.
+        """
+        try:
+            stem, suffix = self.__m_path.stem, self.__m_path.suffix
+            mark = StorageConstants.DAMAGED_PRESETS_MARK
+            payload = raw_text.encode(StorageConstants.UTF8_ENCODING)
+            for copy in self.__m_path.parent.glob(f"{stem}.{mark}*{suffix}"):
+                if copy.read_bytes() == payload:
+                    return StorageConstants.MSG_PRESETS_KEPT.format(name=copy.name)
+            target = self.__m_path.with_name(f"{stem}.{mark}{suffix}")
+            if target.exists():
+                stamp = datetime.now(timezone.utc).strftime(StorageConstants.VERSIONED_TIME_FMT)
+                target = self.__m_path.with_name(f"{stem}.{mark}-{stamp}{suffix}")
+            temp = Path(f"{target}{SettingsSchemaConstants.TEMP_SUFFIX}")
+            AtomicFileWriter.s_Write(target, payload, temp)
+            return StorageConstants.MSG_PRESETS_KEPT.format(name=target.name)
+        except Exception:
+            return StorageConstants.MSG_PRESETS_NOT_KEPT
+        finally:
+            pass
+
     def m_read_newer_version(self) -> int:
         """Return the schema version of a file that a newer app wrote, 0 for any other."""
         try:

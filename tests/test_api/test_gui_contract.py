@@ -5,6 +5,7 @@ import re
 from src.api import (
     ApiRouteConstants,
     AudioStreamConstants,
+    SpectrumStreamConstants,
     TelemetryStreamConstants,
     VadHookConstants,
 )
@@ -25,6 +26,7 @@ class TestGuiBackendContract:
                 if k.startswith(GuiContractConstants.ROUTE_PREFIX) and isinstance(v, str)
             ]
             routes.append(AudioStreamConstants.ROUTE_MONITOR_STREAM)
+            routes.append(SpectrumStreamConstants.ROUTE_SPECTRUM_STREAM)
             routes.append(TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM)
             routes.append(TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM_STATUS)
             routes.extend(

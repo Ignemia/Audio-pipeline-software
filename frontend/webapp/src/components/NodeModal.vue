@@ -6,6 +6,7 @@ import { spectrumPrefs, toggleShowSpectrum, toggleViewAb } from '../workstation/
 import { applyNodePopup, cancelNodePopup, onPopupBodyMutated, popupTitle, setNodeConfigMode, togglePopupBypass } from '../workstation/wsPopup';
 import { bridge, popup, reviewHref } from '../workstation/wsState';
 import { popupRecordLabel, toggleRecord } from '../workstation/wsTransport';
+import EqPresetBar from './EqPresetBar.vue';
 import NodePresetBar from './NodePresetBar.vue';
 import PanelAec from './panels/PanelAec.vue';
 import PanelAncFilter from './panels/PanelAncFilter.vue';
@@ -71,7 +72,9 @@ const isAdv = computed(() => popup.configMode === 'adv');
 
       <div id="popup-node-body" class="ra-modal-body" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
         <template v-if="popup.nodeType && popup.tempState && panel">
-          <NodePresetBar :key="`preset-${popup.renderKey}`" :type="popup.nodeType" :state="popup.tempState" />
+          <!-- Not keyed: an open name field stays when a preset or the mode redraws the panel. -->
+          <EqPresetBar v-if="popup.nodeType === 'eq'" :state="popup.tempState" :adv="isAdv" />
+          <NodePresetBar v-else :key="`preset-${popup.renderKey}`" :type="popup.nodeType" :state="popup.tempState" />
           <component
             :is="panel"
             :key="`${popup.nodeType}-${popup.configMode}-${popup.renderKey}`"

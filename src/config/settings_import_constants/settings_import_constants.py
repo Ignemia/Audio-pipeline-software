@@ -22,6 +22,7 @@ class SettingsImportConstants:
     PATH_GRAPH: str = SettingsJsonKeys.GRAPH
     PATH_LAYOUT: str = SettingsJsonKeys.LAYOUT
     PATH_UI: str = SettingsJsonKeys.UI
+    PATH_EQ_PRESETS: str = SettingsJsonKeys.EQ_PRESETS
     PATH_LIVE: str = "live"
     PATH_PERSIST: str = "persist"
 
@@ -35,6 +36,7 @@ class SettingsImportConstants:
             SettingsJsonKeys.GRAPH,
             SettingsJsonKeys.LAYOUT,
             SettingsJsonKeys.UI,
+            SettingsJsonKeys.EQ_PRESETS,
         }
     )
     ENVELOPE_KEYS: ClassVar[frozenset[str]] = frozenset(

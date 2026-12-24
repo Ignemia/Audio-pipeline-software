@@ -8,5 +8,6 @@ import './styles/ws-5-live-monitor-aec.styl';
 import './styles/ws-6-telemetry-health.styl';
 import './styles/ws-7-output-routing.styl';
 import './styles/ws-8-eq-faders.styl';
+import './styles/ws-9-eq-presets.styl';
 
 createApp(AppWorkstation).mount('#ra-workstation-root');

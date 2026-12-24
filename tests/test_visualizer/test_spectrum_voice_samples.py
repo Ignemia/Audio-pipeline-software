@@ -18,6 +18,10 @@ CLIP_S = 8.0
 SETTLE_FRAMES = 15  # the collected audio is complete and the first rise is over
 AUDIBLE_DB = -60.0
 FRAMES_NEEDED = 20  # a band needs this many audible pictures before its median says anything
+# Deeper than this, and a quarter octave next to it, the analyser's window reads the louder
+# neighbouring bands and not the curve itself.
+CUT_DB = -10.0
+SKIRT_RATIO = 2.0**0.25
 
 
 class TestSpectrumVoiceSamples:
@@ -107,13 +111,15 @@ class TestSpectrumVoiceSamples:
         finally:
             pass
 
-    @pytest.mark.parametrize("preset", list(EqPresetCatalog.GAINS))
+    @pytest.mark.parametrize("preset", EqPresetCatalog.s_References())
     @pytest.mark.parametrize("name", ALL_VOICES)
     def test_presets_move_the_voice_by_the_shown_curve(self, name: str, preset: str) -> None:
         """After minus before follows the actual-response line of the popup within 1 dB.
 
         Below 200 Hz a band is as wide as the distance between a voice's harmonics, so where the
-        energy lies inside it decides the difference on a steep curve.
+        energy lies inside it decides the difference on a steep curve. Where the curve cuts
+        deeply (the walkie talkie) the voice only has to read as cut, and the steep edge
+        beside the cut is left out.
         """
         try:
             node = EqNode(sample_rate=RATE)
@@ -127,9 +133,19 @@ class TestSpectrumVoiceSamples:
             drawn_db = np.asarray(report["response_db"], dtype=np.float64)
             drawn = np.interp(np.log(freqs), np.log(drawn_hz), drawn_db)
             shift = self.c_MedianShift(before, after)
-            checked = (freqs >= 200.0) & ~np.isnan(shift)
-            assert np.sum(checked) >= 40
+            measured = (freqs >= 200.0) & ~np.isnan(shift)
+            lowest_near = np.array(
+                [
+                    np.min(
+                        drawn_db[(drawn_hz >= hz / SKIRT_RATIO) & (drawn_hz <= hz * SKIRT_RATIO)]
+                    )
+                    for hz in freqs
+                ]
+            )
+            checked, cut = measured & (lowest_near > CUT_DB), measured & (drawn <= CUT_DB)
+            assert np.sum(checked) >= 30
             assert np.max(np.abs(shift[checked] - drawn[checked])) <= 1.0
+            assert np.all(shift[cut] <= CUT_DB + 1.0)
         except Exception:
             raise
         finally:

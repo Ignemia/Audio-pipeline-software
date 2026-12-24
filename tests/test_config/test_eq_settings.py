@@ -16,7 +16,7 @@ from tests.support.eq_probe import EqProbe as P
 
 
 class TestEqSettings:
-    """Defaults and schema 7."""
+    """Defaults and the schema upgrades of the equalizer."""
 
     @staticmethod
     def c_Document(gains: list[float]) -> dict[str, Any]:
@@ -46,7 +46,7 @@ class TestEqSettings:
             res = SettingsSchemaMigrator.s_Migrate(doc)
             assert res.m_is_ok(), res.m_get_message()
             data: Any = res.m_get_data()
-            assert data[SettingsJsonKeys.SCHEMA_VERSION] == 7
+            assert data[SettingsJsonKeys.SCHEMA_VERSION] == 8
             return data[SettingsJsonKeys.NODES]["eq"][SettingsJsonKeys.PARAMS]
         except Exception:
             raise
@@ -66,10 +66,10 @@ class TestEqSettings:
         finally:
             pass
 
-    def test_schema_version_is_7(self) -> None:
-        """Versions 5 and 6 belong to M16."""
+    def test_schema_version_is_8(self) -> None:
+        """Versions 5 and 6 belong to M16; 8 adds the preset library."""
         try:
-            assert SettingsSchemaConstants.CURRENT_SCHEMA_VERSION == 7
+            assert SettingsSchemaConstants.CURRENT_SCHEMA_VERSION == 8
         except Exception:
             raise
         finally:

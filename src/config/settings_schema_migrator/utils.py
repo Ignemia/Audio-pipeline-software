@@ -18,6 +18,62 @@ from src.dsp_nodes.denoise import (
 )
 
 
+def Config_Upgrade_V0_Flat_Keys(upgraded: dict[str, object]) -> bool:
+    """Move v0 flat keys into the global section and add the other sections."""
+    try:
+        global_sec = upgraded.get(SettingsJsonKeys.GLOBAL)
+        if not isinstance(global_sec, dict):
+            global_sec = {}
+            upgraded[SettingsJsonKeys.GLOBAL] = global_sec
+        for flat_key in (
+            SettingsJsonKeys.APP_MODE,
+            SettingsJsonKeys.ACTIVE_OVERARCHING,
+            SettingsJsonKeys.HARDWARE_TIER,
+            SettingsJsonKeys.BUFFER_SIZE,
+            SettingsJsonKeys.BUFFER_ALIAS,
+            SettingsJsonKeys.MIC_ALIAS,
+            SettingsJsonKeys.INPUT_DEVICE_NAME,
+        ):
+            if flat_key in upgraded and flat_key not in global_sec:
+                global_sec[flat_key] = upgraded.pop(flat_key)
+
+        upgraded.setdefault(SettingsJsonKeys.NODES, {})
+        upgraded.setdefault(SettingsJsonKeys.GRAPH, {})
+        upgraded.setdefault(SettingsJsonKeys.LAYOUT, {})
+        upgraded.setdefault(SettingsJsonKeys.UI, {})
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Upgrade_V7_Eq_Preset(raw_nodes: dict[str, object]) -> bool:
+    """Old preset names mean other curves now, so they become Custom.
+
+    "flat" keeps its name while the saved curve really is flat.
+    """
+    try:
+        for raw_id, entry in raw_nodes.items():
+            if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.EQ or not isinstance(entry, dict):
+                continue
+            params = entry.get(SettingsJsonKeys.PARAMS)
+            gains = None
+            legacy_name = None
+            if isinstance(params, dict):
+                gains = params.get("gains")
+                legacy_name = params.pop(SettingsJsonKeys.ACTIVE_PRESET_LEGACY, None)
+            name = entry.get(SettingsJsonKeys.ACTIVE_PRESET) or legacy_name
+            still_flat = name == "flat" and isinstance(gains, list) and all(g == 0 for g in gains)
+            if name is not None:
+                entry[SettingsJsonKeys.ACTIVE_PRESET] = name if still_flat else None
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
 def Config_Matches_Topology(
     norm_active: tuple[str, ...],
     edge_pairs: tuple[tuple[str, str], ...] | None,

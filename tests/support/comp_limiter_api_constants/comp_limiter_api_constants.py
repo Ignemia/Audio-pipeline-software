@@ -43,6 +43,7 @@ class CompLimiterApiConstants:
         NodeIds.HPF,
         NodeIds.SPEECH_GATE,
         NodeIds.DENOISE,
+        NodeIds.EQ,
         NodeIds.LIMITER,
         NodeIds.COMP,
         NodeIds.OUTPUT,
