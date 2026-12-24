@@ -593,7 +593,7 @@
       "attributes": [],
       "methods": [
         {
-          "name": "m_is_game_running",
+          "name": "m_check_for_game",
           "signature": "() -> bool",
           "doc": "True while a game runs."
         }
@@ -1116,7 +1116,7 @@
       "id": "T-16003-18",
       "file": "tests/test_app/test_game_warning.py",
       "name": "test_warns_once_per_game_for_demanding_models",
-      "verifies": "Once per session, only for Inworld and DPDFNet-8, never after 'don't show again'.",
+      "verifies": "Once per session, only for Inworld and FastEnhancer-M, never after 'don't show again'.",
       "threshold": "",
       "status": "written"
     },

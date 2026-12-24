@@ -53,27 +53,27 @@
       ]
     },
     {
-      "name": "DenoiseSleepController",
+      "name": "SilenceSleepController",
       "stereotype": "class",
       "change": "new",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/denoise/denoise_sleep_controller/denoise_sleep_controller.py",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/silence_sleep_controller/silence_sleep_controller.py",
       "doc": "Decides between active, draining and asleep.",
       "attributes": [],
       "methods": [
         {
           "name": "m_update",
-          "signature": "(is_present: bool, is_silent: bool, n: int, delay_samples: int) -> DenoiseSleepState",
+          "signature": "(is_present: bool, is_silent: bool, sample_count: int, delay_samples: int) -> SleepState",
           "doc": "One call per block."
         }
       ]
     },
     {
-      "name": "DenoiseSleepState",
+      "name": "SleepState",
       "stereotype": "enum",
       "change": "new",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/denoise/enums.py",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/enums.py",
       "doc": "ACTIVE, DRAINING, ASLEEP.",
       "attributes": [],
       "methods": []
@@ -124,13 +124,13 @@
     },
     {
       "src": "DenoiseNode",
-      "dst": "DenoiseSleepController",
+      "dst": "SilenceSleepController",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "DenoiseSleepController",
-      "dst": "DenoiseSleepState",
+      "src": "SilenceSleepController",
+      "dst": "SleepState",
       "kind": "uses",
       "label": ""
     },
@@ -155,7 +155,7 @@
         "AudioPipelineService",
         "SpeechGateNode",
         "DenoiseNode",
-        "DenoiseSleepController"
+        "SilenceSleepController"
       ],
       "messages": [
         {
@@ -178,7 +178,7 @@
         },
         {
           "from": "DenoiseNode",
-          "to": "DenoiseSleepController",
+          "to": "SilenceSleepController",
           "text": "m_update(...)",
           "note": "DRAINING: the last words are played out"
         },
@@ -190,7 +190,7 @@
         },
         {
           "from": "DenoiseNode",
-          "to": "DenoiseSleepController",
+          "to": "SilenceSleepController",
           "text": "m_update(...)",
           "note": "ACTIVE: gate opened, same delay as before"
         }
@@ -205,7 +205,7 @@
       "files": [
         "src/dsp_core/i_gate_state_source/i_gate_state_source.py",
         "src/dsp_core/i_upstream_gate_aware/i_upstream_gate_aware.py",
-        "src/dsp_nodes/denoise/denoise_sleep_controller/denoise_sleep_controller.py"
+        "src/dsp_math/silence_sleep_controller/silence_sleep_controller.py"
       ],
       "tests": [
         "T-16005-05",

@@ -299,7 +299,7 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/settings_controller/settings_controller.py",
-      "doc": "PUT /api/settings keeps routing keys the client omits (Api_Keep_Omitted_Routing); on_hydrated hook after replace/reset/import.",
+      "doc": "PUT /api/settings keeps routing keys the client omits (Api_Keep_Omitted_Global); on_hydrated hook after replace/reset/import.",
       "attributes": [],
       "methods": [
         "__init__(..., on_hydrated)"
