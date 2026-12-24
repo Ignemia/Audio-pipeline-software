@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.automatic_view import AutomaticView
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_home_tab import EvolutionHomeTab
@@ -48,6 +49,7 @@ class EvolutionMonitorApp:
             self.__m_design: NetworkDesignTab | None = None
             self.__m_rating: RatingTab | None = None
             self.__m_rounds: RoundsTab | None = None
+            self.__m_auto: AutomaticView | None = None
             self.__m_methods: dict[str, EvolutionOverviewTab] = {}
             self.__m_phases: list[tuple[str, list[dict[str, Any]]]] = []
             self.__m_gpu: tuple[str, str] = ("\u2013", "")
@@ -190,6 +192,10 @@ class EvolutionMonitorApp:
                 body, store, scale, self.__m_edit, self.__m_start_one, self.__m_say, memory
             )
             self.__m_rating = RatingTab(body, store, self.__m_say, memory)
+            self.__m_auto = AutomaticView(
+                head, memory, self.__m_tabs, self.__m_methods, self.m_show_tab
+            )
+            self.__m_auto.m_button.grid(row=0, column=1, sticky="e", padx=(0, 12))
             self.__m_status: Any = ui.CTkLabel(
                 window, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w"
             )
@@ -272,6 +278,8 @@ class EvolutionMonitorApp:
                 state="normal" if busy or unfinished else "disabled",
             )
             self.__m_explain()
+            if self.__m_auto and self.__m_auto.m_follow(self.__m_phases, self.__m_shown):
+                return True
             if self.__m_shown == self.HOME and self.__m_home is not None:
                 deadline = self.__m_queue.m_get_deadline()[0]
                 slots = self.__m_get_slots()
@@ -464,6 +472,8 @@ class EvolutionMonitorApp:
             if genome is None or self.__m_design is None:
                 return not self.__m_say("This network was not kept.")
             self.__m_design.m_load(genome, row, origin)
+            if self.__m_auto is not None:
+                self.__m_auto.m_off()
             return self.m_show_tab(self.DESIGN)
         except Exception as exc:
             return not self.__m_say(f"The network could not be opened: {exc}")
