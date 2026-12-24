@@ -2,6 +2,7 @@
 
 from typing import ClassVar
 
+from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 
@@ -39,6 +40,10 @@ class SettingsImportConstants:
             SettingsJsonKeys.EQ_PRESETS,
         }
     )
+    # A curve and the name of its preset belong together: all are taken over, or none.
+    EQ_CURVE_FIELDS: ClassVar[frozenset[str]] = frozenset(
+        {*EqPresetLibraryConstants.CURVE_KEYS, SettingsJsonKeys.ACTIVE_PRESET}
+    )
     ENVELOPE_KEYS: ClassVar[frozenset[str]] = frozenset(
         {
             "document_kind",
@@ -65,6 +70,9 @@ class SettingsImportConstants:
     MSG_BAD_TYPE: str = "{expected}; kept the current value"
     MSG_ENUM_REJECTED: str = "Expected {bounds}; kept the current value"
     MSG_NULL_REJECTED: str = "Expected a value, not null; kept the current value"
+    MSG_EQ_CURVE_REFUSED: str = (
+        "The equalizer curve in the file cannot be used; kept the current curve and preset"
+    )
     MSG_UNKNOWN_KEY: str = "Unrecognised key for this target; nothing was written"
     MSG_NODE_UNRECOGNISED: str = "Unrecognised node identifier for this build; nothing was created"
     MSG_INVALID_GLOBAL_SECTION: str = SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION

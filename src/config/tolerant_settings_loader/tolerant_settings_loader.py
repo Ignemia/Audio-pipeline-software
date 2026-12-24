@@ -1,6 +1,7 @@
 """Side-effect-free merge of a partial settings file onto a baseline document."""
 
 from src.config.enums import ImportAction
+from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.import_classification import ImportClassification
 from src.config.import_field_domain import ImportFieldDomain
@@ -25,8 +26,9 @@ from src.config.tolerant_settings_loader.utils import (
     Config_Resolve_Version,
 )
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_nodes.eq import EqParameterConfig
 
 
 class TolerantSettingsLoader:
@@ -223,7 +225,8 @@ class TolerantSettingsLoader:
                         SettingsImportConstants.MSG_INVALID_NODE_ENTRY,
                     )
                     continue
-                cleaned = self.__m_clean_node_entry(nid, entry, path, report)
+                refusals = self.__m_find_refusals(nid, entry, anchor)
+                cleaned = self.__m_clean_node_entry(nid, entry, path, report, refusals)
                 if not cleaned:
                     continue
                 merge_res = NodeSettingsModel.s_FromDict(nid, cleaned, base=anchor)
@@ -244,14 +247,52 @@ class TolerantSettingsLoader:
         finally:
             pass
 
+    def __m_find_refusals(
+        self, node_id: str, entry: dict[str, object], current: NodeSettingsModel
+    ) -> dict[str, str]:
+        """Return the reason per key that is refused although its value alone may be valid.
+
+        An equalizer curve is taken over as a whole: when a part is wrong or the parts do not
+        fit together (counting the current values the file leaves out), all of it is refused.
+        """
+        refused = dict.fromkeys(
+            SettingsImportConstants.EQ_CURVE_FIELDS, SettingsImportConstants.MSG_EQ_CURVE_REFUSED
+        )
+        try:
+            raw_params = entry.get(SettingsJsonKeys.PARAMS)
+            if node_id != NodeIds.EQ or raw_params is None:
+                return {}
+            if not isinstance(raw_params, dict):
+                return refused
+            curve: dict[str, object] = {}
+            for key in EqPresetLibraryConstants.CURVE_KEYS:
+                if key not in raw_params:
+                    continue
+                domain = self.__m_domains.m_resolve_node_field(node_id, key)
+                if domain is None:
+                    return refused
+                outcome = self.m_preview_classification(domain, raw_params[key])
+                if not outcome.m_is_accepted():
+                    return refused
+                curve[key] = outcome.m_get_value()
+            if not curve:
+                return {}
+            together = {**current.m_get_params(), **curve}
+            return {} if EqParameterConfig().m_check_consistency(together).m_is_ok() else refused
+        except Exception:
+            return refused
+        finally:
+            pass
+
     def __m_clean_node_entry(
         self,
         node_id: str,
         entry: dict[str, object],
         path: str,
         report: SettingsImportReport,
+        refusals: dict[str, str],
     ) -> dict[str, object]:
-        """Keep only in-domain control keys and parameters for one node entry."""
+        """Keep only in-domain control keys and parameters that refusals does not name."""
         try:
             cleaned: dict[str, object] = {}
             for control_key in (
@@ -266,7 +307,9 @@ class TolerantSettingsLoader:
                 if domain is None:
                     continue
                 control_path = Config_Join_Path(path, control_key)
-                outcome = self.m_classify(domain, entry[control_key], control_path, report)
+                outcome = self.m_classify(
+                    domain, entry[control_key], control_path, report, refusals.get(control_key, "")
+                )
                 if outcome.m_is_accepted():
                     cleaned[control_key] = outcome.m_get_value()
 
@@ -297,7 +340,9 @@ class TolerantSettingsLoader:
                         SettingsImportConstants.MSG_UNKNOWN_KEY,
                     )
                     continue
-                outcome = self.m_classify(domain, raw_value, field_path, report)
+                outcome = self.m_classify(
+                    domain, raw_value, field_path, report, refusals.get(key, "")
+                )
                 if outcome.m_is_accepted():
                     accepted[key] = outcome.m_get_value()
             if accepted:
@@ -362,10 +407,16 @@ class TolerantSettingsLoader:
         raw: object,
         path: str,
         report: SettingsImportReport,
+        refusal: str = "",
     ) -> ImportClassification:
-        """Decide one field's disposition and record exactly one report entry for it."""
+        """Decide one field's disposition and record exactly one report entry for it.
+
+        A refusal is the reason to reject the value even when it is valid by itself.
+        """
         try:
             outcome = self.m_preview_classification(domain, raw)
+            if refusal and outcome.m_is_accepted():
+                outcome = ImportClassification(False, None, ImportAction.REJECTED, refusal)
             Config_Preview_And_Record(outcome, path, raw, report)
             return outcome
         except Exception as exc:
