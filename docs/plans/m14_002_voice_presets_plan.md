@@ -50,6 +50,9 @@ Version 1.1, 2026-12-24. Status: **approved and built 2026-12-24**. Research: [`
   `m_save(name, curve)`, `m_update(id, changes)` (name, hidden or both), `m_delete(id)`, each returning `ServiceResult`.
   `EqPresetSectionReader` reads the saved section, for loading and for import. An import takes over an
   equalizer curve with its preset name as a whole or not at all (`EqCurveImportRules`).
+- **All-filter presets:** each names a voice preset (`eqPreset`) instead of its own 10-band curve, loaded in the
+  pitch in use: close balanced and close noisy → Balanced; construction and far noisy → Voice Clarity; far quiet
+  and broadcast → Radio Host. When the presets cannot be loaded the curve stays and a message says so.
 - **Damaged curve:** a saved curve whose lists do not fit together starts flat with a warning, and the file is copied to
   `settings.damaged-equalizer.json`.
 - **API:** `EqPresetController`: `GET` and `POST /api/eq/presets`, `PUT` and `DELETE /api/eq/presets/<id>`.
