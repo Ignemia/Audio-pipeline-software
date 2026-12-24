@@ -171,6 +171,7 @@ test('the guard selects Custom at once and lets presets load over each other', (
 
 interface Sent { method: string; path: string; body: unknown }
 
+/** Run a request against one prepared reply; return what was sent and the result. */
 async function withServer(status: number, envelope: unknown, run: () => Promise<unknown>): Promise<[Sent, unknown]> {
   const sent: Sent = { method: '', path: '', body: undefined };
   const real = globalThis.fetch;

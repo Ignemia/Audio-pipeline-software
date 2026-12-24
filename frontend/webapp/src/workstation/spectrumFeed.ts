@@ -3,7 +3,7 @@ import { reactive, ref, watch } from 'vue';
 import { QuietWatch } from './eqPlotNotice';
 import { outputGainInSpectrum, seriesToDraw } from './spectrumLayer';
 import { spectrumPrefs } from './spectrumPrefs';
-import { SpectrumStream, wantsSpectrumStream } from './spectrumStream';
+import { isWithoutAudio, SpectrumStream, wantsSpectrumStream } from './spectrumStream';
 import { bridge, popup } from './wsState';
 
 export const spectrumStream = new SpectrumStream({
@@ -13,7 +13,7 @@ export const spectrumStream = new SpectrumStream({
 });
 
 /** What the plot says about the spectrum; kept here because the panel is rebuilt on every preset change. */
-export const spectrumStatus = reactive({ failed: false, quiet: false });
+export const spectrumStatus = reactive({ failed: false, quiet: false, noAudio: false });
 
 const quietWatch = new QuietWatch((quiet) => {
   spectrumStatus.quiet = quiet;
@@ -21,6 +21,7 @@ const quietWatch = new QuietWatch((quiet) => {
 
 spectrumStream.subscribe((frame, failed) => {
   spectrumStatus.failed = failed;
+  spectrumStatus.noAudio = isWithoutAudio(frame);
   const outGainDb = popup.tempState ? outputGainInSpectrum(popup.tempState) : 0;
   quietWatch.note(seriesToDraw(frame, spectrumPrefs.viewAb, outGainDb).length > 0);
 });

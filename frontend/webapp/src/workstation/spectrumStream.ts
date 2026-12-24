@@ -68,6 +68,11 @@ export function wantsSpectrumStream(now: SpectrumConditions): boolean {
   return now.eqPopupOpen && now.showSpectrum && now.online && !now.hidden;
 }
 
+/** True when the backend says that no audio reaches the equalizer; unknown without a frame. */
+export function isWithoutAudio(frame: SpectrumFrame | null): boolean {
+  return frame !== null && !frame.active;
+}
+
 /** The frame one fall step lower, or null once nothing is left to see. */
 export function fallFrame(frame: SpectrumFrame, stepDb: number): SpectrumFrame | null {
   const lower = (db: number): number => db - stepDb;

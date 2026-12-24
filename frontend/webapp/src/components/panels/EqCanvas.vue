@@ -48,6 +48,7 @@ const notice = computed(() => plotNotice({
   showSpectrum: spectrumPrefs.showSpectrum,
   spectrumFailed: spectrumStatus.failed,
   spectrumQuiet: spectrumStatus.quiet,
+  spectrumNoAudio: spectrumStatus.noAudio,
 }));
 
 /** One of the per-band lists of the settings, empty when missing. */

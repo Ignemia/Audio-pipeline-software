@@ -9,7 +9,7 @@ import {
 } from '../src/workstation/spectrumLayer.ts';
 import { readChoice, SHOW_KEY, spectrumPrefs, toggleViewAb, VIEW_AB_KEY, writeChoice } from '../src/workstation/spectrumPrefs.ts';
 import {
-  fallFrame, parseSpectrumMessage, SpectrumStream, SPECTRUM_FALL_DB_PER_S, SPECTRUM_FALL_STEP_DB, SPECTRUM_FALL_STEP_MS,
+  fallFrame, isWithoutAudio, parseSpectrumMessage, SpectrumStream, SPECTRUM_FALL_DB_PER_S, SPECTRUM_FALL_STEP_DB, SPECTRUM_FALL_STEP_MS,
   SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, SPECTRUM_STREAM_URL,
   wantsSpectrumStream,
 } from '../src/workstation/spectrumStream.ts';
@@ -155,6 +155,7 @@ test('the stream is wanted only for a visible equalizer popup with Spectrum on a
   }
 });
 
+/** An EventSource whose messages and failures the test sends. */
 class FakeSource implements SpectrumSource {
   readyState = 1;
   closed = false;
@@ -168,6 +169,7 @@ class FakeSource implements SpectrumSource {
   fail(readyState: number): void { this.readyState = readyState; this.onerror?.({} as Event); }
 }
 
+/** A stream with its opened sources, its waiting timers and every frame it handed out. */
 function harness() {
   const sources: FakeSource[] = [];
   const timers = new Map<number, { run: () => void; delayMs: number }>();
@@ -207,6 +209,19 @@ test('one connection while wanted, and a late listener gets the latest frame', (
   leave();
   sources[0].send(message({ seq: 2 }));
   assert.equal(late.length, 1);
+});
+
+test('the backend tells when no audio reaches the equalizer', () => {
+  const { stream, sources, seen, fire } = harness();
+  stream.setWanted(true);
+  assert.equal(isWithoutAudio(seen.at(-1)!), false, 'unknown before the first picture');
+  sources[0].send(message({ active: false }));
+  assert.equal(isWithoutAudio(seen.at(-1)!), true);
+  sources[0].send(message({ before_db: [-120, -120], after_db: [-120, -120] }));
+  assert.equal(isWithoutAudio(seen.at(-1)!), false, 'silent, but live');
+  sources[0].send(message({ active: false }));
+  fire();
+  assert.equal(isWithoutAudio(seen.at(-1)!), true, 'a falling picture keeps the state');
 });
 
 test('closing empties the picture, drops the timers and ignores the old source', () => {

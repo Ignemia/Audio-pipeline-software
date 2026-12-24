@@ -3,6 +3,7 @@ export const PLOT_NOTICE = {
   curveOffline: 'Curve needs the running app',
   curveFailed: 'Curve could not be loaded',
   spectrumFailed: 'Spectrum not available',
+  spectrumNoAudio: 'No live audio here',
   spectrumQuiet: 'Waiting for voice',
 } as const;
 
@@ -15,6 +16,8 @@ export interface PlotState {
   showSpectrum: boolean;
   spectrumFailed: boolean;
   spectrumQuiet: boolean;
+  /** No audio reaches the equalizer: live audio is off, or the equalizer is not in the chain. */
+  spectrumNoAudio: boolean;
 }
 
 /** The text for the plot, empty when all is well. A missing curve matters more than the spectrum. */
@@ -23,7 +26,8 @@ export function plotNotice(now: PlotState): string {
   if (now.curveFailed) return PLOT_NOTICE.curveFailed;
   if (!now.showSpectrum) return '';
   if (now.spectrumFailed) return PLOT_NOTICE.spectrumFailed;
-  return now.spectrumQuiet ? PLOT_NOTICE.spectrumQuiet : '';
+  if (!now.spectrumQuiet) return '';
+  return now.spectrumNoAudio ? PLOT_NOTICE.spectrumNoAudio : PLOT_NOTICE.spectrumQuiet;
 }
 
 /** Reports quiet once nothing was visible for SPECTRUM_QUIET_MS, and its end at once. */

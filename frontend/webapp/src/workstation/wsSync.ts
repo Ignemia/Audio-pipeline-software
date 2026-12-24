@@ -284,6 +284,7 @@ export function syncNodeParams(
   return send;
 }
 
+/** Send a value that is still being changed; a newer one of the same node takes its place. */
 function sendPreview(nodeId: NodeId, snapshot: NodeBaseState): void {
   const serial = (previewSerials.get(nodeId) ?? 0) + 1;
   previewSerials.set(nodeId, serial);
@@ -304,6 +305,7 @@ export function cancelNodePreview(): boolean {
   return true;
 }
 
+/** Send the waiting equalizer value now, for example at the end of a drag. */
 export function flushNodePreview(): void {
   eqThrottle.flush();
 }
