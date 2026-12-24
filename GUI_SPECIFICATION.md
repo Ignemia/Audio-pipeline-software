@@ -129,7 +129,7 @@ Popup of node `eq`; layout as in the mockup. The signal behaviour is in `DSP_SPE
 
 While the equalizer popup is open, the voice moves behind the curve. Nothing is simulated, and with the popup closed nothing is computed. The popup header has two small buttons. **Spectrum** (on by default) shows or hides the spectrum. **View A/B** (on by default) shows the voice before the equalizer as a thin gray line and after it as a cyan area; off, only the cyan area stays. Both choices are remembered in the browser.
 
-When the curve or the spectrum is missing, one short line inside the plot says why: "Curve needs the running app", "Curve could not be loaded", "Spectrum not available" or "Waiting for voice" (nothing to show for 2 s). A missing curve comes first.
+When the curve or the spectrum is missing, one short line inside the plot says why: "Curve needs the running app", "Curve could not be loaded", "Spectrum not available", "No live audio here" (no audio reaches the equalizer: live audio is off, or the equalizer is not in the chain) or "Waiting for voice" (audio arrives, but nothing to show). The last two appear after 2 s without a picture. A missing curve comes first.
 
 | Id | Requirement |
 |---|---|

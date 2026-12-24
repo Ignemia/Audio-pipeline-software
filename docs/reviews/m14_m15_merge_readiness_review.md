@@ -71,8 +71,16 @@ Final reply to the coordinator: at most 15 lines (counts, what is open, commit h
 - UI-01: explain the lines in the help text; no new legend on the plot (the user asked for a slim popup).
 - UI-08: only the accessible name; a keyboard control for slopes is a new feature (open decision).
 
+### Round 2
+
+- Round 1 is `7d61f10f..2b617a4f`. The full test run on its code: 2143 passed, 10 skipped, 1 expected failure.
+- Fresh reviewers: check that the ticked fixes of your area really hold (untick with a reason when not), look hardest at
+  what round 1 changed, and add new findings at the end of your section under `Round 2`, numbers going on.
+
 ## Open decisions for the user
 
+- RULES-08: the M15 plan asks for a CPU and dropout comparison on an idle computer before the merge. It was measured only while
+  the computer was in use (no dropouts). Run it before the merge, or merge with the open BACKLOG.md item?
 - COMMIT-01: four pushed commits mix tests and documents. Suggested: leave the history as it is.
 - UI-08: a keyboard or typed control for the slope of a point would be a new feature.
 
@@ -86,6 +94,12 @@ Final reply to the coordinator: at most 15 lines (counts, what is open, commit h
 - [x] (1c30676d) STYLE-06 | must | frontend/webapp/src/workstation/eqPresetStore.ts:54 | many new functions have no doc comment (AGENTS rule 8): `apply`, `choosePreset`, `choosePitch`, `saveAsPreset`, `deletePreset`, `setPresetHidden`; also in eqPresets.ts (`parsePresetKey`, `pitchLabel`, `curveOfKey`, `hiddenPresets`), eqPresetApi.ts, eqCanvas.ts, eqView.ts, spectrumPrefs.ts toggles and `SpectrumStream` -> add one-line comments
 - [x] (1c30676d) STYLE-07 | should | frontend/webapp/src/workstation/eqPresets.ts:164 | new opaque parameters `a`, `b` in `near` (also `r` in eqCanvas.ts:51 and eqView.ts:51) -> `first`, `second`, `range`
 
+Round 2:
+
+- [x] (231a8c33) STYLE-08 | must | tests/test_dsp/test_eq_node_spec.py:6 | new tests alias `EqProbe as P` (also test_eq_availability, test_eq_design_edges, test_eq_realtime_spec, test_eq_removal_spec, test_eq_response_spec, test_eq_transitions and tests/test_config/test_eq_settings.py), against AGENTS rule 8 "do not alias classes or imports to 1-letter names" -> import `EqProbe` under its own name
+- [x] (275b52e1) STYLE-09 | must | frontend/webapp/src/workstation/wsSync.ts:287 | new functions `sendPreview` and `flushNodePreview` (line 307) have no doc comment (AGENTS rule 8), as do the new test helpers `quietHarness` (tests/eqPlotNotice.test.ts:21), `harness` and `FakeSource` (tests/spectrum.test.ts:158,171) and `withServer` (tests/eqPresets.test.ts:174) -> add one-line comments
+- [x] (231a8c33) STYLE-10 | should | tests/test_dsp/test_eq_response_spec.py:44 | nested ternary `2.0 if count < 7 else 0.75 if shape == "gentle" else 1.2` (AGENTS rule 8) -> `if`/`elif` with the limits named
+
 ## 2. RULES
 
 - [x] (45f46efe) RULES-01 | must | src/dsp_nodes/eq/eq_node/eq_node.py:52 | `eq` now changes the sound but installs no `BypassCrossfader`, so bypass switches hard (CONTRIBUTING "Make a node's bypass click-free"; no test enforces it) -> install it after `super().__init__` and add an `NodeIds.EQ` case with a non-flat curve to `NODE_CASES` in `tests/support/bypass_test_constants/`
@@ -97,11 +111,18 @@ Final reply to the coordinator: at most 15 lines (counts, what is open, commit h
 - [x] (f3f32b75) RULES-07 | should | tests/integration | no integration test runs `EqNode` with a non-flat curve (the chain test uses the flat default, i.e. identity) or the spectrum path, and M15 has no smoke test, although both tasks tick "Integration testing" and "Smoke tests" (CONTRIBUTING: integration coverage when a node joins the default chain) -> add one integration test (shaped EQ in the pipeline with the spectrum tap) marked for M15 smoke too
 - [x] (docs commit) RULES-08 | should | docs/plans/m15_live_spectrum_plan.md:120 | the plan requires the CPU/dropout comparison in the real engine on an idle computer before the merge; no result or open item is recorded (BACKLOG M15 entry, Test Case 30 lack it) -> [?] run it, or record it in BACKLOG.md as open
 
+Round 2:
+
+- [x] (docs commit) RULES-09 | should | KNOWN_DEFECTS.md:71 | "the current default chain is again ... speech_gate -> limiter" and line 467 give the chain without `eq`, which this branch added (missed by RULES-02) -> add `eq` to both
+- [x] (231a8c33) RULES-10 | should | tests/smoke/test_smoke_nodes.py:86 | CONTRIBUTING asks a new node for a smoke test in `tests/smoke/`; `EqNode` has none there (only the smoke-marked integration file), and the passthrough test still builds its stub as `"eq"` -> add a short `EqNode` smoke test (shaped curve on the vocal) and give the stub another id
+
 ## 3. COMMIT
 
 - [?] COMMIT-01 | should | f255a97d, 637f8bfc, f7876b10, c72fb954 | each mixes tests with `*.md` docs, against the user's rule of 2026-12-21 (code, docs, deck in separate commits) -> history is pushed: user decides between leaving it (suggested) and rewriting or squash-merging
 
 Checked, clean: all commits signed (G), one subject line, no body, trailer, co-author, fixup/WIP or merge commit; only one subject over 72 characters (76, within "ideally"); branch level with `origin/dev` (0 behind, `git merge-tree` without conflicts) and with its upstream.
+
+Round 2: no new findings.
 
 ## 4. ENUM
 
@@ -110,12 +131,16 @@ Checked, clean: all commits signed (G), one subject line, no body, trailer, co-a
 - [x] (a8fdb8cf) ENUM-03 | should | src/config/eq_preset_library_constants/eq_preset_library_constants.py:15 | The preset id `"flat"` is written in the catalog (eq_preset_catalog.py, `EqVoicePreset("flat", ...)`), in `FIXED_PRESET_ID` and in settings_schema_migrator/utils.py:67 -> define it once on `EqPresetCatalog` and use it in all three.
 - [x] (1c30676d) ENUM-04 | should | frontend/webapp/src/workstation/eqMath.ts:44 | The band lists are written twice: `NAMED_BANDS[10]` again in constants/pipelineDefaults.ts:110 (and in default_settings_factory.py:150, which copies `EqConstants.DEFAULT_FREQUENCIES`), and the counts `[7, 10, 15]` again as chips in PanelEq.vue -> `bandFrequencies(10)`, `EqConstants.DEFAULT_FREQUENCIES`, and chips from the `NAMED_BANDS` keys.
 
+Round 2: no new findings.
+
 ## 5. CLASS
 
 - [x] (a8fdb8cf) CLASS-01 | should | src/config/tolerant_settings_loader/utils.py:112 | `Config_Merge_Eq_Presets` (with a nested `reject`) re-implements the section reading of `EqPresetLibraryModel.s_FromDict` (eq_preset_library_model.py:144) as a loose function -> one `EqPresetSectionReader` class that walks the section and reports problems, used by load and import.
 - [x] (15807e10) CLASS-02 | should | src/dsp_nodes/eq/eq_node/eq_node.py:83 | `EqNode` also schedules designs (worker or inline) and builds and caches the response report (:156, helper `Eq_Make_Report` in utils.py), calling `EqDesigner.s_Design` with the same error handling twice -> move the report cache into an `EqResponseReporter` class and give inline design one home.
 - [x] (15807e10) CLASS-03 | should | src/dsp_nodes/eq/eq_designer/eq_designer.py:136 | `EqDesigner` does both the curve fit and the removal filters (`s_AppendRemovals`, stop-band choice, clipping at low rates) -> move removal design (with `s_Silence`) into an `EqRemovalDesigner` class.
 - [x] (db6c8c74) CLASS-04 | should | src/visualizer/spectrum_analyzer_service/spectrum_analyzer_service.py:20 | the service depends on the concrete `SpectrumTap` (AGENTS.md DIP) -> a small reader interface (arm, flush, skip, read, block length, drops) that `SpectrumTap` implements.
+
+Round 2: no new findings.
 
 ## 6. REUSE
 
@@ -125,6 +150,8 @@ Checked, clean: all commits signed (G), one subject line, no body, trailer, co-a
 - [x] (db6c8c74) REUSE-04 | should | src/api/base_sse_stream_service/base_sse_stream_service.py:3 | the new shared SSE base, and spectrum_stream_service.py:138,184, take generic values (content type, keep-alive, retry, channel capacity, join timeout) from the telemetry feature's constants -> move them to an SSE-wide constants class used by all three streams
 - [x] (1c30676d) REUSE-05 | should | frontend/webapp/src/workstation/eqView.ts:6 | `FULL_SCALE_DB = 18` repeats `EQ_MAX_DB = 18` (eqGeometry.ts:4), and eqCanvas.ts repeats the range in `GRID_DB` -> derive the plot scale from `EQ_MAX_DB`
 - [x] (1c30676d) REUSE-06 | should | frontend/webapp/package.json:11 | the new `node --test` on `.ts` files (with `registerHooks`) needs Node 22.18 or later, while the docs only say "Node.js 22" and nothing pins it -> add `engines.node` and state the minimum in CONTRIBUTING.md
+
+Round 2: no new findings.
 
 ## 7. UI
 
@@ -139,9 +166,17 @@ Checked, clean: all commits signed (G), one subject line, no body, trailer, co-a
 - [x] (9144bf9f) UI-09 | should | frontend/webapp/src/workstation/eqCanvas.ts:44 | New frequency grid labels use #3a4459 on the near-black plot, about 2:1 contrast (dB labels #54627d about 3:1) -> use var(--text-muted)
 - [x] (9144bf9f) UI-10 | should | frontend/webapp/src/components/panels/PanelEq.vue:175 | New Output gain slider and faders announce no meaningful name (slider label text includes the changing value; faders have none, the frequency is separate text) -> aria-label "Output gain" and "<freq> gain", aria-valuetext in dB
 
+Round 2:
+
+- [x] (275b52e1) UI-11 | should | frontend/webapp/src/workstation/spectrumFeed.ts:31 | The plot says "Waiting for voice" also when no audio reaches the equalizer at all (live audio not running, equalizer not in the chain): the backend sends `active: false` (SpectrumAnalyzerService.m_next_frame) but the page ignores it, so speaking changes nothing -> when the frame is inactive, say so (e.g. "No live audio reaching the equalizer"), keep "Waiting for voice" for active but silent
+
 ## 8. QUALITY
 
 - [x] (0b4ea43d) QUALITY-01 | should | src/config/settings_runtime_hydrator/settings_runtime_hydrator.py:107 | saved eq lists that break a cross-field rule (different lengths, bands < 4.9 Hz apart; hand-edited or damaged settings.json at startup) fail the batch, but every single value passes, so they are set one by one with no rejected entry: the node never designs (sound stays flat while the UI shows the gains), and partial updates and profile apply are refused -> when the batch fails with no invalid key, keep the node's defaults for the eq lists and report it as a warning
+
+Round 2:
+
+- [x] (7f73858c) QUALITY-02 | must | src/config/tolerant_settings_loader/tolerant_settings_loader.py:89 | importing a file whose eq lists do not fit together (e.g. only `gains` with 7 entries onto a 10-band curve): every value is in domain, so the report counts them applied and the toast says success, hydration then clears the node and drops all eq lists (settings_runtime_hydrator/utils.py:148), and `m_strip_invalid_params` persists the loss, so the user's current curve becomes flat; `importSettingsFile` never shows `data.hydration` warnings. Every other refused import value keeps the current one -> in the node merge, check the merged eq params (`EqParameterConfig.m_check_consistency`); on failure keep the current `BAND_KEYS` and `active_preset` and record them REJECTED in the report; test on the import endpoint
 
 ## 9. SIMPLE
 
@@ -154,6 +189,10 @@ Checked, clean: all commits signed (G), one subject line, no body, trailer, co-a
 - [x] (db6c8c74) SIMPLE-07 | should | src/visualizer/spectrum_constants/spectrum_constants.py:7 | `EQ_NODE_ID = "eq"` repeats `NodeIds.EQ` from dsp_core, and `SpectrumTap` takes it as a `node_id` default -> use `NodeIds.EQ` and remove the constant.
 - [x] (1c30676d) SIMPLE-08 | should | frontend/webapp/src/workstation/eqPresetStore.ts:16 | `loading` is derivable: it is true exactly while the popup's library is null and `error` is empty -> compute it in EqPresetBar.vue and drop the stored flag.
 
+Round 2:
+
+- [x] (231a8c33) SIMPLE-09 | should | src/config/eq_own_preset/eq_own_preset.py:45 | `m_is_hidden` has no caller in src, tools or tests (readers use `m_to_dict`), like `m_get_curve` of SIMPLE-01 -> delete it.
+
 ## 10. FUNC
 
 - [x] (db6c8c74) FUNC-01 | should | src/dsp_graph/audio_tap_fan_out/audio_tap_fan_out.py:75 | `m_is_armed` reads like a query but also fixes `__m_block_sinks` and the armed mask that `m_offer` uses; any second caller changes who gets the running block -> split into an `m_begin_block` that returns the armed state (called by the pipeline) and a side-effect-free `m_is_armed`.
@@ -161,6 +200,8 @@ Checked, clean: all commits signed (G), one subject line, no body, trailer, co-a
 - [x] (c9f8b902) FUNC-03 | should | src/visualizer/spectrum_analyzer_service/spectrum_analyzer_service.py:158 | `m_analyze_into` returns 0 on failure and `__m_collect` (line 108) returns 0 for both "no new audio" and an exception, so a broken analyzer shows silence or "inactive" and nothing is logged, although `m_next_frame` says it raises -> raise on failure and keep 0 for "nothing".
 - [x] (9144bf9f) FUNC-04 | should | frontend/webapp/src/workstation/eqPresetStore.ts:79 | `change()` returns '' both for success and for "skipped because busy" (also `saveAsPreset` without a state), so `deletePreset`/`setPresetHidden` report true and `submitName` closes the name field as if saved -> return a distinct result for "not sent".
 - [x] (a8fdb8cf) FUNC-05 | should | src/config/tolerant_settings_loader/utils.py:112 | `Config_Merge_Eq_Presets` is about 85 lines with a nested helper and two jobs (merge own presets, take over the hidden list) -> one function for each, with `reject` at module level.
+
+Round 2: no new findings.
 
 ## 11. CONFIG
 
@@ -175,3 +216,7 @@ Checked, clean: all commits signed (G), one subject line, no body, trailer, co-a
 - [x] (1c30676d) CONFIG-09 | should | frontend/webapp/src/workstation/eqCanvas.ts:36 | canvas colours inline (lines 36-50, 88-91, 115-123), font repeated in spectrumLayer.ts:15, #8a96a8/#f5365c/#7789f2/#5e72e4 copy the .styl tokens, BEFORE_LABEL again -> workstation/eqTheme.ts (or read the CSS variables), used by both layers
 - [x] (1c30676d) CONFIG-10 | should | frontend/webapp/src/components/panels/EqCanvas.vue:76 | handle limits 0.97/1.03 inline -> HANDLE_MIN_HZ_RATIO in eqView.ts beside HANDLE_OCTAVES
 - [x] (1c30676d) CONFIG-11 | should | frontend/webapp/src/styles/ws-8-eq-faders.styl:21 | fader sizes 22px/11px/16px/3px/2px repeated across the vendor rules (lines 21-82) -> Stylus variables at the top of the file; #121620 (ws-9-eq-presets.styl:9, ws-2 383) -> a --surface token
+
+Round 2:
+
+- [x] (275b52e1) CONFIG-12 | should | frontend/webapp/src/constants/clarifications.ts:379 | the help text added in round 1 types "At -18 dB the band is removed", a new loose copy of the gain limit (CONFIG-01 derived the other texts) -> build it from EQ_MAX_DB in constants/eqLimits.ts

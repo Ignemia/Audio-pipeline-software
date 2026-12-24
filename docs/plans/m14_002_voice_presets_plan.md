@@ -48,7 +48,8 @@ Version 1.1, 2026-12-24. Status: **approved and built 2026-12-24**. Research: [`
   enum `VoicePitch` (`low`, `general`, `high`). The copies in `nodePresets.ts` go away.
 - **Own and hidden presets:** `EqPresetLibraryModel` in the settings file (schema 8), changed through `EqPresetLibraryService`:
   `m_save(name, curve)`, `m_update(id, changes)` (name, hidden or both), `m_delete(id)`, each returning `ServiceResult`.
-  `EqPresetSectionReader` reads the saved section, for loading and for import.
+  `EqPresetSectionReader` reads the saved section, for loading and for import. An import takes over an
+  equalizer curve with its preset name as a whole or not at all (`TolerantSettingsLoader`).
 - **Damaged curve:** a saved curve whose lists do not fit together starts flat with a warning, and the file is copied to
   `settings.damaged-equalizer.json`.
 - **API:** `EqPresetController`: `GET` and `POST /api/eq/presets`, `PUT` and `DELETE /api/eq/presets/<id>`.

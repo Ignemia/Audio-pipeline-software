@@ -39,7 +39,8 @@ once Phase 3 is fully implemented.
   curve, handles stay reachable and no longer cover points, crowded bands of old saves are spread to 4.9 Hz,
   removals work at low sample rates, and the offline equalizer refuses settings that disagree with each other.
 - Bypassing the equalizer no longer clicks. A damaged saved curve starts flat and the file is kept.
-- The popup says when the curve or the spectrum is missing.
+- Importing a file with an unusable equalizer curve keeps the current curve and preset and reports the refused values.
+- The popup says when the curve or the spectrum is missing, and whether no live audio arrives or nobody speaks.
 
 ---
 
