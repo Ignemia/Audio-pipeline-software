@@ -105,6 +105,8 @@ SIMPLE-13 is rejected: PCs that ran this branch may hold settings at schema 5 or
 - [x] STYLE-12 | must | frontend/webapp/src/components/panels/denoiseDevices.ts:6 (also workstation/denoiseApi.ts, modelsApi.ts, profilesApi.ts, settingsNotice.ts, polling.ts, constants/denoiseConstants.ts) | many new functions have no docstring (AGENTS.md: every function) -> add one-line `/** */` Fixed in f9839e9d, including the files added since the research.
 - [x] STYLE-13 | should | frontend/webapp/src/workstation/nodeCardStats.ts:63,66 (denoiseDevices.ts:7, ModelDownloadButton.vue:11) | nested ternaries -> guard-return helper or lookup Fixed in f9839e9d. The ternary in `PanelComp.vue` is main code.
 - [x] STYLE-14 | must | tests/test_dsp_inference/test_gpu_adapter_probe.py:26 and test_windows_ml_catalog.py:90 | nested helpers `card` and `run` lack docstrings -> add Fixed in f9839e9d.
+- [x] STYLE-15 | must | tests/integration/test_denoise_integration.py:16 | `SpeechGateTestConstants as K` in a file new on this branch, so STYLE-01/02 does not fully hold -> import and use the full name Fixed in f70079c3.
+- [x] STYLE-16 | must | frontend/webapp/src/constants/denoiseConstants.ts:37 | `denoisePresetFor` has no docstring or comment (STYLE-12) -> add a one-line `/** */` Fixed in f70079c3.
 
 ## 2. RULES: code rules, documentation in step with code, test coverage
 
@@ -118,6 +120,8 @@ SIMPLE-13 is rejected: PCs that ran this branch may hold settings at schema 5 or
 - [x] RULES-08 | should | src/dsp_nodes/denoise/denoise_engine_loader/denoise_engine_loader.py:1 | nothing in dsp_nodes/denoise or dsp_inference calls DspLog, so a refused model, CPU fallback, engine crash/restart or dead Inworld child leaves no trace in `--dev` logs (AGENTS principle 5; only the supervisor logs some messages) -> `DspLog` on those control paths (never in m_process). (76f25112)
 - [x] RULES-09 | should | src/app/game_activity_probe/game_activity_probe.py:1 | no test references this class (ctypes game detection that decides the warning; test_game_warning injects a fake probe) -> test its decision logic with the Windows calls stubbed. (e8348b7e)
 - [x] RULES-10 | should | README.md:133 | defect register range says `KD-001 … KD-059`; the branch adds up to KD-066 -> update. (2d3c9759)
+- [x] RULES-11 | should | docs/plans/m16_ai_denoise_plan.md:656,674 | the plan says it describes what is built, but `auto` GPU priority is on for Inworld and FastEnhancer-M (not DPDFNet-8) and the warning's smaller-model action saves FastEnhancer-S, or the processor without it (not DPDFNet-2) -> correct both lines, regenerate deck data Fixed in 78432a12 (also the warning's model list), deck in 665f0b68.
+- [x] RULES-12 | should | docs/deck_data/plans/m16_t16003.json:596 (also m16_t16005.json:60,208; m21.json:302) | planned UML still names `m_is_game_running` and `Api_Keep_Omitted_Routing` (renamed by round 1 to `m_check_for_game`, `Api_Keep_Omitted_Global`) and the module `denoise_sleep_controller`, which does not exist (`dsp_math` `SilenceSleepController`) -> update the names and paths, regenerate the deck Fixed in 665f0b68 (and the m21 routing plan in 78432a12).
 
 ## 3. COMMIT: commit format (subject length does not matter this time)
 
@@ -138,6 +142,7 @@ Checked 127 commits (`main..1c2a213d`): all have a one-line `type(scope): impera
 - [x] ENUM-08 | should | frontend/webapp/src/workstation/denoiseApi.ts:23 | `kind`, `node.health`, `node.engine` are typed `string` but compared with literals in nodeCardStats.ts, denoiseCopy.ts, denoiseDevices.ts -> union types (`DeviceKind`, `DenoiseHealth`, `DenoiseEngineId`) mirroring the Python enums, so a mistyped code fails typecheck Fixed in e3e31fa2.
 - [x] ENUM-09 | should | tests/test_config/test_denoise_gui_defaults.py:41 | the TS copies of the processor models (denoiseDevices.ts:4) and of the engine names (`denoiseEngineName`, denoiseConstants.ts:36) are repeated from Python but not compared -> assert both against `DenoiseModelMatrix` and `DenoiseConstants.ENGINE_NAMES` Fixed in e3e31fa2.
 - [x] ENUM-10 | should | frontend/webapp/src/workstation/modelsApi.ts:7 | the download states are listed twice (type and `DOWNLOAD_STATES`) -> one `as const` array, derive `DownloadState` from it Fixed in e3e31fa2.
+Round 2: No findings.
 
 ## 5. CLASS: functional class split (everything is a class; what is not a class is a utility)
 
@@ -154,6 +159,7 @@ Checked 127 commits (`main..1c2a213d`): all have a one-line `type(scope): impera
 - [x] CLASS-11 | should | src/config/local_json_settings_repository/utils.py:103 | the new versioned-copy functions (free name, keep before upgrade, set newer aside, list copies) form one responsibility with a shared path argument -> `SettingsVersionArchive` class injected into the repository Fixed in e65fd298.
 - [x] CLASS-12 | should | src/config/settings_schema_migrator/utils.py:223 | the new V4/V5 upgrades add two more lazy `from src.api import NodeIdNormalizer` imports (config depends upward on api to dodge a cycle) -> promote `NodeIdNormalizer` below both (src/common or dsp_core) and import it normally Fixed in 8e7af6d3.
 - [x] CLASS-13 | should | tools/inworld_runtime/inworld_runtime_installer/inworld_runtime_installer.py:155 | the Windows installer's `s_Main` also picks and builds the Mac installer; the two share no interface -> `IRuntimeInstaller` and a small `InworldRuntimeCli` class that chooses one Fixed in 7ee8a800.
+- [x] CLASS-14 | should | src/dsp_nodes/denoise/denoise_node/denoise_node.py:495 | the branch leaves several one-class files with no room under the 500-line limit: this node (495, after CLASS-01), settings_controller.py, application_launcher.py, pipeline_state_store_service.py and speech_gate_node.py (all 500; 487-499 on main), so the next change forces a rushed split or squeezed code -> move one cohesive responsibility out of each the branch grew (for the node, e.g. preview building and shadow setup into `DenoisePreviewCopies`) Fixed in f70079c3: new SettingsLayoutUpdater, LaunchStorageFactory, DebouncedFlushTimer, GateScratchBuffers and DenoiseRestController (preview copies already had their class); the five files are now 442, 484, 466, 488 and 476 lines.
 
 ## 6. REUSE: shared functions, new library candidates, FOSS model use
 
@@ -167,6 +173,8 @@ Checked 127 commits (`main..1c2a213d`): all have a one-line `type(scope): impera
 - [?] REUSE-08 | should | tools/inworld_runtime/inworld_runtime_installer/inworld_runtime_installer.py (`m_get_steps`) | `numpy`, `safetensors`, `soundfile`, `huggingface_hub`, `setuptools` are unpinned and the GitHub zip has no hash, so two installs can differ and the stamp does not notice; the CUDA path also saves no Inworld LICENSE/NOTICE, the MLX path does -> pin versions and keep the licence files (needs a tested version set)
 
 No new library proposed: the warning window, hotkeys and D3DKMT calls have one user each. Model downloads are pinned by revision or commit with SHA-256 checks; no model is bundled; no DSP formula outside `dsp_math` was found in the branch.
+
+Round 2: No findings.
 
 ## 7. UI: frontend clarity
 
@@ -187,6 +195,8 @@ No new library proposed: the warning window, hotkeys and D3DKMT calls have one u
 - [x] UI-15 | should | frontend/webapp/src/components/panels/DenoiseLiveCard.vue:16 | 9.5-10px text in --text-dim (#546074) on the panel is about 2.7:1 contrast (also DenoiseModelCard.vue:27) -> use --text-muted and ra-form-hint size. Fixed in ae6a7bdd.
 - [x] UI-16 | should | frontend/webapp/src/components/panels/PanelDenoise.vue:49 | New markup uses inline styles and a hard-coded #ffb74d instead of ra- BEM classes/tokens (PanelDenoise, Denoise*Card, ProfilePicker, GlobalSettingsModal) -> move into Stylus classes. Fixed in ae6a7bdd. The older inline dividers follow main's pattern and stay.
 - [x] UI-17 | should | GUI_SPECIFICATION.md:214 | Spec puts the Inworld row under Advanced, the code shows it in Basic too (DenoiseModelCard.vue:27, needed for the install command) -> correct the spec. Fixed in ae6a7bdd.
+- [x] UI-18 | must | src/app/denoise_supervisor/denoise_supervisor.py:130 | After a failed restart, going back to the running model clears the problem text; choosing the refused model again returns early without reporting, so the panel promises "The app restarts when you save this choice" and nothing happens -> report the stored reason again for a refused choice, or forget the refusal when no restart is pending; add a test Fixed in f70079c3, with a test that failed before.
+- [x] UI-19 | must | frontend/webapp/src/components/panels/denoiseCopy.ts:21 | With the node bypassed (health off) the headline is the loader's message: "Noise removal starts as soon as audio runs through it" (audio runs, it is bypassed) or, after a fallback, "... is used instead" while nothing runs -> for health off say "Noise removal is off." Fixed in f70079c3: a bypassed node reports "Noise removal is off" (tested); a node that is on and still waiting keeps the loader's text. Bundle in b146cdd5.
 
 ## 8. QUALITY: branch style, bugs, threads, real-time safety, general code quality
 
@@ -199,6 +209,8 @@ No new library proposed: the warning window, hotkeys and D3DKMT calls have one u
 - [x] QUALITY-07 | should | .dockerignore:3 | `.venv-train` is excluded but the new `.venv-inworld` (several GB) is not, so it goes into the build context and, through `COPY . .`, into the test image -> add it (and `assets/models`) (`53064710`)
 
 Checked without a finding: origin guard and body limit cover the new POST routes; model ids are validated and downloads are hash-pinned and atomic; installer commands are fixed lists without a shell; settings upgrade and downgrade keep a copy; audio-thread buffers are sized for the largest block; no debug files or new kinds of build artefacts were added.
+
+Round 2: No findings. Checked: the QUALITY-01..07 fixes hold, loader/worker/preview start and stop across audio restarts, settings load and save, app restart, offline rendering; 214 targeted tests pass.
 
 ## 9. SIMPLE: simplification
 
@@ -215,6 +227,9 @@ Checked without a finding: origin guard and body limit cover the new POST routes
 - [x] SIMPLE-11 | should | tests/support/denoise_harness/denoise_harness.py:22 | `s_Class`/`MilestonePlanLoader.s_Require` "skip until it exists" indirection (also test_app_restart_service.py:35, test_game_warning.py:35, test_gpu_scheduling_priority.py:20, test_stft_window_option.py:29) is obsolete now that M16 is built: it returns `Any` and hides types -> import the classes directly Fixed in 0c099d10.
 - [x] SIMPLE-12 | should | tests/support/fake_dpdf_net_session_host/fake_dpdf_net_session_host.py:44,71 | overrides `m_is_loaded` and `m_get_output_names` are never called by `DpdfNetEngine` -> delete Fixed in 0c099d10.
 - [-] SIMPLE-13 | should | src/config/settings_schema_migrator/settings_schema_migrator.py:383,397 | `main` is at schema 4, so V4->V5 and V5->V6 both ship with this branch, and after V4->V5 the V5 denoise step does nothing -> merge into one V4->V5 step (`[?]` first: settings files written by this branch may already be at 5 or 6)
+
+- [x] SIMPLE-14 | should | src/config/local_json_settings_repository/local_json_settings_repository.py:232 | builds its own factory-defaults `SettingsLoadOutcome`, a second copy of `__m_load_defaults` (split out by FUNC-07) -> give `__m_load_defaults` a `notice` argument and call it Fixed in f70079c3.
+- [x] SIMPLE-15 | should | src/app/game_warning_window/game_warning_window.py:33 | `FIRST_BUTTON_ID` only aliases the handler's constant since the split -> use `GameWarningMessageHandler.FIRST_BUTTON_ID` here and in the window test, delete the alias Fixed in f70079c3.
 
 ## 10. FUNC: one purpose per function
 
@@ -235,21 +250,24 @@ Checked without a finding: origin guard and body limit cover the new POST routes
 - [x] FUNC-15 | should | src/dsp_math/stft_frame_processor/stft_frame_processor.py:35 | `m_configure(is_exact)` holds two normalisation methods behind a flag -> `__m_set_exact_synthesis(win_sq, hop)` and `__m_set_mean_cola(win_sq, hop)`; public signature unchanged Fixed in 07887718.
 - [x] FUNC-16 | should | frontend/webapp/src/workstation/wsBridge.ts:282 | `noteServerInstance` reloads devices, routing and state on a restart, and `refreshDspHealth` now also applies game warning and that reload -> `hasRestarted(raw)` (note) + `reloadAfterRestart()`; `applyHealthPoll(data)` for the three effects Fixed in 07887718 (dist in a4e483b0).
 
+Round 2: No findings.
+
 ## 11. CONFIG: values in configuration files, not hardcoded in logic
 
-- [x] CONFIG-01 | should | src/app/game_warning_painter/game_warning_painter.py:12-47 | warning layout, ARGB palette, fonts and sizes are class attributes; BORDER_COLOR (game_warning_window.py:33) repeats a CSS token in BGR -> move to `src/app/game_warning_constants/` (a layout/theme part) and note or test the match with the `ws-1-shell-canvas-nodes.styl` tokens (d1411b50)
-- [x] CONFIG-02 | should | src/app/game_warning_window/game_warning_window.py:23-37 | timings, margin, Win32 ids of the warning (also message_handler.py:16-29, global_hotkey_listener.py:15) sit in the classes while GameWarningConstants exists -> move tunables (READY_TIMEOUT_S, TIMER_MS, MARGIN_PX, thread names) there (d1411b50)
-- [x] CONFIG-03 | should | src/app/denoise_supervisor/denoise_supervisor.py:27-30 | thread name, restart reason, message and app_restart_service.py:21-25 LAUNCH_ATTEMPTS/messages are class attributes -> an app constants module (e.g. `src/app/app_restart_constants/`) (d1411b50)
-- [x] CONFIG-04 | should | src/dsp_nodes/denoise/denoise_parameter_config/denoise_parameter_config.py:25 | DEMANDING_ENGINES is a tunable list buried in the class -> `denoise_constants.py` (37f3098d)
-- [x] CONFIG-05 | should | src/dsp_math/late_hop_monitor/late_hop_monitor.py:9 | defaults 200 / 75.0 repeat DenoiseConstants.LATE_WINDOW_HOPS / BUSY_PERCENTILE (the empty monitor at denoise_inference_worker.py:137 uses them); p99 is a literal here and in inworld_hop_handler.py:82 -> no defaults (pass C values) and one named LATE_PERCENTILE (37f3098d)
-- [x] CONFIG-06 | should | src/dsp_inference/inference_constants/inference_constants.py:97 | SAMPLE_RATE repeats DspBaseConstants.DEFAULT_SAMPLE_RATE; DenoiseConstants.HOP_MS and INWORLD_BLOCK_SAMPLES=960 restate HOP_SAMPLES -> derive them from one another (37f3098d)
-- [x] CONFIG-07 | should | src/dsp_inference/inference_constants/inference_constants.py:65 | commit hashes are written twice (SILERO_UPSTREAM_COMMIT and URL, INWORLD_COMMIT and INWORLD_PACKAGE_URL) -> build the URL from the constant, so an update changes one place (37f3098d)
-- [x] CONFIG-08 | should | tools/inworld_runtime/inworld_runtime_installer/inworld_runtime_installer.py:20 | "10 GB needed" repeats C.INWORLD_REQUIRED_FREE_BYTES -> format the message from the constant (37f3098d)
-- [x] CONFIG-09 | should | src/dsp_nodes/denoise/denoise_output_check/denoise_output_check.py:22-27,60 | test-signal pitch 120/40/1.5 Hz, syllable 4 Hz and 1e-30 floor are literals in logic beside OUTPUT_CHECK_* -> `denoise_constants.py` (37f3098d)
-- [x] CONFIG-10 | should | src/config/usage_profile_service/usage_profile_service.py:32-44 | canvas places of profile chains repeat the grid of DefaultSettingsFactory.DEFAULT_NODE_POSITIONS and are class attributes -> one layout constants module used by both (d1411b50)
-- [x] CONFIG-11 | should | frontend/webapp/src/constants/nodePresets.ts:24-28 | limits 12/28/42/60 repeat DENOISE_PRESETS in denoiseConstants.ts (the parity test does not cover this copy) -> take the values from DENOISE_PRESETS (1719928e)
-- [x] CONFIG-12 | should | frontend/webapp/src/components/panels/PanelDenoise.vue:20,28 | fallbacks `28` and `'dpdfnet8'` are untested copies of the backend defaults -> constants in `constants/denoiseConstants.ts` (1719928e)
-- [x] CONFIG-13 | should | frontend/webapp/src/workstation/profilesApi.ts:82-92 | toast durations 4200/5200 inline, repeated in wsSettingsTransfer.ts, GlobalSettingsModal.vue:93; TOAST_MS defined three times with other values (wsMonitorOutput, wsOutputRouting, settingsNotice) -> one toast-duration constants file in `constants/` (1719928e)
-- [x] CONFIG-14 | should | frontend/webapp/src/workstation/denoiseApi.ts:8 | poll intervals are spread over denoiseApi, profilesApi (DELAY_POLL_MS), OutputDestinationPicker.vue:8, speechGateModelApi, wsBridge -> `constants/pollingConstants.ts` (1719928e)
-- [x] CONFIG-15 | should | frontend/webapp/src/workstation/micOptions.ts:30 | LOW_QUALITY_MAX_HZ threshold and the hint text live in logic -> `constants/` (1719928e)
+- [x] CONFIG-01 | should | src/app/game_warning_painter/game_warning_painter.py:12-47 | warning layout, ARGB palette, fonts and sizes are class attributes; BORDER_COLOR (game_warning_window.py:33) repeats a CSS token in BGR -> move to `src/app/game_warning_constants/` (a layout/theme part) and note or test the match with the `ws-1-shell-canvas-nodes.styl` tokens (3c660747)
+- [x] CONFIG-02 | should | src/app/game_warning_window/game_warning_window.py:23-37 | timings, margin, Win32 ids of the warning (also message_handler.py:16-29, global_hotkey_listener.py:15) sit in the classes while GameWarningConstants exists -> move tunables (READY_TIMEOUT_S, TIMER_MS, MARGIN_PX, thread names) there (3c660747)
+- [x] CONFIG-03 | should | src/app/denoise_supervisor/denoise_supervisor.py:27-30 | thread name, restart reason, message and app_restart_service.py:21-25 LAUNCH_ATTEMPTS/messages are class attributes -> an app constants module (e.g. `src/app/app_restart_constants/`) (3c660747)
+- [x] CONFIG-04 | should | src/dsp_nodes/denoise/denoise_parameter_config/denoise_parameter_config.py:25 | DEMANDING_ENGINES is a tunable list buried in the class -> `denoise_constants.py` (c0ba3b9c)
+- [x] CONFIG-05 | should | src/dsp_math/late_hop_monitor/late_hop_monitor.py:9 | defaults 200 / 75.0 repeat DenoiseConstants.LATE_WINDOW_HOPS / BUSY_PERCENTILE (the empty monitor at denoise_inference_worker.py:137 uses them); p99 is a literal here and in inworld_hop_handler.py:82 -> no defaults (pass C values) and one named LATE_PERCENTILE (c0ba3b9c)
+- [x] CONFIG-06 | should | src/dsp_inference/inference_constants/inference_constants.py:97 | SAMPLE_RATE repeats DspBaseConstants.DEFAULT_SAMPLE_RATE; DenoiseConstants.HOP_MS and INWORLD_BLOCK_SAMPLES=960 restate HOP_SAMPLES -> derive them from one another (c0ba3b9c)
+- [x] CONFIG-07 | should | src/dsp_inference/inference_constants/inference_constants.py:65 | commit hashes are written twice (SILERO_UPSTREAM_COMMIT and URL, INWORLD_COMMIT and INWORLD_PACKAGE_URL) -> build the URL from the constant, so an update changes one place (c0ba3b9c)
+- [x] CONFIG-08 | should | tools/inworld_runtime/inworld_runtime_installer/inworld_runtime_installer.py:20 | "10 GB needed" repeats C.INWORLD_REQUIRED_FREE_BYTES -> format the message from the constant (c0ba3b9c)
+- [x] CONFIG-09 | should | src/dsp_nodes/denoise/denoise_output_check/denoise_output_check.py:22-27,60 | test-signal pitch 120/40/1.5 Hz, syllable 4 Hz and 1e-30 floor are literals in logic beside OUTPUT_CHECK_* -> `denoise_constants.py` (c0ba3b9c)
+- [x] CONFIG-10 | should | src/config/usage_profile_service/usage_profile_service.py:32-44 | canvas places of profile chains repeat the grid of DefaultSettingsFactory.DEFAULT_NODE_POSITIONS and are class attributes -> one layout constants module used by both (3c660747)
+- [x] CONFIG-11 | should | frontend/webapp/src/constants/nodePresets.ts:24-28 | limits 12/28/42/60 repeat DENOISE_PRESETS in denoiseConstants.ts (the parity test does not cover this copy) -> take the values from DENOISE_PRESETS (eed8aff8)
+- [x] CONFIG-12 | should | frontend/webapp/src/components/panels/PanelDenoise.vue:20,28 | fallbacks `28` and `'dpdfnet8'` are untested copies of the backend defaults -> constants in `constants/denoiseConstants.ts` (eed8aff8)
+- [x] CONFIG-13 | should | frontend/webapp/src/workstation/profilesApi.ts:82-92 | toast durations 4200/5200 inline, repeated in wsSettingsTransfer.ts, GlobalSettingsModal.vue:93; TOAST_MS defined three times with other values (wsMonitorOutput, wsOutputRouting, settingsNotice) -> one toast-duration constants file in `constants/` (eed8aff8)
+- [x] CONFIG-14 | should | frontend/webapp/src/workstation/denoiseApi.ts:8 | poll intervals are spread over denoiseApi, profilesApi (DELAY_POLL_MS), OutputDestinationPicker.vue:8, speechGateModelApi, wsBridge -> `constants/pollingConstants.ts` (eed8aff8)
+- [x] CONFIG-15 | should | frontend/webapp/src/workstation/micOptions.ts:30 | LOW_QUALITY_MAX_HZ threshold and the hint text live in logic -> `constants/` (eed8aff8)
 - [?] CONFIG-16 | should | src/app/game_warning_constants/game_warning_constants.py:15-48 | hotkeys, ignored programs/window classes, ignored Steam app ids, auto-dismiss time (and InferenceConstants.WORK_CARD_NAMES, SEPARATE_CARD_MB) need a code change to adjust; only `game_warning` on/off is a setting -> proposal: a committed `assets/config/app_tuning.json` with an optional per-user override beside the settings file, read once at start through a typed loader in src/config, constants staying as fallback
+- [x] CONFIG-17 | should | src/dsp_inference/inworld_child_process/inworld_child_process.py:24-25 | the class added in round 1 keeps the tunables STOP_TIMEOUT_S and LOG_TAIL_BYTES as class attributes -> move them to `InferenceConstants` beside the other INWORLD_ values Fixed in f70079c3.
