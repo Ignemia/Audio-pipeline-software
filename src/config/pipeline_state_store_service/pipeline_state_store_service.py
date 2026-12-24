@@ -2,6 +2,7 @@
 
 import threading
 
+from src.config.debounced_flush_timer import DebouncedFlushTimer
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import StorageOrigin
 from src.config.global_settings_model import GlobalSettingsModel
@@ -43,10 +44,6 @@ class PipelineStateStoreService:
             )
             self.__m_env_policy: RuntimeEnvironmentPolicy | None = env_policy
             self.__m_graph: AudioGraphService | None = graph
-            self.__m_debounce_sec: float = max(
-                StateStoreConstants.MIN_DEBOUNCE_SEC,
-                float(debounce_sec),
-            )
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_document: UserSettingsDocument = (
                 Config_Create_Environment_Default_Document(
@@ -60,9 +57,9 @@ class PipelineStateStoreService:
             self.__m_revision: int = 0
             self.__m_save_count: int = 0
             self.__m_last_saved_iso: str = self.__m_document.m_get_saved_at_iso()
-            self.__m_debounce_timer: threading.Timer | None = None
-            self.__m_timer_generation: int = 0
-            self.__m_is_shutdown: bool = False
+            self.__m_timer: DebouncedFlushTimer = DebouncedFlushTimer(
+                debounce_sec, self.m_on_debounce_timer
+            )
         except Exception as exc:
             raise ValueError("Failed to initialize PipelineStateStoreService") from exc
         finally:
@@ -72,7 +69,7 @@ class PipelineStateStoreService:
         """Load persisted settings, healing primary disk file on migration or .bak recovery."""
         try:
             with self.__m_lock:
-                self.__m_is_shutdown = False
+                self.__m_timer.m_open()
                 load_res = self.__m_repository.m_load()
                 outcome = load_res.m_get_data()
                 if load_res.m_is_err() or outcome is None:
@@ -158,37 +155,11 @@ class PipelineStateStoreService:
         finally:
             pass
 
-    def __m_cancel_timer_locked(self) -> bool:
-        """Invalidate timer generation and cancel pending debounce timer while holding _lock."""
-        try:
-            self.__m_timer_generation += 1
-            if self.__m_debounce_timer is not None:
-                self.__m_debounce_timer.cancel()
-                self.__m_debounce_timer = None
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def __m_schedule_debounced_flush_locked(self) -> bool:
-        """Mark dirty and schedule a generation-guarded debounce timer while holding _lock."""
+        """Mark dirty and (re)start the debounce wait while holding _lock."""
         try:
             self.__m_dirty = True
-            self.__m_cancel_timer_locked()
-            if self.__m_is_shutdown:
-                return False
-            expected_gen = self.__m_timer_generation
-            timer = threading.Timer(
-                self.__m_debounce_sec,
-                self.m_on_debounce_timer,
-                args=(expected_gen,),
-            )
-            timer.daemon = True
-            timer.name = StateStoreConstants.DEBOUNCE_TIMER_NAME
-            self.__m_debounce_timer = timer
-            timer.start()
-            return True
+            return self.__m_timer.m_schedule()
         except Exception:
             return False
         finally:
@@ -198,11 +169,7 @@ class PipelineStateStoreService:
         """Flush pending changes only if generation matches and store is not shut down."""
         try:
             with self.__m_lock:
-                if (
-                    self.__m_is_shutdown
-                    or expected_gen != self.__m_timer_generation
-                    or not self.__m_dirty
-                ):
+                if not self.__m_timer.m_is_current(expected_gen) or not self.__m_dirty:
                     return False
                 return self.m_flush_now().m_is_ok()
         except Exception:
@@ -442,7 +409,7 @@ class PipelineStateStoreService:
                 fresh = Config_Create_Environment_Default_Document(
                     self.__m_defaults, self.__m_env_policy, self.__m_graph
                 )
-                self.__m_cancel_timer_locked()
+                self.__m_timer.m_cancel()
                 self.__m_replace_internal_locked(fresh)
                 self.__m_warnings.clear()
                 if persist:
@@ -465,7 +432,7 @@ class PipelineStateStoreService:
         """Cancel any pending debounce timer, stamp timestamp, and save via repository."""
         try:
             with self.__m_lock:
-                self.__m_cancel_timer_locked()
+                self.__m_timer.m_cancel()
                 now_iso = DefaultSettingsFactory.s_UtcNowIso()
                 stamped = self.__m_document.m_with_saved_timestamp(now_iso)
                 save_res = self.__m_repository.m_save(stamped)
@@ -489,8 +456,7 @@ class PipelineStateStoreService:
         """Mark store shut down, cancel pending timers, and flush dirty changes synchronously."""
         try:
             with self.__m_lock:
-                self.__m_is_shutdown = True
-                self.__m_cancel_timer_locked()
+                self.__m_timer.m_close()
                 if self.__m_dirty:
                     return self.m_flush_now()
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_SHUTDOWN_OK)

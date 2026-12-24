@@ -200,8 +200,10 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def __m_load_defaults(self, warnings: list[str]) -> ServiceResult[SettingsLoadOutcome]:
-        """Return the factory settings."""
+    def __m_load_defaults(
+        self, warnings: list[str], notice: str = ""
+    ) -> ServiceResult[SettingsLoadOutcome]:
+        """Return the factory settings; notice tells the user why."""
         try:
             return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
@@ -210,6 +212,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     source_path=None,
                     migrated=False,
                     warnings=tuple(warnings),
+                    notice=notice,
                 ),
                 StorageConstants.MSG_LOADED_DEFAULTS,
             )
@@ -249,15 +252,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     ),
                     StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING,
                 )
-            return ServiceResult.s_Ok(
-                SettingsLoadOutcome(
-                    document=self.__m_defaults.s_CreateDefaultDocument(),
-                    origin=StorageOrigin.FACTORY_DEFAULTS,
-                    warnings=tuple(warnings),
-                    notice=StorageConstants.MSG_NEWER_DEFAULTS_USED.format(name=newer),
-                ),
-                StorageConstants.MSG_LOADED_DEFAULTS,
-            )
+            notice = StorageConstants.MSG_NEWER_DEFAULTS_USED.format(name=newer)
+            return self.__m_load_defaults(warnings, notice)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR

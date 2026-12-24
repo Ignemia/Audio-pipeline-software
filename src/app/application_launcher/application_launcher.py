@@ -31,6 +31,7 @@ from src.app.app_launch_options import AppLaunchOptions
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
+from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
@@ -40,16 +41,12 @@ from src.audio import (
     DeviceDiscoveryService,
     DualTrackRecorderService,
     IAudioStreamFactory,
-    RecorderConstants,
 )
 from src.config import (
     EnvironmentConstants,
-    InMemorySettingsRepository,
     ISettingsRepository,
-    LocalJsonSettingsRepository,
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
-    SettingsPathResolver,
     SettingsRuntimeHydrator,
     StateStoreJsonKeys,
 )
@@ -101,12 +98,9 @@ class ApplicationLauncher:
                 options.m_get_http_host()
             )
             self.__m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
-            repo_root = Path(__file__).resolve().parents[3]
-            recordings_dir = repo_root / RecorderConstants.RECORDINGS_REL_DIR
-            if options.m_is_test_env():
-                recordings_dir /= EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
+            storage = LaunchStorageFactory(options, Path(__file__).resolve().parents[3])
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
-                storage_dir=recordings_dir,
+                storage_dir=storage.m_get_recordings_dir(),
                 environment_mode=options.m_get_environment_mode().value,
             )
             self.__m_engine: AudioEngineService = AudioEngineService(
@@ -125,17 +119,7 @@ class ApplicationLauncher:
                 self.__m_engine.m_output_bus.m_get_status_dict,
                 self.__m_device_facts,
             )
-            effective_config_dir = options.m_get_config_dir()
-            if effective_config_dir is None and options.m_is_test_env():
-                effective_config_dir = (
-                    SettingsPathResolver.s_ResolveConfigDir()
-                    / EnvironmentConstants.TEST_ENV_CONFIG_SUBDIR
-                )
-            self.__m_settings_repo: ISettingsRepository = (
-                InMemorySettingsRepository()
-                if options.m_is_no_persist()
-                else LocalJsonSettingsRepository(config_dir=effective_config_dir)
-            )
+            self.__m_settings_repo: ISettingsRepository = storage.m_create_settings_repository()
             self.__m_state_store: PipelineStateStoreService = PipelineStateStoreService(
                 repository=self.__m_settings_repo,
                 env_policy=self.__m_env_policy,

@@ -102,6 +102,7 @@ class DenoiseConstants:
     MSG_WAITING: str = "Noise removal starts as soon as audio runs through it"
     MSG_LOADING: str = "Loading the noise removal model"
     MSG_STILL_RUNNING: str = "Stop the worker first"
+    MSG_OFF: str = "Noise removal is off"
     MSG_CRASHED: str = "The noise removal model keeps failing"
     MSG_INVALID_PARAMETER: str = "Unknown denoise parameter"
     MSG_INVALID_VALUE: str = "Invalid denoise value"

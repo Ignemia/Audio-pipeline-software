@@ -13,7 +13,7 @@ from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 from tests.support.scripted_vad_runner import ScriptedVadRunner
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 pytestmark = pytest.mark.integration
 
@@ -30,7 +30,8 @@ class TestDenoiseIntegration:
     def c_Script() -> np.ndarray:
         """Return speech, silence and speech again as one probability per detector hop."""
         try:
-            hops_per_second = K.MODEL_RATE / K.HOP_SILERO
+            hop = SpeechGateTestConstants.HOP_SILERO
+            hops_per_second = SpeechGateTestConstants.MODEL_RATE / hop
             parts = (
                 (TestDenoiseIntegration.SPEECH_S, 1.0),
                 (TestDenoiseIntegration.SILENCE_S, 0.0),
@@ -52,10 +53,12 @@ class TestDenoiseIntegration:
                 env_mode=RuntimeEnvironmentMode.FULL_WORKSTATION
             )
             gate = SpeechGateNode(
-                runner=ScriptedVadRunner(TestDenoiseIntegration.c_Script(), K.HOP_SILERO)
+                runner=ScriptedVadRunner(
+                    TestDenoiseIntegration.c_Script(), SpeechGateTestConstants.HOP_SILERO
+                )
             )
             applied = gate.m_apply_parameter_batch(
-                {K.KEY_FAIL_POLICY: FailPolicy.FAIL_CLOSED.value}
+                {SpeechGateTestConstants.KEY_FAIL_POLICY: FailPolicy.FAIL_CLOSED.value}
             )
             assert applied.m_is_ok(), applied.m_get_message()
             denoise = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))

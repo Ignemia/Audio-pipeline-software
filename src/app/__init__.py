@@ -24,6 +24,7 @@ from src.app.game_warning_theme_constants import GameWarningThemeConstants
 from src.app.game_warning_window import GameWarningWindow
 from src.app.global_hotkey_listener import GlobalHotkeyListener
 from src.app.i_game_warning_window import IGameWarningWindow
+from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import MainEntryPoint
 from src.app.running_game_detector import RunningGameDetector
@@ -39,6 +40,7 @@ __all__ = [
     "CliArgumentParserService",
     "DefaultPipelineCatalog",
     "DiagnosticsBootstrapper",
+    "LaunchStorageFactory",
     "LauncherConstants",
     "MainEntryPoint",
     "DenoiseApiWiring",

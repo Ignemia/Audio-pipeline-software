@@ -5,9 +5,7 @@ from collections.abc import Callable
 from src.api.controller_constants import ControllerConstants
 from src.config import (
     GlobalSettingsModel,
-    NumericClampHelper,
     OutputRoutingSettings,
-    PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
     SettingsJsonKeys,
     UserSettingsDocument,
@@ -128,59 +126,6 @@ def Api_Validate_Document_Against_Graph(
             f"Document validation failed: {exc}",
             code=StatusCode.INVALID_PARAMETER,
             data=False,
-        )
-    finally:
-        pass
-
-
-def Api_Apply_Ui_Layout_Update(
-    state_store: PipelineStateStoreService,
-    raw_ui: object,
-) -> ServiceResult[dict[str, object]]:
-    """Parse and persist window width/height layout bounds from PUT /api/layout."""
-    try:
-        if not isinstance(raw_ui, dict):
-            return ServiceResult.s_Err(
-                ControllerConstants.MSG_INVALID_UI_OBJ,
-                code=StatusCode.INVALID_PARAMETER,
-            )
-        cur_ui = state_store.m_get_document_snapshot().m_get_ui()
-        has_w = SettingsJsonKeys.WINDOW_WIDTH in raw_ui or SettingsJsonKeys.WIDTH_ALIAS in raw_ui
-        has_h = (
-            SettingsJsonKeys.WINDOW_HEIGHT in raw_ui or SettingsJsonKeys.HEIGHT_ALIAS in raw_ui
-        )
-        raw_w = (
-            raw_ui[SettingsJsonKeys.WINDOW_WIDTH]
-            if SettingsJsonKeys.WINDOW_WIDTH in raw_ui
-            else raw_ui.get(SettingsJsonKeys.WIDTH_ALIAS)
-        )
-        raw_h = (
-            raw_ui[SettingsJsonKeys.WINDOW_HEIGHT]
-            if SettingsJsonKeys.WINDOW_HEIGHT in raw_ui
-            else raw_ui.get(SettingsJsonKeys.HEIGHT_ALIAS)
-        )
-
-        parsed_w = NumericClampHelper.s_ParseInt(raw_w) if has_w else None
-        parsed_h = NumericClampHelper.s_ParseInt(raw_h) if has_h else None
-        if (has_w and parsed_w is None) or (has_h and parsed_h is None):
-            return ServiceResult.s_Err(
-                ControllerConstants.MSG_INVALID_UI_NUMS,
-                code=StatusCode.INVALID_PARAMETER,
-            )
-
-        ui_res = state_store.m_update_ui_window(
-            width=parsed_w if parsed_w is not None else cur_ui.m_get_width(),
-            height=parsed_h if parsed_h is not None else cur_ui.m_get_height(),
-        )
-        ui_obj = ui_res.m_get_data()
-        if ui_obj is None:
-            return ServiceResult.s_Err(ui_res.m_get_message(), code=ui_res.m_get_code())
-        ui_dict: dict[str, object] = dict(ui_obj.m_to_dict())
-        return ServiceResult.s_Ok(ui_dict)
-    except Exception as exc:
-        return ServiceResult.s_Err(
-            f"UI layout update failed: {exc}",
-            code=StatusCode.INVALID_PARAMETER,
         )
     finally:
         pass

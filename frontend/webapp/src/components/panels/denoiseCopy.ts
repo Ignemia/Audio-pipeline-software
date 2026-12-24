@@ -18,7 +18,7 @@ export function statusHeadline(status: DenoiseStatus | null, isMuted: boolean, i
   if (health === 'fault') return `${sentence(message || 'Noise removal has a problem')} ${engine ? voice : 'Your microphone is passing through.'} Restart the app or pick another model.`;
   if (health === 'warming_up') return 'Starting the noise remover…';
   if (health === 'running') return asleep ? 'Resting while you are silent.' : `Running ${denoiseEngineName(engine)}.`;
-  return message || 'Noise removal is off.';
+  return sentence(message || 'Noise removal is off');
 }
 
 /** Which model runs on which device. */

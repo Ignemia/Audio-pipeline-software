@@ -59,6 +59,7 @@ class DenoiseSupervisor:
                 AppRestartConstants.SUPERVISOR_THREAD_NAME, self.__m_run, is_daemon=False
             )
             self.__m_refused: tuple[object, ...] | None = None
+            self.__m_refusal: str = ""  # why the refused choice could not restart
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseSupervisor") from exc
         finally:
@@ -128,13 +129,15 @@ class DenoiseSupervisor:
                 self.__m_report_problem(AppRestartConstants.MSG_NOT_SAVING)
                 return False
             if choice == self.__m_refused:
+                self.__m_report_problem(self.__m_refusal)
                 return False
             started = time.monotonic()
             result = self.__m_restart.m_request_restart(AppRestartConstants.REASON)
             if result.m_is_err():
                 self.__m_refused = choice  # one attempt per choice
-                RuntimeLog.s_Error(result.m_get_message())
-                self.__m_report_problem(result.m_get_message())
+                self.__m_refusal = result.m_get_message()
+                RuntimeLog.s_Error(self.__m_refusal)
+                self.__m_report_problem(self.__m_refusal)
                 return False
             took = time.monotonic() - started
             RuntimeLog.s_Info(f"{result.m_get_message()} ({took:.1f} s)")

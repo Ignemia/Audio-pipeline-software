@@ -18,13 +18,7 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_inference import GpuSchedulingPriority
-from src.dsp_math import (
-    BypassCrossfader,
-    DryWetMixer,
-    DspUnitConverter,
-    SilenceSleepController,
-    SleepState,
-)
+from src.dsp_math import BypassCrossfader, DryWetMixer, SleepState
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
@@ -37,6 +31,7 @@ from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
 from src.dsp_nodes.denoise.denoise_priority_controller import DenoisePriorityController
+from src.dsp_nodes.denoise.denoise_rest_controller import DenoiseRestController
 from src.dsp_nodes.denoise.denoise_status_reporter import DenoiseStatusReporter
 from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
@@ -90,8 +85,7 @@ class DenoiseNode(
             self.__m_reporter: DenoiseStatusReporter = DenoiseStatusReporter(
                 self.__m_worker, self.__m_loader, self.__m_boost
             )
-            self.__m_sleep: SilenceSleepController = SilenceSleepController()
-            self.__m_upstream: tuple[bool, bool, int] = (False, False, 0)
+            self.__m_rest: DenoiseRestController = DenoiseRestController(self.__m_stream)
             self.__m_ready: bool = False
             self.__m_async: bool = False
             self.__m_switch: threading.Lock = threading.Lock()  # guards ready against async
@@ -200,7 +194,7 @@ class DenoiseNode(
         """Size the delay line, start the worker when audio runs, then switch the engine in."""
         try:
             self.__m_stream.m_size(self.m_sample_rate)
-            self.__m_sleep.m_reset()
+            self.__m_rest.m_reset()
             self.__m_apply_priority()
             with self.__m_switch:
                 if self.__m_async:
@@ -341,7 +335,7 @@ class DenoiseNode(
         try:
             super().m_reset()
             self.__m_stream.m_forget_geometry()
-            self.__m_sleep.m_reset()
+            self.__m_rest.m_reset()
             return self.__m_stream.m_restart_stream()
         except Exception:
             return False
@@ -353,7 +347,7 @@ class DenoiseNode(
         try:
             if not self.__m_ready:
                 return 0
-            self.__m_sleep.m_reset()
+            self.__m_rest.m_reset()
             self.__m_stream.m_restart_stream()
             return self.m_get_latency_samples()
         except Exception:
@@ -384,24 +378,9 @@ class DenoiseNode(
     def m_set_upstream_gate(self, is_present: bool, is_silent: bool, delay_samples: int) -> bool:
         """Audio thread, before each block: what the speech gate earlier in the chain does."""
         try:
-            self.__m_upstream = (is_present, is_silent, delay_samples)
-            return True
+            return self.__m_rest.m_set_upstream_gate(is_present, is_silent, delay_samples)
         except Exception:
             return False
-        finally:
-            pass
-
-    def __m_update_sleep(self, sample_count: int) -> SleepState:
-        """Advance the sleep state by one block and return it."""
-        try:
-            is_present, is_silent, between = self.__m_upstream
-            margin = DspUnitConverter.s_MsToSamples(
-                DenoiseConstants.SLEEP_MARGIN_MS, self.m_sample_rate
-            )
-            drain = self.__m_stream.m_get_delay_samples() + between + margin
-            return self.__m_sleep.m_update(is_present, is_silent, sample_count, drain)
-        except Exception:
-            return SleepState.ACTIVE
         finally:
             pass
 
@@ -441,8 +420,8 @@ class DenoiseNode(
                 return self.__m_play_without_engine(audio_buffer, sample_count)
             if self.__m_stream.m_needs_geometry(sample_count):
                 self.__m_stream.m_set_geometry(sample_count, self.__m_stability_ms())
-            before = self.__m_sleep.m_get_state()
-            if self.__m_update_sleep(sample_count) == SleepState.ASLEEP:
+            before = self.__m_rest.m_get_state()
+            if self.__m_rest.m_update(sample_count, self.m_sample_rate) == SleepState.ASLEEP:
                 if before != SleepState.ASLEEP:  # clear everything once, on falling asleep
                     self.__m_stream.m_restart_stream(DenoiseConstants.CLEAR_MODEL_MEMORY)
                 return self.__m_stream.m_get_silence(sample_count)
@@ -486,8 +465,10 @@ class DenoiseNode(
                 self.__m_stream.m_get_reduction_db(),
             )
             status["restart_required"] = self.m_is_restart_required()
-            status["asleep"] = self.__m_sleep.m_get_state() == SleepState.ASLEEP
-            status["speech_gate_first"] = self.__m_upstream[0]
+            status["asleep"] = self.__m_rest.m_get_state() == SleepState.ASLEEP
+            status["speech_gate_first"] = self.__m_rest.m_is_gate_first()
+            if not self.m_enabled:  # the loader's message is about a node in use
+                status["message"] = DenoiseConstants.MSG_OFF
             return self.__m_reporter.m_publish(self.m_telemetry, status)
         except Exception:
             return {"health": DenoiseHealth.FAULT.value, "message": ""}

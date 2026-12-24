@@ -118,6 +118,10 @@ class TestDenoiseSupervisor:
             self.m_choose(DenoiseEngineId.DPDFNET_8, saved=True)
             assert not supervisor.m_tick()
             assert self.m_node.m_publish_denoise_status()["restart_problem"] == ""
+            self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)  # the refused choice again
+            assert not supervisor.m_tick() and self.m_launches == 1
+            problem = self.m_node.m_publish_denoise_status()["restart_problem"]
+            assert problem == AppRestartConstants.MSG_NOT_LAUNCHED
         except Exception:
             raise
         finally:

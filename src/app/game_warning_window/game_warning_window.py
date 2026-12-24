@@ -30,7 +30,6 @@ class GameWarningWindow:
     BORDER_ATTRIBUTE: int = 34
     ROUND_CORNERS: int = 2
     SHARP_ON_EVERY_MONITOR: int = -4
-    FIRST_BUTTON_ID: int = GameWarningMessageHandler.FIRST_BUTTON_ID
 
     def __init__(self, auto_dismiss_s: float = GameWarningConstants.AUTO_DISMISS_S) -> None:
         """Nothing is shown yet."""
@@ -133,7 +132,7 @@ class GameWarningWindow:
     def __m_make_command(self, window: int, index: int) -> Callable[[], bool]:
         """A hotkey does what a click on its button does."""
         try:
-            button = self.FIRST_BUTTON_ID + index
+            button = GameWarningMessageHandler.FIRST_BUTTON_ID + index
             command = GameWarningMessageHandler.MESSAGE_COMMAND
             return lambda: self.__m_post(window, command, button)
         except Exception as exc:

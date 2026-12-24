@@ -18,9 +18,10 @@ from src.dsp_core import (
     VoiceActivityEvent,
     VoiceActivityReason,
 )
-from src.dsp_math import BypassCrossfader, CircularDelayLine, DspUnitConverter, ScratchBuffer
+from src.dsp_math import BypassCrossfader, CircularDelayLine, DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode, VadExecutionMode
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
+from src.dsp_nodes.speech_gate.gate_scratch_buffers import GateScratchBuffers
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
@@ -64,9 +65,7 @@ class SpeechGateNode(
             self.__m_delay: CircularDelayLine = CircularDelayLine(1)
             self.__m_fade: GateFadeEnvelope = GateFadeEnvelope(C.INITIAL_SCRATCH_CAPACITY)
             self.__m_publisher: VadEdgePublisher = VadEdgePublisher(node_id)
-            self.__m_delayed: np.ndarray = np.zeros(C.INITIAL_SCRATCH_CAPACITY, dtype=np.float32)
-            self.__m_gain: np.ndarray = np.zeros(C.INITIAL_SCRATCH_CAPACITY, dtype=np.float32)
-            self.__m_out: np.ndarray = np.zeros(C.INITIAL_SCRATCH_CAPACITY, dtype=np.float32)
+            self.__m_scratch: GateScratchBuffers = GateScratchBuffers(C.INITIAL_SCRATCH_CAPACITY)
             self.__m_active_delay: int = 0
             self.__m_active_mode: GateOutputMode = GateOutputMode.GATE
             self.__m_pending_geometry: bool = False
@@ -412,9 +411,9 @@ class SpeechGateNode(
             self.__m_silent = False
             self.__m_publisher.m_force_inactive(VoiceActivityReason.FAULT)
             n = int(audio_buffer.shape[0])
-            if n > self.__m_delayed.shape[0]:
+            if n > self.__m_scratch.m_get_capacity():
                 return audio_buffer
-            delayed = self.__m_delayed[:n]
+            delayed = self.__m_scratch.m_get_delayed(n)
             self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
             if self.__m_cfg.m_fail_policy == FailPolicy.FAIL_CLOSED:
                 delayed.fill(0.0)
@@ -428,13 +427,14 @@ class SpeechGateNode(
         """Delay, detect, decide, fade and gate one block (0 alloc, 0 locks)."""
         try:
             n = int(audio_buffer.shape[0])
-            if n <= 0 or not self.__m_ensure_scratch(n):
+            fits = n > 0 and self.__m_scratch.m_ensure(n) and self.__m_fade.m_ensure_capacity(n)
+            if not fits:
                 return audio_buffer
             if self.__m_pending_geometry and self.__m_fade.m_is_closed():  # KD-057
                 self.__m_apply_geometry()
-            delayed = self.__m_delayed[:n]
-            gain = self.__m_gain[:n]
-            out = self.__m_out[:n]
+            delayed = self.__m_scratch.m_get_delayed(n)
+            gain = self.__m_scratch.m_get_gain(n)
+            out = self.__m_scratch.m_get_out(n)
             self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
             self.__m_engine.m_run(audio_buffer, n)
             faulted = self.__m_engine.m_is_faulted()
@@ -459,18 +459,6 @@ class SpeechGateNode(
             return out
         except Exception as exc:
             raise RuntimeError(f"SpeechGateNode processing failed: {exc}") from exc
-        finally:
-            pass
-
-    def __m_ensure_scratch(self, n: int) -> bool:
-        """Grow scratch buffers only when a block exceeds their capacity."""
-        try:
-            self.__m_delayed = ScratchBuffer.s_Ensure(self.__m_delayed, n)
-            self.__m_gain = ScratchBuffer.s_Ensure(self.__m_gain, n)
-            self.__m_out = ScratchBuffer.s_Ensure(self.__m_out, n)
-            return self.__m_fade.m_ensure_capacity(n)
-        except Exception:
-            return False
         finally:
             pass
 

@@ -23,7 +23,6 @@ export const DENOISE_PRESETS: { id: string; label: string; limit: number }[] = [
   { id: 'maximum', label: 'Maximum', limit: 60 },
 ];
 
-/** The preset with this strength, or 'custom'. */
 // Shown until the node has reported its own values; equal to the backend defaults.
 export const DENOISE_DEFAULT_LIMIT_DB = 28;
 export const DENOISE_FALLBACK_ENGINE = 'dpdfnet8';
@@ -34,6 +33,7 @@ export function denoisePresetValues(id: string): { limit: number; preset: string
   return { limit, preset: id };
 }
 
+/** The preset with this strength, or 'custom'. */
 export function denoisePresetFor(limit: number): string {
   return DENOISE_PRESETS.find((preset) => Math.abs(preset.limit - limit) <= 0.5)?.id ?? 'custom';
 }

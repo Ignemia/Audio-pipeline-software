@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from src.dsp_nodes.denoise import (
+    DenoiseConstants,
     DenoiseEngineId,
     DenoiseFailPolicy,
     DenoiseHealth,
@@ -63,6 +64,18 @@ class TestDenoiseNode:
             ):
                 assert np.max(np.abs(out[start:stop] - gain * delayed[start:stop])) < 1e-3
             assert float(np.max(np.abs(np.diff(out[24000:])))) < 0.05
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_bypassed_status_says_off(self) -> None:
+        """A bypassed node must not promise that noise removal is about to start."""
+        try:
+            node = DenoiseNode(engine_factory=FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+            assert node.m_publish_denoise_status()["message"] == DenoiseConstants.MSG_WAITING
+            assert node.m_set_enabled(False)
+            assert node.m_publish_denoise_status()["message"] == DenoiseConstants.MSG_OFF
         except Exception:
             raise
         finally:

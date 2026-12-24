@@ -129,6 +129,8 @@ class InferenceConstants:
     INWORLD_SLOW_P99_MS: float = 12.0
     INWORLD_START_TIMEOUT_S: float = 120.0
     INWORLD_BLOCK_TIMEOUT_MS: float = 18.0
+    INWORLD_STOP_TIMEOUT_S: float = 2.0  # wait for the child before it is killed
+    INWORLD_LOG_TAIL_BYTES: int = 400  # end of the child's log shown in a start error
     INWORLD_REQUIRED_FREE_BYTES: int = 10 * 1024 * 1024 * 1024
     # Inworld for Apple chips (Apache-2.0): a port with its own program file, "bf16" build
     MLX_VERSION: str = "0.33.0"

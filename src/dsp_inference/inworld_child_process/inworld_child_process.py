@@ -21,9 +21,6 @@ from src.win32 import ProcessHandle
 class InworldChildProcess:
     """One child on an NVIDIA card, with its channel, its log and its process handle."""
 
-    STOP_TIMEOUT_S: float = 2.0
-    LOG_TAIL_BYTES: int = 400
-
     def __init__(
         self,
         locator: InworldRuntimeLocator | None = None,
@@ -76,7 +73,8 @@ class InworldChildProcess:
             if self.__m_log is None:
                 return ""
             self.__m_log.flush()
-            data = Path(self.__m_log.name).read_bytes()[-self.LOG_TAIL_BYTES :]
+            tail_bytes = InferenceConstants.INWORLD_LOG_TAIL_BYTES
+            data = Path(self.__m_log.name).read_bytes()[-tail_bytes:]
             lines = data.decode("utf-8", "replace").strip().splitlines()
             return lines[-1] if lines else ""
         except Exception:
@@ -186,7 +184,7 @@ class InworldChildProcess:
             if self.__m_process is not None:
                 self.__m_channel.m_request_stop()
                 try:
-                    self.__m_process.wait(timeout=self.STOP_TIMEOUT_S)
+                    self.__m_process.wait(timeout=InferenceConstants.INWORLD_STOP_TIMEOUT_S)
                 except subprocess.TimeoutExpired:
                     DspLog.s_Warning(
                         InferenceConstants.MSG_INWORLD_HUNG, InferenceConstants.LOG_COMPONENT
@@ -194,7 +192,7 @@ class InworldChildProcess:
                     if self.__m_child_pid > 0:
                         os.kill(self.__m_child_pid, signal.SIGTERM)  # a hung child behind it
                     self.__m_process.kill()
-                    self.__m_process.wait(timeout=self.STOP_TIMEOUT_S)
+                    self.__m_process.wait(timeout=InferenceConstants.INWORLD_STOP_TIMEOUT_S)
                 self.__m_process = None
             self.__m_child_pid = 0  # Windows reuses ids; a later child reports its own
             if self.__m_gpu_process is not None:

@@ -9,6 +9,7 @@ import pytest
 from src.app import (
     GameWarningAction,
     GameWarningConstants,
+    GameWarningMessageHandler,
     GameWarningPainter,
     GameWarningThemeConstants,
     GameWarningWindow,
@@ -82,7 +83,7 @@ class TestGameWarningWindow:
             assert window.m_show("text", self.m_choose).m_is_ok()
             if sys.platform == "win32":
                 handle = ctypes.c_void_p(self.s_Find())
-                button = GameWarningWindow.FIRST_BUTTON_ID + index
+                button = GameWarningMessageHandler.FIRST_BUTTON_ID + index
                 ctypes.WinDLL("user32").PostMessageW(handle, self.MESSAGE_COMMAND, button, 0)
             assert self.m_done.wait(5.0)
             assert self.s_WaitClosed()
