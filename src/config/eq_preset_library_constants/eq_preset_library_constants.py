@@ -9,11 +9,11 @@ class EqPresetLibraryConstants:
     MAX_OWN: int = 50
     MIN_TITLE_CHARS: int = 1
     MAX_TITLE_CHARS: int = 40
+    MAX_ID_CHARS: int = 40
     RESERVED_TITLES: tuple[str, ...] = ("Custom",)  # besides the built-in titles
     REFUSED_TITLE_CATEGORIES: tuple[str, ...] = ("Cc", "Cs")  # control and lone surrogate
-    FIXED_PRESET_ID: str = "flat"
     OWN_ID_PREFIX: str = "p-"
-    OWN_ID_PATTERN: str = r"[a-z0-9-]{1,40}"
+    OWN_ID_PATTERN: str = rf"[a-z0-9-]{{1,{MAX_ID_CHARS}}}"
     ACTIVE_OWN_PREFIX: str = "own:"
     # These describe one curve together: all of them fit, or none can be used.
     BAND_KEYS: tuple[str, ...] = (
@@ -54,7 +54,7 @@ class EqPresetLibraryConstants:
     )
     MSG_ENTRY: str = "An own preset must be an object with id, title and curve"
     MSG_ID: str = (
-        "An own preset id must be 1 to 40 lower-case letters, digits or hyphens "
+        f"An own preset id must be 1 to {MAX_ID_CHARS} lower-case letters, digits or hyphens "
         "and not the id of a built-in preset"
     )
     MSG_DUPLICATE_ID: str = "Another own preset already has this id"

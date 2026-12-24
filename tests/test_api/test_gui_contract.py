@@ -9,7 +9,7 @@ from src.api import (
     TelemetryStreamConstants,
     VadHookConstants,
 )
-from src.config import SettingsSchemaConstants
+from src.config import EqPresetLibraryConstants, SettingsSchemaConstants
 from tests.support.gui_contract_constants import GuiContractConstants
 
 
@@ -102,6 +102,20 @@ class TestGuiBackendContract:
             assert fallback is not None
             assert int(fallback.group(1)) == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             assert re.search(GuiContractConstants.SCHEMA_LITERAL_PATTERN, source) is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_gui_preset_name_limit_matches_the_server(self) -> None:
+        """The name field of a preset stops where the server refuses the name."""
+        try:
+            source = (
+                GuiContractConstants.WEBAPP_SRC_DIR / GuiContractConstants.EQ_PRESETS_TS_REL
+            ).read_text(encoding="utf-8")
+            limit = re.search(GuiContractConstants.PRESET_NAME_MAX_PATTERN, source)
+            assert limit is not None
+            assert int(limit.group(1)) == EqPresetLibraryConstants.MAX_TITLE_CHARS
         except Exception:
             raise
         finally:

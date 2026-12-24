@@ -18,8 +18,8 @@ from src.config.settings_schema_migrator.utils import (
     Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
     Config_Upgrade_V4_Denoise,
-    Config_Upgrade_V4_Eq_Params,
     Config_Upgrade_V5_Denoise,
+    Config_Upgrade_V6_Eq,
     Config_Upgrade_V7_Eq_Preset,
 )
 from src.dsp_core import ServiceResult, StatusCode
@@ -409,11 +409,11 @@ class SettingsSchemaMigrator:
 
     @classmethod
     def c_UpgradeV6ToV7(cls, upgraded: dict[str, object]) -> bool:
-        """Flatten the untouched old EQ curve."""
+        """Flatten the untouched old EQ curve, spread crowded bands and add slope lists."""
         try:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):
-                Config_Upgrade_V4_Eq_Params(raw_nodes, cls.V4_LEGACY_EQ_GAINS)
+                Config_Upgrade_V6_Eq(raw_nodes, cls.V4_LEGACY_EQ_GAINS)
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V7
             return True
         except Exception:

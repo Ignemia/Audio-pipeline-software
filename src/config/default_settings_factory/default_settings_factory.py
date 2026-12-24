@@ -13,7 +13,9 @@ from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.ui_window_settings import UiWindowSettings
 from src.dsp_core import NodeConfigMode
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
+from src.dsp_math import CurveType
 from src.dsp_nodes.denoise import DenoiseParameterConfig
+from src.dsp_nodes.eq import EqConstants
 
 if TYPE_CHECKING:
     from src.config.user_settings_document import UserSettingsDocument
@@ -146,12 +148,12 @@ class DefaultSettingsFactory:
             "autoRelease": True,
         },
         "eq": {
-            "bandCount": 10,
-            "frequencies": [31.25, 62.5, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
-            "gains": [0.0] * 10,
-            "curveType": "pchip",
-            "slopes": [0.0] * 10,
-            "slopeManual": [0] * 10,
+            "bandCount": EqConstants.DEFAULT_BANDS,
+            "frequencies": list(EqConstants.DEFAULT_FREQUENCIES),
+            "gains": [0.0] * EqConstants.DEFAULT_BANDS,
+            "curveType": CurveType.PCHIP.value,
+            "slopes": [0.0] * EqConstants.DEFAULT_BANDS,
+            "slopeManual": [0] * EqConstants.DEFAULT_BANDS,
             "lockHorizontal": True,
             "lockVertical": False,
             "outGain": 0.0,

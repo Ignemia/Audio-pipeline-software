@@ -1,6 +1,7 @@
 """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
 from src.dsp_core import NodeIds
+from src.dsp_nodes.eq import EqConstants
 
 
 class SettingsSchemaConstants:
@@ -18,9 +19,13 @@ class SettingsSchemaConstants:
     SCHEMA_V7: int = 7
     SCHEMA_V8: int = 8
     PARAM_MATCH_TOLERANCE: float = 1e-3
-    # Just above the 4.9 Hz the eq node requires (EQ-R13), as in the webapp.
-    EQ_MIN_BAND_GAP_HZ: float = 4.91
-    EQ_MAX_BAND_HZ: float = 20000.0
+    # Moved bands keep a little more than the eq node requires (EQ-R13), as in the webapp.
+    EQ_BAND_GAP_MARGIN_HZ: float = 0.01
+    EQ_BAND_DIGITS: int = 2
+    EQ_MIN_BAND_GAP_HZ: float = round(
+        EqConstants.MIN_SPACING_HZ + EQ_BAND_GAP_MARGIN_HZ, EQ_BAND_DIGITS
+    )
+    EQ_MAX_BAND_HZ: float = EqConstants.MAX_FREQUENCY_HZ
     COMP_NODE_ID: str = NodeIds.COMP
     LIMITER_NODE_ID: str = NodeIds.LIMITER
     GATE_NODE_ID: str = NodeIds.GATE
