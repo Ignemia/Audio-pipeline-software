@@ -202,6 +202,7 @@ class FormantNeatTrainer:
             facts = Formant_Look_Back(self.__m_living, parents, scores)
             PopulationLog(self.__m_folder).m_write(self.__m_generation, members, facts)
             self.__m_generation += 1
+            breeding.m_tell(self.__m_rating.m_rate(self.__m_facts))
             self.__m_follow()
             return True
         except Exception:

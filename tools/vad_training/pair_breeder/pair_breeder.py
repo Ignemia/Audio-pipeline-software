@@ -7,15 +7,17 @@ from typing import Any
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
+from tools.vad_training.middle_size_breeder import MiddleSizeBreeder
 from tools.vad_training.population_evaluator.utils import Population_Trained_Values
 
 
 class PairBreeder:
     """neat's own crossing drops every neuron that only the weaker parent has.
 
-    Here the child is the first parent plus: the values of shared neurons, each from either
-    parent, and a few neurons that only the second parent has, with their links. A link is shared
-    when both its ends and its innovation number agree. Grafted neurons speak at half strength.
+    Here the first parent is the frame. Shared neurons get their values from either parent, at
+    least a few neurons come from the second one, and the child ends half way in size between both
+    (MiddleSizeBreeder). A link is shared when both its ends and its innovation number agree.
+    s_Extend only adds: a few neurons with their links, which speak at half strength.
     """
 
     GRAFTS: int = 3
@@ -93,7 +95,7 @@ class PairBreeder:
             pass
 
     @staticmethod
-    def s_Cross(first: Any, second: Any, settings: Any, tracker: Any) -> Any:
+    def s_Cross(first: Any, second: Any, tracker: Any) -> Any:
         """Return a child of both; a plain copy of the first when it would become too large."""
         try:
             child = copy.deepcopy(first)
@@ -115,8 +117,11 @@ class PairBreeder:
                     child.connections[ends].enabled = second.connections[ends].enabled
             known = {end for ends in shared for end in ends if end >= N.OUTPUT_COUNT}
             only = [key for key in second.nodes if key >= N.OUTPUT_COUNT and key not in known]
-            if only:
-                PairBreeder.s_Graft(child, second, known, only, settings, tracker)
+            pairs = MiddleSizeBreeder(
+                random.Random(random.getrandbits(32)), tracker.get_innovation_number
+            )
+            least = min(len(only), random.randint(1, PairBreeder.GRAFTS))
+            pairs.m_fit(child, second, pairs.m_goal(first, second), known, least)
             return copy.deepcopy(first) if PairBreeder.s_IsLarge(child) else child
         except Exception as exc:
             raise ValueError(f"networks cannot be crossed: {exc}") from exc

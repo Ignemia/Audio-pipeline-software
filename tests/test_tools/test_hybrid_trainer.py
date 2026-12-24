@@ -148,6 +148,8 @@ class TestHybridTrainer:
             child = breeder.m_crossed(father, mother)
             share = np.mean([link.weight == 7.0 for link in child.connections.values()])
             assert set(child.connections) == set(mother.connections) and 0.05 < share < 0.95
+            most = max(len(genome.nodes) for genome in family) - N.OUTPUT_COUNT
+            assert most >= 32, "a standing rating brought large networks"
         except Exception:
             raise
         finally:

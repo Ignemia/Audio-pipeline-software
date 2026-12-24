@@ -14,9 +14,11 @@ from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.genome_editor import GenomeEditor
+from tools.vad_training.growth_surge import GrowthSurge
 from tools.vad_training.hybrid_breeder.utils import Hybrid_Random_Network, Hybrid_Ranked
 from tools.vad_training.hybrid_likes import HybridLikes
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.middle_size_breeder import MiddleSizeBreeder
 from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.neuron_mutation import NeuronMutation
@@ -57,6 +59,7 @@ class HybridBreeder:
             self.__m_lowest: float = float("inf")
             self.__m_stale: int = 0  # generations without a new best error
             self.__m_neurons: NeuronMutation = NeuronMutation(self.__m_dice, self.m_new_key)
+            self.__m_surge: GrowthSurge = GrowthSurge(self.__m_dice)
             self.m_likes: HybridLikes = HybridLikes(folder)
             self.__m_layers: LayerDepthBuilder = LayerDepthBuilder(
                 int(plan.m_get("layer_neurons")), seed, self.m_new_key
@@ -129,15 +132,13 @@ class HybridBreeder:
             pass
 
     def m_mixed(self, first: Any, second: Any) -> Any:
-        """Return the first network with values and a few neurons of the second."""
+        """Return the first network with values and neurons of the second, half way in size."""
         try:
             numbers = self.__m_numbers
-            child = PairBreeder.s_Cross(
-                first, second, SimpleNamespace(get_new_node_key=lambda _: self.m_new_key()),
-                SimpleNamespace(get_innovation_number=lambda *ends: numbers.setdefault(
-                    ends, -len(numbers) - 1
-                )),
+            tracker = SimpleNamespace(
+                get_innovation_number=lambda *ends: numbers.setdefault(ends, -len(numbers) - 1)
             )
+            child = PairBreeder.s_Cross(first, second, tracker)
             last = max(child.layer_plan.values(), default=0)
             for key in child.nodes:
                 if key >= N.OUTPUT_COUNT:
@@ -176,16 +177,21 @@ class HybridBreeder:
         finally:
             pass
 
-    def m_next(self, family: list[Any], lowest: float = 0.0) -> list[Any]:
+    def m_next(self, family: list[Any], lowest: float = 0.0, rating: float = 0.0) -> list[Any]:
         """Return the next population; every network must have its fitness and its score.
 
-        lowest is the lowest error the run has reached so far.
+        lowest is the lowest error the run has reached so far, rating that of its best network.
         """
         try:
             self.__m_stale = 0 if lowest < self.__m_lowest else self.__m_stale + 1
             self.__m_lowest = min(self.__m_lowest, lowest)
             count = int(self.__m_plan.m_get("population"))
+            self.__m_surge.m_tell(rating, self.__m_plan.m_get)
             ranked = Hybrid_Ranked(family)
+            dropped, fresh = self.__m_surge.m_breed(
+                ranked, count, lambda _: self.m_new_key(), self.__m_plan.m_get, self.__m_join
+            )
+            ranked = [genome for genome in ranked if all(genome is not gone for gone in dropped)]
             share = self.__m_plan.m_get("survivors") / 100.0
             parents = ranked[: max(2, round(share * len(ranked)))]
             for genome in family:
@@ -200,16 +206,30 @@ class HybridBreeder:
             )
             known = {genome.key for genome in children}
             children += [genome for genome in liked if genome.key not in known]
-            children = children[:count]
-            while len(children) < count:
+            children = children[: count - len(fresh)]
+            while len(children) < count - len(fresh):
                 first, second = self.__m_pick(parents), self.__m_pick(parents)
                 paired = first is not second and self.__m_happens("crossover")
                 child = self.m_mutated(self.m_crossed(first, second) if paired else first)
                 children.append(self.__m_name(child, first, *((second,) if paired else ())))
+            children += fresh
             self.m_likes.m_follow(children)
             return children
         except Exception as exc:
             raise ValueError(f"no next population: {exc}") from exc
+        finally:
+            pass
+
+    def __m_join(self, genome: Any, parents: tuple[Any, ...]) -> Any:
+        """Prepare a network of a growth surge: slightly changed, numbered and named."""
+        try:
+            MutationDrive.s_Forget(genome)
+            step = self.__m_plan.m_get("seed_step") / 100.0
+            Champion_Vary(genome, step, self.__m_noise)
+            self.__m_number(genome)
+            return self.__m_name(genome, *parents)
+        except Exception:
+            raise
         finally:
             pass
 
@@ -241,23 +261,11 @@ class HybridBreeder:
             pass
 
     def m_crossed(self, first: Any, second: Any) -> Any:
-        """Return a child with the shape of the fitter parent and values of both."""
+        """Return a child with values of both, half way in size, wired like the fitter one."""
         try:
-            fitter, other = (first, second) if first.fitness >= second.fitness else (second, first)
-            child = self.s_Copy(fitter)
+            child = MiddleSizeBreeder(self.__m_dice).m_cross(first, second)
             MutationDrive.s_Mix(child, first, second)
-            for key, node in child.nodes.items():
-                twin = other.nodes.get(key)
-                if twin is None or self.__m_dice.random() < 0.5:
-                    continue
-                # a neuron is taken whole: its inputs were trained to work together
-                node.bias, node.time_constant = twin.bias, twin.time_constant
-                GeneGates.s_TakeBias(node, twin)
-                for link in (link for ends, link in child.connections.items() if ends[1] == key):
-                    known = other.connections.get(link.key)
-                    if known is not None:
-                        link.weight = known.weight
-                        GeneGates.s_Take(link, known)
+            self.__m_number(child)
             return child
         except Exception:
             raise
@@ -394,8 +402,7 @@ class HybridBreeder:
                 child = self.__m_layers.m_build(child, depth + 1)
             if not self.m_is_stuck() and self.__m_happens("add_neuron"):
                 share = self.__m_plan.m_get("new_links") / 100.0
-                most = round(strength * self.__m_plan.m_get("new_at_once"))
-                self.__m_neurons.m_add(child, most, share)
+                self.__m_neurons.m_add(child, int(self.__m_plan.m_get("new_at_once")), share)
             else:
                 self.__m_add_links(child, strength * self.LINK_SHARE)
             return child

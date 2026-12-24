@@ -41,11 +41,14 @@ class NeuronMutation:
         finally:
             pass
 
-    def m_add(self, genome: Any, most: int, share: float) -> bool:
-        """Put 1 to most new neurons into one layer; share of the possible links, 0 to 1."""
+    def m_add(self, genome: Any, most: int, share: float, out: float = WHISPER) -> bool:
+        """Put 1 to most new neurons into one layer; share of the possible links, 0 to 1.
+
+        out is the strength of their links to later neurons and outputs.
+        """
         try:
             layers = genome.layer_plan
-            place = self.__m_dice.choice(sorted(set(layers.values())))
+            place = self.__m_dice.choice(sorted(set(layers.values())) or [0])
             before = [key for key, depth in layers.items() if depth == place - 1]
             after = [key for key, depth in layers.items() if depth == place + 1]
             after += LayerDepthBuilder.s_Driven(genome)
@@ -58,7 +61,7 @@ class NeuronMutation:
                 for source in (*self.__m_some(heard, share), key):
                     self.m_link(genome, source, key, self.STRENGTH)
                 for target in self.__m_some(after, share):
-                    self.m_link(genome, key, target, self.WHISPER)
+                    self.m_link(genome, key, target, out)
             return True
         except Exception:
             raise
