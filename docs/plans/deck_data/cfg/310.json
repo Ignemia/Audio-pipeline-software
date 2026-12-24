@@ -1,1 +1,1 @@
-{"class_id":310,"class_name":"InferenceDevice","file":"src/dsp_inference/enums.py","methods":{}}
+{"class_id":310,"class_name":"GraphJsonKeys","file":"src/dsp_graph/graph_json_keys/graph_json_keys.py","methods":{}}

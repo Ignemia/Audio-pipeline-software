@@ -1,1 +1,1 @@
-{"class_id":318,"class_name":"IHopHandler","file":"src/dsp_inference/i_hop_handler/i_hop_handler.py","methods":{"m_handle":{"fn":"m_handle","start_line":12,"end_line":13,"nodes":[[0,"entry","enter m_handle()"],[1,"exit","end"]],"edges":[[0,1,"fallthrough"]]},"m_reset":{"fn":"m_reset","start_line":16,"end_line":17,"nodes":[[0,"entry","enter m_reset()"],[1,"exit","end"]],"edges":[[0,1,"fallthrough"]]}}}
+{"class_id":318,"class_name":"GpuVendor","file":"src/dsp_inference/enums.py","methods":{}}

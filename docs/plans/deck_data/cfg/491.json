@@ -1,1 +1,1 @@
-{"class_id":491,"class_name":"HpfPresetId","file":"src/dsp_nodes/highpass/enums.py","methods":{}}
+{"class_id":491,"class_name":"GateParamKeys","file":"src/dsp_nodes/gate/gate_param_keys/gate_param_keys.py","methods":{}}

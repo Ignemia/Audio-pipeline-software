@@ -1,1 +1,1 @@
-{"class_id":515,"class_name":"VadExecutionMode","file":"src/dsp_nodes/speech_gate/enums.py","methods":{}}
+{"class_id":515,"class_name":"LimiterTelemetryKeys","file":"src/dsp_nodes/limiter/limiter_telemetry_keys/limiter_telemetry_keys.py","methods":{}}

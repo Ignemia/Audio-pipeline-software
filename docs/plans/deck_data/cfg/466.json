@@ -1,1 +1,1 @@
-{"class_id":466,"class_name":"EqConstants","file":"src/dsp_nodes/eq/eq_constants/eq_constants.py","methods":{}}
+{"class_id":466,"class_name":"DenoiseGpuPriority","file":"src/dsp_nodes/denoise/enums.py","methods":{}}

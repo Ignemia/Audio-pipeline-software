@@ -1,0 +1,454 @@
+{
+  "schema": 1,
+  "milestone_id": "m15",
+  "task_id": "15-001",
+  "version": "1.1",
+  "status": "implementing",
+  "title": "Live Spectrum",
+  "summary": "The real voice before and after the equalizer, drawn behind its curve.",
+  "source_md": "docs/plans/m15_live_spectrum_plan.md",
+  "research": [
+    {
+      "id": "RTA-1",
+      "label": "Heinzel et al. 2002, Spectrum estimation by the DFT",
+      "url": "https://holometer.fnal.gov/GH_FFT.pdf"
+    },
+    {
+      "id": "RTA-4",
+      "label": "IEC 61260-1:2014",
+      "url": "https://webstore.iec.ch/en/publication/5063"
+    },
+    {
+      "id": "RTA-5",
+      "label": "EBU Tech 3205-E, programme meters",
+      "url": "https://tech.ebu.ch/docs/tech/tech3205.pdf"
+    },
+    {
+      "id": "RTA-6",
+      "label": "Holighaus et al. 2013, Real-time constant-Q",
+      "url": "https://doi.org/10.1109/tasl.2012.2234114"
+    },
+    {
+      "id": "RTA-7",
+      "label": "Javed et al. 2010, Comparing curves",
+      "url": "https://doi.org/10.1109/tvcg.2010.162"
+    }
+  ],
+  "classes": [
+    {
+      "name": "BandPowerAnalyzer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/band_power_analyzer/band_power_analyzer.py",
+      "doc": "One FFT length: samples to band powers.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_analyze_into",
+          "signature": "(samples: np.ndarray, powers: np.ndarray) -> int",
+          "doc": "Newest samples to band powers."
+        }
+      ]
+    },
+    {
+      "name": "BlendedBandAnalyzer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/blended_band_analyzer/blended_band_analyzer.py",
+      "doc": "Joins the long and the short length.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_analyze_into",
+          "signature": "(samples: np.ndarray, levels_db: np.ndarray) -> int",
+          "doc": "Newest samples to levels."
+        },
+        {
+          "name": "m_get_centers_hz",
+          "signature": "() -> np.ndarray",
+          "doc": "Band centres."
+        }
+      ]
+    },
+    {
+      "name": "DecayBallistics",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/decay_ballistics/decay_ballistics.py",
+      "doc": "Instant rise, limited fall.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_update",
+          "signature": "(levels_db: np.ndarray, elapsed_s: float) -> np.ndarray",
+          "doc": "Next picture."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear."
+        }
+      ]
+    },
+    {
+      "name": "AudioTapFanOut",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/audio_tap_fan_out/audio_tap_fan_out.py",
+      "doc": "One tap for several listeners; armed set fixed per block.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_add_sink",
+          "signature": "(sink: IAudioTapSink) -> bool",
+          "doc": "Add."
+        },
+        {
+          "name": "m_remove_sink",
+          "signature": "(sink: IAudioTapSink) -> bool",
+          "doc": "Remove."
+        }
+      ]
+    },
+    {
+      "name": "SpectrumTap",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "visualizer",
+      "module": "src/visualizer/spectrum_tap/spectrum_tap.py",
+      "doc": "Two ring buffers; before is the block offered just before eq.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_arm",
+          "signature": "(armed: bool) -> bool",
+          "doc": "Start or stop copying."
+        },
+        {
+          "name": "m_read_into",
+          "signature": "(before: np.ndarray, after: np.ndarray) -> int",
+          "doc": "Equal amounts of both sides."
+        }
+      ]
+    },
+    {
+      "name": "ISpectrumSource",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "visualizer",
+      "module": "src/visualizer/i_spectrum_source/i_spectrum_source.py",
+      "doc": "What the stream needs.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "First viewer."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Last viewer left."
+        },
+        {
+          "name": "m_next_frame",
+          "signature": "() -> SpectrumFrame | None",
+          "doc": "Newest picture."
+        }
+      ]
+    },
+    {
+      "name": "SpectrumAnalyzerService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "visualizer",
+      "module": "src/visualizer/spectrum_analyzer_service/spectrum_analyzer_service.py",
+      "doc": "Analyses both sides.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_next_frame",
+          "signature": "() -> SpectrumFrame | None",
+          "doc": "Newest picture."
+        }
+      ]
+    },
+    {
+      "name": "SpectrumFrame",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "visualizer",
+      "module": "src/visualizer/spectrum_frame/spectrum_frame.py",
+      "doc": "Levels before and after.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpectrumConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "visualizer",
+      "module": "src/visualizer/spectrum_constants/spectrum_constants.py",
+      "doc": "Numbers of the analyzer.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpectrumStreamService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/spectrum_stream_service/spectrum_stream_service.py",
+      "doc": "30 Hz publisher that runs only with viewers.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_open_client",
+          "signature": "() -> ServiceResult[SseClientChannel]",
+          "doc": "Viewer arrives."
+        },
+        {
+          "name": "m_close_client",
+          "signature": "(channel: SseClientChannel) -> bool",
+          "doc": "Viewer leaves."
+        },
+        {
+          "name": "m_publish_once",
+          "signature": "() -> bool",
+          "doc": "One message."
+        }
+      ]
+    },
+    {
+      "name": "SpectrumStreamConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/spectrum_stream_constants/spectrum_stream_constants.py",
+      "doc": "Route, rate and limits of the stream.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpectrumBootstrapper",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/spectrum_bootstrapper/spectrum_bootstrapper.py",
+      "doc": "Wires tap, analyzer and stream.",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "SpectrumAnalyzerService",
+      "dst": "ISpectrumSource",
+      "kind": "inherits",
+      "label": "is a"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "view",
+      "title": "A viewer opens the popup",
+      "participants": [
+        "SpectrumStreamService",
+        "SpectrumAnalyzerService",
+        "SpectrumTap",
+        "BlendedBandAnalyzer",
+        "DecayBallistics"
+      ],
+      "messages": [
+        {
+          "from": "SpectrumStreamService",
+          "to": "SpectrumAnalyzerService",
+          "text": "m_start()",
+          "note": "first viewer"
+        },
+        {
+          "from": "SpectrumAnalyzerService",
+          "to": "SpectrumTap",
+          "text": "m_arm(True)",
+          "note": "the audio thread starts copying"
+        },
+        {
+          "from": "SpectrumStreamService",
+          "to": "SpectrumAnalyzerService",
+          "text": "m_next_frame()",
+          "note": "30 times a second"
+        },
+        {
+          "from": "SpectrumAnalyzerService",
+          "to": "BlendedBandAnalyzer",
+          "text": "m_analyze_into",
+          "note": "before and after"
+        },
+        {
+          "from": "SpectrumAnalyzerService",
+          "to": "DecayBallistics",
+          "text": "m_update",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S0",
+      "title": "Requirements into the specs",
+      "layer": "docs",
+      "files": [
+        "DSP_SPECIFICATION.md"
+      ],
+      "tests": [],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "S1",
+      "title": "Levels and fall",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/"
+      ],
+      "tests": [
+        "T-15001-01",
+        "T-15001-02"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "S2",
+      "title": "Tap and analyzer",
+      "layer": "visualizer",
+      "files": [
+        "src/visualizer/",
+        "src/dsp_graph/"
+      ],
+      "tests": [
+        "T-15001-03",
+        "T-15001-04"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "S3",
+      "title": "Stream and wiring",
+      "layer": "api",
+      "files": [
+        "src/api/",
+        "src/app/"
+      ],
+      "tests": [
+        "T-15001-05"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "S4",
+      "title": "Popup",
+      "layer": "frontend",
+      "files": [
+        "frontend/webapp/"
+      ],
+      "tests": [
+        "T-15001-06"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "S5",
+      "title": "Docs, deck, review",
+      "layer": "docs",
+      "files": [
+        "docs/"
+      ],
+      "tests": [],
+      "gate": "commit hook and the listed tests"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-15001-01",
+      "file": "tests/test_dsp_math/test_band_power_analyzer.py",
+      "name": "RTA-R1, R2, R3, R8, R12 levels and join",
+      "verifies": "RTA-R1, R2, R3, R8, R12 levels and join",
+      "threshold": "see the plan, Requirements",
+      "status": "written"
+    },
+    {
+      "id": "T-15001-02",
+      "file": "tests/test_dsp_math/test_decay_ballistics.py",
+      "name": "RTA-R4 fall",
+      "verifies": "RTA-R4 fall",
+      "threshold": "see the plan, Requirements",
+      "status": "written"
+    },
+    {
+      "id": "T-15001-03",
+      "file": "tests/test_dsp_graph/test_audio_tap_fan_out.py",
+      "name": "RTA-R9 shared tap",
+      "verifies": "RTA-R9 shared tap",
+      "threshold": "see the plan, Requirements",
+      "status": "written"
+    },
+    {
+      "id": "T-15001-04",
+      "file": "tests/test_visualizer/test_spectrum_analyzer.py",
+      "name": "RTA-R5, R6, R7, R10, R11 before and after",
+      "verifies": "RTA-R5, R6, R7, R10, R11 before and after",
+      "threshold": "see the plan, Requirements",
+      "status": "written"
+    },
+    {
+      "id": "T-15001-05",
+      "file": "tests/test_api/test_spectrum_stream.py",
+      "name": "Stream starts and stops with viewers",
+      "verifies": "Stream starts and stops with viewers",
+      "threshold": "see the plan, Requirements",
+      "status": "written"
+    },
+    {
+      "id": "T-15001-06",
+      "file": "frontend/webapp/tests/spectrum.test.ts",
+      "name": "RTA-U1 to U4 drawing and choices",
+      "verifies": "RTA-U1 to U4 drawing and choices",
+      "threshold": "see the plan, Requirements",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "8192 and 2048 points, blended from 1131 to 2263 Hz."
+    },
+    {
+      "id": "D2",
+      "text": "Before and after are both measured, ending at the same sample."
+    },
+    {
+      "id": "D3",
+      "text": "Own stream; the analyzer runs only with a viewer."
+    },
+    {
+      "id": "D4",
+      "text": "Bands 1/6 octave wide (user)."
+    },
+    {
+      "id": "D5",
+      "text": "View A/B toggle in the popup header (user)."
+    },
+    {
+      "id": "D6",
+      "text": "Spectrum on by default (user)."
+    },
+    {
+      "id": "D7",
+      "text": "Levels fall 35 dB/s."
+    }
+  ]
+}
