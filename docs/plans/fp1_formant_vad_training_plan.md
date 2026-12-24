@@ -252,6 +252,8 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D81**: A round follows a fixed timetable of about 45 minutes ([plan](fp1_round_schedule_plan.md)) instead of runs sharing 15 minutes: NEAT got about 3 minutes per run that way (your decision). The GRU on the processor is removed.
 - **D82**: The copied GRU is slimmed by a search over up to 500 versions and the best rated one goes on; this replaces the limit of at most 10 % lost rating (your decision).
 - **D83**: A HYBRID run without a lower error for 5 generations adds and removes neurons much more often, and new neurons get half of the possible connections (your decision).
+- **D84**: While the rating of a HYBRID run stands still for 2 generations (NEAT: 3), ever larger networks join and the best of them are bred with the best network ([plan](fp1_growth_surge_plan.md)) (your decision).
+- **D85**: A child of two networks of different size is half way between them in neurons and links, wired like the better one (your decision). Size has to pay off in the rating.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
