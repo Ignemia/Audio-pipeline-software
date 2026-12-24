@@ -49,6 +49,7 @@ class EvolutionOverviewTab:
             self.m_name: str = name
             self.__m_on_edit: Callable[..., Any] = on_edit
             self.__m_on_start: Callable[[dict[str, Any]], Any] = on_start
+            self.m_on_hand: Callable[[], Any] = bool  # told of every choice by hand
             self.__m_picked: str = ""
             self.__m_row: dict[str, Any] | None = None
             self.__m_records: list[dict[str, Any]] = []
@@ -313,9 +314,22 @@ class EvolutionOverviewTab:
         finally:
             pass
 
+    def m_follow(self, folder: str) -> bool:
+        """Show one run's front runner from the next refresh on; no choice by hand."""
+        try:
+            self.__m_picked, self.__m_generation = folder, -1
+            self.__m_view.set(self.FRONT)
+            self.__m_place_charts()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_pick_run(self, index: int) -> bool:
         """Show another run."""
         try:
+            self.m_on_hand()
             self.__m_picked = self.__m_rows[index]["folder"]
             self.__m_generation = -1
             gradient = self.__m_rows[index]["spec"].get("kind") == "gru"
@@ -331,6 +345,7 @@ class EvolutionOverviewTab:
     def m_pick_record(self, index: int) -> bool:
         """Show the winner of one generation."""
         try:
+            self.m_on_hand()
             self.__m_generation = index
             if self.__m_row is not None:  # stay with this run, even when another one leads later
                 self.__m_picked = self.__m_row["folder"]
@@ -391,6 +406,7 @@ class EvolutionOverviewTab:
     def __m_switch_side(self, value: str) -> bool:
         """Show the results or the training settings."""
         try:
+            self.m_on_hand()
             if value == self.SETTINGS:
                 self.__m_facts.grid_remove()
                 self.__m_table.m_frame.grid_remove()
@@ -410,6 +426,7 @@ class EvolutionOverviewTab:
     def __m_switch(self, value: str) -> bool:
         """Change the view; without a picked generation the latest winner is shown."""
         try:
+            self.m_on_hand()
             self.__m_place_charts()
             if value == self.WINNER and self.__m_generation < 0 and self.__m_records:
                 return self.m_pick_record(len(self.__m_records) - 1)
