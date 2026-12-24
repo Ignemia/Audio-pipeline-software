@@ -40,8 +40,6 @@ class TestEqResponseSpec:
     def test_r3_follows_the_drawn_curve(self, count: int, shape: str) -> None:
         """EQ-R3: 1.2 dB for 7-32 bands (0.75 gentle), 2 dB for 3-6."""
         try:
-            if count < 7 and shape == "old_default":
-                pytest.skip("EQ-R3 limits for few bands were set on smooth and single curves")
             bands, gains = EqProbe.c_Bands(count), self.c_Gains(shape, count)
             freqs, measured = EqProbe.c_Response(EqProbe.c_Configured(bands, gains))
             audible = (freqs >= 20.0) & (freqs <= 20000.0)
