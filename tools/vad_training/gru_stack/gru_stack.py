@@ -14,6 +14,7 @@ class GruStack:
     """
 
     PARTS: tuple[str, ...] = ("weight_ih", "weight_hh", "bias_ih", "bias_hh")
+    STEP_BUDGET: int = 256 * 256  # scenes times units a training step keeps on the card at once
 
     def __init__(
         self, torch: Any, widths: tuple[int, ...], dropout: float = 0.0, device: Any = "cpu"
@@ -129,7 +130,27 @@ class GruStack:
             pass
 
     def m_forward(self, sound: Any) -> Any:
-        """Return (scenes, hops, outputs) values in (-1, 1) for (scenes, hops, bands)."""
+        """Return (scenes, hops, outputs) values in (-1, 1) for (scenes, hops, bands).
+
+        A training step of a large network goes through the card a few scenes at a time: only the
+        outputs are kept, and every part is worked out again for its gradients.
+        """
+        try:
+            torch = self.__m_torch
+            parts = -(-sound.shape[0] * sum(self.m_widths) // self.STEP_BUDGET)
+            if parts < 2 or not (self.m_is_fast and self.__m_trains and torch.is_grad_enabled()):
+                return self.__m_answers(sound)
+            return torch.cat([
+                torch.utils.checkpoint.checkpoint(self.__m_answers, part, use_reentrant=False)
+                for part in sound.chunk(parts)
+            ])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_answers(self, sound: Any) -> Any:
+        """Return the answers for these scenes in one go."""
         try:
             return self.__m_torch.tanh(self.__m_head(self.m_layers(sound)[-1].float()))
         except Exception:
