@@ -1,4 +1,4 @@
-"""The groups that train side by side, each small enough for its share of the graphics card."""
+"""The groups that train side by side, each within its share of the graphics card."""
 
 import math
 from collections.abc import Iterator
@@ -9,10 +9,11 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 
 
 class NetworkGroups:
-    """A training step keeps every value of every hop, so large networks train in smaller groups.
+    """A training step would keep every value of every hop, which large groups cannot afford.
 
-    Each network learns the same in a small group as in a large one. What a group took is given
-    back to the card before the next, so that a run never holds its largest moment for good.
+    Then only the values between segments of the hops are kept and each segment is calculated
+    once more on the way back: the same result, about a third more time, a fraction of the
+    memory. What a group took is given back to the card before the next one.
     """
 
     MEGABYTE: int = 2**20
@@ -41,23 +42,18 @@ class NetworkGroups:
     def m_groups(
         self, family: list[Any], size: int, step: tuple[int, int], megabytes: float
     ) -> Iterator[EvolvedTorchNetwork]:
-        """Yield the family in groups of at most size networks that fit into megabytes.
+        """Yield the family in groups of at most size networks, each set to stay near megabytes.
 
-        step is the number of scenes and hops of a training step. One network alone always trains.
+        step is the number of scenes and hops of a training step. A group that would take more
+        cuts the hops of a step into that many segments.
         """
         try:
-            waiting = [family[first : first + size] for first in range(0, len(family), size)]
-            while waiting:
-                members = waiting.pop(0)
+            for first in range(0, len(family), size):
                 network = EvolvedTorchNetwork(
-                    self.__m_torch, members, self.__m_inputs, self.__m_device
+                    self.__m_torch, family[first : first + size], self.__m_inputs, self.__m_device
                 )
                 parts = math.ceil(network.m_get_memory(*step) / (megabytes * self.MEGABYTE))
-                if parts > 1 and len(members) > 1:
-                    part = math.ceil(len(members) / parts)
-                    halves = [members[at : at + part] for at in range(0, len(members), part)]
-                    waiting[:0] = halves
-                    continue
+                network.m_set_segments(min(parts, step[1]))
                 yield network
                 del network
                 if str(self.__m_device).startswith("cuda"):

@@ -69,6 +69,20 @@ class TestRoundSchedule:
                 runs[place]["state"] = "running"
             assert self.c_Turns(schedule, runs) == set()
             runs["hybrid", 0]["state"] = runs["hybrid", 1]["state"] = "finished"
+            three = {"neat": 3, "gru": 6, "hybrid": 3}  # one place is HYBRID 5's and NEAT 5's
+            rows = list(runs.values())
+            ready = [row for row in rows if row["state"] == "waiting"]
+            order = [RoundSchedule.s_Place(row) for row in schedule.m_turns(rows, ready, three)]
+            assert order[0] == ("hybrid", 2) and order[2] == ("neat", 0), "in order of number"
+            busy = [dict(row) for row in rows]
+            for row in busy:
+                if RoundSchedule.s_Place(row) in (("hybrid", 2), ("hybrid", 3), ("neat", 0),
+                                                  ("neat", 1)):
+                    row["state"] = "running"
+            left = [row for row in busy if row["state"] == "waiting"]
+            assert schedule.m_turns(busy, left, three) == [], "two places each are taken"
+            gone = [row for row in busy if RoundSchedule.s_Place(row) != ("neat", 4)]
+            assert schedule.m_turns(gone, left, three), "without a long run its place is free"
             second = {("hybrid", 2), ("hybrid", 3), *(("neat", seed) for seed in range(4))}
             assert self.c_Turns(schedule, runs) == second
             for place in second:

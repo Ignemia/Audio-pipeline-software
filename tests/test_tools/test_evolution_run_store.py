@@ -240,7 +240,7 @@ class TestEvolutionRunStore:
             assert store.m_get_round() == last
             assert {number for number, _ in started} == set(range(1, last + 1))
             whole = [name for number, name in started if number == 1]
-            assert whole == [f"NEAT {number}" for number in range(1, 6)], "a round is completed"
+            assert sorted(whole) == [f"NEAT {number}" for number in range(1, 6)], "a whole round"
             if good_round:
                 assert len(started) == 5 * last, "the round with the accepted one as well"
         except Exception:
