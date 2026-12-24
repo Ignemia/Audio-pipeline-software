@@ -356,7 +356,7 @@ audio thread
    keeps the newest report), which the API adds to the node state as `response`.
 5. A bypass fades through `BypassCrossfader`, like in the other nodes.
 
-**Preset library (Task 14-002).** `EqPresetCatalog` holds the built-in curves. Own presets and hidden built-in ones are in the section `eq_presets` of the settings file (schema 8). `EqPresetSectionReader` reads that section for loading and for import, `EqPresetRules` checks names and curves, and `EqPresetLibraryService` makes and saves every change in one step. `EqPresetController` serves it:
+**Preset library (Task 14-002).** `EqPresetCatalog` holds the built-in curves. Own presets and hidden built-in ones are in the section `eq_presets` of the settings file (schema 8). `EqPresetSectionReader` reads that section for loading and for import, `EqCurveImportRules` keeps an imported equalizer curve and its preset name together, `EqPresetRules` checks names and curves, and `EqPresetLibraryService` makes and saves every change in one step. `EqPresetController` serves it:
 
 | Route | Action |
 | :--- | :--- |
@@ -625,9 +625,9 @@ resonant-audio/
     â”‚   game_warning_theme_constants,
     │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring
-    ├── config/                 # one class per directory (55):
+    ├── config/                 # one class per directory (56):
     │   canvas_layout_constants, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
-    │   eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
+    │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
     │   global_settings_model, i_settings_repository, import_classification, import_domain_messages,
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths,

@@ -106,6 +106,8 @@ Round 3:
 - [x] (339ea2ee) STYLE-12 | must | frontend/webapp/tests/eqPresets.test.ts:15 | new test helpers without a doc comment (AGENTS rule 8): eqPresets.test.ts `flat`, `reply`, `library`, `state`, `values` (99), `changed` (133); eqPresetStore.test.ts `resolve` (9), `libraryWith`, `envelope`, `equalizer`, `open` (44); spectrum.test.ts `message` (19), `storage` (125), `blocked` (129), the `FakeSource` methods (165-169), `fire` (188); `fire` in eqPlotNotice.test.ts:39; `token` in eqTheme.test.ts:8; `place` in eqView.test.ts:79 -> one-line comments
 - [x] (339ea2ee) STYLE-13 | must | src/dsp_math/sos_response_evaluator/sos_response_evaluator.py:16 | short names with no comment saying what they hold (AGENTS rule 8): `w`, `z1`, `z2` (16-18); `t` in eqView.ts:63; `f` (the band frequencies) in EqCanvas.vue:102 -> inline comment for the maths symbols, `frequencies` for `f`
 
+Round 4: no new findings.
+
 ## 2. RULES
 
 - [x] (45f46efe) RULES-01 | must | src/dsp_nodes/eq/eq_node/eq_node.py:52 | `eq` now changes the sound but installs no `BypassCrossfader`, so bypass switches hard (CONTRIBUTING "Make a node's bypass click-free"; no test enforces it) -> install it after `super().__init__` and add an `NodeIds.EQ` case with a non-flat curve to `NODE_CASES` in `tests/support/bypass_test_constants/`
@@ -124,6 +126,8 @@ Round 2:
 
 Round 3: no new findings.
 
+Round 4: no new findings.
+
 ## 3. COMMIT
 
 - [?] COMMIT-01 | should | f255a97d, 637f8bfc, f7876b10, c72fb954 | each mixes tests with `*.md` docs, against the user's rule of 2026-12-21 (code, docs, deck in separate commits) -> history is pushed: user decides between leaving it (suggested) and rewriting or squash-merging
@@ -133,6 +137,8 @@ Checked, clean: all commits signed (G), one subject line, no body, trailer, co-a
 Round 2: no new findings.
 
 Round 3: no new findings.
+
+Round 4: no new findings.
 
 ## 4. ENUM
 
@@ -145,6 +151,8 @@ Round 2: no new findings.
 
 Round 3: no new findings.
 
+Round 4: no new findings.
+
 ## 5. CLASS
 
 - [x] (a8fdb8cf) CLASS-01 | should | src/config/tolerant_settings_loader/utils.py:112 | `Config_Merge_Eq_Presets` (with a nested `reject`) re-implements the section reading of `EqPresetLibraryModel.s_FromDict` (eq_preset_library_model.py:144) as a loose function -> one `EqPresetSectionReader` class that walks the section and reports problems, used by load and import.
@@ -155,6 +163,10 @@ Round 3: no new findings.
 Round 2: no new findings.
 
 Round 3: no new findings.
+
+Round 4:
+
+- [x] (d4ce5f15) CLASS-05 | should | src/config/tolerant_settings_loader/tolerant_settings_loader.py:252 | the branch gave the generic loader a second job, the equalizer import rules (`__m_find_refusals`, `__m_is_preset_outdated`: which curve and preset name may be taken over), grown in rounds 2 and 3; the file went from 369 to 457 lines (hard limit 500) -> move both into an `EqCurveImportRules` class that the loader calls
 
 ## 6. REUSE
 
@@ -168,6 +180,8 @@ Round 3: no new findings.
 Round 2: no new findings.
 
 Round 3: no new findings.
+
+Round 4: no new findings.
 
 ## 7. UI
 
@@ -188,6 +202,8 @@ Round 2:
 
 Round 3: no new findings.
 
+Round 4: no new findings.
+
 ## 8. QUALITY
 
 - [x] (0b4ea43d) QUALITY-01 | should | src/config/settings_runtime_hydrator/settings_runtime_hydrator.py:107 | saved eq lists that break a cross-field rule (different lengths, bands < 4.9 Hz apart; hand-edited or damaged settings.json at startup) fail the batch, but every single value passes, so they are set one by one with no rejected entry: the node never designs (sound stays flat while the UI shows the gains), and partial updates and profile apply are refused -> when the batch fails with no invalid key, keep the node's defaults for the eq lists and report it as a warning
@@ -198,7 +214,9 @@ Round 2:
 
 Round 3:
 
-- [x] (1026c8ca) QUALITY-03 | should | src/config/tolerant_settings_loader/tolerant_settings_loader.py:250 | importing a usable curve without `active_preset` (e.g. only `params.gains`), or `active_preset` without a curve, is accepted and leaves a preset name next to another curve in the saved settings and the next export (nothing on the backend clears it; only the popup guard hides it, showing Custom, and it is saved only if the popup is applied) -> in the node merge, when the curve changes and the entry names no preset, clear `active_preset`; for a name alone, decide the same way (keep the current one unless the library curve matches); assert it in test_a_list_that_fits_the_current_bands_is_taken_over
+- [x] (1026c8ca) QUALITY-03 | should | src/config/tolerant_settings_loader/tolerant_settings_loader.py:250 | importing a usable curve without `active_preset` (e.g. only `params.gains`), or `active_preset` without a curve, is accepted and leaves a preset name next to another curve in the saved settings and the next export (nothing on the backend clears it; only the popup guard hides it, showing Custom, and it is saved only if the popup is applied) -> in the node merge, when the curve changes and the entry names no preset, clear `active_preset`; for a name alone, decide the same way (keep the current one unless the library curve matches); assert it in test_a_list_that_fits_the_current_bands_is_taken_over -- round 4: holds for files of the current schema, not for older ones: `Config_Upgrade_V7_Eq_Preset` (settings_schema_migrator/utils.py:74) turns a name into an explicit null even when the entry holds no curve, so `{"schema_version": 6, "nodes": {"eq": {"active_preset": "walkie"}}}` is reported applied and clears the current preset name instead of being refused (only hand-made partial files) -> set the null only when the entry holds curve params, otherwise drop the key or leave it to the loader; test with `version=6` -- coordinator: accepted as it is; the upgrade turns every older preset name into Custom on purpose, the sound is unchanged and no wrong name appears
+
+Round 4: no new findings.
 
 ## 9. SIMPLE
 
@@ -219,6 +237,8 @@ Round 3:
 
 - [x] (2e959620) SIMPLE-10 | should | src/dsp_nodes/eq/eq_node/eq_node.py:46 | `__m_in_batch` is set in `__init__` and never read or written again (name-mangled, so no other class can use it) -> delete the line.
 
+Round 4: no new findings.
+
 ## 10. FUNC
 
 - [x] (db6c8c74) FUNC-01 | should | src/dsp_graph/audio_tap_fan_out/audio_tap_fan_out.py:75 | `m_is_armed` reads like a query but also fixes `__m_block_sinks` and the armed mask that `m_offer` uses; any second caller changes who gets the running block -> split into an `m_begin_block` that returns the armed state (called by the pipeline) and a side-effect-free `m_is_armed`.
@@ -230,6 +250,8 @@ Round 3:
 Round 2: no new findings.
 
 Round 3: no new findings.
+
+Round 4: no new findings.
 
 ## 11. CONFIG
 
@@ -250,3 +272,5 @@ Round 2:
 - [x] (275b52e1) CONFIG-12 | should | frontend/webapp/src/constants/clarifications.ts:379 | the help text added in round 1 types "At -18 dB the band is removed", a new loose copy of the gain limit (CONFIG-01 derived the other texts) -> build it from EQ_MAX_DB in constants/eqLimits.ts
 
 Round 3: no new findings.
+
+Round 4: no new findings.
