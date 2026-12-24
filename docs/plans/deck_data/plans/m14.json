@@ -427,6 +427,27 @@
       ]
     },
     {
+      "name": "EqRemovalDesigner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_removal_designer/eq_removal_designer.py",
+      "doc": "Elliptic filters for the removed bands.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Silence",
+          "signature": "() -> np.ndarray",
+          "doc": "Section that lets nothing through."
+        },
+        {
+          "name": "s_Append",
+          "signature": "(sos: np.ndarray, kept_hz: np.ndarray, removed: np.ndarray, sample_rate: int) -> np.ndarray",
+          "doc": "Add one filter per removed region."
+        }
+      ]
+    },
+    {
       "name": "EqDesignSlot",
       "stereotype": "class",
       "change": "new",
@@ -453,7 +474,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/eq/eq_design_worker/eq_design_worker.py",
-      "doc": "Design thread.",
+      "doc": "Design thread (WorkerThread); without a running thread the caller designs.",
       "attributes": [],
       "methods": [
         {
@@ -475,6 +496,22 @@
           "name": "m_submit",
           "signature": "(settings: EqSettings, sample_rate: int) -> bool",
           "doc": "Newest request."
+        }
+      ]
+    },
+    {
+      "name": "EqResponseReporter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_response_reporter/eq_response_reporter.py",
+      "doc": "Computes the response report and keeps the newest one.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_report",
+          "signature": "(settings: EqSettings, sample_rate: int) -> ServiceResult[dict[str, object]]",
+          "doc": "Target and actual response."
         }
       ]
     },
@@ -519,9 +556,14 @@
       "attributes": [],
       "methods": [
         {
-          "name": "s_GetPreset",
-          "signature": "(preset_id: str) -> dict[str, object] | None",
-          "doc": "Values."
+          "name": "s_List",
+          "signature": "() -> tuple[EqVoicePreset, ...]",
+          "doc": "Built-in presets."
+        },
+        {
+          "name": "s_Find",
+          "signature": "(preset_id: object) -> EqVoicePreset | None",
+          "doc": "One preset."
         }
       ]
     },
@@ -662,6 +704,18 @@
     {
       "src": "EqDesigner",
       "dst": "BiquadDesigner",
+      "kind": "uses",
+      "label": "uses"
+    },
+    {
+      "src": "EqNode",
+      "dst": "EqResponseReporter",
+      "kind": "composes",
+      "label": "owns"
+    },
+    {
+      "src": "EqDesigner",
+      "dst": "EqRemovalDesigner",
       "kind": "uses",
       "label": "uses"
     }

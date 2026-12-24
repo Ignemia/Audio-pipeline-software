@@ -1,1 +1,1 @@
-{"class_id":442,"class_name":"CompressorDetectMode","file":"src/dsp_nodes/compressor/enums.py","methods":{}}
+{"class_id":442,"class_name":"CompressorTelemetryKeys","file":"src/dsp_nodes/compressor/compressor_telemetry_keys/compressor_telemetry_keys.py","methods":{}}

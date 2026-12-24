@@ -136,6 +136,47 @@
       ]
     },
     {
+      "name": "ISpectrumAudioReader",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "visualizer",
+      "module": "src/visualizer/i_spectrum_audio_reader/i_spectrum_audio_reader.py",
+      "doc": "What the analyzer needs from the tap.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_arm",
+          "signature": "(armed: bool) -> bool",
+          "doc": "Start or stop collecting."
+        },
+        {
+          "name": "m_flush",
+          "signature": "() -> int",
+          "doc": "Throw away everything collected."
+        },
+        {
+          "name": "m_skip_to_newest",
+          "signature": "(keep: int) -> int",
+          "doc": "Drop old samples."
+        },
+        {
+          "name": "m_read_into",
+          "signature": "(before: np.ndarray, after: np.ndarray) -> int",
+          "doc": "Equal amounts of both sides."
+        },
+        {
+          "name": "m_get_block_length",
+          "signature": "() -> int",
+          "doc": "Length of the newest block."
+        },
+        {
+          "name": "m_get_dropped_blocks",
+          "signature": "() -> int",
+          "doc": "Blocks lost to a slow reader."
+        }
+      ]
+    },
+    {
       "name": "ISpectrumSource",
       "stereotype": "interface",
       "change": "new",
@@ -234,6 +275,16 @@
       "methods": []
     },
     {
+      "name": "SseStreamConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/sse_stream_constants/sse_stream_constants.py",
+      "doc": "Content type, timing and queue size of every stream.",
+      "attributes": [],
+      "methods": []
+    },
+    {
       "name": "SpectrumBootstrapper",
       "stereotype": "class",
       "change": "new",
@@ -250,6 +301,18 @@
       "dst": "ISpectrumSource",
       "kind": "inherits",
       "label": "is a"
+    },
+    {
+      "src": "SpectrumTap",
+      "dst": "ISpectrumAudioReader",
+      "kind": "implements",
+      "label": "is a"
+    },
+    {
+      "src": "SpectrumAnalyzerService",
+      "dst": "ISpectrumAudioReader",
+      "kind": "uses",
+      "label": "reads"
     }
   ],
   "sequences": [
@@ -425,6 +488,14 @@
       "file": "tests/test_visualizer/test_spectrum_voice_samples.py",
       "name": "Recorded voices from tests/samples",
       "verifies": "RTA-R4, R5, R6, R8 and equalizer switching on three speakers, clean and noisy",
+      "threshold": "see the test docstrings",
+      "status": "written"
+    },
+    {
+      "id": "T-15001-08",
+      "file": "tests/integration/test_eq_spectrum_integration.py",
+      "name": "Shaped equalizer and spectrum in the default chain",
+      "verifies": "The spectrum follows the shaped curve until the bypass; also the smoke test",
       "threshold": "see the test docstrings",
       "status": "written"
     }

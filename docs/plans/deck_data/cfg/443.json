@@ -1,1 +1,1 @@
-{"class_id":443,"class_name":"CompressorPresetId","file":"src/dsp_nodes/compressor/enums.py","methods":{}}
+{"class_id":443,"class_name":"EffectiveCompressorProfile","file":"src/dsp_nodes/compressor/effective_compressor_profile/effective_compressor_profile.py","methods":{}}
