@@ -68,7 +68,8 @@ R3, R4 and R7 limits were checked as achievable with throwaway prototypes during
   (`m_parse`, `m_store`, `m_check_consistency`, `m_snapshot_params`, `m_reset_defaults`, `m_get_settings`),
   `EqSettings` and `EqDesign` (dataclasses), `EqBandLayout` (`s_Qualities`, `s_SectionKinds`, `s_BandEdges`,
   `s_RemovedRanges`), `EqDesigner.s_Design(settings, sample_rate) -> ServiceResult[EqDesign]`, `EqDesignSlot`,
-  `EqDesignWorker` (thread, newest request only), `EqFilterBank` (two cascades, 20 ms warm-up and 20 ms crossfade),
+  `EqRemovalDesigner` (filters of removed bands), `EqResponseReporter` (keeps the newest report),
+  `EqDesignWorker` (`WorkerThread`, newest request only; without a thread the caller designs), `EqFilterBank` (two cascades, 20 ms warm-up and 20 ms crossfade),
   `EqPresetCatalog`, `EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode)`; CLI entry in the package.
 - Host: node state gains `response` (no new route); EQ value domains, flat defaults, V7 migration; `eq` flips to
   implemented in the catalog.
@@ -147,6 +148,8 @@ literature source is added to the dossier in P0.
 - `eqMath.bandLists` / `presetLists` / `clampBandFrequency` and `workstation/eqView.ts` (plot mapping, backend
   response parsing, handle slopes) keep the lists sent to the backend consistent (EQ-R13) and compute no curve.
   A handle without a chosen slope is drawn with the slope of the backend line. Tests: `tests/eqView.test.ts`.
+- `constants/eqLimits.ts` (limits and band lists), `constants/eqCurveTypes.ts`, `workstation/eqTheme.ts` (plot colours) and
+  `workstation/eqPlotNotice.ts` (the line that says why the curve or the spectrum is missing).
 
 ### Code review (2026-12-23)
 - Whole branch against `dev`: 8 important and 7 minor findings, all handled. Behaviour fixes have tests in

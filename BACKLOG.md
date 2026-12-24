@@ -30,6 +30,14 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Manual tests:** Test Case 30
 - **Issues:** none
 
+## Compare the load of the live spectrum on an idle computer (M15)
+
+- **Tag:** `Manual testing pending`
+- **State:** measured on 2026-12-24 with the real audio load and the spectrum viewer open, but not on an idle computer: median +0.2 ms per 10.7 ms block, deadline misses 45 against 29 in 16 runs of 9 s, no under- or overruns.
+- **Covers:** the same comparison, with and without the viewer, while nothing else runs. If audio suffers, the rate drops to 20 Hz.
+- **Manual tests:** [`m15_live_spectrum_plan.md`](./docs/plans/m15_live_spectrum_plan.md), section "Risks"
+- **Issues:** none
+
 ## Check the AI Denoise panel and the Inworld install (M16 Tasks 16-001, 16-002)
 
 - **Tag:** `Manual testing pending`

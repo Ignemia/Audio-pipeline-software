@@ -129,6 +129,8 @@ Popup of node `eq`; layout as in the mockup. The signal behaviour is in `DSP_SPE
 
 While the equalizer popup is open, the voice moves behind the curve. Nothing is simulated, and with the popup closed nothing is computed. The popup header has two small buttons. **Spectrum** (on by default) shows or hides the spectrum. **View A/B** (on by default) shows the voice before the equalizer as a thin gray line and after it as a cyan area; off, only the cyan area stays. Both choices are remembered in the browser.
 
+When the curve or the spectrum is missing, one short line inside the plot says why: "Curve needs the running app", "Curve could not be loaded", "Spectrum not available" or "Waiting for voice" (nothing to show for 2 s). A missing curve comes first.
+
 | Id | Requirement |
 |---|---|
 | RTA-U1 | Same dB per pixel as the curve: -51 to -8 dBFS bottom to top, behind grid labels, lines and points; values outside are cut only when drawn. The level after the equalizer is drawn without the output gain, so a point below 0 dB always shows as a drop |
@@ -275,7 +277,7 @@ A circular floating `+` button in the bottom-left canvas corner opens a glassmor
 
 ### 8.1 As-Built: Speech Gate (VAD) Node (M13 Task 13-001)
 
-- **Catalog entry**: `🗣️ Speech Gate (VAD)` in *Vocal Processing Chain*, directly after `Noise Gate`. Since 2026-12-08 it is **in the default chain** (user-requested base flow `input → gate → aec → hpf → speech_gate → limiter → comp → output`, default layout: top row input · gate · aec · hpf · speech gate, second row output · comp · limiter, read right to left); when removed, `+ Add` splices it back after `hpf` (canonical order `… gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`). Card `#node-speech-gate`, default position `(975, 70)`, badge `VAD` / `OBSERVE` / `BYPASS`, switched live by telemetry to `SPEECH` / `SILENT` / `FAULT`; rows show the detector (Silero / Heuristic) and lookahead.
+- **Catalog entry**: `🗣️ Speech Gate (VAD)` in *Vocal Processing Chain*, directly after `Noise Gate`. Since 2026-12-08 it is **in the default chain** (user-requested base flow `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output`, `eq` since M14, default layout: top row input · gate · aec · hpf · speech gate, second row output · comp · limiter, read right to left, `eq` below them); when removed, `+ Add` splices it back after `hpf` (canonical order `… gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`). Card `#node-speech-gate`, default position `(975, 70)`, badge `VAD` / `OBSERVE` / `BYPASS`, switched live by telemetry to `SPEECH` / `SILENT` / `FAULT`; rows show the detector (Silero / Heuristic) and lookahead.
 - **Popup (`PanelSpeechGate.vue`)**: the **"Singing Opens Gate"** toggle is the first card in both modes (Q5). Basic: live card, `Speech Sensitivity` 0–100, `Minimum Voice Level` (`minLevelDb`, −80 = Off … −10 dBFS, default −50) `Minimum Speech Time` (`onsetMs`, log-scaled 20 ms – 3 s, default 40 ms) and `Close Delay` (`hangoverMs`, 100–1500 ms; plan 13-001b, 2026-12-08). The card's Detector row shows the detector actually running (`vad_backend` telemetry), so a Silero → heuristic fallback is visible (mirrors the backend macro `on = 0.80 − 0.60·s/100`, `off = max(0.01, on − 0.15)`), `Mute Non-Speech` / `Detect Only (Pass Audio)` and `Lookahead (Pre-Roll)` as a log-scaled slider `20 ms – 4 s` applied on release (default `120 ms`, plan 13-001c). Advanced: detector backend, open/close probability (close capped at open − 0.05), the same lookahead slider (20 ms – 4 s), hangover, minimum hold, onset debounce, fade in/out, smoothing, closed floor, fail policy and push-to-talk release alignment. Editing a preset-owned value sets `preset: 'custom'`.
 - **Presets**: `Conversation`, `Noisy Desk`, `Whisper Sensitive`, `Fast Push-to-Talk`, a 1:1 mirror of `SpeechGatePresetCatalog`. `Whisper Sensitive` also sets `minLevelDb` back to `-50 dBFS`, because a raised level condition keeps whispers out (`KD-018`).
 - **Sending changes (all node popups)**: updates of one node go out in the order they were made. A refused option jumps back to the last accepted value without touching the others. OK waits for open replies; Cancel sends the state from when the popup was opened (`KD-048`, `KD-051`).
@@ -401,6 +403,7 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the
 | VAD push hook for external PTT (13-003; the panel polls only `/status` every 3 s for the client count) | `/api/hooks/vad/stream`, `/api/hooks/vad/status`, `/api/hooks/vad/test` |
 | AI Denoise status: devices with their models, recommendation, model files, Inworld, NPU and node state | `/api/denoise/status` |
 | Model status and explicit downloads | `/api/models`, `/api/models/<id>`, `/api/models/<id>/download` |
+| Equalizer presets | `/api/eq/presets`, `/api/eq/presets/<id>` |
 | First-start question and usage profiles | `/api/profiles`, `/api/profiles/apply` |
 | Dual-track A/B recording and review page | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |
 | Persistence | `/api/settings`, `/api/settings/reset` |

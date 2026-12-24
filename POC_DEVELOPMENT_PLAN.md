@@ -80,8 +80,8 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate (+ M11.1 idle-room hardening, M11.2 loopback/AEC fixes, 13-001c lookahead) wired to `gate` popup & live meter | 🟢 Implemented (manual TC14, KD-001/KD-002 live re-test and M11.2 0 dB / +10 dB checks pending) |
 | **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead true-peak limiter, KD-005 geometry fade | 🟢 Implemented, done 2026-12-13 (12-000–12-003, automated gate green, code reviewed); manual testing TC26 in backlog |
 | **Phase 3** | **13** | Neural Speech Gate & Multi-Client API Hook Node | `speech_gate` node (Silero v5 → own causal CNN), level gate, onset protection, lookahead, and multi-client SSE hook (`/api/hooks/vad/stream`) for external Push-to-Talk | 🟢 Completed 2026-12-21 for Phases 1-3 (13-001/13-001b/13-001c/13-001d/13-003 implemented; manual TC21/TC23 in backlog). Deferred to the late prototype stage by the user: 13-002 training run, 13-004 speaker recognition, 13-005 push-to-talk scanner |
-| **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
-| **Phase 4** | **15** | Live Vocal Spectrum | Measured spectrum before and after the equalizer, streamed behind its curve | ⚪ Pending |
+| **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | Visual equalizer with 3 to 32 bands, band removal, six curve types and the actual response in the popup; ten voice presets and own presets | 🟡 Implemented (code reviewed; manual TC29/TC31 in backlog) |
+| **Phase 4** | **15** | Live Vocal Spectrum | Measured spectrum before and after the equalizer, streamed behind its curve | 🟡 Implemented (code reviewed; manual TC30 and the load comparison on an idle computer in backlog) |
 | **Phase 4** | **16** | AI Denoise: DPDFNet, FastEnhancer & Inworld | DPDFNet on the processor, FastEnhancer and Inworld on graphics cards and NPUs, Inworld in its own process, late-frame fallback, settings & GUI | 🟢 Implemented |
 | **Phase 4** | **17** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **18** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
@@ -681,7 +681,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 ## MILESTONE 14: Multi-Band Graphic EQ Node
 
-### Task 14-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp_nodes/eq/node.py`)
+### Task 14-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp_nodes/eq/`)
 - [ ] Implement the visual equalizer: up to 32 bands, -18 to +18 dB with band removal at the bottom, six curve types, matched bells and shelves fitted to the drawn curve, the actual response reported to the popup (`DSP_SPECIFICATION.md` section 8, plan `docs/plans/m14_visual_eq_plan.md`), wired to `PUT /api/nodes/eq`
   - [x] Plan
   - [x] Plan review

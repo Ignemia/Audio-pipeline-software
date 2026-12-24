@@ -20,14 +20,14 @@ once Phase 3 is fully implemented.
 - The spectrum behind the curve uses the curve's dB scale and leaves out the output gain.
 - Settings schema 8: a chosen old preset becomes Custom, the sound stays the same.
 
-## Live Spectrum behind the Equalizer Curve (M15, implemented; integration and hands-on testing open)
+## Live Spectrum behind the Equalizer Curve (M15, implemented; hands-on testing open)
 
 - While the equalizer popup is open, the real voice moves behind the curve: a cyan area after the equalizer and a
   thin gray line before it. **Spectrum** and **View A/B** in the popup header switch them; the browser remembers both.
 - Levels are measured in 1/6 octave bands from two FFT lengths and streamed by `GET /api/spectrum/stream`, only
   while somebody watches.
 
-## Visual Equalizer (M14, implemented; integration and hands-on testing open)
+## Visual Equalizer (M14, implemented; hands-on testing open)
 
 - The `eq` node replaces its passthrough stub: 3 to 32 bands, -18 to +18 dB (the bottom removes the band),
   output gain, six curve types in Advanced mode and the monotone spline in Basic.
@@ -38,6 +38,8 @@ once Phase 3 is fully implemented.
 - After the code review: switching curves with removed bands no longer bangs, tangent handles are heard on a flat
   curve, handles stay reachable and no longer cover points, crowded bands of old saves are spread to 4.9 Hz,
   removals work at low sample rates, and the offline equalizer refuses settings that disagree with each other.
+- Bypassing the equalizer no longer clicks. A damaged saved curve starts flat and the file is kept.
+- The popup says when the curve or the spectrum is missing.
 
 ---
 

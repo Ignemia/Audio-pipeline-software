@@ -60,11 +60,13 @@ Showing what you hear instead needs a tap in the listening path, and does not sh
 | `SpectrumTap` | `visualizer` | Two ring buffers, armed only with a viewer |
 | `SpectrumAnalyzerService` | `visualizer` | Reads the tap, analyses both sides, returns a `SpectrumFrame` |
 | `SpectrumFrame`, `SpectrumConstants`, `ISpectrumSource` | `visualizer` | Data, numbers, and what the stream needs |
+| `ISpectrumAudioReader` | `visualizer` | What the analyzer needs from the tap; `SpectrumTap` implements it |
 | `SpectrumStreamService`, `SpectrumStreamConstants` | `api` | 30 Hz publisher, `SsePacketSerializer.s_SpectrumFrame` |
+| `BaseSseStreamService`, `SseStreamConstants` | `api` | Headers, timing and queue size shared by all streams |
 | `SpectrumBootstrapper` | `app` | Wires it all |
 
 Webapp: `spectrumStream.ts` (connection, outside the components, because the panel is rebuilt on every preset change),
-`spectrumLayer.ts` (mapping and drawing), `spectrumPrefs.ts` (remembered choices), a second canvas in `EqCanvas.vue`,
+`spectrumLayer.ts` (mapping and drawing), `spectrumPrefs.ts` (remembered choices), `eqPlotNotice.ts` (why the picture is missing), a second canvas in `EqCanvas.vue`,
 the buttons in `NodeModal.vue`.
 
 ## Rules that keep it correct
@@ -99,6 +101,9 @@ it ends. The webapp tests are run by hand, because CI does not run them.
 - **Audio dropouts:** the analyzer shares Python's lock with the audio thread. It should need at most 4 % of one core, but the
   first comparison was inconclusive on a busy computer. It is repeated in the real engine on an idle one before the
   merge; if audio suffers, the rate drops to 20 Hz.
+  **Measured 2026-12-24** with the real audio load and the spectrum viewer open: median +0.2 ms per 10.7 ms block, deadline
+  misses 45 against 29 in 16 runs of 9 s, no under- or overruns. This was **not** on an idle computer; that comparison is
+  still open ([`BACKLOG.md`](../../BACKLOG.md)).
 - **Header width:** the two buttons may not fit at the smallest window. Then they move to the bar above the curve.
 - **35 dB/s** is a compromise chosen from measurements. You judge it by eye; it is one constant.
 - **Merging:** M14 and M-16 already conflict without M15 (settings, golden vectors, specs). M15 adds small overlaps in the

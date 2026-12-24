@@ -73,7 +73,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ In-browser monitor with output device selection (`setSinkId`, Task 6-004).
 - ✅ Microphone unplug and replug recovery: the engine notices a lost mic and reopens it by name when it comes back, without restarting the app (`KD-017`).
 
-### DSP nodes (default chain `input → gate → aec → hpf → speech_gate → limiter → comp → output`, fully rewirable)
+### DSP nodes (default chain `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output`, fully rewirable)
 - ✅ **Mic Input / Virtual Output conditioning** (M09): 5 Hz DC blocker, smoothed ±24 dB trim/gain, polarity invert, `outputCap` safety ceiling with clip/cap LEDs.
 - ✅ **Speaker echo cancellation and room dereverb** (M09, M11.2): `ctypes` WASAPI loopback reference, GCC-PHAT delay search, dual-filter PBFDAF echo canceller, shared-STFT Wiener post-filter and late-reverb suppressor (Windows).
 - ✅ **High-pass filter** (M10): 6/12/18/24 dB/oct Butterworth and variable-Q RBJ, click-free coefficient ramp and slope crossfade.
@@ -145,7 +145,7 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 ### Prerequisites
 - Python 3.12–3.14, 64-bit (CI-gated on Windows; Python 3.15 runs without Silero because onnxruntime has no wheel yet, see `KD-012`).
 - Windows 10/11 for the full feature set (WASAPI loopback for AEC). Linux works without AEC loopback.
-- Node.js 22 only if you change the frontend (the built webapp in `frontend/webapp/dist/` is committed).
+- Node.js 22.18 or later only if you change the frontend (the built webapp in `frontend/webapp/dist/` is committed).
 - Optional: a virtual audio cable (e.g. VB-Audio Virtual Cable) to send the processed voice to other apps.
 
 ### Install and run (one command)
