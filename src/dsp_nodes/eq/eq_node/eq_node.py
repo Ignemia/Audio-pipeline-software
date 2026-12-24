@@ -43,7 +43,6 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             self.__m_reporter: EqResponseReporter = EqResponseReporter()
             self.__m_bank: EqFilterBank = EqFilterBank(sample_rate)
             self.__m_requested: tuple[EqSettings, int] | None = None
-            self.__m_in_batch: bool = False
             self.__m_follower: bool = followed_slot is not None
             self.__m_in_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
             self.__m_out_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
