@@ -16,8 +16,8 @@ from src.config.settings_schema_migrator.utils import (
     Config_Matches_V2_Gate_Aec_Coords,
     Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
-    Config_Upgrade_V4_Eq_Params,
     Config_Upgrade_V4_Denoise,
+    Config_Upgrade_V4_Eq_Params,
     Config_Upgrade_V5_Denoise,
 )
 from src.dsp_core import ServiceResult, StatusCode
