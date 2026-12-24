@@ -196,6 +196,27 @@
       ]
     },
     {
+      "name": "EqCurveImportRules",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/eq_curve_import_rules/eq_curve_import_rules.py",
+      "doc": "Keeps an imported equalizer curve and the name of its preset together.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_find_refusals",
+          "signature": "(node_id: str, entry: dict[str, object], current: NodeSettingsModel) -> dict[str, str]",
+          "doc": "Return the reason per key that is refused although its value alone may be valid."
+        },
+        {
+          "name": "m_is_preset_outdated",
+          "signature": "(node_id: str, cleaned: dict[str, object], current: NodeSettingsModel) -> bool",
+          "doc": "Whether the accepted values change the curve without naming its preset."
+        }
+      ]
+    },
+    {
       "name": "EqPresetLibraryService",
       "stereotype": "class",
       "change": "new",

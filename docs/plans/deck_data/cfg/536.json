@@ -1,1 +1,1 @@
-{"class_id":536,"class_name":"SpeechGatePresetId","file":"src/dsp_nodes/speech_gate/enums.py","methods":{}}
+{"class_id":536,"class_name":"VadExecutionMode","file":"src/dsp_nodes/speech_gate/enums.py","methods":{}}
