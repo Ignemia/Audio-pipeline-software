@@ -8,9 +8,10 @@ Status: ordered by the user on 2026-12-23 (memory entries 031 to 033), built and
 |---|---|
 | 0 | GRU 1 to 5 train together (15 minutes at most). The GRU on the processor is removed |
 | 9:30 | The best GRU so far goes, as it is, to HYBRID 5. It tests slimmed versions (500 at most, 5 minutes at most), keeps the best rated one and trains until the round ends |
-| handover | The first of: HYBRID 5 beats the best NEAT or HYBRID network of the previous round; or the GRU time is up. GRU stops. HYBRID 1 and 2 and NEAT 1 start |
-| handover + 15 | HYBRID 1 and 2 end. HYBRID 3 and 4 go on from their networks. NEAT 2 to 5 start |
-| handover + 30 | NEAT 2 to 5 and HYBRID 3 and 4 end. HYBRID 5 and NEAT 1 end with them |
+| HYBRID 5 + 5 | NEAT 5 starts (HYBRID 5 has trained 5 minutes) |
+| handover | The first of: HYBRID 5 beats the best NEAT or HYBRID network of the previous round; or the GRU time is up. GRU stops. HYBRID 1 and 2 start |
+| handover + 15 | HYBRID 1 and 2 end. HYBRID 3 and 4 go on from their networks. NEAT 1 to 4 start |
+| handover + 30 or later | When NEAT 1 to 4 and HYBRID 1 to 4 are over, HYBRID 5 and NEAT 5 end. They have no time limit of their own |
 
 In round 1 there is no previous round, so the first HYBRID 5 network brings the handover.
 Every new best HYBRID network goes into the next generation of every running NEAT run.
