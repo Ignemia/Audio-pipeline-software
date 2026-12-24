@@ -24,7 +24,10 @@ The full text is in [LICENSE](./LICENSE). In short (the licence text decides):
 
 The Rust rewrite does not exist yet. This is the plan for it; the terms that apply will come with each release.
 
-- You buy it once per major version (1.x, 2.x, ...). Updates within that major version are included.
+- You buy it once per major version (1.x, 2.x, ...).
+- Every update within that major version is included: small new features, bug fixes, hotfixes and security fixes.
+- A copy never moves to the next major version by itself: `v1.2.0 -> v1.3.1` is an included update, `v1.x.y -> v2.w.z`
+  is a new purchase. The version you bought keeps working.
 - Its source code will not be published.
 - It will have no DRM, and I will not go after people who share or redistribute it. I want everyone to have access to
   this software.
