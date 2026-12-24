@@ -73,7 +73,16 @@ class AudioTapFanOut(IAudioTapSink):
             pass
 
     def m_is_armed(self) -> bool:
-        """Fix the listeners of the coming block; True when there is at least one."""
+        """Return True when at least one listener is armed now; changes nothing."""
+        try:
+            return any(map(self.c_IsArmed, self.__m_sinks))
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_begin_block(self) -> bool:
+        """Audio thread: fix the listeners of the coming block; True when there is at least one."""
         try:
             sinks = self.__m_sinks
             mask = 0

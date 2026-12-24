@@ -9,7 +9,7 @@ from src.api.spectrum_stream_constants import SpectrumStreamConstants
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
-from src.api.telemetry_stream_constants import TelemetryStreamConstants
+from src.api.sse_stream_constants import SseStreamConstants
 from src.common import WorkerThread
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
@@ -135,7 +135,7 @@ class SpectrumStreamService(BaseSseStreamService):
             if not self.__m_publishing or self.__m_worker is None:
                 return True
             self.__m_publishing = False
-            stopped = self.__m_worker.m_stop(TelemetryStreamConstants.STOP_JOIN_TIMEOUT_S)
+            stopped = self.__m_worker.m_stop(SseStreamConstants.STOP_JOIN_TIMEOUT_S)
             source_stopped = self.__m_source.m_stop()
             return stopped.m_is_ok() and source_stopped
         except Exception:
@@ -181,7 +181,7 @@ class SpectrumStreamService(BaseSseStreamService):
                 )
                 if old_thread_hangs:
                     return ServiceResult.s_Err(SpectrumStreamConstants.MSG_BUSY, StatusCode.ERROR)
-                registered = self.__m_registry.m_register(TelemetryStreamConstants.CHANNEL_CAPACITY)
+                registered = self.__m_registry.m_register(SseStreamConstants.CHANNEL_CAPACITY)
                 channel = registered.m_get_data()
                 if registered.m_is_err() or channel is None:
                     return ServiceResult.s_Err(self.m_get_capacity_message(), StatusCode.ERROR)

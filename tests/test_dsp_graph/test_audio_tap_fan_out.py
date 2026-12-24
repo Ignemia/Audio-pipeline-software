@@ -136,14 +136,31 @@ class TestAudioTapFanOut:
         try:
             fan_out = AudioTapFanOut()
             sink = RecordingAudioTapSink()
-            assert not fan_out.m_is_armed() and not fan_out.m_remove_sink(sink)
+            assert not fan_out.m_begin_block() and not fan_out.m_remove_sink(sink)
             assert fan_out.m_add_sink(sink) and not fan_out.m_add_sink(sink)
-            assert fan_out.m_is_armed() and fan_out.m_offer("raw", self.c_Block(0))
+            assert fan_out.m_begin_block() and fan_out.m_offer("raw", self.c_Block(0))
             assert len(sink.m_offers) == 1
             sink.m_armed = False
-            assert not fan_out.m_is_armed() and not fan_out.m_offer("raw", self.c_Block(1))
+            assert not fan_out.m_begin_block() and not fan_out.m_offer("raw", self.c_Block(1))
             assert fan_out.m_remove_sink(sink) and not fan_out.m_remove_sink(sink)
             assert len(sink.m_offers) == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_asking_does_not_change_the_running_block(self) -> None:
+        """m_is_armed tells the present state; only m_begin_block decides who gets a block."""
+        try:
+            fan_out = AudioTapFanOut()
+            early, late = RecordingAudioTapSink(), RecordingAudioTapSink(armed=False)
+            assert fan_out.m_add_sink(early) and fan_out.m_add_sink(late)
+            assert fan_out.m_begin_block()
+            early.m_armed, late.m_armed = False, True
+            assert fan_out.m_is_armed() and fan_out.m_offer("raw", self.c_Block(0))
+            assert (len(early.m_offers), len(late.m_offers)) == (1, 0)
+            late.m_armed = False
+            assert not fan_out.m_is_armed()
         except Exception:
             raise
         finally:
@@ -159,7 +176,7 @@ class TestAudioTapFanOut:
             tap = SpectrumTap()
             assert fan_out.m_add_sink(tap) and tap.m_arm(True) and lock.m_acquired == 1
             for index in range(20):
-                assert fan_out.m_is_armed()
+                assert fan_out.m_begin_block()
                 fan_out.m_offer("raw", self.c_Block(index))
                 assert fan_out.m_offer("eq", self.c_Block(index))
             assert lock.m_acquired == 1

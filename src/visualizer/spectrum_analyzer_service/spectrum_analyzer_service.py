@@ -6,10 +6,10 @@ from collections.abc import Callable
 import numpy as np
 
 from src.dsp_math import BlendedBandAnalyzer, DecayBallistics
+from src.visualizer.i_spectrum_audio_reader import ISpectrumAudioReader
 from src.visualizer.i_spectrum_source import ISpectrumSource
 from src.visualizer.spectrum_constants import SpectrumConstants
 from src.visualizer.spectrum_frame import SpectrumFrame
-from src.visualizer.spectrum_tap import SpectrumTap
 
 
 class SpectrumAnalyzerService(ISpectrumSource):
@@ -17,13 +17,13 @@ class SpectrumAnalyzerService(ISpectrumSource):
 
     def __init__(
         self,
-        tap: SpectrumTap,
+        tap: ISpectrumAudioReader,
         read_sample_rate: Callable[[], int],
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """Bind the tap, the current sample rate and the clock."""
         try:
-            self.__m_tap: SpectrumTap = tap
+            self.__m_tap: ISpectrumAudioReader = tap
             self.__m_read_sample_rate: Callable[[], int] = read_sample_rate
             self.__m_clock: Callable[[], float] = clock
             self.__m_last_frame_s: float = clock()

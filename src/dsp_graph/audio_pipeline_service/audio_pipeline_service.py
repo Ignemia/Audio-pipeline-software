@@ -377,7 +377,7 @@ class AudioPipelineService:
         """Compute Master DAG output and crossfaded Monitor output for one block."""
         try:
             n = int(raw_input.shape[0])
-            active_tap = self.__m_taps if self.__m_taps.m_is_armed() else None
+            active_tap = self.__m_taps if self.__m_taps.m_begin_block() else None
             if active_tap is not None:
                 active_tap.m_offer(DspBaseConstants.TAP_RAW_ID, raw_input)
             self.__m_scratch_monitor = ScratchBuffer.s_Ensure(self.__m_scratch_monitor, n)

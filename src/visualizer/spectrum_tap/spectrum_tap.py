@@ -2,19 +2,20 @@
 
 import numpy as np
 
-from src.dsp_core import IAudioTapSink
+from src.dsp_core import IAudioTapSink, NodeIds
 from src.dsp_math import SpscRingBuffer
+from src.visualizer.i_spectrum_audio_reader import ISpectrumAudioReader
 from src.visualizer.spectrum_constants import SpectrumConstants
 
 
-class SpectrumTap(IAudioTapSink):
+class SpectrumTap(IAudioTapSink, ISpectrumAudioReader):
     """Copies the block that entered and the block that left one node into two ring buffers.
 
     Nodes are offered in processing order, so the block offered just before the watched node is
     its input. Both sides are written together or not at all: they always end at the same sample.
     """
 
-    def __init__(self, node_id: str = SpectrumConstants.EQ_NODE_ID) -> None:
+    def __init__(self, node_id: str = NodeIds.EQ) -> None:
         """Allocate both buffers; nothing is copied until m_arm(True)."""
         try:
             self.__m_node_id: str = node_id

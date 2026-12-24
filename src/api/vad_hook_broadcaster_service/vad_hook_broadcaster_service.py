@@ -8,6 +8,7 @@ from src.api.base_sse_stream_service import BaseSseStreamService
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
+from src.api.sse_stream_constants import SseStreamConstants
 from src.api.vad_hook_constants import VadHookConstants as K
 from src.common import WorkerThread
 from src.dsp_core import (
@@ -227,7 +228,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
     def m_stop(self) -> bool:
         """Stop, drain pending edges, release every active source, flush clients and close them."""
         try:
-            stopped = self.__m_worker.m_stop(K.STOP_JOIN_TIMEOUT_S)
+            stopped = self.__m_worker.m_stop(SseStreamConstants.STOP_JOIN_TIMEOUT_S)
             self.m_poll_once()
             with self.__m_lock:
                 held = [nid for nid, active in self.__m_active.items() if active]

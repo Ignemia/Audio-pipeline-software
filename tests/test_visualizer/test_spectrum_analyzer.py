@@ -144,7 +144,7 @@ class TestSpectrumAnalyzer:
             def run_blocks(count: int) -> int:
                 """Offer count blocks the way the pipeline does."""
                 for _ in range(count):
-                    fan_out.m_is_armed()
+                    fan_out.m_begin_block()
                     fan_out.m_offer("raw", block)
                     fan_out.m_offer("eq", block)
                 return count

@@ -44,6 +44,7 @@ from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
+from src.api.sse_stream_constants import SseStreamConstants
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_controller import TelemetryController
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
@@ -106,6 +107,7 @@ __all__ = [
     "SsePacketSerializer",
     "StaticAssetService",
     "TelemetryController",
+    "SseStreamConstants",
     "TelemetryStreamConstants",
     "TelemetryStreamPacketKeys",
     "TelemetryStreamService",

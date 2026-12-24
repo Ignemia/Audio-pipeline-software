@@ -4,7 +4,7 @@
 class SpectrumStreamConstants:
     """Route, event name, packet keys, rate and messages of the SSE spectrum stream.
 
-    Capacity, timing and HTTP values are shared with TelemetryStreamConstants.
+    Channel capacity and timing come from SseStreamConstants.
     """
 
     ROUTE_SPECTRUM_STREAM: str = "/api/spectrum/stream"

@@ -1,5 +1,6 @@
 """ResonantAudio visualizer, RTA spectrum, and telemetry collection package."""
 
+from src.visualizer.i_spectrum_audio_reader import ISpectrumAudioReader
 from src.visualizer.i_spectrum_source import ISpectrumSource
 from src.visualizer.i_telemetry_packet_source import ITelemetryPacketSource
 from src.visualizer.meter_ballistics_calculator import MeterBallisticsCalculator
@@ -25,6 +26,7 @@ __all__ = [
     "TelemetryCollectorService",
     "SpectrumConstants",
     "SpectrumFrame",
+    "ISpectrumAudioReader",
     "ISpectrumSource",
     "SpectrumTap",
     "SpectrumAnalyzerService",
