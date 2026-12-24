@@ -30,6 +30,29 @@ class SpectrumReference:
         finally:
             pass
 
+    @classmethod
+    def c_BandLevels(
+        cls, signal: np.ndarray, centers: np.ndarray, length: int, rate: int
+    ) -> np.ndarray:
+        """1/6-octave levels of the last length samples; a full-scale sine reads 0 dB."""
+        try:
+            window = 0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(length) / length)
+            power = np.abs(np.fft.rfft(signal[-length:] * window)) ** 2
+            power *= 4.0 / (length * np.sum(window**2))
+            freqs = np.fft.rfftfreq(length, 1.0 / rate)
+            step = freqs[1]
+            levels = []
+            for center in centers:
+                low = center * cls.OCTAVE_RATIO ** (-1.0 / 12.0)
+                high = center * cls.OCTAVE_RATIO ** (1.0 / 12.0)
+                overlap = np.minimum(freqs + step / 2, high) - np.maximum(freqs - step / 2, low)
+                levels.append(np.sum(power * np.clip(overlap / step, 0.0, 1.0)))
+            return 10.0 * np.log10(np.maximum(levels, 1e-12))
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def s_Tone(frequency_hz: float, count: int, rate: int, phase: float = 0.7) -> np.ndarray:
         """A full-scale sine."""
