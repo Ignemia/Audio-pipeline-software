@@ -104,7 +104,7 @@ class TestGruConverter:
     def test_founder_keeps_the_best_and_the_limit(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """One network of each method joins; one that loses too much or is too large does not."""
+        """A network joins only when it beats the GRU, loses little and is not too large."""
         try:
             from tools.vad_training.formant_tensor_data import FormantTensorData
             from tools.vad_training.gru_founder import GruFounder
@@ -114,6 +114,13 @@ class TestGruConverter:
             data = FormantTensorData(Problem.c_Cache(tmp_path), torch)
             judge = TeacherJudge(torch, data, TeacherRating())
             founder, stored = GruFounder(torch, judge), self.c_Gru(8)
+            rate, known = TeacherJudge.m_rate_gru, {"gru": 0.0}
+
+            def Rate(asked: TeacherJudge, values: dict[str, Any]) -> float:
+                """The stored GRU scores what the test says, every converted network its own."""
+                return known["gru"] if values is stored else rate(asked, values)
+
+            monkeypatch.setattr(TeacherJudge, "m_rate_gru", Rate)
             assert founder.m_build(stored, tmp_path, 192) is None, "no networks were given"
             genomes = Networks.c_Genomes(tmp_path, 6, 0.3)
             place = tmp_path / founder.FILE
@@ -126,6 +133,9 @@ class TestGruConverter:
                 whole["gru"]["weight_ih_l0"][:8].numpy(), stored["gru"]["weight_ih_l0"][:8].numpy()
             )
             assert founder.m_build(stored, tmp_path, 12) is None, "no room"
+            known["gru"] = 1.0
+            assert founder.m_build(stored, tmp_path, 192) is None, "none beats this GRU"
+            known["gru"] = 0.0
             monkeypatch.setattr(GruFounder, "WORST", -1e9)
             assert founder.m_build(stored, tmp_path, 192) is None
             assert "not used" in capsys.readouterr().out

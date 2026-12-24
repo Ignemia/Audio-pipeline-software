@@ -13,8 +13,9 @@ from tools.vad_training.teacher_judge import TeacherJudge
 
 
 class GruFounder:
-    """The best GRU stays whole. Beside it work a NEAT and a HYBRID network, fitted onto units of
-    their own; every unit left over is random. Together they answer half and half.
+    """The best GRU stays whole. A NEAT or HYBRID network that scores higher than it works beside
+    it, fitted onto units of its own; every unit left over is random. Together they answer half
+    and half.
     """
 
     FILE: str = "networks.pkl"  # in the run's folder: the candidates of each method, best first
@@ -33,16 +34,16 @@ class GruFounder:
             pass
 
     def m_build(self, stored: dict[str, Any], folder: Path, units: int) -> dict[str, Any] | None:
-        """Return the joined GRU, or None when nothing fits beside the best one."""
+        """Return the joined GRU, or None when no network is better than the best one and fits."""
         try:
             path = Path(folder) / self.FILE
             depth = sum(1 for name in stored["gru"] if name.startswith("weight_ih"))
             if not path.is_file() or depth != self.LAYERS:
                 return None
-            parts, driven = [stored], []
+            parts, driven, top = [stored], [], self.__m_judge.m_rate_gru(stored)
             for kind, genomes in pickle.loads(path.read_bytes()).items():  # our own file
                 room = units - sum(part["head"]["weight"].shape[1] for part in parts)
-                found = self.__m_fit(kind, genomes, room)
+                found = self.__m_fit(kind, genomes, room, top)
                 if found is not None:
                     parts.append(found[0])
                     driven.append({ends[1] for ends, link in found[1].connections.items()
@@ -63,9 +64,11 @@ class GruFounder:
             pass
 
     def __m_fit(
-        self, kind: str, genomes: list[Any], room: int
+        self, kind: str, genomes: list[Any], room: int, top: float
     ) -> tuple[dict[str, Any], Any] | None:
-        """Return the first network that fits and keeps its rating: as a GRU and as it was."""
+        """Return the first network that fits, keeps its rating and beats the GRU: it, as a GRU
+        and as it was. top is the GRU's rating; both are rated by the GRU's rule.
+        """
         try:
             for genome in genomes:
                 opened = self.__m_judge.m_open(genome)
@@ -73,9 +76,9 @@ class GruFounder:
                 before = self.__m_judge.m_rule.m_rate(self.__m_judge.m_facts([opened])[0])
                 after = self.__m_judge.m_rate_gru(values)
                 size = values["head"]["weight"].shape[1]
-                good = size <= room and after > 0.0 and after >= (1.0 - self.WORST) * before
-                print(f"{kind} network as {size} units: rating {before:.3f} -> {after:.3f}"
-                      f"{'' if good else ', not used'}", flush=True)
+                good = size <= room and after > top and after >= (1.0 - self.WORST) * before
+                print(f"{kind} network as {size} units: rating {before:.3f} -> {after:.3f}, "
+                      f"GRU {top:.3f}{'' if good else ', not used'}", flush=True)
                 if good:
                     return values, opened
             return None
