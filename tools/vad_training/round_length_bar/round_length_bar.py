@@ -14,7 +14,7 @@ class RoundLengthBar:
     LINES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("Minutes of a round", (
             ("GRU", RoundClock.GRU), ("HYBRID and NEAT", RoundClock.OTHERS),
-            ("HYBRID 5 and NEAT 1 at most", RoundClock.LONG), ("hung after", RoundClock.HUNG))),
+            ("NEAT 5 after HYBRID 5", RoundClock.AFTER), ("hung after", RoundClock.HUNG))),
         ("Copy of the best GRU", (
             ("at minute", RoundClock.COPY), ("search minutes", RoundClock.SEARCH),
             ("screening %", RoundClock.SCREEN), ("versions", RoundClock.VERSIONS))),

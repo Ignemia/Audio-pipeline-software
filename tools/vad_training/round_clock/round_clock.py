@@ -6,6 +6,7 @@ from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.training_settings import TrainingSettings
 
 
@@ -20,7 +21,7 @@ class RoundClock:
     OTHERS: str = "others"
     COPY: str = "copy_at"  # minute of the GRU training at which the best one is copied
     SEARCH: str = "search"  # for trying smaller versions of that copy
-    LONG: str = "long"  # HYBRID 5 and NEAT 1, at most
+    AFTER: str = "neat_long_after"  # minutes HYBRID 5 has trained when NEAT 5 starts
     VERSIONS: str = "versions"  # of the copied GRU that the search tries
     BATCH: str = "batch"
     FINALISTS: str = "finalists"
@@ -40,19 +41,19 @@ class RoundClock:
     # name: standard, least, most
     VALUES: dict[str, tuple[float, float, float]] = {
         GRU: (15.0, 1.0, 1440.0), OTHERS: (15.0, 1.0, 1440.0), COPY: (9.5, 0.0, 1440.0),
-        SEARCH: (5.0, 0.1, 1440.0), LONG: (35.0, 1.0, 1440.0),
+        SEARCH: (5.0, 0.1, 1440.0), AFTER: (5.0, 0.0, 1440.0),
         VERSIONS: (500, 1, 5000), BATCH: (24, 1, 200), FINALISTS: (6, 1, 48),
         NEURONS_MIN: (8, 1, 1000), NEURONS_MAX: (96, 1, 1000),
         LINKS_MIN: (256, 8, 100_000), LINKS_MAX: (4096, 8, 100_000), SCREEN: (60, 1, 95),
         SHARED: (20, 2, 200), PROTECTED: (10, 1, 1000), GUEST_NEURONS: (64, 0, 160),
-        CARD: (80, 20, 95), NEEDS_GRU: (4000, 0, 100_000), NEEDS_HYBRID: (3000, 0, 100_000),
-        NEEDS_NEAT: (900, 0, 100_000), HUNG: (15, 1, 1440),
+        CARD: (80, 20, 95), NEEDS_GRU: (4000, 0, 100_000), NEEDS_HYBRID: (2300, 0, 100_000),
+        NEEDS_NEAT: (600, 0, 100_000), HUNG: (15, 1, 1440),
     }
     STANDARD: dict[str, float] = {name: float(value[0]) for name, value in VALUES.items()}
     LOWEST: float = 1.0  # minutes of a part of a round
     HIGHEST: float = 1440.0
     # megabytes of the graphics card that one more run takes; all GRUs train in one process
-    LONG_RUNS: tuple[tuple[str, int], ...] = (("hybrid", 4), ("neat", 0))
+    LONG_RUNS: tuple[tuple[str, int], ...] = (("hybrid", 4), ("neat", 4))
 
     def __init__(self, store: EvolutionRunStore) -> None:
         """Bind the runs."""
@@ -97,18 +98,14 @@ class RoundClock:
     def m_limit(self, plan: TrainingSettings, place: tuple[str, int]) -> float:
         """Set the minutes of a NEAT or HYBRID run that starts now; returns them.
 
-        place is (method, number). The final training of the long HYBRID run takes no longer than
-        that of the others.
+        place is (method, number). The long runs, HYBRID 5 and NEAT 5, have no time limit.
         """
         try:
             minutes = self.m_get()
             usual = minutes[self.OTHERS]
             share = min(plan.m_get("minutes") or usual, usual)
             if place in self.LONG_RUNS:
-                share = max(usual, minutes[self.LONG])
-                if plan.m_kind == "hybrid":
-                    cut = plan.m_get("final_share") * min(1.0, usual / share)
-                    plan.m_change({"final_share": round(cut, 2)})
+                share = K.NO_LIMIT_MINUTES
             plan.m_change({"minutes": round(share, 2)})
             return share
         except Exception as exc:

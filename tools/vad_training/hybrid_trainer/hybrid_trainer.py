@@ -27,6 +27,7 @@ from tools.vad_training.hybrid_breeder import HybridBreeder
 from tools.vad_training.hybrid_breeder.utils import NEARLY, Hybrid_Choose, Hybrid_Scores
 from tools.vad_training.hybrid_likes import HybridLikes
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.network_groups import NetworkGroups
 from tools.vad_training.network_pruner import NetworkPruner
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.population_log import PopulationLog
@@ -210,7 +211,10 @@ class HybridTrainer:
         """Return how much of the time for evolution is used, 0 to 1."""
         try:
             share = 1.0 - self.__m_plan.m_get("final_share") / 100.0
-            used = self.__m_trained / (60.0 * self.__m_plan.m_get("minutes") * share)
+            minutes, most = self.__m_plan.m_get("minutes"), 1.0
+            if minutes >= K.NO_LIMIT_MINUTES:  # it learns at the usual pace and never ends itself
+                minutes, share, most = K.ENDLESS_PACE_MINUTES, 1.0, 0.999
+            used = min(most, self.__m_trained / (60.0 * minutes * share))
             wanted = self.__m_plan.m_get("generations")
             return min(1.0, max(used, self.__m_generation / wanted if wanted else 0.0))
         except Exception:
@@ -248,15 +252,16 @@ class HybridTrainer:
             torch, began = self.__m_torch, self.__m_trained
             train = self.__m_split("train")
             size, steps = int(self.__m_plan.m_get("group")), 0
+            heard = NetworkGroups.s_Excerpt(train[0].shape[1], self.__m_plan.m_get("excerpt"))
+            step = (int(self.__m_plan.m_get("scenes")), heard)
+            groups = NetworkGroups(torch, K.BAND_COUNT, self.__m_device)
             # networks of similar depth share a group; the slowest group sets the pace
             family = sorted(family, key=LayerDepthBuilder.s_Depth, reverse=True)
             exam = torch.randperm(train[0].shape[0])[: self.JUDGE_SCENES]
             scenes = tuple(part[exam].to(self.__m_device) for part in train)
             luck, trained = int(torch.randint(0, 2**31, (1,))), []
-            for first in range(0, len(family), size):
-                network = EvolvedTorchNetwork(
-                    torch, family[first : first + size], K.BAND_COUNT, self.__m_device
-                )
+            for network in groups.m_groups(
+                    family, size, step, self.__m_plan.m_get("step_memory")):
                 torch.manual_seed(luck)  # every group trains on the same scenes
                 steps = self.__m_exercise(network, steps)
                 if self.__m_stopped:
@@ -320,7 +325,7 @@ class HybridTrainer:
             features, labels, targets = self.__m_split("train")
             pick = torch.randperm(features.shape[0])[: int(plan.m_get("scenes"))]
             hops, device = features.shape[1], self.__m_device
-            excerpt = min(hops, round(plan.m_get("excerpt") * K.SAMPLE_RATE / K.HOP_SAMPLES))
+            excerpt = NetworkGroups.s_Excerpt(hops, plan.m_get("excerpt"))
             begin = int(torch.randint(0, hops - excerpt + 1, (1,)))
             part = slice(begin, begin + excerpt)
             scenes = features[pick, : part.stop].to(device).float()
