@@ -76,6 +76,7 @@ test('an untouched frequency box keeps the exact frequency', () => {
 test('at 32 bands every point and every handle can be grabbed', () => {
   const freqs = bandFrequencies(32);
   const width = 776;
+  /** Position on the plot. */
   const place = (hz: number, db: number) => ({ x: hzToRatio(hz) * width, y: dbToY(db, 155) });
   const points = freqs.map((hz, index) => ({ ...place(hz, 0), index, side: 0 }));
   const handles = freqs.flatMap((_, index) => [-1, 1].map((side) => {

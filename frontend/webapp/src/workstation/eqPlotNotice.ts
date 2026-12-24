@@ -38,6 +38,7 @@ export class QuietWatch {
   private timer: number | null = null;
   private quiet = false;
 
+  /** The timers come from outside, so that tests can replace them. */
   public constructor(
     onChange: (quiet: boolean) => void,
     setTimer: (run: () => void, delayMs: number) => number,

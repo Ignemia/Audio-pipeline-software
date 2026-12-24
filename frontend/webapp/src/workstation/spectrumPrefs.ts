@@ -8,6 +8,7 @@ const ON = 'on';
 
 export type ChoiceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
+/** The storage of this browser; reading it may throw when it is blocked. */
 const browserStorage = (): ChoiceStorage => window.localStorage;
 
 /** A stored choice; on unless it was switched off, also when storage is missing or blocked. */

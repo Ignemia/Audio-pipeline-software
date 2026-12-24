@@ -13,6 +13,7 @@ class SosResponseEvaluator:
     def s_MagnitudeDb(sos: np.ndarray, freqs_hz: np.ndarray, sample_rate: int) -> np.ndarray:
         """Return the cascade magnitude in dB at freqs_hz (configuration / telemetry use)."""
         try:
+            # w: angle per sample; z1, z2: delay by one and two samples at that angle
             w = 2.0 * np.pi * np.asarray(freqs_hz, dtype=np.float64) / float(sample_rate)
             z1 = np.exp(-1j * w)
             z2 = z1 * z1

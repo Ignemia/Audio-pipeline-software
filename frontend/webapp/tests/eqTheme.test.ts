@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { EQ_THEME } from '../src/workstation/eqTheme.ts';
 
 const styles = readFileSync(new URL('../src/styles/ws-1-shell-canvas-nodes.styl', import.meta.url), 'utf8');
+/** The value of one CSS colour token. */
 const token = (name: string): string | undefined => styles.match(new RegExp(`--${name}: (#[0-9a-f]+);`))?.[1];
 
 test('the plot uses the colours of the page', () => {

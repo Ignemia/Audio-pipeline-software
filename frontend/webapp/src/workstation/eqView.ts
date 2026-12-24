@@ -56,12 +56,12 @@ export function parseResponse(data: unknown): EqResponse | null {
   };
 }
 
-/** Value of a response line at any frequency, linear on the log axis. */
+/** Value of a response line at any frequency, linear on the log axis; position is 0 to 1 between two points. */
 function lineAt(freqs: number[], values: number[], hz: number): number {
   let i = 1;
   while (i < freqs.length - 1 && freqs[i] < hz) i++;
-  const t = Math.log(hz / freqs[i - 1]) / Math.log(freqs[i] / freqs[i - 1]);
-  return values[i - 1] + Math.max(0, Math.min(1, t)) * (values[i] - values[i - 1]);
+  const position = Math.log(hz / freqs[i - 1]) / Math.log(freqs[i] / freqs[i - 1]);
+  return values[i - 1] + Math.max(0, Math.min(1, position)) * (values[i] - values[i - 1]);
 }
 
 /** Slope of the drawn line at a point, in dB per octave. */

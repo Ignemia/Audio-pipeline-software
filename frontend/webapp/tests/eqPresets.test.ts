@@ -12,12 +12,14 @@ import { bandFrequencies, bandLists } from '../src/workstation/eqMath.ts';
 import type { NodeBaseState } from '../src/types/pipeline.ts';
 
 const FREQS = bandFrequencies(15);
+/** The same gain in all 15 bands. */
 const flat = (db: number): number[] => new Array<number>(15).fill(db);
 const ownCurve: EqPresetCurve = {
   bandCount: 3, frequencies: [100, 1000, 8000], gains: [1, -2, 3], slopes: [0, 4, 0], slopeManual: [0, 1, 0],
   curveType: 'handles',
 };
 
+/** What the backend answers: four built-in and two own presets. */
 const reply = () => ({
   frequencies: FREQS,
   presets: [
@@ -32,8 +34,10 @@ const reply = () => ({
   ],
 });
 
+/** The reply as the page reads it. */
 const library = (): EqPresetLibrary => parseLibrary(reply())!;
 
+/** An equalizer whose curve is no preset. */
 const state = (): NodeBaseState => ({
   bypassed: false, outGain: 3.5, lockHorizontal: false, lockVertical: true, curveType: 'bezier',
   bandCount: 10, frequencies: bandFrequencies(10), gains: new Array(10).fill(1), slopes: new Array(10).fill(2),
@@ -96,6 +100,7 @@ test('the extreme voices have their own pitch names', () => {
 
 test('the list leaves hidden presets out, except the active one', () => {
   const lib = library();
+  /** The keys in the select list, built-in and own, while key is active. */
   const values = (key: string | null) => {
     const options = presetOptions(lib, key);
     return [options.builtins.map((o) => o.value), options.own.map((o) => o.value)];
@@ -130,6 +135,7 @@ test('loading an own preset brings its bands, handles and curve type', () => {
 
 test('every change of the curve selects Custom; output gain, locks and rounding do not', () => {
   const lib = library();
+  /** The active preset after an edit of a freshly loaded one. */
   const changed = (edit: (eq: NodeBaseState) => void, key = 'radio:general'): unknown => {
     const eq = state();
     loadPreset(eq, lib, key);

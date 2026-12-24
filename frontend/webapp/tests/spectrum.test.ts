@@ -16,6 +16,7 @@ import {
 import type { SpectrumFrame, SpectrumSource } from '../src/workstation/spectrumStream.ts';
 
 const frame: SpectrumFrame = { seq: 1, active: true, freqs: [100, 1000], before: [-40, -50], after: [-30, -60] };
+/** One valid message of the stream, with some fields replaced. */
 const message = (over: Record<string, unknown> = {}): string =>
   JSON.stringify({ v: 1, seq: 1, active: true, freqs_hz: [100, 1000], before_db: [-40, -50], after_db: [-30, -60], ...over });
 
@@ -122,10 +123,12 @@ test('a broken or foreign message is dropped', () => {
   ]) assert.equal(parseSpectrumMessage(raw), null, raw);
 });
 
+/** A browser storage that keeps its values here. */
 const storage = (values: Record<string, string>) => () => ({
   getItem: (key: string) => values[key] ?? null,
   setItem: (key: string, value: string) => { values[key] = value; },
 });
+/** A storage that the browser refuses. */
 const blocked = (): never => { throw new Error('storage blocked'); };
 
 test('a choice is on until switched off, and is remembered', () => {
@@ -162,10 +165,15 @@ class FakeSource implements SpectrumSource {
   onopen: ((ev: Event) => unknown) | null = null;
   onerror: ((ev: Event) => unknown) | null = null;
   private listener: ((ev: Event) => void) | null = null;
+  /** Remember who gets the messages. */
   addEventListener(_type: string, listener: (ev: Event) => void): void { this.listener = listener; }
+  /** Note that the stream closed it. */
   close(): void { this.closed = true; }
+  /** Deliver one message. */
   send(data: string): void { this.listener?.({ data } as unknown as Event); }
+  /** Report the connection as open. */
   open(): void { this.onopen?.({} as Event); }
+  /** Report a failure in this state. */
   fail(readyState: number): void { this.readyState = readyState; this.onerror?.({} as Event); }
 }
 
@@ -185,6 +193,7 @@ function harness() {
   });
   const seen: (SpectrumFrame | null)[] = [];
   stream.subscribe((got) => seen.push(got));
+  /** Run the oldest timer; return its delay. */
   const fire = (): number => {
     const [id, timer] = [...timers][0];
     timers.delete(id);

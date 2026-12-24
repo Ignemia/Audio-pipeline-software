@@ -16,6 +16,7 @@ export function createThrottle<T>(send: (value: T) => void, intervalMs: number, 
   let pending: { value: T } | null = null;
   let lastSent = -Infinity;
   let armed = false;
+  /** Send the waiting value now. */
   const emit = (): void => {
     if (!pending) return;
     const { value } = pending;
@@ -23,6 +24,7 @@ export function createThrottle<T>(send: (value: T) => void, intervalMs: number, 
     lastSent = clock.now();
     send(value);
   };
+  /** Start the timer for the waiting value, unless it already runs. */
   const arm = (): void => {
     if (armed) return;
     armed = true;

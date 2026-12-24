@@ -137,6 +137,7 @@ export function curveOfKey(library: EqPresetLibrary, key: unknown): EqPresetCurv
 /** The select list: everything not hidden, and always the active preset. */
 export function presetOptions(library: EqPresetLibrary, key: unknown): PresetOptions {
   const active = activePreset(library, key);
+  /** Filter for one kind of preset: visible, or the active one. */
   const listed = (own: boolean) => (one: { id: string; hidden: boolean }): boolean =>
     !one.hidden || (active !== null && active.own === own && active.id === one.id);
   return {
@@ -152,10 +153,12 @@ export function hiddenPresets(library: EqPresetLibrary): HiddenPreset[] {
 
 /** The curve the equalizer state holds now, every list of one length. */
 export function curveFromState(state: NodeBaseState): EqPresetCurve {
+  /** The value as a list; empty when it is none. */
   const numbers = (value: unknown): number[] => (Array.isArray(value) ? (value as number[]) : []);
   const gains = numbers(state.gains);
   const count = Number(state.bandCount) || gains.length;
   const frequencies = numbers(state.frequencies);
+  /** One number per band, 0 where one is missing. */
   const perBand = (values: number[]): number[] => Array.from({ length: count }, (_, i) => Number(values[i]) || 0);
   return {
     bandCount: count,
@@ -170,6 +173,7 @@ export function curveFromState(state: NodeBaseState): EqPresetCurve {
 /** True when both curves sound the same. A slope only counts where it was set by hand. */
 export function sameCurve(one: EqPresetCurve, other: EqPresetCurve): boolean {
   if (one.bandCount !== other.bandCount || one.curveType !== other.curveType) return false;
+  /** Equal within the tolerance. */
   const near = (first: number, second: number, tolerance: number): boolean =>
     Math.abs(first - second) <= tolerance;
   return one.frequencies.every((hz, i) => near(hz, other.frequencies[i], PRESET_MATCH_TOLERANCE_HZ))

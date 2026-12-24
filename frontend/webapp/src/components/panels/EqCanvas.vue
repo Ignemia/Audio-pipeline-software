@@ -99,12 +99,12 @@ function setCursor(e: PointerEvent, item: EqPoint | EqHandle | null, grabbing: b
 /** Set the slope of a point so that its handle follows the pointer. */
 function moveHandle(at: ReturnType<typeof localXY>, hz: number, grabbed: EqHandle): void {
   const i = grabbed.index;
-  const f = list('frequencies');
+  const frequencies = list('frequencies');
   const beside = grabbed.side < 0
-    ? Math.min(hz, f[i] / HANDLE_MIN_HZ_RATIO)
-    : Math.max(hz, f[i] * HANDLE_MIN_HZ_RATIO);
-  const slope = slopeFromPointer(f[i], list('gains')[i], beside, yToDb(at.y, at.h));
-  Object.assign(props.s, withSlope(f.length, list('slopes'), list('slopeManual'), i, slope));
+    ? Math.min(hz, frequencies[i] / HANDLE_MIN_HZ_RATIO)
+    : Math.max(hz, frequencies[i] * HANDLE_MIN_HZ_RATIO);
+  const slope = slopeFromPointer(frequencies[i], list('gains')[i], beside, yToDb(at.y, at.h));
+  Object.assign(props.s, withSlope(frequencies.length, list('slopes'), list('slopeManual'), i, slope));
 }
 
 /** Move the grabbed point or handle and let the change be heard. */

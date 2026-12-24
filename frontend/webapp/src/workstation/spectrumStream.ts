@@ -75,8 +75,10 @@ export function isWithoutAudio(frame: SpectrumFrame | null): boolean {
 
 /** The frame one fall step lower, or null once nothing is left to see. */
 export function fallFrame(frame: SpectrumFrame, stepDb: number): SpectrumFrame | null {
+  /** One fall step down. */
   const lower = (db: number): number => db - stepDb;
   const next = { ...frame, before: frame.before.map(lower), after: frame.after.map(lower) };
+  /** Loud enough to be drawn. */
   const visible = (db: number): boolean => db > SPECTRUM_SILENCE_DB;
   return next.before.some(visible) || next.after.some(visible) ? next : null;
 }
@@ -92,6 +94,7 @@ export class SpectrumStream {
   private staleTimer: number | null = null;
   private retryTimer: number | null = null;
 
+  /** The connection and the timers come from outside, so that tests can replace them. */
   public constructor(deps: SpectrumStreamDeps) {
     this.deps = deps;
   }

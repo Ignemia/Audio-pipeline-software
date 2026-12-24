@@ -36,6 +36,7 @@ function quietHarness() {
     (run, delayMs) => { timer = { run, delayMs }; return 1; },
     () => { timer = null; }
   );
+  /** Run the waiting timer; return its delay. */
   const fire = (): number => {
     const due = timer!;
     timer = null;
