@@ -34,6 +34,7 @@ const naming = ref<'save' | 'rename' | null>(null);
 const nameError = ref('');
 const confirmingDelete = ref(false);
 
+/** Close the name field and forget its message. */
 function closeField(): void {
   naming.value = null;
   nameError.value = '';
@@ -44,11 +45,13 @@ watch(() => props.state._activePreset, () => {
   confirmingDelete.value = false;
 });
 
+/** Open the name field for a new preset or for renaming. */
 function openField(kind: 'save' | 'rename'): void {
   nameError.value = '';
   naming.value = kind;
 }
 
+/** Save or rename; the field stays open with the reason when it was not done. */
 async function submitName(title: string): Promise<void> {
   const result = naming.value === 'rename' && active.value
     ? await renamePreset(active.value.id, title)
@@ -57,6 +60,7 @@ async function submitName(title: string): Promise<void> {
   else nameError.value = result.error;
 }
 
+/** The first click asks, the second one deletes. */
 function askDelete(): void {
   if (!active.value) return;
   if (!confirmingDelete.value) {

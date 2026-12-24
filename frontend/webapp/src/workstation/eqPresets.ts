@@ -4,10 +4,11 @@ import {
   BUILTIN_CURVE_TYPE, DEFAULT_PITCH_ORDER, EXTREME_PITCH_LABELS, EXTREME_PRESET_ID, OWN_PRESET_PREFIX, PITCH_LABELS,
   PITCH_ORDER, PRESET_KEY_SEPARATOR, PRESET_MATCH_TOLERANCE_DB, PRESET_MATCH_TOLERANCE_HZ, type VoicePitch,
 } from '../constants/eqPresetConstants.ts';
+import { DEFAULT_CURVE_TYPE, isEqCurveType, type EqCurveType } from '../constants/eqCurveTypes.ts';
 import type { NodeBaseState } from '../types/pipeline.ts';
 import { bandFrequencies, type EqBandLists } from './eqMath.ts';
 
-export interface EqPresetCurve extends EqBandLists { curveType: string }
+export interface EqPresetCurve extends EqBandLists { curveType: EqCurveType }
 
 export interface EqBuiltinPreset {
   id: string;
@@ -40,8 +41,10 @@ export interface PresetOptions { builtins: PresetOptionItem[]; own: PresetOption
 
 export interface HiddenPreset { id: string; title: string }
 
+/** True for a known pitch name. */
 const isPitch = (value: string): value is VoicePitch => (PITCH_ORDER as readonly string[]).includes(value);
 
+/** Reads `active_preset`; null for Custom and for anything that is not a preset key. */
 export function parsePresetKey(key: unknown): PresetKey | null {
   if (typeof key !== 'string' || !key) return null;
   const [head, tail, extra] = key.split(PRESET_KEY_SEPARATOR);
@@ -51,6 +54,7 @@ export function parsePresetKey(key: unknown): PresetKey | null {
   return isPitch(tail) ? { own: false, id: head, pitch: tail } : null;
 }
 
+/** The key of one of the user's own presets. */
 export const ownKey = (id: string): string => `${OWN_PRESET_PREFIX}${PRESET_KEY_SEPARATOR}${id}`;
 
 /** The pitches a preset has, in button order. */
@@ -64,10 +68,12 @@ export function pitchFor(preset: EqBuiltinPreset, chosen: VoicePitch | null): Vo
   return DEFAULT_PITCH_ORDER.find((pitch) => preset.curves[pitch] !== undefined) ?? null;
 }
 
+/** The text of a pitch button; the extreme voices have their own words. */
 export function pitchLabel(presetId: string, pitch: VoicePitch): string {
   return (presetId === EXTREME_PRESET_ID ? EXTREME_PITCH_LABELS : PITCH_LABELS)[pitch];
 }
 
+/** The key of a built-in preset with a pitch. */
 export const pitchKey = (id: string, pitch: VoicePitch): string => `${id}${PRESET_KEY_SEPARATOR}${pitch}`;
 
 /** The key of a built-in preset: only one with several curves names its pitch. */
@@ -103,6 +109,7 @@ export function activePreset(library: EqPresetLibrary, key: unknown): ActivePres
   return { own: false, id, title, note, hidden, pitches: named ? pitches : [], pitch: parsed.pitch };
 }
 
+/** The complete curve of a built-in preset, which stores only its gains. */
 function curveOfBuiltin(frequencies: number[], gains: number[]): EqPresetCurve {
   const none = new Array<number>(frequencies.length).fill(0);
   return {
@@ -111,6 +118,7 @@ function curveOfBuiltin(frequencies: number[], gains: number[]): EqPresetCurve {
   };
 }
 
+/** A copy of the curve a key names, or null when the library has none. */
 export function curveOfKey(library: EqPresetLibrary, key: unknown): EqPresetCurve | null {
   const active = activePreset(library, key);
   if (!active) return null;
@@ -137,6 +145,7 @@ export function presetOptions(library: EqPresetLibrary, key: unknown): PresetOpt
   };
 }
 
+/** Every hidden preset, built-in ones first. */
 export function hiddenPresets(library: EqPresetLibrary): HiddenPreset[] {
   return [...library.presets, ...library.own].filter((one) => one.hidden).map(({ id, title }) => ({ id, title }));
 }
@@ -154,14 +163,15 @@ export function curveFromState(state: NodeBaseState): EqPresetCurve {
     gains: perBand(gains),
     slopes: perBand(numbers(state.slopes)),
     slopeManual: perBand(numbers(state.slopeManual)),
-    curveType: typeof state.curveType === 'string' && state.curveType ? state.curveType : BUILTIN_CURVE_TYPE,
+    curveType: isEqCurveType(state.curveType) ? state.curveType : DEFAULT_CURVE_TYPE,
   };
 }
 
 /** True when both curves sound the same. A slope only counts where it was set by hand. */
 export function sameCurve(one: EqPresetCurve, other: EqPresetCurve): boolean {
   if (one.bandCount !== other.bandCount || one.curveType !== other.curveType) return false;
-  const near = (a: number, b: number, tolerance: number): boolean => Math.abs(a - b) <= tolerance;
+  const near = (first: number, second: number, tolerance: number): boolean =>
+    Math.abs(first - second) <= tolerance;
   return one.frequencies.every((hz, i) => near(hz, other.frequencies[i], PRESET_MATCH_TOLERANCE_HZ))
     && one.gains.every((db, i) => near(db, other.gains[i], PRESET_MATCH_TOLERANCE_DB))
     && one.slopeManual.every((flag, i) => Boolean(flag) === Boolean(other.slopeManual[i])

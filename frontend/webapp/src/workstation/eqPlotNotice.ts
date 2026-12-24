@@ -62,6 +62,7 @@ export class QuietWatch {
     return this.change(false);
   }
 
+  /** Report quiet only when it changed. */
   private change(quiet: boolean): boolean {
     if (quiet === this.quiet) return false;
     this.quiet = quiet;

@@ -4,9 +4,11 @@ export interface ThrottleClock {
   schedule(callback: () => void, delayMs: number): void;
 }
 
+/** push: send soon; flush: send the waiting value now; cancel: drop the waiting value. */
 export interface Throttle<T> {
   push(value: T): void;
   flush(): void;
+  cancel(): void;
 }
 
 /** Sends at most once per interval and never drops the last value. */
@@ -37,5 +39,8 @@ export function createThrottle<T>(send: (value: T) => void, intervalMs: number, 
       else arm();
     },
     flush: emit,
+    cancel: (): void => {
+      pending = null;
+    },
   };
 }

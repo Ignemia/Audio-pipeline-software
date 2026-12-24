@@ -1,12 +1,12 @@
 // Plot mapping, backend response and handle slopes of the equalizer popup. No curve is computed here.
+import { EQ_MAX_DB, EQ_MAX_HZ, EQ_MIN_HZ } from '../constants/eqLimits.ts';
+
 export const MAX_SLOPE_DB_PER_OCT = 96;
 
-const MIN_HZ = 20;
-const SPAN = 1000; // 20 Hz to 20 kHz
-const FULL_SCALE_DB = 18;
+const HZ_SPAN = EQ_MAX_HZ / EQ_MIN_HZ;
 const HALF_HEIGHT_USED = 0.42;
 /** Decibels from the plot's top edge to its bottom edge; the curve and the spectrum share this scale. */
-export const PLOT_SPAN_DB = FULL_SCALE_DB / HALF_HEIGHT_USED;
+export const PLOT_SPAN_DB = EQ_MAX_DB / HALF_HEIGHT_USED;
 export const PLOT_MARGIN = 12;
 
 export interface EqResponse {
@@ -16,12 +16,14 @@ export interface EqResponse {
   removed: { lowHz: number; highHz: number }[];
 }
 
+/** Place of a frequency on the log axis: 0 at the lowest, 1 at the highest. */
 export function hzToRatio(hz: number): number {
-  return Math.log(hz / MIN_HZ) / Math.log(SPAN);
+  return Math.log(hz / EQ_MIN_HZ) / Math.log(HZ_SPAN);
 }
 
+/** The frequency at a place of the log axis. */
 export function ratioToHz(ratio: number): number {
-  return MIN_HZ * Math.pow(SPAN, ratio);
+  return EQ_MIN_HZ * Math.pow(HZ_SPAN, ratio);
 }
 
 /** Horizontal position on the plot's log axis; the curve and the spectrum share it. */
@@ -29,10 +31,12 @@ export function xOfHz(hz: number, width: number): number {
   return PLOT_MARGIN + hzToRatio(hz) * (width - 2 * PLOT_MARGIN);
 }
 
+/** Height of a gain on the plot, 0 dB in the middle. */
 export function dbToY(db: number, height: number): number {
   return height / 2 - (db / PLOT_SPAN_DB) * height;
 }
 
+/** The gain at a height of the plot. */
 export function yToDb(y: number, height: number): number {
   return ((height / 2 - y) / height) * PLOT_SPAN_DB;
 }
@@ -48,7 +52,7 @@ export function parseResponse(data: unknown): EqResponse | null {
     freqs: freqs as number[],
     target: target as number[],
     actual: actual as number[],
-    removed: (removed as { low_hz: number; high_hz: number }[]).map((r) => ({ lowHz: r.low_hz, highHz: r.high_hz })),
+    removed: (removed as { low_hz: number; high_hz: number }[]).map((range) => ({ lowHz: range.low_hz, highHz: range.high_hz })),
   };
 }
 
@@ -78,6 +82,8 @@ export function slopeFromPointer(hz: number, db: number, pointerHz: number, poin
 }
 
 const HANDLE_OCTAVES = 0.3;
+/** A dragged handle stays at least this ratio away from its point, so its slope stays finite. */
+export const HANDLE_MIN_HZ_RATIO = 1.03;
 const NEIGHBOUR_SHARE = 0.4;
 const EDGE_PX = 5;
 const GRAB_PX = 14;

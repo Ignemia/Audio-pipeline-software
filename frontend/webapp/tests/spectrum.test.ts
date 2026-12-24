@@ -1,7 +1,7 @@
 // M15: the live spectrum behind the equalizer curve (plan RTA-R10, U1 to U3).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EQ_MAX_DB } from '../src/workstation/eqGeometry.ts';
+import { EQ_MAX_DB } from '../src/constants/eqLimits.ts';
 import { dbToY, PLOT_MARGIN, xOfHz } from '../src/workstation/eqView.ts';
 import {
   outputGainInSpectrum, paintSpectrumLayer, seriesToDraw, spectrumPoints, spectrumY, SPECTRUM_BOTTOM_DB,
@@ -9,7 +9,8 @@ import {
 } from '../src/workstation/spectrumLayer.ts';
 import { readChoice, SHOW_KEY, spectrumPrefs, toggleViewAb, VIEW_AB_KEY, writeChoice } from '../src/workstation/spectrumPrefs.ts';
 import {
-  fallFrame, parseSpectrumMessage, SpectrumStream, SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, SPECTRUM_STREAM_URL,
+  fallFrame, parseSpectrumMessage, SpectrumStream, SPECTRUM_FALL_DB_PER_S, SPECTRUM_FALL_STEP_DB, SPECTRUM_FALL_STEP_MS,
+  SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, SPECTRUM_STREAM_URL,
   wantsSpectrumStream,
 } from '../src/workstation/spectrumStream.ts';
 import type { SpectrumFrame, SpectrumSource } from '../src/workstation/spectrumStream.ts';
@@ -235,6 +236,11 @@ test('a fall step lowers both sides and ends once nothing shows', () => {
   const lower = fallFrame(frame, 10) as SpectrumFrame;
   assert.deepEqual([lower.before, lower.after], [[-50, -60], [-40, -70]]);
   assert.equal(fallFrame(frame, 60), null);
+});
+
+test('the picture falls about as fast as the backend lets it fall', () => {
+  const perSecond = (SPECTRUM_FALL_STEP_DB * 1000) / SPECTRUM_FALL_STEP_MS;
+  assert.ok(Math.abs(perSecond / SPECTRUM_FALL_DB_PER_S - 1) < 0.02);
 });
 
 test('only a refused source is retried by timer', () => {

@@ -8,6 +8,7 @@ const emit = defineEmits<{ submit: [title: string]; cancel: [] }>();
 const title = ref(props.initial);
 const field = ref<HTMLInputElement | null>(null);
 
+/** Hand over the trimmed name, unless it is empty or a change is running. */
 function submit(): void {
   if (title.value.trim() && !props.busy) emit('submit', title.value.trim());
 }

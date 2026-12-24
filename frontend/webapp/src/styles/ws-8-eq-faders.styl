@@ -4,6 +4,12 @@
 // so the handle sits on the track without any offset. WebKit and Mozilla pseudo-elements
 // need separate rules: a browser drops a whole rule that names a selector it does not know.
 
+$box = 22px            // width of the clickable box around the track
+$grip = 11px           // clickable size of the handle along the track
+$line = 2px            // the track itself
+$handle-length = 16px  // the handle is a short line across the track
+$handle-width = 3px
+
 .ra-fader-slider-v,
 .ra-eq-output-slider {
   --ra-fader-handle: var(--accent-light);
@@ -18,68 +24,68 @@
 .ra-fader-slider-v {
   writing-mode: vertical-lr;
   direction: rtl;
-  width: 22px;
+  width: $box;
   height: 92px;
   transition: filter 0.15s ease;
 }
 
 .ra-eq-output-slider {
   width: 140px;
-  height: 22px;
+  height: $box;
   margin: 0 6px;
   vertical-align: middle;
 }
 
 .ra-fader-slider-v::-webkit-slider-runnable-track {
-  width: 22px;
+  width: $box;
   height: 100%;
-  background: linear-gradient(var(--border-hover), var(--border-hover)) center / 2px 100% no-repeat;
+  background: linear-gradient(var(--border-hover), var(--border-hover)) center / $line 100% no-repeat;
 }
 
 .ra-fader-slider-v::-moz-range-track {
-  width: 22px;
+  width: $box;
   height: 100%;
-  background: linear-gradient(var(--border-hover), var(--border-hover)) center / 2px 100% no-repeat;
+  background: linear-gradient(var(--border-hover), var(--border-hover)) center / $line 100% no-repeat;
 }
 
 .ra-fader-slider-v::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 22px;
-  height: 11px;
-  background: linear-gradient(var(--ra-fader-handle), var(--ra-fader-handle)) center / 16px 3px no-repeat;
+  width: $box;
+  height: $grip;
+  background: linear-gradient(var(--ra-fader-handle), var(--ra-fader-handle)) center / $handle-length $handle-width no-repeat;
 }
 
 .ra-fader-slider-v::-moz-range-thumb {
-  width: 22px;
-  height: 11px;
+  width: $box;
+  height: $grip;
   border: 0;
   border-radius: 0;
-  background: linear-gradient(var(--ra-fader-handle), var(--ra-fader-handle)) center / 16px 3px no-repeat;
+  background: linear-gradient(var(--ra-fader-handle), var(--ra-fader-handle)) center / $handle-length $handle-width no-repeat;
 }
 
 .ra-eq-output-slider::-webkit-slider-runnable-track {
-  height: 22px;
-  background: linear-gradient(var(--border-hover), var(--border-hover)) center / 100% 2px no-repeat;
+  height: $box;
+  background: linear-gradient(var(--border-hover), var(--border-hover)) center / 100% $line no-repeat;
 }
 
 .ra-eq-output-slider::-moz-range-track {
-  height: 22px;
-  background: linear-gradient(var(--border-hover), var(--border-hover)) center / 100% 2px no-repeat;
+  height: $box;
+  background: linear-gradient(var(--border-hover), var(--border-hover)) center / 100% $line no-repeat;
 }
 
 .ra-eq-output-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 11px;
-  height: 22px;
-  background: linear-gradient(var(--ra-fader-handle), var(--ra-fader-handle)) center / 3px 16px no-repeat;
+  width: $grip;
+  height: $box;
+  background: linear-gradient(var(--ra-fader-handle), var(--ra-fader-handle)) center / $handle-width $handle-length no-repeat;
 }
 
 .ra-eq-output-slider::-moz-range-thumb {
-  width: 11px;
-  height: 22px;
+  width: $grip;
+  height: $box;
   border: 0;
   border-radius: 0;
-  background: linear-gradient(var(--ra-fader-handle), var(--ra-fader-handle)) center / 3px 16px no-repeat;
+  background: linear-gradient(var(--ra-fader-handle), var(--ra-fader-handle)) center / $handle-width $handle-length no-repeat;
 }
 
 .ra-fader-slider-v:hover,

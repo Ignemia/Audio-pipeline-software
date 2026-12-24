@@ -1,5 +1,6 @@
 // Live spectrum behind the equalizer curve (M-15): the curve's frequency axis and dB per pixel.
 import type { NodeBaseState } from '../types/pipeline.ts';
+import { EQ_THEME, PLOT_SMALL_FONT } from './eqTheme.ts';
 import { PLOT_SPAN_DB, xOfHz } from './eqView.ts';
 import type { SpectrumFrame } from './spectrumStream.ts';
 
@@ -7,12 +8,6 @@ export const SPECTRUM_TOP_DB = -8; // top edge of the plot, dBFS
 export const SPECTRUM_BOTTOM_DB = SPECTRUM_TOP_DB - PLOT_SPAN_DB; // bottom edge: the scale of the curve
 export const SPECTRUM_SILENCE_DB = -90; // quieter than this, nothing is left of a fading picture
 
-const AFTER_FILL = 'rgba(56, 189, 248, 0.15)';
-const AFTER_LINE = 'rgba(56, 189, 248, 0.6)';
-const BEFORE_LINE = 'rgba(176, 186, 204, 0.55)';
-const AFTER_LABEL = '#38bdf8';
-const BEFORE_LABEL = '#8a96a8';
-const LABEL_FONT = '8.5px Cascadia Code, Consolas, monospace';
 const LABEL_Y = 9;
 const LABEL_RIGHT = 6;
 const LABEL_GAP = 8;
@@ -30,6 +25,7 @@ export function spectrumY(db: number, height: number): number {
   return ((SPECTRUM_TOP_DB - shown) / PLOT_SPAN_DB) * height;
 }
 
+/** The line of one side in plot pixels. */
 export function spectrumPoints(freqs: number[], levels: number[], width: number, height: number): PlotPoint[] {
   return freqs.map((hz, i) => ({ x: xOfHz(hz, width), y: spectrumY(levels[i], height) }));
 }
@@ -50,6 +46,7 @@ export function seriesToDraw(frame: SpectrumFrame | null, viewAb: boolean, outGa
   return series.filter((one) => one.levels.some((db) => db > SPECTRUM_BOTTOM_DB));
 }
 
+/** Adds a line through the points to the current path. */
 function trace(ctx: CanvasRenderingContext2D, points: PlotPoint[]): void {
   points.forEach((point, i) => {
     if (i === 0) ctx.moveTo(point.x, point.y);
@@ -57,8 +54,9 @@ function trace(ctx: CanvasRenderingContext2D, points: PlotPoint[]): void {
   });
 }
 
+/** Fills the area between a line and the bottom edge. */
 function fillUnder(ctx: CanvasRenderingContext2D, points: PlotPoint[], height: number): void {
-  ctx.fillStyle = AFTER_FILL;
+  ctx.fillStyle = EQ_THEME.afterFill;
   ctx.beginPath();
   trace(ctx, points);
   ctx.lineTo(points[points.length - 1].x, height);
@@ -69,15 +67,16 @@ function fillUnder(ctx: CanvasRenderingContext2D, points: PlotPoint[], height: n
 
 // Top right corner: the grid's labels are on the left edge and along the bottom.
 function drawNames(ctx: CanvasRenderingContext2D, width: number): void {
-  ctx.font = LABEL_FONT;
+  ctx.font = PLOT_SMALL_FONT;
   ctx.textAlign = 'right';
-  ctx.fillStyle = AFTER_LABEL;
+  ctx.fillStyle = EQ_THEME.afterLabel;
   ctx.fillText('after', width - LABEL_RIGHT, LABEL_Y);
-  ctx.fillStyle = BEFORE_LABEL;
+  ctx.fillStyle = EQ_THEME.textMuted;
   ctx.fillText('before', width - LABEL_RIGHT - ctx.measureText('after').width - LABEL_GAP, LABEL_Y);
   ctx.textAlign = 'left';
 }
 
+/** Draws both sides of a picture, and their names while View A/B is on. */
 export function drawSpectrum(
   ctx: CanvasRenderingContext2D, frame: SpectrumFrame | null, viewAb: boolean, width: number, height: number,
   outGainDb = 0
@@ -89,7 +88,7 @@ export function drawSpectrum(
   for (const { side, levels } of series) {
     const points = spectrumPoints(frame.freqs, levels, width, height);
     if (side === 'after') fillUnder(ctx, points, height);
-    ctx.strokeStyle = side === 'after' ? AFTER_LINE : BEFORE_LINE;
+    ctx.strokeStyle = side === 'after' ? EQ_THEME.afterLine : EQ_THEME.beforeLine;
     ctx.beginPath();
     trace(ctx, points);
     ctx.stroke();

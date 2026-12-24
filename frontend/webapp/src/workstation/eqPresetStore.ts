@@ -11,12 +11,11 @@ import { scheduleNodePreview } from './wsSync';
 import { bridge, nodeStates, popup } from './wsState';
 
 export const eqPresetState = reactive<{
-  library: EqPresetLibrary | null;
-  loading: boolean;
+  library: EqPresetLibrary | null; // null and no error: still loading
   busy: boolean;
   error: string; // shown in the bar; the equalizer itself keeps working
   chosenPitch: VoicePitch | null;
-}>({ library: null, loading: false, busy: false, error: '', chosenPitch: null });
+}>({ library: null, busy: false, error: '', chosenPitch: null });
 
 let loadSerial = 0; // a reply for an earlier opening of the popup is dropped
 let fetchedFor: NodeBaseState | null = null; // the popup state the library was fetched for
@@ -26,6 +25,7 @@ export type PresetChange = { outcome: 'done' } | { outcome: 'notSent' | 'failed'
 
 const NOT_SENT: PresetChange = { outcome: 'notSent', error: PRESET_TEXT.notSent };
 
+/** The settings in the open equalizer popup, or null. */
 const openState = (): NodeBaseState | null => (popup.nodeType === 'eq' ? popup.tempState : null);
 
 guardActivePreset(() => {
@@ -43,19 +43,18 @@ export async function loadEqLibrary(): Promise<boolean> {
   eqPresetState.busy = false;
   eqPresetState.error = '';
   eqPresetState.chosenPitch = parsePresetKey(openState()?._activePreset)?.pitch ?? eqPresetState.chosenPitch;
-  eqPresetState.loading = bridge.online;
   if (!bridge.online) {
     eqPresetState.error = PRESET_TEXT.offline;
     return false;
   }
   const reply = await fetchLibrary();
   if (serial !== loadSerial) return false;
-  eqPresetState.loading = false;
   if (reply.ok) eqPresetState.library = reply.library;
   else eqPresetState.error = `${PRESET_TEXT.loadFailed}: ${reply.error}`;
   return reply.ok;
 }
 
+/** Put a preset into the open popup and let it be heard. */
 function apply(state: NodeBaseState, key: string): boolean {
   const library = eqPresetState.library;
   if (!library || !loadPreset(state, library, key)) return false;
@@ -64,6 +63,7 @@ function apply(state: NodeBaseState, key: string): boolean {
   return true;
 }
 
+/** Load the preset picked in the list; false when it is not known. */
 export function choosePreset(value: string): boolean {
   const state = openState();
   const library = eqPresetState.library;
@@ -71,6 +71,7 @@ export function choosePreset(value: string): boolean {
   return state && key ? apply(state, key) : false;
 }
 
+/** Load the active preset for another pitch and keep that pitch for the next presets. */
 export function choosePitch(pitch: VoicePitch): boolean {
   const state = openState();
   const library = eqPresetState.library;

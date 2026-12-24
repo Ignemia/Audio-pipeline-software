@@ -94,3 +94,17 @@ test('EQ-U3: release sends the last position at once', () => {
   clock.advance(200);
   assert.equal(sent.filter((v) => v === 2).length, 1);
 });
+
+test('a cancelled update is not sent, and the next one is', () => {
+  const clock = fakeClock();
+  const sent: number[] = [];
+  const throttle = createThrottle<number>((value) => sent.push(value), 40, clock);
+  throttle.push(1);
+  throttle.push(2);
+  throttle.cancel();
+  clock.advance(200);
+  throttle.flush();
+  assert.deepEqual(sent, [1]);
+  throttle.push(3);
+  assert.deepEqual(sent, [1, 3]);
+});

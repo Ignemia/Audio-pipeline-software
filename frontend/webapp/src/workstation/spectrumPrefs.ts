@@ -34,11 +34,13 @@ export const spectrumPrefs = reactive({
   viewAb: readChoice(VIEW_AB_KEY),
 });
 
+/** Show or hide the spectrum; true when the choice was remembered. */
 export function toggleShowSpectrum(): boolean {
   spectrumPrefs.showSpectrum = !spectrumPrefs.showSpectrum;
   return writeChoice(SHOW_KEY, spectrumPrefs.showSpectrum);
 }
 
+/** Show or hide the level before the equalizer; true when the choice was remembered. */
 export function toggleViewAb(): boolean {
   spectrumPrefs.viewAb = !spectrumPrefs.viewAb;
   return writeChoice(VIEW_AB_KEY, spectrumPrefs.viewAb);

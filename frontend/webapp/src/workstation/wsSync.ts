@@ -284,8 +284,6 @@ export function syncNodeParams(
   return send;
 }
 
-let eqGeneration = 0; // a cancel drops equalizer updates still waiting in the throttle
-
 function sendPreview(nodeId: NodeId, snapshot: NodeBaseState): void {
   const serial = (previewSerials.get(nodeId) ?? 0) + 1;
   previewSerials.set(nodeId, serial);
@@ -293,10 +291,8 @@ function sendPreview(nodeId: NodeId, snapshot: NodeBaseState): void {
 }
 
 // The equalizer is throttled, not debounced, so the sound follows a drag (EQ-U3).
-const eqThrottle = createThrottle<{ snapshot: NodeBaseState; generation: number }>(
-  ({ snapshot, generation }) => {
-    if (generation === eqGeneration) sendPreview('eq', snapshot);
-  },
+const eqThrottle = createThrottle<NodeBaseState>(
+  (snapshot) => sendPreview('eq', snapshot),
   EQ_DRAG_INTERVAL_MS,
   { now: () => performance.now(), schedule: (run, delayMs) => void window.setTimeout(run, delayMs) }
 );
@@ -304,7 +300,7 @@ const eqThrottle = createThrottle<{ snapshot: NodeBaseState; generation: number 
 export function cancelNodePreview(): boolean {
   if (previewTimerId) window.clearTimeout(previewTimerId);
   previewTimerId = null;
-  eqGeneration += 1;
+  eqThrottle.cancel();
   return true;
 }
 
@@ -316,7 +312,7 @@ export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseSta
   if (!bridge.online || !nodeId || !stateObj) return false;
   const snapshot = deepCopy(stateObj);
   if (nodeId === 'eq') {
-    eqThrottle.push({ snapshot, generation: eqGeneration });
+    eqThrottle.push(snapshot);
     return true;
   }
   cancelNodePreview();

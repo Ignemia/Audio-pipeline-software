@@ -2,12 +2,13 @@
 // Equalizer plot with point and tangent-handle dragging. The lines are the backend's. The live
 // spectrum is drawn on its own canvas behind, outside Vue's reactivity (M-15).
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
+import { EqCurveTypes } from '../../constants/eqCurveTypes';
 import type { NodeBaseState } from '../../types/pipeline';
 import { drawEqCanvas, type EqHandle, type EqPoint } from '../../workstation/eqCanvas';
 import { snapGain } from '../../workstation/eqGeometry';
 import { clampBandFrequency } from '../../workstation/eqMath';
 import { plotNotice } from '../../workstation/eqPlotNotice';
-import { nearestItem, PLOT_MARGIN, plotCursor, ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
+import { HANDLE_MIN_HZ_RATIO, nearestItem, PLOT_MARGIN, plotCursor, ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
 import { spectrumStatus, spectrumStream } from '../../workstation/spectrumFeed';
 import { outputGainInSpectrum, paintSpectrumLayer } from '../../workstation/spectrumLayer';
 import { spectrumPrefs } from '../../workstation/spectrumPrefs';
@@ -49,6 +50,7 @@ const notice = computed(() => plotNotice({
   spectrumQuiet: spectrumStatus.quiet,
 }));
 
+/** One of the per-band lists of the settings, empty when missing. */
 const list = (key: string): number[] => (Array.isArray(props.s[key]) ? (props.s[key] as number[]) : []);
 
 watchEffect(() => {
@@ -59,7 +61,7 @@ watchEffect(() => {
     slopes: [...list('slopes')],
     slopeManual: [...list('slopeManual')],
     response: eqResponse.value,
-    showHandles: props.adv && props.s.curveType === 'handles',
+    showHandles: props.adv && props.s.curveType === EqCurveTypes.HANDLES,
     hovered: hovered.value,
     dragged: dragged.value,
   });
@@ -67,6 +69,7 @@ watchEffect(() => {
   handles = res ? res.handles : [];
 }, { flush: 'post' });
 
+/** Pointer position in canvas pixels, with the canvas size. */
 function localXY(e: PointerEvent): { x: number; y: number; w: number; h: number } {
   const el = canvas.value as HTMLCanvasElement;
   const rect = el.getBoundingClientRect();
@@ -85,20 +88,25 @@ function freedom(e: PointerEvent): { gain: boolean; frequency: boolean } {
   return { gain: !props.s.lockVertical, frequency: props.adv && props.s.lockHorizontal === false && !e.shiftKey };
 }
 
+/** Mouse pointer for what lies under it. */
 function setCursor(e: PointerEvent, item: EqPoint | EqHandle | null, grabbing: boolean): void {
   if (!canvas.value) return;
   const free = item && 'side' in item ? { gain: true, frequency: true } : freedom(e);
   canvas.value.style.cursor = item ? plotCursor(free, grabbing) : 'crosshair';
 }
 
+/** Set the slope of a point so that its handle follows the pointer. */
 function moveHandle(at: ReturnType<typeof localXY>, hz: number, grabbed: EqHandle): void {
   const i = grabbed.index;
   const f = list('frequencies');
-  const beside = grabbed.side < 0 ? Math.min(hz, f[i] * 0.97) : Math.max(hz, f[i] * 1.03);
+  const beside = grabbed.side < 0
+    ? Math.min(hz, f[i] / HANDLE_MIN_HZ_RATIO)
+    : Math.max(hz, f[i] * HANDLE_MIN_HZ_RATIO);
   const slope = slopeFromPointer(f[i], list('gains')[i], beside, yToDb(at.y, at.h));
   Object.assign(props.s, withSlope(f.length, list('slopes'), list('slopeManual'), i, slope));
 }
 
+/** Move the grabbed point or handle and let the change be heard. */
 function drag(e: PointerEvent): void {
   const at = localXY(e);
   const hz = ratioToHz((at.x - PLOT_MARGIN) / (at.w - 2 * PLOT_MARGIN));
@@ -113,6 +121,7 @@ function drag(e: PointerEvent): void {
   scheduleNodePreview('eq', props.s);
 }
 
+/** Grab the point or handle under the pointer. */
 function onDown(e: PointerEvent): void {
   const { x, y } = localXY(e);
   const hit = itemAt(x, y);
@@ -124,6 +133,7 @@ function onDown(e: PointerEvent): void {
   e.preventDefault();
 }
 
+/** Drag what is grabbed, else highlight what could be. */
 function onMove(e: PointerEvent): void {
   if (dragged.value !== -1) {
     drag(e);
@@ -135,6 +145,7 @@ function onMove(e: PointerEvent): void {
   setCursor(e, hit, false);
 }
 
+/** Let go and send the final position at once (EQ-U3). */
 function onUp(e: PointerEvent): void {
   if (dragged.value === -1) return;
   dragged.value = -1;

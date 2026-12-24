@@ -1,4 +1,5 @@
 // Voice presets of the equalizer (M-14 task 14-002): names, labels and tolerances of the preset bar.
+import { EqCurveTypes, type EqCurveType } from './eqCurveTypes.ts';
 
 /** How high the voice is that a preset curve is made for. */
 export type VoicePitch = 'low' | 'general' | 'high';
@@ -18,7 +19,7 @@ export const FLAT_PRESET_ID = 'flat';
 export const PRESET_KEY_SEPARATOR = ':';
 export const OWN_PRESET_PREFIX = 'own';
 /** The curve type of every built-in preset. */
-export const BUILTIN_CURVE_TYPE = 'pchip';
+export const BUILTIN_CURVE_TYPE: EqCurveType = EqCurveTypes.PCHIP;
 export const PRESET_NAME_MAX = 40;
 
 // A curve still counts as the loaded preset when it differs by less than this (rounding on the way).

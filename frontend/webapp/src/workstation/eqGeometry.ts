@@ -1,7 +1,8 @@
 // Pure gain rules of the equalizer popup (DSP_SPECIFICATION 8.1 and 8.3).
+import { EQ_MAX_DB } from '../constants/eqLimits.ts';
+
 export type GainTag = 'HP' | 'LP' | 'CUT';
 
-export const EQ_MAX_DB = 18;
 const STEPS_PER_DB = 10;
 const GAIN_TAG_TITLES: Record<GainTag, string> = {
   HP: 'High-pass: everything below this band is removed',

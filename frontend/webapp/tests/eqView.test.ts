@@ -18,13 +18,11 @@ test('a band count outside 3 to 32 is clamped', () => {
   assert.equal(bandLists(bandFrequencies(10), new Array(10).fill(0), 1).bandCount, 3);
 });
 
-test('a ten-band preset keeps its own frequencies at ten bands and is resampled otherwise', () => {
+test('a ten-band preset sits on its own frequencies', () => {
   const preset = [-14, -8, -5, -6, -2, 1, 4, 6, 2.5, 0];
-  assert.deepEqual(presetLists(preset, 10).gains, preset);
-  assert.deepEqual(presetLists(preset, 10).frequencies, bandFrequencies(10));
-  const seven = presetLists(preset, 7);
-  assert.equal(seven.gains.length, 7);
-  assert.deepEqual(seven.frequencies, bandFrequencies(7));
+  assert.deepEqual(presetLists(preset).gains, preset);
+  assert.deepEqual(presetLists(preset).frequencies, bandFrequencies(10));
+  assert.equal(presetLists(preset).bandCount, 10);
 });
 
 test('a typed or dragged frequency stays at least 4.9 Hz from its neighbours', () => {

@@ -19,7 +19,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
       nodeStates.denoise.limit = 28; nodeStates.denoise.preset = 'balanced';
       nodeStates.comp.thresh = -18; nodeStates.comp.ratio = 3.2; nodeStates.comp.makeup = 3.5;
       nodeStates.comp.whisperBoost = 5.0; nodeStates.comp.yellTame = 50; nodeStates.comp.targetVol = 0.0;
-      Object.assign(nodeStates.eq, presetLists([-14.0, -8.0, -5.0, -6.0, -2.0, 1.0, 4.0, 6.0, 2.5, 0.0], 10));
+      Object.assign(nodeStates.eq, presetLists([-14.0, -8.0, -5.0, -6.0, -2.0, 1.0, 4.0, 6.0, 2.5, 0.0]));
       nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_FAST; nodeStates.limiter.release = LimiterUiConstants.FAST_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.FAST_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.FAST_HOLD_MS;
       nodeStates.input.trim = 0.0;
     }
@@ -33,7 +33,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
       nodeStates.denoise.limit = 35; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -20; nodeStates.comp.ratio = 3.5; nodeStates.comp.makeup = 4.0;
       nodeStates.comp.whisperBoost = 5.5; nodeStates.comp.yellTame = 60; nodeStates.comp.targetVol = 0.0;
-      Object.assign(nodeStates.eq, presetLists([-14.0, -8.0, -5.5, -6.0, -3.0, 1.0, 4.5, 6.0, 1.5, -2.0], 10));
+      Object.assign(nodeStates.eq, presetLists([-14.0, -8.0, -5.5, -6.0, -3.0, 1.0, 4.5, 6.0, 1.5, -2.0]));
       nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_FAST; nodeStates.limiter.release = LimiterUiConstants.FAST_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.FAST_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.FAST_HOLD_MS;
       nodeStates.input.trim = 0.0;
     }
@@ -47,7 +47,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
       nodeStates.denoise.limit = 44; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -19; nodeStates.comp.ratio = 3.8; nodeStates.comp.makeup = 4.0;
       nodeStates.comp.whisperBoost = 6.0; nodeStates.comp.yellTame = 65; nodeStates.comp.targetVol = 0.0;
-      Object.assign(nodeStates.eq, presetLists([-15.0, -10.0, -6.0, -5.5, -2.5, 0.5, 4.0, 6.0, 2.0, -3.0], 10));
+      Object.assign(nodeStates.eq, presetLists([-15.0, -10.0, -6.0, -5.5, -2.5, 0.5, 4.0, 6.0, 2.0, -3.0]));
       nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_FAST; nodeStates.limiter.release = LimiterUiConstants.FAST_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.FAST_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.FAST_HOLD_MS;
       nodeStates.input.trim = 0.0;
     }
@@ -62,7 +62,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
       nodeStates.denoise.limit = 22; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -26; nodeStates.comp.ratio = 4.5; nodeStates.comp.makeup = 6.5;
       nodeStates.comp.whisperBoost = 8.0; nodeStates.comp.yellTame = 55; nodeStates.comp.targetVol = 0.0;
-      Object.assign(nodeStates.eq, presetLists([-6.0, 0.0, 5.5, 4.0, -5.0, -2.0, 3.0, 6.0, 2.0, -3.0], 10));
+      Object.assign(nodeStates.eq, presetLists([-6.0, 0.0, 5.5, 4.0, -5.0, -2.0, 3.0, 6.0, 2.0, -3.0]));
       nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_SMOOTH; nodeStates.limiter.release = LimiterUiConstants.SMOOTH_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.SMOOTH_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.SMOOTH_HOLD_MS;
     }
   },
@@ -76,7 +76,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
       nodeStates.denoise.limit = 40; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -24; nodeStates.comp.ratio = 4.0; nodeStates.comp.makeup = 5.5;
       nodeStates.comp.whisperBoost = 7.5; nodeStates.comp.yellTame = 60; nodeStates.comp.targetVol = 0.0;
-      Object.assign(nodeStates.eq, presetLists([-8.0, -2.0, 5.0, 3.5, -5.5, -2.5, 3.5, 6.0, 1.5, -4.0], 10));
+      Object.assign(nodeStates.eq, presetLists([-8.0, -2.0, 5.0, 3.5, -5.5, -2.5, 3.5, 6.0, 1.5, -4.0]));
       nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_SMOOTH; nodeStates.limiter.release = LimiterUiConstants.SMOOTH_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.SMOOTH_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.SMOOTH_HOLD_MS;
     }
   },
@@ -89,7 +89,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
       nodeStates.denoise.limit = 24; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -22; nodeStates.comp.ratio = 4.0; nodeStates.comp.makeup = 5.0; nodeStates.comp.knee = 8.0;
       nodeStates.comp.whisperBoost = 6.5; nodeStates.comp.yellTame = 55; nodeStates.comp.targetVol = 0.0;
-      Object.assign(nodeStates.eq, presetLists([-12.0, -6.0, 4.5, -4.5, -2.5, 0.0, 3.5, 6.0, 3.0, -1.0], 10));
+      Object.assign(nodeStates.eq, presetLists([-12.0, -6.0, 4.5, -4.5, -2.5, 0.0, 3.5, 6.0, 3.0, -1.0]));
       nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_SMOOTH; nodeStates.limiter.release = LimiterUiConstants.SMOOTH_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.SMOOTH_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.SMOOTH_HOLD_MS;
       nodeStates.input.trim = 0.0;
     }
