@@ -5,6 +5,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+
 
 def Run_Network_Size(model: dict[str, Any]) -> dict[str, int] | None:
     """Return the hidden neurons and connections of a stored network; None without one.
@@ -81,6 +83,8 @@ def Run_Time_Left(row: dict[str, Any], planned: float, now: float = 0.0) -> str:
         shared = status.get("left_seconds")
         if state not in ("running", "paused") or (limit <= 0.0 and shared is None):
             return ""
+        if shared is None and limit >= 60.0 * K.NO_LIMIT_MINUTES:
+            return "until the others finish"
         left = limit - float(status.get("trained_seconds") or 0.0)
         left = left if shared is None else float(shared)
         if state == "running" and not status.get("waiting"):

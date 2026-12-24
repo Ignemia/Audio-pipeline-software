@@ -12,7 +12,7 @@ SLOTS: dict[str, int] = {"neat": 6, "gru": 6, "hybrid": 3}
 
 
 class TestRoundSchedule:
-    """GRU, then HYBRID 5, the handover, HYBRID 3 and 4 with NEAT 2 to 5, and the end."""
+    """GRU, HYBRID 5, NEAT 5, the handover, HYBRID 3 and 4 with NEAT 1 to 4, and the end."""
 
     @staticmethod
     def c_Rows() -> dict[tuple[str, int], dict[str, Any]]:
@@ -56,16 +56,20 @@ class TestRoundSchedule:
             assert not schedule.m_is_handover(list(runs.values()), SLOTS)
             runs["hybrid", 4].update(state="running", rating=0.5)  # round 1: any network counts
             assert schedule.m_is_handover(list(runs.values()), SLOTS)
-            assert self.c_Turns(schedule, runs) == {("hybrid", 0), ("hybrid", 1), ("neat", 0)}
+            assert self.c_Turns(schedule, runs) == {("hybrid", 0), ("hybrid", 1)}
+            runs["hybrid", 4]["status"] = {"trained_seconds": 299.0}
+            assert ("neat", 4) not in self.c_Turns(schedule, runs), "not 5 minutes yet"
+            runs["hybrid", 4]["status"] = {"trained_seconds": 300.0}
+            assert self.c_Turns(schedule, runs) == {("hybrid", 0), ("hybrid", 1), ("neat", 4)}
             ended = schedule.m_must_end(list(runs.values()), SLOTS)
             assert set(ended) == {runs[place]["folder"] for place in gru}
             for place in gru:
                 runs[place]["state"] = "finished"
-            for place in (("hybrid", 0), ("hybrid", 1), ("neat", 0)):
+            for place in (("hybrid", 0), ("hybrid", 1), ("neat", 4)):
                 runs[place]["state"] = "running"
             assert self.c_Turns(schedule, runs) == set()
             runs["hybrid", 0]["state"] = runs["hybrid", 1]["state"] = "finished"
-            second = {("hybrid", 2), ("hybrid", 3), *(("neat", seed) for seed in range(1, 5))}
+            second = {("hybrid", 2), ("hybrid", 3), *(("neat", seed) for seed in range(4))}
             assert self.c_Turns(schedule, runs) == second
             for place in second:
                 runs[place]["state"] = "running"
@@ -73,7 +77,7 @@ class TestRoundSchedule:
             for place in second:
                 runs[place]["state"] = "finished"
             last = schedule.m_must_end(list(runs.values()), SLOTS)
-            assert set(last) == {runs["hybrid", 4]["folder"], runs["neat", 0]["folder"]}
+            assert set(last) == {runs["hybrid", 4]["folder"], runs["neat", 4]["folder"]}
         except Exception:
             raise
         finally:

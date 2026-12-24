@@ -6,12 +6,13 @@ from pathlib import Path
 import pytest
 
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.training_settings import TrainingSettings
 
 
 class TestRoundClock:
-    """Typed minutes, and the minutes of a run; HYBRID 5 and NEAT 1 go on longer."""
+    """Typed minutes, and the minutes of a run; HYBRID 5 and NEAT 5 have no limit."""
 
     def test_typed_minutes(self, tmp_path: Path) -> None:
         """They are stored for all windows; impossible ones change nothing."""
@@ -36,7 +37,7 @@ class TestRoundClock:
             pass
 
     def test_minutes_of_a_run(self, tmp_path: Path) -> None:
-        """A shorter limit of the runner stays; the two long runs get 35 of 15 minutes."""
+        """A shorter limit of the runner stays; HYBRID 5 and NEAT 5 have none."""
         try:
             clock = RoundClock(EvolutionRunStore(tmp_path))
             plan = TrainingSettings("hybrid")
@@ -44,10 +45,11 @@ class TestRoundClock:
             plan.m_change({"minutes": 4})
             assert clock.m_limit(plan, ("hybrid", 1)) == 4.0
             long = TrainingSettings("hybrid")
-            assert clock.m_limit(long, ("hybrid", 4)) == pytest.approx(35.0)
-            assert long.m_get("final_share") == pytest.approx(25 * 15 / 35, abs=0.01)
+            assert clock.m_limit(long, ("hybrid", 4)) == K.NO_LIMIT_MINUTES
+            assert long.m_get("minutes") == K.NO_LIMIT_MINUTES
             neat = TrainingSettings("neat")
-            assert clock.m_limit(neat, ("neat", 0)) == pytest.approx(35.0)
+            assert clock.m_limit(neat, ("neat", 4)) == K.NO_LIMIT_MINUTES
+            assert clock.m_limit(TrainingSettings("neat"), ("neat", 0)) == 15.0
         except Exception:
             raise
         finally:

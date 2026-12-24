@@ -26,6 +26,7 @@ class EvolvedTorchNetwork:
     BIAS_LIMIT: float = 6.0
     TIME_CONSTANT_MAX: float = 60.0
     CLIP: float = 1.0
+    BYTES_PER_VALUE: int = 22  # card memory of a training step per network, scene, hop and row
 
     def __init__(self, torch: Any, genomes: list[Any], inputs: int, device: Any) -> None:
         """Lay out the networks and copy their values into trainable tensors."""
@@ -83,6 +84,15 @@ class EvolvedTorchNetwork:
             ]
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize EvolvedTorchNetwork: {exc}") from exc
+        finally:
+            pass
+
+    def m_get_memory(self, scenes: int, hops: int) -> int:
+        """Return about how many bytes of the card one training step of all networks takes."""
+        try:
+            return self.BYTES_PER_VALUE * len(self.__m_genomes) * scenes * hops * sum(self.__m_rows)
+        except Exception:
+            raise
         finally:
             pass
 

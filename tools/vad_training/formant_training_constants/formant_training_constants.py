@@ -105,3 +105,6 @@ class FormantTrainingConstants:
     HIGH_FORMANT_ON_PROBABILITY: float = 0.10
     DEFAULT_RUN_DIR: str = "data/vad/fp1/runs"
     DATA_DIR: str = "data/vad/fp1"
+    # HYBRID 5 and NEAT 5: the round's schedule ends them, not their own time
+    NO_LIMIT_MINUTES: float = 10_000.0
+    ENDLESS_PACE_MINUTES: float = 35.0  # over which an endless HYBRID run calms down as it learns

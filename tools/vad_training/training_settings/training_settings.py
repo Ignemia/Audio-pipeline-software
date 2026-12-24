@@ -110,6 +110,8 @@ class TrainingSettings:
             ("minutes", "Longest training per run, minutes", 0.1, 10_000, 15, False),
             ("population", "Networks per generation", 4, 2000, 48, True),
             ("group", "Networks trained at once (more: faster, needs memory)", 1, 500, 48, True),
+            ("step_memory", "Most card memory for those, MB (larger networks: smaller groups)",
+             256, 24_576, 2048, True),
             ("train_seconds", "Training per network and generation, seconds", 0.1, 3600, 12, False),
             ("final_share", "Time for the final training of the winner, %", 0, 90, 25, False),
             ("survivors", "Best networks that breed, %", 1, 100, 24, False),

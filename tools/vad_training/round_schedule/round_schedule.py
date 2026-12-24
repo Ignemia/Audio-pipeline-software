@@ -11,8 +11,9 @@ from tools.vad_training.round_clock import RoundClock
 
 
 class RoundSchedule:
-    """GRU; then HYBRID 5 from minute 9:30; at the handover HYBRID 1, 2 and NEAT 1; when 1 and 2
-    are over HYBRID 3, 4 and NEAT 2 to 5. HYBRID 5 and NEAT 1 end with the others.
+    """GRU; HYBRID 5 from minute 9:30, and NEAT 5 once HYBRID 5 has trained 5 minutes; at the
+    handover HYBRID 1 and 2; when those are over HYBRID 3, 4 and NEAT 1 to 4. HYBRID 5 and NEAT 5
+    have no time limit and end when all other HYBRID and NEAT runs are over.
 
     The handover is the first of: HYBRID 5 beats the best network of the round before, or the GRU
     time is up. Then the GRUs end. A method without runners holds nobody up.
@@ -116,7 +117,7 @@ class RoundSchedule:
         """True from the handover on."""
         try:
             places = {self.s_Place(row): row for row in rows}
-            started = (("hybrid", 0), ("hybrid", 1), ("neat", 0))
+            started = (("hybrid", 0), ("hybrid", 1))
             if any(places.get(place, {}).get("state", "waiting") != "waiting" for place in started):
                 return True
             if self.__m_gru_over(rows, slots):
@@ -140,9 +141,7 @@ class RoundSchedule:
             handover = self.m_is_handover(rows, slots)
             second = handover and self.__m_over(rows, slots, (("hybrid", 0), ("hybrid", 1)))
             places = {self.s_Place(row): row for row in rows}
-            first = places.get(("hybrid", 4))
-            heard = first is None or first["rating"] is not None or first["state"] in self.ENDED
-            heard = heard or slots.get("hybrid", 0) < 1
+            due = self.__m_long_neat_due(places.get(("hybrid", 4)), handover, slots)
             allowed: list[dict[str, Any]] = []
             for row in ready:
                 kind, seed = self.s_Place(row)
@@ -154,7 +153,7 @@ class RoundSchedule:
                 elif kind == "hybrid":
                     may = handover if seed < 2 else second
                 else:
-                    may = handover and heard if seed == 0 else second
+                    may = due if seed == 4 else second
                 if may:
                     allowed.append(row)
             return sorted(allowed, key=lambda row: self.s_Place(row)[0] == "neat")
@@ -187,12 +186,26 @@ class RoundSchedule:
             live = [row for row in rows if row["state"] in self.LIVE]
             if self.m_is_handover(rows, slots):
                 ending += [r["folder"] for r in live if self.s_Place(r)[0] == "gru"]
-            last = (("hybrid", 2), ("hybrid", 3), *(("neat", seed) for seed in range(1, 5)))
+            last = tuple((kind, seed) for kind in ("hybrid", "neat") for seed in range(4))
             planned = any(self.s_Place(row) in last for row in rows)
             if planned and self.__m_over(rows, slots, last):
-                long = (("hybrid", 4), ("neat", 0))
+                long = RoundClock.LONG_RUNS
                 ending += [r["folder"] for r in live if self.s_Place(r) in long]
             return ending
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_long_neat_due(
+        self, long: dict[str, Any] | None, handover: bool, slots: dict[str, int]
+    ) -> bool:
+        """True when NEAT 5 may start: HYBRID 5 has trained long enough, or never will."""
+        try:
+            if long is None or slots.get("hybrid", 0) < 1 or long["state"] in self.ENDED:
+                return handover
+            trained = float(long.get("status", {}).get("trained_seconds", 0.0))
+            return trained >= 60.0 * self.__m_clock.m_get()[RoundClock.AFTER]
         except Exception:
             raise
         finally:
