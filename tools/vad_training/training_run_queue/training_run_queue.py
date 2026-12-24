@@ -19,6 +19,7 @@ from tools.vad_training.round_pipeline import RoundPipeline
 from tools.vad_training.round_schedule import RoundSchedule
 from tools.vad_training.run_measurer import RunMeasurer
 from tools.vad_training.run_watch import RunWatch
+from tools.vad_training.runner_places import RunnerPlaces
 from tools.vad_training.training_clock import TrainingClock
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_run_queue.utils import (
@@ -74,6 +75,8 @@ class TrainingRunQueue:
             self.__m_round: RoundClock = RoundClock(store)
             self.__m_schedule: RoundSchedule = RoundSchedule(store)
             self.__m_watch: RunWatch = RunWatch(store)
+            self.__m_places: RunnerPlaces = RunnerPlaces()
+            self.__m_full: bool = False  # nothing fits on the card although a run could start
             # what the queue process knows about its work; the window never uses it
             self.__m_clock: TrainingClock = TrainingClock(0.0)
             self.__m_slots: dict[str, int] = {}
@@ -306,6 +309,7 @@ class TrainingRunQueue:
                 return False
             tried -= {r["folder"] for r in rows if r["state"] == "again"} - set(active)
             Queue_Update_Tried(rows, self.__m_seen, tried)
+            self.__m_places.m_keep(rows, list(active), slots, tried)
             Queue_Second_Chance(rows, set(active), tried, self.__m_repeated)
             self.__m_watch.m_end_silent(
                 rows, self.__m_active, self.__m_translator, self.__m_translation
@@ -324,7 +328,8 @@ class TrainingRunQueue:
             waits = self.__m_translator is not None
             ready = plan.m_turns(rows, ready, slots, waits)
             plan.m_end(rows, slots, set(active))
-            clock.m_tick(Queue_Is_Training(rows, ready, set(active), slots))
+            could = [] if self.__m_full else ready  # waiting for memory counts as training
+            clock.m_tick(Queue_Is_Training(rows, could, set(active), slots))
             ready = ready if clock.m_may_start() else []
             if order.m_share(rows):
                 print("a better network was sent into running NEAT runs", flush=True)
@@ -336,8 +341,15 @@ class TrainingRunQueue:
             chosen = self.m_choose(ready, rows, set(active), slots)
             values = self.__m_round.m_get()
             self.__m_governor.m_set_limit(values[RoundClock.CARD] / 100.0)
-            if chosen is not None and Queue_Has_Room(self.__m_governor, chosen, active, values):
-                self.__m_begin(Queue_Family(chosen, ready, slots))
+            self.__m_full = False
+            while chosen is not None:  # one that does not fit must not hold up smaller ones
+                if Queue_Has_Room(self.__m_governor, chosen, active, values):
+                    self.__m_begin(Queue_Family(chosen, ready, slots))
+                    break
+                self.__m_places.m_say_full(chosen)
+                ready = [row for row in ready if row["spec"]["kind"] != chosen["spec"]["kind"]]
+                chosen = self.m_choose(ready, rows, set(active), slots)
+                self.__m_full = chosen is None
             time.sleep(self.CHECK_SECONDS)
             return False
         except Exception:

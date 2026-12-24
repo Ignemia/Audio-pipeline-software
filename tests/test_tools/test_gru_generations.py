@@ -129,11 +129,15 @@ class TestGruGenerations:
             best = min(pool, key=lambda child: child.m_error)
             found = maker.m_breed(pool, 5)
             assert len(found) == 5 and found == sorted(found, key=lambda child: child.m_error)
-            same = [child for child in found if child.m_origin == f"{best.m_origin}, unchanged"]
+            same = [child for child in found if child.m_way == GruRecombiner.KEPT]
             assert len(same) == 1 and same[0].m_values is best.m_values
             assert found[0].m_error <= best.m_error
-            assert len({(child.m_parents, child.m_way) for child in found}) == 5, "variety"
-            assert {child.m_way for child in found} >= {"average", "joined"}
+            crosses = [child for child in found if child is not same[0]]
+            assert all(len(set(child.m_parents)) == 2 for child in crosses), "two different GRUs"
+            assert len({child.m_parents for child in crosses}) == 4, "no pair twice"
+            names = {name for child in crosses for name in child.m_parents}
+            assert names == {f"GRU {number + 1}" for number in range(4)}, "every GRU is a parent"
+            assert maker.m_final(pool).m_error <= found[0].m_error
             alone = maker.m_breed(pool[:1], 1, joins=False)
             assert GruStack.s_Widths(alone[0].m_values) == (6, 6)
         except Exception:

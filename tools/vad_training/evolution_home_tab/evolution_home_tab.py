@@ -253,7 +253,7 @@ class EvolutionHomeTab:
                      f"{100 * (1.0 - top['auc']):.1f} % \u00b7 "
                      f"{TrainingRating.s_DescribeKinds(top['facts'])}{count}"
             )
-            mark = (top["folder"], top["best"])
+            mark = (top["folder"], top["best"], top["rating"])
             if mark != self.__m_drawn:
                 model = self.__m_store.m_read_model(Path(top["folder"]))
                 if model is not None:

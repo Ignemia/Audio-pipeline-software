@@ -21,9 +21,11 @@ from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Errors,
     Formant_Found,
     Formant_Guided_Type,
+    Formant_Judged,
     Formant_Look_Back,
     Formant_Make_Guided,
     Formant_Parents,
+    Formant_Rate_Winners,
     Formant_Read_Best,
     Formant_Restore,
     Formant_Scores,
@@ -211,17 +213,21 @@ class FormantNeatTrainer:
             pass
 
     def __m_judge(self, members: list[Any], losses: np.ndarray, seconds: float) -> bool:
-        """Score the batch winners on the fixed dev scenes and keep the best as front runner."""
+        """Judge batch winners and pushed-in networks on dev scenes; the best rated one leads."""
         try:
-            order = np.argsort(losses)[:8]
+            pushed = self.__m_living.reproduction.m_leaders.m_get_placed()
+            order = Formant_Judged(losses, members, pushed)
             winners = [members[index] for index in order]
-            dev_features, dev_labels, dev_bands = self.__m_data["dev"]
+            dev = self.__m_data["dev"]
             evaluator = self.__m_scorer()
             evaluator.m_compile(winners)
-            dev_losses = evaluator.m_evaluate(dev_features, dev_labels, dev_bands)
-            pick = int(np.argmin(dev_losses))
+            dev_losses = evaluator.m_evaluate(*dev)
+            rated = Formant_Rate_Winners(evaluator, self.__m_rating, winners, dev, self.__m_floor)
+            pick = max(range(len(winners)), key=lambda place: (rated[place], -dev_losses[place]))
             score = float(dev_losses[pick])
-            improved = score < min(self.__m_best[0], PopulationEvaluator.INVALID_LOSS)
+            known = self.__m_rating.m_rate(self.__m_facts) if self.__m_facts else -1.0
+            improved = (rated[pick], -score) > (known, -self.__m_best[0])
+            improved = improved and score < PopulationEvaluator.INVALID_LOSS
             if improved:
                 self.__m_best = (score, winners[pick])
                 saved = self.__m_save(self.__m_generation + 1)

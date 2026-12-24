@@ -306,6 +306,40 @@ def Formant_Scores(
         pass
 
 
+def Formant_Judged(losses: np.ndarray, members: list[Any], placed: list[int]) -> list[int]:
+    """Return who is judged on the dev scenes: the 8 lowest errors, then the pushed-in networks.
+
+    The best network of all runs sits in the batches. It seldom has one of the lowest errors there,
+    and without this the run would never call it its own best.
+    """
+    try:
+        order = [int(place) for place in np.argsort(losses)[:8]]
+        pushed = [place for place, member in enumerate(members) if member.key in placed]
+        return order + [place for place in pushed if place not in order]
+    except Exception as exc:
+        raise ValueError(f"the judged networks cannot be named: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Rate_Winners(
+    evaluator: PopulationEvaluator, rating: TrainingRating, genomes: list[Any],
+    scenes: tuple[np.ndarray, np.ndarray, np.ndarray], floor: dict[str, Any],
+) -> list[float]:
+    """Return the rating of networks the evaluator already holds, on the dev scenes."""
+    try:
+        features, labels, targets = scenes
+        rated: list[float] = []
+        for genome, outputs in zip(genomes, evaluator.m_outputs(features), strict=True):
+            facts = Rating_Measure(outputs, labels, targets)
+            rated.append(rating.m_rate({**facts, **Population_Size(genome), "floor": floor}))
+        return rated
+    except Exception as exc:
+        raise ValueError(f"winners cannot be rated: {exc}") from exc
+    finally:
+        pass
+
+
 def Formant_Look_Back(
     population: Any, parents: list[Any], scores: list[float]
 ) -> dict[str, dict[int, Any]]:
