@@ -14,6 +14,7 @@ from src.config.enums import (
 )
 from src.config.environment_constants import EnvironmentConstants
 from src.config.environment_json_keys import EnvironmentJsonKeys
+from src.config.eq_curve_import_rules import EqCurveImportRules
 from src.config.eq_own_preset import EqOwnPreset
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_library_model import EqPresetLibraryModel
@@ -75,6 +76,7 @@ __all__ = [
     "UsageProfile",
     "UsageProfileCatalog",
     "UsageProfileService",
+    "EqCurveImportRules",
     "EqOwnPreset",
     "EqPresetLibraryConstants",
     "EqPresetLibraryModel",
