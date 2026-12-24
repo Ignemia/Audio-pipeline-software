@@ -25,7 +25,8 @@ class EqFilterBank:
         try:
             self.__m_current: BiquadSosCascade = BiquadSosCascade()
             self.__m_next: BiquadSosCascade = BiquadSosCascade()
-            self.__m_gains: list[float] = [1.0, 1.0]
+            self.__m_current_gain: float = 1.0
+            self.__m_next_gain: float = 1.0
             self.__m_design: EqDesign | None = None
             self.__m_primed: bool = False
             self.__m_sample_rate: int = sample_rate
@@ -51,12 +52,14 @@ class EqFilterBank:
             if not self.__m_primed:
                 self.__m_current.m_set_sos(design.m_sos)
                 self.__m_current.m_reset()
-                self.__m_gains[0] = gain
+                self.__m_current_gain = gain
             else:
                 self.__m_next.m_set_sos(design.m_sos)
                 self.__m_next.m_reset()
-                self.__m_gains[1] = gain
-                self.__m_warmup_left = int(EqConstants.WARMUP_MS * self.__m_sample_rate / 1000.0)
+                self.__m_next_gain = gain
+                self.__m_warmup_left = DspUnitConverter.s_MsToSamples(
+                    EqConstants.WARMUP_MS, self.__m_sample_rate
+                )
             self.__m_design = design
             return True
         except Exception:
@@ -81,8 +84,8 @@ class EqFilterBank:
             self.__m_primed = True
             warmed = min(self.__m_warmup_left, count)
             if warmed > 0:
-                self.__m_run(self.__m_current, self.__m_gains[0], src, dst, warmed)
-                self.__m_run(self.__m_next, self.__m_gains[1], src, self.__m_new, warmed)
+                self.__m_run(self.__m_current, self.__m_current_gain, src, dst, warmed)
+                self.__m_run(self.__m_next, self.__m_next_gain, src, self.__m_new, warmed)
                 self.__m_warmup_left -= warmed
                 if self.__m_warmup_left == 0:
                     self.__m_fader.m_start()
@@ -98,14 +101,14 @@ class EqFilterBank:
         """Run the current filters, blended with the next ones while the fade lasts."""
         try:
             if not self.__m_fader.m_is_active():
-                self.__m_run(self.__m_current, self.__m_gains[0], src, dst, count)
+                self.__m_run(self.__m_current, self.__m_current_gain, src, dst, count)
                 return count
             old, new = self.__m_old[:count], self.__m_new[:count]
-            self.__m_run(self.__m_current, self.__m_gains[0], src, old, count)
-            self.__m_run(self.__m_next, self.__m_gains[1], src, new, count)
+            self.__m_run(self.__m_current, self.__m_current_gain, src, old, count)
+            self.__m_run(self.__m_next, self.__m_next_gain, src, new, count)
             if self.__m_fader.m_blend_into(old, new, dst, count) == 0:
                 self.__m_current, self.__m_next = self.__m_next, self.__m_current
-                self.__m_gains[0] = self.__m_gains[1]
+                self.__m_current_gain = self.__m_next_gain
             return count
         except Exception as exc:
             raise RuntimeError("EqFilterBank fade failed") from exc
@@ -136,7 +139,7 @@ class EqFilterBank:
         try:
             if self.__m_is_switching():
                 self.__m_current, self.__m_next = self.__m_next, self.__m_current
-                self.__m_gains[0] = self.__m_gains[1]
+                self.__m_current_gain = self.__m_next_gain
             self.__m_warmup_left = 0
             self.__m_fader.m_reset()
             self.__m_primed = False
@@ -153,8 +156,9 @@ class EqFilterBank:
                 return True
             self.__m_sample_rate = sample_rate
             self.__m_design = None
-            self.__m_current.m_set_sos(np.empty((0, 6), dtype=np.float64))
-            self.__m_gains[0] = 1.0
+            no_sections = np.empty((0, BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
+            self.__m_current.m_set_sos(no_sections)
+            self.__m_current_gain = 1.0
             self.__m_warmup_left = 0
             self.__m_fader.m_configure(sample_rate, EqConstants.CROSSFADE_MS)
             self.__m_primed = False

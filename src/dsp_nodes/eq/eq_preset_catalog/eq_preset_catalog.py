@@ -2,9 +2,7 @@
 
 from typing import ClassVar
 
-from src.dsp_math import CurveType
 from src.dsp_nodes.eq.eq_constants import EqConstants
-from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_voice_preset import EqVoicePreset, VoicePitch
 
 
@@ -138,52 +136,9 @@ class EqPresetCatalog:
     def s_Find(preset_id: object) -> EqVoicePreset | None:
         """Return the preset with this id, or None."""
         try:
-            return next((p for p in EqPresetCatalog.PRESETS if p.m_id == preset_id), None)
-        except Exception:
-            return None
-        finally:
-            pass
-
-    @staticmethod
-    def s_References() -> tuple[str, ...]:
-        """Return the reference of every curve: "flat", "radio:low", "radio:general" and so on."""
-        try:
-            return tuple(
-                reference
-                for preset in EqPresetCatalog.PRESETS
-                for reference in preset.m_list_references()
+            return next(
+                (preset for preset in EqPresetCatalog.PRESETS if preset.m_id == preset_id), None
             )
-        except Exception:
-            return ()
-        finally:
-            pass
-
-    @staticmethod
-    def s_GetPreset(reference: object) -> dict[str, object] | None:
-        """Return the parameters of "id" or "id:pitch", or None; output gain is not part of them.
-
-        Without a pitch the general curve is used; a preset without one needs the pitch.
-        """
-        try:
-            if not isinstance(reference, str):
-                return None
-            preset_id, separator, pitch_text = reference.partition(EqVoicePreset.PITCH_SEPARATOR)
-            preset = EqPresetCatalog.s_Find(preset_id)
-            pitch = VoicePitch.s_TryFromStr(pitch_text) if separator else None
-            if preset is None or (separator and pitch is None):
-                return None
-            gains = preset.m_get_gains(pitch)
-            if gains is None:
-                return None
-            count = len(EqPresetCatalog.FREQUENCIES)
-            return {
-                EqParamKeys.BAND_COUNT: count,
-                EqParamKeys.FREQUENCIES: list(EqPresetCatalog.FREQUENCIES),
-                EqParamKeys.GAINS: [float(gain) for gain in gains],
-                EqParamKeys.SLOPES: [0.0] * count,
-                EqParamKeys.SLOPE_MANUAL: [0] * count,
-                EqParamKeys.CURVE_TYPE: CurveType.PCHIP.value,
-            }
         except Exception:
             return None
         finally:

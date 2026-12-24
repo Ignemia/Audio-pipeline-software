@@ -19,7 +19,7 @@ class CircularArcInterpolator(ICurveInterpolator):
         try:
             if len(knots.m_x) < 2:
                 return knots.m_flat(query_x)
-            x, y = knots.m_x, knots.m_y
+            x, y = knots.m_x, knots.m_y  # points: log2 Hz, dB
             query = np.clip(query_x, x[0], x[-1])
             slopes = PchipInterpolator(x, y).derivative()(x)
             out = np.full(query.shape, float(y[-1]))
@@ -39,24 +39,26 @@ class CircularArcInterpolator(ICurveInterpolator):
     def __m_segment(
         self, x: np.ndarray, y: np.ndarray, slopes: np.ndarray, query: np.ndarray
     ) -> np.ndarray:
-        """Evaluate the biarc of one segment."""
+        """Evaluate the biarc of one segment: x = log2 Hz, y = dB and slopes at its two ends."""
         try:
             secant = (y[1] - y[0]) / (x[1] - x[0])
             steepest = max(abs(secant), abs(slopes[0]), abs(slopes[1]))
             unit = max(self.MIN_DB_PER_OCTAVE, self.SLOPE_HEADROOM * steepest)
             start = np.array([x[0], y[0] / unit])
             end = np.array([x[1], y[1] / unit])
-            t0, t1 = (np.array([1.0, m / unit]) / np.hypot(1.0, m / unit) for m in slopes)
+            start_tangent, end_tangent = (
+                np.array([1.0, slope / unit]) / np.hypot(1.0, slope / unit) for slope in slopes
+            )
             chord = end - start
-            along = float(chord @ (t0 + t1))
-            spread = 2.0 * (1.0 - float(t0 @ t1))
+            along = float(chord @ (start_tangent + end_tangent))
+            spread = 2.0 * (1.0 - float(start_tangent @ end_tangent))
             if spread > self.PARALLEL_LIMIT:
                 length = (np.sqrt(along**2 + spread * float(chord @ chord)) - along) / spread
             else:
-                length = float(chord @ chord) / (4.0 * float(chord @ t1))
-            joint = 0.5 * (start + end + length * (t0 - t1))
-            first = self.__m_arc(start, t0, joint, query)
-            second = self.__m_arc(end, t1, joint, query)
+                length = float(chord @ chord) / (4.0 * float(chord @ end_tangent))
+            joint = 0.5 * (start + end + length * (start_tangent - end_tangent))
+            first = self.__m_arc(start, start_tangent, joint, query)
+            second = self.__m_arc(end, end_tangent, joint, query)
             return unit * np.where(query <= joint[0], first, second)
         except Exception as exc:
             raise RuntimeError("CircularArcInterpolator segment failed") from exc

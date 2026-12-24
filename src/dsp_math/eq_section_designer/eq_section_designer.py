@@ -4,13 +4,13 @@ import math
 
 import numpy as np
 
+from src.dsp_math.dsp_unit_converter import DspUnitConverter
+
 
 class EqSectionDesigner:
     """Writes one equalizer section [b0, b1, b2, 1, a1, a2] into a caller's row."""
 
     MAX_NYQUIST_RATIO: float = 0.45
-    BELL_GAIN_DIVISOR_DB: float = 20.0
-    SHELF_GAIN_DIVISOR_DB: float = 40.0
 
     @staticmethod
     def s_WriteMatchedBell(
@@ -27,7 +27,7 @@ class EqSectionDesigner:
             # Names follow Vicanek 2016: a/b = filter coefficients, A/B = their squared-magnitude
             # terms (big_*), p0..p2 = frequency terms at the centre, r1/r2 = matching targets.
             w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
-            gain = 10.0 ** (abs(gain_db) / EqSectionDesigner.BELL_GAIN_DIVISOR_DB)
+            gain = DspUnitConverter.s_DbToLinear(abs(gain_db))
             damping = 1.0 / (2.0 * math.sqrt(gain) * quality)
             decay = math.exp(-damping * w0)
             if damping <= 1.0:
@@ -105,7 +105,8 @@ class EqSectionDesigner:
                 return False
             # w0 = centre in radians per sample, a0 = common divisor (RBJ cookbook names).
             w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
-            amp = 10.0 ** (gain_db / EqSectionDesigner.SHELF_GAIN_DIVISOR_DB)
+            # The cookbook's A is the square root of the shelf's gain, hence half the dB.
+            amp = DspUnitConverter.s_DbToLinear(gain_db / 2.0)
             cos_w0 = math.cos(w0)
             beta = 2.0 * math.sqrt(amp) * math.sin(w0) / (2.0 * quality)
             plus, minus = amp + 1.0, amp - 1.0

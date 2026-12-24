@@ -5,7 +5,6 @@ import pytest
 from scipy.signal import sosfilt
 
 from src.dsp_math import KWeightingLoudnessMeter
-from src.dsp_nodes.eq import EqPresetCatalog
 from tests.support.eq_probe import EqProbe
 from tests.support.sample_audio import SampleAudio
 from tests.support.sample_audio_constants import SampleAudioConstants
@@ -31,14 +30,14 @@ class TestEqPresetsOnVoices:
         finally:
             pass
 
-    @pytest.mark.parametrize("reference", EqPresetCatalog.s_References())
+    @pytest.mark.parametrize("reference", EqProbe.s_PresetCurves())
     @pytest.mark.parametrize("name", VOICES)
     def test_output_is_finite_and_about_as_loud(self, name: str, reference: str) -> None:
         """Every sample is a number and the loudness moves between -5 and +4 LU."""
         try:
             voice = SampleAudio.s_Named(name, CLIP_S)
             node = EqProbe.c_Node()
-            assert node.m_apply_preset(reference).m_is_ok()
+            assert node.m_apply_parameter_batch(EqProbe.c_PresetParams(reference)).m_is_ok()
             out = EqProbe.c_Run(node, voice)
             assert np.all(np.isfinite(out))
             change = self.c_LoudnessDb(out) - self.c_LoudnessDb(voice)

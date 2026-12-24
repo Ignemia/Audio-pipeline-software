@@ -16,7 +16,7 @@ class CatmullRomInterpolator(ICurveInterpolator):
             if len(knots.m_x) < 2:
                 return knots.m_flat(query_x)
             query = np.clip(query_x, knots.m_x[0], knots.m_x[-1])
-            x, y = knots.m_x, knots.m_y
+            x, y = knots.m_x, knots.m_y  # points: log2 Hz, dB
             secants = np.diff(y) / np.diff(x)
             inner = (y[2:] - y[:-2]) / (x[2:] - x[:-2])
             slopes = np.concatenate([secants[:1], inner, secants[-1:]])

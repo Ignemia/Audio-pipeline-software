@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
 from src.dsp_math.enums import EqSectionKind
 from src.dsp_math.eq_section_designer import EqSectionDesigner
 from src.dsp_math.sos_response_evaluator import SosResponseEvaluator
@@ -31,7 +32,7 @@ class EqGainFitter:
             if count == 0:
                 return np.empty(0, dtype=np.float64)
             fitter = EqGainFitter
-            sos = np.zeros((count, 6), dtype=np.float64)
+            sos = np.zeros((count, BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
             basis = np.zeros((len(grid_hz), count), dtype=np.float64)
             for i, kind in enumerate(kinds):
                 fitter.s_Write(

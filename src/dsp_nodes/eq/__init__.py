@@ -26,6 +26,8 @@ from src.dsp_nodes.eq.eq_node import EqNode
 from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
 from src.dsp_nodes.eq.eq_preset_catalog import EqPresetCatalog
+from src.dsp_nodes.eq.eq_removal_designer import EqRemovalDesigner
+from src.dsp_nodes.eq.eq_response_reporter import EqResponseReporter
 from src.dsp_nodes.eq.eq_settings import EqSettings
 from src.dsp_nodes.eq.eq_telemetry_keys import EqTelemetryKeys
 from src.dsp_nodes.eq.eq_voice_preset import EqVoicePreset, VoicePitch
@@ -39,6 +41,8 @@ __all__ = [
     "EqParameterConfig",
     "EqBandLayout",
     "EqDesigner",
+    "EqRemovalDesigner",
+    "EqResponseReporter",
     "EqDesignSlot",
     "EqDesignWorker",
     "EqFilterBank",

@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 
 from src.dsp_nodes.eq import EqNode
-from src.dsp_nodes.eq.eq_preset_catalog import EqPresetCatalog
 from tests.support.eq_probe import EqProbe
 from tests.support.sample_audio import SampleAudio
 from tests.support.sample_audio_constants import SampleAudioConstants
@@ -111,7 +110,7 @@ class TestSpectrumVoiceSamples:
         finally:
             pass
 
-    @pytest.mark.parametrize("preset", EqPresetCatalog.s_References())
+    @pytest.mark.parametrize("preset", EqProbe.s_PresetCurves())
     @pytest.mark.parametrize("name", ALL_VOICES)
     def test_presets_move_the_voice_by_the_shown_curve(self, name: str, preset: str) -> None:
         """After minus before follows the actual-response line of the popup within 1 dB.
@@ -123,7 +122,7 @@ class TestSpectrumVoiceSamples:
         """
         try:
             node = EqNode(sample_rate=RATE)
-            assert node.m_apply_preset(preset).m_is_ok()
+            assert node.m_apply_parameter_batch(EqProbe.c_PresetParams(preset)).m_is_ok()
             report = node.m_get_response_curve().m_get_data()
             assert report is not None
             freqs, before, after = self.c_Pictures(

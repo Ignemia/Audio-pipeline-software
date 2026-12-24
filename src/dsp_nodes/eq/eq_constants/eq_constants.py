@@ -68,4 +68,3 @@ class EqConstants:
         "EQ lists (frequencies, gains, slopes, slopeManual) must all have bandCount entries"
     )
     MSG_SPACING: str = f"EQ frequencies must rise by at least {MIN_SPACING_HZ} Hz"
-    MSG_UNKNOWN_PRESET: str = "Unknown EQ preset"

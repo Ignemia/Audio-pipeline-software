@@ -25,7 +25,7 @@ class TestEqPresets:
                 "General Boost", "Dynamic Voice", "Less Nasal", "For Extreme Voices",
                 "Walkie Talkie",
             ]  # fmt: skip
-            assert sorted(EqPresetCatalog.s_References()) == sorted(REFERENCES)
+            assert sorted(EqProbe.s_PresetCurves()) == sorted(REFERENCES)
             notes = {p.m_id: p.m_note for p in EqPresetCatalog.s_List() if p.m_note}
             assert notes == {
                 "extreme": "For very high or very deep voices. Keeps them natural; "
@@ -45,7 +45,7 @@ class TestEqPresets:
         try:
             node = EqProbe.c_Node()
             assert node.m_apply_parameter_batch({"outGain": 3.0, "lockVertical": True}).m_is_ok()
-            assert node.m_apply_preset(reference).m_is_ok()
+            assert node.m_apply_parameter_batch(EqProbe.c_PresetParams(reference)).m_is_ok()
             params = node.m_parameters
             assert params["bandCount"] == 15
             assert params["frequencies"] == list(Plan.FREQUENCIES)
@@ -63,7 +63,7 @@ class TestEqPresets:
         """EP-R7, measured from the impulse response of the node."""
         try:
             node = EqProbe.c_Node()
-            assert node.m_apply_preset(reference).m_is_ok()
+            assert node.m_apply_parameter_batch(EqProbe.c_PresetParams(reference)).m_is_ok()
             freqs, measured = EqProbe.c_Response(node)
             gains = np.array(Plan.c_Gains(reference))
             kept = gains > Plan.CUT_DB
@@ -74,34 +74,13 @@ class TestEqPresets:
         finally:
             pass
 
-    @pytest.mark.parametrize("name", ["radio", "clarity", "asmr"])
-    def test_an_id_without_pitch_means_general(self, name: str) -> None:
-        """ "radio" and "radio:general" are the same curve."""
-        try:
-            assert EqPresetCatalog.s_GetPreset(name) == EqPresetCatalog.s_GetPreset(
-                f"{name}:general"
-            )
-            assert EqPresetCatalog.s_GetPreset(name) != EqPresetCatalog.s_GetPreset(f"{name}:low")
-        except Exception:
-            raise
-        finally:
-            pass
-
     @pytest.mark.parametrize(
-        "reference",
-        [
-            "close", "far", "broadcast", "bright", "warm", "", "radio:", "radio:mid",
-            "extreme", "extreme:general", "flat:low", "own:p-1", "nope",
-        ],  # fmt: skip
+        "preset_id", ["close", "far", "broadcast", "bright", "warm", "", "radio:low", "own:p-1"]
     )
-    def test_unknown_references_change_nothing(self, reference: str) -> None:
-        """Old ids and missing pitches are refused and the curve stays."""
+    def test_unknown_ids_are_not_found(self, preset_id: str) -> None:
+        """Old ids, ids with a pitch and own presets are not built-in ones."""
         try:
-            node = EqProbe.c_Node()
-            assert node.m_apply_preset("boost").m_is_ok()
-            before = dict(node.m_parameters)
-            assert node.m_apply_preset(reference).m_is_err()
-            assert dict(node.m_parameters) == before
+            assert EqPresetCatalog.s_Find(preset_id) is None
         except Exception:
             raise
         finally:

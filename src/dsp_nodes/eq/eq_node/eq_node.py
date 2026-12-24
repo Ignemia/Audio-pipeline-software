@@ -17,11 +17,10 @@ from src.dsp_math import BypassCrossfader, DspUnitConverter, ScratchBuffer
 from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
-from src.dsp_nodes.eq.eq_designer import EqDesigner
 from src.dsp_nodes.eq.eq_filter_bank import EqFilterBank
-from src.dsp_nodes.eq.eq_node.utils import Eq_Make_Report, Eq_Publish_Telemetry
+from src.dsp_nodes.eq.eq_node.utils import Eq_Publish_Telemetry
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
-from src.dsp_nodes.eq.eq_preset_catalog import EqPresetCatalog
+from src.dsp_nodes.eq.eq_response_reporter import EqResponseReporter
 from src.dsp_nodes.eq.eq_settings import EqSettings
 
 
@@ -41,9 +40,9 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             self.__m_config: EqParameterConfig = EqParameterConfig()
             self.__m_slot: EqDesignSlot = followed_slot or EqDesignSlot()
             self.__m_worker: EqDesignWorker = EqDesignWorker(self.__m_slot)
+            self.__m_reporter: EqResponseReporter = EqResponseReporter()
             self.__m_bank: EqFilterBank = EqFilterBank(sample_rate)
             self.__m_requested: tuple[EqSettings, int] | None = None
-            self.__m_report: tuple[tuple[EqSettings, int], dict[str, object]] | None = None
             self.__m_in_batch: bool = False
             self.__m_follower: bool = followed_slot is not None
             self.__m_in_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
@@ -134,33 +133,12 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         finally:
             pass
 
-    def m_apply_preset(self, preset_id: str) -> ServiceResult[bool]:
-        """Apply the curve named "id" or "id:pitch" atomically; output gain is kept."""
-        try:
-            values = EqPresetCatalog.s_GetPreset(preset_id)
-            if values is None:
-                return ServiceResult.s_Err(
-                    EqConstants.MSG_UNKNOWN_PRESET, StatusCode.INVALID_PARAMETER, False
-                )
-            return self.m_apply_parameter_batch(values)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Preset apply failed: {exc}", StatusCode.ERROR, False)
-        finally:
-            pass
-
     def m_get_response_curve(self) -> ServiceResult[dict[str, object]]:
         """Report for the current settings, computed on the caller's thread and cached."""
         try:
-            request = (self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate)
-            cached = self.__m_report
-            if cached is None or cached[0] != request:
-                result = EqDesigner.s_Design(*request)
-                design = result.m_get_data()
-                if result.m_is_err() or design is None:
-                    return ServiceResult.s_Err(result.m_get_message(), result.m_get_code())
-                cached = (request, Eq_Make_Report(design))
-                self.__m_report = cached
-            return ServiceResult.s_Ok(cached[1])
+            return self.__m_reporter.m_get_report(
+                self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"EQ report failed: {exc}", StatusCode.ERROR)
         finally:

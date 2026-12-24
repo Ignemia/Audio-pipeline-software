@@ -6,6 +6,7 @@ import numpy as np
 from scipy.interpolate import PchipInterpolator
 
 from src.dsp_core import NodeConfigMode
+from src.dsp_nodes.eq import EqPresetCatalog, VoicePitch
 from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 
@@ -49,6 +50,32 @@ class EqProbe:
             }
             batch.update(extra)
             return batch
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_PresetCurves() -> dict[str, tuple[float, ...]]:
+        """Gains of every built-in curve: "flat" for a single one, "radio:low" with pitches."""
+        try:
+            curves: dict[str, tuple[float, ...]] = {}
+            for preset in EqPresetCatalog.PRESETS:
+                single = tuple(preset.m_curves) == (VoicePitch.GENERAL,)
+                for pitch, gains in preset.m_curves.items():
+                    curves[preset.m_id if single else f"{preset.m_id}:{pitch.value}"] = gains
+            return curves
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_PresetParams(cls, reference: str) -> dict[str, object]:
+        """The parameters the app writes for a preset; output gain is not part of them."""
+        try:
+            gains = list(cls.s_PresetCurves()[reference])
+            return cls.s_Params(list(EqPresetCatalog.FREQUENCIES), gains, curveType="pchip")
         except Exception:
             raise
         finally:
