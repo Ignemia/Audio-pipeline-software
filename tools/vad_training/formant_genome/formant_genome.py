@@ -8,6 +8,7 @@ from tools.vad_training.formant_connection_gene import FormantConnectionGene
 from tools.vad_training.formant_node_gene import FormantNodeGene
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
+from tools.vad_training.middle_size_breeder import MiddleSizeBreeder
 from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -27,6 +28,7 @@ class FormantGenome(neat.DefaultGenome):
     WEIGHT_STDEV: float = 0.5
     SHARED: str = "random_neurons"  # on neat's settings: numbers of the random networks
     GATE_CHANCE: str = "gate_add_prob"  # on neat's settings
+    NEW_NEURONS: str = "new_neurons"  # on neat's settings: most neurons of one growth
     GATE_LOSS: float = 0.25  # share of these mutations that take a gate weight away
     GATE_LINKS: int = 3  # most links that reach a gate at once
 
@@ -92,12 +94,18 @@ class FormantGenome(neat.DefaultGenome):
             pass
 
     def configure_crossover(self, genome1: Any, genome2: Any, config: Any) -> bool:
-        """Normal crossover; the layers come from the fitter parent, like its extra neurons."""
+        """Normal crossover with the frame of the fitter parent, then half way in size."""
         try:
             super().configure_crossover(genome1, genome2, config)
-            fitter = genome1 if genome1.fitness > genome2.fitness else genome2
+            first = genome1.fitness > genome2.fitness
+            fitter, other = (genome1, genome2) if first else (genome2, genome1)
             self.layer_plan: dict[int, int] = dict(getattr(fitter, "layer_plan", None) or {})
             MutationDrive.s_Mix(self, genome1, genome2)
+            tracker = config.innovation_tracker
+            pairs = MiddleSizeBreeder(
+                random.Random(random.getrandbits(32)), tracker and tracker.get_innovation_number
+            )
+            pairs.m_fit(self, other, pairs.m_goal(fitter, other))
             return True
         except Exception:
             raise
@@ -120,6 +128,19 @@ class FormantGenome(neat.DefaultGenome):
             pass
 
     def mutate_add_node(self, config: Any) -> bool:
+        """Grow by one to the set number of neurons at once, while there is room."""
+        try:
+            for _ in range(random.randint(1, max(1, getattr(config, self.NEW_NEURONS, 1)))):
+                self.__m_add_node(config)
+                if len(self.nodes) >= K.MAX_NEURONS:
+                    break
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_add_node(self, config: Any) -> bool:
         """Normal new neuron in a link; what the link told the gates now comes from the neuron."""
         try:
             gated = [key for key, link in self.connections.items()

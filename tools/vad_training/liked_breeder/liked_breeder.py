@@ -225,7 +225,7 @@ class LikedBreeder:
             for number in range(count):
                 if winner is not None and number % 2 == 0:  # in turn each gives the frame
                     pair = (own, winner) if number % 4 == 0 else (winner, own)
-                    child = PairBreeder.s_Cross(*pair, settings, breeding.innovation_tracker)
+                    child = PairBreeder.s_Cross(*pair, breeding.innovation_tracker)
                     if number >= self.LEAST:  # the first ones are pure mixtures
                         ChildMutation(self.STEP, self.PART).m_apply(child, settings)
                     children.append((child, (own.key, winner.key)))

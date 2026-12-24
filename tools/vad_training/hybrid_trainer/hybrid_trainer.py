@@ -100,13 +100,13 @@ class HybridTrainer:
                 if self.__m_stopped:
                     return ServiceResult.s_Ok(self.__m_model(), "stopped")
                 self.__m_hear()
-                family = breeder.m_next(family, self.__m_lowest)
+                family = breeder.m_next(
+                    family, self.__m_lowest, self.__m_rating.m_rate(self.__m_facts))
                 self.__m_keep(family)
             self.__m_finish()
             if not self.__m_stopped:
                 self.__m_tell("finished")
-            loss = self.__m_best[0]
-            text = f"best dev loss {loss:.3f} after {self.__m_generation} generations"
+            text = f"best dev loss {self.__m_best[0]:.3f} after {self.__m_generation} generations"
             return ServiceResult.s_Ok(self.__m_model(), text)
         except Exception as exc:
             self.__m_link.m_write_status(state="failed")

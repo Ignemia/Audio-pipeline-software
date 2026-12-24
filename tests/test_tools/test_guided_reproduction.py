@@ -210,16 +210,16 @@ class TestGuidedReproduction:
             sizes, mixed = set(), 0
             judge = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
             for _ in range(30):
-                child = PairBreeder.s_Cross(first, second, settings, tracker)
+                child = PairBreeder.s_Cross(first, second, tracker)
                 sizes.add(len(child.nodes) - len(first.nodes))
                 weights = [link.weight for link in child.connections.values()]
                 mixed += any(w in (5.0, 2.5) for w in weights)
-                assert set(first.connections) <= set(child.connections)
                 for (source, target), link in child.connections.items():
                     assert link.key == (source, target) and target in child.nodes
                     assert source < 0 or source in child.nodes
                 assert judge.m_compile([child])
-            assert min(sizes) >= 1 and max(sizes) <= PairBreeder.GRAFTS and mixed == 30
+            assert sizes == {0, 1}, "half way between n and n + 1 neurons"
+            assert mixed >= 25, "a neuron without a likeness in the frame starts silent"
         except Exception:
             raise
         finally:

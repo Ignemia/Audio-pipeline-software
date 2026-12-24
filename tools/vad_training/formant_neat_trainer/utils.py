@@ -16,6 +16,7 @@ from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.growth_surge import GrowthSurge
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.pair_breeder import PairBreeder
 from tools.vad_training.population_evaluator import PopulationEvaluator
@@ -148,6 +149,10 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
         genes.conn_add_prob = settings.m_get("add_link") / 100.0
         genes.node_add_prob = settings.m_get("add_neuron") / 100.0
         genes.gate_add_prob = settings.m_get("gate_links") / 100.0
+        genes.new_neurons = int(settings.m_get("new_at_once"))
+        config.reproduction_config.growth = {
+            name: settings.m_get(name) for name in GrowthSurge.NAMES
+        }
         K.HIGH_FORMANT_ON_PROBABILITY = settings.m_get("high_formant") / 100.0
         return True
     except Exception as exc:
@@ -183,7 +188,7 @@ def Formant_Found(population: Any, folder: Path, settings: TrainingSettings) -> 
 
         parents.m_renew(Renewed)
         founders = RoundFounders(
-            lambda first, second: PairBreeder.s_Cross(first, second, genes, tracker), Mutated,
+            lambda first, second: PairBreeder.s_Cross(first, second, tracker), Mutated,
             copy.deepcopy, random.Random(random.getrandbits(32)),
         ).m_build(parents, len(population.population))
         keys = sorted(population.population)

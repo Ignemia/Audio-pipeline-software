@@ -9,6 +9,7 @@ import numpy as np
 
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.genome_editor import GenomeEditor
+from tools.vad_training.growth_surge import GrowthSurge
 from tools.vad_training.leader_breeder import LeaderBreeder
 from tools.vad_training.liked_breeder import LikedBreeder
 from tools.vad_training.manual_child_request import ManualChildRequest
@@ -28,6 +29,7 @@ class GuidedReproduction(neat.DefaultReproduction):
 
     LINEAGE: str = "guided_lineage"
     KEPT: str = "guided_kept"
+    GROWTH: str = "growth"  # on neat's settings: how a growth surge goes
 
     def __init__(self, config: Any, reporters: Any, stagnation: Any) -> None:
         """Set up normal reproduction and pick up guidance stored in a checkpoint."""
@@ -38,6 +40,7 @@ class GuidedReproduction(neat.DefaultReproduction):
             self.m_leaders: LeaderBreeder = LeaderBreeder(config)
             self.m_likes: LikedBreeder = LikedBreeder(config)
             self.m_randoms: RandomPoolBreeder = RandomPoolBreeder(config)
+            self.__m_surge: GrowthSurge = GrowthSurge()
             for name, empty in ((self.LINEAGE, set()), (self.KEPT, [])):
                 if not hasattr(config, name):
                     setattr(config, name, empty)
@@ -120,6 +123,7 @@ class GuidedReproduction(neat.DefaultReproduction):
                 self, config.genome_config, children, order, members, self.__m_adopt
             )
             self.m_randoms.m_breed(self, config, children, order, members)
+            self.__m_grow(config.genome_config, children, order, members)
             self.m_leaders.m_breed(self, config.genome_config, children, order, members)
             if lineage:
                 for key in children:
@@ -130,6 +134,59 @@ class GuidedReproduction(neat.DefaultReproduction):
             raise
         finally:
             rules.elitism, rules.min_species_size = usual
+
+    def m_tell(self, rating: float) -> int:
+        """Take the run's rating; returns the wave of large networks that will join."""
+        try:
+            growth = getattr(self.reproduction_config, self.GROWTH, None)
+            return self.__m_surge.m_tell(rating, growth.__getitem__) if growth else 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_grow(
+        self, settings: Any, children: dict[int, Any], order: list[int], members: dict[int, Any]
+    ) -> int:
+        """Breed the best large networks and bring in larger ones; returns how many joined.
+
+        They take the places of the newcomers that drop out, then of ordinary children.
+        """
+        try:
+            growth = getattr(self.reproduction_config, self.GROWTH, None)
+            ranked = sorted((m for m in members.values() if m.fitness is not None),
+                            key=lambda genome: -genome.fitness)
+            if not growth or not ranked:
+                return 0
+            size = len(children)
+
+            def Join(child: Any, parents: tuple[Any, ...]) -> Any:
+                """Number what is new, change it as usual and remember its parents."""
+                known = {ends for parent in parents for ends in parent.connections}
+                for ends, link in child.connections.items():
+                    if ends not in known:
+                        link.innovation = self.innovation_tracker.get_innovation_number(*ends)
+                child.mutate(settings)
+                child.key, child.fitness = next(self.genome_indexer), None
+                self.ancestors[child.key] = tuple(parent.key for parent in parents)
+                return child
+
+            dropped, fresh = self.__m_surge.m_breed(
+                ranked, size, lambda genome: settings.get_new_node_key(genome.nodes),
+                growth.__getitem__, Join,
+            )
+            for genome in dropped:
+                if children.pop(genome.key, None) is not None and genome.key in order:
+                    order.remove(genome.key)
+            for child in fresh:
+                if len(children) >= size and order:
+                    del children[order.pop(0)]
+                children[child.key] = child
+            return len(fresh)
+        except Exception:
+            raise
+        finally:
+            pass
 
     def m_found(self, genome: Any, generations: int) -> bool:
         """Protect a network of the first generation for a while."""
@@ -152,7 +209,7 @@ class GuidedReproduction(neat.DefaultReproduction):
                 PairBreeder.s_Settle(genome, members, settings, self.innovation_tracker)
             count = min(request.m_copies, len(order))
             for _ in range(count):
-                child = PairBreeder.s_Cross(mate, guest, settings, self.innovation_tracker)
+                child = PairBreeder.s_Cross(mate, guest, self.innovation_tracker)
                 child.mutate(settings)
                 child.key, child.fitness = next(self.genome_indexer), None
                 del children[order.pop(0)]
