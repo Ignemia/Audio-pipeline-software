@@ -1,17 +1,19 @@
 <script setup lang="ts">
 // Equalizer plot with point and tangent-handle dragging. The lines are the backend's. The live
 // spectrum is drawn on its own canvas behind, outside Vue's reactivity (M-15).
-import { onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import type { NodeBaseState } from '../../types/pipeline';
 import { drawEqCanvas, type EqHandle, type EqPoint } from '../../workstation/eqCanvas';
 import { snapGain } from '../../workstation/eqGeometry';
 import { clampBandFrequency } from '../../workstation/eqMath';
-import { nearestItem, PLOT_MARGIN, ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
-import { spectrumStream } from '../../workstation/spectrumFeed';
+import { plotNotice } from '../../workstation/eqPlotNotice';
+import { nearestItem, PLOT_MARGIN, plotCursor, ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
+import { spectrumStatus, spectrumStream } from '../../workstation/spectrumFeed';
 import { outputGainInSpectrum, paintSpectrumLayer } from '../../workstation/spectrumLayer';
 import { spectrumPrefs } from '../../workstation/spectrumPrefs';
 import type { SpectrumFrame } from '../../workstation/spectrumStream';
-import { eqResponse, flushNodePreview, scheduleNodePreview } from '../../workstation/wsSync';
+import { bridge } from '../../workstation/wsState';
+import { eqResponse, eqResponseFailed, flushNodePreview, scheduleNodePreview } from '../../workstation/wsSync';
 
 const props = defineProps<{ s: NodeBaseState; adv: boolean }>();
 const canvas = ref<HTMLCanvasElement | null>(null);
@@ -38,6 +40,14 @@ function requestSpectrumDraw(): void {
 }
 
 watch([() => spectrumPrefs.viewAb, () => outputGainInSpectrum(props.s)], requestSpectrumDraw);
+
+const notice = computed(() => plotNotice({
+  online: bridge.online,
+  curveFailed: eqResponseFailed.value,
+  showSpectrum: spectrumPrefs.showSpectrum,
+  spectrumFailed: spectrumStatus.failed,
+  spectrumQuiet: spectrumStatus.quiet,
+}));
 
 const list = (key: string): number[] => (Array.isArray(props.s[key]) ? (props.s[key] as number[]) : []);
 
@@ -70,6 +80,17 @@ function itemAt(x: number, y: number): EqPoint | EqHandle | null {
   return nearestItem<EqPoint | EqHandle>([...points, ...handles], x, y);
 }
 
+/** What a drag of a point may change now; Shift keeps the frequency. */
+function freedom(e: PointerEvent): { gain: boolean; frequency: boolean } {
+  return { gain: !props.s.lockVertical, frequency: props.adv && props.s.lockHorizontal === false && !e.shiftKey };
+}
+
+function setCursor(e: PointerEvent, item: EqPoint | EqHandle | null, grabbing: boolean): void {
+  if (!canvas.value) return;
+  const free = item && 'side' in item ? { gain: true, frequency: true } : freedom(e);
+  canvas.value.style.cursor = item ? plotCursor(free, grabbing) : 'crosshair';
+}
+
 function moveHandle(at: ReturnType<typeof localXY>, hz: number, grabbed: EqHandle): void {
   const i = grabbed.index;
   const f = list('frequencies');
@@ -84,10 +105,11 @@ function drag(e: PointerEvent): void {
   if (handle) moveHandle(at, hz, handle);
   else {
     const i = dragged.value;
-    if (!props.s.lockVertical) list('gains')[i] = snapGain(yToDb(at.y, at.h));
-    const freeFreq = props.adv && props.s.lockHorizontal === false && !e.shiftKey;
-    if (freeFreq) list('frequencies')[i] = clampBandFrequency(list('frequencies'), i, Math.round(hz));
+    const free = freedom(e);
+    if (free.gain) list('gains')[i] = snapGain(yToDb(at.y, at.h));
+    if (free.frequency) list('frequencies')[i] = clampBandFrequency(list('frequencies'), i, Math.round(hz));
   }
+  setCursor(e, handle ?? points[dragged.value] ?? null, true);
   scheduleNodePreview('eq', props.s);
 }
 
@@ -110,13 +132,15 @@ function onMove(e: PointerEvent): void {
   const { x, y } = localXY(e);
   const hit = itemAt(x, y);
   hovered.value = hit ? hit.index : -1;
-  if (canvas.value) canvas.value.style.cursor = hit ? 'grab' : 'crosshair';
+  setCursor(e, hit, false);
 }
 
-function onUp(): void {
+function onUp(e: PointerEvent): void {
   if (dragged.value === -1) return;
   dragged.value = -1;
   handle = null;
+  const { x, y } = localXY(e);
+  setCursor(e, itemAt(x, y), false);
   flushNodePreview();
 }
 
@@ -142,6 +166,8 @@ onBeforeUnmount(() => {
   <div class="ra-eq-canvas-box">
     <canvas ref="spectrumCanvas" class="ra-eq-spectrum" aria-hidden="true"></canvas>
     <canvas id="eq-canvas" ref="canvas" style="width: 100%; height: 100%; display: block;"
+      role="img" aria-label="Equalizer curve. The gain sliders below change it with the keyboard."
       @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @mouseleave="hovered = -1"></canvas>
+    <span v-if="notice" class="ra-eq-plot-notice">{{ notice }}</span>
   </div>
 </template>

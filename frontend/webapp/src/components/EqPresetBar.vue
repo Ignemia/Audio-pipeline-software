@@ -5,8 +5,9 @@ import { FLAT_PRESET_ID, PRESET_TEXT } from '../constants/eqPresetConstants';
 import type { NodeBaseState } from '../types/pipeline';
 import { activePreset, hiddenPresets, ownKey, pitchLabel, presetOptions } from '../workstation/eqPresets';
 import {
-  choosePitch, choosePreset, deletePreset, eqPresetState, renamePreset, saveAsPreset, setPresetHidden,
+  choosePitch, choosePreset, deletePreset, eqPresetState, loadEqLibrary, renamePreset, saveAsPreset, setPresetHidden,
 } from '../workstation/eqPresetStore';
+import { bridge } from '../workstation/wsState';
 import EqHiddenPresets from './EqHiddenPresets.vue';
 import EqPresetNameField from './EqPresetNameField.vue';
 
@@ -16,6 +17,12 @@ const library = computed(() => eqPresetState.library);
 const active = computed(() => (library.value ? activePreset(library.value, props.state._activePreset) : null));
 const options = computed(() => (library.value ? presetOptions(library.value, props.state._activePreset) : null));
 const hidden = computed(() => (library.value ? hiddenPresets(library.value) : []));
+// Without a list nothing is known about the loaded curve, so the list must not say "Custom".
+const placeholder = computed(() => {
+  if (library.value) return PRESET_TEXT.custom;
+  return eqPresetState.error ? PRESET_TEXT.unavailable : PRESET_TEXT.loading;
+});
+const canRetry = computed(() => bridge.online && !library.value && Boolean(eqPresetState.error));
 const selected = computed(() => {
   if (!active.value) return '';
   return active.value.own ? ownKey(active.value.id) : active.value.id;
@@ -43,11 +50,11 @@ function openField(kind: 'save' | 'rename'): void {
 }
 
 async function submitName(title: string): Promise<void> {
-  const error = naming.value === 'rename' && active.value
+  const result = naming.value === 'rename' && active.value
     ? await renamePreset(active.value.id, title)
     : await saveAsPreset(title);
-  if (error) nameError.value = error;
-  else closeField();
+  if (result.outcome === 'done') closeField();
+  else nameError.value = result.error;
 }
 
 function askDelete(): void {
@@ -67,7 +74,7 @@ function askDelete(): void {
       <label class="ra-preset-bar-label" for="ra-eq-preset-select">📋 Preset:</label>
       <select id="ra-eq-preset-select" class="ra-preset-select ra-eq-preset-bar__select" :value="selected"
         :disabled="!options" @change.stop="choosePreset(($event.target as HTMLSelectElement).value)">
-        <option v-if="!active" value="">{{ eqPresetState.loading ? PRESET_TEXT.loading : PRESET_TEXT.custom }}</option>
+        <option v-if="!active" value="">{{ placeholder }}</option>
         <template v-if="options">
           <optgroup :label="PRESET_TEXT.builtinGroup">
             <option v-for="o in options.builtins" :key="o.value" :value="o.value">{{ o.title }}</option>
@@ -77,6 +84,8 @@ function askDelete(): void {
           </optgroup>
         </template>
       </select>
+
+      <button v-if="canRetry" type="button" class="ra-eq-chip-btn" @click="loadEqLibrary()">{{ PRESET_TEXT.retry }}</button>
 
       <div v-if="active && active.pitches.length" class="ra-eq-preset-bar__pitch" role="group"
         aria-labelledby="ra-eq-preset-pitch-label" :title="PRESET_TEXT.pitchHint">

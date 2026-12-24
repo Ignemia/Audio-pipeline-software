@@ -1,4 +1,4 @@
-// M14 task 14-002: a preset deleted while the equalizer popup is closed and opened again.
+// M14 task 14-002: the preset store, with replies that come late or changes that are not sent.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
@@ -15,7 +15,7 @@ registerHooks({
 });
 
 const { bridge, nodeStates, popup } = await import('../src/workstation/wsState.ts');
-const { deletePreset, eqPresetState, loadEqLibrary } = await import('../src/workstation/eqPresetStore.ts');
+const { deletePreset, eqPresetState, loadEqLibrary, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
 
 const FREQS = [100, 1000, 8000];
 const CURVE = {
@@ -57,4 +57,46 @@ test('a delete that ends after the popup was opened again still forgets the pres
   await new Promise((resolve) => setTimeout(resolve, 20));
   for (const state of [popup.tempState, popup.snapshot, nodeStates.eq]) assert.equal(state?._activePreset, null);
   assert.deepEqual(eqPresetState.library?.own.map((own) => own.id), ['p-2']);
+});
+
+test('a change made while another one runs is reported as not sent', async () => {
+  let finishRename = (): void => {};
+  let requests = 0;
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    if (init?.method === 'GET') return envelope(libraryWith(['p-1']));
+    requests += 1;
+    await new Promise<void>((resolve) => { finishRename = resolve; });
+    return envelope(libraryWith(['p-1']));
+  }) as typeof fetch;
+  popup.nodeType = 'eq';
+  popup.tempState = equalizer() as never;
+  await loadEqLibrary();
+  const renaming = renamePreset('p-1', 'New name');
+  const saving = await saveAsPreset('Second');
+  assert.equal(saving.outcome, 'notSent');
+  assert.ok(saving.outcome !== 'done' && saving.error, 'the name field stays open and says why');
+  assert.equal(await deletePreset('p-1'), false);
+  assert.equal(await setPresetHidden('p-1', true), false);
+  assert.equal(eqPresetState.error, '');
+  finishRename();
+  assert.deepEqual(await renaming, { outcome: 'done' });
+  assert.equal(requests, 1);
+});
+
+test('saving without an open equalizer is not a success', async () => {
+  popup.nodeType = null;
+  assert.equal((await saveAsPreset('Lost')).outcome, 'notSent');
+});
+
+test('a refused change gives the text of the backend', async () => {
+  popup.nodeType = 'eq';
+  popup.tempState = equalizer() as never;
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => (init?.method === 'GET'
+    ? envelope(libraryWith(['p-1']))
+    : new Response(JSON.stringify({ success: false, message: 'That name is taken.' }), { status: 400 }))) as typeof fetch;
+  await loadEqLibrary();
+  assert.deepEqual(await saveAsPreset('Flat'), { outcome: 'failed', error: 'That name is taken.' });
+  assert.equal(eqPresetState.error, '', 'shown at the name field, not in the bar');
+  assert.equal(await deletePreset('p-1'), false);
+  assert.equal(eqPresetState.error, 'That name is taken.');
 });

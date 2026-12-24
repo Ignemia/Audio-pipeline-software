@@ -21,6 +21,11 @@ export const eqPresetState = reactive<{
 let loadSerial = 0; // a reply for an earlier opening of the popup is dropped
 let fetchedFor: NodeBaseState | null = null; // the popup state the library was fetched for
 
+/** How a change of the library ended; a change that was not sent must not look like a saved one. */
+export type PresetChange = { outcome: 'done' } | { outcome: 'notSent' | 'failed'; error: string };
+
+const NOT_SENT: PresetChange = { outcome: 'notSent', error: PRESET_TEXT.notSent };
+
 const openState = (): NodeBaseState | null => (popup.nodeType === 'eq' ? popup.tempState : null);
 
 guardActivePreset(() => {
@@ -75,30 +80,33 @@ export function choosePitch(pitch: VoicePitch): boolean {
   return apply(state, pitchKey(active.id, pitch));
 }
 
-/** Send one change of the library and take the new list; the error text, empty when it worked. */
-async function change(send: () => Promise<LibraryReply>, done: (savedId: string) => void = () => {}): Promise<string> {
-  if (eqPresetState.busy) return '';
+/** Send one change of the library and take the new list. Only one change runs at a time. */
+async function change(
+  send: () => Promise<LibraryReply>, done: (savedId: string) => void = () => {}
+): Promise<PresetChange> {
+  if (eqPresetState.busy) return NOT_SENT;
   const serial = loadSerial;
   eqPresetState.busy = true;
   eqPresetState.error = '';
   const reply = await send();
   if (serial !== loadSerial) {
     // The popup was opened again meanwhile: the change still happened, so finish it and take a new list.
-    if (!reply.ok) return reply.error;
+    if (!reply.ok) return { outcome: 'failed', error: reply.error };
     done(reply.savedId);
     if (openState() && !eqPresetState.busy) void loadEqLibrary();
-    return '';
+    return { outcome: 'done' };
   }
   eqPresetState.busy = false;
-  if (!reply.ok) return reply.error;
+  if (!reply.ok) return { outcome: 'failed', error: reply.error };
   eqPresetState.library = reply.library;
   done(reply.savedId);
-  return '';
+  return { outcome: 'done' };
 }
 
-export function saveAsPreset(title: string): Promise<string> {
+/** Save the curve in the popup as a new preset and select it. */
+export function saveAsPreset(title: string): Promise<PresetChange> {
   const state = openState();
-  if (!state) return Promise.resolve('');
+  if (!state) return Promise.resolve(NOT_SENT);
   const curve = curveFromState(state);
   return change(() => createPreset(title, curve), (savedId) => {
     if (popup.tempState !== state || !savedId) return;
@@ -107,7 +115,15 @@ export function saveAsPreset(title: string): Promise<string> {
   });
 }
 
-export const renamePreset = (id: string, title: string): Promise<string> => change(() => updatePreset(id, { title }));
+/** Give an own preset a new name. */
+export const renamePreset = (id: string, title: string): Promise<PresetChange> =>
+  change(() => updatePreset(id, { title }));
+
+/** Show a refused change in the bar; true only when the change was made. */
+function reportInBar(result: PresetChange): boolean {
+  if (result.outcome === 'failed') eqPresetState.error = result.error;
+  return result.outcome === 'done';
+}
 
 /** Forget a deleted preset everywhere, so that Cancel or OK never names it again. */
 function dropPresetKey(key: string): void {
@@ -118,14 +134,12 @@ function dropPresetKey(key: string): void {
   if (state) scheduleNodePreview('eq', state);
 }
 
+/** Delete an own preset; true once the backend did it. */
 export async function deletePreset(id: string): Promise<boolean> {
-  const error = await change(() => removePreset(id), () => dropPresetKey(ownKey(id)));
-  eqPresetState.error = error;
-  return !error;
+  return reportInBar(await change(() => removePreset(id), () => dropPresetKey(ownKey(id))));
 }
 
+/** Take a preset off the list or bring it back; true once the backend did it. */
 export async function setPresetHidden(id: string, hidden: boolean): Promise<boolean> {
-  const error = await change(() => updatePreset(id, { hidden }));
-  eqPresetState.error = error;
-  return !error;
+  return reportInBar(await change(() => updatePreset(id, { hidden })));
 }

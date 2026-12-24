@@ -113,6 +113,13 @@ export function nearestItem<T extends { x: number; y: number }>(items: T[], x: n
   return best;
 }
 
+/** Mouse pointer over a point or handle: it shows the directions a drag can move it. */
+export function plotCursor(free: { gain: boolean; frequency: boolean }, grabbing: boolean): string {
+  if (free.gain && free.frequency) return grabbing ? 'grabbing' : 'grab';
+  if (free.gain) return 'ns-resize';
+  return free.frequency ? 'ew-resize' : 'not-allowed';
+}
+
 /** The slope lists with one point set by hand. */
 export function withSlope(
   count: number, slopes: number[], manual: number[], index: number, slope: number

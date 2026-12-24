@@ -27,6 +27,7 @@ export interface SpectrumConditions {
 
 export interface SpectrumSource {
   readonly readyState: number;
+  onopen: ((ev: Event) => unknown) | null;
   onerror: ((ev: Event) => unknown) | null;
   addEventListener(type: string, listener: (ev: Event) => void): void;
   close(): void;
@@ -38,7 +39,8 @@ export interface SpectrumStreamDeps {
   clearTimer(id: number): void;
 }
 
-export type SpectrumListener = (frame: SpectrumFrame | null) => void;
+/** Gets every picture, and whether the connection is refused or lost. */
+export type SpectrumListener = (frame: SpectrumFrame | null, failed: boolean) => void;
 
 const isNumberList = (value: unknown): value is number[] => Array.isArray(value) && value.every((item) => Number.isFinite(item));
 
@@ -75,6 +77,7 @@ export class SpectrumStream {
   private source: SpectrumSource | null = null;
   private frame: SpectrumFrame | null = null;
   private wanted = false;
+  private failed = false;
   private staleTimer: number | null = null;
   private retryTimer: number | null = null;
 
@@ -85,7 +88,7 @@ export class SpectrumStream {
   /** The listener gets the latest frame at once, so a rebuilt panel does not start empty. */
   public subscribe(listener: SpectrumListener): () => void {
     this.listeners.add(listener);
-    listener(this.frame);
+    listener(this.frame, this.failed);
     return () => {
       this.listeners.delete(listener);
     };
@@ -97,28 +100,44 @@ export class SpectrumStream {
     if (wanted) return this.open();
     this.close();
     this.stopTimers();
+    this.failed = false;
     return this.publish(null);
   }
 
   private publish(frame: SpectrumFrame | null): boolean {
     this.frame = frame;
-    this.listeners.forEach((listener) => listener(frame));
+    this.listeners.forEach((listener) => listener(frame, this.failed));
     return true;
+  }
+
+  private setFailed(failed: boolean): boolean {
+    if (failed === this.failed) return false;
+    this.failed = failed;
+    return this.publish(this.frame);
   }
 
   private open(): boolean {
     const source = this.deps.openSource(SPECTRUM_STREAM_URL);
-    if (!source) return false;
+    if (!source) {
+      this.setFailed(true);
+      return false;
+    }
     this.source = source;
+    source.onopen = () => {
+      if (source === this.source) this.setFailed(false);
+    };
     source.addEventListener(SPECTRUM_EVENT_NAME, (ev: Event) => {
       const frame = source === this.source ? parseSpectrumMessage((ev as MessageEvent<string>).data) : null;
       if (!frame) return;
+      this.failed = false;
       this.publish(frame);
       this.armStale(SPECTRUM_STALE_MS);
     });
     source.onerror = () => {
+      if (source !== this.source) return;
+      this.setFailed(true);
       // Anything but CLOSED is retried by the browser; the stale timer empties the picture meanwhile.
-      if (source !== this.source || source.readyState !== SOURCE_CLOSED) return;
+      if (source.readyState !== SOURCE_CLOSED) return;
       this.close();
       this.retryTimer = this.deps.setTimer(() => {
         this.retryTimer = null;

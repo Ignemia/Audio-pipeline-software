@@ -31,22 +31,30 @@ const previewSerials = new Map<NodeId, number>(); // a newer slider preview repl
 
 /** The backend's drawn and actual equalizer lines for the settings last sent. */
 export const eqResponse = ref<EqResponse | null>(null);
+/** True while there are no lines because the backend did not send them. */
+export const eqResponseFailed = ref(false);
 export const EQ_DRAG_INTERVAL_MS = 40;
 
+/** Take the lines of a reply; the last good ones stay when it has none. */
 function takeEqResponse(data: Record<string, unknown> | null): void {
   const parsed = parseResponse(data?.response);
   if (parsed) eqResponse.value = parsed;
+  eqResponseFailed.value = eqResponse.value === null;
 }
 
+/** Fetch the lines for a newly opened equalizer popup. */
 export async function refreshEqResponse(): Promise<void> {
   eqResponse.value = null;
+  eqResponseFailed.value = false;
   if (!bridge.online) return;
+  let data: Record<string, unknown> | null = null;
   try {
     const res = await apiCall('GET', '/api/nodes/eq');
-    if (res.ok && !eqResponse.value) takeEqResponse(dataOf(res));
+    if (res.ok) data = dataOf(res);
   } catch {
-    // Without a reply the plot shows the points only.
+    data = null; // the plot then shows the points and says that the curve is missing
   }
+  if (!eqResponse.value) takeEqResponse(data);
 }
 
 export interface GlobalSyncPayload {

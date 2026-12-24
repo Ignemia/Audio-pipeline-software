@@ -1,7 +1,7 @@
 // M14 T10: popup rules (GUI_SPECIFICATION section 4, EQ-U1, U2, U3).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gainTag, snapGain } from '../src/workstation/eqGeometry.ts';
+import { gainTag, gainTagTitle, snapGain } from '../src/workstation/eqGeometry.ts';
 import { bandFrequencies } from '../src/workstation/eqMath.ts';
 import { createThrottle, type ThrottleClock } from '../src/workstation/eqThrottle.ts';
 
@@ -37,6 +37,13 @@ test('EQ-U1: gain is limited to 18 dB in 0.1 dB steps', () => {
 test('EQ-U1: a point at -18 is tagged HP, LP or CUT', () => {
   const gains = [-18, 0, -18, 0, -18];
   assert.deepEqual(gains.map((_, i) => gainTag(gains, i)), ['HP', null, 'CUT', null, 'LP']);
+});
+
+test('EQ-U1: a tag explains itself', () => {
+  const gains = [-18, 0, -18, 0, -18];
+  const titles = gains.map((_, i) => gainTagTitle(gains, i));
+  assert.deepEqual(titles.map(Boolean), [true, false, true, false, true]);
+  assert.equal(new Set(titles).size, 4);
 });
 
 test('EQ-U1: no tag at the top or just above the bottom', () => {

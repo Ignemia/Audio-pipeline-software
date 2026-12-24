@@ -18,6 +18,7 @@ export interface EqDrawInput {
 export interface EqDrawResult { points: EqPoint[]; handles: EqHandle[] }
 
 const MONO = 'Cascadia Code, Consolas, monospace';
+const LABEL_COLOR = '#8a96a8'; // --text-muted
 const GRID_DB = [-18, -12, -6, 0, 6, 12, 18];
 const GRID_HZ = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
 
@@ -35,13 +36,13 @@ function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   for (const db of GRID_DB) {
     ctx.strokeStyle = db === 0 ? '#263145' : '#181f2c';
     line(ctx, 0, dbToY(db, h), w, dbToY(db, h));
-    ctx.fillStyle = '#54627d';
+    ctx.fillStyle = LABEL_COLOR;
     ctx.fillText(`${db > 0 ? '+' : ''}${db}dB`, 4, dbToY(db, h) - 2);
   }
   ctx.strokeStyle = '#141a27';
   for (const hz of GRID_HZ) {
     line(ctx, xOfHz(hz, w), 0, xOfHz(hz, w), h);
-    ctx.fillStyle = '#3a4459';
+    ctx.fillStyle = LABEL_COLOR;
     ctx.fillText(formatHz(hz), xOfHz(hz, w) + 3, h - 4);
   }
 }

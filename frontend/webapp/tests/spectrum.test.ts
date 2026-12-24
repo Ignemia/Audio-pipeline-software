@@ -157,11 +157,13 @@ test('the stream is wanted only for a visible equalizer popup with Spectrum on a
 class FakeSource implements SpectrumSource {
   readyState = 1;
   closed = false;
+  onopen: ((ev: Event) => unknown) | null = null;
   onerror: ((ev: Event) => unknown) | null = null;
   private listener: ((ev: Event) => void) | null = null;
   addEventListener(_type: string, listener: (ev: Event) => void): void { this.listener = listener; }
   close(): void { this.closed = true; }
   send(data: string): void { this.listener?.({ data } as unknown as Event); }
+  open(): void { this.onopen?.({} as Event); }
   fail(readyState: number): void { this.readyState = readyState; this.onerror?.({} as Event); }
 }
 
@@ -247,4 +249,33 @@ test('only a refused source is retried by timer', () => {
   sources[1].fail(2);
   stream.setWanted(false);
   assert.equal(timers.size, 0);
+});
+
+test('a refused or lost connection is told until it works again', () => {
+  const { stream, sources, fire } = harness();
+  let failed = false;
+  stream.subscribe((_frame, now) => { failed = now; });
+  stream.setWanted(true);
+  assert.equal(failed, false);
+  sources[0].fail(2);
+  assert.equal(failed, true);
+  fire();
+  assert.equal(failed, true, 'still failed while the next try is open');
+  sources[1].open();
+  assert.equal(failed, false);
+  sources[1].fail(0);
+  assert.equal(failed, true);
+  sources[1].send(message());
+  assert.equal(failed, false);
+  sources[1].fail(2);
+  stream.setWanted(false);
+  assert.equal(failed, false, 'switched off is not failed');
+});
+
+test('a browser without the stream counts as failed', () => {
+  const stream = new SpectrumStream({ openSource: () => null, setTimer: () => 0, clearTimer: () => {} });
+  let failed = false;
+  stream.subscribe((_frame, now) => { failed = now; });
+  stream.setWanted(true);
+  assert.equal(failed, true);
 });

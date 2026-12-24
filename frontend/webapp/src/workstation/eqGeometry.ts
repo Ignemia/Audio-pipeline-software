@@ -3,6 +3,11 @@ export type GainTag = 'HP' | 'LP' | 'CUT';
 
 export const EQ_MAX_DB = 18;
 const STEPS_PER_DB = 10;
+const GAIN_TAG_TITLES: Record<GainTag, string> = {
+  HP: 'High-pass: everything below this band is removed',
+  LP: 'Low-pass: everything above this band is removed',
+  CUT: 'This band is removed',
+};
 
 /** Gain clamped to the EQ range and rounded to the drag step. */
 export function snapGain(db: number): number {
@@ -15,4 +20,10 @@ export function gainTag(gains: number[], index: number): GainTag | null {
   if (gains[index] > -EQ_MAX_DB) return null;
   if (index === 0) return 'HP';
   return index === gains.length - 1 ? 'LP' : 'CUT';
+}
+
+/** What the tag of a point means, in plain words; empty without a tag. */
+export function gainTagTitle(gains: number[], index: number): string {
+  const tag = gainTag(gains, index);
+  return tag ? GAIN_TAG_TITLES[tag] : '';
 }

@@ -7,6 +7,12 @@ export function formatHz(hz: number): string {
   return Math.round(hz).toString();
 }
 
+/** A frequency with its unit, for screen readers. */
+export function spokenHz(hz: number): string {
+  const text = formatHz(hz);
+  return text.endsWith('k') ? `${text.slice(0, -1)} kHz` : `${text} Hz`;
+}
+
 export function parseHz(input: string | number): number {
   if (typeof input === 'number') return Math.max(20, Math.min(20000, Math.round(input)));
   const str = String(input).trim().toLowerCase();

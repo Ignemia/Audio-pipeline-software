@@ -91,6 +91,14 @@
   --ra-fader-handle: var(--text-main);
 }
 
+/* Reached with the keyboard: the usual ring, since the handle alone looks the same as on hover */
+
+.ra-fader-slider-v:focus-visible,
+.ra-eq-output-slider:focus-visible {
+  outline: 2px solid var(--accent-light);
+  border-radius: 3px;
+}
+
 /* A band pushed to the bottom removes its range: red handle with a glow */
 
 .ra-fader-slider-v.is-extreme-low {

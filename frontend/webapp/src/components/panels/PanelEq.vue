@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { EQ_MAX_DB, gainTag, snapGain } from '../../workstation/eqGeometry';
-import { bandFrequencies, bandLists, clampBandFrequency, formatHz, typedFrequency } from '../../workstation/eqMath';
+import { EQ_MAX_DB, gainTag, gainTagTitle, snapGain } from '../../workstation/eqGeometry';
+import { bandFrequencies, bandLists, clampBandFrequency, formatHz, spokenHz, typedFrequency } from '../../workstation/eqMath';
 import { onPopupBodyMutated } from '../../workstation/wsPopup';
 import { popup } from '../../workstation/wsState';
 import EqCanvas from './EqCanvas.vue';
@@ -173,6 +173,7 @@ function toggleV(): void {
     <label class="ra-eq-band-label">
       Output gain
       <input type="range" class="ra-eq-output-slider" :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="Number(s.outGain) || 0"
+        aria-label="Output gain" :aria-valuetext="`${fmtGain(Number(s.outGain) || 0)} dB`"
         @input="s.outGain = Number(target($event).value)">
       {{ fmtGain(Number(s.outGain) || 0) }} dB
     </label>
@@ -180,10 +181,11 @@ function toggleV(): void {
     <div class="ra-eq-faders-row">
       <div v-for="(f, i) in freqs" :key="i" class="ra-fader-col">
         <span :id="`eq-badge-${i}`" class="ra-fader-filter-badge"
-          :class="{ 'ra-badge-lp': gainTag(gains, i) }">{{ gainTag(gains, i) ?? '' }}</span>
+          :class="{ 'ra-badge-lp': gainTag(gains, i) }" :title="gainTagTitle(gains, i)">{{ gainTag(gains, i) ?? '' }}</span>
         <input :id="`eq-slider-${i}`" type="range" class="ra-fader-slider-v"
           :class="{ 'is-extreme-low': gainTag(gains, i) }"
-          :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)" @input="onFaderInput(i, target($event).value)">
+          :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)"
+          :aria-label="`${spokenHz(f)} gain`" :aria-valuetext="`${fmtGain(gainAt(i))} dB`" @input="onFaderInput(i, target($event).value)">
         <input :id="`eq-val-${i}`" type="text" class="ra-fader-val-input" :class="{ 'ra-val-extreme': gainTag(gains, i) }"
           :value="fmtGain(gainAt(i))" title="Click to type exact dB value (-18 to +18)"
           @focus="selectLater" @blur="onValBlur($event, i)" @keydown="onValKeydown($event, i)">

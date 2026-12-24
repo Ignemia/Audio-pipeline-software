@@ -1,8 +1,8 @@
 // M14: popup state and plot rules (GUI_SPECIFICATION section 4, EQ-U2, U4; DSP_SPECIFICATION 8.1, R13).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bandFrequencies, bandLists, clampBandFrequency, presetLists, typedFrequency } from '../src/workstation/eqMath.ts';
-import { dbToY, handleEnd, hzToRatio, nearestItem, parseResponse, ratioToHz, slopeAt, slopeFromPointer, withSlope, yToDb } from '../src/workstation/eqView.ts';
+import { bandFrequencies, bandLists, clampBandFrequency, presetLists, spokenHz, typedFrequency } from '../src/workstation/eqMath.ts';
+import { dbToY, handleEnd, hzToRatio, nearestItem, parseResponse, plotCursor, ratioToHz, slopeAt, slopeFromPointer, withSlope, yToDb } from '../src/workstation/eqView.ts';
 
 test('a new band count gives lists of one length on the spec frequencies', () => {
   const lists = bandLists(bandFrequencies(10), [6, 6, 6, 6, 6, 6, 6, 6, 6, 6], 15);
@@ -112,4 +112,16 @@ test('a steep handle stays inside the plot and keeps its slope', () => {
 test('a gentle handle keeps its usual length', () => {
   const end = handleEnd(bandFrequencies(10), 5, 0, 6, 1, 155);
   assert.ok(Math.abs(Math.log2(end.hz / 1000) - 0.3) < 1e-9);
+});
+
+test('the mouse pointer shows what a drag can move', () => {
+  assert.equal(plotCursor({ gain: true, frequency: true }, false), 'grab');
+  assert.equal(plotCursor({ gain: true, frequency: true }, true), 'grabbing');
+  assert.equal(plotCursor({ gain: true, frequency: false }, false), 'ns-resize');
+  assert.equal(plotCursor({ gain: false, frequency: true }, true), 'ew-resize');
+  assert.equal(plotCursor({ gain: false, frequency: false }, false), 'not-allowed');
+});
+
+test('a frequency is spoken with its unit', () => {
+  assert.deepEqual([31.25, 400, 1000, 1600].map(spokenHz), ['31 Hz', '400 Hz', '1 kHz', '1.6 kHz']);
 });

@@ -32,9 +32,12 @@ export const PRESET_TEXT = {
   builtinGroup: 'Built-in',
   ownGroup: 'My presets',
   loading: 'Loading presets…',
+  unavailable: 'Not available',
+  retry: 'Try again',
   offline: 'Presets need the running app.',
   loadFailed: 'Presets could not be loaded',
   requestFailed: 'The app did not answer.',
   badReply: 'The app sent a preset list that cannot be read.',
+  notSent: 'Not saved yet. Please try again.',
   hiddenActive: 'Hidden from the list. It stays loaded.',
 } as const;
