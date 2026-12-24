@@ -40,6 +40,7 @@ once Phase 3 is fully implemented.
   removals work at low sample rates, and the offline equalizer refuses settings that disagree with each other.
 - Bypassing the equalizer no longer clicks. A damaged saved curve starts flat and the file is kept.
 - Importing a file with an unusable equalizer curve keeps the current curve and preset and reports the refused values.
+- Importing an equalizer curve without a preset name shows it as Custom; a preset name without its curve is refused.
 - The popup says when the curve or the spectrum is missing, and whether no live audio arrives or nobody speaks.
 
 ---
