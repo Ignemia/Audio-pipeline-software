@@ -19,7 +19,7 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
 
 1. **Everything Is a Class**:
    - No module-level standalone functions are permitted.
-   - Domain logic is partitioned into decoupled services (`DeviceDiscoveryService`, `VirtualCableInstallerService`, `AudioStreamService`, `GraphTopologyService`, `AuditionRouterService`, `TelemetryService`, `RtaSpectrumService`, `McpConnectorService`, etc.).
+   - Domain logic is partitioned into decoupled services (`DeviceDiscoveryService`, `VirtualCableInstallerService`, `AudioStreamService`, `GraphTopologyService`, `AuditionRouterService`, `TelemetryService`, `SpectrumAnalyzerService`, `McpConnectorService`, etc.).
    - All constants, magic numbers, UI strings, and formulas are encapsulated inside dedicated `Enum` classes, `Constants` classes, or `Formula` utility classes.
 2. **Every Method Has an Explicit Output (No `-> None`)**:
    - Every method (aside from Python's `__init__`) must return an explicit typed value.
@@ -292,7 +292,7 @@ Every cycle produces a `PipelineTelemetry` packet:
 
 ## 6a. Live Telemetry Stream (M04, Server-Sent Events)
 
-`GET /api/telemetry/stream` pushes the newest `PipelineTelemetryPacket` (the unchanged `/api/telemetry/snapshot` dictionary) at 30 Hz inside a versioned envelope `{"v":1,"seq","t_ns","data":{...},"rta":null}` (RTA stays `null` until M15).
+`GET /api/telemetry/stream` pushes the newest `PipelineTelemetryPacket` (the unchanged `/api/telemetry/snapshot` dictionary) at 30 Hz inside a versioned envelope `{"v":1,"seq","t_ns","data":{...},"rta":null}` (`rta` stays `null`; the live spectrum has its own stream, section 6b).
 
 - **Publisher**: `TelemetryStreamService` runs one daemon thread; it reads the collector through the read-only `ITelemetryPacketSource` (a non-consuming peek, so it coexists with the snapshot endpoint), skips duplicate `timestamp_ns`, serializes once (`SsePacketSerializer`) and broadcasts through `SseClientRegistry` into per-client `SseClientChannel` queues (capacity 2, drop-oldest, never blocking the publisher).
 - **Clients**: one handler thread per connection (max 8, the 9th gets HTTP 503), `: ping` keep-alive every 15 s, 5 s socket write timeout drops stalled clients; `HttpControlServerService.m_stop` stops the stream first, which wakes every blocked handler.
@@ -317,32 +317,26 @@ Two logging lanes, one log. Nothing in `src/` used `logging` before this task.
 
 ---
 
-## 6b. Real-Time Analyzer (RTA) Spectrum Visualization Pipeline (planned, M15)
+## 6b. Live Spectrum (M15)
 
-A core requirement is displaying the user's voice spectrum **directly over the Graphic EQ**:
+The data path of the live spectrum behind the equalizer curve:
 
 ```
-[DSP Buffer: 48kHz, mono]
-         │
-         ▼
-[Downsample / Windowing Buffer (e.g., 2048 samples)]
-         │
-         ▼ (Hann Window applied)
-[Fast Fourier Transform (np.fft.rfft)]
-         │
-         ▼
-[Magnitude to Decibels: 20 * log10(abs(fft) + 1e-7)]
-         │
-         ▼
-[Frequency Bin Grouping / Smoothing (Exponential Moving Average)]
-         │
-         ▼ (Planned: streamed to the browser canvas via /api/telemetry/stream once M04/M15 land)
-[EQ Overlay Plot: Frequencies vs dB with interactive EQ Faders]
+audio thread
+  -> AudioTapFanOut
+  -> SpectrumTap (two ring buffers)
+  -> SpectrumAnalyzerService
+  -> SpectrumStreamService
+  -> GET /api/spectrum/stream
+  -> second canvas behind the equalizer curve
 ```
 
-### Visual Smoothing
-- **Attack / Decay**: Instantaneous rise on vocal transients, smooth exponential decay (~300ms release) to avoid visual jitter.
-- **Logarithmic Frequency Scale**: Ranging from $20\text{ Hz}$ to $20\text{ kHz}$ aligned with the graphic EQ center frequencies ($31\text{ Hz}, 63\text{ Hz}, 125\text{ Hz}, \dots, 16\text{ kHz}$).
+- **Before**: the block offered just before `eq` in the same pass. No lookup in the graph, always aligned, safe while rewiring.
+- **Fan-out**: the set of armed listeners is fixed at the start of a block, or a debug capture armed mid-block would start without `raw`. Each listener has its own `try`.
+- **Ring buffers**: they drop the newest data when full. The reader takes equal amounts from both, keeps its own history, and flushes both after an overrun, a rate change or a start. `m_reset` is never called while armed.
+- **Start and stop**: one lock around viewer count and thread, never taken by the thread; the old thread is joined before a new one starts.
+- **Messages**: `{"v":1,"seq":n,"active":true,"freqs_hz":[...],"before_db":[...],"after_db":[...]}`. Frequencies are in every message, since a slow or second viewer would miss a single one. Both sides are always sent. Messages continue while inactive, so a closed popup is noticed at once.
+- **Stale**: after the longer of 0.25 s and two blocks: a block can last 1 s at 8 kHz.
 
 ---
 
@@ -605,7 +599,7 @@ resonant-audio/
     │   settings_value_domain_resolver, settings_version_archive, state_store_constants, state_store_json_keys,
     │   storage_constants, storage_json_keys, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,
     │   usage_profile_service, user_settings_document
-    └── visualizer/             # meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue  (RTA analyzer planned, M15)
+    └── visualizer/             # meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue, spectrum_tap, spectrum_analyzer_service, spectrum_frame, spectrum_constants, i_spectrum_source
 
 frontend/
     ├── shared/                 # @resonant/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs

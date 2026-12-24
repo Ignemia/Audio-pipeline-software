@@ -121,9 +121,18 @@ Popup of node `eq`; layout as in the mockup. The signal behaviour is in `DSP_SPE
 | EQ-U1 | Range ±18 dB. A point at -18 is tagged HP (first), LP (last) or CUT (any other). No tag at +18 |
 | EQ-U2 | Band frequencies as in `DSP_SPECIFICATION.md` 8.1 |
 | EQ-U3 | While dragging, updates are sent at most every 40 ms and the final position is always sent |
-| EQ-U4 | The drawn line and the thinner actual-response line both come from the backend; removed regions are shaded; handles appear only for tangent handles; no simulated spectrum |
+| EQ-U4 | The drawn line and the thinner actual-response line both come from the backend; removed regions are shaded; handles appear only for tangent handles; the spectrum is never simulated |
 
-The live spectrum behind the curve belongs to M15 and is not shown until then.
+While the equalizer popup is open, the voice moves behind the curve. Nothing is simulated, and with the popup closed nothing is computed. The popup header has two small buttons. **Spectrum** (on by default) shows or hides the spectrum. **View A/B** (on by default) shows the voice before the equalizer as a thin gray line and after it as a cyan area; off, only the cyan area stays. Both choices are remembered in the browser.
+
+| Id | Requirement |
+|---|---|
+| RTA-U1 | Own scale, -90 to 0 dBFS bottom to top, behind grid labels, lines and points; higher values are cut only when drawn |
+| RTA-U2 | "Spectrum" button in the header; off closes the stream |
+| RTA-U3 | "View A/B" button in the header; disabled while Spectrum is off |
+| RTA-U4 | Dragging a point stays smooth: own canvas layer, at most 30 pictures a second |
+
+Known limit: every visible page with the popup open holds two live connections, and a browser allows six per address. More than two such pages at once can make the other controls wait.
 
 ## 5. Compressor & Limiter Uniform Vocal Leveling
 
@@ -413,7 +422,7 @@ Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `
 | **Node Cards** | `.audio-node` cards (including optional `#node-aec` + `#mon-btn-*`) synced via `PUT /api/nodes/<id>` | `egui_node_graph::NodeSpec` & custom frame painter |
 | **Pin Sockets** | `.pin-in` (Square) / `.pin-out` (Circle) synced via `POST /api/graph/edges` | `egui_node_graph::InputParam` / `OutputParam` with custom shape renderers (`Rect` vs `Circle`) |
 | **Wires & Cables** | `#wires-svg` cubic Bezier `<path>` with dynamic tangents | `egui::Painter::cubic_bezier()` with dynamic tangents |
-| **EQ & RTA Plot** | HTML5 `<canvas>` (`#eq-interactive-canvas`) fed by `GET /api/telemetry/stream` | `egui_plot::Plot` with real-time vertex buffers |
+| **EQ & Live Spectrum Plot** | HTML5 `<canvas>` (`#eq-canvas`) over a second canvas fed by `GET /api/spectrum/stream` | `egui_plot::Plot` with real-time vertex buffers |
 | **Live Monitor Playback** | `BrowserAudioMonitorPlayer` (`48 kHz` `MonitorRingProcessor` `AudioWorklet`) | Native `cpal` monitor output stream fed from `AuditionShadowPool` SPSC ring |
 | **Sliders & Knobs** | HTML range inputs & interactive canvas drag handles | `egui::Slider` with custom DAW styling |
 | **Glassmorphism** | CSS `backdrop-filter: blur(12px)` & dark DAW palette | `egui::Color32::from_rgba_premultiplied()` with background blur passes |

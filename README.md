@@ -8,7 +8,7 @@
 > - **Placeholder Name**: *ResonantAudio* is just an AI-generated working title used for prototyping so there is something concrete to reference. An original, creative name will be chosen during the Rust migration.  
 > - **How This Is Built**: Built via **agentic coding**—primarily **Google Gemini**, with **Claude** and **Qwen** helping occasionally (especially when Gemini tokens run low). I stay hands-on across the pipeline, enforcing strict code-quality standards and reviewing plans and UML diagrams (`docs/plans/`) so it stays clean.
 
-ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor, AI denoise in testing; graphic EQ with live spectrum is planned), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
+ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor, AI denoise and a graphic EQ with live spectrum in testing), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
 
 > [!IMPORTANT]
 > **Status (2026-12-21): first pre-alpha release, [`v0.1.0-pre-alpha.1`](./docs/releases/v0.1.0-pre-alpha.1.md).** Python POC, Phases 1–3 of 5 completed (some manual hardware checks are in [`BACKLOG.md`](./BACKLOG.md)). Phase 3 nodes `mic_input`, `virtual_output`, `aec`, `hpf`, `gate`, `comp`, `limiter` and `speech_gate` are implemented; M13 also ships the push-to-talk hook and the model download; the own-CNN toolchain is built but not trained yet. Live status: [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) and the docs deck (`docs/plans/index.html`).
@@ -84,7 +84,8 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ **AI Denoise** (M16): DPDFNet on the processor, FastEnhancer on any graphics card or an NPU, Inworld on NVIDIA cards in its own process. Models are downloaded on request (hash-verified), never bundled.
 - 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped and the backend cannot be selected yet.
 - ⚪ Push-to-talk scanner for labeled recordings (13-005, planned for the last prototype stage).
-- ⚪ Graphic EQ with live RTA (M14/M15), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
+- 🟡 Graphic EQ with live spectrum (M14/M15): implemented, hands-on testing open.
+- ⚪ Dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
 
 ### Workstation GUI (`frontend/webapp/`, served by `main.py`)
 - ✅ Vue 3 + Vite + TypeScript + Stylus node-graph canvas: drag-and-drop nodes, adaptive pin docking, Bezier patch cables, Basic/Advanced popups for every node.
@@ -236,7 +237,7 @@ CI: `.github/workflows/tests.yml` (lint; Windows Python 3.12–3.14 required, Wi
 | **POC Phase 1** | Scaffolding, HTTP server, settings store, telemetry endpoint (M01–M04) | ✅ Implemented |
 | **POC Phase 2** | Devices, ring buffers, monitor, telemetry, DAG, audition, A/B recorder (M05–M08) | ✅ Implemented |
 | **POC Phase 3** | Core vocal DSP nodes (M09–M13) | ✅ Implemented (own CNN training deferred) |
-| **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC (M14–M17) | 🟡 AI denoise (M16) implemented |
+| **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC (M14–M17) | 🟡 EQ with live spectrum (M14/M15) and AI denoise (M16) implemented |
 | **POC Phase 5** | Multi-instance nodes, script node, MCP server, presets, packaging (M18–M21) | 🟡 21-001A and 21-002A landed |
 | **Rust** | `cpal` + `rtrb` native MVP, then cross-platform | ⚪ Documentation only ([`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md)) |
 

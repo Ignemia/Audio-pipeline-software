@@ -1,6 +1,6 @@
 # M14 Visual Equalizer: research dossier
 
-Grounds `DSP_SPECIFICATION.md` section 8. The analyzer (M15) is not covered yet. Design discussion:
+Grounds `DSP_SPECIFICATION.md` section 8. The analyzer (M15) has its own dossier, [`realtime_spectrum.md`](./realtime_spectrum.md). Design discussion:
 [`m14_visual_eq_proposal.md`](../plans/m14_visual_eq_proposal.md).
 
 ## 1. Verified bibliography

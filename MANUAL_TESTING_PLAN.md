@@ -720,3 +720,20 @@ Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plan
 
 ### Observed Verification Notes
 - **Live Result**: pending.
+
+---
+
+## 🧪 Test Case 30 (BACKLOG.md "Finish testing the live spectrum (M15)", Task 15-001): Live Spectrum Behind the Curve
+
+1. Start the app and open the **Graphic EQ** popup while speaking. A cyan area moves with your voice behind the
+   curve; a thin gray line shows the level before the equalizer.
+2. Stop speaking. Both sink smoothly to the bottom. Judge the speed: not nervous, not sluggish.
+3. Raise a point by 12 dB where your voice is strong. The cyan area rises above the gray line there.
+4. Press **View A/B**: the gray line disappears. Press **Spectrum**: the whole picture disappears and the
+   equalizer keeps working.
+5. Close and reopen the popup, then reload the page. Both buttons keep their last state.
+6. Make the window as small as it goes. The popup header stays on one line.
+7. Listen for a minute with the popup open. The sound has no clicks or dropouts.
+
+### Observed Verification Notes
+- **Live Result**: pending.

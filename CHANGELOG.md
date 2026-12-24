@@ -11,12 +11,19 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Live Spectrum behind the Equalizer Curve (M15, implemented; integration and hands-on testing open)
+
+- While the equalizer popup is open, the real voice moves behind the curve: a cyan area after the equalizer and a
+  thin gray line before it. **Spectrum** and **View A/B** in the popup header switch them; the browser remembers both.
+- Levels are measured in 1/6 octave bands from two FFT lengths and streamed by `GET /api/spectrum/stream`, only
+  while somebody watches.
+
 ## Visual Equalizer (M14, implemented; integration and hands-on testing open)
 
 - The `eq` node replaces its passthrough stub: 3 to 32 bands, -18 to +18 dB (the bottom removes the band),
   output gain, six curve types in Advanced mode and the monotone spline in Basic.
 - The popup shows the drawn curve and the actual response from the backend, shades removed bands, offers
-  tangent handles and sends drag updates every 40 ms. The simulated spectrum is gone until M15.
+  tangent handles and sends drag updates every 40 ms. The simulated spectrum is gone.
 - Settings schema 7: the default curve is flat. A saved curve equal to the old default is flattened once unless
   a preset was chosen.
 - After the code review: switching curves with removed bands no longer bangs, tangent handles are heard on a flat

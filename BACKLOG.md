@@ -17,6 +17,15 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Manual tests:** Test Case 29
 - **Issues:** none
 
+## Finish testing the live spectrum (M15)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented with unit tests on 2026-12-24, **not** marked finished. Integration and smoke tests were
+  not run (FP-1 training was running).
+- **Covers:** the live spectrum behind the equalizer curve, the **Spectrum** and **View A/B** buttons
+- **Manual tests:** Test Case 30
+- **Issues:** none
+
 ## Check the AI Denoise panel and the Inworld install (M16 Tasks 16-001, 16-002)
 
 - **Tag:** `Manual testing pending`

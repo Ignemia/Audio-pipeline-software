@@ -395,22 +395,32 @@ All points removed gives silence. +18 dB is a plain boost.
 
 ---
 
-## 9. Real-Time Analyzer (RTA) Spectrum Analyzer
+## 9. Live Spectrum
 
-The dynamic RTA provides immediate visual feedback overlaid directly on the EQ canvas:
+The live spectrum shows the user's voice behind the equalizer curve. Research: [`docs/dsp_research/realtime_spectrum.md`](./docs/dsp_research/realtime_spectrum.md).
 
-1. **Window Size**: $N_{\text{FFT}} = 2048$ samples ($\sim 42.6\text{ ms}$ window at $48\text{ kHz}$).
-2. **Window Function**: Hann window $w[n] = 0.5 \left(1 - \cos\left(\frac{2\pi n}{N_{\text{FFT}}-1}\right)\right)$ to suppress spectral leakage.
-3. **Spectral Magnitude**:
-   $$X[k] = \sum_{n=0}^{N-1} x[n] w[n] e^{-j 2\pi k n / N}$$
-   $$P_{\text{dB}}[k] = 20 \log_{10}\left(\frac{|X[k]|}{N} + 10^{-6}\right)$$
-4. **Visual Smoothing (Ballistics)**:
-   $$S[k, t] = \max\left(P_{\text{dB}}[k, t], \quad S[k, t-1] - \text{DecayRate} \cdot \Delta t\right)$$
-   where $\text{DecayRate} \approx 60\text{ dB/s}$ ensures smooth, readable decay without flutter.
-5. **Filter-Interactive Spectrum Visualization**:
-   The RTA bars actively display the **post-EQ filtered audio**:
-   $$X_{\text{post}}[k] = X_{\text{pre}}[k] \cdot \left|H_{\text{total}}\left(\frac{k \cdot f_s}{N_{\text{FFT}}}\right)\right|$$
-   This visually shows the user how boosting or cutting bands directly reshapes their live voice frequency spectrum in real time.
+- **Frames**: Hann window; 8192 and 2048 samples at 48 kHz (nearest power of two at other rates), ending at the same sample.
+- **Bands**: centres $1000 \cdot G^{k/12}$ from 20 Hz to 20 kHz, each 1/6 octave wide and at least 4 bins.
+- **Power**: $P_N = \frac{4}{N S_2} \sum_{k \in band} |X_k|^2$, $S_2 = \sum w_j^2$. A full-scale sine reads 0 dB.
+- **Join**: $u = clip(\log_2(f / 1131), 0, 1)$, $P = (1-u) P_{8192} + u P_{2048}$, $L = 10 \log_{10} P$.
+- **Fall**: $y_t = \max(L_t, y_{t-1} - 35 \Delta t)$: rises at once, falls at most 35 dB/s.
+
+| Id | Requirement |
+|---|---|
+| RTA-R1 | A full-scale sine from 40 Hz to 18 kHz reads 0 ±0.5 dB, in the band holding its frequency or the next one |
+| RTA-R2 | Harmonics 1 to 3 of a 100 Hz voice show dips of at least 20 dB between them |
+| RTA-R3 | Pink noise is flat within 1.5 dB from 200 Hz to 18 kHz (30 s average) |
+| RTA-R4 | Levels rise at once and fall 35 ±2 dB/s |
+| RTA-R5 | A +12 dB point shows after minus before = 12 ±1 dB at its band; a removed band is at least 40 dB down |
+| RTA-R6 | A bypassed equalizer shows both sides equal; an equalizer outside the chain reports inactive |
+| RTA-R7 | The audio thread only copies: no allocation, lock or FFT, and nothing at all without a viewer |
+| RTA-R8 | Works at 8 to 192 kHz; bands reaching above half the rate are absent |
+| RTA-R9 | The debug capture and the analyzer work at the same time; a failing listener harms neither the other nor the audio |
+| RTA-R10 | Silence, a stopped engine or a lost connection makes the picture fall to nothing, never freeze |
+| RTA-R11 | Before and after end at the same sample: a flat gain shows exactly, within 0.1 dB |
+| RTA-R12 | No visible join: on speech the step from 1 to 2.5 kHz is at most 1.5 dB above that of a typical band pair |
+
+Both the before and the after level are measured in the live chain around the node `eq`.
 
 ---
 
