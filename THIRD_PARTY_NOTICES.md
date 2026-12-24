@@ -10,6 +10,13 @@ The AGPL licence of ResonantAudio does not replace the licences below. Each part
 | FastEnhancer-S, FastEnhancer-M | MIT, Copyright (c) 2025 AHN Sung Hwan | `LICENSE-fastenhancer_s`, `LICENSE-fastenhancer_m` | https://github.com/aask1357/fastenhancer |
 | Silero VAD | MIT, Copyright (c) 2020-present Silero Team | `LICENSE-silero-vad` | https://github.com/snakers4/silero-vad |
 
+## Test audio (`tests/samples/`)
+
+The six voice clips come from the Kaggle dataset
+[Speech Noise Dataset](https://www.kaggle.com/datasets/abdullahhaydarkadolu/speech-noise-dataset). They are test inputs
+only and are **not** covered by the AGPL licence of this project. Their own terms have not been confirmed, so check the
+dataset page before you redistribute them. They will be replaced.
+
 ## Libraries installed with the app
 
 Their licence files are part of each installed package.
