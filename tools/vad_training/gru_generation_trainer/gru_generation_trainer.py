@@ -38,7 +38,7 @@ class GruGenerationTrainer:
 
     RUNNERS: str = "runners"  # command: another number of runners, sent to any of the runs
     SOUND_SCENES: int = 48  # on which the important units are found
-    RESERVED: float = 0.6  # most of the card's memory this process may take
+    RESERVED: float = 0.4  # most of the card's memory this process may take
     THREADS: int = 6  # of the processor, for a GRU that trains there
     ROUND_SEEDS: int = 1000  # apart, so that no round repeats the random networks of another
 
