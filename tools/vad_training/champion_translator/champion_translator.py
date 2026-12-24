@@ -101,6 +101,8 @@ class ChampionTranslator:
         The first one given may be the full copy, which is far larger than the others.
         """
         try:
+            if self.__m_torch.cuda.is_available():  # training leaves memory cached
+                self.__m_torch.cuda.empty_cache()
             facts = judge.m_facts(versions[:1])
             for first in range(1, len(versions), self.JUDGED):
                 facts += judge.m_facts(versions[first : first + self.JUDGED])
