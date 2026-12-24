@@ -3,7 +3,7 @@
 from typing import ClassVar
 
 from src.audio import BufferSizePreset
-from src.config.enums import HardwareTier, OverarchingPresetId
+from src.config.enums import HardwareTier, OverarchingPresetId, UsageProfile
 from src.config.import_field_domain import ImportFieldDomain
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -11,6 +11,14 @@ from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_nodes.aec import AecConstants, AecDelayMode, AecParamKeys
 from src.dsp_nodes.compressor import CompressorConstants, CompressorDetectMode, CompressorParamKeys
+from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseFailPolicy,
+    DenoiseGpuPriority,
+    DenoiseParameterConfig,
+    DenoiseParamKeys,
+    DenoisePresetId,
+)
 from src.dsp_nodes.gate import GateConstants, GateDetectMode, GateParamKeys
 from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
@@ -53,6 +61,8 @@ class SettingsValueDomainConstants:
         SettingsJsonKeys.APP_MODE: ImportFieldDomain.s_Enumerated(CONFIG_MODE_MEMBERS),
         SettingsJsonKeys.ACTIVE_OVERARCHING: ImportFieldDomain.s_OfEnum(OverarchingPresetId),
         SettingsJsonKeys.HARDWARE_TIER: ImportFieldDomain.s_OfEnum(HardwareTier),
+        SettingsJsonKeys.GAME_WARNING: ImportFieldDomain.s_Boolean(),
+        SettingsJsonKeys.USAGE_PROFILE: ImportFieldDomain.s_OfEnum(UsageProfile),
         SettingsJsonKeys.INPUT_DEVICE_NAME: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.INPUT_DEVICE_HOST_API: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.INPUT_DEVICE_INDEX: ImportFieldDomain.s_IntRange(allows_none=True),
@@ -270,8 +280,22 @@ class SettingsValueDomainConstants:
         ),
         IoNodeParamKeys.GAIN_SMOOTH_MS: IO_SMOOTH_DOMAIN,
     }
+    DENOISE_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+        DenoiseParamKeys.MODEL: ImportFieldDomain.s_Enumerated(DenoiseParameterConfig.USER_ENGINES),
+        DenoiseParamKeys.LIMIT: ImportFieldDomain.s_FloatRange(
+            DenoiseConstants.MIN_LIMIT_DB, DenoiseConstants.MAX_LIMIT_DB
+        ),
+        DenoiseParamKeys.PRESET: ImportFieldDomain.s_OfEnum(DenoisePresetId),
+        DenoiseParamKeys.FAIL_POLICY: ImportFieldDomain.s_OfEnum(DenoiseFailPolicy),
+        DenoiseParamKeys.STABILITY_MS: ImportFieldDomain.s_FloatRange(
+            DenoiseConstants.MIN_STABILITY_MS, DenoiseConstants.MAX_STABILITY_MS
+        ),
+        DenoiseParamKeys.DEVICE: ImportFieldDomain.s_Text(),
+        DenoiseParamKeys.GPU_PRIORITY: ImportFieldDomain.s_OfEnum(DenoiseGpuPriority),
+    }
     OWNED_NODE_FIELDS: ClassVar[dict[str, dict[str, ImportFieldDomain]]] = {
         NodeIds.INPUT: INPUT_FIELDS,
+        NodeIds.DENOISE: DENOISE_FIELDS,
         NodeIds.AEC: AEC_FIELDS,
         NodeIds.GATE: GATE_FIELDS,
         NodeIds.SPEECH_GATE: SPEECH_GATE_FIELDS,

@@ -1,4 +1,4 @@
-"""REST handlers for the Silero model status and the explicit model download."""
+"""REST handlers for model status and the explicit model downloads."""
 
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
@@ -7,10 +7,11 @@ from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
 from src.api.model_download_service import ModelDownloadService
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import ModelAssetCatalog
 
 
 class ModelController(BaseApiController):
-    """Exposes GET /api/models/silero and POST /api/models/silero/download."""
+    """Exposes GET /api/models, GET /api/models/<id> and POST /api/models/<id>/download."""
 
     def __init__(self, downloads: ModelDownloadService) -> None:
         """Bind the download service."""
@@ -22,28 +23,53 @@ class ModelController(BaseApiController):
             pass
 
     def m_register_routes(self, router: ApiRouter) -> bool:
-        """Register the status and download routes."""
+        """Register the list, status and download routes."""
         try:
-            ok = router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_MODEL_STATUS, self.m_get_status)
+            routes = (
+                (HttpMethod.GET, ApiRouteConstants.ROUTE_MODELS, self.m_get_all),
+                (HttpMethod.GET, ApiRouteConstants.ROUTE_MODEL_BY_ID, self.m_get_status),
+                (
+                    HttpMethod.POST,
+                    ApiRouteConstants.ROUTE_MODEL_DOWNLOAD_BY_ID,
+                    self.m_post_download,
+                ),
             )
-            return ok and router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST, ApiRouteConstants.ROUTE_MODEL_DOWNLOAD, self.m_post_download
-                )
-            )
+            registered = [
+                router.m_register_route(ApiRoute(method, path, handler))
+                for method, path, handler in routes
+            ]
+            return all(registered)
         except Exception:
             return False
         finally:
             pass
 
-    def m_get_status(
+    def m_get_all(
         self, _params: dict[str, str], _payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
-        """Return state, present, sha256_ok, size_bytes, error and path."""
+        """Return the status of every catalog model."""
         try:
+            models = [
+                self.__m_downloads.m_get_status_dict(spec.m_model_id)
+                for spec in ModelAssetCatalog.s_All()
+            ]
+            return ServiceResult.s_Ok({"models": models}, ModelDownloadService.MSG_STATUS)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Model list failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_get_status(
+        self, params: dict[str, str], _payload: dict[str, object]
+    ) -> ServiceResult[dict[str, object]]:
+        """Return one model's status (404 for an unknown id)."""
+        try:
+            model_id = params.get(ApiRouteConstants.PARAM_MODEL_ID, "")
+            found = ModelAssetCatalog.s_Get(model_id)
+            if found.m_is_err():
+                return ServiceResult.s_Err(found.m_get_message(), StatusCode.INVALID_PARAMETER)
             return ServiceResult.s_Ok(
-                self.__m_downloads.m_get_status_dict(), ModelDownloadService.MSG_STATUS
+                self.__m_downloads.m_get_status_dict(model_id), ModelDownloadService.MSG_STATUS
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Model status failed: {exc}", StatusCode.ERROR)
@@ -51,15 +77,16 @@ class ModelController(BaseApiController):
             pass
 
     def m_post_download(
-        self, _params: dict[str, str], _payload: dict[str, object]
+        self, params: dict[str, str], _payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
         """Start the explicit background download (HTTP 409 while one is running)."""
         try:
-            res = self.__m_downloads.m_start()
+            model_id = params.get(ApiRouteConstants.PARAM_MODEL_ID, "")
+            res = self.__m_downloads.m_start(model_id)
             if res.m_is_err():
                 return ServiceResult.s_Err(res.m_get_message(), res.m_get_code())
             return ServiceResult.s_Ok(
-                self.__m_downloads.m_get_status_dict(), ModelDownloadService.MSG_STARTED
+                self.__m_downloads.m_get_status_dict(model_id), ModelDownloadService.MSG_STARTED
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Model download failed: {exc}", StatusCode.ERROR)

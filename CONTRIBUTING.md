@@ -59,6 +59,7 @@ pytest -m integration    # multi-module end-to-end checks
 CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift check (`tools/docs_extractor/__init__.py --verify`), the architecture tests, the smoke tests and the full suite with coverage on pushes to `dev`, `testing`, `main`, and `experimental`, and on pull requests targeting those branches (pushes to `feature/*` and `bugfixing/*` do not trigger CI until a PR is opened): Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. The frontend gate runs on Windows 3.12. `.gitlab-ci.yml` mirrors the SCA and test stages.
 
 ### Writing Tests
+- Tests that need a graphics card are opt-in. Inworld's 60 s live test: run `.\run.ps1 install-inworld`, close games, then set `RA_LIVE_GPU=1` and run `pytest tests/validation/test_m16_inworld_live.py -s`. Model files come from `py tools/model_fetcher/__init__.py dpdfnet8 dpdfnet2 fastenhancer_s fastenhancer_m`. On a Mac, `python tools/inworld_runtime/__init__.py install` gets Inworld.
 - Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, and node tests in `tests/test_dsp/`.
 - Every new node also needs: golden-vector cases in `tests/golden/golden_vectors.py` (record them before refactoring existing behaviour), a smoke test in `tests/smoke/`, coverage in an integration test when it joins the default chain, and a row in `tests/support/batch_contract_constants/` (valid key, invalid key) with a side-effect-free `m_validate_parameter` so `tests/test_dsp/test_parameter_batch_atomicity_contract.py` passes (standing gate, Task 12-003).
 - Do not re-record golden vectors to make a failing test pass; re-record only after an intentional, reviewed behaviour change.
@@ -106,6 +107,7 @@ npm --prefix frontend run build
 
 | You are adding | Put it in |
 | :--- | :--- |
+| A helper without audio (background thread, file, download, command, reading options and numbers) | `src/common/`; Windows calls go to `src/win32/`. In the web app: `workstation/apiValues.ts`, `polling.ts`, `modelsApi.ts` |
 | A shared formula, filter, window, or conversion | `src/dsp_math/` (one class per file; never re-implement `log10`, FFT, window or filter design elsewhere: `tests/test_dsp_math/test_math_library.py` fails if you do) |
 | A gain, ceiling, or level-staging step | `src/dsp_output_controls/` |
 | A new node or filter | `src/dsp_nodes/<node>/` plus one `CatalogEntry` in `default_node_catalog.py` and a `NodeIds` constant; add the `__init__.py` CLI entry so it runs offline |
@@ -291,3 +293,11 @@ experimental  (standalone: unapproved experiments, not integrated into main)
 - [ ] `python tools/docs_extractor/__init__.py` was re-run and `--verify` reports no drift.
 - [ ] Relevant documentation files (`DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md`, etc.) have been updated.
 
+## Licence of contributions
+
+The Python version is AGPL-3.0-or-later. The planned Rust version will be closed source and sold (see
+[LICENSING.md](./LICENSING.md)), and it may build on code from this repository. By submitting a contribution you
+confirm that you may do so, you license it under AGPL-3.0-or-later, and you grant Ignemia a perpetual, worldwide,
+royalty-free right to license it under other terms as well, including in the paid Rust version. You keep your copyright.
+
+Please do not submit voice recordings or other training data; submissions are not open yet.

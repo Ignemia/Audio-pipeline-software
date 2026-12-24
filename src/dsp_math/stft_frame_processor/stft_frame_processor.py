@@ -1,4 +1,4 @@
-"""sqrt-Hann STFT analysis and COLA synthesis."""
+"""STFT analysis and COLA synthesis, sqrt-Hann unless another window is given."""
 
 import numpy as np
 
@@ -21,6 +21,7 @@ class StftFrameProcessor:
             self.__m_fft_size: int = fft_size
             self.__m_hop_size: int = hop_size
             self.__m_win: np.ndarray = np.ones(fft_size, dtype=np.float32)
+            self.__m_synthesis: np.ndarray = self.__m_win
             self.__m_in_hist: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_frame_buf: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_ola_acc: np.ndarray = np.zeros(fft_size, dtype=np.float32)
@@ -35,22 +36,57 @@ class StftFrameProcessor:
         self,
         fft_size: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE,
         hop_size: int = DspPrimitiveConstants.DEFAULT_STFT_HOP,
+        window: np.ndarray | None = None,
+        is_exact: bool = False,
     ) -> bool:
-        """Configure periodic sqrt-Hann window and exact COLA normalization factor."""
+        """Set the window (periodic sqrt-Hann when None) and the COLA normalization.
+
+        is_exact divides every sample by its own window sum, for windows and hops whose sum is
+        not constant (a Hann window used twice, or a hop that does not divide the frame).
+        """
         try:
             n_fft = max(DspPrimitiveConstants.MIN_STFT_SIZE, fft_size)
             hop = max(1, min(n_fft // 2, hop_size))
             self.__m_fft_size = n_fft
             self.__m_hop_size = hop
-            hann_periodic = WindowFactory.s_HannPeriodic(n_fft)
-            self.__m_win = np.sqrt(np.maximum(DspConstants.ZERO, hann_periodic)).astype(np.float32)
+            if window is None:
+                win_sq = WindowFactory.s_HannPeriodic(n_fft).astype(np.float64)
+                self.__m_win = np.sqrt(np.maximum(DspConstants.ZERO, win_sq)).astype(np.float32)
+            else:
+                if window.shape != (n_fft,):
+                    return False
+                win_sq = np.square(window.astype(np.float64))
+                self.__m_win = window.astype(np.float32)
             self.__m_in_hist = np.zeros(n_fft, dtype=np.float32)
             self.__m_frame_buf = np.zeros(n_fft, dtype=np.float32)
             self.__m_ola_acc = np.zeros(n_fft, dtype=np.float32)
-            win_sq = hann_periodic.astype(np.float64)
+            self.__m_synthesis = self.__m_win
+            if is_exact:
+                return self.__m_set_exact_synthesis(win_sq, hop)
+            return self.__m_set_mean_cola(win_sq, hop)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_set_exact_synthesis(self, squared_window: np.ndarray, hop: int) -> bool:
+        """Divide the synthesis window by the window sum of each sample."""
+        try:
+            total = StftFrameProcessor.s_OverlapSum(squared_window, hop)
+            self.__m_synthesis = (self.__m_win / total).astype(np.float32)
+            self.__m_cola_inv_scale = DspConstants.UNITY
+            return True
+        except Exception as exc:
+            raise RuntimeError("STFT exact synthesis failed") from exc
+        finally:
+            pass
+
+    def __m_set_mean_cola(self, squared_window: np.ndarray, hop: int) -> bool:
+        """Scale the whole output by the inverse of the mean window sum."""
+        try:
             overlap_sum = np.zeros(hop, dtype=np.float64)
-            for offset in range(0, n_fft, hop):
-                overlap_sum += win_sq[offset : offset + hop]
+            for offset in range(0, squared_window.shape[0], hop):
+                overlap_sum += squared_window[offset : offset + hop]
             mean_cola = float(np.mean(overlap_sum))
             self.__m_cola_inv_scale = (
                 DspConstants.UNITY / mean_cola
@@ -58,8 +94,23 @@ class StftFrameProcessor:
                 else DspPrimitiveConstants.COLA_DEFAULT_SCALE
             )
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("STFT COLA scale failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_OverlapSum(squared_window: np.ndarray, hop: int) -> np.ndarray:
+        """Return, for each sample of a frame, the sum of all windows that cover it."""
+        try:
+            size = squared_window.shape[0]
+            total = squared_window.astype(np.float64)
+            for offset in range(hop, size, hop):
+                total[offset:] += squared_window[:-offset]
+                total[:-offset] += squared_window[offset:]
+            return np.maximum(total, DspPrimitiveConstants.EPSILON)
+        except Exception as exc:
+            raise RuntimeError("StftFrameProcessor.s_OverlapSum failed") from exc
         finally:
             pass
 
@@ -119,7 +170,7 @@ class StftFrameProcessor:
             n_fft = self.__m_fft_size
             keep = n_fft - h
             frame_time = FftEngine.s_Irfft(spectrum, n=n_fft).astype(np.float32)
-            np.multiply(frame_time, self.__m_win, out=self.__m_frame_buf)
+            np.multiply(frame_time, self.__m_synthesis, out=self.__m_frame_buf)
             self.__m_ola_acc += self.__m_frame_buf
             np.multiply(
                 self.__m_ola_acc[:h],

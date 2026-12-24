@@ -1388,6 +1388,114 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
+### `KD-062` — Wires Miss Their Sockets After a Card Changes Side
+
+- **Status**: `Resolved` (2026-12-22)
+- **Severity**: `Low`
+- **Component**: `frontend/webapp/src/styles/ws-1-shell-canvas-nodes.styl`
+- **Reported During**: M16, move of AI Denoise behind the speech gate, 2026-12-22
+
+#### Observed Behavior
+- After loading the page or adding a node, a wire could end up to 60 px beside its socket until a card was moved.
+
+#### Technical Root Cause
+- Sockets slid to their new edge in 0.2 s, but the wires were measured once, at the start of the slide.
+
+#### Resolution
+- Sockets jump to their edge. Only their colour and glow are animated.
+- Tests: checked with screenshots of a fresh full chain and after **+ Add Filter**.
+
+---
+
+### `KD-063` — Room Noise Gets Past Inworld Behind the Gates
+
+- **Status**: `Deferred` (2026-12-22, maintainer decision: works well enough; fix it in the Rust rewrite, and only if it is still there)
+- **Severity**: `Very Low`
+- **Component**: `src/dsp_nodes/denoise/`, `src/dsp_inference/inworld_hop_handler/`, order of the chain
+- **Reported During**: manual test of M16 with Inworld, 2026-12-22
+
+#### Observed Behavior
+- Quiet static behind and just after words, mostly in the first 3 seconds after the speech gate opens. DPDFNet-8 in the same chain does not show it.
+
+#### Technical Root Cause
+- Inworld learns what background noise is from the pauses between words. The noise gate and the speech gate cut those pauses, so it keeps the room noise as part of the voice. The compressor and the output gain then raise what is left to about -39 dBFS.
+- Not the cause: dropouts, late blocks or clearing the model memory. An offline replay of the raw track gives the same sound (difference -27 dB), and keeping the memory changes nothing.
+
+| Noise removed (one 19 s recording) | Amount |
+|---|---|
+| Inworld in the chain, 0.5 to 3 s after the gate opens | 6 to 8 dB |
+| Inworld on the untouched microphone signal | mostly 25 to 40 dB |
+| DPDFNet-8 in the chain | about 45 dB or more |
+
+#### Workaround
+- Use DPDFNet-8, or remove the noise gate and put AI Denoise before the speech gate.
+
+#### Planned Resolution Path
+- When the speech gate closes, let the fresh Inworld stream hear up to 1 s of ungated room noise, then rest. In an offline test this removed 11 to 32 dB in the first 3 seconds and 49 dB later.
+- It needs the noise gate off in front of it: with the noise gate on, only 6 to 12 dB in the first 3 seconds.
+- Check it on more voices and rooms first; these numbers come from one recording.
+
+---
+
+### `KD-064` — Inworld Answers Late a Few Times After It Starts
+
+- **Status**: `Deferred` (2026-12-22, maintainer decision: keep it in mind for the Rust rewrite)
+- **Severity**: `Low`
+- **Component**: `src/dsp_nodes/denoise/inworld_engine/`, `src/dsp_inference/inworld_child_main/`
+- **Reported During**: live Inworld test (`tests/validation/test_m16_inworld_live.py`, run by hand with `RA_LIVE_GPU=1`), 2026-12-22
+
+#### Observed Behavior
+- In the first 6 seconds after Inworld starts, one block comes late about every 2 seconds. After that it runs clean (half of the blocks are ready within 6.2 to 6.5 ms).
+- AI Denoise plays the fail policy for a late block: the untouched microphone, or silence. The live test failed on it several times (2 late blocks) and passed once later the same day.
+
+#### Technical Root-Cause Hypotheses
+- Unknown. The code before the M16 review shows the same pattern, so it is not a regression. It is probably the short graphics card stall seen earlier.
+
+#### Workaround
+- None needed: it is over a few seconds after the start.
+
+#### Planned Resolution Path
+- Look for the cause in the Rust port, where the child process and its warm-up are written anew. A longer warm-up is the first thing to try.
+
+---
+
+### `KD-065` — Speech Detection Stays Off After an Audio Restart
+
+- **Status**: `Resolved` (2026-12-22)
+- **Severity**: `Medium` (rare: the detector must be busy for more than 2 seconds while audio stops)
+- **Component**: `src/dsp_nodes/speech_gate/vad_inference_worker/`
+- **Reported During**: review of the M16 code for reusable parts, 2026-12-22
+
+#### Observed Behavior
+- When the detector thread was too busy to stop in time, the next start reported success, but no new decisions arrived.
+
+#### Technical Root Cause
+- The start saw the old thread still running and did nothing, while the stop request stayed set. The thread then left. AI Denoise had the same fault in its own copy of the code.
+
+#### Resolution
+- Both workers use `WorkerThread` (`src/common`). A start takes back the stop request, or waits for a thread that is already leaving and starts a new one.
+- Tests: `tests/test_common/test_worker_thread.py`, `tests/test_dsp/test_speech_gate_lifecycle.py`.
+
+----
+
+### `KD-066` — A Background Service Can Run Twice After a Restart
+
+- **Status**: `Resolved` (2026-12-22)
+- **Severity**: `Low` (rare: the service must be busy for longer than its stop time, 1 second in most, when it is stopped)
+- **Component**: `src/api/telemetry_stream_service/`, `src/api/vad_hook_broadcaster_service/`, `src/diagnostics/` (`EngineStatusProbe`, `DebugSampleCaptureService`, `TelemetryTraceRecorder`)
+- **Reported During**: review of the M16 code for reusable parts, 2026-12-22
+
+#### Observed Behavior
+- After a stop that timed out, the next start left two threads doing the same work. Reproduced with the live meters: two publishers sent every packet.
+
+#### Technical Root Cause
+- The stop forgot the thread even when it had not ended. The start cleared the shared stop request, which revived the old thread, and started a second one.
+
+#### Resolution
+- All five use `WorkerThread` (`src/common`), and so does `OutputReconnectSupervisor`, which had its own correct version. Test: `test_restart_while_the_publisher_is_busy_keeps_one_thread`.
+
+---
+
 ## Defect Log Template
 
 ```markdown

@@ -28,6 +28,7 @@ export interface GlobalState {
   appMode: ConfigMode;
   activeOverarching: string;
   hardwareTier: HardwareTier;
+  gameWarning: boolean;
   mic: string;
   inputDeviceIndex: number | null;
   phones: string;

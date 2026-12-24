@@ -73,7 +73,7 @@ flowchart TD
 1. **Large Vertical Displacement ($|\Delta y| \ge 90\text{px}$ and $|\Delta y| \ge |\Delta x| \times 0.38$)**:
    - Source pin docks to the **closer vertical edge** (e.g. `BOTTOM` when target is below, `TOP` when target is above).
    - Destination pin docks to the **closer vertical edge** (e.g. `TOP` when source is above, `BOTTOM` when source is below).
-   - Eliminates ugly diagonal slashes across cards; wires flow cleanly from top to bottom (e.g. High-Pass $\to$ Compressor, AI Denoise $\to$ High-Pass).
+   - Eliminates ugly diagonal slashes across cards; wires flow cleanly from top to bottom (e.g. High-Pass $\to$ Compressor, Speech Gate $\to$ AI Denoise).
 2. **Normal Horizontal Flow ($\Delta x \ge 0$)**:
    - Source pin docks on `RIGHT` ($\bigcirc$ circle).
    - Destination pin docks on `LEFT` ($\square$ square).
@@ -201,15 +201,50 @@ What remains open here is narrower: a hydration failure (`PUT /api/settings`, `P
 
 ---
 
-## 6. Hardware Tier Environment Simulator & Adaptive AI Denoise Hints
+## 6. Hardware Tier Environment Simulator & AI Denoise Panel
 
-Located in the top preview ribbon, the **Hardware Tier Selector** allows users and developers to test and optimize performance profiles:
+The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) only changes preview hints. AI Denoise always uses the hardware that is really there.
 
-| Tier Preset | Simulated Specs | Recommended AI Engine | Rationale & UI Hint |
-| :--- | :--- | :--- | :--- |
-| **`⚡ Budget PC`** | 2–4 Cores, Integrated GPU, Low TDP | **RNNoise** ($<0.5\%$ CPU) | Skews hints toward maximum FPS and zero input lag. Warns against heavy neural models. |
-| **`⚖️ Mid-Tier PC`** | 6 Cores, Mid-Range Discrete GPU | **RNNoise** or **DeepFilterNet** | Balanced recommendation based on whether gaming or broadcasting is primary. |
-| **`🚀 High-Tier Rig`** | 8+ Cores, RTX GPU, Dedicated AI cores | **DeepFilterNet** (48kHz Full-Band) | Skews hints toward studio audio fidelity and $40+\text{ dB}$ suppression. |
+**AI Denoise popup** (`PanelDenoise.vue`, `DenoiseLiveCard.vue`, `DenoiseDeviceCard.vue`, `DenoiseModelCard.vue`; data from `GET /api/denoise/status`, polled every 2 s while open):
+
+- Basic: one status sentence; **Run noise removal on** (Automatic, processor, each graphics card by name, NPU); **Noise removal model**, showing only what works on that device; strength buttons (Natural / Balanced / Strong / Maximum) with a 6 to 60 dB slider; model list with size, licence and **Download** button. A download starts only on click.
+- Automatic uses the processor on Windows. When a second graphics card or an NPU is free, a tip with **Use it** recommends it; nothing moves by itself.
+- An NPU that still needs its download shows the command `run.ps1 install-npu`. NPU and Mac are marked "not tried".
+- The status sentence says whether the microphone passes through or is muted, why noise removal is not active, and when the app does not answer.
+- The canvas card shows Engine, Status (Running, Resting, Starting, Paused: PC too slow, Not active, Problem, Off) and Strength.
+- While the speech gate is closed the status says **Resting while you are silent**. Without a speech gate before it, a hint explains what that would save.
+- Advanced adds: "When the PC can't keep up" (let the mic through / mute), extra stability buffer, processing time and late audio. Basic and Advanced show the Inworld row (installed, why it is unavailable, the install command) when Inworld can run on the chosen device.
+- **Prioritize denoise on GPU scheduler** (tick box, Basic and Advanced, only when noise removal runs on the card the game uses): on by default for Inworld and FastEnhancer-M, off for FastEnhancer-S. It explains why it is on or off and what each state means for the voice and the game.
+- Application Settings has **Warn me when a game starts…** (`game_warning`, on by default).
+- Below the model select a line says that one model stays loaded and that another choice restarts the app once it is saved; it turns amber while such a choice is open. When a needed restart is refused or fails, the line says why instead. The page reloads its settings after the restart ("The app restarted").
+- If Windows refuses the GPU priority the panel says "Windows did not allow this, so your game goes first."
+
+**Game-start warning** (`GameWarningWindow`, a separate always-on-top window in the top right corner of the main screen; nothing is drawn inside the game): appears once per game while Inworld or FastEnhancer-M runs on the card the game uses. The processor, a second card and an NPU never cause it.
+
+| Button | Hotkey | Effect |
+| :--- | :--- | :--- |
+| Dismiss (30s) | Ctrl+Shift+F9 | closes the window; the number counts down and the window closes itself at 0 |
+| Switch to a smaller model (purple) | Ctrl+Shift+F10 | saves FastEnhancer-S and restarts the app; the microphone pauses for a few seconds |
+| Don't show me this warning again (red) | Ctrl+Shift+F11 | turns `game_warning` off |
+
+The first two share a line, the red button fills the line below. `GameWarningPainter` draws the window (440 x 240 at 96 dpi, scaled to the screen) in the colours of `ws-1-shell-canvas-nodes.styl`. It never takes the keyboard focus and closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
+
+### First-start question (`ProfilePicker.vue`)
+
+A new installation asks **What do you mostly do?** once. The answer sets up the whole chain with existing nodes and settings; sound devices, noise removal model and device stay. **Keep my settings** closes it for good. Application Settings opens it again with **Set up for what I do…**. People who already have saved settings are not asked.
+
+| Choice | Chain between microphone and output |
+| :--- | :--- |
+| Gaming on a modest PC | high-pass, speech gate, denoise, compressor |
+| Streaming with a good microphone | high-pass, speech gate (120 ms lookahead), denoise (Natural), limiter |
+| Gaming with friends or a small stream | high-pass, speech gate, denoise, compressor, limiter |
+| A headset in a loud place | high-pass, speech gate (whisper preset), denoise, compressor that lifts whispers and holds back shouting, limiter |
+| Meetings with loudspeakers | echo cancellation with dereverb, high-pass, speech gate, denoise (Strong), compressor, limiter |
+| Calls where every word counts | echo cancellation (left out with earbuds), high-pass, speech gate, denoise, light compressor, limiter |
+
+All but the second use 60 ms of speech gate lookahead to keep calls quick. Afterwards the window shows the total delay to enter in OBS.
+
+**Low-quality microphone hint:** a microphone that runs at 24 kHz or less, such as Bluetooth earbuds in a call, shows a hint in the microphone popup and in this window.
 
 ---
 
@@ -246,7 +281,7 @@ A circular floating `+` button in the bottom-left canvas corner opens a glassmor
 
 ### 8.1 As-Built: Speech Gate (VAD) Node (M13 Task 13-001)
 
-- **Catalog entry**: `🗣️ Speech Gate (VAD)` in *Vocal Processing Chain*, directly after `Noise Gate`. Since 2026-12-08 it is **in the default chain** (user-requested base flow `input → gate → aec → hpf → speech_gate → limiter → comp → output`, default layout: top row input · gate · aec · hpf · speech gate, second row output · comp · limiter, read right to left); when removed, `+ Add` splices it back after `hpf` (canonical order `… gate → aec → denoise → hpf → speech_gate → eq → limiter → comp → output`). Card `#node-speech-gate`, default position `(975, 70)`, badge `VAD` / `OBSERVE` / `BYPASS`, switched live by telemetry to `SPEECH` / `SILENT` / `FAULT`; rows show the detector (Silero / Heuristic) and lookahead.
+- **Catalog entry**: `🗣️ Speech Gate (VAD)` in *Vocal Processing Chain*, directly after `Noise Gate`. Since 2026-12-08 it is **in the default chain** (user-requested base flow `input → gate → aec → hpf → speech_gate → limiter → comp → output`, default layout: top row input · gate · aec · hpf · speech gate, second row output · comp · limiter, read right to left); when removed, `+ Add` splices it back after `hpf` (canonical order `… gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`). Card `#node-speech-gate`, default position `(975, 70)`, badge `VAD` / `OBSERVE` / `BYPASS`, switched live by telemetry to `SPEECH` / `SILENT` / `FAULT`; rows show the detector (Silero / Heuristic) and lookahead.
 - **Popup (`PanelSpeechGate.vue`)**: the **"Singing Opens Gate"** toggle is the first card in both modes (Q5). Basic: live card, `Speech Sensitivity` 0–100, `Minimum Voice Level` (`minLevelDb`, −80 = Off … −10 dBFS, default −50) `Minimum Speech Time` (`onsetMs`, log-scaled 20 ms – 3 s, default 40 ms) and `Close Delay` (`hangoverMs`, 100–1500 ms; plan 13-001b, 2026-12-08). The card's Detector row shows the detector actually running (`vad_backend` telemetry), so a Silero → heuristic fallback is visible (mirrors the backend macro `on = 0.80 − 0.60·s/100`, `off = max(0.01, on − 0.15)`), `Mute Non-Speech` / `Detect Only (Pass Audio)` and `Lookahead (Pre-Roll)` as a log-scaled slider `20 ms – 4 s` applied on release (default `120 ms`, plan 13-001c). Advanced: detector backend, open/close probability (close capped at open − 0.05), the same lookahead slider (20 ms – 4 s), hangover, minimum hold, onset debounce, fade in/out, smoothing, closed floor, fail policy and push-to-talk release alignment. Editing a preset-owned value sets `preset: 'custom'`.
 - **Presets**: `Conversation`, `Noisy Desk`, `Whisper Sensitive`, `Fast Push-to-Talk`, a 1:1 mirror of `SpeechGatePresetCatalog`. `Whisper Sensitive` also sets `minLevelDb` back to `-50 dBFS`, because a raised level condition keeps whispers out (`KD-018`).
 - **Sending changes (all node popups)**: updates of one node go out in the order they were made. A refused option jumps back to the last accepted value without touching the others. OK waits for open replies; Cancel sends the state from when the popup was opened (`KD-048`, `KD-051`).
@@ -370,11 +405,14 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the
 | Developer debug probes (only with `--dev` / `--telemetry`; not used by the GUI) | `/api/debug/status`, `/api/debug/log/tail[/<lines>]`, `/api/debug/mark`, `/api/debug/samples[/<capture_id>]` |
 | Speech gate model & health (13-001d) | `/api/models/silero`, `/api/models/silero/download`, `/api/health` `vad` block |
 | VAD push hook for external PTT (13-003; the panel polls only `/status` every 3 s for the client count) | `/api/hooks/vad/stream`, `/api/hooks/vad/status`, `/api/hooks/vad/test` |
+| AI Denoise status: devices with their models, recommendation, model files, Inworld, NPU and node state | `/api/denoise/status` |
+| Model status and explicit downloads | `/api/models`, `/api/models/<id>`, `/api/models/<id>/download` |
+| First-start question and usage profiles | `/api/profiles`, `/api/profiles/apply` |
 | Dual-track A/B recording and review page | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |
 | Persistence | `/api/settings`, `/api/settings/reset` |
 | Settings file transfer (Task 21-001A) | `/api/settings/export`, `/api/settings/import` |
 
-Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `eq`, `limiter`, `output`, `anc_input`, `anc_filter`) come from `NodeIds` in `src/dsp_core`; DOM ids such as `node-anc-input` are normalised by `NodeIdNormalizer` (`src/api/graph_edge_parser.py`). Node availability, order and the implemented/stub flag come from the backend node registry.
+Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `eq`, `limiter`, `output`, `anc_input`, `anc_filter`) come from `NodeIds` in `src/dsp_core`; DOM ids such as `node-anc-input` are normalised by `NodeIdNormalizer` (`src/common`). Node availability, order and the implemented/stub flag come from the backend node registry.
 
 **Health & fault-containment keys**: `GET /api/state` also carries `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}`. `Phase2WorkstationBridge.loadInitialState()` consumes `engine_config`, `environment`, `settings`, `settings_status`, `audition`, `is_recording` **and both health keys**, and `refreshDspHealth()` re-polls `/api/state` every `5 s` to keep them current — see §5.5 (**Part B shipped**). Live node telemetry for the dynamics readout cards (§5.2–§5.3) comes separately from `GET /api/telemetry/snapshot`, which `mockup.js` polls every `160 ms`.
 

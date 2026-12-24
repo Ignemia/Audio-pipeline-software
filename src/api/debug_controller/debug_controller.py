@@ -9,6 +9,7 @@ from src.api.base_api_controller import BaseApiController
 from src.api.debug_route_constants import DebugRouteConstants
 from src.api.enums import HttpMethod
 from src.api.host_origin_guard import HostOriginGuard
+from src.common import JsonNumber
 from src.diagnostics import (
     DebugSampleCaptureService,
     DiagnosticsConstants,
@@ -192,15 +193,17 @@ class DebugController(BaseApiController):
                 return ServiceResult.s_Err(
                     DebugRouteConstants.MSG_TAPS_REQUIRED, code=StatusCode.INVALID_PARAMETER
                 )
-            seconds = payload.get("seconds", DebugRouteConstants.DEFAULT_CAPTURE_SECONDS)
-            if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+            seconds = JsonNumber.s_Float(
+                payload.get("seconds", DebugRouteConstants.DEFAULT_CAPTURE_SECONDS)
+            )
+            if seconds is None:
                 return ServiceResult.s_Err(
                     DebugRouteConstants.MSG_SECONDS_NUMBER, code=StatusCode.INVALID_PARAMETER
                 )
             label = payload.get("label", "")
             res = self.__m_capture.m_request_capture(
                 taps,
-                float(seconds),
+                seconds,
                 label if isinstance(label, str) else "",
                 self.__m_known_taps(),
                 self.__m_sample_rate(),

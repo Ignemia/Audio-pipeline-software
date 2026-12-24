@@ -27,9 +27,12 @@ class ExtractorConstants:
     STATUS_DONE_KEYWORDS: tuple[str, ...] = ("Completed", "Implemented")
 
     LAYER_MAP: ClassVar[dict[str, str]] = {
+        "src.common": "General Helpers",
+        "src.win32": "Windows Calls",
         "src.dsp_core": "DSP Contracts",
         "src.dsp_math": "DSP Math",
         "src.dsp_output_controls": "DSP Output Controls",
+        "src.dsp_inference": "DSP Inference",
         "src.dsp_nodes": "DSP Nodes",
         "src.dsp_graph": "DSP Graph",
         "src.dsp_cli": "DSP CLI",

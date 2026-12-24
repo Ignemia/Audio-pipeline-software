@@ -1,0 +1,181 @@
+"""GameWarningWindow: a real window for a moment, without taking the keyboard."""
+
+import ctypes
+import sys
+import threading
+
+import pytest
+
+from src.app import (
+    GameWarningAction,
+    GameWarningConstants,
+    GameWarningMessageHandler,
+    GameWarningPainter,
+    GameWarningThemeConstants,
+    GameWarningWindow,
+    GlobalHotkeyListener,
+)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="native Windows window")
+class TestGameWarningWindow:
+    """Opened off the hotkeys, so nothing on the machine is disturbed."""
+
+    MESSAGE_COMMAND: int = 0x0111
+    MESSAGE_MOUSE_UP: int = 0x0202
+
+    @pytest.fixture(autouse=True)
+    def m_prepare(self, monkeypatch: pytest.MonkeyPatch) -> bool:
+        """No global hotkeys during tests."""
+        try:
+            monkeypatch.setattr(GlobalHotkeyListener, "m_start", lambda _: True)
+            self.m_seen: list[GameWarningAction] = []
+            self.m_done: threading.Event = threading.Event()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_choose(self, action: GameWarningAction) -> bool:
+        """Record the choice."""
+        try:
+            self.m_seen.append(action)
+            self.m_done.set()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Find() -> int:
+        """The open warning window, or 0."""
+        try:
+            if sys.platform != "win32":
+                return 0
+            find = ctypes.WinDLL("user32").FindWindowW
+            find.restype = ctypes.c_void_p
+            return int(find(GameWarningWindow.CLASS_NAME, GameWarningConstants.TITLE) or 0)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_WaitClosed() -> bool:
+        """True once the window's thread has ended."""
+        try:
+            for thread in threading.enumerate():
+                if thread.name == GameWarningConstants.WINDOW_THREAD_NAME:
+                    thread.join(5.0)
+            return TestGameWarningWindow.s_Find() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("index", range(len(GameWarningConstants.BUTTONS)))
+    def test_a_button_closes_the_window_and_reports_its_action(self, index: int) -> None:
+        """Each button gives its own action, once."""
+        try:
+            window = GameWarningWindow()
+            assert window.m_show("text", self.m_choose).m_is_ok()
+            if sys.platform == "win32":
+                handle = ctypes.c_void_p(self.s_Find())
+                button = GameWarningMessageHandler.FIRST_BUTTON_ID + index
+                ctypes.WinDLL("user32").PostMessageW(handle, self.MESSAGE_COMMAND, button, 0)
+            assert self.m_done.wait(5.0)
+            assert self.s_WaitClosed()
+            assert self.m_seen == [GameWarningConstants.BUTTONS[index].m_action]
+            assert not window.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_click_on_the_right_button_switches_the_model(self) -> None:
+        """Click positions follow the drawing; a click beside the buttons does nothing."""
+        try:
+            window = GameWarningWindow()
+            assert window.m_show("text", self.m_choose).m_is_ok()
+            if sys.platform == "win32":
+                user = ctypes.WinDLL("user32")
+                handle = ctypes.c_void_p(self.s_Find())
+                scale = user.GetDpiForWindow(handle) / 96.0
+                left, top, width, height = GameWarningThemeConstants.BUTTONS[1]
+                for x, y in ((5, 5), (left + width // 2, top + height // 2)):
+                    place = round(y * scale) << 16 | round(x * scale)
+                    user.PostMessageW(handle, self.MESSAGE_MOUSE_UP, 0, place)
+            assert self.m_done.wait(5.0) and self.s_WaitClosed()
+            assert self.m_seen == [GameWarningAction.SMALLER_MODEL]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_it_dismisses_itself_when_the_countdown_ends(self) -> None:
+        """Nobody has to leave the game to get rid of it."""
+        try:
+            assert GameWarningConstants.AUTO_DISMISS_S == 30.0
+            assert GameWarningWindow(0.4).m_show("text", self.m_choose).m_is_ok()
+            assert self.m_done.wait(5.0) and self.s_WaitClosed()
+            assert self.m_seen == [GameWarningAction.DISMISS]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("scale", [1.0, 1.5])
+    def test_layout_and_drawing(self, scale: float) -> None:
+        """Dismiss and switch share a line above the long button, at any screen scaling."""
+        try:
+            painter = GameWarningPainter(scale)
+            dismiss, switch, never = GameWarningThemeConstants.BUTTONS
+            assert dismiss[1] == switch[1] < never[1]
+            assert never[2] == switch[0] + switch[2] - dismiss[0]
+            assert painter.m_get_size() == (round(440 * scale), round(240 * scale))
+            for index, (left, top, _, _) in enumerate(GameWarningThemeConstants.BUTTONS):
+                place = (round((left + 4) * scale), round((top + 4) * scale))
+                assert painter.m_find_button(*place) == index
+            assert painter.m_find_button(1, 1) is None
+            assert "30" in painter.s_Label(0, 30) and "30" not in painter.s_Label(1, 30)
+            if sys.platform == "win32":
+                graphics = ctypes.WinDLL("gdi32")
+                graphics.CreateCompatibleDC.restype = ctypes.c_void_p
+                canvas = graphics.CreateCompatibleDC(None)
+                assert painter.m_paint(canvas, 30, 1)
+                graphics.DeleteDC(ctypes.c_void_p(canvas))
+            assert painter.m_close() and not painter.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_closing_it_is_not_a_choice(self) -> None:
+        """The app closes the window when the game ends; no action runs."""
+        try:
+            window = GameWarningWindow()
+            assert window.m_show("text", self.m_choose).m_is_ok()
+            assert window.m_close() and not window.m_close()
+            assert self.s_WaitClosed()
+            assert self.m_seen == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_it_never_takes_the_keyboard(self) -> None:
+        """A full-screen game minimizes when it loses the focus."""
+        try:
+            window = GameWarningWindow()
+            assert window.m_show("text", self.m_choose).m_is_ok()
+            if sys.platform == "win32":
+                user = ctypes.WinDLL("user32")
+                user.GetForegroundWindow.restype = ctypes.c_void_p
+                assert user.GetForegroundWindow() != self.s_Find()
+            assert window.m_close() and self.s_WaitClosed()
+        except Exception:
+            raise
+        finally:
+            pass

@@ -222,13 +222,14 @@ class TestSchemaV3ToV4Migration:
             pass
 
     def test_every_legacy_version_chain_lands_on_current_and_future_is_rejected(self) -> None:
-        """Verify v0..v3 all migrate to CURRENT_SCHEMA_VERSION and future versions error."""
+        """Verify v0..v4 all migrate to CURRENT_SCHEMA_VERSION and future versions error."""
         try:
             for version in (
                 SettingsSchemaConstants.SCHEMA_V0,
                 SettingsSchemaConstants.SCHEMA_V1,
                 SettingsSchemaConstants.SCHEMA_V2,
                 SettingsSchemaConstants.SCHEMA_V3,
+                SettingsSchemaConstants.SCHEMA_V4,
             ):
                 migrated = V4MigrationTestData.c_MigrateOk(
                     {SettingsJsonKeys.SCHEMA_VERSION: version}

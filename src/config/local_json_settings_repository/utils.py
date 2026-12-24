@@ -2,10 +2,10 @@
 
 import json
 import os
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from src.common import AtomicFileWriter
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.storage_constants import StorageConstants
@@ -99,45 +99,12 @@ def Config_Quarantine_Corrupt_Primary(settings_path: Path) -> str | None:
         pass
 
 
-def Config_Cleanup_Temp_File(temp_path: Path) -> bool:
-    """Best-effort removal of orphaned staging temp files after failed atomic writes."""
-    try:
-        if temp_path.exists():
-            temp_path.unlink()
-        return True
-    except OSError:
-        return False
-    finally:
-        pass
-
-
 def Config_Write_Atomic_Text(temp_path: Path, target_path: Path, payload_text: str) -> bool:
-    """Write text to temp_path, fsync, and atomically replace target_path with retries."""
+    """Write text to temp_path, which then replaces target_path in one step."""
     try:
-        with open(
-            temp_path,
-            StorageConstants.FILE_WRITE_MODE,
-            encoding=StorageConstants.UTF8_ENCODING,
-            newline=StorageConstants.LINE_NEWLINE,
-        ) as fh:
-            fh.write(payload_text)
-            fh.flush()
-            os.fsync(fh.fileno())
-
-        last_perm_err: PermissionError | None = None
-        for attempt in range(StorageConstants.ATOMIC_REPLACE_RETRIES):
-            try:
-                os.replace(temp_path, target_path)
-                return True
-            except PermissionError as exc:
-                last_perm_err = exc
-                if attempt + 1 < StorageConstants.ATOMIC_REPLACE_RETRIES:
-                    time.sleep(StorageConstants.ATOMIC_REPLACE_RETRY_SEC)
-        if last_perm_err is not None:
-            raise last_perm_err
-        return True
+        payload = payload_text.encode(StorageConstants.UTF8_ENCODING)
+        return AtomicFileWriter.s_Write(target_path, payload, temp_path)
     except OSError:
-        Config_Cleanup_Temp_File(temp_path)
         raise
     finally:
         pass

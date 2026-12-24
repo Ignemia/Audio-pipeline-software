@@ -1,125 +1,94 @@
 <script setup lang="ts">
+import { DENOISE_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { handleDenoiseModelChange } from '../../workstation/wsPopup';
-import { globalState } from '../../workstation/wsState';
-import HelpBtn from './HelpBtn.vue';
 import {
-  engineHint, hopOptions, HW_BANNERS, includesMatchIndex, MODEL_OPTIONS, precisionOptions, SAMPLE_LENGTH_OPTIONS,
-  type HwTier,
-} from './denoiseCopy';
+  DENOISE_DEMANDING, DENOISE_LIMIT_MAX_DB, DENOISE_LIMIT_MIN_DB, DENOISE_PRESETS, DENOISE_STABILITY_MAX_MS,
+  DENOISE_DEFAULT_LIMIT_DB, DENOISE_FALLBACK_ENGINE, denoisePresetFor,
+} from '../../constants/denoiseConstants';
+import { denoiseStore, fetchDenoiseStatus } from '../../workstation/denoiseApi';
+import { usePolling } from '../../workstation/polling';
+import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
+import { priorityEffect, priorityWhy } from './denoiseCopy';
+import { findDevice, modelsFor } from './denoiseDevices';
+import DenoiseDeviceCard from './DenoiseDeviceCard.vue';
+import DenoiseLiveCard from './DenoiseLiveCard.vue';
+import DenoiseModelCard from './DenoiseModelCard.vue';
+import HelpBtn from './HelpBtn.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
-const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
-
-const tier = computed<HwTier>(() => {
-  const t = globalState.hardwareTier;
-  return t === 'mid' || t === 'budget' ? t : 'high';
+/** The text of the input that raised the event. */
+const inputValue = (ev: Event): string => (ev.target as HTMLInputElement).value;
+const limit = computed(() => Number(props.s.limit ?? DENOISE_DEFAULT_LIMIT_DB));
+const stability = computed(() => Number(props.s.stabilityMs ?? 0));
+const device = computed(() => String(props.s.device ?? 'auto'));
+// Automatic may have fallen back to another model, so the running one counts when it is on this device.
+const engine = computed(() => {
+  if (props.s.model !== 'auto') return String(props.s.model);
+  const node = denoiseStore.status?.node;
+  if (node?.engine && (device.value === 'auto' || findDevice(denoiseStore.status, device.value)?.key === node.device)) return node.engine;
+  return modelsFor(denoiseStore.status, device.value)[0] ?? DENOISE_FALLBACK_ENGINE;
 });
-const banner = computed(() => HW_BANNERS[tier.value]);
-const models = computed(() => MODEL_OPTIONS[tier.value]);
-const hint = computed(() => engineHint(props.s.model, tier.value));
-const precision = computed(() => precisionOptions(tier.value));
-const hops = computed(() => hopOptions(tier.value));
-const hopIdx = computed(() => includesMatchIndex(props.s.hopSize, hops.value));
-const sampleIdx = computed(() => includesMatchIndex(props.s.sampleLength, SAMPLE_LENGTH_OPTIONS));
-const vad = computed(() => Number(props.s.vadThresh ?? 0.5));
+const onGameCard = computed(() => Boolean(findDevice(denoiseStore.status, device.value)?.used_by_games));
+const demanding = computed(() => DENOISE_DEMANDING.includes(engine.value));
+const priorityOn = computed(() => (props.s.gpuPriority === 'on' || (props.s.gpuPriority !== 'off' && demanding.value)));
+const priorityRefused = computed(() => (priorityOn.value ? denoiseStore.status?.node.gpu_priority_message ?? '' : ''));
+usePolling(fetchDenoiseStatus, DENOISE_POLL_MS);
+
+/** Store the strength and name the preset it matches. */
+function setLimit(value: string): void {
+  props.s.limit = Number(value);
+  props.s.preset = denoisePresetFor(Number(value));
+  clearPresetSelection();
+}
+
+/** Apply one of the strength presets. */
+function setPreset(id: string, presetLimit: number): void {
+  props.s.limit = presetLimit;
+  clearPresetSelection();
+  applyPopupToggle('preset', id);
+}
+
 </script>
 
 <template>
   <div class="ra-param-grid">
-    <div class="ra-denoise-hw-advisory-card">
-      <div class="ra-denoise-hw-banner" :class="`ra-banner-${tier}`">
-        <div class="ra-hw-banner-icon">{{ banner.icon }}</div>
-        <div class="ra-hw-banner-body">
-          <div class="ra-hw-banner-title">
-            <span>{{ banner.title }}</span>
-            <span class="ra-hw-tag" :class="banner.tagClass">{{ banner.tagLabel }}</span>
-          </div>
-          <div class="ra-hw-banner-desc">
-            <template v-for="(seg, i) in banner.desc" :key="i"><strong v-if="seg.b">{{ seg.t }}</strong><template v-else>{{ seg.t }}</template></template>
-          </div>
-        </div>
+    <DenoiseLiveCard :adv="adv" :is-muted="s.failPolicy === 'mute'" />
+    <DenoiseDeviceCard :node-state="s" />
+    <div class="ra-param-card ra-param-card--wide">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Strength</span><HelpBtn k="denoise_limit" /></span>
+        <span id="val-denoise-lim" class="ra-param-val">{{ limit >= DENOISE_LIMIT_MAX_DB ? 'Full' : `${limit} dB` }}</span>
       </div>
+      <div class="ra-seg-options">
+        <button v-for="preset in DENOISE_PRESETS" :key="preset.id" :id="`btn-denoise-preset-${preset.id}`" class="ra-seg-opt-btn" :class="{ 'is-active': s.preset === preset.id }" :aria-pressed="s.preset === preset.id" @click="setPreset(preset.id, preset.limit)">{{ preset.label }}</button>
+      </div>
+      <input id="slider-denoise-limit" type="range" class="ra-param-slider" aria-label="Noise removal strength" :min="DENOISE_LIMIT_MIN_DB" :max="DENOISE_LIMIT_MAX_DB" step="1" :value="limit" @input="setLimit(inputValue($event))">
     </div>
-
-    <template v-if="!adv">
-      <div class="ra-param-card" style="grid-column: span 2;">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Background Noise Removal Engine</span><HelpBtn k="denoise_model" /></span>
-        </div>
-        <select id="denoise-engine-select" class="ra-form-select" @change="handleDenoiseModelChange(val($event))">
-          <option v-for="o in models" :key="o.value" :value="o.value" :selected="s.model === o.value">{{ o.label }}</option>
-        </select>
-        <div id="denoise-engine-hint" class="ra-denoise-engine-hint">
-          <template v-for="(seg, i) in hint" :key="i"><strong v-if="seg.b">{{ seg.t }}</strong><template v-else>{{ seg.t }}</template></template>
-        </div>
-      </div>
-      <div class="ra-param-card" style="grid-column: span 2;">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Noise Suppression Strength</span><HelpBtn k="denoise_limit" /></span>
-          <span id="val-denoise-lim" class="ra-param-val">{{ s.limit }} dB</span>
-        </div>
-        <input type="range" class="ra-param-slider" min="12" max="45" step="1" :value="s.limit" @input="s.limit = parseInt(val($event))">
-        <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
-          <span>Subtle (12 dB)</span>
-          <span>Balanced (28 dB)</span>
-          <span>Maximum (45 dB)</span>
-        </div>
-      </div>
-    </template>
-
-    <template v-else>
+    <div v-if="onGameCard" id="ra-denoise-priority-card" class="ra-param-card ra-param-card--wide">
+      <label class="ra-param-label-row ra-check-row">
+        <input id="chk-denoise-priority" type="checkbox" :checked="priorityOn" @change="applyPopupToggle('gpuPriority', ($event.target as HTMLInputElement).checked ? 'on' : 'off')">
+        <span>Prioritize denoise on GPU scheduler</span>
+      </label>
+      <div v-if="s.gpuPriority === 'auto'" id="denoise-priority-why" class="ra-form-hint">{{ priorityWhy(demanding) }}</div>
+      <div id="denoise-priority-effect" class="ra-form-hint">{{ priorityEffect(priorityOn) }}</div>
+      <div v-if="priorityRefused" id="denoise-priority-refused" class="ra-form-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
+    </div>
+    <DenoiseModelCard :adv="adv" :device="device" />
+    <template v-if="adv">
       <div class="ra-param-card">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>AI Model Architecture</span><HelpBtn k="denoise_model" /></span>
+        <div class="ra-param-label-row"><span class="ra-param-name-wrap"><span>When the PC can't keep up</span><HelpBtn k="denoise_fail" /></span></div>
+        <div class="ra-seg-options">
+          <button class="ra-seg-opt-btn" :class="{ 'is-active': s.failPolicy !== 'mute' }" :aria-pressed="s.failPolicy !== 'mute'" @click="applyPopupToggle('failPolicy', 'dry')">Let my mic through</button>
+          <button class="ra-seg-opt-btn" :class="{ 'is-active': s.failPolicy === 'mute' }" :aria-pressed="s.failPolicy === 'mute'" @click="applyPopupToggle('failPolicy', 'mute')">Mute</button>
         </div>
-        <select id="denoise-engine-select" class="ra-form-select" @change="handleDenoiseModelChange(val($event))">
-          <option v-for="o in models" :key="o.value" :value="o.value" :selected="s.model === o.value">{{ o.label }}</option>
-        </select>
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Sampling Quality / Precision</span><HelpBtn k="denoise_quality" /></span>
+          <span class="ra-param-name-wrap"><span>Extra stability buffer</span><HelpBtn k="denoise_stability" /></span>
+          <span class="ra-param-val">{{ stability }} ms</span>
         </div>
-        <select class="ra-form-select" @change="s.quality = val($event)">
-          <option v-for="o in precision" :key="o.value" :value="o.value" :selected="s.quality === o.value">{{ o.label }}</option>
-        </select>
-      </div>
-      <div class="ra-param-card">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Inference Chunk / Hop Size</span><HelpBtn k="denoise_hop" /></span>
-        </div>
-        <select class="ra-form-select" @change="s.hopSize = val($event)">
-          <option v-for="(o, i) in hops" :key="o.value" :value="o.value" :selected="i === hopIdx">{{ o.label }}</option>
-        </select>
-      </div>
-      <div class="ra-param-card">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Noise Profiler Sample Length</span><HelpBtn k="denoise_sample_len" /></span>
-        </div>
-        <select class="ra-form-select" @change="s.sampleLength = val($event)">
-          <option v-for="(o, i) in SAMPLE_LENGTH_OPTIONS" :key="o.value" :value="o.value" :selected="i === sampleIdx">{{ o.label }}</option>
-        </select>
-      </div>
-      <div class="ra-param-card">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>VAD Speech Threshold</span><HelpBtn k="denoise_vad" /></span>
-          <span id="val-vad" class="ra-param-val">{{ vad.toFixed(2) }}</span>
-        </div>
-        <input type="range" class="ra-param-slider" min="0.1" max="0.9" step="0.05" :value="vad" @input="s.vadThresh = parseFloat(val($event))">
-      </div>
-      <div class="ra-param-card">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Max Suppression Limit</span><HelpBtn k="denoise_limit" /></span>
-          <span id="val-denoise-lim" class="ra-param-val">{{ s.limit }} dB</span>
-        </div>
-        <input type="range" class="ra-param-slider" min="6" max="60" step="1" :value="s.limit" @input="s.limit = parseInt(val($event))">
-      </div>
-      <div class="ra-param-card" style="grid-column: span 2;">
-        <div id="denoise-engine-hint" class="ra-denoise-engine-hint">
-          <template v-for="(seg, i) in hint" :key="i"><strong v-if="seg.b">{{ seg.t }}</strong><template v-else>{{ seg.t }}</template></template>
-        </div>
+        <input id="slider-denoise-stability" type="range" class="ra-param-slider" aria-label="Extra stability buffer in milliseconds" min="0" :max="DENOISE_STABILITY_MAX_MS" step="5" :value="stability" @input="s.stabilityMs = Number(inputValue($event))">
       </div>
     </template>
   </div>

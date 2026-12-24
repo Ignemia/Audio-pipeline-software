@@ -6,10 +6,9 @@ from pathlib import Path
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import ModelAssetLocator, OnnxSessionHost
 from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate.enums import VadBackendId
-from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator
-from src.dsp_nodes.speech_gate.onnx_session_host import OnnxSessionHost
 from src.dsp_nodes.speech_gate.resonant_cnn_constants import ResonantCnnConstants as R
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.streaming_cmvn import StreamingCmvn
@@ -45,9 +44,31 @@ class ResonantCnnRunner(VadModelRunner):
     def s_DefaultModelPath() -> str:
         """Return <repo>/assets/models/resonant_vad_cnn.onnx next to the Silero default."""
         try:
-            return str(Path(ModelAssetLocator.s_DefaultModelPath()).parent / R.MODEL_FILE_NAME)
+            return str(Path(ModelAssetLocator.s_ModelDir()) / R.MODEL_FILE_NAME)
         except Exception:
             return R.MODEL_FILE_NAME
+        finally:
+            pass
+
+    def __m_adopt_model(self) -> bool:
+        """Check the streaming contract and size the state; False when it is another model."""
+        try:
+            outputs = self.__m_host.m_get_output_names()
+            shape = self.__m_host.m_get_input_shape(R.INPUT_STATE)
+            if (
+                set(self.__m_host.m_get_input_names()) != {R.INPUT_FEATURES, R.INPUT_STATE}
+                or set(outputs) != {R.OUTPUT_PROBS, R.OUTPUT_STATE}
+                or len(shape) != 2
+                or shape[1] <= 0
+            ):
+                return False
+            self.__m_probs_index = outputs.index(R.OUTPUT_PROBS)
+            self.__m_state_index = outputs.index(R.OUTPUT_STATE)
+            self.__m_state = np.zeros((1, shape[1]), dtype=np.float32)
+            self.__m_feeds = {R.INPUT_FEATURES: self.__m_features, R.INPUT_STATE: self.__m_state}
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -57,28 +78,12 @@ class ResonantCnnRunner(VadModelRunner):
             path = model_path.strip() if model_path else ""
             if not path or Path(path).name == C.SILERO_FILE_NAME:
                 path = ResonantCnnRunner.s_DefaultModelPath()
-            if not self.__m_host.m_is_loaded():
-                if not Path(path).is_file():
-                    missing = f"{R.MSG_MODEL_MISSING}: {path}"
-                    return ServiceResult.s_Err(missing, StatusCode.ERROR, False)
-                loaded = self.__m_host.m_load(path)
-                if loaded.m_is_err():
-                    return loaded
-            if set(self.__m_host.m_get_input_names()) != {R.INPUT_FEATURES, R.INPUT_STATE}:
-                self.__m_host.m_unload()
-                return ServiceResult.s_Err(R.MSG_ONNX_IO, StatusCode.ERROR, False)
-            outputs = self.__m_host.m_get_output_names()
-            if set(outputs) != {R.OUTPUT_PROBS, R.OUTPUT_STATE}:
-                self.__m_host.m_unload()
-                return ServiceResult.s_Err(R.MSG_ONNX_IO, StatusCode.ERROR, False)
-            self.__m_probs_index = outputs.index(R.OUTPUT_PROBS)
-            self.__m_state_index = outputs.index(R.OUTPUT_STATE)
-            shape = self.__m_host.m_get_input_shape(R.INPUT_STATE)
-            if len(shape) != 2 or shape[1] <= 0:
-                self.__m_host.m_unload()
-                return ServiceResult.s_Err(R.MSG_ONNX_IO, StatusCode.ERROR, False)
-            self.__m_state = np.zeros((1, shape[1]), dtype=np.float32)
-            self.__m_feeds = {R.INPUT_FEATURES: self.__m_features, R.INPUT_STATE: self.__m_state}
+            if not Path(path).is_file():
+                missing = f"{R.MSG_MODEL_MISSING}: {path}"
+                return ServiceResult.s_Err(missing, StatusCode.ERROR, False)
+            loaded = self.__m_host.m_load_checked(path, self.__m_adopt_model, R.MSG_ONNX_IO)
+            if loaded.m_is_err():
+                return loaded
             self.m_reset()
             return ServiceResult.s_Ok(True, R.MSG_MODEL_OK)
         except Exception as exc:

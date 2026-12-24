@@ -1,7 +1,7 @@
 """Validated global workstation settings snapshot."""
 
 from src.audio import BufferSizePreset
-from src.config.enums import HardwareTier, OverarchingPresetId
+from src.config.enums import HardwareTier, OverarchingPresetId, UsageProfile
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -24,6 +24,8 @@ class GlobalSettingsModel:
         buffer_size: BufferSizePreset = BufferSizePreset.BALANCED,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         output_routing: OutputRoutingSettings | None = None,
+        game_warning: bool = True,
+        usage_profile: UsageProfile = UsageProfile.NOT_ASKED,
     ) -> None:
         """Initialize global workstation settings snapshot."""
         try:
@@ -36,6 +38,8 @@ class GlobalSettingsModel:
             self.__m_monitor_device_name: str = monitor_device_name
             self.__m_buffer_size: BufferSizePreset = buffer_size
             self.m_sample_rate: int = sample_rate
+            self.__m_game_warning: bool = game_warning
+            self.__m_usage_profile: UsageProfile = usage_profile
             self.__m_routing: OutputRoutingSettings = (
                 output_routing if output_routing is not None else OutputRoutingSettings()
             )
@@ -68,6 +72,24 @@ class GlobalSettingsModel:
             return self.__m_hardware_tier
         except Exception:
             return HardwareTier.HIGH
+        finally:
+            pass
+
+    def m_is_game_warning_enabled(self) -> bool:
+        """Return whether starting a game warns about a demanding denoise model."""
+        try:
+            return self.__m_game_warning
+        except Exception:
+            return True
+        finally:
+            pass
+
+    def m_get_usage_profile(self) -> UsageProfile:
+        """Return the answer to the first-start question."""
+        try:
+            return self.__m_usage_profile
+        except Exception:
+            return UsageProfile.SKIPPED
         finally:
             pass
 
@@ -148,6 +170,8 @@ class GlobalSettingsModel:
                 buffer_size=self.__m_buffer_size,
                 sample_rate=self.m_sample_rate,
                 output_routing=self.__m_routing,
+                game_warning=self.__m_game_warning,
+                usage_profile=self.__m_usage_profile,
             )
         except Exception:
             return GlobalSettingsModel()
@@ -204,6 +228,22 @@ class GlobalSettingsModel:
                         code=StatusCode.INVALID_PARAMETER,
                     )
                 next_tier = parsed_tier
+
+            next_warning = patch.get(SettingsJsonKeys.GAME_WARNING, self.__m_game_warning)
+            if not isinstance(next_warning, bool):
+                return ServiceResult.s_Err(
+                    SettingsSchemaConstants.MSG_INVALID_GAME_WARNING,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+
+            next_profile = UsageProfile.s_TryFromStr(
+                patch.get(SettingsJsonKeys.USAGE_PROFILE, self.__m_usage_profile.value)
+            )
+            if next_profile is None:
+                return ServiceResult.s_Err(
+                    SettingsSchemaConstants.MSG_INVALID_PROFILE,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
 
             next_dev_name = self.__m_input_device_name
             if SettingsJsonKeys.INPUT_DEVICE_NAME in patch and isinstance(
@@ -301,6 +341,8 @@ class GlobalSettingsModel:
                     buffer_size=next_buf,
                     sample_rate=next_rate,
                     output_routing=next_routing,
+                    game_warning=next_warning,
+                    usage_profile=next_profile,
                 )
             )
         except Exception as exc:
@@ -318,6 +360,8 @@ class GlobalSettingsModel:
                 SettingsJsonKeys.APP_MODE: self.__m_app_mode.value,
                 SettingsJsonKeys.ACTIVE_OVERARCHING: self.__m_active_overarching.value,
                 SettingsJsonKeys.HARDWARE_TIER: self.__m_hardware_tier.value,
+                SettingsJsonKeys.GAME_WARNING: self.__m_game_warning,
+                SettingsJsonKeys.USAGE_PROFILE: self.__m_usage_profile.value,
                 SettingsJsonKeys.INPUT_DEVICE_NAME: self.__m_input_device_name,
                 SettingsJsonKeys.INPUT_DEVICE_HOST_API: self.__m_input_device_host_api,
                 SettingsJsonKeys.INPUT_DEVICE_INDEX: self.__m_input_device_index,

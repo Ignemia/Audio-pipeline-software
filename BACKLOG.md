@@ -8,6 +8,40 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Check the AI Denoise panel and the Inworld install (M16 Tasks 16-001, 16-002)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-22 (implemented and automatically verified; the maintainer asked to continue without waiting)
+- **Covers:** the rebuilt AI Denoise popup and node card, a model download from the panel, the settings upgrade to V5, `run.ps1 install-inworld` / `remove-inworld`
+- **Manual tests:** Test Case 27 (part A)
+- **Issues:** none
+
+## Listen to AI Denoise and try it in a real game (M16 Task 16-003)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-22 (implemented, automatically verified and code reviewed; the maintainer used it with Inworld and recorded an A/B take, and it works well)
+- **Covers:** listening to every model, the game-start warning and the GPU priority in a demanding game
+- **Manual tests:** Test Case 27 (parts B and C)
+- **Issues:** `KD-063`
+
+## Check devices, resting and profiles with real people and games (M16 Tasks 16-004 to 16-007)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-22 (implemented; automated tests pass, checked live on an RTX 4070 Ti and AMD built-in graphics)
+- **Covers:** device choice and speed check, FastEnhancer on graphics cards, Inworld on a second NVIDIA card, resting while silent, the six first-start profiles, settings V6
+- **Manual tests:** Test Case 28
+- **Issues:** none
+
+## Help wanted: try AI Denoise on an Intel NPU or a Mac (M16 Task 16-007)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-22 (written from the makers' documentation and tested with stand-ins only; the maintainer has neither device)
+- **Who can do this:** anyone with an Intel Core Ultra 200 or newer (NPU), or a Mac with an Apple chip
+- **Covers:** FastEnhancer on the NPU (`.\run.ps1 install-npu`, then choose the NPU in the AI Denoise panel) and Inworld on the Mac's own graphics (`python tools/inworld_runtime/__init__.py install`)
+- **Please report:** the device, whether the model loads, the delay and the share of late blocks shown in the panel, and how it sounds
+- **Manual tests:** Test Case 28
+- **Issues:** none
+
 ## Finish testing settings persistence, offline runner, HPF and the virtual input (M03, M10, M21)
 
 - **Tag:** `Manual testing pending`

@@ -6,6 +6,7 @@ from src.audio import (
     BufferSizePreset,
     DeviceDiscoveryService,
 )
+from src.common import JsonNumber
 from src.config import SettingsJsonKeys
 from src.dsp_core import DspBaseConstants
 
@@ -27,12 +28,12 @@ def Api_Resolve_Input_Device(
         host_api: str | None = None
         recommended_buf: BufferSizePreset | None = None
 
-        raw_idx = payload.get(SettingsJsonKeys.INPUT_DEVICE_INDEX)
+        raw_idx = JsonNumber.s_Int(payload.get(SettingsJsonKeys.INPUT_DEVICE_INDEX))
         raw_mic_name = payload.get(SettingsJsonKeys.MIC_ALIAS) or payload.get(
             SettingsJsonKeys.INPUT_DEVICE_NAME
         )
 
-        if isinstance(raw_idx, int) and not isinstance(raw_idx, bool):
+        if raw_idx is not None:
             dev_idx = raw_idx
             found = discovery.m_find_device_by_index(raw_idx).m_get_data()
             if found is not None:

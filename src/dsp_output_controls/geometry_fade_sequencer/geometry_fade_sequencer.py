@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspConstants, ScratchBuffer
+from src.dsp_math import DspConstants, DspUnitConverter, ScratchBuffer
 from src.dsp_output_controls.enums import GeometryFadePhase
 from src.dsp_output_controls.level_stage_constants import LevelStageConstants
 
@@ -54,7 +54,7 @@ class GeometryFadeSequencer:
             )
             self.__m_fade_samples = max(
                 self.MIN_FADE_SAMPLES,
-                round(self.__m_fade_ms * float(sample_rate) / DspConstants.MS_PER_SEC),
+                DspUnitConverter.s_MsToSamples(self.__m_fade_ms, sample_rate),
             )
             steps = np.arange(self.__m_fade_samples, dtype=np.float64)
             span = float(self.__m_fade_samples - 1)

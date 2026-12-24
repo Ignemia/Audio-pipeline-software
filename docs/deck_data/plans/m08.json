@@ -205,43 +205,43 @@
       ]
     },
     {
-      "name": "CrossfadeMixer",
+      "name": "ParametricCrossfader",
       "stereotype": "class",
       "change": "existing",
-      "layer": "dsp_graph",
-      "module": "src/dsp_graph/crossfade_mixer/crossfade_mixer.py",
-      "doc": "Pre-allocated 5 ms raised-cosine crossfader preventing clicks on switch.",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/parametric_crossfader/parametric_crossfader.py",
+      "doc": "Equal-gain crossfade; the monitor uses a 5 ms raised cosine (it replaced CrossfadeMixer on 2026-12-22).",
       "attributes": [],
       "methods": [
         {
           "name": "m_configure",
-          "signature": "(sample_rate: int) -> bool",
-          "doc": "Pre-compute raised-cosine fade LUT for sample_rate."
+          "signature": "(sample_rate: int, fade_ms: float) -> bool",
+          "doc": "Rebuild the ramp for sample_rate and fade_ms; cancels any running fade."
         },
         {
           "name": "m_get_fade_length",
           "signature": "() -> int",
-          "doc": "Return crossfade length in samples."
+          "doc": "Return the fade length in samples."
         },
         {
-          "name": "m_is_transitioning",
+          "name": "m_start",
           "signature": "() -> bool",
-          "doc": "Return True while an active crossfade transition is in progress."
+          "doc": "Arm a fresh fade starting at its first sample."
         },
         {
-          "name": "m_trigger_transition",
+          "name": "m_is_active",
           "signature": "() -> bool",
-          "doc": "Arm a fresh raised-cosine fade starting at sample 0."
+          "doc": "Return True while a fade is in progress."
         },
         {
-          "name": "m_blend",
-          "signature": "(prev_buffer: np.ndarray, next_buffer: np.ndarray, out_buffer: np.ndarray) -> bool",
-          "doc": "Blend prev_buffer into next_buffer across block boundaries into out_buffer."
+          "name": "m_blend_into",
+          "signature": "(old_buf: np.ndarray, new_buf: np.ndarray, dst: np.ndarray, count: int) -> int",
+          "doc": "Write the blend into dst[:count]; return the samples left in the fade."
         },
         {
           "name": "m_reset",
           "signature": "() -> bool",
-          "doc": "Cancel any active transition."
+          "doc": "Cancel any running fade."
         }
       ]
     },
@@ -519,7 +519,7 @@
     },
     {
       "src": "AuditionShadowPool",
-      "dst": "CrossfadeMixer",
+      "dst": "ParametricCrossfader",
       "kind": "uses",
       "label": ""
     },
@@ -556,7 +556,7 @@
         "GraphController",
         "AudioPipelineService",
         "AuditionShadowPool",
-        "CrossfadeMixer"
+        "ParametricCrossfader"
       ],
       "messages": [
         {
@@ -573,7 +573,7 @@
         },
         {
           "from": "AuditionShadowPool",
-          "to": "CrossfadeMixer",
+          "to": "ParametricCrossfader",
           "text": "mix(old, new, 5 ms)",
           "note": "click-free switch"
         }
@@ -601,7 +601,7 @@
       "layer": "dsp_graph",
       "files": [
         "src/dsp_graph/audition_shadow_pool/audition_shadow_pool.py",
-        "src/dsp_graph/crossfade_mixer/crossfade_mixer.py",
+        "src/dsp_math/parametric_crossfader/parametric_crossfader.py",
         "src/dsp_graph/audition_selection/audition_selection.py"
       ],
       "tests": [

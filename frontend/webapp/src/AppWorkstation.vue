@@ -7,9 +7,12 @@ import HelpPopover from './components/HelpPopover.vue';
 import ImportReportModal from './components/ImportReportModal.vue';
 import NodeModal from './components/NodeModal.vue';
 import PipelineCanvas from './components/PipelineCanvas.vue';
+import ProfilePicker from './components/ProfilePicker.vue';
 import TopRibbon from './components/TopRibbon.vue';
 import WorkstationHeader from './components/WorkstationHeader.vue';
 import { WIN_BOUNDS } from './constants/pipelineDefaults';
+import { askOnFirstStart, closeProfiles, profileStore } from './workstation/profilesApi';
+import { showSettingsNotice } from './workstation/settingsNotice';
 import { disposeBridge, initBridge } from './workstation/wsBridge';
 import { cancelGlobalPopup, openGlobalPopup } from './workstation/wsGlobalPopup';
 import { setWindowSize, toggleMaxWindow } from './workstation/wsGraph';
@@ -74,6 +77,10 @@ function onKeydown(ev: KeyboardEvent): void {
     closeHelp();
     return;
   }
+  if (profileStore.open) {
+    void closeProfiles();
+    return;
+  }
   cancelNodePopup();
   cancelGlobalPopup();
 }
@@ -86,7 +93,7 @@ function onPointerDown(ev: PointerEvent): void {
 onMounted(() => {
   document.addEventListener('keydown', onKeydown);
   document.addEventListener('pointerdown', onPointerDown);
-  void initBridge();
+  void initBridge().then((online) => (online ? askOnFirstStart().then(showSettingsNotice) : false));
 });
 
 onBeforeUnmount(() => {
@@ -131,6 +138,7 @@ onBeforeUnmount(() => {
           <GlobalSettingsModal />
           <ImportReportModal />
           <AddVirtualInputDialog />
+          <ProfilePicker />
           <div id="live-toast" class="ra-live-toast" :class="[{ 'is-visible': ui.toast.visible }, ui.toast.variant ? `ra-toast-${ui.toast.variant}` : '']">
             {{ ui.toast.message }}<template v-if="ui.toast.link"> — <a :href="ui.toast.link.href">{{ ui.toast.link.text }}</a></template>
           </div>

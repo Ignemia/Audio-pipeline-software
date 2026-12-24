@@ -1,0 +1,173 @@
+"""Game-start warning: once per game, only for demanding models, and its three buttons."""
+
+from src.app import (
+    GameSessionState,
+    GameWarningAction,
+    GameWarningPolicy,
+    GameWarningService,
+    RunningGameDetector,
+)
+from src.dsp_nodes.denoise import DenoiseEngineId
+from tests.support.fake_game_warning_window import FakeGameWarningWindow
+
+WARNING = (
+    "You are running a GPU demanding AI denoise model, your game performance might take a hit."
+)
+
+
+class TestGameWarning:
+    """A scripted game, a fake window, recorded actions."""
+
+    def setup_method(self) -> bool:
+        """Start without a game, with DPDFNet-8 loaded and warnings on."""
+        try:
+            self.m_game: bool = False
+            self.m_engine: DenoiseEngineId | None = DenoiseEngineId.INWORLD
+            self.m_enabled: bool = True
+            self.m_calls: list[str] = []
+            self.m_window: FakeGameWarningWindow = FakeGameWarningWindow()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Broken() -> bool:
+        """Fail like a refused Windows call."""
+        try:
+            raise OSError("access denied")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_disable(self) -> bool:
+        """Store "Don't warn me again"."""
+        try:
+            self.m_enabled = False
+            self.m_calls.append("disable")
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_use_smaller(self) -> bool:
+        """Record the switch to the smaller model."""
+        try:
+            self.m_calls.append("smaller")
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_make_service(self) -> GameWarningService:
+        """Build the coordinator around the scripted parts."""
+        try:
+            return GameWarningService(
+                detector=RunningGameDetector(probe=lambda: self.m_game),
+                policy=GameWarningPolicy(),
+                window=self.m_window,
+                engine=lambda: self.m_engine,
+                enabled=lambda: self.m_enabled,
+                disable_warning=self.m_disable,
+                use_smaller_model=self.m_use_smaller,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_detector_reports_a_start_once(self) -> None:
+        """NONE, STARTED once, RUNNING, NONE, and STARTED again for the next game."""
+        try:
+            detector = RunningGameDetector(probe=lambda: self.m_game)
+            seen = []
+            for game in (False, True, True, True, False, True):
+                self.m_game = game
+                seen.append(detector.m_poll())
+            assert seen == [
+                GameSessionState.NONE,
+                GameSessionState.STARTED,
+                GameSessionState.RUNNING,
+                GameSessionState.RUNNING,
+                GameSessionState.NONE,
+                GameSessionState.STARTED,
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_broken_probe_means_no_game(self) -> None:
+        """A failing Windows call neither raises nor warns."""
+        try:
+            detector = RunningGameDetector(probe=self.c_Broken)
+            assert detector.m_poll() == GameSessionState.NONE
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_warns_once_per_game_for_demanding_models(self) -> None:
+        """One warning per game for Inworld and FastEnhancer-M, none for small ones or when off."""
+        try:
+            for engine, enabled, expected in (
+                (DenoiseEngineId.INWORLD, True, 2),
+                (DenoiseEngineId.FASTENHANCER_M, True, 2),
+                (DenoiseEngineId.FASTENHANCER_S, True, 0),
+                (None, True, 0),
+                (DenoiseEngineId.INWORLD, False, 0),
+            ):
+                self.m_window = FakeGameWarningWindow()
+                self.m_engine = engine
+                self.m_enabled = enabled
+                self.m_game = False
+                service = self.m_make_service()
+                for game in (False, True, True, True, False, False, True, True):
+                    self.m_game = game
+                    service.m_tick()
+                assert self.m_window.m_messages == [WARNING] * expected
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_window_closes_with_the_game(self) -> None:
+        """Nobody has to dismiss a warning about a game that has ended."""
+        try:
+            service = self.m_make_service()
+            self.m_game = True
+            service.m_tick()
+            assert self.m_window.m_is_open
+            self.m_game = False
+            service.m_tick()
+            assert not self.m_window.m_is_open
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_warning_actions(self) -> None:
+        """Dismiss only closes; the others also act, exactly once; no action runs by itself."""
+        try:
+            for button, expected in (
+                (GameWarningAction.DISMISS, []),
+                (GameWarningAction.NEVER_AGAIN, ["disable"]),
+                (GameWarningAction.SMALLER_MODEL, ["smaller"]),
+            ):
+                self.setup_method()
+                service = self.m_make_service()
+                self.m_game = True
+                service.m_tick()
+                assert self.m_calls == []
+                assert self.m_window.m_press(button)
+                assert not self.m_window.m_is_open and self.m_calls == expected
+                service.m_tick()
+                assert len(self.m_window.m_messages) == 1
+        except Exception:
+            raise
+        finally:
+            pass

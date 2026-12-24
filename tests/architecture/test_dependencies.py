@@ -41,6 +41,30 @@ class TestArchitectureDependencies:
         finally:
             pass
 
+    def test_dsp_inference_layer(self) -> None:
+        """The inference library uses only core and the general helpers, never a node."""
+        try:
+            allowed = {
+                DependencyRules.CORE,
+                DependencyRules.COMMON,
+                DependencyRules.WIN32,
+                "src.dsp_inference",
+            }
+            edges = ImportGraphScanner.s_Scan(
+                REPO, "src.dsp_inference", DependencyRules.LIBRARY_DIRS["src.dsp_inference"]
+            )
+            assert edges
+            bad = [
+                f"{edge.m_file} -> {edge.m_module}"
+                for edge in edges
+                if ImportGraphScanner.s_LibraryOf(edge.m_module) not in allowed
+            ]
+            assert bad == []
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_core_has_no_dependencies(self) -> None:
         """Verify src.dsp_core imports no other src.* libraries."""
         try:

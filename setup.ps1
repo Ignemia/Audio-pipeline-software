@@ -165,7 +165,22 @@ try {
     Write-Step 'Installing dependencies'
     & $VenvPython -m pip install --disable-pip-version-check -q --upgrade pip
     if ($LASTEXITCODE -ne 0) { throw 'Upgrading pip failed.' }
-    & $VenvPython -m pip install --disable-pip-version-check -q -r (Join-Path $Root 'requirements.txt')
+    # Windows uses onnxruntime-directml. An older plain onnxruntime shares its files, so remove both first.
+    $old = Invoke-Captured $VenvPython @('-m', 'pip', 'show', 'onnxruntime')
+    if ($old.Code -eq 0) {
+        & $VenvPython -m pip uninstall --disable-pip-version-check -q -y onnxruntime onnxruntime-directml
+        if ($LASTEXITCODE -ne 0) { throw 'Removing the old onnxruntime package failed.' }
+    }
+    # "run.ps1 install-npu" swapped in onnxruntime-windowsml, which shares those files as well: keep it.
+    $npu = Invoke-Captured $VenvPython @('-m', 'pip', 'show', 'onnxruntime-windowsml')
+    $requirements = Join-Path $Root 'requirements.txt'
+    if ($npu.Code -eq 0) {
+        $lines = Get-Content $requirements | Where-Object { $_ -notmatch '^onnxruntime' }
+        $requirements = Join-Path $StateDir 'requirements-without-onnxruntime.txt'
+        New-Item -ItemType Directory -Force $StateDir | Out-Null
+        Set-Content $requirements $lines
+    }
+    & $VenvPython -m pip install --disable-pip-version-check -q -r $requirements
     if ($LASTEXITCODE -ne 0) { throw 'Installing requirements.txt failed (see pip output above).' }
     if ($WantDev) {
         & $VenvPython -m pip install --disable-pip-version-check -q -r (Join-Path $Root 'requirements-dev.txt')
@@ -175,7 +190,7 @@ try {
 
     # 4. Silero model
     Write-Step 'Checking the Silero VAD model'
-    $resolve = "import sys; sys.path.insert(0, '.'); from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator as L; r = L().m_resolve(''); print(r.m_get_message()); sys.exit(0 if r.m_is_ok() else 1)"
+    $resolve = "import sys; sys.path.insert(0, '.'); from src.dsp_inference import ModelAssetLocator as L, ModelAssetCatalog as M; r = L().m_resolve(M.s_Get('silero').m_get_data()); print(r.m_get_message()); sys.exit(0 if r.m_is_ok() else 1)"
     & $VenvPython -c $resolve | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-Warn2 'Model missing or wrong hash; downloading it'
@@ -184,7 +199,7 @@ try {
     }
 
     # 5. End-to-end check: onnxruntime must open the verified model
-    $verify = "import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator as L; r = L().m_resolve(''); assert r.m_is_ok(), r.m_get_message(); ort.InferenceSession(r.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + r.m_get_data())"
+    $verify = "import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_inference import ModelAssetLocator as L, ModelAssetCatalog as M; r = L().m_resolve(M.s_Get('silero').m_get_data()); assert r.m_is_ok(), r.m_get_message(); ort.InferenceSession(r.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + r.m_get_data())"
     if (-not (Test-VcRuntime)) { Install-VcRuntime }
     $check = Invoke-Captured $VenvPython @('-c', $verify)
     if ($check.Code -ne 0 -and $check.Text -match 'DLL load failed|onnxruntime_pybind11_state') {

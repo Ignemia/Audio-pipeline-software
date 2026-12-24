@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Port of the AEC diag card markup + Phase2WorkstationBridge._updatePopupNodeTelemetry('aec').
 import { computed } from 'vue';
+import { num } from '../../workstation/apiValues';
 import { toggleAecEchoTestBurst } from '../../workstation/wsTransport';
 import { bridge } from '../../workstation/wsState';
 
-const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
 
 const view = computed(() => {
   const telem = bridge.latestTelemetry;

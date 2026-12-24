@@ -32,15 +32,15 @@ const isSize = (w: number, h: number): boolean => windowSize.width === w && wind
     </div>
 
     <div class="ra-ribbon-hw-group">
-      <span class="ra-ribbon-label" title="Simulate client computer hardware to test how AI Denoise and latency hints adapt">Simulated PC
+      <span class="ra-ribbon-label" title="Preview how latency hints adapt to other PCs. Noise removal always uses your real graphics card.">Simulated PC
         Setup:</span>
       <button id="btn-hw-budget" class="ra-ribbon-hw-btn" :class="{ 'is-active': globalState.hardwareTier === 'budget' }" @click="setHardwareTier('budget')"
-        title="Simulate Budget / Low-Spec PC (Intel i3 / Low-power laptop / iGPU - RNNoise Recommended, DeepFilterNet CPU warning)">⚡
+        title="Simulate Budget / Low-Spec PC (Intel i3 / low-power laptop / integrated graphics)">⚡
         Budget PC</button>
       <button id="btn-hw-mid" class="ra-ribbon-hw-btn" :class="{ 'is-active': globalState.hardwareTier === 'mid' }" @click="setHardwareTier('mid')"
         title="Simulate Mid-Tier PC (Ryzen 5 / Core i5 - Balanced quality & performance)">⚖️ Mid-Tier PC</button>
       <button id="btn-hw-high" class="ra-ribbon-hw-btn" :class="{ 'is-active': globalState.hardwareTier === 'high' }" @click="setHardwareTier('high')"
-        title="Simulate High-Tier Rig (Ryzen 7/9 / Core i7/i9 - DeepFilterNet 48kHz studio audio recommended)">🚀
+        title="Simulate High-Tier Rig (Ryzen 7/9 / Core i7/i9)">🚀
         High-Tier Rig</button>
     </div>
 

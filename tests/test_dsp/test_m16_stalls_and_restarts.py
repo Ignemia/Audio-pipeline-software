@@ -1,0 +1,152 @@
+"""After a stall, a crash or a busy stop the voice comes back on time and noise removal goes on."""
+
+import os
+import threading
+import time
+
+import numpy as np
+import pytest
+
+from src.dsp_inference import (
+    GpuSchedulingPriority,
+    InferenceConstants,
+    MlxHopHandler,
+    SharedHopChannel,
+)
+from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseEngineLoader,
+    DenoiseInferenceWorker,
+    DenoisePriorityController,
+    MlxInworldEngine,
+)
+from tests.support.denoise_harness import DenoiseHarness
+from tests.support.fake_denoise_engine import FakeDenoiseEngine
+from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+from tests.support.fake_gpu_priority_api import FakeGpuPriorityApi
+from tests.support.fake_mlx_model import FakeMlxModel
+from tests.support.stub_mlx_runtime_locator import StubMlxRuntimeLocator
+
+
+class TestStallsAndRestarts:
+    """Scripted models; no graphics card needed."""
+
+    @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
+    def test_child_keeps_its_delay_after_a_stall(self) -> None:
+        """Blocks lost in a stall do not shift the voice: it is on time once they have passed."""
+        model = FakeMlxModel()
+        handler = MlxHopHandler(StubMlxRuntimeLocator(), lambda _: model.m_as_module())
+        size = InferenceConstants.INWORLD_BLOCK_SAMPLES
+        parent, child = SharedHopChannel(size), SharedHopChannel(size)
+        server: threading.Thread | None = None
+        try:
+            assert handler.m_warm_up().m_is_ok()
+            assert child.m_attach(str(parent.m_create().m_get_data())).m_is_ok()
+            child.m_set_status(SharedHopChannel.STATUS_READY, 0)
+            server = threading.Thread(target=child.m_serve, args=(handler, os.getpid()))
+            server.start()
+            noise = np.random.default_rng(1).standard_normal(30 * size).astype(np.float32)
+            out = np.zeros_like(noise)
+            for index in range(30):
+                if index == 10:
+                    model.m_gate.clear()
+                if index == 14:
+                    model.m_gate.set()
+                    time.sleep(0.05)
+                part = slice(index * size, (index + 1) * size)
+                assert parent.m_exchange(noise[part], out[part], 30.0) == (not 10 <= index < 14)
+            delay = handler.m_get_delay_samples()
+            settled = 18 * size
+            assert np.array_equal(out[settled:], noise[settled - delay : -delay])
+        except Exception:
+            raise
+        finally:
+            model.m_gate.set()
+            parent.m_request_stop()
+            if server is not None:
+                server.join(5.0)
+            child.m_close()
+            parent.m_close()
+
+    def test_mac_engine_keeps_its_delay_after_a_stall(self) -> None:
+        """Blocks dropped while the model is busy do not shift the voice after them."""
+        model = FakeMlxModel()
+        handler = MlxHopHandler(StubMlxRuntimeLocator(), lambda _: model.m_as_module())
+        engine = MlxInworldEngine(handler, 50.0)
+        try:
+            assert engine.m_start().m_is_ok()
+            noise = (
+                np.random.default_rng(7).standard_normal(60 * DenoiseHarness.HOP).astype(np.float32)
+                * 0.1
+            )
+            out = np.zeros_like(noise)
+            for index in range(60):
+                if index == 11:
+                    model.m_gate.clear()
+                if index == 16:
+                    model.m_gate.set()
+                    time.sleep(0.05)
+                part = slice(index * DenoiseHarness.HOP, (index + 1) * DenoiseHarness.HOP)
+                engine.m_process_hop(noise[part], out[part])
+            delay = engine.m_get_core_latency_samples()
+            settled = 30 * DenoiseHarness.HOP
+            assert np.array_equal(out[settled:], noise[settled - delay : -delay])
+        except Exception:
+            raise
+        finally:
+            model.m_gate.set()
+            engine.m_close()
+
+    def test_worker_that_was_too_busy_to_stop_goes_on(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Audio restarts while the engine still works on something: the thread must survive."""
+        monkeypatch.setattr(DenoiseConstants, "WORKER_JOIN_S", 0.05)
+        engine = FakeDenoiseEngine()
+        node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
+        try:
+            assert node.m_start_async_worker().m_is_ok()
+            tone = DenoiseHarness.s_Tone(0.01)
+            engine.m_open.clear()
+            node.m_process(tone.copy())
+            node.m_process(tone.copy())
+            assert engine.m_entered.wait(5.0)
+            assert node.m_stop_async_worker().m_is_err()
+            assert node.m_set_sample_rate(44100).m_is_err()  # refused, not half done
+            assert node.m_get_sample_rate() == DenoiseHarness.RATE
+            assert node.m_start_async_worker().m_is_ok()
+            engine.m_open.set()
+            deadline = time.perf_counter() + 5.0
+            before = engine.m_hops
+            while engine.m_hops < before + 5 and time.perf_counter() < deadline:
+                node.m_process(tone.copy())
+                time.sleep(0.01)
+            assert engine.m_hops >= before + 5
+        except Exception:
+            raise
+        finally:
+            engine.m_open.set()
+            node.m_stop_async_worker()
+
+    def test_restarted_engine_gets_its_priority_back(self) -> None:
+        """A new child process starts with the normal priority."""
+        try:
+            engine = FakeDenoiseEngine()
+            factory = FakeDenoiseEngineFactory(engine, place=FakeDenoiseEngineFactory.GAME_CARD)
+            worker = DenoiseInferenceWorker()
+            api = FakeGpuPriorityApi()
+            loader = DenoiseEngineLoader(factory, worker)
+            boost = DenoisePriorityController(
+                worker, GpuSchedulingPriority(api.m_set, api.m_get), loader.m_get_choice
+            )
+            assert loader.m_load("inworld", "auto", DenoiseHarness.RATE).m_is_ok()
+            assert boost.m_apply("on") and len(api.m_requested) == 1
+            engine.m_alive = False
+            for _ in range(2):
+                worker.m_step_sync(DenoiseHarness.s_Tone(0.01), DenoiseHarness.HOP)
+            assert engine.m_starts == 2
+            assert api.m_requested == [GpuSchedulingPriority.LEVEL_HIGH] * 2
+        except Exception:
+            raise
+        finally:
+            pass

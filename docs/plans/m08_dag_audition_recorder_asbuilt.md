@@ -14,7 +14,7 @@ Tasks covered: `8-001..8-003`.
 | `CompiledExecutionPlan` | dsp_graph | `src/dsp_graph/compiled_execution_plan/compiled_execution_plan.py` |
 | `AudioPipelineService` | dsp_graph | `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py` |
 | `AuditionShadowPool` | dsp_graph | `src/dsp_graph/audition_shadow_pool/audition_shadow_pool.py` |
-| `CrossfadeMixer` | dsp_graph | `src/dsp_graph/crossfade_mixer/crossfade_mixer.py` |
+| `ParametricCrossfader` | dsp_math | `src/dsp_math/parametric_crossfader/parametric_crossfader.py` |
 | `AuditionSelection` | dsp_graph | `src/dsp_graph/audition_selection/audition_selection.py` |
 | `GraphEdge` | dsp_graph | `src/dsp_graph/graph_edge/graph_edge.py` |
 | `DualTrackRecorderService` | audio | `src/audio/dual_track_recorder_service/dual_track_recorder_service.py` |
@@ -29,7 +29,7 @@ classDiagram
   class CompiledExecutionPlan
   class AudioPipelineService
   class AuditionShadowPool
-  class CrossfadeMixer
+  class ParametricCrossfader
   class AuditionSelection
   class GraphEdge
   class DualTrackRecorderService
@@ -40,7 +40,7 @@ classDiagram
   AudioGraphService ..> GraphEdge
   AudioPipelineService ..> AudioGraphService
   AudioPipelineService ..> AuditionShadowPool
-  AuditionShadowPool ..> CrossfadeMixer
+  AuditionShadowPool ..> ParametricCrossfader
   AudioPipelineService ..> AuditionSelection
   DualTrackRecorderService ..> WavTrackWriter
   RecordingController ..> DualTrackRecorderService
@@ -93,15 +93,15 @@ Maintains isolated stateful shadow clones for active and crossfade audition slot
 - `m_stop_async_workers() -> int` — Join every clone's background worker thread; returns how many were stopped.
 - `m_clear() -> bool` — Stop clone workers (no thread leak, G4) and discard all cached shadow clones.
 
-### `CrossfadeMixer` (dsp_graph)
-Pre-allocated 5 ms raised-cosine crossfader preventing clicks on switch.
+### `ParametricCrossfader` (dsp_math)
+Equal-gain crossfade; the monitor uses a 5 ms raised cosine (it replaced CrossfadeMixer on 2026-12-22).
 
-- `m_configure(sample_rate: int) -> bool` — Pre-compute raised-cosine fade LUT for sample_rate.
-- `m_get_fade_length() -> int` — Return crossfade length in samples.
-- `m_is_transitioning() -> bool` — Return True while an active crossfade transition is in progress.
-- `m_trigger_transition() -> bool` — Arm a fresh raised-cosine fade starting at sample 0.
-- `m_blend(prev_buffer: np.ndarray, next_buffer: np.ndarray, out_buffer: np.ndarray) -> bool` — Blend prev_buffer into next_buffer across block boundaries into out_buffer.
-- `m_reset() -> bool` — Cancel any active transition.
+- `m_configure(sample_rate: int, fade_ms: float) -> bool` — Rebuild the ramp for sample_rate and fade_ms; cancels any running fade.
+- `m_get_fade_length() -> int` — Return the fade length in samples.
+- `m_start() -> bool` — Arm a fresh fade starting at its first sample.
+- `m_is_active() -> bool` — Return True while a fade is in progress.
+- `m_blend_into(old_buf: np.ndarray, new_buf: np.ndarray, dst: np.ndarray, count: int) -> int` — Write the blend into dst[:count]; return the samples left in the fade.
+- `m_reset() -> bool` — Cancel any running fade.
 
 ### `AuditionSelection` (dsp_graph)
 Immutable descriptor of the user's currently selected audition target(s).
@@ -169,10 +169,10 @@ sequenceDiagram
   participant GraphController
   participant AudioPipelineService
   participant AuditionShadowPool
-  participant CrossfadeMixer
+  participant ParametricCrossfader
   GraphController->>AudioPipelineService: set audition selection
   AudioPipelineService->>AuditionShadowPool: select slot
-  AuditionShadowPool->>CrossfadeMixer: mix(old, new, 5 ms)
+  AuditionShadowPool->>ParametricCrossfader: mix(old, new, 5 ms)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)

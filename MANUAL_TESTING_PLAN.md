@@ -83,7 +83,7 @@ This document provides step-by-step manual testing verification procedures cover
 - The full ResonantAudio dark DAW workbench renders smoothly:
   - Desktop ribbon at the top with resolution pills (`720x480`, `1200x800`, `1600x900`).
   - Simulated PC setup pills (`Budget PC`, `Mid-Tier PC`, `High-Tier Rig`).
-  - Interactive connected audio nodes (`Mic Input` $\rightarrow$ `Noise Gate` $\rightarrow$ `AI Denoise` $\rightarrow$ `High-Pass` $\rightarrow$ `Compressor` $\rightarrow$ `Graphic EQ` $\rightarrow$ `Limiter` $\rightarrow$ `Virtual Cable`).
+  - Interactive connected audio nodes (`Mic Input` $\rightarrow$ `Noise Gate` $\rightarrow$ `Echo Cancellation` $\rightarrow$ `High-Pass` $\rightarrow$ `Speech Gate` $\rightarrow$ `AI Denoise` $\rightarrow$ `Graphic EQ` $\rightarrow$ `Limiter` $\rightarrow$ `Compressor` $\rightarrow$ `Virtual Cable`).
   - Smooth Bezier cables connecting the geometric sockets ($\square$ Square Inputs, $\bigcirc$ Circle Outputs).
 4. Click on any node (e.g. `Graphic EQ` or `Compressor`):
    - The centered glassmorphic settings modal opens with backdrop blur, parameter sliders, and presets.
@@ -241,7 +241,7 @@ Run the DSP contract test suite:
 ### Steps:
 1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
 2. Open `http://127.0.0.1:8765/` and inspect the top bar and canvas.
-3. Click **`+` Add Node** (bottom-left) and try clicking any node that is still locked (as of 2026-12-09 `Noise Gate`, `High-Pass Filter` and `Speech Gate` are implemented and unlocked; `Graphic EQ`, `AI Denoise`, `ANC` stay locked).
+3. Click **`+` Add Node** (bottom-left) and try clicking any node that is still locked (as of 2026-12-09 `Noise Gate`, `High-Pass Filter` and `Speech Gate` are implemented and unlocked, `AI Denoise` since 2026-12-22; `Graphic EQ` and `ANC` stay locked).
 4. Open **`Mic Input`** (`input`), verify the **5 Hz DC Offset Blocker** and **Polarity (180° Phase Invert)** controls appear, drag the Gain slider, then click **Cancel**.
 5. Re-open **`Virtual Cable`** (`output`) or **`Mic Input`** (`input`), enable monitoring or adjust Gain, click **⏺ Rec Solo A/B** *inside the popup header*, speak for 3 seconds, click **⏹ Stop** inside the popup, then click **📊 Review ↗**.
 
@@ -643,3 +643,64 @@ Run the DSP contract test suite:
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`, "Finish testing compressor and limiter (M12)").
+
+---
+
+## Test Case 27 (M16): AI Denoise panel, model download and Inworld runtime
+
+**Part A (panel, download, Inworld install)**
+0. First start with older settings: a message says that your settings were updated and names the kept file. Your devices, chain and other nodes are unchanged, and the first-start question does not appear.
+1. Start with `.\run.ps1 restart`, add or open **AI Denoise**. Without a model the status says noise removal is not active yet. **Run noise removal on** lists your processor and each graphics card by name.
+2. Switch Basic / Advanced, pick each strength button and engine, press **OK**, reload the page: the choices are still there.
+3. Press **Download** on a model: it shows **Installed** afterwards.
+   **Prioritize denoise on GPU scheduler** appears only when noise removal runs on the card your games use. It is ticked for Inworld and FastEnhancer-M, not for FastEnhancer-S. Application Settings keeps **Warn me when a game starts…** after a reload.
+4. Optional, NVIDIA only: `.\run.ps1 install-inworld`, then reopen the panel (Advanced): Inworld shows as installed. `.\run.ps1 remove-inworld` removes it.
+
+**Part B (noise removal)**
+1. Add **AI Denoise** with **+ Add Filter** (it lands directly after the speech gate) and download a model. Within a few seconds the panel says **Running DPDFNet-8** (or the model you chose) without a restart.
+2. Speak with a fan or keyboard running and listen on headphones. Compare **Natural** and **Maximum**, switch the node off and on: no clicks, and your voice keeps its level.
+3. Note **Processing time**, **Late audio** and **Added delay** in the panel (Advanced mode). Late audio should stay near 0%.
+4. Pick another engine and press **OK**. The app restarts by itself, the page says **The app restarted**, and the new model runs. Pick another engine and press **Cancel**: nothing restarts.
+5. Repeat step 2 with Inworld if it is installed.
+
+**Part C (a real game)**
+1. Run FastEnhancer-M or Inworld on the card that drives your main screen and start a game. The warning appears once in the top right corner. The game keeps the focus. **Dismiss** counts down from 30 and the window closes at 0. Alt+Tab out and back: it does not come again.
+2. Try **Ctrl+Shift+F9** (dismiss). Restart the game and try **Ctrl+Shift+F10**: the app comes back with FastEnhancer-S.
+3. Switch back to the larger model, start the game and try **Ctrl+Shift+F11**: no more warnings, and **Warn me when a game starts…** in Application Settings is off, also in a page that was open all along.
+4. In a demanding scene, note the game's frame rate and the **Late** value with **Prioritize denoise on GPU scheduler** on and off. If neither changes, the option gets removed.
+
+### Observed Verification Notes
+- **Live Result**: pending (deferred to `BACKLOG.md`).
+
+## Test Case 28 (M16): six people, six scenarios
+
+Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md); the automated tests pass; these scenarios are still open. The profile names in the app differ slightly; the table gives the plan's names. The people are described in [`docs/USER_STORIES.md`](./docs/USER_STORIES.md). Use a similar computer if you do not have the exact one, and write down which. In every scenario, record a short clip with the app off and one with it on.
+
+| # | Set up | Do | Passes when |
+|---|---|---|---|
+| 28.1 League player | Four-core PC or laptop, cheap microphone, television on in the next room. Profile **Light gaming** | Play one League match in a Discord call: talk for ten minutes, stay silent for ten | Average frame rate drops by at most 2%; the graphics card does no work for the app; processor use falls to almost nothing while silent; friends understand everything |
+| 28.2 Cinematic streamer | Quiet room, good microphone, story game at maximum graphics, OBS in 4K. Profile **Studio streaming** | Read a calm text, whisper a line, laugh; stream for 30 minutes | OBS drops no extra frames; in a blind comparison of five clip pairs, listeners do not name the processed one more often than by chance; voice and picture match |
+| 28.3 Discord streamer | USB microphone, mechanical keyboard, competitive game, 1440p Discord stream. Profile **Game streaming** | Play three rounds with the app off, three with it on | Average and lowest 1% frame rates within 2%; no keyboard between sentences; words spoken while typing stay complete |
+| 28.4 Headset gamer | Ryzen 5 7600X and RX 7600 or similar, headset microphone, fan running. Profile **Noisy headset** | Whisper ten sentences, speak normally, shout five times; repeat with Discord's Krisp and our app off | The listener writes down at least nine of ten whispered sentences correctly, and no fewer than with Krisp; shouting is not painful or distorted; the fan is gone |
+| 28.5 Meeting engineer | Meeting-room microphone one metre away, loudspeakers on, Inventor or another CAD program. Profile **Meetings** | Read 20 part numbers and dimensions while turning a 3D model; let the other side talk at the same time | The listener writes down at least 19 of 20 correctly; the other side hears no echo of itself; turning the model feels as smooth as without the app |
+| 28.6 Therapist | Mac if available, else any PC; webcam microphone, then Bluetooth earbuds. Profile **Calls and care** | Hold a 50-minute video call with pauses and soft speech | No drop-outs, no cut-off beginnings or endings; soft speech stays complete; the app suggests another microphone for the earbuds; no recording is saved |
+
+**Sleep while silent (all scenarios).** With the speech gate before AI Denoise:
+1. Say "Stop." and be silent. The word ends naturally, then the panel says **Resting while you are silent**.
+2. After ten seconds say "Pack it up." The first sound is complete and not noisier than the rest. If it is noisier, write that down: the plan has a second method ready.
+3. Move AI Denoise in front of the speech gate, or set the gate to observe. The panel never says it is resting.
+
+**Where noise removal runs (repeat the matching scenario on each device the PC has).**
+
+| Device | Scenario | Passes when |
+|---|---|---|
+| Second graphics card | 28.2 with Inworld or FastEnhancer-M on it | the main card's load is the same as without the app; no game warning appears |
+| Gaming card, light model | 28.3 with FastEnhancer-S | graphics load for noise removal at most 5%; note the frame rate next to the processor result |
+| Built-in graphics while a game runs | 28.4 with FastEnhancer-M | the game's frame rate stays within 2%; Late stays below 0.1% |
+| Professional card, Intel built-in graphics, Intel NPU | 28.5 with FastEnhancer-M on each | Late stays below 0.1%; turning the 3D model feels the same; keyboard noise is gone |
+| Mac graphics | 28.6 with Inworld | Late stays below 0.1% for 50 minutes; the Mac stays quiet |
+| Device removed | choose the second card or NPU, take it away or disable it, start the app | the processor takes over and the panel says so |
+
+### Observed Verification Notes
+- **Live Result**: not run yet (see `BACKLOG.md`).
+

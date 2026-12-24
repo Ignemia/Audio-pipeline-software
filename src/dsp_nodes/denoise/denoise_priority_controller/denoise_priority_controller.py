@@ -1,0 +1,84 @@
+"""Puts denoise before or behind games on the graphics card they share."""
+
+from collections.abc import Callable
+
+from src.dsp_core import DspLog
+from src.dsp_inference import GpuSchedulingPriority
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
+from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
+from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
+
+
+class DenoisePriorityController:
+    """Remembers the setting, so that a restarted engine gets its priority back."""
+
+    def __init__(
+        self,
+        worker: DenoiseInferenceWorker,
+        priority: GpuSchedulingPriority,
+        choice_source: Callable[[], DenoiseEngineChoice | None],
+    ) -> None:
+        """choice_source says which model runs on which device."""
+        try:
+            self.__m_worker: DenoiseInferenceWorker = worker
+            self.__m_priority: GpuSchedulingPriority = priority
+            self.__m_choice_source: Callable[[], DenoiseEngineChoice | None] = choice_source
+            self.__m_setting: str = ""
+            self.__m_on: bool = False
+            self.__m_message: str = ""
+            worker.m_set_on_restart(self.__m_renew)
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize DenoisePriorityController") from exc
+        finally:
+            pass
+
+    def m_apply(self, setting: str) -> bool:
+        """Apply "auto", "on" or "off"; True when denoise now goes before games.
+
+        On any device but the card of the game nobody competes, so nothing is changed.
+        """
+        try:
+            self.__m_setting = setting
+            engine = self.__m_worker.m_get_engine()
+            choice = self.__m_choice_source()
+            if engine is None or choice is None or not choice.m_device.m_is_game_card:
+                return False
+            wanted = DenoiseParameterConfig.s_IsPriorityOn(setting, choice.m_engine_id.value)
+            applied = self.__m_priority.m_apply(wanted, engine.m_get_process_handle())
+            self.__m_on = wanted and applied.m_is_ok()
+            self.__m_message = applied.m_get_message() if wanted else ""
+            if wanted and applied.m_is_err():
+                DspLog.s_Warning(self.__m_message, DenoiseConstants.LOG_COMPONENT)
+            return self.__m_on
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_renew(self) -> bool:
+        """Worker thread: a restarted engine is a new process with the normal priority."""
+        try:
+            return self.m_apply(self.__m_setting)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_on(self) -> bool:
+        """Return True when Windows accepted the higher priority."""
+        try:
+            return self.__m_on
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_message(self) -> str:
+        """Return why the priority was refused, or an empty string."""
+        try:
+            return self.__m_message
+        except Exception:
+            return ""
+        finally:
+            pass

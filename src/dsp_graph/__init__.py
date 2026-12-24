@@ -6,7 +6,6 @@ from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.audition_selection import AuditionSelection
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
-from src.dsp_graph.crossfade_mixer import CrossfadeMixer
 from src.dsp_graph.dsp_package_info import DspPackageInfo
 from src.dsp_graph.enums import AuditionMode, InputPortRole
 from src.dsp_graph.graph_constants import GraphConstants
@@ -27,7 +26,6 @@ __all__ = [
     "AuditionMode",
     "AuditionConstants",
     "AuditionSelection",
-    "CrossfadeMixer",
     "ShadowSlot",
     "AuditionShadowPool",
     "PipelineBlockOutput",

@@ -18,9 +18,9 @@ class TestSchemaV4FactoryDefaults:
         try:
             defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
             assert defaults["comp"] == CompressorNode().m_get_all_parameters()
-            assert defaults["comp"] == CompressorPresetCatalog.s_GetPreset("balanced")
+            assert defaults["comp"] == CompressorPresetCatalog.c_GetPreset("balanced")
             assert defaults["limiter"] == PeakLimiterNode().m_get_all_parameters()
-            assert defaults["limiter"] == LimiterPresetCatalog.s_GetPreset("gamer_scream")
+            assert defaults["limiter"] == LimiterPresetCatalog.c_GetPreset("gamer_scream")
         except Exception:
             raise
         finally:

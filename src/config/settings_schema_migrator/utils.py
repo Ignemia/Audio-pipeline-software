@@ -2,10 +2,19 @@
 
 from copy import deepcopy
 
+from src.common import JsonNumber, NodeIdNormalizer
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.dsp_core import NodeIds
+from src.dsp_inference import InferenceDeviceKey
+from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseEngineId,
+    DenoiseParameterConfig,
+    DenoiseParamKeys,
+)
 
 
 def Config_Matches_Topology(
@@ -149,10 +158,8 @@ def Config_Param_Value_Matches(current: object, legacy: object) -> bool:
             return isinstance(current, bool) and current is legacy
         if isinstance(legacy, str):
             return isinstance(current, str) and current == legacy
-        if isinstance(current, bool) or not isinstance(current, (int, float)):
-            return False
         legacy_num = NumericClampHelper.s_ParseFloat(legacy)
-        current_num = NumericClampHelper.s_ParseFloat(current)
+        current_num = JsonNumber.s_Float(current)
         if legacy_num is None or current_num is None:
             return False
         return abs(current_num - legacy_num) <= SettingsSchemaConstants.PARAM_MATCH_TOLERANCE
@@ -168,8 +175,6 @@ def Config_Find_Node_Params(
 ) -> dict[str, object] | None:
     """Return the live params dict of a node entry, matching canonical or DOM-style ids."""
     try:
-        from src.api import NodeIdNormalizer
-
         for raw_id, entry in raw_nodes.items():
             if NodeIdNormalizer.s_Normalize(raw_id) != node_id or not isinstance(entry, dict):
                 continue
@@ -203,6 +208,59 @@ def Config_Upgrade_V3_Node_Params(
                 params[key] = v4_defaults[key]
         for key, default_val in v4_defaults.items():
             params.setdefault(key, deepcopy(default_val))
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Upgrade_V4_Denoise(raw_nodes: dict[str, object]) -> bool:
+    """Old engines become Automatic, "Off" disables the node, the strength is kept and clamped."""
+    try:
+        config = DenoiseParameterConfig()
+        for raw_id, entry in raw_nodes.items():
+            if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.DENOISE or not isinstance(
+                entry, dict
+            ):
+                continue
+            old = entry.get(SettingsJsonKeys.PARAMS)
+            old = old if isinstance(old, dict) else {}
+            params = config.m_get_defaults()
+            if old.get(DenoiseParamKeys.MODEL) == DenoiseConstants.LEGACY_OFF_MODEL:
+                entry[SettingsJsonKeys.ENABLED] = False
+            limit = JsonNumber.s_Float(old.get(DenoiseParamKeys.LIMIT))
+            if limit is not None:
+                clamped = min(
+                    max(limit, DenoiseConstants.MIN_LIMIT_DB), DenoiseConstants.MAX_LIMIT_DB
+                )
+                config.m_commit(DenoiseParamKeys.LIMIT, clamped, params)
+            entry[SettingsJsonKeys.PARAMS] = params
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Upgrade_V5_Denoise(raw_nodes: dict[str, object]) -> bool:
+    """The card number becomes a device: Inworld keeps a graphics card, the rest is Automatic.
+
+    DPDFNet, which used to run on the card, now runs on the processor.
+    """
+    try:
+        for raw_id, entry in raw_nodes.items():
+            if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.DENOISE or not isinstance(
+                entry, dict
+            ):
+                continue
+            params = entry.get(SettingsJsonKeys.PARAMS)
+            if not isinstance(params, dict):
+                continue
+            params.pop(DenoiseConstants.LEGACY_ADAPTER_KEY, None)
+            on_card = params.get(DenoiseParamKeys.MODEL) == DenoiseEngineId.INWORLD.value
+            device = InferenceDeviceKey.ANY_CARD.value if on_card else InferenceDeviceKey.AUTO.value
+            params.setdefault(DenoiseParamKeys.DEVICE, device)
         return True
     except Exception:
         return False

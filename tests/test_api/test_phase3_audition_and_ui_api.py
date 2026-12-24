@@ -229,6 +229,10 @@ class TestPhase3AuditionAndUiApi:
             )
             for nid in expected_nodes:
                 assert f"'{nid}'" in defaults_ts, f"Missing node {nid} in ALL_CANVAS_NODES"
+            # A room preset sets the strength; another model would restart the app.
+            presets = (src_dir / "constants" / "nodePresets.ts").read_text(encoding="utf-8")
+            rooms = (src_dir / "constants" / "overarchingPresets.ts").read_text(encoding="utf-8")
+            assert "model:" not in presets and "denoise.model" not in rooms
         except Exception:
             raise
         finally:

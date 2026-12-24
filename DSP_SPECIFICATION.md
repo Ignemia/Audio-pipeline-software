@@ -98,19 +98,74 @@ Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.m
 
 ## 4. AI Noise Removal Node
 
-Provides deep-learning-based acoustic noise suppression. The user chooses between performance profiles based on hardware capability:
+Research and measurements: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md). Plans: [`m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md), [`m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) (applies where they differ).
 
-### Model Profiles & User Guidelines
+**Status:** implemented. The automated tests pass (2026-12-22), also live on an RTX 4070 Ti and AMD built-in graphics. The listening test is open. Intel NPU and Mac are untried.
 
-| Profile | Engine | Latency Overhead | CPU Usage | Gaming Suitability | Description |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **DeepFilterNet** | PyTorch / ONNX (Full-Band) | $\sim 10\text{–}20\text{ ms}$ | Moderate-High (4–10% CPU) | ⚠️ Acceptable for non-competitive gaming | Exceptional quality, restores voice timbre, removes erratic background noise. |
-| **RNNoise** | ONNX / C-library wrapper | $\sim 2\text{–}5\text{ ms}$ | Very Low (<1% CPU) | ✅ Ideal for all games | Classical hybrid RNN/GRU model, rock-solid stability, ultra-lightweight. |
-| **Off / Bypass** | None | $0\text{ ms}$ | $0\%$ | ✅ Maximum FPS | Zero processing overhead. |
+### Devices and models
 
-### Chunking & Hop Mechanism
-- AI models operate on fixed frame sizes (e.g. 480 samples = 10ms at 48kHz).
-- A circular FIFO buffer accumulates incoming audio buffers to deliver exact frame sizes to the neural network with overlap-add reconstruction.
+`DenoiseModelMatrix` is the only list of allowed pairs. DPDFNet never runs on a graphics card, because it fills it.
+
+| Device | Models, preselected first | How it runs |
+| :--- | :--- | :--- |
+| Processor | DPDFNet-8, DPDFNet-2 | ONNX Runtime, one thread |
+| Graphics card that drives the main screen | FastEnhancer-S, FastEnhancer-M, Inworld (NVIDIA, only when picked) | ONNX Runtime DirectML; Inworld in its own CUDA process |
+| Any other graphics card | Inworld (NVIDIA with the runtime installed), FastEnhancer-M, FastEnhancer-S | the same |
+| Intel NPU (Core Ultra 200 or newer, Windows 11 24H2) | FastEnhancer-M, FastEnhancer-S | OpenVINO through Windows ML, after `run.ps1 install-npu` |
+| Mac graphics | Inworld | MLX, on one thread of the app |
+
+- **Automatic** uses the processor on Windows. A free second card or an NPU is only recommended. On a Mac it uses the graphics part once Inworld is installed.
+- **Speed check** (`DenoiseSpeedCheck`): one second of quiet noise at the pace of real audio before the model is used. 95% of the blocks must be done within 10 ms, for every model; decided by the user on 2026-12-22, before that 5 and 8 ms. Above that, DPDFNet-8 gives way to DPDFNet-2. If nothing is fast enough, noise removal stays off and says so.
+- **Fallback:** a device that is missing, too slow or wrong at startup is replaced by the processor for that session, with a message. Nothing changes while audio runs.
+- **NPU output check** (`DenoiseOutputCheck`): speech-like sound at -20 and -55 dBFS must match the processor's result by at least 20 dB, because 16-bit NPUs can turn quiet speech into silence without an error.
+- The worker thread asks Windows for the "Pro Audio" class (`AudioThreadPriority`, `src/win32`).
+
+All engines take 480-sample hops at 48 kHz. Weights are Apache-2.0 (DPDFNet, Inworld) or MIT (FastEnhancer), downloaded only on request and hash-checked. One engine is chosen at startup and stays loaded; changing it restarts the app, and nothing switches while audio runs. Inworld works in 20 ms blocks.
+
+### Signal path
+
+1. The microphone goes into a lock-free ring. A worker thread resamples it to 48 kHz, cuts 480-sample hops and runs the engine. The audio thread never waits for it.
+2. DPDFNet: 960-point STFT with a Vorbis window (hop 480), one ONNX call with a recurrent state, inverse STFT. A NaN resets the state and counts as a failed hop.
+   FastEnhancer: 1024-point STFT with a periodic Hann window and hops of 512 (S) or 320 (M), bridged to 480 by two short queues.
+3. The microphone is delayed by the same number of samples and mixed with the clean voice:
+
+$$y[n] = g \cdot x[n - D] + (1 - g) \cdot \hat{s}[n], \qquad g = 10^{-L/20} \;\; (g = 0 \text{ at } L = 60\text{ dB})$$
+
+**Delay** in samples at 48 kHz: $D = D_{\text{engine}} + 480 + \max(\text{block}, 480) + D_{\text{stability}}$, with $D_{\text{engine}}$ = 2400 (DPDFNet), 992 (FastEnhancer-S), 864 (FastEnhancer-M) or 3424 (Inworld). At a 512-sample block that is about 71, 41, 39 and 92 ms. It is constant while a model runs and 0 without one.
+
+**Late or failed hops** play the fail policy (delayed microphone or silence) for that moment, with 10 ms fades. A crashed engine restarts with the same model, at most three times a minute; after that the health is `fault`.
+
+**Preview copies** (audition) run DPDFNet on the processor and never start Inworld.
+
+**Without a model** (not downloaded, still loading, unsupported) the microphone passes through unchanged and the status says why.
+
+### Sleep while the speech gate is closed
+
+The default place of AI Denoise is directly after the speech gate and before the EQ, limiter and compressor (user decision, 2026-12-22), so this rest applies without rewiring.
+
+Active only when a speech gate sits before AI Denoise in the running chain, is on, works as a gate (not "observe") and closes to -80 dB or lower. `Pipeline_Inject_Gate_State` hands the gate's state (`IGateStateSource`) to the node (`IUpstreamGateAware`) for every block.
+
+| State | Meaning |
+| :--- | :--- |
+| `ACTIVE` | normal work |
+| `DRAINING` | the gate is closed; the last words still play out. Lasts the node's delay, plus the delay of nodes in between, plus 20 ms. If the gate opens, nothing was lost |
+| `ASLEEP` | audio buffers and the model's memory are cleared, the output is exact silence and the model gets no work. The delay stays the same, so the first word arrives on time. Inworld's first blocks after a clear take up to 23 ms, so it runs four silent blocks right away, while nobody speaks |
+
+`CLEAR_MODEL_MEMORY = False` keeps the model's memory, in case the listening test finds noisier sentence starts.
+
+### Parameters
+
+| Key | Range | Default |
+| :--- | :--- | :--- |
+| `model` | `auto`, `dpdfnet8`, `dpdfnet2`, `fastenhancer_s`, `fastenhancer_m`, `inworld` | `auto` |
+| `limit` | 6 to 60 dB (60 = full removal) | 28 |
+| `preset` | `natural` 12, `balanced` 28, `strong` 42, `maximum` 60, `custom` | `balanced` |
+| `failPolicy` | `dry`, `mute` | `dry` |
+| `stabilityMs` | 0 to 40 | 0 |
+| `device` | `auto`, `cpu`, `npu`, `apple`, `gpu` (the strongest card) or `gpu-…`, the identity of one card (not its number) | `auto` |
+| `gpuPriority` | `auto`, `on`, `off` (`auto` = on for Inworld and FastEnhancer-M; matters only on a graphics card) | `auto` |
+
+Settings schema V5 replaces the old RNNoise / DeepFilterNet values: both become `auto`, `Off` disables the node, the strength is kept and clamped. Schema V6 replaces `adapter` by `device`: a hand-picked Inworld keeps the strongest graphics card, everything else becomes Automatic, so DPDFNet moves to the processor.
 
 ---
 
@@ -406,7 +461,7 @@ Formulas used by more than one node are implemented once in `src/dsp_math` and `
 $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \qquad dB_{pow} = 10\log_{10}(\max(p,\varepsilon))$$
 
 - Amplitude epsilon $\varepsilon = 10^{-12}$ everywhere (`DspPrimitiveConstants.EPSILON`); displayed levels are clamped at $-120$ dBFS (`DspBaseConstants.SILENCE_DBFS`). Telemetry and the recorder use the same path as the DSP.
-- $\mathrm{rms}=\sqrt{\tfrac1N\sum x_i^2}$, computed by `LevelMeter` (float32 or float64 accumulator chosen by the caller); peak is $\max|x_i|$.
+- $\mathrm{rms}=\sqrt{\tfrac1N\sum x_i^2}$, computed by `LevelMeter` (float32 or float64 accumulator chosen by the caller); peak is $\max|x_i|$. `s_Power` is $\tfrac1N\sum x_i^2$ (all energy decisions of echo cancellation) and `s_Energy` is $\sum x_i^2$.
 
 **Smoothing**
 
@@ -415,7 +470,7 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 
 **Crossfades**
 
-- `ParametricCrossfader`: linear equal-gain fade of any length. `HighPassSlopeCrossfader` uses it between two filters, `BypassCrossfader` between a node's input and output (§1.1).
+- `ParametricCrossfader`: equal-gain fade of any length, linear or raised cosine (`FadeCurve`). `HighPassSlopeCrossfader` uses it between two filters, `BypassCrossfader` between a node's input and output (§1.1), and the audition monitor between two selections (5 ms raised cosine).
 
 **Level stages (`src/dsp_output_controls`)**
 

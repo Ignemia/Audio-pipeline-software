@@ -1,5 +1,6 @@
 """Typed, validated Speech Gate parameter state (validate-then-commit, presets, macro)."""
 
+from src.common import JsonNumber
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import DspValueValidator
 from src.dsp_nodes.speech_gate.enums import (
@@ -129,10 +130,10 @@ class SpeechGateParameterConfig:
                     return ServiceResult.s_Err(C.MSG_INVALID_PATH, StatusCode.INVALID_PARAMETER)
                 return ServiceResult.s_Ok(value.strip())
             parsers = {
-                P.PRESET: SpeechGatePresetId.try_from_str,
-                P.GATE_MODE: GateOutputMode.try_from_str,
-                P.FAIL_POLICY: FailPolicy.try_from_str,
-                P.BACKEND: VadBackendId.try_from_str,
+                P.PRESET: SpeechGatePresetId.s_TryFromStr,
+                P.GATE_MODE: GateOutputMode.s_TryFromStr,
+                P.FAIL_POLICY: FailPolicy.s_TryFromStr,
+                P.BACKEND: VadBackendId.s_TryFromStr,
             }
             if key in parsers:
                 member = parsers[key](value)
@@ -163,9 +164,7 @@ class SpeechGateParameterConfig:
     def c_ToFloat(value: object) -> float:
         """Convert an already-validated numeric value to float (0.0 otherwise)."""
         try:
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
-                return float(value)
-            return 0.0
+            return JsonNumber.s_Float(value) or 0.0
         except Exception:
             return 0.0
         finally:
@@ -175,12 +174,14 @@ class SpeechGateParameterConfig:
     def c_ParseLookahead(value: object) -> ServiceResult[object]:
         """Accept an integral number of ms in [MIN_LOOKAHEAD_MS, MAX_LOOKAHEAD_MS]."""
         try:
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
+            milliseconds = JsonNumber.s_Float(value)
+            if (
+                milliseconds is None
+                or not milliseconds.is_integer()
+                or not C.MIN_LOOKAHEAD_MS <= milliseconds <= C.MAX_LOOKAHEAD_MS
+            ):
                 return ServiceResult.s_Err(C.MSG_INVALID_LOOKAHEAD, StatusCode.INVALID_PARAMETER)
-            ms = float(value)
-            if not ms.is_integer() or not C.MIN_LOOKAHEAD_MS <= ms <= C.MAX_LOOKAHEAD_MS:
-                return ServiceResult.s_Err(C.MSG_INVALID_LOOKAHEAD, StatusCode.INVALID_PARAMETER)
-            return ServiceResult.s_Ok(int(value))
+            return ServiceResult.s_Ok(int(milliseconds))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
@@ -240,7 +241,7 @@ class SpeechGateParameterConfig:
         try:
             self.m_preset = SpeechGatePresetId(preset)
             params[P.PRESET] = preset
-            values = SpeechGatePresetCatalog.s_Get(preset)
+            values = SpeechGatePresetCatalog.c_GetPreset(preset)
             if values is None:
                 return True
             for key, val in values.items():

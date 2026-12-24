@@ -11,6 +11,7 @@ from src.api.browser_audio_stream_service import BrowserAudioStreamService
 from src.api.controller_constants import ControllerConstants
 from src.api.debug_controller import DebugController
 from src.api.debug_route_constants import DebugRouteConstants
+from src.api.denoise_controller import DenoiseController
 from src.api.device_controller import DeviceController
 from src.api.engine_control_controller import EngineControlController
 from src.api.enums import HttpMethod, HttpServerStatus
@@ -29,10 +30,10 @@ from src.api.input_reconnect_pass import InputReconnectPass
 from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.model_controller import ModelController
 from src.api.model_download_service import ModelDownloadService, ModelDownloadState
-from src.api.node_id_normalizer import NodeIdNormalizer
 from src.api.output_reconnect_supervisor import OutputReconnectSupervisor
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.api.output_routing_controller import OutputRoutingController
+from src.api.profile_controller import ProfileController
 from src.api.recording_controller import RecordingController
 from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
 from src.api.settings_controller import SettingsController
@@ -48,8 +49,10 @@ from src.api.vad_health_reporter import VadHealthReporter
 from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants
 from src.api.vad_hook_controller import VadHookController
+from src.common import NodeIdNormalizer
 
 __all__ = [
+    "DenoiseController",
     "ApiPackageInfo",
     "ApiResponseKeys",
     "ApiRoute",
@@ -88,6 +91,7 @@ __all__ = [
     "OutputRoutingController",
     "RecordingController",
     "ResonantHttpRequestHandler",
+    "ProfileController",
     "SettingsController",
     "SseClientChannel",
     "SseClientRegistry",

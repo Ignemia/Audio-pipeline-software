@@ -9,6 +9,7 @@ from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.vad_hook_constants import VadHookConstants as K
+from src.common import WorkerThread
 from src.dsp_core import (
     IVoiceActivitySource,
     ServiceResult,
@@ -32,19 +33,14 @@ class VadHookBroadcasterService:
         self,
         source_provider: Callable[[], list[IVoiceActivitySource]],
         registry: SseClientRegistry | None = None,
-        sleep_fn: Callable[[float], None] | None = None,
     ) -> None:
-        """Bind the (dynamic) source provider, the client registry and an injectable sleep."""
+        """Bind the (dynamic) source provider, and the client registry."""
         try:
             self.__m_provider: Callable[[], list[IVoiceActivitySource]] = source_provider
             self.__m_registry: SseClientRegistry = (
                 registry if registry is not None else SseClientRegistry(K.MAX_CLIENTS)
             )
-            self.__m_sleep: Callable[[float], None] = (
-                sleep_fn if sleep_fn is not None else time.sleep
-            )
-            self.__m_stop: threading.Event = threading.Event()
-            self.__m_thread: threading.Thread | None = None
+            self.__m_worker: WorkerThread = WorkerThread(K.THREAD_NAME, self.m_run_loop)
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_active: dict[str, bool] = {}
             self.__m_last_seq: dict[str, int] = {}
@@ -59,14 +55,7 @@ class VadHookBroadcasterService:
     def m_start(self) -> bool:
         """Start the broadcaster daemon thread (idempotent)."""
         try:
-            if self.__m_thread is not None and self.__m_thread.is_alive():
-                return True
-            self.__m_stop.clear()
-            self.__m_thread = threading.Thread(
-                target=self.m_run_loop, name=K.THREAD_NAME, daemon=True
-            )
-            self.__m_thread.start()
-            return True
+            return self.__m_worker.m_start().m_is_ok()
         except Exception:
             return False
         finally:
@@ -76,9 +65,9 @@ class VadHookBroadcasterService:
         """Poll the sources every POLL_MS until a stop is requested."""
         try:
             period_s = K.POLL_MS / 1000.0
-            while not self.__m_stop.is_set():
+            while self.__m_worker.m_should_run():
                 self.m_poll_once()
-                self.__m_sleep(period_s)
+                self.__m_worker.m_wait_for_stop(period_s)
             return True
         except Exception:
             return False
@@ -238,10 +227,7 @@ class VadHookBroadcasterService:
     def m_stop(self) -> bool:
         """Stop, drain pending edges, release every active source, flush clients and close them."""
         try:
-            self.__m_stop.set()
-            thread = self.__m_thread
-            if thread is not None:
-                thread.join(K.STOP_JOIN_TIMEOUT_S)
+            stopped = self.__m_worker.m_stop(K.STOP_JOIN_TIMEOUT_S)
             self.m_poll_once()
             with self.__m_lock:
                 held = [nid for nid, active in self.__m_active.items() if active]
@@ -249,9 +235,7 @@ class VadHookBroadcasterService:
                 self.__m_force_release(node_id, VoiceActivityReason.STOP)
             self.__m_registry.m_wait_drained(K.DRAIN_TIMEOUT_S)
             self.__m_registry.m_close_all()
-            alive = thread is not None and thread.is_alive()
-            self.__m_thread = None
-            return not alive
+            return stopped.m_is_ok()
         except Exception:
             return False
         finally:
@@ -359,7 +343,6 @@ class VadHookBroadcasterService:
                 nodes.append(entry)
             with self.__m_lock:
                 last = self.__m_last_event_s
-            thread = self.__m_thread
             return {
                 "nodes": nodes,
                 "clients": clients,
@@ -368,7 +351,7 @@ class VadHookBroadcasterService:
                 "last_event_age_ms": (
                     None if last < 0.0 else round((time.monotonic() - last) * 1000.0, 1)
                 ),
-                "running": thread is not None and thread.is_alive(),
+                "running": self.__m_worker.m_is_running(),
             }
         except Exception:
             return {}

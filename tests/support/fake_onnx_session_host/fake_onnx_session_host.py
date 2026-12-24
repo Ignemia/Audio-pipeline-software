@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult
-from src.dsp_nodes.speech_gate import OnnxSessionHost
+from src.dsp_inference import OnnxSessionHost
 
 
 class FakeOnnxSessionHost(OnnxSessionHost):
@@ -27,14 +27,18 @@ class FakeOnnxSessionHost(OnnxSessionHost):
             self.m_state_size: int = state_size
             self.m_input_names: tuple[str, ...] = input_names
             self.m_output_names: tuple[str, ...] = output_names
-            self.m_loaded: bool = True
+            self.m_loaded: bool = False
             self.m_feeds_seen: list[dict[str, np.ndarray]] = []
         except Exception:
             raise
         finally:
             pass
 
-    def m_load(self, model_path: str) -> ServiceResult[bool]:
+    def m_load(
+        self,
+        model_path: str,
+        device: object = None,  # noqa: ARG002 - signature of the real host
+    ) -> ServiceResult[bool]:
         """Pretend the model loaded."""
         try:
             self.m_loaded = True

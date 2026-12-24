@@ -18,9 +18,9 @@ class TransferApiConstants:
     OVERSIZE_FILLER_CHARS: int = 1_100_000
     UNKNOWN_NODE_ID: str = "phones"
     GHOST_NODE_ID: str = "ghost"
-    LOCKED_NODE_ID: str = NodeIds.DENOISE
+    LOCKED_NODE_ID: str = NodeIds.ANC_FILTER
     OFF_DOMAIN_BUFFER_SIZE: int = 96
-    FILENAME_PREFIX: str = "resonantaudio-settings-v4-"
+    FILENAME_PREFIX: str = "resonantaudio-settings-v6-"
     GATE_PARAM_KEY: str = "thresh"
     UNKNOWN_PARAM: str = "bass"
     SETTINGS_FILENAME: str = "settings.json"

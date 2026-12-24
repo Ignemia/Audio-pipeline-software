@@ -1,0 +1,146 @@
+"""Settings files across app versions: nothing the user set up is ever lost."""
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from src.config import (
+    LocalJsonSettingsRepository,
+    PipelineStateStoreService,
+    SettingsSchemaConstants,
+    StorageOrigin,
+)
+
+CURRENT = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+
+
+class TestSettingsUpgradeFiles:
+    """Upgrading, going back to an older version, and upgrading again."""
+
+    @staticmethod
+    def c_Write(path: Path, version: int, buffer_size: int) -> str:
+        """Write a small settings file of some version and return its text."""
+        try:
+            text = json.dumps(
+                {
+                    "schema_version": version,
+                    "global": {"buffer_size": buffer_size, "input_device_name": "My mic"},
+                    "nodes": {"denoise": {"enabled": True, "params": {"model": "DeepFilterNet"}}},
+                }
+            )
+            path.write_text(text, encoding="utf-8")
+            return text
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_old_file_survives_every_later_save(self, tmp_path: Path) -> None:
+        """The copy stays as it was; the user is told once; the values carry over."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            old = self.c_Write(repo.m_get_settings_path(), 4, 256)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            for _ in range(3):
+                assert store.m_flush_now().m_is_ok()
+            assert (tmp_path / "settings.v4.json").read_text(encoding="utf-8") == old
+            saved = json.loads(repo.m_get_settings_path().read_text(encoding="utf-8"))
+            assert saved["schema_version"] == CURRENT
+            assert saved["global"]["buffer_size"] == 256
+            assert saved["global"]["input_device_name"] == "My mic"
+            assert saved["global"]["usage_profile"] == "skipped"
+            assert "settings.v4.json" in str(store.m_get_sync_status().m_to_dict()["notice"])
+            again = PipelineStateStoreService(repository=repo)
+            assert again.m_initialize().m_is_ok()
+            assert again.m_get_sync_status().m_to_dict()["notice"] == ""
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_second_upgrade_keeps_both_copies(self, tmp_path: Path) -> None:
+        """An older app may have written defaults in between; the first copy is not replaced."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            first = self.c_Write(repo.m_get_settings_path(), 4, 256)
+            assert repo.m_load().m_is_ok()
+            second = self.c_Write(repo.m_get_settings_path(), 4, 1024)
+            assert repo.m_load().m_is_ok()
+            kept = {item.read_text(encoding="utf-8") for item in tmp_path.glob("settings.v4*.json")}
+            assert kept == {first, second}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_newer_file_is_set_aside_and_own_settings_return(self, tmp_path: Path) -> None:
+        """Going back: not "corrupt", nothing overwritten, the last own settings are used."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            newer = self.c_Write(repo.m_get_settings_path(), CURRENT + 1, 64)
+            self.c_Write(repo.m_get_backup_path(), CURRENT + 1, 64)
+            self.c_Write(tmp_path / f"settings.v{CURRENT}.json", CURRENT, 512)
+            outcome = repo.m_load().m_get_data()
+            assert outcome is not None
+            assert outcome.m_get_origin() == StorageOrigin.DISK_BACKUP
+            size = outcome.m_get_document().m_get_global_settings().m_get_buffer_size()
+            assert size.value == 512
+            aside = tmp_path / f"settings.v{CURRENT + 1}.json"
+            assert aside.read_text(encoding="utf-8") == newer
+            assert aside.name in outcome.m_get_notice()
+            assert not list(tmp_path.glob("*.corrupt.*"))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_newer_file_without_own_settings_gives_defaults(self, tmp_path: Path) -> None:
+        """The defaults are used, and saving them does not touch the newer file."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            newer = self.c_Write(path, CURRENT + 1, 64)
+            outcome = repo.m_load().m_get_data()
+            assert outcome is not None
+            assert outcome.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
+            assert "default settings" in outcome.m_get_notice()
+            path.write_text(newer, encoding="utf-8")  # a newer app saved while this one ran
+            assert repo.m_save(outcome.m_get_document()).m_is_ok()
+            kept = [item.read_text(encoding="utf-8") for item in tmp_path.glob("settings.v*.json")]
+            assert kept == [newer, newer]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_newer_file_that_cannot_be_renamed_is_never_overwritten(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A locked file of a newer version: not quarantined, and saving fails instead."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            newer = self.c_Write(path, CURRENT + 1, 64)
+            real_replace = os.replace
+
+            def Refuse_Rename(source: str | Path, target: str | Path) -> bool:
+                """Fail for the live file only, as a lock on it would."""
+                if Path(source) == path:
+                    raise PermissionError("locked")
+                real_replace(source, target)
+                return True
+
+            monkeypatch.setattr(os, "replace", Refuse_Rename)
+            outcome = repo.m_load().m_get_data()
+            assert outcome is not None
+            assert outcome.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
+            assert repo.m_save(outcome.m_get_document()).m_is_err()
+            assert path.read_text(encoding="utf-8") == newer
+            assert not list(tmp_path.glob("*.corrupt.*"))
+        except Exception:
+            raise
+        finally:
+            pass

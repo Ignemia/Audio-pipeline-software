@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { computed, ref } from 'vue';
 import {
   BUFFER_SIZE_OPTIONS,
@@ -16,14 +17,17 @@ import {
   onSelectGlobalMic,
   onSelectGlobalOverarching,
   selectGlobalMode,
+  setGameWarning,
   setGlobalTempBuffer,
 } from '../workstation/wsGlobalPopup';
+import { globalState } from '../workstation/wsState';
 import { showToast } from '../workstation/wsBridge';
 import { exportSettings, importSettingsFile, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
 import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import { micOptionsFor } from '../workstation/micOptions';
 import { grantMonitorOutputLabels, monitorOutput } from '../workstation/wsMonitorOutput';
 import { outputRouting } from '../workstation/wsOutputRouting';
+import { openProfiles } from '../workstation/profilesApi';
 import { bridge, ui } from '../workstation/wsState';
 import { resetAllSettings } from '../workstation/wsSync';
 
@@ -80,9 +84,15 @@ function onMicChange(ev: Event): void {
   onSelectGlobalMic((ev.target as HTMLSelectElement).value);
 }
 
+/** Close the settings and open the usage question. */
+function showProfiles(): void {
+  cancelGlobalPopup();
+  void openProfiles();
+}
+
 function openImport(): void {
   if (!bridge.online) {
-    showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', 4200);
+    showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
     return;
   }
   if (!fileInputRef.value) return;
@@ -131,6 +141,15 @@ function onFileChange(ev: Event): void {
           </select>
           <div id="overarching-summary" class="ra-preset-details-summary">{{ summary }}</div>
         </div>
+        <button id="btn-open-profiles" class="ra-btn-secondary ra-align-start" @click="showProfiles()">Set up for what I do…</button>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
+
+        <div class="ra-settings-section-title">Gaming</div>
+        <label class="ra-form-label ra-check-row">
+          <input id="chk-game-warning" type="checkbox" :checked="globalState.gameWarning" @change="setGameWarning(($event.target as HTMLInputElement).checked)">
+          <span>Warn me when a game starts while a demanding noise removal model is loaded</span>
+        </label>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
 

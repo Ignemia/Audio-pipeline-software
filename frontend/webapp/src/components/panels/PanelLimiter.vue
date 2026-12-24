@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { LimiterPresetUiCatalog, LimiterUiConstants as LU } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, handleLimiterCeiling, setLimiterReaction } from '../../workstation/wsPopup';
 import { bridge } from '../../workstation/wsState';
 import HelpBtn from './HelpBtn.vue';
@@ -10,7 +11,6 @@ import { nodeCustomMetrics } from './liveTelemetry';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
-const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
 
 const ceil = computed(() => (props.s.ceiling !== undefined ? Number(props.s.ceiling) : LU.DEFAULT_CEILING_DB));
 const rMode = computed(() => {

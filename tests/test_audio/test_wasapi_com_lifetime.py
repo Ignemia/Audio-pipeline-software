@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 
 from src.audio import (
-    ComGuardConstants,
     WasapiComVtableCaller,
     WasapiLoopbackEnumerator,
     WasapiLoopbackStream,
@@ -18,6 +17,7 @@ from src.audio.wasapi_loopback_enumerator import wasapi_loopback_enumerator as e
 from src.audio.wasapi_loopback_stream import wasapi_loopback_stream as stream_mod
 from src.audio.wasapi_silent_render_keeper import wasapi_silent_render_keeper as keeper_mod
 from src.dsp_core import ServiceResult
+from src.win32 import ComGuardConstants
 
 
 class TestWasapiComLifetime:

@@ -57,10 +57,7 @@ class NoiseGateStateMachine:
             self.m_sample_rate = sr
             self.__m_alpha_atk = DspUnitConverter.s_TimeMsToCoeff(float(attack_ms), sr)
             self.__m_alpha_rel = DspUnitConverter.s_TimeMsToCoeff(float(release_ms), sr)
-            self.__m_hold_samples = max(
-                0,
-                round(float(hold_ms) * float(sr) / DspConstants.MS_PER_SEC),
-            )
+            self.__m_hold_samples = DspUnitConverter.s_MsToSamples(hold_ms, sr)
             if float(floor_db) <= GateConstants.MUTE_SNAP_DB:
                 self.__m_floor_linear = DspConstants.ZERO
             else:

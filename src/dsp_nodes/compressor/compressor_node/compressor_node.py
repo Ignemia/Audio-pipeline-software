@@ -5,6 +5,7 @@ import numpy as np
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    ILatencyReportingNode,
     NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
@@ -37,7 +38,7 @@ from src.dsp_nodes.compressor.enums import CompressorDetectMode
 from src.dsp_nodes.compressor.soft_knee_gain_computer import SoftKneeGainComputer
 
 
-class CompressorNode(AudioNode):
+class CompressorNode(AudioNode, ILatencyReportingNode):
     """Log-domain feed-forward vocal compressor with SC-HPF, charge-form PDR, and upward lift."""
 
     def __init__(
@@ -213,14 +214,7 @@ class CompressorNode(AudioNode):
     def m_get_latency_samples(self) -> int:
         """Return integer lookahead delay latency in samples (0 at default 0.0 ms)."""
         try:
-            return max(
-                0,
-                round(
-                    self.__m_cfg.m_lookahead_ms
-                    * float(self.m_sample_rate)
-                    / DspConstants.MS_PER_SEC
-                ),
-            )
+            return DspUnitConverter.s_MsToSamples(self.__m_cfg.m_lookahead_ms, self.m_sample_rate)
         except Exception:
             return 0
         finally:
@@ -283,7 +277,7 @@ class CompressorNode(AudioNode):
                         parsed.m_get_message(), code=parsed.m_get_code(), data=False
                     )
             elif param_name == CompressorParamKeys.DETECT_MODE:
-                if CompressorDetectMode.try_from_str(value) is None:
+                if CompressorDetectMode.s_TryFromStr(value) is None:
                     return ServiceResult.s_Err(
                         CompressorConstants.MSG_INVALID_DETECT_MODE,
                         code=StatusCode.INVALID_PARAMETER,
@@ -321,7 +315,7 @@ class CompressorNode(AudioNode):
                 self.__m_refresh_active_engines()
                 return super().m_set_parameter(param_name, num)
             if param_name == CompressorParamKeys.DETECT_MODE:
-                mode = CompressorDetectMode.try_from_str(value)
+                mode = CompressorDetectMode.s_TryFromStr(value)
                 if mode is None:
                     return ServiceResult.s_Err(
                         CompressorConstants.MSG_INVALID_DETECT_MODE,

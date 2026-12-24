@@ -1,0 +1,1202 @@
+{
+  "schema": 1,
+  "milestone_id": "m16",
+  "task_id": "16-003",
+  "version": "1.3",
+  "status": "implementing",
+  "title": "AI Denoise node, DSP, GPU priority and game warning",
+  "summary": "One engine chosen at startup and kept loaded, DPDFNet through DirectML or the Inworld process, delay-aligned mixing, GPU scheduling priority, restart on model change, a warning when a game starts, and the final documentation.",
+  "source_md": "docs/plans/m16_ai_denoise_plan.md",
+  "research": [
+    {
+      "id": "DPDF",
+      "label": "DPDFNet (Rika et al. 2025)",
+      "url": "https://arxiv.org/abs/2512.16420"
+    },
+    {
+      "id": "DPDF-SW",
+      "label": "DPDFNet code and 48 kHz models (Apache-2.0)",
+      "url": "https://github.com/ceva-ip/DPDFNet"
+    },
+    {
+      "id": "IVI",
+      "label": "Inworld Voice Isolator (Apache-2.0)",
+      "url": "https://github.com/inworld-ai/voice-isolator"
+    },
+    {
+      "id": "DFN2",
+      "label": "DeepFilterNet2 (IWAENC 2022)",
+      "url": "https://doi.org/10.1109/IWAENC53105.2022.9914782"
+    },
+    {
+      "id": "MOS",
+      "label": "DNSMOS P.835 (ICASSP 2022)",
+      "url": "https://doi.org/10.1109/ICASSP43922.2022.9746108"
+    },
+    {
+      "id": "DML",
+      "label": "ONNX Runtime DirectML provider",
+      "url": "https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "StftFrameProcessor",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/stft_frame_processor/stft_frame_processor.py",
+      "doc": "Optional window argument; the default stays bit-identical (golden vectors).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(fft_size: int, hop_size: int, window: np.ndarray | None = None) -> bool",
+          "doc": "None keeps today's square-root Hann window."
+        }
+      ]
+    },
+    {
+      "name": "WindowFactory",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/window_factory/window_factory.py",
+      "doc": "Adds the Vorbis power-complementary window.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_VorbisPower",
+          "signature": "(length: int) -> np.ndarray",
+          "doc": "sin(pi/2 * sin^2(pi*(n+0.5)/N))."
+        }
+      ]
+    },
+    {
+      "name": "DpdfNetEngine",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/dpdf_net_engine/dpdf_net_engine.py",
+      "doc": "DPDFNet-8 or -2: Vorbis STFT 960/480, one ONNX call, one state tensor seeded from model metadata.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(model_path: str, device: InferenceDevice, adapter_index: int = 0, session_host: OnnxSessionHost | None = None) -> None",
+          "doc": ""
+        },
+        {
+          "name": "m_process_hop",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray) -> bool",
+          "doc": "Analyze, infer, check finite, synthesize."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseEngineFactory",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_factory/denoise_engine_factory.py",
+      "doc": "Builds the chosen engine; tests inject fakes here.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(adapter_probe: GpuAdapterProbe | None = None, locator: ModelAssetLocator | None = None, inworld_state: Callable[[], dict[str, object]] | None = None) -> None",
+          "doc": "Tests pass scripted parts."
+        },
+        {
+          "name": "m_select",
+          "signature": "(requested: str, adapter: str) -> ServiceResult[DenoiseEngineId]",
+          "doc": "Once at startup. The message says why a manual choice was replaced."
+        },
+        {
+          "name": "m_get_adapter_index",
+          "signature": "(adapter: str) -> int",
+          "doc": "auto = the best card."
+        },
+        {
+          "name": "m_create",
+          "signature": "(engine_id: DenoiseEngineId, adapter_index: int) -> ServiceResult[DenoiseEngine]",
+          "doc": "Missing model is an error, never a download."
+        }
+      ]
+    },
+    {
+      "name": "LateHopMonitor",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/late_hop_monitor/late_hop_monitor.py",
+      "doc": "Rolling 2 s window of deadline misses and compute times.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_record",
+          "signature": "(compute_ms: float, late: bool) -> bool",
+          "doc": "Worker thread only."
+        },
+        {
+          "name": "m_get_late_ratio",
+          "signature": "() -> float",
+          "doc": ""
+        },
+        {
+          "name": "m_get_p99_ms",
+          "signature": "() -> float",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "DenoiseInferenceWorker",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_inference_worker/denoise_inference_worker.py",
+      "doc": "One engine, chosen at startup. Ring, resampler, framer, engine, output ring. A crashed engine is restarted (same model), never swapped.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(factory: DenoiseEngineFactory, clock: Callable[[], float] = time.monotonic) -> None",
+          "doc": ""
+        },
+        {
+          "name": "m_configure",
+          "signature": "(host_rate: int, engine_id: DenoiseEngineId, adapter_index: int) -> ServiceResult[bool]",
+          "doc": "Creates and starts the one engine. Only while stopped."
+        },
+        {
+          "name": "m_push",
+          "signature": "(buf: np.ndarray, n: int) -> int",
+          "doc": "Audio thread: ring write."
+        },
+        {
+          "name": "m_pull",
+          "signature": "(out: np.ndarray, n: int) -> int",
+          "doc": "Audio thread: wet samples ready now; a short read means late."
+        },
+        {
+          "name": "m_step_sync",
+          "signature": "(buf: np.ndarray, n: int) -> int",
+          "doc": "Offline and tests: run inline."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": ""
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Joins within 2 s."
+        },
+        {
+          "name": "m_get_health",
+          "signature": "() -> DenoiseHealth",
+          "doc": "DRY while the last hop failed; FAULT when three restarts a minute are used up."
+        }
+      ]
+    },
+    {
+      "name": "DryWetMixer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/dry_wet_mixer/dry_wet_mixer.py",
+      "doc": "Mixes the delay-matched microphone with the clean voice; 10 ms fades whenever the wet signal appears or disappears.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_mix_into",
+          "signature": "(dry_delayed: np.ndarray, wet: np.ndarray, wet_valid: int, out: np.ndarray, n: int) -> bool",
+          "doc": "g_dry = 10^(-limit/20), exactly 0 at 60 dB."
+        },
+        {
+          "name": "m_set_limit_db",
+          "signature": "(limit_db: float) -> bool",
+          "doc": "Smoothed over 20 ms."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseNode",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_node/denoise_node.py",
+      "doc": "AudioNode + IAsyncWorkerNode. Replaces the passthrough stub.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(..., sample_rate: int = 48000, engine_factory: DenoiseEngineFactory | None = None) -> None",
+          "doc": ""
+        },
+        {
+          "name": "m_load_engine",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Chooses and loads the engine; until then audio passes through undelayed. Called by m_start_async_worker."
+        },
+        {
+          "name": "m_process_core",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "Push, pull, align, mix. No allocation, no waiting."
+        },
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "Engine delay + 480 + max(block, 480) + stability; 0 without a model."
+        },
+        {
+          "name": "m_start_async_worker",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": ""
+        },
+        {
+          "name": "m_stop_async_worker",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": ""
+        },
+        {
+          "name": "m_get_denoise_status",
+          "signature": "() -> dict[str, object]",
+          "doc": "engine, health, message, infer_ms, infer_p99_ms, late_percent, latency_ms, reduction_db, gpu_priority, restart_required."
+        },
+        {
+          "name": "m_is_restart_required",
+          "signature": "() -> bool",
+          "doc": "True when the saved model or card differs from what runs."
+        }
+      ]
+    },
+    {
+      "name": "DefaultNodeCatalog",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/default_node_catalog/default_node_catalog.py",
+      "doc": "denoise entry: stub becomes IMPLEMENTED DenoiseNode.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseEngine",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine/denoise_engine.py",
+      "doc": "From Task 16-002.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "InworldEngine",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/inworld_engine/inworld_engine.py",
+      "doc": "From Task 16-002. Takes 960-sample (20 ms) blocks, and a slow start check no longer refuses to start.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseParameterConfig",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_parameter_config/denoise_parameter_config.py",
+      "doc": "From Task 16-001.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "OnnxSessionHost",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/onnx_session_host/onnx_session_host.py",
+      "doc": "From Task 16-001.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ModelAssetLocator",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/model_asset_locator/model_asset_locator.py",
+      "doc": "From Task 16-001.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GpuAdapterInfo",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/gpu_adapter_info/gpu_adapter_info.py",
+      "doc": "From Task 16-001.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GpuSchedulingPriority",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/gpu_scheduling_priority/gpu_scheduling_priority.py",
+      "doc": "Raises or restores a process's GPU scheduling class (Windows, High = 4, Normal = 2). No administrator rights needed on the test PC.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(setter: Callable[[int, int], int] | None = None, getter: Callable[[int], int] | None = None) -> None",
+          "doc": "None = the Windows calls."
+        },
+        {
+          "name": "m_apply",
+          "signature": "(enabled: bool, process_handle: int | None = None) -> ServiceResult[bool]",
+          "doc": "None = this process (DPDFNet); the child's handle for Inworld."
+        },
+        {
+          "name": "m_get_level",
+          "signature": "(process_handle: int | None = None) -> int",
+          "doc": "Class read back from Windows."
+        }
+      ]
+    },
+    {
+      "name": "RunningGameDetector",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/running_game_detector/running_game_detector.py",
+      "doc": "Polls every 2 s: full-screen state, a foreground window covering its monitor, or a running Steam app.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(probe: Callable[[], bool] | None = None) -> None",
+          "doc": "None = the Windows checks. A failing probe means no game."
+        },
+        {
+          "name": "m_poll",
+          "signature": "() -> GameSessionState",
+          "doc": "STARTED only once per game session."
+        }
+      ]
+    },
+    {
+      "name": "GameSessionState",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/enums.py",
+      "doc": "NONE, STARTED, RUNNING.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GameWarningPolicy",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_warning_policy/game_warning_policy.py",
+      "doc": "Warn once per game, only for demanding engines, unless turned off.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_should_warn",
+          "signature": "(state: GameSessionState, engine: DenoiseEngineId, enabled: bool) -> bool",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "GameWarningWindow",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_warning_window/game_warning_window.py",
+      "doc": "A native always-on-top window with hotkeys and a 30 s countdown. It never takes the focus or draws inside the game.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(message: str, on_action: Callable[[GameWarningAction], bool]) -> ServiceResult[bool]",
+          "doc": ""
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "GameWarningPainter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_warning_painter/game_warning_painter.py",
+      "doc": "Draws the warning in the app's colours at any screen scaling and tells which button is under the mouse.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_paint",
+          "signature": "(target: int, seconds_left: int, hovered: int | None) -> bool",
+          "doc": ""
+        },
+        {
+          "name": "m_find_button",
+          "signature": "(x: int, y: int) -> int | None",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "GameWarningAction",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/enums.py",
+      "doc": "DISMISS, NEVER_AGAIN, SMALLER_MODEL.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GameWarningService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_warning_service/game_warning_service.py",
+      "doc": "Connects detector, policy, window and the three actions; closes the warning when the game ends.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(detector: RunningGameDetector, policy: GameWarningPolicy, window: GameWarningWindow, engine: Callable[[], DenoiseEngineId], enabled: Callable[[], bool], disable_warning: Callable[[], bool], use_smaller_model: Callable[[], bool]) -> None",
+          "doc": ""
+        },
+        {
+          "name": "m_tick",
+          "signature": "() -> bool",
+          "doc": "Every 2 s; True when a warning was shown."
+        },
+        {
+          "name": "m_handle_action",
+          "signature": "(action: GameWarningAction) -> bool",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "AppRestartService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/app_restart_service/app_restart_service.py",
+      "doc": "Save, stop, launch the same command line, leave: in that order, once. A failed save or launch keeps the app open.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(save: Callable[[], bool], stop: Callable[[], bool], launch: Callable[[], bool], leave: Callable[[], bool]) -> None",
+          "doc": ""
+        },
+        {
+          "name": "m_request_restart",
+          "signature": "(reason: str) -> ServiceResult[bool]",
+          "doc": "Used when the chosen model changes."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseEngineLoader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_loader/denoise_engine_loader.py",
+      "doc": "Chooses and loads the session's model, in the background in the running app; remembers failures and applies the GPU priority.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_request",
+          "signature": "(model: str, adapter: str, host_rate: int, on_loaded: Callable[[], bool]) -> bool",
+          "doc": "Loads once, in the background."
+        },
+        {
+          "name": "m_is_restart_required",
+          "signature": "(model: str, adapter: str) -> bool",
+          "doc": "True when this choice would run something else."
+        }
+      ]
+    },
+    {
+      "name": "IFixedModelNode",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_fixed_model_node/i_fixed_model_node.py",
+      "doc": "What the app may ask a node that keeps one model loaded.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_engine_id",
+          "signature": "() -> Enum | None",
+          "doc": "The loaded model."
+        },
+        {
+          "name": "m_is_restart_required",
+          "signature": "(model: str = \"\", adapter: str = \"\") -> bool",
+          "doc": "True when this choice is not what runs."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseSupervisor",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/denoise_supervisor/denoise_supervisor.py",
+      "doc": "One look every 2 s: game warning, and an app restart when a saved choice differs from the loaded model.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Starts the non-daemon thread."
+        },
+        {
+          "name": "m_tick",
+          "signature": "() -> bool",
+          "doc": "One look; True when the app restarted."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Ends the thread after its current step."
+        }
+      ]
+    },
+    {
+      "name": "GameActivityProbe",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_activity_probe/game_activity_probe.py",
+      "doc": "Windows checks for a game: Direct3D full screen, a borderless screen-sized window, or Steam. Follows the game's process.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_check_for_game",
+          "signature": "() -> bool",
+          "doc": "True while a game runs."
+        }
+      ]
+    },
+    {
+      "name": "GlobalHotkeyListener",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/global_hotkey_listener/global_hotkey_listener.py",
+      "doc": "System-wide hotkeys while the warning is open.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Registers the keys."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Frees them."
+        }
+      ]
+    },
+    {
+      "name": "IGameWarningWindow",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/i_game_warning_window/i_game_warning_window.py",
+      "doc": "What the warning service needs from a window.",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "DenoiseNode",
+      "dst": "DenoiseInferenceWorker",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseNode",
+      "dst": "DryWetMixer",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseNode",
+      "dst": "DenoiseParameterConfig",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseInferenceWorker",
+      "dst": "DenoiseEngineFactory",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseInferenceWorker",
+      "dst": "LateHopMonitor",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseInferenceWorker",
+      "dst": "DenoiseEngine",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DpdfNetEngine",
+      "dst": "DenoiseEngine",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "DpdfNetEngine",
+      "dst": "OnnxSessionHost",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DpdfNetEngine",
+      "dst": "StftFrameProcessor",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "StftFrameProcessor",
+      "dst": "WindowFactory",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineFactory",
+      "dst": "DpdfNetEngine",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineFactory",
+      "dst": "ModelAssetLocator",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DefaultNodeCatalog",
+      "dst": "DenoiseNode",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineFactory",
+      "dst": "InworldEngine",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GameWarningPolicy",
+      "dst": "GameSessionState",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "RunningGameDetector",
+      "dst": "GameSessionState",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GameWarningWindow",
+      "dst": "GameWarningPainter",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "GameWarningWindow",
+      "dst": "GameWarningAction",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GameWarningService",
+      "dst": "RunningGameDetector",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "GameWarningService",
+      "dst": "GameWarningPolicy",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseNode",
+      "dst": "DenoiseEngineLoader",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseNode",
+      "dst": "IFixedModelNode",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "DenoiseInferenceWorker",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "GpuSchedulingPriority",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseSupervisor",
+      "dst": "IFixedModelNode",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseSupervisor",
+      "dst": "GameWarningService",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseSupervisor",
+      "dst": "AppRestartService",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "RunningGameDetector",
+      "dst": "GameActivityProbe",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GameWarningWindow",
+      "dst": "IGameWarningWindow",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "GameWarningService",
+      "dst": "IGameWarningWindow",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GameWarningWindow",
+      "dst": "GlobalHotkeyListener",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "block",
+      "title": "One audio block",
+      "participants": [
+        "DenoiseNode",
+        "DenoiseInferenceWorker",
+        "DpdfNetEngine",
+        "DryWetMixer"
+      ],
+      "messages": [
+        {
+          "from": "DenoiseNode",
+          "to": "DenoiseInferenceWorker",
+          "text": "m_push(block)",
+          "note": "audio thread, lock-free"
+        },
+        {
+          "from": "DenoiseNode",
+          "to": "DenoiseInferenceWorker",
+          "text": "m_pull(wet)",
+          "note": "whatever is ready; never waits"
+        },
+        {
+          "from": "DenoiseNode",
+          "to": "DryWetMixer",
+          "text": "m_mix_into(dry delayed, wet)",
+          "note": "fades to fail policy when wet is short"
+        },
+        {
+          "from": "DenoiseInferenceWorker",
+          "to": "DpdfNetEngine",
+          "text": "m_process_hop(480)",
+          "note": "worker thread"
+        }
+      ]
+    },
+    {
+      "id": "game",
+      "title": "A game starts",
+      "participants": [
+        "RunningGameDetector",
+        "GameWarningPolicy",
+        "GameWarningWindow",
+        "AppRestartService"
+      ],
+      "messages": [
+        {
+          "from": "RunningGameDetector",
+          "to": "GameWarningPolicy",
+          "text": "STARTED",
+          "note": ""
+        },
+        {
+          "from": "GameWarningPolicy",
+          "to": "GameWarningWindow",
+          "text": "m_show(warning)",
+          "note": "only for a demanding model"
+        },
+        {
+          "from": "GameWarningWindow",
+          "to": "AppRestartService",
+          "text": "SMALLER_MODEL",
+          "note": "the user's choice; mic pauses while restarting"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S8",
+      "title": "Vorbis window and DPDFNet engine",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_math/stft_frame_processor/stft_frame_processor.py",
+        "src/dsp_math/window_factory/window_factory.py",
+        "src/dsp_nodes/denoise/dpdf_net_engine/dpdf_net_engine.py"
+      ],
+      "tests": [
+        "T-16003-01",
+        "T-16003-02",
+        "T-16003-03"
+      ],
+      "gate": "p99 per frame below 8 ms on the RTX 4070 Ti"
+    },
+    {
+      "id": "S9",
+      "title": "Worker, late monitor, mixer, one engine at startup, GPU priority, same-model restart",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/denoise/denoise_inference_worker/denoise_inference_worker.py",
+        "src/dsp_inference/gpu_scheduling_priority/gpu_scheduling_priority.py",
+        "src/dsp_nodes/denoise/dry_wet_mixer/dry_wet_mixer.py"
+      ],
+      "tests": [
+        "T-16003-04",
+        "T-16003-05",
+        "T-16003-06",
+        "T-16003-07",
+        "T-16003-09",
+        "T-16003-10",
+        "T-16003-17"
+      ],
+      "gate": "pytest tests/test_dsp -q"
+    },
+    {
+      "id": "S10",
+      "title": "DenoiseNode replaces the stub; live values; restart on model change",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/denoise/denoise_node/denoise_node.py",
+        "src/dsp_nodes/default_node_catalog/default_node_catalog.py"
+      ],
+      "tests": [
+        "T-16003-08",
+        "T-16003-11",
+        "T-16003-12",
+        "T-16003-13",
+        "T-16003-14",
+        "T-16003-15"
+      ],
+      "gate": "full gate; ruff, pyrefly, architecture at 0"
+    },
+    {
+      "id": "S11",
+      "title": "Game detection, warning window and restart service",
+      "layer": "app",
+      "files": [
+        "src/app/running_game_detector/running_game_detector.py",
+        "src/app/game_warning_window/game_warning_window.py"
+      ],
+      "tests": [
+        "T-16003-18",
+        "T-16003-19",
+        "T-16003-20",
+        "T-16003-21",
+        "T-16003-22"
+      ],
+      "gate": "pytest tests/test_app -q"
+    },
+    {
+      "id": "S12",
+      "title": "With a real game: late frames and frames per second, priority on and off; listening test; docs",
+      "layer": "docs",
+      "files": [
+        "DSP_SPECIFICATION.md",
+        "GUI_SPECIFICATION.md",
+        "ARCHITECTURE.md",
+        "MANUAL_TESTING_PLAN.md"
+      ],
+      "tests": [
+        "T-16003-16"
+      ],
+      "gate": "if priority changes nothing, remove the option; docs_extractor --verify"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-16003-01",
+      "file": "tests/test_dsp_math/test_stft_window_option.py",
+      "name": "test_default_window_bit_identical",
+      "verifies": "Default STFT output is unchanged; the Vorbis window reconstructs the input.",
+      "threshold": "0 difference; error < -120 dB",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-02",
+      "file": "tests/test_dsp/test_m16_dpdfnet_engine.py",
+      "name": "test_matches_reference_output",
+      "verifies": "DPDFNet output equals the reference package (skipped without the model file).",
+      "threshold": ">= 60 dB match",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-03",
+      "file": "tests/test_dsp/test_m16_dpdfnet_engine.py",
+      "name": "test_nan_resets_and_faults",
+      "verifies": "A NaN frame never reaches the output.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-04",
+      "file": "tests/test_dsp/test_m16_dry_alignment.py",
+      "name": "test_dry_and_wet_are_sample_aligned",
+      "verifies": "With an identity engine, output equals the delayed input at every limit, block size (64 to 8192) and rate.",
+      "threshold": "error < -80 dB at 48 kHz",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-05",
+      "file": "tests/test_dsp/test_m16_node.py",
+      "name": "test_late_engine_fades_to_policy",
+      "verifies": "A stalled engine fades to dry or mute without a click and recovers.",
+      "threshold": "step < 0.05 of full scale",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-06",
+      "file": "tests/test_dsp/test_m16_ladder.py",
+      "name": "test_engine_chosen_once_at_start",
+      "verifies": "Automatic picks one installed engine per tier at startup.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-07",
+      "file": "tests/test_dsp/test_m16_ladder.py",
+      "name": "test_no_switch_when_late",
+      "verifies": "Late frames play the fail policy; the engine never changes.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-08",
+      "file": "tests/test_dsp/test_m16_ladder.py",
+      "name": "test_model_change_restarts_app",
+      "verifies": "Choosing another model requests a restart; nothing is swapped live.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-09",
+      "file": "tests/test_dsp/test_m16_inworld_engine.py",
+      "name": "test_child_crash_restarts_same_model",
+      "verifies": "A dead Inworld process is restarted, at most 3 times a minute.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-10",
+      "file": "tests/test_dsp/test_m16_inworld_engine.py",
+      "name": "test_not_offered_on_amd_or_without_runtime",
+      "verifies": "Inworld is absent and the reason is reported.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-11",
+      "file": "tests/test_dsp/test_m16_node.py",
+      "name": "test_no_allocation_no_wait",
+      "verifies": "m_process allocates nothing and returns while the engine is blocked.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-12",
+      "file": "tests/validation/test_m16_quality.py",
+      "name": "test_improves_project_samples",
+      "verifies": "DPDFNet-8 improves all three tests/samples pairs after a 100 Hz high-pass (skipped without the model).",
+      "threshold": "SI-SDR gain >= 4 dB on average",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-13",
+      "file": "tests/smoke/test_denoise_smoke.py",
+      "name": "test_node_in_chain",
+      "verifies": "The full chain runs with and without models.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-14",
+      "file": "tests/golden/golden_vector_suite/golden_vector_suite.py",
+      "name": "denoise_identity vectors",
+      "verifies": "Golden vectors for the node with the synthetic engine (append only).",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-15",
+      "file": "tests/test_api/test_m16_denoise_status_api.py",
+      "name": "test_live_status_from_running_node",
+      "verifies": "The panel's engine, timing, late and delay values come from the running node.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-16",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "TC27 AI Denoise",
+      "verifies": "Listening test on the three pairs and a live microphone; a model change restarts the app; a game running; delay on headphones.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-16003-17",
+      "file": "tests/test_dsp_inference/test_gpu_scheduling_priority.py",
+      "name": "test_priority_applied_or_reported",
+      "verifies": "On and off change the class read back; a refusal is reported, not hidden.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-18",
+      "file": "tests/test_app/test_game_warning.py",
+      "name": "test_warns_once_per_game_for_demanding_models",
+      "verifies": "Once per session, only for Inworld and FastEnhancer-M, never after 'don't show again'.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-19",
+      "file": "tests/test_app/test_game_warning.py",
+      "name": "test_warning_actions",
+      "verifies": "Dismiss, never again, and smaller model with a restart.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-20",
+      "file": "tests/test_app/test_app_restart_service.py",
+      "name": "test_restart_order",
+      "verifies": "Save, stop, launch, leave; a failed save or launch keeps the app open.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-21",
+      "file": "tests/test_config/test_game_warning_setting.py",
+      "name": "test_round_trip",
+      "verifies": "The game_warning setting is on by default, saved and reversible.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-22",
+      "file": "tests/test_app/test_denoise_supervisor.py",
+      "name": "test_saved_change_restarts_and_preview_does_not",
+      "verifies": "Only a saved model change restarts the app, once per choice; the warning's buttons store their choice.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-23",
+      "file": "tests/test_app/test_game_warning_window.py",
+      "name": "test_a_button_closes_the_window_and_reports_its_action",
+      "verifies": "Buttons, countdown and closing of the real window; it never takes the keyboard focus.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16003-24",
+      "file": "tests/test_dsp/test_m16_node.py",
+      "name": "test_preview_runs_the_same_model_on_the_processor",
+      "verifies": "A preview copy uses the processor and never starts a second Inworld process.",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Models (user, 2026-12-22): high NVIDIA = Inworld, high AMD and medium = DPDFNet-8, fallback DPDFNet-2."
+    },
+    {
+      "id": "D2",
+      "text": "DirectML for DPDFNet on AMD and NVIDIA: CUDA missed 65% of deadlines on a busy card where DirectML missed none with DPDFNet-2."
+    },
+    {
+      "id": "D3",
+      "text": "The room-noise profiler of the old Task 16-001 is dropped: neither model takes a noise sample."
+    },
+    {
+      "id": "D5",
+      "text": "Models are downloaded only on an explicit click and hash-checked, never bundled (same rule as Silero)."
+    },
+    {
+      "id": "D14",
+      "text": "One model for the whole session; changing it restarts the app (user, 2026-12-22). Replaces the step-down/up ladder and the CPU last resort."
+    },
+    {
+      "id": "D15",
+      "text": "'Prioritize denoise on GPU scheduler' is on by default for Inworld and DPDFNet-8, off for DPDFNet-2 (user, 2026-12-22)."
+    },
+    {
+      "id": "D16",
+      "text": "A game-start warning with dismiss, never again and smaller model, as a separate window, never injected into the game."
+    }
+  ]
+}

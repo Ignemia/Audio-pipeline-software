@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator, OnnxSessionHost
 from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
@@ -15,12 +16,13 @@ class TestModelAssetLocator:
     def test_missing_and_wrong_hash_files_are_rejected(self, tmp_path: Path) -> None:
         """Absent file and a file with the wrong bytes both return an error result."""
         try:
-            cls = M13PlanLoader.s_Require(K.MODULE_NODES, "ModelAssetLocator")
-            loc = cls()
-            assert loc.m_resolve(str(tmp_path / "absent.onnx")).m_is_err()
+            loc = ModelAssetLocator()
+            spec = ModelAssetCatalog.s_Get("silero").m_get_data()
+            assert spec is not None
+            assert loc.m_resolve(spec, str(tmp_path / "absent.onnx")).m_is_err()
             bad = tmp_path / "silero_vad.onnx"
             bad.write_bytes(b"not a model")
-            assert loc.m_resolve(str(bad)).m_is_err()
+            assert loc.m_resolve(spec, str(bad)).m_is_err()
         except Exception:
             raise
         finally:
@@ -44,7 +46,7 @@ class TestModelAssetLocator:
         try:
             if importlib.util.find_spec("onnxruntime") is None:
                 pytest.skip("onnxruntime not installed")
-            host = M13PlanLoader.s_Require(K.MODULE_NODES, "OnnxSessionHost")()
+            host = OnnxSessionHost()
             junk = tmp_path / "junk.onnx"
             junk.write_bytes(b"\x00\x01junk")
             assert host.m_load(str(junk)).m_is_err()

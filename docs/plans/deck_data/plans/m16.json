@@ -1,0 +1,862 @@
+{
+  "schema": 1,
+  "milestone_id": "m16",
+  "task_id": "16-001",
+  "version": "1.2 (as built, final test run pending)",
+  "status": "implementing",
+  "title": "Denoise settings, GUI, API and shared model library",
+  "summary": "The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. The node stays a passthrough until Task 16-003, and the panel says so.",
+  "source_md": "docs/plans/m16_ai_denoise_plan.md",
+  "research": [
+    {
+      "id": "DPDF",
+      "label": "DPDFNet (Rika et al. 2025)",
+      "url": "https://arxiv.org/abs/2512.16420"
+    },
+    {
+      "id": "DPDF-SW",
+      "label": "DPDFNet code and 48 kHz models (Apache-2.0)",
+      "url": "https://github.com/ceva-ip/DPDFNet"
+    },
+    {
+      "id": "IVI",
+      "label": "Inworld Voice Isolator (Apache-2.0)",
+      "url": "https://github.com/inworld-ai/voice-isolator"
+    },
+    {
+      "id": "DFN2",
+      "label": "DeepFilterNet2 (IWAENC 2022)",
+      "url": "https://doi.org/10.1109/IWAENC53105.2022.9914782"
+    },
+    {
+      "id": "MOS",
+      "label": "DNSMOS P.835 (ICASSP 2022)",
+      "url": "https://doi.org/10.1109/ICASSP43922.2022.9746108"
+    },
+    {
+      "id": "DML",
+      "label": "ONNX Runtime DirectML provider",
+      "url": "https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "OnnxSessionHost",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/onnx_session_host/onnx_session_host.py",
+      "doc": "Moved from speech_gate (nodes may not import each other). Gains a device choice; the CPU default keeps Silero unchanged.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_load",
+          "signature": "(model_path: str, device: InferenceDevice = CPU, adapter_index: int = 0) -> ServiceResult[bool]",
+          "doc": "Create a sequential session; DirectML disables memory patterns."
+        },
+        {
+          "name": "m_get_metadata",
+          "signature": "() -> dict[str, str]",
+          "doc": "Model metadata (DPDFNet stores its initial state there)."
+        },
+        {
+          "name": "m_run",
+          "signature": "(feeds: dict[str, Any]) -> list[Any]",
+          "doc": "Run once; raises when not loaded."
+        }
+      ]
+    },
+    {
+      "name": "InferenceDevice",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/enums.py",
+      "doc": "CPU, DIRECTML.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GpuVendor",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/enums.py",
+      "doc": "NVIDIA, AMD, INTEL, OTHER (from the PCI vendor id).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ModelAssetLocator",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/model_asset_locator/model_asset_locator.py",
+      "doc": "Moved from speech_gate; takes a ModelAssetSpec instead of Silero constants.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_resolve",
+          "signature": "(spec: ModelAssetSpec, override: str = '') -> ServiceResult[str]",
+          "doc": "Verified absolute path, or missing / hash mismatch."
+        }
+      ]
+    },
+    {
+      "name": "ModelAssetSpec",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/model_asset_spec/model_asset_spec.py",
+      "doc": "Immutable description of one downloadable model.",
+      "attributes": [
+        {
+          "name": "m_model_id",
+          "type": "str",
+          "doc": "silero, dpdfnet8, dpdfnet2, inworld"
+        },
+        {
+          "name": "m_url",
+          "type": "str",
+          "doc": "pinned revision URL"
+        },
+        {
+          "name": "m_sha256",
+          "type": "str",
+          "doc": "pinned hash"
+        },
+        {
+          "name": "m_size_bytes",
+          "type": "int",
+          "doc": "shown before the download"
+        },
+        {
+          "name": "m_license_id",
+          "type": "str",
+          "doc": "SPDX id"
+        },
+        {
+          "name": "m_commercial_ok",
+          "type": "bool",
+          "doc": "Rust-rewrite filter"
+        }
+      ],
+      "methods": [
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "API form."
+        }
+      ]
+    },
+    {
+      "name": "ModelAssetCatalog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/model_asset_catalog/model_asset_catalog.py",
+      "doc": "The pinned list of known models.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Get",
+          "signature": "(model_id: str) -> ServiceResult[ModelAssetSpec]",
+          "doc": "Lookup; unknown id is an error."
+        },
+        {
+          "name": "s_All",
+          "signature": "() -> tuple[ModelAssetSpec, ...]",
+          "doc": "All specs in display order."
+        }
+      ]
+    },
+    {
+      "name": "GpuAdapterInfo",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/gpu_adapter_info/gpu_adapter_info.py",
+      "doc": "One graphics adapter as DirectML numbers it.",
+      "attributes": [
+        {
+          "name": "m_index",
+          "type": "int",
+          "doc": "DirectML device id"
+        },
+        {
+          "name": "m_name",
+          "type": "str",
+          "doc": "adapter name"
+        },
+        {
+          "name": "m_vendor",
+          "type": "GpuVendor",
+          "doc": ""
+        },
+        {
+          "name": "m_vram_mb",
+          "type": "int",
+          "doc": "dedicated memory"
+        }
+      ],
+      "methods": []
+    },
+    {
+      "name": "GpuAdapterProbe",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/gpu_adapter_probe/gpu_adapter_probe.py",
+      "doc": "Lists adapters through DXGI (ctypes, no new dependency). Same order as DirectML device ids; empty off Windows.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_list_adapters",
+          "signature": "() -> tuple[GpuAdapterInfo, ...]",
+          "doc": "Hardware adapters only."
+        },
+        {
+          "name": "m_pick_best",
+          "signature": "() -> GpuAdapterInfo | None",
+          "doc": "Most dedicated memory, so an integrated GPU is never picked over a card."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseEngineId",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/enums.py",
+      "doc": "AUTO, INWORLD, DPDFNET_8, DPDFNET_2.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseFailPolicy",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/enums.py",
+      "doc": "DRY (pass the delayed microphone) or MUTE.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseHealth",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/enums.py",
+      "doc": "NOT_BUILT, OFF, WARMING_UP, RUNNING, DRY, MISSING_MODEL, FAULT.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_constants/denoise_constants.py",
+      "doc": "Ranges, delays, hardware names and messages (section 5).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseParamKeys",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_param_keys/denoise_param_keys.py",
+      "doc": "model, limit, failPolicy, stabilityMs, adapter, gpuPriority, preset.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseTelemetryKeys",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_telemetry_keys/denoise_telemetry_keys.py",
+      "doc": "denoise_engine, denoise_device, denoise_health, denoise_infer_ms, denoise_infer_p99_ms, denoise_late_percent, denoise_latency_ms, denoise_reduction_db.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoisePresetCatalog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_preset_catalog/denoise_preset_catalog.py",
+      "doc": "natural 12 dB, balanced 28 dB, strong 42 dB, maximum 60 dB.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Get",
+          "signature": "(preset_id: str) -> ServiceResult[dict[str, object]]",
+          "doc": "Preset values."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseParameterConfig",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_parameter_config/denoise_parameter_config.py",
+      "doc": "Validate then commit, like SpeechGateParameterConfig.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_validate",
+          "signature": "(name: str, value: object) -> ServiceResult[object]",
+          "doc": "No side effects."
+        },
+        {
+          "name": "m_commit",
+          "signature": "(name: str, value: object, parameters: dict[str, object]) -> bool",
+          "doc": "Store the normalized value."
+        },
+        {
+          "name": "s_IsPriorityOn",
+          "signature": "(setting: str, engine_id: str) -> bool",
+          "doc": "auto = on for Inworld and DPDFNet-8."
+        }
+      ]
+    },
+    {
+      "name": "DependencyRules",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "tests",
+      "module": "tests/architecture/dependency_rules/dependency_rules.py",
+      "doc": "Adds src.dsp_inference (may import dsp_core, dsp_math); dsp_nodes may import it.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ModelDownloadService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/model_download_service/model_download_service.py",
+      "doc": "One download at a time, any catalog model.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "(model_id: str) -> ServiceResult[bool]",
+          "doc": "409 while one runs."
+        },
+        {
+          "name": "m_get_status_dict",
+          "signature": "(model_id: str) -> dict[str, object]",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "ModelController",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/model_controller/model_controller.py",
+      "doc": "GET /api/models, GET /api/models/<id>, POST /api/models/<id>/download. The silero routes keep working.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_all",
+          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "PinnedModelFetcher",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/model_fetcher/pinned_model_fetcher/pinned_model_fetcher.py",
+      "doc": "SileroModelFetcher generalised to any ModelAssetSpec; atomic write, hash check, licence file.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_fetch",
+          "signature": "(spec: ModelAssetSpec, target: Path) -> ServiceResult[str]",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "DenoiseController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/denoise_controller/denoise_controller/denoise_controller.py",
+      "doc": "GET /api/denoise/status: adapters, detected tier, suitable engines, Inworld runtime state, live node status.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_status",
+          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "DefaultSettingsFactory",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/default_settings_factory/default_settings_factory.py",
+      "doc": "New denoise defaults (section 5).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SettingsSchemaMigrator",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_schema_migrator/settings_schema_migrator.py",
+      "doc": "V4 to V5.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "c_UpgradeV4ToV5",
+          "signature": "(upgraded: dict[str, object]) -> bool",
+          "doc": "RNNoise, DeepFilterNet -> auto; Off -> bypassed; limit kept and clamped; four dead keys removed."
+        }
+      ]
+    },
+    {
+      "name": "SettingsValueDomainConstants",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_value_domain_constants/settings_value_domain_constants.py",
+      "doc": "DENOISE_FIELDS: exact ranges for import checks.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "PanelDenoise",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/panels/PanelDenoise.vue",
+      "doc": "Rebuilt Basic and Advanced panel.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseLiveCard",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/panels/DenoiseLiveCard.vue",
+      "doc": "What runs now, on which GPU, frame time, late frames, added delay, noise removed.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseModelCard",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/panels/DenoiseModelCard.vue",
+      "doc": "Install state, size, licence and Download button per model; Inworld runtime state and command.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseApi",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/workstation/denoiseApi.ts",
+      "doc": "Typed status and download calls; polls only while the panel is open.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseCopy",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/panels/denoiseCopy.ts",
+      "doc": "All texts rewritten; precision, hop and sample-length options removed.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "NodeCardStats",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/workstation/nodeCardStats.ts",
+      "doc": "Card shows the running engine and status; amber when it cannot keep up.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "InferenceConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/inference_constants/inference_constants.py",
+      "doc": "Model pins, messages and DXGI ids (added during implementation).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseHardwareAdvisor",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_hardware_advisor/denoise_hardware_advisor.py",
+      "doc": "Graphics adapter to tier, and the one engine for the session.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Candidates",
+          "signature": "(tier: DenoiseGpuTier, inworld_usable: bool) -> tuple[DenoiseEngineId, ...]",
+          "doc": "Best first; nothing switches later."
+        },
+        {
+          "name": "s_Pick",
+          "signature": "(tier: DenoiseGpuTier, requested: str, inworld_usable: bool, installed_models: frozenset[str]) -> DenoiseEngineId | None",
+          "doc": "A manual choice that cannot run falls back once, at startup."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseApiWiring",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/denoise_api_wiring/denoise_api_wiring.py",
+      "doc": "Registers the status route (added during implementation).",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "GpuAdapterProbe",
+      "dst": "GpuAdapterInfo",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelAssetLocator",
+      "dst": "ModelAssetSpec",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelAssetCatalog",
+      "dst": "ModelAssetSpec",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "ModelController",
+      "dst": "ModelDownloadService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelDownloadService",
+      "dst": "PinnedModelFetcher",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PanelDenoise",
+      "dst": "DenoiseLiveCard",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "PanelDenoise",
+      "dst": "DenoiseModelCard",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "PanelDenoise",
+      "dst": "DenoiseCopy",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseModelCard",
+      "dst": "DenoiseApi",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseLiveCard",
+      "dst": "DenoiseApi",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseApi",
+      "dst": "DenoiseController",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseApi",
+      "dst": "ModelController",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsSchemaMigrator",
+      "dst": "DefaultSettingsFactory",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseController",
+      "dst": "GpuAdapterProbe",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelDownloadService",
+      "dst": "ModelAssetCatalog",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseParameterConfig",
+      "dst": "DenoisePresetCatalog",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseParameterConfig",
+      "dst": "DenoiseParamKeys",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "firstuse",
+      "title": "First use from the panel",
+      "participants": [
+        "DenoiseModelCard",
+        "DenoiseApi",
+        "DenoiseController",
+        "ModelController",
+        "ModelDownloadService"
+      ],
+      "messages": [
+        {
+          "from": "DenoiseModelCard",
+          "to": "DenoiseApi",
+          "text": "load status",
+          "note": "panel opened"
+        },
+        {
+          "from": "DenoiseApi",
+          "to": "DenoiseController",
+          "text": "GET /api/denoise/status",
+          "note": "recommended model for this GPU"
+        },
+        {
+          "from": "DenoiseModelCard",
+          "to": "DenoiseApi",
+          "text": "Download clicked",
+          "note": "size and licence shown first"
+        },
+        {
+          "from": "DenoiseApi",
+          "to": "ModelController",
+          "text": "POST /api/models/dpdfnet8/download",
+          "note": ""
+        },
+        {
+          "from": "ModelController",
+          "to": "ModelDownloadService",
+          "text": "m_start(id)",
+          "note": "hash check, then the node reloads its ladder without a restart"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S0",
+      "title": "Prove the packages early: Silero on the DirectML build, Python 3.12 to 3.14 wheels, adapter order",
+      "layer": "build",
+      "files": [
+        "requirements.txt",
+        "requirements-ci.txt",
+        "pyproject.toml",
+        "setup.ps1",
+        "setup.sh"
+      ],
+      "tests": [],
+      "gate": "pytest -q with onnxruntime-directml installed; stop and report if Silero differs"
+    },
+    {
+      "id": "S1",
+      "title": "Create src/dsp_inference: move the session host and locator, add the adapter probe and model catalog",
+      "layer": "dsp_inference",
+      "files": [
+        "src/dsp_inference/__init__.py",
+        "src/dsp_inference/gpu_adapter_probe/gpu_adapter_probe.py",
+        "tests/architecture/dependency_rules/dependency_rules.py"
+      ],
+      "tests": [
+        "T-16001-01",
+        "T-16001-02"
+      ],
+      "gate": "golden vectors byte-identical"
+    },
+    {
+      "id": "S2",
+      "title": "Denoise parameters and presets, settings V5, import ranges, defaults",
+      "layer": "config",
+      "files": [
+        "src/dsp_nodes/denoise/denoise_parameter_config/denoise_parameter_config.py",
+        "src/config/settings_schema_migrator/settings_schema_migrator.py",
+        "src/config/default_settings_factory/default_settings_factory.py"
+      ],
+      "tests": [
+        "T-16001-03",
+        "T-16001-04"
+      ],
+      "gate": "pytest tests/test_config -q"
+    },
+    {
+      "id": "S3",
+      "title": "Model and denoise API",
+      "layer": "api",
+      "files": [
+        "src/api/model_controller/model_controller.py",
+        "src/api/denoise_controller/denoise_controller.py"
+      ],
+      "tests": [
+        "T-16001-05",
+        "T-16001-06",
+        "T-16001-09"
+      ],
+      "gate": "pytest tests/test_api -q"
+    },
+    {
+      "id": "S4",
+      "title": "Panel, cards, presets, help texts",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/components/panels/PanelDenoise.vue",
+        "frontend/webapp/src/constants/nodePresets.ts",
+        "frontend/webapp/src/constants/overarchingPresets.ts",
+        "frontend/webapp/src/constants/clarifications.ts"
+      ],
+      "tests": [
+        "T-16001-07",
+        "T-16001-08"
+      ],
+      "gate": "check:standards, typecheck, build; restart the server; user looks at the panel"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-16001-01",
+      "file": "tests/architecture/test_dependencies.py",
+      "name": "test_dsp_inference_layer",
+      "verifies": "The new library imports only dsp_core and dsp_math; speech_gate and denoise do not import each other.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16001-02",
+      "file": "tests/test_dsp_inference/test_gpu_adapter_probe.py",
+      "name": "test_adapters_and_best_pick",
+      "verifies": "A discrete card beats an integrated GPU; no adapter gives None.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16001-03",
+      "file": "tests/test_config/test_schema_v5_migration.py",
+      "name": "test_v4_denoise_values",
+      "verifies": "Old model names, Off, limits and dead keys migrate; other nodes are untouched.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16001-04",
+      "file": "tests/test_config/test_settings_value_domain_resolver.py",
+      "name": "test_denoise_domains",
+      "verifies": "Import rejects values outside the ranges with a report.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16001-05",
+      "file": "tests/test_api/test_m16_model_api.py",
+      "name": "test_any_model_download",
+      "verifies": "Status, single flight, bad id, hash mismatch; silero routes unchanged.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16001-06",
+      "file": "tests/test_api/test_m16_denoise_status_api.py",
+      "name": "test_status_reports_reason",
+      "verifies": "Status names the running engine and why a better one is not used.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16001-07",
+      "file": "tests/test_api/test_gui_contract.py",
+      "name": "test_every_gui_path_is_served",
+      "verifies": "Every new URL in the webapp is served.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16001-08",
+      "file": "tests/test_config/test_denoise_gui_defaults.py",
+      "name": "test_gui_and_backend_defaults_match",
+      "verifies": "Webapp defaults, ranges and presets equal the backend's; no RNNoise or DeepFilterNet choice is left.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16001-09",
+      "file": "tests/test_api/test_m16_denoise_status_api.py",
+      "name": "test_stub_is_reported_honestly",
+      "verifies": "Until Task 16-003 the status says the engine is not built yet; nothing claims noise is being removed.",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D10",
+      "text": "Automatic uses the detected GPU. The Simulated PC ribbon only changes the preview texts, because every existing settings file says 'high' by default and that is not a user choice."
+    },
+    {
+      "id": "D11",
+      "text": "A fresh setup without models passes audio through with no added delay and says so."
+    },
+    {
+      "id": "D12",
+      "text": "In --test-env the node is unlocked and offered under + Add Filter, not added to the default chain."
+    },
+    {
+      "id": "D13",
+      "text": "GUI first, node last (user, 2026-12-22). Shared pieces moved to the task that first needs them."
+    }
+  ]
+}

@@ -10,6 +10,7 @@ from src.config.enums import (
     RuntimeEnvironmentMode,
     SettingsExportSections,
     StorageOrigin,
+    UsageProfile,
 )
 from src.config.environment_constants import EnvironmentConstants
 from src.config.environment_json_keys import EnvironmentJsonKeys
@@ -46,12 +47,15 @@ from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.settings_sync_status import SettingsSyncStatus
 from src.config.settings_value_domain_constants import SettingsValueDomainConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
+from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.storage_constants import StorageConstants
 from src.config.storage_json_keys import StorageJsonKeys
 from src.config.tolerant_settings_loader import TolerantSettingsLoader
 from src.config.ui_window_settings import UiWindowSettings
+from src.config.usage_profile_catalog import UsageProfileCatalog
+from src.config.usage_profile_service import UsageProfileService
 from src.config.user_settings_document import UserSettingsDocument
 
 PACKAGE_NAME: str = ConfigPackageInfo.PACKAGE_NAME
@@ -62,6 +66,9 @@ __all__ = [
     "RuntimeEnvironmentMode",
     "HardwareTier",
     "OverarchingPresetId",
+    "UsageProfile",
+    "UsageProfileCatalog",
+    "UsageProfileService",
     "StorageOrigin",
     "SettingsExportSections",
     "ImportAction",
@@ -80,6 +87,7 @@ __all__ = [
     "UserSettingsDocument",
     "DefaultSettingsFactory",
     "SettingsSchemaMigrator",
+    "SettingsVersionArchive",
     "StorageJsonKeys",
     "StorageConstants",
     "SettingsLoadOutcome",

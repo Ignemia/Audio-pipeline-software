@@ -1,4 +1,5 @@
 // Microphone <option> labels shared by the Global Settings modal (#cfg-mic) and the Mic Input popup.
+import { LOW_QUALITY_MAX_HZ } from '../constants/micConstants';
 import type { AudioDeviceItem } from '../types/pipeline';
 
 export interface MicOption { value: string; label: string }
@@ -23,4 +24,10 @@ export function micDeviceLabel(dev: AudioDeviceItem): string {
 
 export function micOptionsFor(devices: AudioDeviceItem[]): MicOption[] {
   return devices.length > 0 ? devices.map((d) => ({ value: d.name, label: micDeviceLabel(d) })) : STATIC_MICS;
+}
+
+/** True when the microphone offers only telephone sample rates. */
+export function isLowQualityMic(dev: AudioDeviceItem | undefined): boolean {
+  const rates = dev?.supported_rates ?? dev?.rates ?? [];
+  return rates.length > 0 && Math.max(...rates) <= LOW_QUALITY_MAX_HZ;
 }

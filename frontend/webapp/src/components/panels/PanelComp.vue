@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { CompressorUiConstants as CU } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, deriveCompSimpleFromDsp, handleCompMacro } from '../../workstation/wsPopup';
 import { bridge } from '../../workstation/wsState';
 import CompLiveCard from './CompLiveCard.vue';
@@ -11,11 +12,10 @@ import { compMetrics, lufsText } from './liveTelemetry';
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 deriveCompSimpleFromDsp(props.s);
 
-const n = (v: unknown, d = 0): number => (typeof v === 'number' ? v : d);
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
-const wb = computed(() => n(props.s.whisperBoost, CU.DEFAULT_WHISPER_BOOST_DB));
-const yt = computed(() => n(props.s.yellTame, CU.DEFAULT_YELL_TAME_PCT));
-const tv = computed(() => n(props.s.targetVol, CU.DEFAULT_TARGET_VOL_DB));
+const wb = computed(() => num(props.s.whisperBoost, CU.DEFAULT_WHISPER_BOOST_DB));
+const yt = computed(() => num(props.s.yellTame, CU.DEFAULT_YELL_TAME_PCT));
+const tv = computed(() => num(props.s.targetVol, CU.DEFAULT_TARGET_VOL_DB));
 const detMode = computed(() => (props.s.detectMode === CU.DETECT_MODE_PEAK ? CU.DETECT_MODE_PEAK : CU.DETECT_MODE_RMS));
 const signed = (v: number): string => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
 
@@ -116,7 +116,7 @@ onBeforeUnmount(() => {
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>🛡️ Limit Yells &amp; Screams (Ear Saver)</span><HelpBtn k="comp_yell_tame" /></span>
-        <span id="val-comp-yt" class="ra-param-val">{{ n(s.ratio).toFixed(1) }}:1 ({{ yt >= 75 ? 'Iron Clamp' : yt >= 45 ? 'Heavy' : 'Balanced' }})</span>
+        <span id="val-comp-yt" class="ra-param-val">{{ num(s.ratio).toFixed(1) }}:1 ({{ yt >= 75 ? 'Iron Clamp' : yt >= 45 ? 'Heavy' : 'Balanced' }})</span>
       </div>
       <input type="range" class="ra-param-slider" :min="CU.MIN_YELL_TAME_PCT" :max="CU.MAX_YELL_TAME_PCT" step="5" :value="yt" @input="onMacro('yellTame', val($event))">
       <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
@@ -142,28 +142,28 @@ onBeforeUnmount(() => {
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Threshold</span><HelpBtn k="comp_thresh" /></span>
-        <span id="val-comp-thresh" class="ra-param-val">{{ n(s.thresh).toFixed(1) }} dB</span>
+        <span id="val-comp-thresh" class="ra-param-val">{{ num(s.thresh).toFixed(1) }} dB</span>
       </div>
       <input type="range" class="ra-param-slider" :min="CU.MIN_THRESH_DB" :max="CU.MAX_THRESH_DB" step="0.1" :value="s.thresh" @input="s.thresh = parseFloat(val($event))">
     </div>
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Ratio</span><HelpBtn k="comp_ratio" /></span>
-        <span id="val-comp-ratio" class="ra-param-val">{{ n(s.ratio).toFixed(1) }} : 1</span>
+        <span id="val-comp-ratio" class="ra-param-val">{{ num(s.ratio).toFixed(1) }} : 1</span>
       </div>
       <input type="range" class="ra-param-slider" :min="CU.MIN_RATIO" :max="CU.MAX_RATIO" step="0.1" :value="s.ratio" @input="s.ratio = parseFloat(val($event))">
     </div>
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Soft Knee Width</span><HelpBtn k="comp_knee" /></span>
-        <span id="val-comp-knee" class="ra-param-val">{{ n(s.knee).toFixed(1) }} dB</span>
+        <span id="val-comp-knee" class="ra-param-val">{{ num(s.knee).toFixed(1) }} dB</span>
       </div>
       <input type="range" class="ra-param-slider" :min="CU.MIN_KNEE_DB" :max="CU.MAX_KNEE_DB" step="0.5" :value="s.knee" @input="s.knee = parseFloat(val($event))">
     </div>
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Attack Time</span><HelpBtn k="comp_attack" /></span>
-        <span id="val-comp-att" class="ra-param-val">{{ n(s.attack).toFixed(1) }} ms</span>
+        <span id="val-comp-att" class="ra-param-val">{{ num(s.attack).toFixed(1) }} ms</span>
       </div>
       <input type="range" class="ra-param-slider" :min="CU.MIN_ATTACK_MS" :max="CU.MAX_ATTACK_MS" step="0.5" :value="s.attack" @input="s.attack = parseFloat(val($event))">
     </div>
@@ -177,16 +177,16 @@ onBeforeUnmount(() => {
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Makeup Gain</span><HelpBtn k="comp_makeup" /></span>
-        <span id="val-comp-mk" class="ra-param-val">{{ signed(n(s.makeup)) }} dB</span>
+        <span id="val-comp-mk" class="ra-param-val">{{ signed(num(s.makeup)) }} dB</span>
       </div>
       <input type="range" class="ra-param-slider" :min="CU.MIN_MAKEUP_DB" :max="CU.MAX_MAKEUP_DB" step="0.5" :value="s.makeup" @input="s.makeup = parseFloat(val($event))">
     </div>
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Lookahead Buffer</span></span>
-        <span id="val-comp-la" class="ra-param-val">{{ n(s.lookahead, CU.DEFAULT_LOOKAHEAD_MS).toFixed(1) }} ms</span>
+        <span id="val-comp-la" class="ra-param-val">{{ num(s.lookahead, CU.DEFAULT_LOOKAHEAD_MS).toFixed(1) }} ms</span>
       </div>
-      <input type="range" class="ra-param-slider" :min="CU.MIN_LOOKAHEAD_MS" :max="CU.MAX_LOOKAHEAD_MS" step="0.5" :value="n(s.lookahead, CU.DEFAULT_LOOKAHEAD_MS)" @input="s.lookahead = parseFloat(val($event))">
+      <input type="range" class="ra-param-slider" :min="CU.MIN_LOOKAHEAD_MS" :max="CU.MAX_LOOKAHEAD_MS" step="0.5" :value="num(s.lookahead, CU.DEFAULT_LOOKAHEAD_MS)" @input="s.lookahead = parseFloat(val($event))">
     </div>
     <div class="ra-param-card">
       <div class="ra-param-label-row">
@@ -201,16 +201,16 @@ onBeforeUnmount(() => {
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>RMS Integration Window</span><HelpBtn k="comp_rms_window" /></span>
-        <span id="val-comp-rms-win" class="ra-param-val">{{ n(s.rmsWindowMs, CU.DEFAULT_RMS_WINDOW_MS).toFixed(1) }} ms</span>
+        <span id="val-comp-rms-win" class="ra-param-val">{{ num(s.rmsWindowMs, CU.DEFAULT_RMS_WINDOW_MS).toFixed(1) }} ms</span>
       </div>
-      <input type="range" class="ra-param-slider" :min="CU.MIN_RMS_WINDOW_MS" :max="CU.MAX_RMS_WINDOW_MS" step="0.5" :value="n(s.rmsWindowMs, CU.DEFAULT_RMS_WINDOW_MS)" @input="s.rmsWindowMs = parseFloat(val($event))">
+      <input type="range" class="ra-param-slider" :min="CU.MIN_RMS_WINDOW_MS" :max="CU.MAX_RMS_WINDOW_MS" step="0.5" :value="num(s.rmsWindowMs, CU.DEFAULT_RMS_WINDOW_MS)" @input="s.rmsWindowMs = parseFloat(val($event))">
     </div>
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Sidechain High-Pass</span><HelpBtn k="comp_sc_hpf" /></span>
-        <span id="val-comp-sc-hpf" class="ra-param-val">{{ Math.round(n(s.sidechainHpfHz, CU.DEFAULT_SIDECHAIN_HPF_HZ)) }} Hz</span>
+        <span id="val-comp-sc-hpf" class="ra-param-val">{{ Math.round(num(s.sidechainHpfHz, CU.DEFAULT_SIDECHAIN_HPF_HZ)) }} Hz</span>
       </div>
-      <input type="range" class="ra-param-slider" :min="CU.MIN_SIDECHAIN_HPF_HZ" :max="CU.MAX_SIDECHAIN_HPF_HZ" step="5" :value="n(s.sidechainHpfHz, CU.DEFAULT_SIDECHAIN_HPF_HZ)" @input="s.sidechainHpfHz = parseFloat(val($event))">
+      <input type="range" class="ra-param-slider" :min="CU.MIN_SIDECHAIN_HPF_HZ" :max="CU.MAX_SIDECHAIN_HPF_HZ" step="5" :value="num(s.sidechainHpfHz, CU.DEFAULT_SIDECHAIN_HPF_HZ)" @input="s.sidechainHpfHz = parseFloat(val($event))">
     </div>
     <div class="ra-param-card">
       <div class="ra-param-label-row">

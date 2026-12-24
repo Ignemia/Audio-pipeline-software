@@ -4,6 +4,8 @@ This guide documents the technical roadmap, library ecosystem, and architectural
 
 > **Naming Note**: *ResonantAudio* is just an AI-generated placeholder name used during the Python POC so there is something to work with. Coming up with an original, creative product name is part of the Rust migration.
 
+> **Licence Note**: the Rust version will be closed source and bought once per major version, without DRM; this Python version stays AGPL-3.0-or-later. Its dependencies must therefore allow closed-source use (no GPL or AGPL crates). See [`LICENSING.md`](./LICENSING.md).
+
 ---
 
 ## 1. Python to Rust Component Mapping
@@ -131,6 +133,8 @@ A major long-term objective is delivering a unified experience across Windows, m
 | Python package | Responsibility | Future Rust unit | Depends on (enforced today by `tests/architecture/`) |
 | :--- | :--- | :--- | :--- |
 | `src/dsp_core` | `StatusCode`, `ServiceResult`, `AudioNode`, `NodeTelemetry`, capability traits (`ICalibratable`, `ILoopbackConsumer`, `IReferenceAwareNode`), `NodeRegistry`, `NodeIds`, `NodeMeta` | `resonant-dsp-core` (`rlib`) | nothing |
+| `src/common` | `WorkerThread`, atomic file writing, SHA-256, checked downloads, `TextEnum`, `JsonNumber`, `PresetCatalog`, command line of the tools | std threads, `strum` (`EnumString`), `serde`, `tempfile`, `sha2`; the command helpers are not needed | core |
+| `src/win32` | COM calls, GUIDs, process handles, audio thread priority | the `windows` crate replaces nearly all of it | core |
 | `src/dsp_math` | constants, unit conversion, level meter, smoothing, delay line, DC blocker, SOS cascade and Butterworth design, FFT/STFT, resampler, sub-window minimum, scratch helper *(planned M12: `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`)* | `resonant-dsp-math` | core |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter` (`ILevelStage`) *(planned M12: `SafetyLimiter`)* | `resonant-dsp-output-controls` | core, math |
 | `src/dsp_nodes` | `MicInputNode`, `VirtualOutputNode`, `NoiseGateNode`, `EchoCancellationNode`, `PassthroughAudioNode`, `DefaultNodeCatalog` *(planned M12: `CompressorNode`, `PeakLimiterNode`)* | `resonant-dsp-nodes` | core, math, output_controls |
@@ -180,6 +184,8 @@ A port can be judged against these without writing new Python:
 - Gate floor tracker (stationarity-gated median of sub-window means) and the AEC MCRA tracker (two-buffer running minimum) are different algorithms; only the latter is a shared primitive (`SubWindowMinimum`).
 - The gate envelope is a per-sample loop; a vectorised envelope follower was deliberately not introduced in Python.
 - Live open-speaker verification (`KD-001`, `KD-002`) is still pending for the Python AEC/gate and should precede any port of those two nodes.
+- `KD-063` (very low priority): Inworld lets room noise through behind the gates, because it learns the noise from the pauses they cut. Check whether the port still does this before fixing it.
+- `KD-064` (low priority): Inworld answers late a few times in the first 6 seconds after it starts. Look for the cause when its process and warm-up are written anew.
 
 ---
 

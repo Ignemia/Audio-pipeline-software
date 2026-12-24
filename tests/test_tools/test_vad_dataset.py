@@ -95,7 +95,7 @@ class TestVadDataset:
             expected = sets["train"].m_compute_features(audio)
             host = FakeOnnxSessionHost()
             runner = ResonantCnnRunner(host)
-            assert runner.m_load("fake.onnx").m_is_ok()
+            assert runner.m_load(__file__).m_is_ok()
             out = np.zeros(2, dtype=np.float32)
             for t in range(K.SEGMENT_FRAMES):
                 runner.m_infer_into(audio[t * K.HOP_SAMPLES : (t + 1) * K.HOP_SAMPLES], out)

@@ -191,11 +191,12 @@ class RuntimeEnvironmentPolicy:
         input_id: str,
         output_id: str,
     ) -> list[GraphEdge]:
-        """Build sequential wiring connecting currently implemented nodes from input to output."""
+        """Wire the implemented nodes from input to output, without the opt-in ones."""
         try:
             if len(implemented_order) < EnvironmentConstants.MIN_CHAIN_NODES:
                 return []
-            chain = [nid for nid in implemented_order if nid != input_id and nid != output_id]
+            left_out = (input_id, output_id, *EnvironmentConstants.OPT_IN_NODES)
+            chain = [nid for nid in implemented_order if nid not in left_out]
             ordered = (
                 [input_id, *chain, output_id]
                 if input_id in implemented_order and output_id in implemented_order

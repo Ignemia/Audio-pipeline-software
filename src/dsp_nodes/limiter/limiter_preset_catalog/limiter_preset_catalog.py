@@ -2,11 +2,12 @@
 
 from typing import ClassVar
 
+from src.common import PresetCatalog
 from src.dsp_nodes.limiter.enums import LimiterPresetId, LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
 
 
-class LimiterPresetCatalog:
+class LimiterPresetCatalog(PresetCatalog):
     """Five compliant lookahead True-Peak limiter presets."""
 
     PRESETS: ClassVar[dict[str, dict[str, object]]] = {
@@ -56,29 +57,3 @@ class LimiterPresetCatalog:
             LimiterParamKeys.AUTO_RELEASE: True,
         },
     }
-
-    @staticmethod
-    def s_GetPreset(preset_id: str) -> dict[str, object] | None:
-        """Return a shallow copy of the calibrated preset dictionary, or None."""
-        try:
-            if not isinstance(preset_id, str):
-                return None
-            found = LimiterPresetCatalog.PRESETS.get(preset_id.strip().lower())
-            if found is None:
-                return None
-            return dict(found)
-        except Exception:
-            return None
-        finally:
-            pass
-
-    @staticmethod
-    def s_ListPresetIds() -> tuple[str, ...]:
-        """Return canonical ordered tuple of supported preset IDs."""
-        try:
-            return tuple(LimiterPresetCatalog.PRESETS.keys())
-        except Exception:
-            return ()
-        finally:
-            pass
-

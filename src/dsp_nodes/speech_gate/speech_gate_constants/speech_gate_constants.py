@@ -1,5 +1,7 @@
 """Bounds, defaults, model pins and messages for SpeechGateNode (plan section 4)."""
 
+from src.dsp_inference.inference_constants import InferenceConstants
+
 
 class SpeechGateConstants:
     """Bounds, defaults, model pins and messages for SpeechGateNode."""
@@ -13,19 +15,15 @@ class SpeechGateConstants:
     SILERO_HOP_SAMPLES: int = 512
     SILERO_CONTEXT_SAMPLES: int = 64
     SILERO_STATE_SHAPE: tuple[int, int, int] = (2, 1, 128)
-    SILERO_SHA256: str = "F6F4407B41E05E277E7F5CFD9B9AE957B1DFE763C6076A934734C0B448E09B31"
-    SILERO_SIZE_BYTES: int = 2204103
-    SILERO_UPSTREAM_COMMIT: str = "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4"
-    SILERO_UPSTREAM_URL: str = (
-        "https://raw.githubusercontent.com/snakers4/silero-vad/"
-        "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/src/silero_vad/data/silero_vad.onnx"
-    )
+    SILERO_SHA256: str = InferenceConstants.SILERO_SHA256
+    SILERO_SIZE_BYTES: int = InferenceConstants.SILERO_SIZE_BYTES
+    SILERO_UPSTREAM_COMMIT: str = InferenceConstants.SILERO_UPSTREAM_COMMIT
+    SILERO_UPSTREAM_URL: str = InferenceConstants.SILERO_UPSTREAM_URL
     SILERO_INPUT_NAMES: tuple[str, str, str] = ("input", "state", "sr")
-    SILERO_FILE_NAME: str = "silero_vad.onnx"
-    MODEL_DIR_REL: str = "assets/models"
-    REPO_MARKER_FILE: str = "pyproject.toml"
-    HASH_CHUNK_BYTES: int = 1 << 16
-    ONNX_MODULE: str = "onnxruntime"
+    SILERO_FILE_NAME: str = InferenceConstants.SILERO_FILE_NAME
+    MODEL_DIR_REL: str = InferenceConstants.MODEL_DIR_REL
+    REPO_MARKER_FILE: str = InferenceConstants.REPO_MARKER_FILE
+    ONNX_MODULE: str = InferenceConstants.ONNX_MODULE
 
     # Heuristic fallback (voice_activity_hook.md heritage).
     HEURISTIC_HOP_SAMPLES: int = 320
@@ -95,6 +93,7 @@ class SpeechGateConstants:
     MIN_FLOOR_DB: float = -120.0
     MAX_FLOOR_DB: float = 0.0
     DEFAULT_FLOOR_DB: float = -120.0
+    SILENT_FLOOR_DB: float = -80.0  # at or below this a closed gate counts as silence
     # Minimum input level (plan 13-001b): MIN_LEVEL_OFF_DB disables the level condition.
     MIN_LEVEL_OFF_DB: float = -80.0
     MAX_LEVEL_DB: float = -10.0
@@ -114,11 +113,7 @@ class SpeechGateConstants:
     MSG_INVALID_LOOKAHEAD: str = "lookaheadMs must be a whole number of ms in [20, 4000]"
     MSG_INVALID_PATH: str = "modelPath must be a string"
     MSG_UNKNOWN_PARAM: str = "Unknown speech gate parameter"
-    MSG_MODEL_MISSING: str = "VAD model file not found (fetch it with tools/model_fetcher)"
-    MSG_MODEL_HASH: str = "VAD model SHA-256 does not match the pinned Silero v5 hash"
-    MSG_MODEL_OK: str = "VAD model verified"
-    MSG_ONNX_MISSING: str = "onnxruntime is not installed"
-    MSG_ONNX_LOADED: str = "ONNX session loaded"
+    MSG_MODEL_UNKNOWN: str = "The Silero model is missing from the catalog"
     MSG_ONNX_IO: str = "ONNX model inputs do not match the Silero v5 contract"
     MSG_BACKEND_UNKNOWN: str = "Unknown VAD backend"
     MSG_RUNNER_OK: str = "VAD runner created"

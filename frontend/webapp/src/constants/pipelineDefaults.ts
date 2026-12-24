@@ -2,7 +2,7 @@ import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog'
 import { CompressorUiConstants, LimiterUiConstants } from './dspUiConstants';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline';
 
-export const SETTINGS_SCHEMA_FALLBACK_VERSION = 4;
+export const SETTINGS_SCHEMA_FALLBACK_VERSION = 6;
 
 export const WIN_BOUNDS = {
   MIN_W: 720,
@@ -33,9 +33,9 @@ export const CANONICAL_MAIN_CHAIN: readonly NodeId[] = [
   'anc_filter',
   'gate',
   'aec',
-  'denoise',
   'hpf',
   'speech_gate',
+  'denoise',
   'eq',
   'limiter',
   'comp',
@@ -83,8 +83,8 @@ export function createDefaultNodeStates(): NodeStateMap {
       smoothMs: 20, floorDb: -120, minLevelDb: -50, modelPath: '', bypassed: false,
     },
     denoise: {
-      mode: 'basic', model: 'RNNoise', limit: 28, quality: 'float32', hopSize: '10 ms (480 spl)',
-      sampleLength: '5 seconds', vadThresh: 0.5, bypassed: false,
+      mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 0,
+      device: 'auto', gpuPriority: 'auto', bypassed: false,
     },
     hpf: { mode: 'basic', cutoff: 85, slope: '18 dB/oct', qFactor: 0.707, bypassed: false },
     comp: {
@@ -131,6 +131,7 @@ export function createDefaultGlobalState(): GlobalState {
     appMode: 'basic',
     activeOverarching: 'close_balanced',
     hardwareTier: 'high',
+    gameWarning: true,
     mic: '',
     inputDeviceIndex: null,
     phones: MonitorOutputDeviceCatalog.DEFAULT_LABEL,
@@ -145,13 +146,13 @@ export function createDefaultNodePositions(): NodePositionMap {
     aec: { x: 520, y: 70 },
     hpf: { x: 745, y: 70 },
     speech_gate: { x: 975, y: 70 },
-    limiter: { x: 895, y: 235 },
-    comp: { x: 655, y: 235 },
-    output: { x: 400, y: 235 },
+    denoise: { x: 975, y: 235 },
+    limiter: { x: 745, y: 235 },
+    comp: { x: 520, y: 235 },
+    output: { x: 300, y: 235 },
     anc_input: { x: 40, y: 390 },
     anc_filter: { x: 260, y: 390 },
-    denoise: { x: 480, y: 390 },
-    eq: { x: 700, y: 390 },
+    eq: { x: 860, y: 390 },
   };
 }
 
@@ -159,10 +160,10 @@ export function createDefaultGraphEdges(): GraphEdge[] {
   return [
     { id: 'def_1', fromNode: 'input', fromPin: 'pin-out', toNode: 'gate', toPin: 'pin-in', isAnc: false },
     { id: 'def_2', fromNode: 'gate', fromPin: 'pin-out', toNode: 'aec', toPin: 'pin-in', isAnc: false },
-    { id: 'def_3', fromNode: 'aec', fromPin: 'pin-out', toNode: 'denoise', toPin: 'pin-in', isAnc: false },
-    { id: 'def_4', fromNode: 'denoise', fromPin: 'pin-out', toNode: 'hpf', toPin: 'pin-in', isAnc: false },
-    { id: 'def_5', fromNode: 'hpf', fromPin: 'pin-out', toNode: 'speech_gate', toPin: 'pin-in', isAnc: false },
-    { id: 'def_6', fromNode: 'speech_gate', fromPin: 'pin-out', toNode: 'eq', toPin: 'pin-in', isAnc: false },
+    { id: 'def_3', fromNode: 'aec', fromPin: 'pin-out', toNode: 'hpf', toPin: 'pin-in', isAnc: false },
+    { id: 'def_4', fromNode: 'hpf', fromPin: 'pin-out', toNode: 'speech_gate', toPin: 'pin-in', isAnc: false },
+    { id: 'def_5', fromNode: 'speech_gate', fromPin: 'pin-out', toNode: 'denoise', toPin: 'pin-in', isAnc: false },
+    { id: 'def_6', fromNode: 'denoise', fromPin: 'pin-out', toNode: 'eq', toPin: 'pin-in', isAnc: false },
     { id: 'def_7', fromNode: 'eq', fromPin: 'pin-out', toNode: 'limiter', toPin: 'pin-in', isAnc: false },
     { id: 'def_8', fromNode: 'limiter', fromPin: 'pin-out', toNode: 'comp', toPin: 'pin-in', isAnc: false },
     { id: 'def_9', fromNode: 'comp', fromPin: 'pin-out', toNode: 'output', toPin: 'pin-in', isAnc: false },

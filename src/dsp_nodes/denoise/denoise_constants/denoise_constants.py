@@ -1,0 +1,110 @@
+"""Ranges, defaults, limits and messages of the AI denoise node."""
+
+from typing import ClassVar
+
+from src.dsp_inference import InferenceConstants, InferenceDeviceKey
+from src.dsp_nodes.denoise.enums import DenoiseEngineId
+
+
+class DenoiseConstants:
+    """Single home of the denoise numbers (plan section 5)."""
+
+    DEFAULT_NAME: str = "AI Denoise"
+    MIN_LIMIT_DB: float = 6.0
+    MAX_LIMIT_DB: float = 60.0
+    DEFAULT_LIMIT_DB: float = 28.0
+    MIN_STABILITY_MS: float = 0.0
+    MAX_STABILITY_MS: float = 40.0
+    DEFAULT_STABILITY_MS: float = 0.0
+    DEVICE_PATTERN: str = (
+        f"({'|'.join(InferenceDeviceKey)}"
+        + rf"|{InferenceConstants.KEY_CARD_PREFIX}[\w().\-]{{1,80}})"
+    )
+    PRESET_MATCH_TOLERANCE_DB: float = 0.5
+
+    LEGACY_OFF_MODEL: str = "Off"
+    LEGACY_ADAPTER_KEY: str = "adapter"
+    ENGINE_NAMES: ClassVar[dict[str, str]] = {
+        DenoiseEngineId.INWORLD: "Inworld",
+        DenoiseEngineId.DPDFNET_8: "DPDFNet-8",
+        DenoiseEngineId.DPDFNET_2: "DPDFNet-2",
+        DenoiseEngineId.FASTENHANCER_S: "FastEnhancer-S",
+        DenoiseEngineId.FASTENHANCER_M: "FastEnhancer-M",
+    }
+    DEMANDING_ENGINES: tuple[str, ...] = (
+        DenoiseEngineId.INWORLD.value,
+        DenoiseEngineId.FASTENHANCER_M.value,
+    )
+    NAME_THE_PROCESSOR: str = "the processor"
+
+    WARMUP_HOPS: int = 30
+    MLX_THREAD_NAME: str = "denoise-mlx"
+    DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
+    FASTENHANCER_WINDOW: int = 1024
+    FASTENHANCER_S_HOP: int = 512
+    FASTENHANCER_M_HOP: int = 320
+    HOP_MS: float = 1000.0 * InferenceConstants.HOP_SAMPLES / InferenceConstants.SAMPLE_RATE
+    SPEED_CHECK_HOPS: int = 100
+    SPEED_CHECK_LEVEL_DB: float = -40.0
+    SPEED_CHECK_PERCENTILE: float = 95.0
+    SPEED_CHECK_MAX_FAILED: int = 5
+    SPEED_LIMIT_P95_MS: float = 10.0  # the whole hop (user decision, 2026-12-22)
+    OUTPUT_CHECK_HOPS: int = 100
+    OUTPUT_CHECK_HARMONICS: int = 20
+    OUTPUT_CHECK_LEVELS_DB: tuple[float, ...] = (-20.0, -55.0)
+    OUTPUT_CHECK_MIN_SNR_DB: float = 20.0
+    OUTPUT_CHECK_MIN_POWER: float = 1e-12
+    # The voice-like test sound of the output check: a gliding tone in syllables, plus hiss.
+    OUTPUT_CHECK_PITCH_HZ: float = 120.0
+    OUTPUT_CHECK_PITCH_SWING_HZ: float = 40.0
+    OUTPUT_CHECK_GLIDE_HZ: float = 1.5
+    OUTPUT_CHECK_SYLLABLE_HZ: float = 4.0
+    OUTPUT_CHECK_HISS_LEVEL: float = 0.01
+    OUTPUT_CHECK_ERROR_FLOOR: float = 1e-30
+    MAX_BLOCK_SAMPLES: int = 16384
+    RING_CAPACITY: int = 65536
+    RATE_MARGIN_SAMPLES: int = 8
+    LATE_WINDOW_HOPS: int = 200  # two seconds
+    BUSY_PERCENTILE: float = 75.0  # Inworld computes on every second hop only
+    MAX_RESTARTS: int = 3
+    RESTART_WINDOW_S: float = 60.0
+    WORKER_IDLE_S: float = 0.001
+    WORKER_JOIN_S: float = 2.0
+    WORKER_THREAD_NAME: str = "ra-denoise"
+    LOADER_THREAD_NAME: str = "ra-denoise-load"
+    LOG_COMPONENT: str = "denoise"
+    MSG_RESTARTING: str = "The noise removal model stopped; starting it again"
+    MSG_WORKER_FAILED: str = "The noise removal thread hit an error"
+    LOADER_IDLE_S: float = 0.05
+    LOADER_STOP_WAIT_S: float = 0.2
+    PREVIEW_COPIES: int = 2  # the graph keeps one heard and one fading-out copy
+    REDUCTION_SMOOTH: float = 0.9
+    # Asleep while the speech gate is closed: the last words plus this long are played first.
+    SLEEP_MARGIN_MS: float = 20.0
+    # Also forget the learned room noise. False keeps it, if sentence starts sound worse.
+    CLEAR_MODEL_MEMORY: bool = True
+    MIN_POWER: float = 1e-10
+
+    MSG_WRONG_MODEL: str = "This file is not the expected model"
+    MSG_WARMUP_FAILED: str = "The model produced invalid audio during start-up"
+    MSG_NO_MODEL: str = "No noise removal model is installed"
+    MSG_INWORLD_CARD: str = "Inworld needs an NVIDIA card"
+    MSG_REPLACED: str = "{requested} is not downloaded or does not run there"
+    MSG_USED: str = "{choice} is used instead"
+    MSG_NOT_USABLE: str = "{choice} could not be used: {reason}"
+    MSG_PROCESSOR_ONLY: str = "DPDFNet runs on the processor, because it would fill a graphics card"
+    MSG_DEVICE_GONE: str = "The chosen device is not in this computer"
+    MSG_NO_CARD_MODEL: str = "No model for this device is downloaded yet"
+    MSG_TOO_SLOW: str = "it needs {ms:.1f} ms, more than the {limit:.0f} ms there are"
+    MSG_UNSTABLE: str = "it fails while running"
+    MSG_STAYS_OFF: str = "Noise removal stays off"
+    MSG_WRONG_OUTPUT: str = "it changes the sound differently from the processor"
+    MSG_WAITING: str = "Noise removal starts as soon as audio runs through it"
+    MSG_LOADING: str = "Loading the noise removal model"
+    MSG_STILL_RUNNING: str = "Stop the worker first"
+    MSG_OFF: str = "Noise removal is off"
+    MSG_CRASHED: str = "The noise removal model keeps failing"
+    MSG_INVALID_PARAMETER: str = "Unknown denoise parameter"
+    MSG_INVALID_VALUE: str = "Invalid denoise value"
+    MSG_OUT_OF_RANGE: str = "Denoise value is out of range"
+    MSG_NOT_BUILT: str = "AI Denoise is not part of this pipeline"

@@ -1,0 +1,6 @@
+# Optional: noise removal on an Intel NPU (Core Ultra 200 or newer, Windows 11 24H2).
+# Installed by "run.ps1 install-npu", which first removes onnxruntime-directml: both packages share
+# the module name "onnxruntime", so only one may be installed. This one can use graphics cards too.
+onnxruntime-windowsml==1.25.2.202605110140; sys_platform == "win32"
+wasdk-Microsoft.Windows.AI.MachineLearning[all]==2.3.0; sys_platform == "win32"
+wasdk-Microsoft.Windows.ApplicationModel.DynamicDependency.Bootstrap==2.3.0; sys_platform == "win32"

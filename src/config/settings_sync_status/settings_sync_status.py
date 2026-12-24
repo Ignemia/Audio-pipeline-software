@@ -16,6 +16,7 @@ class SettingsSyncStatus:
         revision: int,
         save_count: int,
         warnings: tuple[str, ...] = (),
+        notice: str = "",
     ) -> None:
         """Initialize settings synchronization status snapshot."""
         try:
@@ -26,6 +27,7 @@ class SettingsSyncStatus:
             self.__m_revision: int = revision
             self.__m_save_count: int = save_count
             self.__m_warnings: tuple[str, ...] = warnings
+            self.__m_notice: str = notice
         except Exception as exc:
             raise ValueError("Failed to initialize SettingsSyncStatus") from exc
         finally:
@@ -105,6 +107,7 @@ class SettingsSyncStatus:
                 StateStoreJsonKeys.REVISION: self.__m_revision,
                 StateStoreJsonKeys.SAVE_COUNT: self.__m_save_count,
                 StateStoreJsonKeys.WARNINGS: list(self.__m_warnings),
+                StateStoreJsonKeys.NOTICE: self.__m_notice,
             }
         except Exception:
             return {}

@@ -10,8 +10,8 @@ from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
-from src.audio.windows_com_apartment_scope import WindowsComApartmentScope
 from src.dsp_core import ServiceResult, StatusCode
+from src.win32 import WindowsComApartmentScope
 
 
 class SoundDeviceStreamFactory(IAudioStreamFactory):

@@ -4,6 +4,7 @@ from src.dsp_math import (
     CascadedBoxSmoother,
     CircularDelayLine,
     DspConstants,
+    DspUnitConverter,
     SlidingWindowMin,
     TruePeakOversampler,
 )
@@ -51,10 +52,7 @@ class LimiterGeometryCoordinator:
     def m_compute_span(self) -> int:
         """Return box-smoother span for staged lookahead."""
         try:
-            return max(
-                0,
-                round(self.m_lookahead_ms * float(self.m_sample_rate) / DspConstants.MS_PER_SEC),
-            )
+            return DspUnitConverter.s_MsToSamples(self.m_lookahead_ms, self.m_sample_rate)
         except Exception:
             return 0
         finally:
@@ -63,9 +61,7 @@ class LimiterGeometryCoordinator:
     def m_compute_min_len(self) -> int:
         """Return sliding-minimum length for staged lookahead, hold, and truePeak."""
         try:
-            hold_raw = max(
-                0, round(self.m_hold_ms * float(self.m_sample_rate) / DspConstants.MS_PER_SEC)
-            )
+            hold_raw = DspUnitConverter.s_MsToSamples(self.m_hold_ms, self.m_sample_rate)
             floor = (
                 LevelStageConstants.LIMITER_MIN_TP_HOLD_SAMPLES
                 if self.m_true_peak

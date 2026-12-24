@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp_math import (
     DspConstants,
     DspPrimitiveConstants,
+    LevelMeter,
     OnePoleSmoother,
 )
 from src.dsp_nodes.aec.aec_constants import AecConstants
@@ -96,9 +97,9 @@ class DoubleTalkDetector:
         try:
             _ = erle_db
             n_spl = float(max(1, int(mic_blk.shape[0])))
-            e_mic = float(np.mean(np.square(mic_blk, dtype=np.float32)))
-            e_ref = float(np.mean(np.square(ref_blk, dtype=np.float32)))
-            e_echo = float(np.mean(np.square(echo_est_blk, dtype=np.float32)))
+            e_mic = LevelMeter.s_Power(mic_blk)
+            e_ref = LevelMeter.s_Power(ref_blk)
+            e_echo = LevelMeter.s_Power(echo_est_blk)
 
             self.__m_tail_head = (self.__m_tail_head + 1) % int(
                 self.__m_ref_tail_window.shape[0]

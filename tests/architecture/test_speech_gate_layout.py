@@ -18,8 +18,6 @@ EXPECTED_CLASS_DIRS = (
     "heuristic_vad_runner",
     "vad_runner_factory",
     "vad_inference_worker",
-    "onnx_session_host",
-    "model_asset_locator",
     "speech_gate_event_ring",
     "speech_gate_constants",
     "speech_gate_param_keys",

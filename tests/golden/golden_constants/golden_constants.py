@@ -53,6 +53,9 @@ class GoldenConstants:
         HpfParamKeys.Q_FACTOR: 2.0,
     }
     HPF_PRESETS: dict = HpfPresetCatalog.PRESETS
+    DENOISE_CASE: str = "denoise_identity"
+    DENOISE_ENGINE_GAIN: float = 0.25
+    DENOISE_LIMIT_DB: float = 12.0
     ARG_RECORD: str = "--record"
     ARG_APPEND: str = "--append"
     USAGE: str = "usage: python -m tests.golden.golden_recorder_cli [--record | --append]\n"

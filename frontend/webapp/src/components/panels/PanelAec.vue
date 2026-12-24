@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, handleAecStrengthInput } from '../../workstation/wsPopup';
 import { bridge } from '../../workstation/wsState';
 import { syncLoopbackDevice } from '../../workstation/wsSync';
@@ -9,7 +10,6 @@ import HelpBtn from './HelpBtn.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
-const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
 
 const cancelLoop = computed(() => props.s.cancelSpeakerLoop !== false);
 const dereverbOn = computed(() => Boolean(props.s.dereverbEnabled));

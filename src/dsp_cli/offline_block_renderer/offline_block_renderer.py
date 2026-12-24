@@ -11,6 +11,7 @@ from src.dsp_cli.sample_array_factory import SampleArrayFactory
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    IFixedModelNode,
     IReferenceAwareNode,
     ServiceResult,
     StatusCode,
@@ -47,6 +48,10 @@ class OfflineBlockRenderer:
             telemetry: list[dict[str, object]] = []
             for index, channel in enumerate(clip.m_channels):
                 node = node_factory()
+                if isinstance(node, IFixedModelNode) and node.m_is_enabled():
+                    loaded = node.m_load_engine()
+                    if loaded.m_is_err():
+                        return ServiceResult.s_Err(loaded.m_get_message(), loaded.m_get_code())
                 if index == 0:
                     OfflineBlockRenderer.c_CollectWarnings(node, ref_mono is not None, warnings)
                 res = OfflineBlockRenderer.c_RenderChannel(node, channel, ref_mono, block)

@@ -1,125 +1,72 @@
-// Hardware-tier copy for the AI Denoise popup (legacy buildControlsHtml 'denoise' case).
-// Rich text is kept as segments ({t: text, b: bold}) so templates never need v-html.
-export type HwTier = 'high' | 'mid' | 'budget';
-export interface Seg { t: string; b?: boolean }
-export interface Opt { value: string; label: string }
+// Plain-language texts of the AI Denoise popup.
+import type { DenoiseDevice, DenoiseStatus } from '../../workstation/denoiseApi';
+import { denoiseEngineName } from '../../constants/denoiseConstants';
 
-export interface HwBanner { icon: string; tagClass: string; tagLabel: string; title: string; desc: Seg[] }
+/** The text with exactly one full stop at its end. */
+const sentence = (text: string): string => `${text.replace(/\.$/, '')}.`;
 
-export const HW_BANNERS: Record<HwTier, HwBanner> = {
-  high: {
-    icon: '🚀', tagClass: 'ra-tag-high', tagLabel: 'Studio Performance · 8+ Cores',
-    title: '🚀 High-Tier Rig Detected (CPU Headroom Available)',
-    desc: [
-      { t: 'Your system has abundant multi-core CPU headroom to run studio-grade neural filtering alongside 3D games with zero dropped frames. ' },
-      { t: 'DeepFilterNet 48kHz', b: true },
-      { t: ' is prioritized for maximum vocal clarity and natural acoustic timbre.' },
-    ],
-  },
-  mid: {
-    icon: '⚖️', tagClass: 'ra-tag-mid', tagLabel: 'Mainstream Specs · 6 Cores',
-    title: '⚖️ Mid-Tier PC Detected (Balanced System)',
-    desc: [
-      { t: 'Your system can comfortably run ' },
-      { t: 'DeepFilterNet', b: true },
-      { t: ' for streaming or calls (~4% CPU), or switch to ' },
-      { t: 'RNNoise (<1% CPU)', b: true },
-      { t: ' during competitive high-FPS esports to preserve maximum gaming frame rates.' },
-    ],
-  },
-  budget: {
-    icon: '⚡', tagClass: 'ra-tag-budget', tagLabel: 'Efficiency Priority · Dual/Quad Core',
-    title: '⚡ Budget PC / Laptop Detected (Conserve CPU)',
-    desc: [
-      { t: 'Heavy neural networks cause high CPU spikes, audio buffer underruns (crackling), and game micro-stutters on budget processors. ' },
-      { t: 'RNNoise (<1% CPU)', b: true },
-      { t: ' is strongly recommended for smooth gameplay and zero audio latency.' },
-    ],
-  },
-};
-
-export const MODEL_OPTIONS: Record<HwTier, Opt[]> = {
-  high: [
-    { value: 'DeepFilterNet', label: 'DeepFilterNet — Full 48kHz Studio Quality ★ RECOMMENDED FOR YOUR SYSTEM' },
-    { value: 'RNNoise', label: 'RNNoise — Gaming Low-CPU (<1% CPU fallback)' },
-    { value: 'Off', label: 'Off / Passthrough (Untouched Raw Audio)' },
-  ],
-  mid: [
-    { value: 'DeepFilterNet', label: 'DeepFilterNet — Full 48kHz Studio Quality (Best for Streaming & Meetings)' },
-    { value: 'RNNoise', label: 'RNNoise — Ultra-Low CPU (<1% CPU, Best for High-FPS Esports)' },
-    { value: 'Off', label: 'Off / Passthrough' },
-  ],
-  budget: [
-    { value: 'RNNoise', label: 'RNNoise — Gaming Low-CPU (<1% CPU) ★ RECOMMENDED FOR YOUR SYSTEM' },
-    { value: 'DeepFilterNet', label: 'DeepFilterNet — Studio Quality ⚠️ High CPU Warning (May cause frame drops in games)' },
-    { value: 'Off', label: 'Off / Passthrough' },
-  ],
-};
-
-const HINTS: Record<string, Record<HwTier, Seg[]>> = {
-  DeepFilterNet: {
-    high: [{ t: '✨ ' }, { t: 'Studio Broadcast Active:', b: true }, { t: ' Full-spectrum 48kHz neural suppression removes fans, AC hum, and mechanical keyboard clicks without muffling speech timbre. CPU load is negligible on your high-tier rig (~2%).' }],
-    mid: [{ t: '🎙️ ' }, { t: 'Studio Quality Active:', b: true }, { t: ' Full 48kHz suppression running at ~4% background CPU. If you play highly CPU-bound competitive games (Valorant, CS2), toggle to RNNoise to maximize FPS.' }],
-    budget: [{ t: '⚠️ ' }, { t: 'High CPU Warning:', b: true }, { t: ' DeepFilterNet uses heavy convolutional neural layers (~12–15% CPU load on budget processors). This may cause audio crackles, robotic buffer dropouts, or game FPS drops on lower-spec hardware. Recommended for podcasts or quiet recording tasks only.' }],
-  },
-  RNNoise: {
-    high: [{ t: '⚡ ' }, { t: 'Lightweight Fallback:', b: true }, { t: ' Fast recurrent neural network using negligible CPU (<0.5%). Note: audio is band-limited to 16kHz internally. DeepFilterNet is recommended for your rig for higher 48kHz clarity.' }],
-    mid: [{ t: '🎮 ' }, { t: 'Esports Performance Active:', b: true }, { t: ' Consumes <1% CPU, guaranteeing zero impact on game framerates while eliminating mechanical keyboard clatter and fan noise.' }],
-    budget: [{ t: '🛡️ ' }, { t: 'Optimal Efficiency Active:', b: true }, { t: ' Consumes <1% CPU with sub-millisecond inference time. Prevents audio buffer underruns, keeps CPU temperatures cool, and preserves 100% of CPU for game performance.' }],
-  },
-};
-const BYPASS_HINT: Seg[] = [{ t: '🔇 ' }, { t: 'Bypassed:', b: true }, { t: ' No AI noise filtering applied. Clean acoustic environment assumed.' }];
-
-export function engineHint(model: unknown, tier: HwTier): Seg[] {
-  const byModel = typeof model === 'string' ? HINTS[model] : undefined;
-  return byModel ? byModel[tier] : BYPASS_HINT;
+/** One sentence about what happens now; isMuted is the "can't keep up" choice Mute. */
+export function statusHeadline(status: DenoiseStatus | null, isMuted: boolean, isOffline: boolean): string {
+  if (isOffline) return 'The app is not answering. Check that it is still running.';
+  if (!status) return 'Checking your computer…';
+  const { health, engine, asleep, message } = status.node;
+  const voice = isMuted ? 'Your microphone is muted.' : 'Your microphone is passing through.';
+  if (health === 'not_built') return 'AI Denoise is not part of this pipeline.';
+  if (health === 'missing_model') return `Noise removal is not active. ${sentence(message || 'Download a model to start')} Your microphone is passing through.`;
+  if (health === 'dry') return `Noise removal paused: the PC can't keep up. ${voice}`;
+  // Without a loaded model the microphone always passes through.
+  if (health === 'fault') return `${sentence(message || 'Noise removal has a problem')} ${engine ? voice : 'Your microphone is passing through.'} Restart the app or pick another model.`;
+  if (health === 'warming_up') return 'Starting the noise remover…';
+  if (health === 'running') return asleep ? 'Resting while you are silent.' : `Running ${denoiseEngineName(engine)}.`;
+  return sentence(message || 'Noise removal is off');
 }
 
-export function precisionOptions(tier: HwTier): Opt[] {
-  if (tier === 'high') {
-    return [
-      { value: 'float32', label: 'Float32 (Studio Uncompressed) ★ Recommended' },
-      { value: 'int8', label: 'Int8 Quantized (40% Lower CPU)' },
-    ];
-  }
-  if (tier === 'budget') {
-    return [
-      { value: 'int8', label: 'Int8 Quantized (40% Lower CPU) ★ Recommended for Budget' },
-      { value: 'float32', label: 'Float32 (Studio Uncompressed — Higher CPU)' },
-    ];
-  }
-  return [
-    { value: 'float32', label: 'Float32 (Studio Uncompressed)' },
-    { value: 'int8', label: 'Int8 Quantized (Lower CPU)' },
-  ];
+/** Which model runs on which device. */
+export function deviceLine(status: DenoiseStatus | null): string {
+  if (!status || !status.node.engine) return '';
+  const where = status.node.device === 'cpu' || !status.node.device_name ? 'the processor' : status.node.device_name;
+  const games = status.node.on_game_card ? ', the card your games use' : '';
+  return `${denoiseEngineName(status.node.engine)} on ${where}${games}.`;
 }
 
-export function hopOptions(tier: HwTier): Opt[] {
-  if (tier === 'budget') {
-    return [
-      { value: '20 ms (960 spl)', label: '20 ms (960 samples) — Power Saver ★ Recommended for Budget' },
-      { value: '10 ms (480 spl)', label: '10 ms (480 samples) — Ultra Low Latency (Higher Interrupts)' },
-    ];
-  }
-  return [
-    { value: '10 ms (480 spl)', label: '10 ms (480 samples) — Ultra Low Latency ★ Recommended' },
-    { value: '20 ms (960 spl)', label: '20 ms (960 samples) — Power Saver' },
-  ];
+/** Advice to add a Speech Gate so that the model can rest. */
+export function restLine(status: DenoiseStatus | null): string {
+  if (!status || status.node.health !== 'running' || status.node.speech_gate_first) return '';
+  return 'Put a Speech Gate before AI Denoise and the model rests while you are silent.';
 }
 
-export const SAMPLE_LENGTH_OPTIONS: Opt[] = [
-  { value: '2 seconds', label: '2 Seconds (Quick Room Sample)' },
-  { value: '5 seconds', label: '5 Seconds (Recommended Standard)' },
-  { value: '10 seconds', label: '10 Seconds (Deep Room Calibration)' },
-];
+/** Why the suggested device is a good choice. */
+export function recommendation(device: DenoiseDevice): string {
+  return device.kind === 'npu'
+    ? `This computer has an AI processor (${device.name}). It can remove noise without using your processor or graphics card.`
+    : `${device.name} is not used by your games. It can run a noise remover without slowing them down.`;
+}
 
-// Legacy matched hop/sample options with String.includes on the leading number; the last match wins.
-export function includesMatchIndex(current: unknown, opts: Opt[]): number {
-  let idx = -1;
-  if (typeof current !== 'string') return idx;
-  opts.forEach((o, i) => {
-    const lead = o.value.split(' ')[0];
-    if (current.includes(lead)) idx = i;
-  });
-  return idx;
+/** Whether Inworld is installed, and if not, why. */
+export function inworldLine(status: DenoiseStatus): string {
+  if (status.inworld.installed) return `Installed${status.inworld.version ? ` (${status.inworld.version})` : ''}.`;
+  const reason = sentence(status.inworld.reason || 'Not installed');
+  return status.inworld.install_command ? `${reason} To install it, run this command in the app folder:` : reason;
+}
+
+/** Why GPU priority is on or off by default. */
+export function priorityWhy(demanding: boolean): string {
+  return demanding
+    ? 'On by default because this model needs the graphics card many times a second. If it has to wait behind your game, your voice arrives late.'
+    : 'Off by default because this model is light enough to rarely need it.';
+}
+
+/** What the current GPU priority choice does. */
+export function priorityEffect(isPrioritized: boolean): string {
+  return isPrioritized
+    ? 'Noise removal goes first. Your voice has the best chance of staying clean while you play, but your game and other programs using the graphics card may lose some frame rate or stutter.'
+    : 'Your game goes first. When it keeps the card fully busy, parts of your voice may come through unfiltered, or be muted (see "When the PC can\'t keep up" in Advanced).';
+}
+
+/** Whether the choice needs a restart, or why the restart was refused. */
+export function restartHint(needed: boolean, problem: string): string {
+  if (problem) return `${sentence(problem)} The new choice is not running yet.`;
+  return needed
+    ? 'The app restarts when you save this choice. Your microphone pauses for a few seconds.'
+    : 'One model stays loaded for the whole session. Another model or device restarts the app when you save.';
 }

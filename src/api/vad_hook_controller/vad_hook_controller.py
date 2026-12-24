@@ -6,6 +6,7 @@ from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
 from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants as K
+from src.common import JsonNumber
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -54,12 +55,12 @@ class VadHookController(BaseApiController):
             active = payload.get(K.KEY_ACTIVE)
             if not isinstance(active, bool):
                 return ServiceResult.s_Err(K.MSG_ACTIVE_BOOL, StatusCode.INVALID_PARAMETER)
-            hold = payload.get(
-                K.KEY_HOLD_MS, payload.get(K.KEY_HOLD_MS_ALIAS, K.TEST_HOLD_DEFAULT_MS)
+            hold = JsonNumber.s_Int(
+                payload.get(
+                    K.KEY_HOLD_MS, payload.get(K.KEY_HOLD_MS_ALIAS, K.TEST_HOLD_DEFAULT_MS)
+                )
             )
-            if isinstance(hold, bool) or not isinstance(hold, int):
-                return ServiceResult.s_Err(K.MSG_HOLD_RANGE, StatusCode.INVALID_PARAMETER)
-            if hold < K.TEST_HOLD_MIN_MS or hold > K.TEST_HOLD_MAX_MS:
+            if hold is None or hold < K.TEST_HOLD_MIN_MS or hold > K.TEST_HOLD_MAX_MS:
                 return ServiceResult.s_Err(K.MSG_HOLD_RANGE, StatusCode.INVALID_PARAMETER)
             res = self.__m_broadcaster.m_inject_test_event(active, hold)
             if res.m_is_err():

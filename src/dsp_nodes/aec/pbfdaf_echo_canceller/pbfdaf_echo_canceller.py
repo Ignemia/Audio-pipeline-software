@@ -10,6 +10,7 @@ from src.dsp_math import (
     DspPrimitiveConstants,
     DspUnitConverter,
     FftEngine,
+    LevelMeter,
     OnePoleSmoother,
 )
 from src.dsp_nodes.aec.aec_constants import AecConstants
@@ -320,10 +321,10 @@ class PbfdafEchoCanceller:
 
             err_fg = mic_128[:blk] - echo_fg
             err_bg = mic_128[:blk] - echo_bg
-            e_mic = float(np.mean(np.square(mic_128[:blk], dtype=np.float32)))
-            e_ref = float(np.mean(np.square(ref_128[:blk], dtype=np.float32)))
-            e_err_fg = float(np.mean(np.square(err_fg, dtype=np.float32)))
-            e_err_bg = float(np.mean(np.square(err_bg, dtype=np.float32)))
+            e_mic = LevelMeter.s_Power(mic_128[:blk])
+            e_ref = LevelMeter.s_Power(ref_128[:blk])
+            e_err_fg = LevelMeter.s_Power(err_fg)
+            e_err_bg = LevelMeter.s_Power(err_bg)
 
             d = AecConstants.ERLE_SMOOTH_DECAY
             if (

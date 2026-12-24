@@ -4,7 +4,7 @@ from typing import Any
 
 from src.audio.device_constants import DeviceConstants
 from src.audio.i_audio_backend_provider import IAudioBackendProvider
-from src.audio.windows_com_apartment_scope import WindowsComApartmentScope
+from src.win32 import WindowsComApartmentScope
 
 
 class SoundDeviceBackendProvider(IAudioBackendProvider):

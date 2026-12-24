@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from src.dsp_core import IVoiceActivitySource, VadStatusKeys
-from src.dsp_nodes.speech_gate import ModelAssetLocator
+from src.dsp_inference import ModelAssetCatalog, ModelAssetId, ModelAssetLocator
 
 
 class VadHealthReporter:
@@ -18,6 +18,7 @@ class VadHealthReporter:
         try:
             self.__m_provider: Callable[[], list[IVoiceActivitySource]] = source_provider
             self.__m_model_path: str = model_path
+            self.__m_locator: ModelAssetLocator = ModelAssetLocator()
         except Exception:
             raise
         finally:
@@ -33,9 +34,22 @@ class VadHealthReporter:
             return {
                 "nodes": nodes,
                 "any_fault": any(bool(node[VadStatusKeys.VAD_FAULT]) for node in nodes),
-                "model_present": ModelAssetLocator().m_resolve(self.__m_model_path).m_is_ok(),
+                "model_present": self.__m_silero_present(),
             }
         except Exception:
             return {"nodes": [], "any_fault": False, "model_present": False}
+        finally:
+            pass
+
+    def __m_silero_present(self) -> bool:
+        """Return True when the Silero file passes its pinned hash."""
+        try:
+            spec = ModelAssetCatalog.s_Get(ModelAssetId.SILERO.value).m_get_data()
+            return (
+                spec is not None
+                and self.__m_locator.m_resolve(spec, self.__m_model_path).m_is_ok()
+            )
+        except Exception:
+            return False
         finally:
             pass

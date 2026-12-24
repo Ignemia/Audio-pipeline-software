@@ -16,6 +16,7 @@ from src.audio import (
     DualTrackRecorderService,
     TrackKind,
 )
+from src.common import JsonNumber
 from src.config import SettingsJsonKeys
 from src.dsp_core import NodeIds, ServiceResult, StatusCode, TelemetryKeys
 from src.dsp_graph import AudioPipelineService, GraphConstants
@@ -174,10 +175,8 @@ class RecordingController(BaseApiController):
             aec_node = aec_res.m_get_data()
             if aec_res.m_is_ok() and aec_node is not None and aec_node.m_is_enabled():
                 custom = aec_node.m_get_telemetry().m_to_dict().get(TelemetryKeys.CUSTOM_METRICS)
-                if isinstance(custom, dict) and isinstance(
-                    custom.get(AecTelemetryKeys.ERLE_DB), (int, float)
-                ):
-                    aec_erle = float(custom[AecTelemetryKeys.ERLE_DB])
+                if isinstance(custom, dict):
+                    aec_erle = JsonNumber.s_Float(custom.get(AecTelemetryKeys.ERLE_DB))
                 loopback_name = (
                     self.__m_engine.m_get_loopback_service().m_get_active_device_name()
                 )

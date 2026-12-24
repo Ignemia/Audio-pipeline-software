@@ -1,6 +1,9 @@
 // Port of legacy updateNodeCardStats + the static node-card markup: badge text/class and
 // parameter rows for each canvas node, derived from the committed node state.
-import type { HardwareTier, NodeBaseState, NodeId } from '../types/pipeline';
+import { DENOISE_LIMIT_MAX_DB, denoiseEngineName } from '../constants/denoiseConstants';
+import type { NodeBaseState, NodeId } from '../types/pipeline';
+import { num } from './apiValues';
+import { denoiseStore, type DenoiseHealth } from './denoiseApi';
 import { outputRouting } from './wsOutputRouting';
 
 export interface CardRow {
@@ -33,7 +36,6 @@ function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): 
   return Math.max(0, Math.min(100, ((peakDb - LEVEL_FLOOR_DBFS) / -LEVEL_FLOOR_DBFS) * 100));
 }
 
-const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const signed = (v: number): string => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
 
 function aecView(s: NodeBaseState): CardView {
@@ -52,46 +54,46 @@ function aecView(s: NodeBaseState): CardView {
   };
 }
 
-function denoiseView(s: NodeBaseState, hw: HardwareTier): CardView {
-  const model = String(s.model ?? 'RNNoise');
-  let badgeClass = 'ra-badge-active';
-  if (model === 'Off') badgeClass = 'ra-badge-bypassed';
-  else if (model === 'DeepFilterNet' && hw === 'budget') badgeClass = 'ra-badge-warning';
-  let cpu = '';
-  let color = '';
-  if (model === 'Off') {
-    cpu = '0% CPU';
-    color = 'var(--text-dim)';
-  } else if (model === 'RNNoise') {
-    cpu = hw === 'budget' ? '<1% CPU (Light)' : '<0.5% CPU';
-    color = '#4ade80';
-  } else if (model === 'DeepFilterNet') {
-    if (hw === 'budget') {
-      cpu = '⚠️ ~14% CPU (Heavy)';
-      color = '#facc15';
-    } else if (hw === 'mid') {
-      cpu = '~4% CPU (Balanced)';
-      color = '#38bdf8';
-    } else {
-      cpu = '~2% CPU (Optimal)';
-      color = '#4ade80';
-    }
-  } else {
-    cpu = '~2% CPU';
-  }
+// Badge and status words of the denoise card; they say what the panel says.
+const DENOISE_CARD_WORDS: Record<DenoiseHealth, { badge: string; status: string }> = {
+  not_built: { badge: 'OFF', status: 'Not in pipeline' },
+  off: { badge: 'OFF', status: 'Off' },
+  warming_up: { badge: 'WAIT', status: 'Starting' },
+  running: { badge: 'AI', status: 'Running' },
+  dry: { badge: 'PAUSED', status: 'Paused: PC too slow' },
+  missing_model: { badge: 'INACTIVE', status: 'Not active' },
+  fault: { badge: 'PROBLEM', status: 'Problem' },
+};
+
+/** Badge colour: muted when nothing runs, a warning when something is wrong. */
+function denoiseBadgeClass(isInactive: boolean, isTroubled: boolean): string {
+  if (isInactive) return 'ra-badge-bypassed';
+  return isTroubled ? 'ra-badge-warning' : 'ra-badge-active';
+}
+
+/** The denoise card: badge, engine, state and strength. */
+function denoiseView(nodeState: NodeBaseState): CardView {
+  const node = denoiseStore.status?.node;
+  const built = Boolean(node && node.health !== 'not_built');
+  const engine = node?.engine ? denoiseEngineName(node.engine) : denoiseEngineName(String(nodeState.model ?? 'auto'));
+  const troubled = node?.health === 'dry' || node?.health === 'fault';
+  const resting = node?.health === 'running' && node.asleep;
+  const words = node?.health ? DENOISE_CARD_WORDS[node.health] : null;
+  const liveStatus = resting ? 'Resting' : words?.status;
   return {
-    badge: model,
-    badgeClass,
+    badge: words?.badge ?? '--',
+    badgeClass: denoiseBadgeClass(Boolean(nodeState.bypassed) || !built, troubled),
     badgeId: 'stat-denoise-badge',
     rows: [
-      { label: 'Engine:', value: model, id: 'stat-denoise-model' },
-      { label: 'Load:', value: cpu, id: 'stat-denoise-cpu', color },
-      { label: 'Limit:', value: `${s.limit} dB`, id: 'stat-denoise-limit' },
+      { label: 'Engine:', value: engine, id: 'stat-denoise-model' },
+      { label: 'Status:', value: liveStatus ?? '--', id: 'stat-denoise-state' },
+      { label: 'Strength:', value: Number(nodeState.limit) >= DENOISE_LIMIT_MAX_DB ? 'Full' : `${nodeState.limit} dB`, id: 'stat-denoise-limit' },
     ],
   };
 }
 
-export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier): CardView {
+/** What the graph card of a node shows. */
+export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
   switch (type) {
     case 'input': {
       const dev = typeof s.dev === 'string' && s.dev.trim() ? s.dev.trim().split(' ').slice(0, 2).join(' ') : 'No Device';
@@ -153,7 +155,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier):
         meter: { kind: 'gate', open: s.bypassed ? true : null },
       };
     case 'denoise':
-      return denoiseView(s, hw);
+      return denoiseView(s);
     case 'hpf':
       return {
         badge: `${s.cutoff} Hz`,

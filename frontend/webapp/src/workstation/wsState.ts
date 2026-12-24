@@ -34,7 +34,7 @@ export const nodeStates = reactive(createDefaultNodeStates());
 export const globalState = reactive(createDefaultGlobalState());
 export const nodePositions = reactive<NodePositionMap>(createDefaultNodePositions());
 export const activeNodes = reactive<Set<NodeId>>(
-  new Set<NodeId>(['input', 'gate', 'aec', 'denoise', 'hpf', 'speech_gate', 'eq', 'limiter', 'comp', 'output'])
+  new Set<NodeId>(['input', 'gate', 'aec', 'hpf', 'speech_gate', 'denoise', 'eq', 'limiter', 'comp', 'output'])
 );
 export const graphEdges = ref<GraphEdge[]>(createDefaultGraphEdges());
 
@@ -99,13 +99,7 @@ export const bridge = reactive({
 
 export const reviewHref = ref('review.html');
 
-export const ALL_CANVAS_NODES: readonly NodeId[] = [
-  'input', 'anc_input', 'anc_filter', 'aec', 'gate', 'speech_gate', 'denoise', 'hpf', 'comp', 'eq', 'limiter', 'output',
-];
-
-export const CANONICAL_MAIN_CHAIN: readonly NodeId[] = [
-  'input', 'anc_filter', 'gate', 'aec', 'denoise', 'hpf', 'speech_gate', 'eq', 'limiter', 'comp', 'output',
-];
+export { ALL_CANVAS_NODES, CANONICAL_MAIN_CHAIN } from '../constants/pipelineDefaults';
 
 export function toDomNodeId(canonicalId: string): string {
   if (!canonicalId) return '';

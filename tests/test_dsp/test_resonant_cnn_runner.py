@@ -25,7 +25,7 @@ class TestResonantCnnRunner:
         """Loaded runner around the fake host."""
         try:
             runner = ResonantCnnRunner(host)
-            assert runner.m_load("fake.onnx").m_is_ok()
+            assert runner.m_load(__file__).m_is_ok()
             return runner
         except Exception:
             raise
@@ -89,7 +89,7 @@ class TestResonantCnnRunner:
         """A model with Silero-style inputs is refused and unloaded."""
         try:
             host = FakeOnnxSessionHost(input_names=("input", "state", "sr"))
-            res = ResonantCnnRunner(host).m_load("fake.onnx")
+            res = ResonantCnnRunner(host).m_load(__file__)
             assert res.m_is_err() and not host.m_is_loaded()
         except Exception:
             raise
@@ -105,7 +105,7 @@ class TestResonantCnnRunner:
             assert runner.m_infer_into(np.zeros(320, dtype=np.float32), out) is True
             assert out[0] == pytest.approx(0.7) and out[1] == pytest.approx(0.3)
             bad = FakeOnnxSessionHost(output_names=("probs", "other"))
-            assert ResonantCnnRunner(bad).m_load("fake.onnx").m_is_err()
+            assert ResonantCnnRunner(bad).m_load(__file__).m_is_err() and not bad.m_is_loaded()
         except Exception:
             raise
         finally:

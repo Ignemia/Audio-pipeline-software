@@ -1,9 +1,12 @@
-"""Configurable-length equal-gain linear crossfade with pre-allocated ramp and scratch."""
+"""Configurable-length equal-gain crossfade with pre-allocated ramp and scratch."""
+
+import math
 
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.enums import FadeCurve
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
@@ -12,9 +15,16 @@ class ParametricCrossfader:
 
     MS_PER_SECOND: float = 1000.0
 
-    def __init__(self, sample_rate: int, fade_ms: float, max_block: int) -> None:
+    def __init__(
+        self,
+        sample_rate: int,
+        fade_ms: float,
+        max_block: int,
+        curve: FadeCurve = FadeCurve.LINEAR,
+    ) -> None:
         """Pre-allocate the fade ramp and blend scratch for sample_rate, fade_ms and max_block."""
         try:
+            self.__m_curve: FadeCurve = curve
             self.__m_fade_len: int = 1
             self.__m_pos: int = 0
             self.__m_active: bool = False
@@ -27,12 +37,16 @@ class ParametricCrossfader:
             pass
 
     def m_configure(self, sample_rate: int, fade_ms: float) -> bool:
-        """Rebuild the linear ramp for sample_rate and fade_ms; cancels any running fade."""
+        """Rebuild the ramp for sample_rate and fade_ms; cancels any running fade."""
         try:
             fs = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             length = max(1, round(float(fade_ms) * fs / self.MS_PER_SECOND))
-            steps = np.arange(1, length + 1, dtype=np.float64) / float(length)
-            self.__m_one_minus_w = DspConstants.UNITY - steps
+            if self.__m_curve == FadeCurve.RAISED_COSINE:
+                angle = np.arange(length, dtype=np.float64) * (math.pi / max(1, length - 1))
+                self.__m_one_minus_w = DspConstants.HALF * (DspConstants.UNITY + np.cos(angle))
+            else:
+                steps = np.arange(1, length + 1, dtype=np.float64) / float(length)
+                self.__m_one_minus_w = DspConstants.UNITY - steps
             self.__m_fade_len = length
             self.__m_pos = 0
             self.__m_active = False

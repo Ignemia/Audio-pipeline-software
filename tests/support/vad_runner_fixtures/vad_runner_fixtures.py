@@ -19,7 +19,7 @@ class VadRunnerFixtures:
             ids = M13PlanLoader.s_Require(K.MODULE_NODES, "VadBackendId")
             if backend == K.BACKEND_SILERO and importlib.util.find_spec("onnxruntime") is None:
                 pytest.skip("onnxruntime not installed")
-            res = factory.s_Create(ids.try_from_str(backend), model_path)
+            res = factory.s_Create(ids.s_TryFromStr(backend), model_path)
             if res.m_is_err():
                 pytest.skip(f"backend {backend} unavailable: {res.m_get_message()}")
             return res.m_get_data()

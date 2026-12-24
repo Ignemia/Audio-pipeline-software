@@ -12,6 +12,7 @@ from src.audio.enums import AudioDeviceDirection, HostApiType
 from src.audio.i_audio_backend_provider import IAudioBackendProvider
 from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.virtual_cable_detector import VirtualCableDetector
+from src.common import JsonNumber
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -43,11 +44,7 @@ class DeviceDiscoveryService:
     def c_ParseLatencySeconds(raw: dict[str, object], key: str) -> float:
         """Extract a finite non-negative latency in seconds from a raw backend device dict."""
         try:
-            val = raw.get(key)
-            if isinstance(val, bool) or not isinstance(val, (int, float)):
-                return 0.0
-            parsed = float(val)
-            return parsed if parsed > 0.0 else 0.0
+            return max(0.0, JsonNumber.s_Float(raw.get(key)) or 0.0)
         except Exception:
             return 0.0
         finally:
@@ -95,19 +92,15 @@ class DeviceDiscoveryService:
             self.__m_active_host_api_name = api_label
             if target_api_idx is not None and 0 <= target_api_idx < len(host_apis):
                 host_info = host_apis[target_api_idx]
-                raw_host_in = host_info.get(DeviceJsonKeys.HOST_DEFAULT_INPUT_DEVICE)
-                raw_host_out = host_info.get(DeviceJsonKeys.HOST_DEFAULT_OUTPUT_DEVICE)
-                if (
-                    isinstance(raw_host_in, int)
-                    and not isinstance(raw_host_in, bool)
-                    and raw_host_in >= 0
-                ):
+                raw_host_in = JsonNumber.s_Int(
+                    host_info.get(DeviceJsonKeys.HOST_DEFAULT_INPUT_DEVICE)
+                )
+                raw_host_out = JsonNumber.s_Int(
+                    host_info.get(DeviceJsonKeys.HOST_DEFAULT_OUTPUT_DEVICE)
+                )
+                if raw_host_in is not None and raw_host_in >= 0:
                     def_in = raw_host_in
-                if (
-                    isinstance(raw_host_out, int)
-                    and not isinstance(raw_host_out, bool)
-                    and raw_host_out >= 0
-                ):
+                if raw_host_out is not None and raw_host_out >= 0:
                     def_out = raw_host_out
 
             self.__m_default_input_index = def_in

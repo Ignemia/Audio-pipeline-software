@@ -3,7 +3,9 @@
 from copy import deepcopy
 from typing import ClassVar
 
+from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.enums import UsageProfile
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -14,6 +16,8 @@ from src.config.settings_schema_migrator.utils import (
     Config_Matches_V2_Gate_Aec_Coords,
     Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
+    Config_Upgrade_V4_Denoise,
+    Config_Upgrade_V5_Denoise,
 )
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge
@@ -301,10 +305,10 @@ class SettingsSchemaMigrator:
                 if isinstance(raw_positions, dict) and Config_Matches_V2_Gate_Aec_Coords(
                     raw_positions, cls.COORD_MATCH_TOLERANCE
                 ):
-                    aec_coords = DefaultSettingsFactory.DEFAULT_NODE_POSITIONS[
+                    aec_coords = CanvasLayoutConstants.DEFAULT_NODE_POSITIONS[
                         SettingsSchemaConstants.AEC_DOM_ID
                     ]
-                    gate_coords = DefaultSettingsFactory.DEFAULT_NODE_POSITIONS[
+                    gate_coords = CanvasLayoutConstants.DEFAULT_NODE_POSITIONS[
                         SettingsSchemaConstants.GATE_DOM_ID
                     ]
                     raw_positions[SettingsSchemaConstants.AEC_DOM_ID] = {
@@ -369,9 +373,38 @@ class SettingsSchemaMigrator:
                     cls.V3_LEGACY_LIMITER_PARAMS,
                 )
 
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = (
-                SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            )
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V4
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @classmethod
+    def c_UpgradeV4ToV5(cls, upgraded: dict[str, object]) -> bool:
+        """Replace the RNNoise / DeepFilterNet denoise parameters with the M16 set."""
+        try:
+            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
+            if isinstance(raw_nodes, dict):
+                Config_Upgrade_V4_Denoise(raw_nodes)
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V5
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @classmethod
+    def c_UpgradeV5ToV6(cls, upgraded: dict[str, object]) -> bool:
+        """Turn "adapter" into "device"; existing users are not asked the first-start question."""
+        try:
+            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
+            if isinstance(raw_nodes, dict):
+                Config_Upgrade_V5_Denoise(raw_nodes)
+            raw_global = upgraded.get(SettingsJsonKeys.GLOBAL)
+            if isinstance(raw_global, dict):
+                raw_global.setdefault(SettingsJsonKeys.USAGE_PROFILE, UsageProfile.SKIPPED.value)
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V6
             return True
         except Exception:
             return False
@@ -419,6 +452,12 @@ class SettingsSchemaMigrator:
                 current_ver = SettingsSchemaConstants.SCHEMA_V3
             if current_ver == SettingsSchemaConstants.SCHEMA_V3:
                 SettingsSchemaMigrator.c_UpgradeV3ToV4(upgraded)
+                current_ver = SettingsSchemaConstants.SCHEMA_V4
+            if current_ver == SettingsSchemaConstants.SCHEMA_V4:
+                SettingsSchemaMigrator.c_UpgradeV4ToV5(upgraded)
+                current_ver = SettingsSchemaConstants.SCHEMA_V5
+            if current_ver == SettingsSchemaConstants.SCHEMA_V5:
+                SettingsSchemaMigrator.c_UpgradeV5ToV6(upgraded)
                 current_ver = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = current_ver
 

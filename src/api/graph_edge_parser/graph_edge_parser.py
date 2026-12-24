@@ -1,7 +1,7 @@
 """REST/mockup edge payload parser into typed GraphEdge objects."""
 
 from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
-from src.api.node_id_normalizer import NodeIdNormalizer
+from src.common import NodeIdNormalizer
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge, GraphJsonKeys, InputPortRole
 

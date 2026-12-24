@@ -25,12 +25,19 @@ class CircularDelayLine:
         finally:
             pass
 
-    def m_configure(self, max_delay_samples: int) -> bool:
-        """Allocate circular storage covering max_delay_samples + block headroom."""
+    def m_configure(
+        self,
+        max_delay_samples: int,
+        block_samples: int = DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
+    ) -> bool:
+        """Allocate circular storage covering max_delay_samples + block_samples.
+
+        Blocks of up to block_samples never make m_write_and_read grow the storage.
+        """
         try:
             clamped = max(1, max_delay_samples)
             self.__m_max_delay = clamped
-            self.__m_capacity = clamped + DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY
+            self.__m_capacity = clamped + max(1, block_samples)
             self.__m_buf = np.zeros(self.__m_capacity, dtype=np.float32)
             self.__m_write_pos = 0
             return True

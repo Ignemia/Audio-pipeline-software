@@ -1,0 +1,105 @@
+"""WindowsMlCatalog and the NPU installer with scripted packages; nothing is downloaded."""
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from src.dsp_inference import NpuProbe, WindowsMlCatalog
+from tests.support.stub_device_catalog import StubDeviceCatalog
+from tools.npu_runtime.npu_runtime_installer import NpuRuntimeInstaller
+
+PART: str = "OpenVINOExecutionProvider"
+
+
+class TestWindowsMlCatalog:
+    """The fake package offers Intel's part in a chosen state."""
+
+    def m_make(self, patch: pytest.MonkeyPatch, state: str) -> WindowsMlCatalog:
+        """Build the catalog around the fake package."""
+        try:
+            patch.setattr(WindowsMlCatalog, "_WindowsMlCatalog__m_session", None)
+            patch.setattr(WindowsMlCatalog, "_WindowsMlCatalog__m_registered", set())
+            self.m_downloads: int = 0
+            part = SimpleNamespace(
+                name=PART,
+                ready_state=state,
+                library_path="C:/part.dll",
+                ensure_ready_async=lambda: SimpleNamespace(get=self.m_ensure),
+            )
+            providers = SimpleNamespace(find_all_providers=lambda: [part])
+            package = SimpleNamespace(
+                ExecutionProviderCatalog=SimpleNamespace(get_default=lambda: providers),
+                ExecutionProviderReadyState=SimpleNamespace(NOT_PRESENT="absent"),
+                ExecutionProviderReadyResultState=SimpleNamespace(SUCCESS="ok"),
+                InitializeOptions=SimpleNamespace(NONE=0),
+                initialize=lambda **_: SimpleNamespace(__enter__=lambda: None),
+            )
+            return WindowsMlCatalog(importer=lambda _: package)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_ensure(self) -> Any:
+        """Count the request."""
+        try:
+            self.m_downloads += 1
+            return SimpleNamespace(status="ok")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_only_the_install_command_downloads(self) -> None:
+        """T-16007-04: a start without the part reports it and downloads nothing."""
+        try:
+            with pytest.MonkeyPatch.context() as patch:
+                catalog = self.m_make(patch, "absent")
+                missing = catalog.m_find(PART)
+                assert missing.m_is_err() and missing.m_get_message() and self.m_downloads == 0
+                assert catalog.m_install(PART).m_is_ok() and self.m_downloads == 1
+                assert catalog.m_install("OtherProvider").m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_part_is_registered_once(self) -> None:
+        """onnxruntime refuses a second registration of the same name."""
+        try:
+            calls: list[tuple[str, str]] = []
+            ort = SimpleNamespace(
+                register_execution_provider_library=lambda name, path: calls.append((name, path))
+            )
+            with pytest.MonkeyPatch.context() as patch:
+                catalog = self.m_make(patch, "ready")
+                assert catalog.m_register(PART, ort).m_is_ok()
+                assert catalog.m_register(PART, ort).m_is_ok()
+            assert calls == [(PART, "C:/part.dll")]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_installer_restores_the_normal_packages(self) -> None:
+        """A failed step puts requirements.txt back; without an NPU nothing runs at all."""
+        try:
+            commands: list[str] = []
+
+            def run(command: list[str]) -> int:
+                """Record the command; fail the install of the NPU requirements."""
+                text = " ".join(command)
+                commands.append(text)
+                return 1 if "requirements-npu.txt" in text else 0
+
+            probe = NpuProbe(lambda: (StubDeviceCatalog.INTEL_NPU,))
+            assert NpuRuntimeInstaller(probe, run).m_install().m_is_err()
+            assert commands[-1].endswith("requirements.txt")
+            commands.clear()
+            assert NpuRuntimeInstaller(NpuProbe(lambda: ()), run).m_install().m_is_err()
+            assert commands == []
+        except Exception:
+            raise
+        finally:
+            pass

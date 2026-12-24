@@ -9,6 +9,7 @@ from src.dsp_math import (
     DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
+    LevelMeter,
     OnePoleSmoother,
     StftFrameProcessor,
 )
@@ -290,7 +291,7 @@ class SpectralPostFilterService:
                 spec_ref = self.__m_ref_stft.m_analyze_block(aligned_ref[:hop])
                 psd_ref = np.real(spec_ref * np.conj(spec_ref)).astype(np.float32, copy=False)
                 np.maximum(psd_ref, hold_decay * self.__m_psd_ref_hold, out=self.__m_psd_ref_hold)
-                ref_energy = float(np.mean(np.square(aligned_ref[:hop], dtype=np.float32)))
+                ref_energy = LevelMeter.s_Power(aligned_ref[:hop])
             else:
                 self.__m_psd_ref_hold *= hold_decay
                 ref_energy = DspConstants.ZERO
@@ -312,7 +313,7 @@ class SpectralPostFilterService:
                 ),
                 self.__m_sub_erle,
             )
-            echo_energy = float(np.mean(np.square(echo_hop[:hop], dtype=np.float32)))
+            echo_energy = LevelMeter.s_Power(echo_hop[:hop])
             if aec_active and echo_energy <= AecConstants.POST_RES_MIN_ECHO_ENERGY:
                 self.__m_cold_echo_hops += 1
             else:

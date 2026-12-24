@@ -4,6 +4,8 @@ import threading
 import time
 
 from src.api import SseClientRegistry, TelemetryStreamConstants, TelemetryStreamService
+from src.dsp_core import ServiceResult
+from src.visualizer import PipelineTelemetryPacket
 from tests.support.fake_telemetry_source import FakeTelemetrySource
 
 
@@ -69,6 +71,40 @@ class TestTelemetryStreamService:
             raise
         finally:
             pass
+
+    def test_restart_while_the_publisher_is_busy_keeps_one_thread(self) -> None:
+        """KD-066: a stop that timed out and a new start never leave two publishers."""
+        release = threading.Event()
+        entered = threading.Event()
+
+        class _SlowSource(FakeTelemetrySource):
+            """Hangs until released."""
+
+            def m_pop_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
+                """Block the publisher."""
+                try:
+                    entered.set()
+                    release.wait(5.0)
+                    return super().m_pop_latest()
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+        svc = TelemetryStreamService(_SlowSource(fresh=True), SseClientRegistry())
+        try:
+            assert svc.m_start() and entered.wait(5.0)
+            assert not svc.m_stop() and svc.m_start()
+            release.set()
+            time.sleep(0.1)
+            names = [thread.name for thread in threading.enumerate()]
+            assert names.count(TelemetryStreamConstants.THREAD_NAME) == 1
+            assert svc.m_get_status_dict()["running"] is True
+        except Exception:
+            raise
+        finally:
+            release.set()
+            assert svc.m_stop()
 
     def test_open_client_gets_latest_packet_and_respects_cap(self) -> None:
         """A new client receives the newest frame immediately; the cap yields an ERROR result."""

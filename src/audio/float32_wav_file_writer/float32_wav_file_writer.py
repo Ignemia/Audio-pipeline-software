@@ -1,11 +1,11 @@
 """Writes mono IEEE-float WAV files (format tag 3, fact chunk) so captures are bit-exact."""
 
-import os
 import struct
 from pathlib import Path
 
 import numpy as np
 
+from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -22,7 +22,6 @@ class Float32WavFileWriter:
     @staticmethod
     def s_Write(path: Path, samples: np.ndarray, sample_rate: int) -> ServiceResult[int]:
         """Write the samples as little-endian float32; returns the number of frames written."""
-        tmp_path = path.with_name(path.name + ".tmp")
         try:
             if samples.size == 0:
                 return ServiceResult.s_Err("No samples to write", code=StatusCode.INVALID_PARAMETER)
@@ -57,16 +56,11 @@ class Float32WavFileWriter:
                     data,
                 )
             )
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with tmp_path.open("wb") as handle:
-                handle.write(b"RIFF" + struct.pack("<I", len(body)) + body)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(tmp_path, path)
+            AtomicFileWriter.s_Write(path, b"RIFF" + struct.pack("<I", len(body)) + body)
             return ServiceResult.s_Ok(frames)
         except OSError as exc:
             return ServiceResult.s_Err(f"WAV write failed: {exc}", code=StatusCode.ERROR)
         except Exception as exc:
             return ServiceResult.s_Err(f"WAV write failed: {exc}")
         finally:
-            tmp_path.unlink(missing_ok=True)
+            pass

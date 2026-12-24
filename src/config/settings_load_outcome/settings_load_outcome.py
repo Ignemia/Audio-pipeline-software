@@ -17,14 +17,16 @@ class SettingsLoadOutcome:
         source_path: Path | None = None,
         migrated: bool = False,
         warnings: tuple[str, ...] = (),
+        notice: str = "",
     ) -> None:
-        """Initialize repository load outcome descriptor."""
+        """notice is shown to the user once (upgraded settings, or a newer app's file)."""
         try:
             self.__m_document: UserSettingsDocument = document
             self.__m_origin: StorageOrigin = origin
             self.__m_source_path: Path | None = source_path
             self.__m_migrated: bool = migrated
             self.__m_warnings: tuple[str, ...] = warnings
+            self.__m_notice: str = notice
         except Exception as exc:
             raise ValueError("Failed to initialize SettingsLoadOutcome") from exc
         finally:
@@ -72,6 +74,15 @@ class SettingsLoadOutcome:
             return self.__m_warnings
         except Exception:
             return ()
+        finally:
+            pass
+
+    def m_get_notice(self) -> str:
+        """Return what the user should know about this load, or an empty string."""
+        try:
+            return self.__m_notice
+        except Exception:
+            return ""
         finally:
             pass
 

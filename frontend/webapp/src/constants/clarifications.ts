@@ -5,6 +5,9 @@ export interface ParamClarification {
   higher: string;
   lower: string;
   suggestions: string;
+  // Names of the two rows when the setting is a choice, not a number.
+  higherTag?: string;
+  lowerTag?: string;
 }
 
 export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
@@ -279,48 +282,46 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
   },
 
   denoise_model: {
-    title: 'AI Suppression Engine',
-    desc: 'Selects the deep neural network architecture responsible for filtering speech from background noise.',
-    higher: 'DeepFilterNet: Studio full-band 48 kHz model; removes complex, irregular sounds, but uses moderate CPU.',
-    lower: 'RNNoise: Lightweight hybrid GRU network; negligible CPU impact (<1%), rock-solid for competitive gaming.',
-    suggestions: 'Competitive gaming: RNNoise | Studio / Podcasting: DeepFilterNet'
+    title: 'Noise removal model',
+    desc: 'The AI model that separates your voice from the noise. The list shows the models that suit the device above. Automatic tests the speed when the app starts and keeps the best one that is fast enough. Another model restarts the app.',
+    higherTag: 'Cleaner',
+    higher: 'Inworld, DPDFNet-8 and FastEnhancer-M: cleaner voice, more work.',
+    lowerTag: 'Lighter',
+    lower: 'DPDFNet-2 and FastEnhancer-S: less work.',
+    suggestions: 'Leave it on Automatic.'
   },
   denoise_limit: {
-    title: 'Suppression Limit',
-    desc: 'The maximum amount of noise attenuation the AI is allowed to apply in decibels.',
-    higher: 'Aggressive background elimination; cuts out loud vacuum cleaners or lawnmowers, but can introduce subtle robotic timbre.',
-    lower: 'Gentle, transparent noise reduction; preserves 100% natural vocal timbre without artifacts.',
-    suggestions: 'Normal room: 20 – 30 dB | Noisy environment: 35 – 45 dB (Default: 30 dB)'
+    title: 'Strength',
+    desc: 'How much the background may be turned down, in decibels. The rest of your microphone signal is mixed back in.',
+    higher: 'Quieter background; at full strength only the cleaned voice is heard.',
+    lower: 'Some room sound stays; the voice sounds more natural.',
+    suggestions: 'Normal room: Balanced (28 dB). Noisy room: Strong (42 dB) or Maximum.'
   },
-  denoise_quality: {
-    title: 'Inference Precision',
-    desc: 'Mathematical precision of neural model weights (Float32 vs Int8 quantized).',
-    higher: 'Float32: Maximum acoustic fidelity and timbre preservation, standard CPU usage.',
-    lower: 'Int8 Quantized: Cuts CPU usage by ~40% via SIMD vectorization, with negligible loss in speech quality.',
-    suggestions: 'Float32 on modern CPUs; Int8 for ultra-low latency or laptops'
+  denoise_fail: {
+    title: "When the PC can't keep up",
+    desc: 'What plays for the moments when the model is too late.',
+    higherTag: 'Mute',
+    higher: 'Nothing is heard until noise removal recovers.',
+    lowerTag: 'Let my mic through',
+    lower: 'You stay audible, with the noise.',
+    suggestions: 'Let my mic through (default).'
   },
-  denoise_hop: {
-    title: 'Inference Frame Hop Size',
-    desc: 'The audio chunk size processed per neural inference step.',
-    higher: '20 ms (960 samples): Lower CPU overhead, but adds 20ms of audio latency.',
-    lower: '10 ms (480 samples): Ultra-low processing latency (~10ms), standard for real-time gaming.',
-    suggestions: 'Real-time gaming & streaming: 10 ms (Default)'
+  denoise_stability: {
+    title: 'Extra stability buffer',
+    desc: 'Extra time the noise remover gets before audio is due.',
+    higher: 'Less late audio, more delay.',
+    lower: 'Less delay.',
+    suggestions: '0 ms unless Advanced shows late audio.'
   },
-  denoise_sample_len: {
-    title: 'Noise Calibration Buffer',
-    desc: 'Duration of ambient room room silence gathered when pressing "Sample Room Noise".',
-    higher: 'Longer sample (10s) builds a highly detailed steady-state noise profile of air conditioners and fans.',
-    lower: 'Short sample (2s) quick calibration.',
-    suggestions: 'Standard room profile: 5 seconds'
+  denoise_device: {
+    title: 'Run noise removal on',
+    desc: 'The part of your computer that does the work. Automatic uses the processor, so your games keep the whole graphics card. On a Mac it uses the graphics part once Inworld is installed.',
+    higherTag: 'Graphics card or AI processor (NPU)',
+    higher: 'Takes the work off the processor. A second card is best, because games do not use it.',
+    lowerTag: 'Processor',
+    lower: 'Works on every computer.',
+    suggestions: 'Automatic; or your second graphics card or NPU if you have one.'
   },
-  denoise_vad: {
-    title: 'VAD Speech Probability',
-    desc: 'Voice Activity Detection confidence threshold required before unmuting voice bands.',
-    higher: 'Requires high speech confidence; keeps background noise completely locked out.',
-    lower: 'Sensitive to very quiet speech, but soft coughs or throat clears might be classified as speech.',
-    suggestions: 'Balanced: 0.50 (Default)'
-  },
-
   lim_ceiling: {
     title: 'Brickwall Ceiling',
     desc: 'The absolute maximum digital volume peak that will ever be output to the virtual device.',

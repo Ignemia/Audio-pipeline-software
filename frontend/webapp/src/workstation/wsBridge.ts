@@ -1,8 +1,10 @@
 // Port of Phase2WorkstationBridge core: boot, hydration, devices, toast, environment,
 // telemetry and DSP-health polling (design/mockup_legacy/mockup.js).
+import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConstants';
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
+import { fetchDenoiseStatus } from './denoiseApi';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { TelemetryStreamClient } from './telemetryStreamClient';
 import { setWindowSize } from './wsGraph';
@@ -25,8 +27,7 @@ import {
 } from './wsState';
 import { player, updateTransportAfterStateLoad } from './wsTransport';
 
-export const TELEMETRY_POLL_MS = 160;
-export const DSP_HEALTH_POLL_MS = 5000;
+let serverInstance: number | null = null;
 
 let toastTimerId: number | null = null;
 let telemetryTimerId: number | null = null;
@@ -120,6 +121,7 @@ export function applyHydratedSettings(
     if (typeof g.hardware_tier === 'string' && ['budget', 'mid', 'high'].includes(g.hardware_tier)) {
       globalState.hardwareTier = g.hardware_tier as HardwareTier;
     }
+    if (typeof g.game_warning === 'boolean') globalState.gameWarning = g.game_warning;
     if (g.buffer_size) {
       globalState.buffer = String(g.buffer_size);
       player.setEngineBufferSize(Number(g.buffer_size));
@@ -211,6 +213,7 @@ export async function loadInitialState(): Promise<boolean> {
     const res = await apiCall('GET', '/api/state');
     const data = dataOf(res);
     if (!isSuccess(res) || !data) return false;
+    if (typeof data.instance === 'number') serverInstance = data.instance;
     const cfg = (data.engine_config as Record<string, unknown>) || {};
     if (cfg.buffer_size) {
       globalState.buffer = String(cfg.buffer_size);
@@ -266,13 +269,51 @@ function noteEngineStatus(raw: unknown): boolean {
   return true;
 }
 
+// "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
+function noteGameWarning(settings: unknown): boolean {
+  const global = settings && typeof settings === 'object' ? (settings as Record<string, unknown>).global : null;
+  const enabled = global && typeof global === 'object' ? (global as Record<string, unknown>).game_warning : null;
+  if (typeof enabled === 'boolean') globalState.gameWarning = enabled;
+  return typeof enabled === 'boolean';
+}
+
+// Remembers the server's process id; true when it changed, which means the app restarted.
+function noteServerInstance(raw: unknown): boolean {
+  if (typeof raw !== 'number') return false;
+  const restarted = serverInstance !== null && serverInstance !== raw;
+  serverInstance = raw;
+  return restarted;
+}
+
+// After a restart (new denoise model): show the new process's settings, not our old ones.
+async function reloadAfterRestart(): Promise<boolean> {
+  bridge.isHydrating = true;
+  try {
+    await loadDevices();
+    await refreshOutputRouting();
+    await loadInitialState();
+    void fetchDenoiseStatus();
+    showToast('The app restarted', 'success');
+    return true;
+  } finally {
+    bridge.isHydrating = false;
+  }
+}
+
+// What a health poll carries besides the health itself.
+async function applyHealthPoll(data: Record<string, unknown>): Promise<boolean> {
+  noteEngineStatus(data.engine_status);
+  noteGameWarning(data.settings);
+  return noteServerInstance(data.instance) ? reloadAfterRestart() : false;
+}
+
 export async function refreshDspHealth(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
     const res = await apiCall('GET', '/api/state');
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) return false;
-    noteEngineStatus(data.engine_status);
+    await applyHealthPoll(data);
     return applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
   } catch {
     return false;
@@ -349,6 +390,7 @@ export async function initBridge(): Promise<boolean> {
     await loadDevices();
     await refreshOutputRouting(); // before state: a server monitor skips browser sink routing
     await loadInitialState();
+    void fetchDenoiseStatus(); // the node card shows what really runs
     await refreshRecordingCount();
     startTelemetryTransport();
     if (healthTimerId) window.clearInterval(healthTimerId);

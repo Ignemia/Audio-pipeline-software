@@ -4,12 +4,12 @@ import contextlib
 import ctypes
 
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
-from src.audio.wasapi_guid_struct import WasapiGuidStruct
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_prop_variant_struct import WasapiPropVariantStruct
 from src.audio.wasapi_property_key_struct import WasapiPropertyKeyStruct
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
 from src.dsp_core import DspBaseConstants
+from src.win32 import GuidStruct
 
 
 def Audio_Read_Device_Id(dev_ptr: ctypes.c_void_p) -> str:
@@ -48,7 +48,7 @@ def Audio_Read_Friendly_Name(dev_ptr: ctypes.c_void_p) -> str:
             return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
 
         key = WasapiPropertyKeyStruct(
-            fmtid=WasapiGuidStruct.s_FromUuidStr(
+            fmtid=GuidStruct.s_FromUuidStr(
                 WasapiLoopbackConstants.PKEY_FRIENDLY_NAME_GUID
             ),
             pid=WasapiLoopbackConstants.PKEY_FRIENDLY_NAME_PID,
@@ -75,12 +75,12 @@ def Audio_Probe_Mix_Format(dev_ptr: ctypes.c_void_p) -> tuple[int, int]:
     client_ptr = ctypes.c_void_p()
     fmt_ptr = ctypes.c_void_p()
     try:
-        iid_ac = WasapiGuidStruct.s_FromUuidStr(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
+        iid_ac = GuidStruct.s_FromUuidStr(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
         hr = WasapiComVtableCaller.s_CallHr(
             dev_ptr,
             WasapiLoopbackConstants.SLOT_DEV_ACTIVATE,
             [
-                ctypes.POINTER(WasapiGuidStruct),
+                ctypes.POINTER(GuidStruct),
                 ctypes.c_uint32,
                 ctypes.c_void_p,
                 ctypes.POINTER(ctypes.c_void_p),

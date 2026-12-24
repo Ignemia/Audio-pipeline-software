@@ -65,7 +65,7 @@ const cards = computed(() =>
     return {
       id,
       meta: NODE_CATALOG_META[id],
-      view: applyTelemetryToCard(id, buildCardView(id, st, globalState.hardwareTier), st, bridge.latestTelemetry),
+      view: applyTelemetryToCard(id, buildCardView(id, st), st, bridge.latestTelemetry),
       fault,
       faultBadge: nodeFaultBadgeText(fault),
       faultTooltip: fault === 'ok' ? '' : nodeFaultTooltip(healthSummary.value, id),

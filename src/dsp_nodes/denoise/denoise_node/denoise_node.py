@@ -1,0 +1,476 @@
+"""AI Denoise: one model per session on a worker thread, mixed with the delayed microphone."""
+
+import threading
+
+import numpy as np
+
+from src.dsp_core import (
+    AudioNode,
+    DspBaseConstants,
+    IAsyncWorkerNode,
+    IDenoiseStatusSource,
+    IFixedModelNode,
+    ILatencyReportingNode,
+    IUpstreamGateAware,
+    NodeIds,
+    NodeImplementationStatus,
+    ServiceResult,
+    StatusCode,
+)
+from src.dsp_inference import GpuSchedulingPriority
+from src.dsp_math import BypassCrossfader, DryWetMixer, SleepState
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
+from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
+from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
+from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.denoise_node.utils import (
+    Denoise_Apply_Mix,
+    Denoise_Play_Without_Engine,
+)
+from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
+from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
+from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
+from src.dsp_nodes.denoise.denoise_priority_controller import DenoisePriorityController
+from src.dsp_nodes.denoise.denoise_rest_controller import DenoiseRestController
+from src.dsp_nodes.denoise.denoise_status_reporter import DenoiseStatusReporter
+from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
+from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
+from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
+
+
+class DenoiseNode(
+    AudioNode,
+    IAsyncWorkerNode,
+    IDenoiseStatusSource,
+    IFixedModelNode,
+    ILatencyReportingNode,
+    IUpstreamGateAware,
+):
+    """Without a loaded model the microphone passes through unchanged and undelayed.
+
+    m_load_engine loads at once (offline use, tests). In the running app the first block that
+    reaches the node starts loading in the background, so an unused node costs nothing.
+    """
+
+    def __init__(
+        self,
+        node_id: str = NodeIds.DENOISE,
+        name: str = DenoiseConstants.DEFAULT_NAME,
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
+        engine_factory: IDenoiseEngineFactory | None = None,
+        gpu_priority: GpuSchedulingPriority | None = None,
+    ) -> None:
+        """engine_factory and gpu_priority replace the real ones in tests."""
+        try:
+            super().__init__(node_id, name, sample_rate, implementation_status)
+            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            self.__m_config: DenoiseParameterConfig = DenoiseParameterConfig()
+            self.m_parameters.update(self.__m_config.m_get_defaults())
+            self.__m_factory: IDenoiseEngineFactory = engine_factory or DenoiseEngineFactory()
+            self.__m_priority: GpuSchedulingPriority = gpu_priority or GpuSchedulingPriority()
+            self.__m_worker: DenoiseInferenceWorker = DenoiseInferenceWorker()
+            self.__m_loader: DenoiseEngineLoader = DenoiseEngineLoader(
+                self.__m_factory, self.__m_worker
+            )
+            self.__m_boost: DenoisePriorityController = DenoisePriorityController(
+                self.__m_worker, self.__m_priority, self.__m_loader.m_get_choice
+            )
+            self.__m_mixer: DryWetMixer = DryWetMixer(
+                sample_rate, DenoiseConstants.MAX_BLOCK_SAMPLES
+            )
+            self.__m_stream: DenoiseStreamAligner = DenoiseStreamAligner(
+                self.__m_worker, self.__m_mixer
+            )
+            self.__m_reporter: DenoiseStatusReporter = DenoiseStatusReporter(
+                self.__m_worker, self.__m_loader, self.__m_boost
+            )
+            self.__m_rest: DenoiseRestController = DenoiseRestController(self.__m_stream)
+            self.__m_ready: bool = False
+            self.__m_async: bool = False
+            self.__m_switch: threading.Lock = threading.Lock()  # guards ready against async
+            self.__m_previews: DenoisePreviewCopies = DenoisePreviewCopies(self.__m_build_preview)
+            self.__m_is_shadow: bool = False
+            Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, True)
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing DenoiseNode: {exc}") from exc
+        finally:
+            pass
+
+    def __m_asked(self) -> tuple[str, str]:
+        """Return the model and device the settings ask for."""
+        try:
+            text = DenoiseParameterConfig.s_Text
+            return text(self.m_parameters, DenoiseParamKeys.MODEL), text(
+                self.m_parameters, DenoiseParamKeys.DEVICE
+            )
+        except Exception:
+            return "", ""
+        finally:
+            pass
+
+    def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Side-effect-free check."""
+        try:
+            check = self.__m_config.m_validate(param_name, value)
+            if check.m_is_err():
+                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
+            return ServiceResult.s_Ok(True, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Store and apply. Model and card never change a running engine (see restart)."""
+        try:
+            check = self.m_validate_parameter(param_name, value)
+            if check.m_is_err():
+                return check
+            before = self.m_parameters.get(param_name)
+            self.__m_config.m_commit(param_name, value, self.m_parameters)
+            changed = self.m_parameters.get(param_name) != before
+            Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, self.__m_stream.m_is_unstarted())
+            if changed and param_name == DenoiseParamKeys.STABILITY_MS:
+                self.__m_stream.m_request_geometry()
+            elif changed and param_name == DenoiseParamKeys.GPU_PRIORITY:
+                self.__m_apply_priority()
+            elif changed and param_name in (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE):
+                self.__m_loader.m_forget_failure()
+            self.m_bump_param_version()
+            return ServiceResult.s_Ok(True, f"Parameter '{param_name}' updated")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_clear_parameters(self) -> bool:
+        """Restore every default."""
+        try:
+            super().m_clear_parameters()
+            self.m_parameters.update(self.__m_config.m_get_defaults())
+            self.__m_stream.m_request_geometry()
+            self.__m_apply_priority()
+            unstarted = self.__m_stream.m_is_unstarted()
+            return Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, unstarted)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
+        """Rebuild the resamplers and fades; the engine stays loaded."""
+        try:
+            stopped = self.__m_worker.m_stop() if self.__m_ready else ServiceResult.s_Ok(True, "")
+            result = super().m_set_sample_rate(sample_rate) if stopped.m_is_ok() else stopped
+            if result.m_is_err():
+                return result
+            self.__m_mixer.m_configure(sample_rate)
+            Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, True)
+            if self.__m_ready:
+                self.__m_ready = False
+                self.m_on_engine_loaded()
+            return result
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_load_engine(self) -> ServiceResult[bool]:
+        """Choose and load the engine now; blocks until it is warm."""
+        try:
+            if self.__m_ready:
+                return ServiceResult.s_Ok(True, "")
+            loaded = self.__m_loader.m_load(*self.__m_asked(), self.m_sample_rate)
+            if loaded.m_is_ok():
+                self.m_on_engine_loaded()
+            return loaded
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_on_engine_loaded(self) -> bool:
+        """Size the delay line, start the worker when audio runs, then switch the engine in."""
+        try:
+            self.__m_stream.m_size(self.m_sample_rate)
+            self.__m_rest.m_reset()
+            self.__m_apply_priority()
+            with self.__m_switch:
+                if self.__m_async:
+                    self.__m_worker.m_start()
+                self.__m_ready = True
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_apply_priority(self) -> bool:
+        """Set the GPU priority; previews leave it alone."""
+        try:
+            return not self.__m_is_shadow and self.__m_boost.m_apply(
+                DenoiseParameterConfig.s_Text(self.m_parameters, DenoiseParamKeys.GPU_PRIORITY)
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_restart_required(self, model: str = "", device: str = "") -> bool:
+        """Return True when this choice (default: the current one) is not what runs."""
+        try:
+            asked = self.__m_asked()
+            return self.__m_loader.m_is_restart_required(model or asked[0], device or asked[1])
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_on_game_card(self) -> bool:
+        """Return True while the model shares the graphics card with games."""
+        try:
+            return self.__m_loader.m_is_on_game_card()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_engine_id(self) -> DenoiseEngineId | None:
+        """Return the engine of this session, or None."""
+        try:
+            return self.__m_loader.m_get_engine_id()
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_start_async_worker(self) -> ServiceResult[bool]:
+        """Audio starts: run on the worker thread from now on, and so do the previews."""
+        try:
+            with self.__m_switch:
+                self.__m_async = True
+                ready = self.__m_ready
+                started = self.__m_worker.m_start() if ready else ServiceResult.s_Ok(True, "")
+            self.__m_loader.m_arm()
+            if not self.__m_is_shadow:
+                self.__m_previews.m_start(self.m_sample_rate)
+            return started
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_stop_async_worker(self) -> ServiceResult[bool]:
+        """Audio stops: join the threads. The model stays loaded, except in a preview copy."""
+        try:
+            with self.__m_switch:
+                self.__m_async = False
+                stopped = self.__m_worker.m_stop()
+            self.__m_loader.m_disarm()
+            self.__m_previews.m_stop()
+            if self.__m_is_shadow and stopped.m_is_ok():
+                self.__m_ready = False
+                self.__m_loader.m_unload()
+            return stopped
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_is_async_worker_running(self) -> bool:
+        """Return True between start and stop, also while the model is still loading."""
+        try:
+            return self.__m_async
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_build_preview(self) -> AudioNode:
+        """Build one preview copy with its own engine and state."""
+        try:
+            clone = DenoiseNode(
+                self.m_node_id,
+                self.m_name,
+                self.m_sample_rate,
+                self.m_implementation_status,
+                self.__m_factory,
+                self.__m_priority,
+            )
+            clone.m_configure_as_shadow(self.m_get_engine_id())
+            clone.m_sync_from(self)
+            return clone
+        except Exception as exc:
+            raise RuntimeError(f"Failed cloning DenoiseNode: {exc}") from exc
+        finally:
+            pass
+
+    def m_create_audition_clone(self) -> AudioNode:
+        """Audio thread: hand out a preview copy that was built when audio started."""
+        try:
+            clone = self.__m_previews.m_take()
+            if isinstance(clone, DenoiseNode):
+                clone.m_configure_as_shadow(self.m_get_engine_id())
+            clone.m_sync_from(self)
+            return clone
+        except Exception as exc:
+            raise RuntimeError(f"Failed cloning DenoiseNode: {exc}") from exc
+        finally:
+            pass
+
+    def m_configure_as_shadow(self, original: DenoiseEngineId | None) -> bool:
+        """Mark this node as a preview of a node running original; it runs on the processor."""
+        try:
+            self.__m_is_shadow = True
+            self.__m_loader.m_use_processor(original)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_reset(self) -> bool:
+        """Fresh stream; the engine stays loaded."""
+        try:
+            super().m_reset()
+            self.__m_stream.m_forget_geometry()
+            self.__m_rest.m_reset()
+            return self.__m_stream.m_restart_stream()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prepare_resume(self) -> int:
+        """Switched on again: start afresh and stay hidden until the voice is through."""
+        try:
+            if not self.__m_ready:
+                return 0
+            self.__m_rest.m_reset()
+            self.__m_stream.m_restart_stream()
+            return self.m_get_latency_samples()
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_latency_samples(self) -> int:
+        """Return engine delay + hop + block + stability; 0 while nothing is loaded."""
+        try:
+            if not self.__m_ready:
+                return 0
+            return self.__m_stream.m_get_latency_samples(self.__m_stability_ms())
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def __m_stability_ms(self) -> float:
+        """Return the stability buffer the settings ask for."""
+        try:
+            return DenoiseParameterConfig.s_Number(self.m_parameters, DenoiseParamKeys.STABILITY_MS)
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_set_upstream_gate(self, is_present: bool, is_silent: bool, delay_samples: int) -> bool:
+        """Audio thread, before each block: what the speech gate earlier in the chain does."""
+        try:
+            return self.__m_rest.m_set_upstream_gate(is_present, is_silent, delay_samples)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_request_engine(self) -> bool:
+        """Audio thread: while audio runs, ask the loader to load in the background."""
+        try:
+            return self.__m_async and self.__m_loader.m_request(
+                *self.__m_asked(), self.m_sample_rate, self.m_on_engine_loaded
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_play_without_engine(self, audio_buffer: np.ndarray, sample_count: int) -> np.ndarray:
+        """Nothing loaded: play what the fail policy says."""
+        try:
+            policy = DenoiseParameterConfig.s_Text(self.m_parameters, DenoiseParamKeys.FAIL_POLICY)
+            mute = policy == DenoiseFailPolicy.MUTE.value
+            silent = mute and self.__m_loader.m_is_loading()
+            return Denoise_Play_Without_Engine(
+                audio_buffer, self.__m_stream.m_get_spare(sample_count), self.__m_mixer, silent
+            )
+        except Exception:
+            return audio_buffer
+        finally:
+            pass
+
+    def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
+        """Queue the block, take what is clean, mix. Never waits for the engine."""
+        try:
+            sample_count = int(audio_buffer.shape[0])
+            if sample_count <= 0 or sample_count > DenoiseConstants.MAX_BLOCK_SAMPLES:
+                return audio_buffer
+            if not self.__m_ready:
+                self.__m_request_engine()
+                return self.__m_play_without_engine(audio_buffer, sample_count)
+            if self.__m_stream.m_needs_geometry(sample_count):
+                self.__m_stream.m_set_geometry(sample_count, self.__m_stability_ms())
+            before = self.__m_rest.m_get_state()
+            if self.__m_rest.m_update(sample_count, self.m_sample_rate) == SleepState.ASLEEP:
+                if before != SleepState.ASLEEP:  # clear everything once, on falling asleep
+                    self.__m_stream.m_restart_stream(DenoiseConstants.CLEAR_MODEL_MEMORY)
+                return self.__m_stream.m_get_silence(sample_count)
+            out = self.__m_stream.m_process(audio_buffer, sample_count, self.__m_async)
+            self.__m_reporter.m_publish_block(
+                self.m_telemetry, self.__m_stream.m_get_reduction_db()
+            )
+            return out
+        except Exception as exc:
+            raise RuntimeError(f"DenoiseNode processing failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_retry_load_after_download(self) -> bool:
+        """Status thread: after a finished download, let the next audio block load the model."""
+        try:
+            return self.__m_loader.m_retry_when_installed(*self.__m_asked())
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_restart_problem(self, message: str) -> bool:
+        """Say why a needed restart did not happen; an empty message clears it."""
+        try:
+            return self.__m_reporter.m_set_restart_problem(message)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_publish_denoise_status(self) -> dict[str, object]:
+        """Return what runs, how hard it works and whether a restart is needed.
+
+        The simple values are also copied into the telemetry.
+        """
+        try:
+            status = self.__m_reporter.m_build(
+                self.__m_reporter.m_get_health(self.m_enabled, self.__m_ready),
+                1000.0 * self.m_get_latency_samples() / self.m_sample_rate,
+                self.__m_stream.m_get_reduction_db(),
+            )
+            status["restart_required"] = self.m_is_restart_required()
+            status["asleep"] = self.__m_rest.m_get_state() == SleepState.ASLEEP
+            status["speech_gate_first"] = self.__m_rest.m_is_gate_first()
+            if not self.m_enabled:  # the loader's message is about a node in use
+                status["message"] = DenoiseConstants.MSG_OFF
+            return self.__m_reporter.m_publish(self.m_telemetry, status)
+        except Exception:
+            return {"health": DenoiseHealth.FAULT.value, "message": ""}
+        finally:
+            pass

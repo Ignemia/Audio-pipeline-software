@@ -17,3 +17,16 @@ class WindowFactory:
             raise RuntimeError("WindowFactory.s_HannPeriodic failed") from exc
         finally:
             pass
+
+    @staticmethod
+    def s_VorbisPower(length: int) -> np.ndarray:
+        """Vorbis window; its square and the square half a window later add up to one."""
+        try:
+            if length <= 0:
+                return np.empty(0, dtype=np.float64)
+            ramp = np.sin(np.pi * (np.arange(length) + 0.5) / length)
+            return np.sin(0.5 * np.pi * ramp * ramp)
+        except Exception as exc:
+            raise RuntimeError("WindowFactory.s_VorbisPower failed") from exc
+        finally:
+            pass

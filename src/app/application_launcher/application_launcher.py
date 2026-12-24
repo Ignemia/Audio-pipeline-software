@@ -22,7 +22,6 @@ from src.api import (
     OutputReconnectSupervisor,
     OutputRoutingController,
     RecordingController,
-    SettingsController,
     TelemetryController,
     TelemetryStreamService,
     VadHealthReporter,
@@ -30,8 +29,11 @@ from src.api import (
 )
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
+from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
+from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
+from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.audio import (
     AudioEngineConfig,
@@ -39,16 +41,12 @@ from src.audio import (
     DeviceDiscoveryService,
     DualTrackRecorderService,
     IAudioStreamFactory,
-    RecorderConstants,
 )
 from src.config import (
     EnvironmentConstants,
-    InMemorySettingsRepository,
     ISettingsRepository,
-    LocalJsonSettingsRepository,
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
-    SettingsPathResolver,
     SettingsRuntimeHydrator,
     StateStoreJsonKeys,
 )
@@ -100,18 +98,9 @@ class ApplicationLauncher:
                 options.m_get_http_host()
             )
             self.__m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
-            repo_root = Path(__file__).resolve().parents[3]
-            recordings_dir = (
-                (
-                    repo_root
-                    / RecorderConstants.RECORDINGS_REL_DIR
-                    / EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
-                )
-                if options.m_is_test_env()
-                else (repo_root / RecorderConstants.RECORDINGS_REL_DIR)
-            )
+            storage = LaunchStorageFactory(options, Path(__file__).resolve().parents[3])
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
-                storage_dir=recordings_dir,
+                storage_dir=storage.m_get_recordings_dir(),
                 environment_mode=options.m_get_environment_mode().value,
             )
             self.__m_engine: AudioEngineService = AudioEngineService(
@@ -130,17 +119,7 @@ class ApplicationLauncher:
                 self.__m_engine.m_output_bus.m_get_status_dict,
                 self.__m_device_facts,
             )
-            effective_config_dir = options.m_get_config_dir()
-            if effective_config_dir is None and options.m_is_test_env():
-                effective_config_dir = (
-                    SettingsPathResolver.s_ResolveConfigDir()
-                    / EnvironmentConstants.TEST_ENV_CONFIG_SUBDIR
-                )
-            self.__m_settings_repo: ISettingsRepository = (
-                InMemorySettingsRepository()
-                if options.m_is_no_persist()
-                else LocalJsonSettingsRepository(config_dir=effective_config_dir)
-            )
+            self.__m_settings_repo: ISettingsRepository = storage.m_create_settings_repository()
             self.__m_state_store: PipelineStateStoreService = PipelineStateStoreService(
                 repository=self.__m_settings_repo,
                 env_policy=self.__m_env_policy,
@@ -233,6 +212,7 @@ class ApplicationLauncher:
                 engine=self.__m_engine,
                 vad_reporter=VadHealthReporter(self.__m_pipeline.m_get_voice_activity_sources),
             ).m_register_routes(self.__m_api_router)
+            DenoiseApiWiring.s_Register(self.__m_api_router, self.__m_graph)
             SpeechGateApiWiring.s_Register(
                 self.__m_api_router,
                 self.__m_pipeline,
@@ -267,14 +247,15 @@ class ApplicationLauncher:
                 stream=self.__m_telemetry_stream,
                 guard=self.__m_origin_guard,
             ).m_register_routes(self.__m_api_router)
-            SettingsController(
-                state_store=self.__m_state_store,
-                hydrator=self.__m_hydrator,
-                graph=self.__m_graph,
-                env_policy=self.__m_env_policy,
-                on_hydrated=self.__m_output_routing.m_apply_saved,
-                write_lock=self.__m_write_lock,
-            ).m_register_routes(self.__m_api_router)
+            SettingsApiWiring.s_Register(
+                self.__m_api_router,
+                self.__m_state_store,
+                self.__m_hydrator,
+                self.__m_graph,
+                self.__m_env_policy,
+                self.__m_output_routing.m_apply_saved,
+                self.__m_write_lock,
+            )
             self.__m_recording_controller.m_register_routes(self.__m_api_router)
             return True
         except Exception:
@@ -297,6 +278,15 @@ class ApplicationLauncher:
             return self.__m_engine
         except Exception:
             return self.__m_engine
+        finally:
+            pass
+
+    def m_get_graph(self) -> AudioGraphService:
+        """Return the live node graph."""
+        try:
+            return self.__m_graph
+        except Exception:
+            return self.__m_graph
         finally:
             pass
 
@@ -443,10 +433,7 @@ class ApplicationLauncher:
                 stop_res = self.__m_http_server.m_stop()
                 print(f"[{AppMetadata.NAME}] {stop_res.m_get_message()}")
             self.__m_state_store.m_shutdown()
-            if stop_res is not None:
-                return stop_res
-
-            return ServiceResult.s_Ok(True, "Application stopped cleanly")
+            return stop_res or ServiceResult.s_Ok(True, "Application stopped cleanly")
         except Exception as exc:
             return ServiceResult.s_Err(f"Application stop error: {exc}", data=False)
         finally:

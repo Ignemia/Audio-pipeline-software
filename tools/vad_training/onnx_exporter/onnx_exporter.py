@@ -1,13 +1,13 @@
 """Stateful ONNX export of the ResonantVAD-CNN with a streaming parity check against torch."""
 
-import os
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import OnnxSessionHost
+from src.dsp_inference import OnnxSessionHost
 from src.dsp_nodes.speech_gate import ResonantCnnConstants as R
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -83,7 +83,7 @@ class OnnxExporter:
             if error > K.PARITY_TOLERANCE:
                 msg = f"ONNX parity {error:.2e} exceeds 1e-4"
                 return ServiceResult.s_Err(msg, StatusCode.ERROR, error)
-            os.replace(temp, out)
+            AtomicFileWriter.s_Replace(temp, out)
             return ServiceResult.s_Ok(error, f"exported, parity {error:.2e}")
         except Exception as exc:
             return ServiceResult.s_Err(f"ONNX export failed: {exc}", StatusCode.ERROR)

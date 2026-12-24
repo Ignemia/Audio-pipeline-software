@@ -110,14 +110,14 @@ ok "Dependencies installed"
 
 # 4. Silero model
 step "Checking the Silero VAD model"
-RESOLVE="import sys; sys.path.insert(0, '.'); from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator as L; r = L().m_resolve(''); sys.exit(0 if r.m_is_ok() else 1)"
+RESOLVE="import sys; sys.path.insert(0, '.'); from src.dsp_inference import ModelAssetLocator as L, ModelAssetCatalog as M; r = L().m_resolve(M.s_Get('silero').m_get_data()); sys.exit(0 if r.m_is_ok() else 1)"
 if ! "$VPY" -c "$RESOLVE" >/dev/null 2>&1; then
     warn "Model missing or wrong hash; downloading it"
     "$VPY" "$ROOT/tools/model_fetcher/__init__.py" || fail "downloading the Silero model failed (network or hash mismatch)"
 fi
 
 # 5. End-to-end check: onnxruntime must open the verified model
-VERIFY="import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator as L; r = L().m_resolve(''); assert r.m_is_ok(), r.m_get_message(); ort.InferenceSession(r.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + r.m_get_data())"
+VERIFY="import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_inference import ModelAssetLocator as L, ModelAssetCatalog as M; r = L().m_resolve(M.s_Get('silero').m_get_data()); assert r.m_is_ok(), r.m_get_message(); ort.InferenceSession(r.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + r.m_get_data())"
 VERIFY_OUT=$("$VPY" -c "$VERIFY" 2>&1) || fail "Silero check failed; the speech gate would fall back to the heuristic:
 $VERIFY_OUT"
 ok "Silero ready: $VERIFY_OUT"

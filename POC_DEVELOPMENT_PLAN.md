@@ -82,7 +82,7 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 3** | **13** | Neural Speech Gate & Multi-Client API Hook Node | `speech_gate` node (Silero v5 → own causal CNN), level gate, onset protection, lookahead, and multi-client SSE hook (`/api/hooks/vad/stream`) for external Push-to-Talk | 🟢 Completed 2026-12-21 for Phases 1-3 (13-001/13-001b/13-001c/13-001d/13-003 implemented; manual TC21/TC23 in backlog). Deferred to the late prototype stage by the user: 13-002 training run, 13-004 speaker recognition, 13-005 push-to-talk scanner |
 | **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
 | **Phase 4** | **15** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
-| **Phase 4** | **16** | Noise Profiler, RNNoise & DeepFilterNet AI Denoiser | $480$-sample FIFO, room noise profiler, RNNoise, DeepFilterNet & Hardware Tier policies | ⚪ Pending |
+| **Phase 4** | **16** | AI Denoise: DPDFNet, FastEnhancer & Inworld | DPDFNet on the processor, FastEnhancer and Inworld on graphics cards and NPUs, Inworld in its own process, late-frame fallback, settings & GUI | 🟢 Implemented |
 | **Phase 4** | **17** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **18** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
 | **Phase 5** | **19** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
@@ -713,32 +713,102 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 ---
 
-## MILESTONE 16: Noise Profiler, RNNoise & DeepFilterNet AI Denoiser
+## MILESTONE 16: AI Denoise: DPDFNet, FastEnhancer & Inworld
 
-### Task 16-001: Fixed-Frame FIFO Chunking Adapter & Room Noise Profiler (`src/dsp_math/denoise_fifo.py`, `src/dsp_nodes/denoise/noise_profiler.py`)
-- [ ] Implement pre-allocated circular FIFO translating arbitrary engine buffer sizes ($64\text{–}1024$) into fixed $480$-sample ($10\text{ ms}$) frames, plus speech/silence VAD and ambient room noise sampler triggered by `POST /api/denoise/sample-noise` from the mockup's "Record Room Noise Sample" wizard
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Exact sample reconstruction across all buffer size presets, speech vs. fan noise VAD, noise floor RMS and spectral profile calculation)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md) · research: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md)
 
-### Task 16-002: RNNoise, DeepFilterNet & Hardware Tier Policy Service (`src/dsp_nodes/denoise/rnnoise_engine.py`, `src/dsp_nodes/denoise/deepfilter_engine.py`, `src/dsp_nodes/denoise/node.py`, `src/hardware/profiler.py`)
-- [ ] Integrate hot-swappable `RNNoise` (low-CPU gaming) and `DeepFilterNet` ($48\text{ kHz}$ full-band studio) engines with configurable attenuation `limit` ($\text{dB}$), `vadThresh`, and `HardwareProfilerService` (`budget`, `mid`, `high` tier recommendations synced with the mockup's top ribbon simulator)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (SNR improvement on noisy speech test vector, hot-swap between `Off`/`RNNoise`/`DeepFilterNet` without audio glitches or `NaN` output, hardware tier policy mapping)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-    - [ ] Manual testing (Switch between RNNoise and DeepFilterNet in the browser popup and test hardware tier buttons in the top ribbon)
+Plan v2.3 for Tasks 16-004 to 16-007 (approved, implemented and automatically tested 2026-12-22): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
+
+### Task 16-001: Denoise settings, GUI, API and shared model library
+- [x] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Built before the node (Task 16-003).
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
+
+### Task 16-002: Inworld engine in its own process (high-tier NVIDIA)
+- [x] Runs Inworld Voice Isolator with fused kernels and CUDA graphs in a separate Python environment and process, connected by shared memory, so PyTorch never enters the main app and a GPU crash only costs a ladder step.
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
+
+### Task 16-003: AI Denoise node, DSP and DPDFNet on the processor
+- [x] DPDFNet-8/-2 on the processor through ONNX Runtime on a worker thread, delay-aligned mixing, one fixed model per session (a model change restarts the app), GPU priority, a warning when a game starts, the DenoiseNode that replaces the stub, and the final documentation.
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
+
+### Task 16-004: Choose where noise removal runs
+- [x] One setting for processor, any graphics card or NPU, showing only the models that work there, with a one-second speed check at startup. Automatic uses the processor on Windows: DPDFNet-8 for decent PCs, DPDFNet-2 for weak ones.
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
+
+### Task 16-005: Sleep while the speech gate is closed
+- [x] When a speech gate comes before AI Denoise and closes to silence, the last words are played out, the denoise buffers and the model's memory are cleared, and no work is done until the gate opens.
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
+
+### Task 16-006: Six people: stories, profiles and scenarios
+- [x] User stories in `docs/USER_STORIES.md`, one question at first start that sets up the chain for six kinds of users, a hint for Bluetooth microphones, and Test Case 28.
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
+
+### Task 16-007: Graphics cards and NPUs
+- [x] FastEnhancer (S, M) instead of DPDFNet on every graphics card and on the Intel NPU (Windows ML, optional install), Inworld on a chosen second NVIDIA card, and Inworld on Mac graphics.
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
 
 ---
 

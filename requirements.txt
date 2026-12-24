@@ -6,8 +6,11 @@ scipy>=1.10.0
 # HTTP Control Server & Web Mockup GUI Host (Standard Library http.server + optional desktop webview)
 # Built-in Python http.server / threading used for zero-overhead REST & SSE API
 
-# Neural speech detection (Silero VAD runs on ONNX Runtime)
-onnxruntime>=1.15.0; python_version < "3.15"  # no cp315 wheel yet: Silero falls back to the heuristic detector (KD-012, KD-016)
+# Neural speech detection (Silero VAD) and AI denoise (DPDFNet) run on ONNX Runtime. Windows uses the DirectML
+# build (GPU on AMD and NVIDIA, CPU provider included); it shares its module name with "onnxruntime", so only
+# one of the two may be installed. No cp315 wheels yet: see KD-012, KD-016.
+onnxruntime-directml>=1.24.0; sys_platform == "win32" and python_version < "3.15"
+onnxruntime>=1.15.0; sys_platform != "win32" and python_version < "3.15"
 
 # Utilities
 psutil>=5.9.0

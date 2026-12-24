@@ -14,10 +14,11 @@ from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.settings_controller.utils import (
-    Api_Apply_Ui_Layout_Update,
-    Api_Keep_Omitted_Routing,
+    Api_Apply_Checked_Document,
+    Api_Keep_Omitted_Global,
     Api_Validate_Document_Against_Graph,
 )
+from src.api.settings_layout_updater import SettingsLayoutUpdater
 from src.config import (
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
@@ -25,7 +26,6 @@ from src.config import (
     SettingsExportSections,
     SettingsExportService,
     SettingsImportService,
-    SettingsJsonKeys,
     SettingsRuntimeHydrator,
     SettingsSchemaConstants,
     TolerantSettingsLoader,
@@ -62,6 +62,7 @@ class SettingsController(BaseApiController):
             )
             self.__m_on_hydrated: Callable[[], bool] | None = on_hydrated
             self.__m_state_store: PipelineStateStoreService = state_store
+            self.__m_layout: SettingsLayoutUpdater = SettingsLayoutUpdater(state_store)
             self.__m_hydrator: SettingsRuntimeHydrator = hydrator
             self.__m_graph: AudioGraphService | None = graph
             self.__m_env_policy: RuntimeEnvironmentPolicy = (
@@ -131,7 +132,11 @@ class SettingsController(BaseApiController):
                 )
             )
             router.m_register_route(
-                ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_LAYOUT, self.m_update_layout)
+                ApiRoute(
+                    HttpMethod.PUT,
+                    ApiRouteConstants.ROUTE_LAYOUT,
+                    self.__m_layout.m_update_layout,
+                )
             )
             return True
         except Exception:
@@ -140,9 +145,7 @@ class SettingsController(BaseApiController):
             pass
 
     def m_get_settings(
-        self,
-        _params: dict[str, str],
-        _payload: dict[str, object],
+        self, _params: dict[str, str], _payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
         """Return full serialized UserSettingsDocument and persistence status."""
         try:
@@ -192,7 +195,7 @@ class SettingsController(BaseApiController):
                     SettingsSchemaConstants.MSG_INVALID_ROOT,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            raw_doc = Api_Keep_Omitted_Routing(
+            raw_doc = Api_Keep_Omitted_Global(
                 raw_doc,
                 self.__m_state_store.m_get_document_snapshot().m_get_global_settings(),
             )
@@ -372,6 +375,20 @@ class SettingsController(BaseApiController):
         finally:
             pass
 
+    def m_apply_built_document(
+        self, document: UserSettingsDocument
+    ) -> ServiceResult[dict[str, object]]:
+        """Check a document made by the app against the graph, then make it live and save it."""
+        try:
+            with self.__m_lock:
+                return Api_Apply_Checked_Document(
+                    self.__m_graph, self.__m_env_policy, document, self.m_apply_imported_document
+                )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Settings apply failed: {exc}")
+        finally:
+            pass
+
     def m_apply_imported_document(
         self,
         document: UserSettingsDocument,
@@ -421,67 +438,5 @@ class SettingsController(BaseApiController):
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Apply imported settings failed: {exc}")
-        finally:
-            pass
-
-    def m_update_layout(
-        self,
-        _params: dict[str, str],
-        payload: dict[str, object],
-    ) -> ServiceResult[dict[str, object]]:
-        """Update 2D node positions, active node set, and/or UI window bounds."""
-        try:
-            updated_fields: dict[str, object] = {}
-
-            if SettingsJsonKeys.NODE_POSITIONS in payload:
-                raw_pos = payload[SettingsJsonKeys.NODE_POSITIONS]
-                if not isinstance(raw_pos, dict):
-                    return ServiceResult.s_Err(
-                        ControllerConstants.MSG_INVALID_POSITIONS,
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                pos_res = self.__m_state_store.m_update_node_positions(raw_pos)
-                if pos_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        pos_res.m_get_message(), code=pos_res.m_get_code()
-                    )
-                updated_fields[SettingsJsonKeys.NODE_POSITIONS] = pos_res.m_get_data()
-
-            if SettingsJsonKeys.ACTIVE_NODES in payload:
-                raw_active = payload[SettingsJsonKeys.ACTIVE_NODES]
-                if not isinstance(raw_active, list):
-                    return ServiceResult.s_Err(
-                        ControllerConstants.MSG_INVALID_ACTIVE_NODES,
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                act_res = self.__m_state_store.m_update_active_nodes(
-                    [str(nid) for nid in raw_active]
-                )
-                if act_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        act_res.m_get_message(), code=act_res.m_get_code()
-                    )
-                updated_fields[SettingsJsonKeys.ACTIVE_NODES] = act_res.m_get_data()
-
-            if SettingsJsonKeys.UI in payload:
-                ui_res = Api_Apply_Ui_Layout_Update(
-                    self.__m_state_store, payload[SettingsJsonKeys.UI]
-                )
-                if ui_res.m_is_err():
-                    return ui_res
-                updated_fields[SettingsJsonKeys.UI] = ui_res.m_get_data()
-
-            if not updated_fields:
-                return ServiceResult.s_Err(
-                    ControllerConstants.MSG_LAYOUT_EMPTY,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-
-            updated_fields[ApiResponseKeys.SETTINGS_STATUS] = (
-                self.__m_state_store.m_get_sync_status().m_to_dict()
-            )
-            return ServiceResult.s_Ok(updated_fields, ControllerConstants.MSG_LAYOUT_UPDATED)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Layout update failed: {exc}")
         finally:
             pass

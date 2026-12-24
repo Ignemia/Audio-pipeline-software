@@ -200,12 +200,12 @@ To avoid audio dropouts (glitches, pops, xruns), data moving between threads use
 The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 workstation in [`frontend/webapp/`](./frontend/webapp) (legacy HTML mockup archived in `design/mockup_legacy/`) connected directly to the Python **HTTP Control API Server** (`src/api/`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees. Complete UI/UX interactions, socket shapes, docking algorithms, and cable routing physics are specified in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 
 ```
- [Mic Input] ──────► [ANC Filter] ──► [Noise Gate] ──► [AI Denoise] ──► [High Pass] ──► [Compressor] ──► [Graphic EQ] ──► [Limiter] ──► [Output]
-      │                   ▲                │                │               │              │               │              │            │
-      │   [ANC Mic In] ───┘                │                │               │              │               │              │            │
-      ▼                                    ▼                ▼               ▼              ▼               ▼              ▼            ▼
-   (Audition                            (Audition        (Audition       (Audition      (Audition       (Audition      (Audition    (Master Out)
-   Raw Mic)                              Gate Solo)       AI Solo)        HighPass)      Comp Solo)      EQ+RTA)        Limiter)
+ [Mic Input] ─► [ANC Filter] ─► [Noise Gate] ─► [Echo Canc.] ─► [High Pass] ─► [Speech Gate] ─► [AI Denoise] ─► [Graphic EQ] ─► [Limiter] ─► [Compressor] ─► [Output]
+      │              ▲               │               │              │               │                │                │             │              │             │
+      │ [ANC Mic In] ┘               │               │              │               │                │                │             │              │             │
+      ▼                              ▼               ▼              ▼               ▼                ▼                ▼             ▼              ▼             ▼
+  (Audition                      (Audition       (Audition      (Audition       (Audition        (Audition        (Audition     (Audition      (Audition    (Master Out)
+   Raw Mic)                      Gate Solo)      AEC Solo)      HighPass)      Speech Gate)      AI Solo)         EQ+RTA)       Limiter)      Comp Solo)
 ```
 
 ### Graph Components & Socket Architecture
@@ -228,8 +228,8 @@ The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 w
    - The audio graph is represented as a Directed Acyclic Graph (DAG).
    - Any link connection, disconnection, or rearrangement automatically re-computes the execution order via topological sort:
      $$\text{DAG} \rightarrow \text{Topological Order} \rightarrow [N_1, N_2, \dots, N_k]$$
-   - Default graph (Settings Schema V4, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Echo Cancellation} \rightarrow \text{Noise Gate} \rightarrow \text{AI Denoise} \rightarrow \text{High Pass} \rightarrow \text{Compressor} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Output}$.
-   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`denoise`, `eq`, `anc_input`, `anc_filter`) are locked out and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (user-requested base flow, 2026-12-08; the full workstation chain is `input -> gate -> aec -> denoise -> hpf -> speech_gate -> eq -> limiter -> comp -> output`. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
+   - Default graph (Settings Schema V4, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{Echo Cancellation} \rightarrow \text{High Pass} \rightarrow \text{Speech Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{Output}$.
+   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`eq`, `anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (user-requested base flow, 2026-12-08; the full workstation chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output`, with `denoise` directly after the speech gate since 2026-12-22. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
 
 ### 4.1 Basic vs. Advanced Mode Inheritance & Override Rules
 
@@ -242,7 +242,7 @@ The application provides two operational tiers: **Basic Mode** (safe, constraine
 
 To ensure real-time audio safety and eliminate gaming framerate degradation, the application includes a dedicated hardware profiling microservice:
 - **Tiers**: `⚡ Budget PC` (low-TDP / integrated GPU), `⚖️ Mid-Tier PC` (mid-range multi-core), `🚀 High-Tier Rig` (high-core count, discrete RTX GPU).
-- **Adaptive Denoise Policy**: Automatically suggests lightweight RNNoise ($<0.5\%$ CPU load) on Budget setups and offers full-band studio DeepFilterNet on High-Tier rigs.
+- **AI Denoise device and model**: chosen from what the computer really has (`InferenceDeviceCatalog`, `DenoiseHardwareAdvisor`), not from this tier; see `DSP_SPECIFICATION.md` section 4.
 - Can be manually overridden via the top preview ribbon simulator.
 
 ---
@@ -394,12 +394,27 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | Library | Responsibility | May import |
 | :--- | :--- | :--- |
 | `src/dsp_core` | Contracts (`AudioNode` with its guarded `process()` template + `apply_parameter_batch()`, `ServiceResult`, `StatusCode`, bypass contract `IBypassTransition` / `BypassAction` / `HardBypassSwitch`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), fault containment (`NodeFaultState`, `NodeFaultConstants`, `DspErrorText`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
-| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader`), click-free node bypass (`BypassCrossfader`) | `dsp_core` |
+| `src/common` | General helpers without any audio in them: `WorkerThread` (one background thread that can be stopped and started without ever running twice; use it for every new background loop), `TextEnum` (options read from text), `JsonNumber` (strict numbers from requests and files), `PresetCatalog` (preset lookup), `AtomicFileWriter`, `FileDigest`, `VerifiedFileFetcher` (download with a pinned SHA-256), `VisibleCommandRunner` and `ServiceActionCli` for the tools, `NodeIdNormalizer` | `dsp_core` |
+| `src/win32` | Windows calls through ctypes: `ComMethodCaller`, `GuidStruct`, `WindowsComApartmentScope`, `ProcessHandle`, `AudioThreadPriority`. Importing it is safe on every system | `dsp_core` |
+| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` with a linear or raised-cosine curve), `SwitchableSosFilter` (base of the detector filters in the gate and compressor), click-free node bypass (`BypassCrossfader`), and parts for heavy filters: `DryWetMixer` (click-free mix when the processed signal comes late), `SilenceSleepController` (rest while only silence arrives), `LateHopMonitor` (compute times and misses) | `dsp_core` |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `dsp_core`, `dsp_math` |
-| `src/dsp_nodes` | Node implementations and `DefaultNodeCatalog` (the single node list) | `dsp_core`, `dsp_math`, `dsp_output_controls` |
+| `src/dsp_inference` | Model inference shared by nodes: `OnnxSessionHost` (CPU or DirectML), pinned model files (`ModelAssetCatalog`, `ModelAssetLocator`), graphics adapter detection (`GpuAdapterProbe`), and the separate Inworld process (`SharedHopChannel`, `InworldHopHandler`, `InworldRuntimeLocator`; `DelayedHopHandler` holds what the CUDA and Mac handlers share). It must load without SciPy, because the Inworld process has none, so `dsp_math` is out of bounds | `dsp_core`, `common`, `win32` |
+| `src/dsp_nodes` | Node implementations and `DefaultNodeCatalog` (the single node list) | `dsp_core`, `dsp_math`, `dsp_output_controls`, `dsp_inference`, `common`, `win32` |
 | `src/dsp_graph` | DAG compilation and pipeline execution with audition, plus `PipelineFaultSummary` node fault aggregation | `dsp_core`, `dsp_math` |
 | `src/dsp_cli` | Offline runner: `py src/dsp_nodes/<node>/__init__.py -i in.wav -o out.wav -p settings.json [-r ref.wav]` | `dsp_core`, `dsp_math`, `dsp_nodes` |
 | host (`src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py`) | HTTP API, device I/O, settings, telemetry, composition root | any library, but never concrete node classes |
+
+**Separate Inworld process (M16).** The optional Inworld engine needs PyTorch and third-party GPU kernels, so it lives in its own environment (`.venv-inworld`, installed by `run.ps1 install-inworld`) and its own process. The app exchanges one 480-sample hop at a time over shared memory and two named events; a late or dead child is a failed hop, never a stalled audio thread. The process exits when the app does. It opens the NVIDIA card the user chose, not simply the first one.
+
+**Devices for noise removal (M16).** `InferenceDeviceCatalog` (`src/dsp_inference`) lists the processor, every graphics card by a stable identity, an Intel NPU and the graphics part of a Mac. `DenoiseModelMatrix` holds the allowed model and device pairs. `onnxruntime-directml` stays the normal package; `run.ps1 install-npu` replaces it with `onnxruntime-windowsml` and lets Windows download Intel's part. On a Mac, Inworld runs through MLX on one thread of the app (`MlxInworldEngine`), because the shared-memory channel of the child process needs Windows; `py tools/inworld_runtime/__init__.py install` puts hash-checked files into `assets/models/inworld-mlx/`.
+
+**State of a gate before a node (M16).** While the pipeline walks the chain, `Pipeline_Inject_Gate_State` (`src/dsp_graph`) passes the state of the nearest `IGateStateSource` and the delay in between to each `IUpstreamGateAware` node, without allocating. AI Denoise uses it to sleep while nobody speaks.
+
+**Settings files across versions.** `LocalJsonSettingsRepository` writes atomically and rotates `settings.json.bak`. When it upgrades an older file, it first keeps an untouched copy as `settings.v<schema>.json` (a second one gets the time in its name), because the rotating backup is overwritten by the second save. A file with a newer schema is renamed to `settings.v<schema>.json`, and the last file this version can read is used. `settings_status.notice` tells the page, which shows it once.
+
+**First-start question (M16).** `UsageProfileCatalog` and `UsageProfileService` (`src/config`) build a complete chain for six kinds of users. `ProfileController` serves `GET /api/profiles` and `POST /api/profiles/apply`; the profile passes the same checks as an imported settings file and is applied as one change. Sound devices and the chosen model and device stay.
+
+**One denoise model per session (M16).** `DenoiseSupervisor` (`src/app`) runs one non-daemon thread for the life of `main.py`. Every 2 s it asks the denoise node through `IFixedModelNode` what runs, shows the game-start warning (`GameWarningService`; a native window on its own thread, because Tk takes the focus from the game and can end the process), and restarts the whole app through `AppRestartService` (save, stop, start the same command line, leave) when the saved model or device is not the one that is loaded. The game warning appears only while a demanding model runs on the card that the game uses. The thread is not a daemon because the main thread ends before the new process has started. `GET /api/state` carries `instance` (the process id), so an open page notices the restart and reloads its settings.
 
 **Rules enforced by tests** (`tests/architecture/`): the import table above, no node package importing another node package (only `io_common` is shared by `mic_input` and `virtual_output`), one class per file except an explicit allow-list of small bundles, unchanged public names of the `aec` and `gate` packages. Host code reaches nodes only through `NodeRegistry` and capability interfaces (`LoopbackTargetResolver` decides loopback capture; `ICalibratable` powers `/api/nodes/gate/calibrate`).
 
@@ -421,7 +436,7 @@ resonant-audio/
 ├── DSP_SPECIFICATION.md
 ├── POC_DEVELOPMENT_PLAN.md
 ├── MANUAL_TESTING_PLAN.md      # Hardware test cases TC1–TC23 + --test-env guide
-├── KNOWN_DEFECTS.md            # Defect register (KD-001 … KD-012) & deferred improvements
+├── KNOWN_DEFECTS.md            # Defect register (KD-001 … KD-066) & deferred improvements
 ├── CHANGELOG.md
 ├── RUST_MIGRATION_GUIDE.md     # Rust blueprint (documentation only)
 ├── AGENTS.md                   # Binding agent/architecture rules
@@ -448,9 +463,11 @@ resonant-audio/
 ├── tools/
 │   ├── docs_extractor/         # AST/CFG + roadmap extractor for the docs deck (--verify drift gate)
 │   ├── check_frontend_standards/ # NPM check:standards bridge
-│   ├── model_fetcher/          # Explicit Silero VAD model download (SHA-pinned)
+│   ├── model_fetcher/          # Explicit model downloads with pinned SHA-256 (PinnedModelFetcher, SileroModelFetcher)
+│   ├── inworld_runtime/        # Installs the optional Inworld runtime (CUDA on Windows, MLX on a Mac)
+│   ├── npu_runtime/            # Installs the optional Windows ML runtime for an Intel NPU
 │   └── vad_training/           # 13-002 ResonantVAD-CNN toolchain (manifest, augmenter, teacher, dataset, model, trainer, ONNX exporter, benchmark, CLI; torch only in the training venv)
-├── assets/models/              # Downloaded models (Silero VAD; not committed)
+├── assets/models/              # Downloaded models (Silero VAD, denoise models; not committed)
 ├── tests/                      # unit, golden vectors, smoke, integration, architecture, API tests
 │   ├── golden/                 # Deterministic golden-vector baseline (npz) and recorder
 │   ├── smoke/                  # Per-library smoke tests on tests/samples/speaker_1_clean_48k.wav
@@ -461,34 +478,37 @@ resonant-audio/
 ├── installer/                  # Packaging placeholder (M21)
 └── src/
     ├── __init__.py
-    ├── api/                    # one class per directory (38): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers, SSE/stream services, HostOriginGuard, DebugController
-    │   api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, base_api_controller,
-    │   browser_audio_stream_service, controller_constants, device_controller, engine_control_controller,
-    │   graph_controller, graph_edge_parser, graph_edge_parser_constants, health_controller,
+    ├── api/                    # one class per directory (49): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants,
+    │   base_api_controller, browser_audio_stream_service, controller_constants, debug_controller,
+    │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, graph_controller,
+    │   graph_edge_parser, graph_edge_parser_constants, health_controller, host_origin_guard,
     │   http_control_server_service, http_server_constants, http_status_mapper, i_recording_file_resolver,
-    │   mime_type_catalog, node_id_normalizer, output_routing_constants, output_routing_controller,
-    │   recording_controller, resonant_http_request_handler, settings_controller, static_asset_service,
-    │   telemetry_controller,
-    │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service,
-    │   sse_client_registry, sse_client_channel, sse_packet_serializer, host_origin_guard,
-    │   debug_controller, debug_route_constants
-    │   # planned (M13): vad_hook_*
-    ├── audio/                  # one class per directory (55): engine, devices, ring/stream, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
-    │   audio_device_info, audio_engine_config, audio_engine_constants, audio_engine_service, com_guard_constants,
+    │   i_sse_stream_service, input_reconnect_constants, input_reconnect_pass, mime_type_catalog, model_controller,
+    │   model_download_service, output_reconnect_supervisor, output_routing_constants, output_routing_controller,
+    │   profile_controller, recording_controller, resonant_http_request_handler, settings_controller,
+    │   settings_layout_updater,
+    │   sse_client_channel, sse_client_registry, sse_packet_serializer, static_asset_service, telemetry_controller,
+    │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
+    │   vad_hook_broadcaster_service, vad_hook_constants, vad_hook_controller
+    ├── audio/                  # one class per directory (52): engine, devices, ring/stream, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
+    │   audio_device_info, audio_engine_config, audio_engine_constants, audio_engine_service, audio_package_info,
     │   command_executor_constants, device_constants, device_discovery_service, device_json_keys,
-    │   dual_track_recorder_service, hardware_output_bus, hardware_output_stream_service, i_audio_backend_provider,
-    │   i_audio_stream_factory, i_loopback_stream, i_loopback_stream_factory, i_managed_audio_stream,
-    │   i_node_command_executor, inline_command_executor, loopback_device_info, loopback_diagnostics, loopback_packet,
-    │   loopback_reference_service, loopback_target, loopback_target_resolver, master_output_constants,
-    │   pending_command, recorder_constants, recording_manifest, recording_manifest_keys, ring_buffer_constants,
-    │   ring_buffer_keys, ring_buffer_metrics, sound_device_backend_provider, sound_device_managed_stream,
-    │   sound_device_stream_factory, spsc_ring_buffer, virtual_cable_constants, virtual_cable_detector,
-    │   wasapi_com_vtable_caller, wasapi_guid_struct, wasapi_loopback_constants, wasapi_loopback_enumerator,
-    │   wasapi_loopback_stream, wasapi_loopback_stream_factory, wasapi_prop_variant_struct,
-    │   wasapi_property_key_struct, wasapi_silent_render_keeper, wav_track_writer, wave_format_ex_struct,
-    │   wave_format_extensible_struct, windows_com_apartment_scope, worker_command_executor
+    │   dual_track_recorder_service, float32_wav_file_writer, hardware_output_bus, hardware_output_stream_service,
+    │   i_audio_backend_provider, i_audio_stream_factory, i_loopback_stream, i_loopback_stream_factory,
+    │   i_managed_audio_stream, i_node_command_executor, inline_command_executor, loopback_device_info,
+    │   loopback_diagnostics, loopback_packet, loopback_reference_service, loopback_target, loopback_target_resolver,
+    │   master_output_constants, pending_command, recorder_constants, recording_manifest, recording_manifest_keys,
+    │   ring_buffer_constants, ring_buffer_keys, ring_buffer_metrics, sound_device_backend_provider,
+    │   sound_device_managed_stream, sound_device_stream_factory, spsc_ring_buffer, virtual_cable_constants,
+    │   virtual_cable_detector, wasapi_com_vtable_caller, wasapi_loopback_constants, wasapi_loopback_enumerator,
+    │   wasapi_loopback_stream, wasapi_loopback_stream_factory, wasapi_prop_variant_struct, wasapi_property_key_struct,
+    │   wasapi_silent_render_keeper, wav_track_writer, wave_format_ex_struct, wave_format_extensible_struct,
+    │   worker_command_executor
     ├── dsp_core/               # Contracts: StatusCode, ServiceResult, AudioNode, NodeTelemetry, capability interfaces,
     │   │                       #   NodeRegistry, NodeIds, NodeMeta, NodeFaultState circuit breaker (no dependencies)
+    │   │                       #   IAsyncWorkerNode, IFixedModelNode, IDenoiseStatusSource, ILatencyReportingNode,
+    │   │                       #   IGateStateSource, IUpstreamGateAware
     │   │                       #   IBypassTransition, HardBypassSwitch (node bypass)
     │   │                       #   DspLog facade, IDspLogSink, DspEventRing, DspObjectRing, DspEventCatalog,
     │   │                       #   DspComponentRegistry, IAudioTapSink (logging lanes and debug tap, section 6c)
@@ -498,9 +518,22 @@ resonant-audio/
     │   │                       #   ParameterSmoother, DC blocker, SOS cascade + Butterworth design, FFT/STFT, resampler,
     │   │                       #   delay line, hop framer, SubWindowMinimum, ScratchBuffer, SlidingWindowMin,
     │   │                       #   CascadedBoxSmoother, TruePeakOversampler, KWeightingLoudnessMeter, HighPassSosDesigner,
-    │   │                       #   SmoothedHighPassCascade, HighPassSlopeCrossfader, ParametricCrossfader, BypassCrossfader
+    │   │                       #   SmoothedHighPassCascade, HighPassSlopeCrossfader, ParametricCrossfader, BypassCrossfader,
+    │   │                       #   SwitchableSosFilter, DryWetMixer, SilenceSleepController, LateHopMonitor
     │   │                       #   (depends on dsp_core)
     │   └── (one class per file)
+    ├── dsp_inference/          # one class per directory (23): Model inference shared by nodes (section 10); no dsp_math, loads without SciPy
+    │   delayed_hop_handler, gpu_adapter_info, gpu_adapter_probe, gpu_bus_locator, gpu_scheduling_priority,
+    │   i_hop_handler, inference_constants, inference_device_catalog, inference_device_info, inworld_child_main,
+    │   inworld_child_process, inworld_hop_handler, inworld_runtime_locator, inworld_runtime_probe, mlx_hop_handler,
+    │   mlx_runtime_locator, model_asset_catalog, model_asset_locator, model_asset_spec, npu_probe, onnx_session_host,
+    │   shared_hop_channel, windows_ml_catalog
+    ├── common/                 # one class per directory (9): General helpers without audio: threads, files, downloads, tool commands
+    │   atomic_file_writer, file_digest, json_number, node_id_normalizer, preset_catalog, service_action_cli,
+    │   verified_file_fetcher, visible_command_runner, worker_thread
+    ├── win32/                  # one class per directory (6): Windows calls through ctypes; safe to import on every system
+    │   audio_thread_priority, com_guard_constants, com_method_caller, guid_struct, process_handle,
+    │   windows_com_apartment_scope
     ├── dsp_output_controls/    # Level stages: GainStage, CeilingCap, HeadroomMeter, SafetyLimiter behind ILevelStage
     ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI); one class per sub-directory
     │   ├── aec/            # aec_constants, aec_param_keys, aec_parameter_config, aec_preset_catalog,
@@ -519,19 +552,28 @@ resonant-audio/
     │   │                          limiter_telemetry_keys, peak_limiter_node
     │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
     │   │                          hpf_preset_catalog, hpf_telemetry_keys
-    │   ├── speech_gate/    # gate_fade_envelope, heuristic_vad_runner, model_asset_locator, onnx_session_host,
+    │   ├── speech_gate/    gate_fade_envelope, gate_scratch_buffers, heuristic_vad_runner, resonant_cnn_constants, resonant_cnn_runner,
     │   │                          silero_vad_runner, speech_decision_engine, speech_gate_constants,
     │   │                          speech_gate_event_ring, speech_gate_node, speech_gate_param_keys,
-    │   │                          speech_gate_parameter_config, speech_gate_preset_catalog,
-    │   │                          speech_gate_state_machine, speech_gate_telemetry_keys, speech_level_gate,
-    │   │                          speech_probability_smoother, vad_edge_publisher, vad_inference_worker,
-    │   │                          vad_model_runner, vad_runner_factory
+    │   │                          speech_gate_parameter_config, speech_gate_preset_catalog, speech_gate_state_machine,
+    │   │                          speech_gate_telemetry_keys, speech_level_gate, speech_probability_smoother,
+    │   │                          streaming_cmvn, vad_edge_publisher, vad_inference_worker, vad_model_runner,
+    │   │                          vad_runner_factory
     │   ├── mic_input/      # mic_input_node
     │   ├── virtual_output/ # virtual_output_node
     │   ├── io_common/      # io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog
     │   ├── passthrough/    # passthrough_audio_node, passthrough_constants
     │   ├── class_node_factory/, default_node_catalog/, catalog_entry/   # the single list of nodes (NodeRegistry entries)
-    │   └── (planned: eq/, denoise/, anc_input/, anc_filter/, custom_node/)
+    │   ├── denoise/        denoise_constants, denoise_engine, denoise_engine_choice, denoise_engine_factory,
+    │   │                          denoise_engine_loader, denoise_engine_planner, denoise_engine_qualifier,
+    │   │                          denoise_hardware_advisor, denoise_inference_worker, denoise_model_matrix,
+    │   │                          denoise_node, denoise_output_check, denoise_param_keys, denoise_parameter_config,
+    │   │                          denoise_preset_catalog, denoise_preview_copies, denoise_priority_controller,
+    │   │                          denoise_rest_controller,
+    │   │                          denoise_speed_check, denoise_status_reporter, denoise_stream_aligner,
+    │   │                          denoise_telemetry_keys, dpdf_net_engine, fast_enhancer_engine,
+    │   │                          i_denoise_engine_factory, inworld_engine, mlx_inworld_engine, paired_hop_engine
+    │   └── (planned: eq/, anc_input/, anc_filter/, custom_node/)
     ├── dsp_graph/              # AudioGraphService (DAG, Kahn sort), AudioPipelineService (audition, crossfade),
     │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state)
     │   └── (one class per file)
@@ -542,19 +584,27 @@ resonant-audio/
     │                           #   TelemetryTraceRecorder, DebugSampleCaptureService, DebugSampleManifest, DebugRetentionPolicy
     │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     ├── (planned, not yet created) hardware/ profiler, scripting/ sandbox API, mcp/ server
-    ├── app/                    # app_launch_options, application_launcher, cli_argument_parser_service, default_pipeline_catalog, diagnostics_bootstrapper, launcher_constants, main_entry_point
-    ├── config/                 # one class per directory (43):
-    │   default_settings_factory, environment_constants, environment_json_keys, global_settings_model,
-    │   i_settings_repository, import_classification, import_domain_messages, import_field_domain,
-    │   import_report_constants, import_report_json_keys, import_report_paths, in_memory_settings_repository,
-    │   local_json_settings_repository, node_position2_d, node_settings_model, numeric_clamp_helper,
-    │   output_routing_settings, pipeline_state_store_service, report_value_formatter, runtime_environment_policy,
-    │   settings_export_constants, settings_export_service, settings_graph_merger, settings_import_constants,
-    │   settings_import_entry, settings_import_report, settings_import_service, settings_json_keys,
-    │   settings_load_outcome, settings_path_resolver, settings_runtime_hydrator, settings_schema_constants,
-    │   settings_schema_migrator, settings_sync_status, settings_value_domain_constants,
-    │   settings_value_domain_resolver, state_store_constants, state_store_json_keys, storage_constants,
-    │   storage_json_keys, tolerant_settings_loader, ui_window_settings, user_settings_document
+    ├── app/                    # one class per directory (29): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
+    │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
+    │   cli_argument_parser_service, default_pipeline_catalog, denoise_api_wiring, denoise_supervisor,
+    │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
+    │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
+    â”‚   game_warning_theme_constants,
+    │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
+    │   running_game_detector, settings_api_wiring, speech_gate_api_wiring
+    ├── config/                 # one class per directory (49):
+    │   canvas_layout_constants, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
+    │   global_settings_model, i_settings_repository, import_classification, import_domain_messages,
+    │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths,
+    │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,
+    │   numeric_clamp_helper, output_routing_settings, pipeline_state_store_service, report_value_formatter,
+    │   runtime_environment_policy, settings_export_constants, settings_export_service, settings_graph_merger,
+    │   settings_import_constants, settings_import_entry, settings_import_report, settings_import_service,
+    │   settings_json_keys, settings_load_outcome, settings_path_resolver, settings_runtime_hydrator,
+    │   settings_schema_constants, settings_schema_migrator, settings_sync_status, settings_value_domain_constants,
+    │   settings_value_domain_resolver, settings_version_archive, state_store_constants, state_store_json_keys,
+    │   storage_constants, storage_json_keys, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,
+    │   usage_profile_service, user_settings_document
     └── visualizer/             # meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue  (RTA analyzer planned, M15)
 
 frontend/
@@ -565,7 +615,11 @@ frontend/
 
 tools/
     ├── check_frontend_standards/ # NPM check:standards bridge to FrontendStandardsScanner
-    └── docs_extractor/         # Strict-Python AST + per-function CFG extractor -> docs/deck_data/ (--verify CI gate)
+    ├── docs_extractor/         # Strict-Python AST + per-function CFG extractor -> docs/deck_data/ (--verify CI gate)
+    ├── model_fetcher/          # PinnedModelFetcher, SileroModelFetcher
+    ├── inworld_runtime/        # IRuntimeInstaller, InworldRuntimeCli and the CUDA and Mac installers
+    ├── npu_runtime/            # NpuRuntimeInstaller
+    └── vad_training/           # ResonantVAD-CNN training toolchain
 ```
 
 > **Enforced Structure (2026 Standards Overhaul)**: Every class across `src/`, `tools/`, and `tests/support/` lives in its own `<class_snake_case>/<class_snake_case>.py` package (`500` lines hard / `250` soft), uses Extended Hungarian notation (`s_Upper`, `c_Upper`, `m_snake`, `__m_snake`), returns explicit non-`None` typed outputs, and enforces `docstring` + `try...except...finally` guards. Frontend code strictly allows `vue`, `lodash`/`lodash-es`, `three`, and `axios`, with `.ra-*` / `.is-*` / `.has-*` BEM Stylus classes (`#id` selectors forbidden in `.styl`). Validated continuously by `tests/architecture/` (`test_dependencies.py`, `test_module_layout.py`, `test_standards.py`, `test_docs_sync.py`).

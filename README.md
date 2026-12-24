@@ -8,7 +8,7 @@
 > - **Placeholder Name**: *ResonantAudio* is just an AI-generated working title used for prototyping so there is something concrete to reference. An original, creative name will be chosen during the Rust migration.  
 > - **How This Is Built**: Built via **agentic coding**—primarily **Google Gemini**, with **Claude** and **Qwen** helping occasionally (especially when Gemini tokens run low). I stay hands-on across the pipeline, enforcing strict code-quality standards and reviewing plans and UML diagrams (`docs/plans/`) so it stays clean.
 
-ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor; graphic EQ with live spectrum and AI denoise are planned), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
+ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor, AI denoise in testing; graphic EQ with live spectrum is planned), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
 
 > [!IMPORTANT]
 > **Status (2026-12-21): first pre-alpha release, [`v0.1.0-pre-alpha.1`](./docs/releases/v0.1.0-pre-alpha.1.md).** Python POC, Phases 1–3 of 5 completed (some manual hardware checks are in [`BACKLOG.md`](./BACKLOG.md)). Phase 3 nodes `mic_input`, `virtual_output`, `aec`, `hpf`, `gate`, `comp`, `limiter` and `speech_gate` are implemented; M13 also ships the push-to-talk hook and the model download; the own-CNN toolchain is built but not trained yet. Live status: [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) and the docs deck (`docs/plans/index.html`).
@@ -26,6 +26,23 @@ ResonantAudio was born out of frustration with the current state of consumer and
 - **Expensive or Non-Existent Solutions**: Professional broadcast audio software is either locked behind expensive subscription paywalls, tied to proprietary hardware, or overly complex.
 
 **ResonantAudio's Mission**: Create a clean, lightweight microphone processing app that **very simply just works** out of the box—no bloatware, no multi-hour setup guides, zero hardware lock-in, and full freedom to change every single setting, audition individual effects, and rewire the processing pipeline in a visual node graph.
+
+---
+
+## 👥 Who It Is For
+
+If you talk into a microphone, this is for you. Six people keep our decisions honest:
+
+| Person | What they need |
+| :--- | :--- |
+| **The after-work League player** with an old PC and a cheap microphone | to be understood without the game slowing down |
+| **The cinematic streamer** with a great microphone and a fully used graphics card | the last bit of noise gone, the voice untouched |
+| **The Discord streamer** who plays competitively | good sound without losing frames |
+| **The headset gamer** whose friends complain about the noise | whispers kept, shouting tamed, noise gone |
+| **The meeting engineer** who shares CAD models all day | every word understood through a meeting-room microphone |
+| **The therapist** on a Mac Studio with a webcam microphone or earbuds | a calm, natural voice for every client |
+
+They are examples, not a limit. Their full stories, and what is still missing for each, are in [`docs/USER_STORIES.md`](./docs/USER_STORIES.md).
 
 ---
 
@@ -64,9 +81,10 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ **Peak limiter and compressor** (M12): "boost whispers, limit yells" leveler, soft-knee compressor, lookahead true-peak limiter.
 - ✅ **Neural speech gate** (M13): Silero v5 ONNX (heuristic fallback) on an async worker, minimum voice level, close delay, onset protection, 20–4000 ms lookahead. The model is downloaded on request from the panel (hash-verified), never bundled.
 - ✅ **Push-to-talk hook** (M13): multi-client SSE stream `GET /api/hooks/vad/stream` with a fail-safe release, plus `/api/hooks/vad/status` and a test endpoint.
+- ✅ **AI Denoise** (M16): DPDFNet on the processor, FastEnhancer on any graphics card or an NPU, Inworld on NVIDIA cards in its own process. Models are downloaded on request (hash-verified), never bundled.
 - 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped and the backend cannot be selected yet.
 - ⚪ Push-to-talk scanner for labeled recordings (13-005, planned for the last prototype stage).
-- ⚪ Graphic EQ with live RTA (M14/M15), RNNoise / DeepFilterNet denoise (M16), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
+- ⚪ Graphic EQ with live RTA (M14/M15), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
 
 ### Workstation GUI (`frontend/webapp/`, served by `main.py`)
 - ✅ Vue 3 + Vite + TypeScript + Stylus node-graph canvas: drag-and-drop nodes, adaptive pin docking, Bezier patch cables, Basic/Advanced popups for every node.
@@ -96,7 +114,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
    /api/devices, /api/output-routing, …
 ```
 
-Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` ← `dsp_output_controls` ← `dsp_nodes`; `dsp_graph` and `dsp_cli` on top; host code (`api`, `audio`, `config`, `visualizer`, `app`, `main.py`) reaches nodes only through `NodeRegistry` and capability interfaces. Details: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` ← `dsp_output_controls` ← `dsp_nodes`; `dsp_graph` and `dsp_cli` on top; `common` and `win32` hold general helpers and Windows calls; host code (`api`, `audio`, `config`, `visualizer`, `app`, `main.py`) reaches nodes only through `NodeRegistry` and capability interfaces. Details: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ---
 
@@ -104,14 +122,15 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 
 | File | Content |
 | :--- | :--- |
+| [`docs/USER_STORIES.md`](./docs/USER_STORIES.md) | Who the app is for: six people, their needs and when we have succeeded |
 | [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) | Roadmap: 5 phases / 21 milestones, task checklists, hardware verification checklist, session pointer |
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Threads, ring buffers, DAG services, audition matrix, output routing, source tree and library rules |
 | [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) | Algorithms, equations and parameters of every node |
 | [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md) | Workstation UI, node canvas, popups, REST routes used by the webapp |
 | [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) | Research grounding (DOIs/URLs) required before any DSP stage is planned |
 | [`docs/plans/`](./docs/plans/) | Plan documents per milestone/task (as-built and in-review); deck data in `docs/deck_data/plans/` |
-| [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC25) and the `--test-env` guide |
-| [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-059`) and deferred improvements |
+| [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC28) and the `--test-env` guide |
+| [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-066`) and deferred improvements |
 | [`BACKLOG.md`](./BACKLOG.md) | Finished work whose manual hardware tests were deferred; report bugs in it as GitHub issues |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Change history |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Setup, quality gates, test-writing rules, commit signing |
@@ -154,6 +173,8 @@ The server runs in the background. Its console output goes to the git-ignored `.
 | `.\run.ps1` | Starts with all nodes: `main.py -w 8765 -hl` |
 | `.\run.ps1 restart` | Use after `git pull`. Stops the server, re-runs setup if the requirements changed or the model is missing, then starts again with the previous flags. |
 | `.\stop.ps1` (= `.\run.ps1 stop`) | Stops the background server, including one started by hand from this folder. |
+| `.\run.ps1 install-inworld` / `remove-inworld` | Optional, high-end NVIDIA only: installs the Inworld noise remover (several GB) into `.venv-inworld`, or deletes it. |
+| `.\run.ps1 install-npu` / `remove-npu` | Optional, not tried yet: lets noise removal use an Intel NPU (Core Ultra 200 or newer, Windows 11 24H2), or goes back to the normal packages. Stop the server first. |
 | `.\run.ps1 status` / `logs [--follow]` | `status` shows the URL, the flags and the speech-gate backend, which should be `silero_onnx (model_loaded: true)`. |
 
 Options: `--port N`, `--setup` (always run setup first), and any `main.py` flag such as `--dev`, `--telemetry`, `--no-persist`, `--config-dir <dir>` or `--debug-dir <dir>`. Use the same commands with `./run.sh` on Linux/macOS. On Windows, `stop` terminates the process, so the runtime log can lose its last 10 s. `run.sh` sends SIGINT first, which allows a clean shutdown.
@@ -215,11 +236,11 @@ CI: `.github/workflows/tests.yml` (lint; Windows Python 3.12–3.14 required, Wi
 | **POC Phase 1** | Scaffolding, HTTP server, settings store, telemetry endpoint (M01–M04) | ✅ Implemented |
 | **POC Phase 2** | Devices, ring buffers, monitor, telemetry, DAG, audition, A/B recorder (M05–M08) | ✅ Implemented |
 | **POC Phase 3** | Core vocal DSP nodes (M09–M13) | ✅ Implemented (own CNN training deferred) |
-| **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC (M14–M17) | ⚪ Pending |
+| **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC (M14–M17) | 🟡 AI denoise (M16) implemented |
 | **POC Phase 5** | Multi-instance nodes, script node, MCP server, presets, packaging (M18–M21) | 🟡 21-001A and 21-002A landed |
 | **Rust** | `cpal` + `rtrb` native MVP, then cross-platform | ⚪ Documentation only ([`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md)) |
 
 ---
 
 ## 📄 License
-Dual-licensed under Apache-2.0 OR MIT (declared in `pyproject.toml`).
+The Python version is experimental and completely free and open source under [AGPL-3.0-or-later](./LICENSE). The planned Rust version will be a closed-source application, bought once per major version and without DRM. Details, and why: [LICENSING.md](./LICENSING.md). Third-party parts: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

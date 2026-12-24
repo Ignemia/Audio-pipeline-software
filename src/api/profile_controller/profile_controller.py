@@ -1,0 +1,88 @@
+"""REST access to the first-start question "What do you mostly do?"."""
+
+from collections.abc import Callable
+
+from src.api.api_response_keys import ApiResponseKeys
+from src.api.api_route import ApiRoute
+from src.api.api_route_constants import ApiRouteConstants
+from src.api.api_router import ApiRouter
+from src.api.base_api_controller import BaseApiController
+from src.api.enums import HttpMethod
+from src.config import (
+    SettingsSchemaConstants,
+    UsageProfile,
+    UsageProfileCatalog,
+    UsageProfileService,
+)
+from src.dsp_core import ServiceResult, StatusCode
+
+
+class ProfileController(BaseApiController):
+    """Exposes GET /api/profiles and POST /api/profiles/apply."""
+
+    KEY_PROFILE: str = "profile"
+    KEY_EARBUDS: str = "earbuds"
+    MSG_APPLIED: str = "Your microphone is set up"
+
+    def __init__(self, service: UsageProfileService, delay_ms: Callable[[], float]) -> None:
+        """delay_ms returns how long the nodes hold the voice back at this moment."""
+        try:
+            self.__m_service: UsageProfileService = service
+            self.__m_delay_ms: Callable[[], float] = delay_ms
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize ProfileController") from exc
+        finally:
+            pass
+
+    def m_register_routes(self, router: ApiRouter) -> bool:
+        """Register both routes."""
+        try:
+            listed = router.m_register_route(
+                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_PROFILES, self.m_get_profiles)
+            )
+            applied = router.m_register_route(
+                ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_PROFILES_APPLY, self.m_apply)
+            )
+            return listed and applied
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_profiles(
+        self, _params: dict[str, str], _payload: dict[str, object]
+    ) -> ServiceResult[dict[str, object]]:
+        """Return the choices, the saved answer and the delay of the voice."""
+        try:
+            return ServiceResult.s_Ok(
+                {
+                    ApiResponseKeys.PROFILES: UsageProfileCatalog.s_List(),
+                    ApiResponseKeys.PROFILE_CURRENT: self.__m_service.m_get_current(),
+                    ApiResponseKeys.PROFILE_DELAY_MS: self.__m_delay_ms(),
+                },
+                "",
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Profiles query failed: {exc}")
+        finally:
+            pass
+
+    def m_apply(
+        self, _params: dict[str, str], payload: dict[str, object]
+    ) -> ServiceResult[dict[str, object]]:
+        """Set up the chain of a profile, or remember that the user keeps their settings."""
+        try:
+            profile = UsageProfile.s_TryFromStr(payload.get(self.KEY_PROFILE))
+            earbuds = payload.get(self.KEY_EARBUDS, False)
+            if profile in (None, UsageProfile.NOT_ASKED) or not isinstance(earbuds, bool):
+                return ServiceResult.s_Err(
+                    SettingsSchemaConstants.MSG_INVALID_PROFILE, StatusCode.INVALID_PARAMETER
+                )
+            applied = self.__m_service.m_apply(profile, earbuds)
+            if applied.m_is_err():
+                return applied
+            return ServiceResult.s_Ok(applied.m_get_data() or {}, self.MSG_APPLIED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Profile failed: {exc}")
+        finally:
+            pass

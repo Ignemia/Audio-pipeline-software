@@ -3,9 +3,12 @@
 import numpy as np
 from scipy import signal
 
-from src.dsp_core import AudioNode, IReferenceAwareNode, NodeConfigMode
+from src.dsp_core import AudioNode, IReferenceAwareNode, NodeConfigMode, NodeIds
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from tests.support.bypass_test_constants import BypassTestConstants as B
+from tests.support.denoise_harness import DenoiseHarness
+from tests.support.fake_denoise_engine import FakeDenoiseEngine
+from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 from tests.support.hpf_click_meter import HpfClickMeter
 
 
@@ -14,8 +17,14 @@ class BypassProbe:
 
     @staticmethod
     def s_Node(node_id: str, params: dict[str, object], fs: int = B.FS) -> AudioNode:
-        """Build a catalog node in Advanced mode with params applied."""
+        """Build a catalog node in Advanced mode with params applied.
+
+        AI Denoise gets a loaded fake engine; without one it has no delayed path to fade.
+        """
         try:
+            if node_id == NodeIds.DENOISE:
+                factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
+                return DenoiseHarness.s_Make(factory, params, fs)
             classes = {e.m_meta.m_node_id: e.m_node_class for e in DefaultNodeCatalog.s_Entries()}
             node = classes[node_id](node_id=node_id, name=node_id, sample_rate=fs)
             assert node.m_set_config_mode(NodeConfigMode.ADVANCED)

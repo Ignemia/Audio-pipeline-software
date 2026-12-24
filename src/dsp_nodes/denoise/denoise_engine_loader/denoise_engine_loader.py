@@ -1,0 +1,309 @@
+"""Loads the one engine of the session, once, away from the audio thread."""
+
+import threading
+from collections.abc import Callable
+
+from src.common import WorkerThread
+from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_inference import InferenceDeviceKey
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
+from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
+from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
+from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseHealth
+from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
+
+
+class DenoiseEngineLoader:
+    """Remembers what was asked for and what runs, so a later change can ask for a restart."""
+
+    def __init__(self, factory: IDenoiseEngineFactory, worker: DenoiseInferenceWorker) -> None:
+        """Nothing is loaded yet."""
+        try:
+            self.__m_factory: IDenoiseEngineFactory = factory
+            self.__m_worker: DenoiseInferenceWorker = worker
+            self.__m_qualifier: DenoiseEngineQualifier = DenoiseEngineQualifier(factory)
+            self.__m_lock: threading.Lock = threading.Lock()
+            self.__m_choice: DenoiseEngineChoice | None = None
+            self.__m_preview_model: str = ""
+            self.__m_request: tuple[str, str] = ("", "")
+            self.__m_attempted: bool = False
+            self.__m_loading: bool = False
+            self.__m_no_model: bool = False
+            self.__m_message: str = DenoiseConstants.MSG_WAITING
+            self.__m_wake: threading.Event = threading.Event()
+            self.__m_job: tuple[str, str, int, Callable[[], bool]] | None = None
+            self.__m_thread: WorkerThread = WorkerThread(
+                DenoiseConstants.LOADER_THREAD_NAME, self.__m_serve
+            )
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize DenoiseEngineLoader") from exc
+        finally:
+            pass
+
+    def m_use_processor(self, original: DenoiseEngineId | None) -> bool:
+        """Preview copies: a DPDFNet model on the processor, whatever the live voice uses."""
+        try:
+            keep = original == DenoiseEngineId.DPDFNET_2
+            model = DenoiseEngineId.DPDFNET_2 if keep else DenoiseEngineId.DPDFNET_8
+            self.__m_preview_model = model.value
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_load(
+        self,
+        model: str,
+        device: str,
+        host_rate: int,
+        on_loaded: Callable[[], bool] | None = None,
+    ) -> ServiceResult[bool]:
+        """Choose, start and time the engine; takes seconds, a first NPU start up to a minute.
+
+        It counts as loading until on_loaded is through, so no false fault shows in between.
+        """
+        try:
+            with self.__m_lock:
+                self.__m_attempted = True
+                self.__m_loading = True
+                self.__m_message = DenoiseConstants.MSG_LOADING
+                result = self.__m_load_locked(model, device, host_rate)
+                if result.m_is_err():
+                    self.__m_message = result.m_get_message()
+            self.__m_log_outcome(result)
+            if result.m_is_ok() and on_loaded is not None:
+                on_loaded()
+            return result
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            self.__m_loading = False
+
+    def __m_log_outcome(self, result: ServiceResult[bool]) -> bool:
+        """Write which model runs, or why none does, to the log."""
+        try:
+            choice = self.__m_choice
+            if result.m_is_err() or choice is None:
+                return DspLog.s_Warning(result.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+            return DspLog.s_Info(
+                result.m_get_message(),
+                DenoiseConstants.LOG_COMPONENT,
+                running=choice.m_describe(),
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_load_locked(self, model: str, device: str, host_rate: int) -> ServiceResult[bool]:
+        """Body of m_load: take the first choice that starts and is fast enough."""
+        try:
+            is_preview = bool(self.__m_preview_model)
+            if is_preview:
+                model, device = self.__m_preview_model, InferenceDeviceKey.CPU.value
+            planned = self.__m_factory.m_plan(model, device)
+            choices = planned.m_get_data() or ()
+            self.__m_no_model = planned.m_is_err() or not choices
+            if self.__m_no_model:
+                return ServiceResult.s_Err(planned.m_get_message(), StatusCode.ERROR, False)
+            if self.__m_worker.m_is_running():
+                return ServiceResult.s_Err(
+                    DenoiseConstants.MSG_STILL_RUNNING, StatusCode.ERROR, False
+                )
+            problems: list[str] = []
+            for choice in choices:
+                started = self.__m_qualifier.m_start(choice, is_preview)
+                engine = started.m_get_data()
+                if started.m_is_err() or engine is None:
+                    reason = started.m_get_message()
+                    DspLog.s_Warning(
+                        reason, DenoiseConstants.LOG_COMPONENT, refused=choice.m_describe()
+                    )
+                    problems.append(
+                        DenoiseConstants.MSG_NOT_USABLE.format(
+                            choice=choice.m_describe(), reason=reason
+                        )
+                    )
+                    continue
+                taken = self.__m_worker.m_configure(host_rate, engine)
+                if taken.m_is_err():
+                    engine.m_close()
+                    return taken
+                self.__m_choice = choice
+                self.__m_request = (model, device)
+                self.__m_message = planned.m_get_message()
+                if problems:
+                    used = DenoiseConstants.MSG_USED.format(choice=choice.m_describe())
+                    self.__m_message = f"{problems[0]}. {used}"
+                return ServiceResult.s_Ok(True, self.__m_message)
+            message = f"{DenoiseConstants.MSG_STAYS_OFF}. {problems[-1]}"
+            return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_arm(self) -> bool:
+        """Before audio runs: start the thread that waits for m_request."""
+        try:
+            return self.__m_thread.m_start().m_is_ok()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_disarm(self) -> bool:
+        """Audio stopped: end the waiting thread; a load that is under way still finishes."""
+        try:
+            return self.__m_thread.m_stop(DenoiseConstants.LOADER_STOP_WAIT_S).m_is_ok()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_request(
+        self, model: str, device: str, host_rate: int, on_loaded: Callable[[], bool]
+    ) -> bool:
+        """Audio thread: hand the load to the armed thread, once. Starts no thread."""
+        try:
+            if self.__m_attempted or not self.__m_thread.m_is_running():
+                return False
+            self.__m_attempted = True
+            self.__m_loading = True
+            self.__m_job = (model, device, host_rate, on_loaded)
+            self.__m_wake.set()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_serve(self) -> bool:
+        """Thread body: load whatever was requested, also a request made just before a stop."""
+        try:
+            while self.__m_thread.m_should_run():
+                if self.__m_wake.wait(DenoiseConstants.LOADER_IDLE_S):
+                    self.__m_load_requested()
+            return self.__m_load_requested()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_load_requested(self) -> bool:
+        """Loader thread: run the waiting request, if there is one."""
+        try:
+            self.__m_wake.clear()
+            job, self.__m_job = self.__m_job, None
+            return job is not None and self.m_load(*job).m_is_ok()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_forget_failure(self) -> bool:
+        """Allow another attempt; ignored once an engine runs."""
+        try:
+            if self.__m_choice is None and not self.__m_loading:
+                self.__m_attempted = False
+                self.__m_no_model = False
+                self.__m_message = DenoiseConstants.MSG_WAITING
+            return not self.__m_attempted
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_retry_when_installed(self, model: str, device: str) -> bool:
+        """Status thread: a download has finished, so the next audio block may load it."""
+        try:
+            if not self.__m_no_model or self.__m_loading:
+                return False
+            return self.__m_factory.m_plan(model, device).m_is_ok() and self.m_forget_failure()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_unload(self) -> bool:
+        """Close the engine (preview copies only)."""
+        try:
+            self.__m_choice = None
+            self.__m_attempted = False
+            return self.__m_worker.m_close_engine()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_loading(self) -> bool:
+        """Return True while an engine starts."""
+        try:
+            return self.__m_loading
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_engine_id(self) -> DenoiseEngineId | None:
+        """Return the engine of this session, or None."""
+        try:
+            return self.__m_choice.m_engine_id if self.__m_choice is not None else None
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_get_message(self) -> str:
+        """Return why nothing runs, or why another engine than asked for runs."""
+        try:
+            return self.__m_message
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def m_get_idle_health(self) -> DenoiseHealth:
+        """Return the state while no engine runs."""
+        try:
+            if self.__m_loading:
+                return DenoiseHealth.WARMING_UP
+            if self.__m_no_model:
+                return DenoiseHealth.MISSING_MODEL
+            return DenoiseHealth.FAULT if self.__m_attempted else DenoiseHealth.OFF
+        except Exception:
+            return DenoiseHealth.FAULT
+        finally:
+            pass
+
+    def m_is_restart_required(self, model: str, device: str) -> bool:
+        """Return True when these settings would start with something else than what runs now."""
+        try:
+            if self.__m_choice is None or (model, device) == self.__m_request:
+                return False
+            choices = self.__m_factory.m_plan(model, device).m_get_data() or ()
+            return bool(choices) and not choices[0].m_is_same(self.__m_choice)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_choice(self) -> DenoiseEngineChoice | None:
+        """Return the model and device of this session, or None."""
+        try:
+            return self.__m_choice
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_is_on_game_card(self) -> bool:
+        """Return True while the model shares the graphics card with games."""
+        try:
+            return self.__m_choice is not None and self.__m_choice.m_device.m_is_game_card
+        except Exception:
+            return False
+        finally:
+            pass

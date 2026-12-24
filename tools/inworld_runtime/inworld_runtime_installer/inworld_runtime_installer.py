@@ -1,0 +1,188 @@
+"""Build .venv-inworld with pinned packages and weights (user command only, several GB)."""
+
+import json
+import shutil
+import sys
+from collections.abc import Callable
+
+from src.common import FileDigest, VerifiedFileFetcher, VisibleCommandRunner
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import InferenceConstants, InworldRuntimeLocator
+from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
+
+
+class InworldRuntimeInstaller(IRuntimeInstaller):
+    """Every package and file is pinned; the folder can be removed at any time."""
+
+    MSG_PLATFORM: str = "Inworld needs Windows with an NVIDIA card, or a Mac with an Apple chip"
+    MSG_NO_GPU: str = "No NVIDIA graphics card found (nvidia-smi is missing)"
+    MSG_NO_SPACE: str = (
+        "Not enough free disk space "
+        f"({InferenceConstants.INWORLD_REQUIRED_FREE_BYTES // (1 << 30)} GB needed)"
+    )
+    MSG_STEP_FAILED: str = "Installation step failed"
+    MSG_WEIGHTS: str = "Downloaded weights do not match the pinned SHA-256"
+    MSG_INSTALLED: str = "Inworld installed"
+    MSG_REMOVED: str = "Inworld removed"
+    MSG_CHECK_LATER: str = (
+        ". The speed check did not pass right now (see the line above); the app uses DPDFNet "
+        "until it does."
+    )
+
+    def __init__(
+        self,
+        locator: InworldRuntimeLocator | None = None,
+        run_command: Callable[[list[str], dict[str, str]], int] | None = None,
+        opener: Callable[[str], bytes] | None = None,
+    ) -> None:
+        """run_command and opener are replaced in tests."""
+        try:
+            self.__m_locator: InworldRuntimeLocator = locator or InworldRuntimeLocator()
+            self.__m_run: Callable[[list[str], dict[str, str]], int] = (
+                run_command or VisibleCommandRunner.s_Run
+            )
+            self.__m_fetcher: VerifiedFileFetcher = VerifiedFileFetcher(opener)
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize InworldRuntimeInstaller") from exc
+        finally:
+            pass
+
+    def __m_precheck(self) -> ServiceResult[bool]:
+        """Fail early on the wrong platform, no NVIDIA card or a full disk."""
+        try:
+            if sys.platform != "win32":
+                return ServiceResult.s_Err(self.MSG_PLATFORM, StatusCode.ERROR, False)
+            if shutil.which("nvidia-smi") is None:
+                return ServiceResult.s_Err(self.MSG_NO_GPU, StatusCode.ERROR, False)
+            free = shutil.disk_usage(self.__m_locator.m_get_dir().parent).free
+            if (
+                free < InferenceConstants.INWORLD_REQUIRED_FREE_BYTES
+                and not self.__m_locator.m_get_dir().is_dir()
+            ):
+                return ServiceResult.s_Err(self.MSG_NO_SPACE, StatusCode.ERROR, False)
+            return ServiceResult.s_Ok(True, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_get_steps(self) -> list[list[str]]:
+        """Return the install commands in order."""
+        try:
+            runtime = self.__m_locator.m_get_dir()
+            python = str(self.__m_locator.m_python_path())
+            pip = [python, "-m", "pip", "install", "--disable-pip-version-check"]
+            torch = [
+                f"torch=={InferenceConstants.INWORLD_TORCH}",
+                f"torchaudio=={InferenceConstants.INWORLD_TORCH}",
+            ]
+            fetch = (
+                "from huggingface_hub import hf_hub_download as get; "
+                f"print(get('{InferenceConstants.INWORLD_REPO_ID}', "
+                f"'{InferenceConstants.INWORLD_WEIGHTS_FILE}', "
+                f"revision='{InferenceConstants.INWORLD_WEIGHTS_REVISION}'))"
+            )
+            return [
+                [sys.executable, "-m", "venv", str(runtime)],
+                [*pip, "--upgrade", "pip"],
+                [*pip, *torch, "--index-url", InferenceConstants.INWORLD_TORCH_INDEX],
+                [*pip, *InferenceConstants.INWORLD_PACKAGES],
+                [*pip, f"triton-windows=={InferenceConstants.INWORLD_TRITON_WINDOWS}"],
+                [*pip, "--no-deps", InferenceConstants.INWORLD_PACKAGE_URL],
+                [python, "-c", fetch],
+            ]
+        except Exception:
+            return []
+        finally:
+            pass
+
+    def m_install(self) -> ServiceResult[bool]:
+        """Create the environment, fetch and check the weights, verify speed, write the stamp."""
+        try:
+            checked = self.__m_precheck()
+            if checked.m_is_err():
+                return checked
+            runtime = self.__m_locator.m_get_dir()
+            stamp = runtime / InferenceConstants.INWORLD_STAMP_FILE
+            stamp.unlink(missing_ok=True)
+            online = self.__m_locator.m_child_environment()
+            online.pop("HF_HUB_OFFLINE", None)
+            for command in self.m_get_steps():
+                if self.__m_run(command, online) != 0:
+                    return ServiceResult.s_Err(
+                        f"{self.MSG_STEP_FAILED}: {' '.join(command[:5])}", StatusCode.ERROR, False
+                    )
+            weights = list((runtime / "hf").rglob(InferenceConstants.INWORLD_WEIGHTS_FILE))
+            if (
+                not weights
+                or FileDigest.s_OfFile(str(weights[0])) != InferenceConstants.INWORLD_WEIGHTS_SHA256
+            ):
+                return ServiceResult.s_Err(self.MSG_WEIGHTS, StatusCode.ERROR, False)
+            licences = self.m_save_licences()
+            if licences.m_is_err():
+                return licences
+            stamp.write_text(
+                json.dumps(InworldRuntimeLocator.s_ExpectedStamp(), indent=2), encoding="utf-8"
+            )
+            verified = self.m_verify()
+            note = "" if verified.m_is_ok() else self.MSG_CHECK_LATER
+            return ServiceResult.s_Ok(True, self.MSG_INSTALLED + note)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{self.MSG_STEP_FAILED}: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_save_licences(self) -> ServiceResult[bool]:
+        """Keep Inworld's LICENSE and NOTICE, from the installed commit, beside the download."""
+        try:
+            base = (
+                f"{InferenceConstants.INWORLD_LICENSE_URL_PREFIX}{InferenceConstants.INWORLD_COMMIT}"
+            )
+            for name in InferenceConstants.INWORLD_LICENSE_FILES:
+                target = self.__m_locator.m_get_dir() / name
+                fetched = self.__m_fetcher.m_fetch(f"{base}/{name}", "", target)
+                if fetched.m_is_err():
+                    message = f"{self.MSG_STEP_FAILED}: {fetched.m_get_message()}"
+                    return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+            return ServiceResult.s_Ok(True, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{self.MSG_STEP_FAILED}: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_verify(self) -> ServiceResult[bool]:
+        """Run the child's warm-up check and show its delay and speed."""
+        try:
+            command = [
+                str(self.__m_locator.m_python_path()),
+                InworldRuntimeLocator.s_ChildScript(),
+                "--verify",
+            ]
+            code = self.__m_run(command, self.__m_locator.m_child_environment())
+            if code != 0:
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_START_FAILED, StatusCode.ERROR, False
+                )
+            return ServiceResult.s_Ok(True, InferenceConstants.MSG_INWORLD_READY)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_remove(self) -> ServiceResult[bool]:
+        """Delete the runtime folder, only if it is one of ours."""
+        try:
+            runtime = self.__m_locator.m_get_dir()
+            if not runtime.is_dir():
+                return ServiceResult.s_Ok(True, self.MSG_REMOVED)
+            if (
+                runtime.name != InferenceConstants.INWORLD_RUNTIME_DIR
+                or not (runtime / "pyvenv.cfg").is_file()
+            ):
+                return ServiceResult.s_Err(f"Not removing {runtime}", StatusCode.ERROR, False)
+            shutil.rmtree(runtime)
+            return ServiceResult.s_Ok(True, self.MSG_REMOVED)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass

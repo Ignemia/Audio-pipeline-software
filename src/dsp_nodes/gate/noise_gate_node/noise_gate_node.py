@@ -9,13 +9,20 @@ from src.dsp_core import (
     DspEventCode,
     DspLog,
     ICalibratable,
+    ILatencyReportingNode,
     NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, CircularDelayLine, DspValueValidator, ScratchBuffer
+from src.dsp_math import (
+    BypassCrossfader,
+    CircularDelayLine,
+    DspUnitConverter,
+    DspValueValidator,
+    ScratchBuffer,
+)
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
 from src.dsp_nodes.gate.enums import GateDetectMode, GateState
 from src.dsp_nodes.gate.gate_constants import GateConstants
@@ -32,7 +39,7 @@ from src.dsp_nodes.gate.noise_gate_node.utils import (
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
 
 
-class NoiseGateNode(AudioNode, ICalibratable):
+class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
     """Real-time vocal Noise Gate with voice-band sidechain, floor guard, and 5-state FSM."""
 
     def __init__(
@@ -109,7 +116,8 @@ class NoiseGateNode(AudioNode, ICalibratable):
     def c_MaxDelaySamples(sample_rate: int) -> int:
         """Delay-line capacity covering MAX_LOOKAHEAD_MS at sample_rate."""
         try:
-            return max(1, round(GateConstants.MAX_LOOKAHEAD_MS * float(sample_rate) / 1000.0))
+            longest = GateConstants.MAX_LOOKAHEAD_MS
+            return max(1, DspUnitConverter.s_MsToSamples(longest, sample_rate))
         except Exception:
             return 1
         finally:

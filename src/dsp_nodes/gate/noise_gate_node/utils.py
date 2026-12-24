@@ -123,7 +123,7 @@ def Gate_Parse_Param(param_name: str, value: object) -> ServiceResult[object]:
     """
     try:
         if param_name == GateParamKeys.DETECT_MODE:
-            parsed_mode = GateDetectMode.try_from_str(value)
+            parsed_mode = GateDetectMode.s_TryFromStr(value)
             if parsed_mode is None:
                 return ServiceResult.s_Err(
                     GateConstants.MSG_INVALID_DETECT_MODE,

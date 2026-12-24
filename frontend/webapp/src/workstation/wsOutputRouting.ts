@@ -1,4 +1,5 @@
 // Server-side output routing (Task 21-002A): virtual-input destination, user flags, server monitor.
+import { TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
 import { showToast } from './wsBridge';
@@ -6,7 +7,6 @@ import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { bridge } from './wsState';
 
 const ROUTE = '/api/output-routing';
-const TOAST_MS = 5200;
 
 export const outputRouting = reactive({
   loaded: false,
@@ -71,13 +71,13 @@ export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boo
     const res = await apiCall('PUT', ROUTE, patch);
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) {
-      showToast(`Output routing error: ${messageOf(res, 'Unable to update output routing')}`, 'error', TOAST_MS);
+      showToast(`Output routing error: ${messageOf(res, 'Unable to update output routing')}`, 'error', TOAST_LONG_MS);
       return false;
     }
     applyRouting(data);
     return true;
   } catch (err) {
-    showToast(`Output routing failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_MS);
+    showToast(`Output routing failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_LONG_MS);
     return false;
   }
 }
@@ -88,7 +88,7 @@ export async function setMasterDestination(name: string): Promise<boolean> {
   const state = outputRouting.master ? outputRouting.master.state : 'none';
   if (!name) showToast('Master output no longer streams into a virtual input.');
   else if (state === 'streaming') showToast(`Streaming the master output into "${name}"`, 'success');
-  else showToast(`Could not open "${name}": ${outputRouting.master?.message || state}`, 'error', TOAST_MS);
+  else showToast(`Could not open "${name}": ${outputRouting.master?.message || state}`, 'error', TOAST_LONG_MS);
   return state === 'streaming' || !name;
 }
 
@@ -137,7 +137,7 @@ export async function refreshDevices(): Promise<boolean> {
     const res = await apiCall('POST', '/api/devices/refresh', {});
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) {
-      showToast(`Device refresh failed: ${messageOf(res, 'Unable to refresh the device list')}`, 'error', TOAST_MS);
+      showToast(`Device refresh failed: ${messageOf(res, 'Unable to refresh the device list')}`, 'error', TOAST_LONG_MS);
       return false;
     }
     bridge.playbackOutputs = Array.isArray(data.playback_outputs) ? (data.playback_outputs as typeof bridge.playbackOutputs) : [];
@@ -146,7 +146,7 @@ export async function refreshDevices(): Promise<boolean> {
     showToast('Device list refreshed', 'success', 2400);
     return true;
   } catch (err) {
-    showToast(`Device refresh failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_MS);
+    showToast(`Device refresh failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_LONG_MS);
     return false;
   }
 }

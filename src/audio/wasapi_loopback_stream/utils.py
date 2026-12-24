@@ -8,13 +8,13 @@ import numpy as np
 
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
-from src.audio.wasapi_guid_struct import WasapiGuidStruct
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
 from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspConstants
+from src.win32 import GuidStruct
 
 
 def Audio_Parse_Wave_Format(fmt_ptr: ctypes.c_void_p) -> tuple[int, int, int, int, bool]:
@@ -48,12 +48,12 @@ def Audio_Activate_Audio_Client(dev_ptr: ctypes.c_void_p) -> ctypes.c_void_p | N
     """Activate IAudioClient on an already resolved IMMDevice."""
     try:
         client_ptr = ctypes.c_void_p()
-        iid_ac = WasapiGuidStruct.s_FromUuidStr(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
+        iid_ac = GuidStruct.s_FromUuidStr(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
         hr_act = WasapiComVtableCaller.s_CallHr(
             dev_ptr,
             WasapiLoopbackConstants.SLOT_DEV_ACTIVATE,
             [
-                ctypes.POINTER(WasapiGuidStruct),
+                ctypes.POINTER(GuidStruct),
                 ctypes.c_uint32,
                 ctypes.c_void_p,
                 ctypes.POINTER(ctypes.c_void_p),

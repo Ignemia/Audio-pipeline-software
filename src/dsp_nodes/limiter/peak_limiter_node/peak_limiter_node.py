@@ -2,9 +2,11 @@
 
 import numpy as np
 
+from src.common import JsonNumber
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    ILatencyReportingNode,
     NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
@@ -22,7 +24,7 @@ from src.dsp_nodes.limiter.peak_limiter_node.utils import (
 from src.dsp_output_controls import HeadroomMeter, LevelStageConstants, SafetyLimiter
 
 
-class PeakLimiterNode(AudioNode):
+class PeakLimiterNode(AudioNode, ILatencyReportingNode):
     """Lookahead brickwall True-Peak limiter node delegating DSP to SafetyLimiter."""
 
     def __init__(
@@ -115,13 +117,9 @@ class PeakLimiterNode(AudioNode):
             present = [k for k in LimiterParamKeys.TIMING_KEYS if k in params]
             if not present:
                 return False
-            for key in present:
-                raw = params[key]
-                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-                    return False
-                if float(raw) != self.m_parameters[key]:
-                    return False
-            return True
+            return all(
+                JsonNumber.s_Float(params[key]) == self.m_parameters[key] for key in present
+            )
         except Exception:
             return False
         finally:
@@ -170,7 +168,7 @@ class PeakLimiterNode(AudioNode):
         try:
             if LimiterParamKeys.REACTION_MODE not in params:
                 return super().m_apply_parameter_batch(params, enabled=enabled, mode=mode)
-            parsed_mode = LimiterReactionMode.try_from_str(params[LimiterParamKeys.REACTION_MODE])
+            parsed_mode = LimiterReactionMode.s_TryFromStr(params[LimiterParamKeys.REACTION_MODE])
             if parsed_mode is None:
                 return ServiceResult.s_Err(
                     LimiterConstants.MSG_INVALID_REACTION_MODE,
@@ -229,7 +227,7 @@ class PeakLimiterNode(AudioNode):
                 return super().m_set_parameter(param_name, val)
 
             if param_name == LimiterParamKeys.REACTION_MODE:
-                parsed_mode = LimiterReactionMode.try_from_str(value)
+                parsed_mode = LimiterReactionMode.s_TryFromStr(value)
                 if parsed_mode is None:
                     return ServiceResult.s_Err(
                         LimiterConstants.MSG_INVALID_REACTION_MODE,

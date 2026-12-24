@@ -112,14 +112,14 @@ class TestPeakLimiterNode:
     def test_all_five_presets_zero_overshoot_on_impulse_and_isp(self) -> None:
         """Verify all 5 limiter presets clamp impulses and intersample peaks under ceiling."""
         try:
-            assert len(LimiterPresetCatalog.s_ListPresetIds()) == 5
+            assert len(LimiterPresetCatalog.c_ListPresetIds()) == 5
             impulse = np.zeros(1024, dtype=np.float32)
             impulse[200] = 4.0
             idx = np.arange(4800, dtype=np.float64)
             isp = (2.0 * np.sin(2.0 * math.pi * 0.25 * idx + math.pi / 4.0)).astype(np.float32)
 
-            for pid in LimiterPresetCatalog.s_ListPresetIds():
-                preset = LimiterPresetCatalog.s_GetPreset(pid)
+            for pid in LimiterPresetCatalog.c_ListPresetIds():
+                preset = LimiterPresetCatalog.c_GetPreset(pid)
                 assert preset is not None
                 ceiling = self.c_AsFloat(preset[LimiterParamKeys.CEILING])
 
@@ -162,7 +162,7 @@ class TestPeakLimiterNode:
         """Verify preset batch timings and standalone reactionMode toggle behavior."""
         try:
             node = PeakLimiterNode(sample_rate=self.RATE)
-            loud_max = LimiterPresetCatalog.s_GetPreset("loud_max")
+            loud_max = LimiterPresetCatalog.c_GetPreset("loud_max")
             assert loud_max is not None
             assert node.m_apply_parameter_batch(loud_max).m_is_ok()
             params = node.m_get_all_parameters()
