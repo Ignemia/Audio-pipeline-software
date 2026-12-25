@@ -38,6 +38,8 @@ class EvolvedTorchNetwork:
             self.__m_slots: list[dict[int, int]] = []
             self.__m_gates: list[int] = []  # gated neurons in each layer
             self.__m_segments: int = 1
+            self.__m_watched: list[Any] | None = None  # all neurons of every hop (m_effects)
+            self.__m_fixed: list[tuple[Any, Any, Any]] = []  # tensor, where, value (m_freeze)
             self.__m_place()
             size, places = sum(self.__m_widths), len(self.__m_widths)
             self.__m_rows: list[int] = [
@@ -168,6 +170,8 @@ class EvolvedTorchNetwork:
                         else:
                             now, last = self.__m_plain_hop(heard_now, now, memory, onward, leaks)
                         steps.append(last)
+                        if self.__m_watched is not None:
+                            self.__m_watched.append(now.detach())
                     return torch.stack(steps, dim=2), now
                 except Exception:
                     raise
@@ -187,6 +191,44 @@ class EvolvedTorchNetwork:
             raise RuntimeError(f"network run failed: {exc}") from exc
         finally:
             pass
+
+    def m_effects(
+        self, features: Any, outputs: int, first: int
+    ) -> tuple[dict[int, float], dict[tuple[tuple[int, int], str], float], dict[int, float]]:
+        """Return the average of every source, and how far the outputs move without each part.
+
+        For copies of one network. The parts are its links (ends and name of the strength) and its
+        neurons. An effect is the squared change of the first outputs, from hop first on, when the
+        part gives only its average; each copy estimates it with other random signs.
+        """
+        try:
+            torch, (weights, bias, _) = self.__m_torch, self.__m_values
+            self.__m_watched = []
+            answers = self.m_forward(features)[:, :, first:, :outputs]
+            signs = 2.0 * torch.randint(0, 2, answers.shape, device=answers.device) - 1.0
+            slopes = torch.autograd.grad((answers * signs).sum(), (weights, bias))
+            neurons = torch.stack([hop[0].mean(dim=0) for hop in self.__m_watched[first:]])
+            average = torch.cat((features[:, first:].mean(dim=(0, 1)), neurons.mean(dim=0)))
+            moved = weights.detach() * self.__m_mask * (slopes[0] - average * slopes[1][..., None])
+            links = moved.square().mean(dim=0).cpu().numpy()
+            whole = moved.sum(dim=1).square().mean(dim=0).cpu().numpy()
+            columns = {-place - 1: place for place in range(self.__m_inputs)}
+            slots = {key: self.__m_inputs + slot for key, slot in self.__m_slots[0].items()}
+            names = {column: key for key, column in {**columns, **slots}.items()}
+            parts = {}
+            for (source, target), link in self.__m_genomes[0].connections.items():
+                for name in (GeneGates.VALUE, *GeneGates.KINDS):
+                    if link.enabled and getattr(link, name, 0.0):
+                        row = self.__m_row(self.__m_slots[0][target], name)
+                        column = columns.get(source, slots.get(source, 0))
+                        parts[(source, target), name] = float(links[row, column])
+            means = average.cpu().numpy()
+            return ({key: float(means[column]) for column, key in names.items()}, parts,
+                    {key: float(whole[column]) for key, column in slots.items()})
+        except Exception as exc:
+            raise RuntimeError(f"effects cannot be measured: {exc}") from exc
+        finally:
+            self.__m_watched = None
 
     def __m_plain_hop(
         self, heard: Any, state: Any, memory: Any, onward: list[Any], leaks: tuple[Any, ...]
@@ -295,9 +337,34 @@ class EvolvedTorchNetwork:
                 weights.clamp_(-self.WEIGHT_LIMIT, self.WEIGHT_LIMIT)
                 bias.clamp_(*self.__m_limits)
                 leak.clamp_(1.0 / self.TIME_CONSTANT_MAX, 1.0)
+                for value, places, kept in self.__m_fixed:
+                    value[places] = kept
             return True
         except Exception:
             raise
+        finally:
+            pass
+
+    def m_freeze(self, targets: set[int]) -> bool:
+        """Leave these neurons and everything that leads into them as they are now.
+
+        m_keep_limits puts the values back after every training step.
+        """
+        try:
+            weights, bias, leak = self.__m_values
+            rows = self.__m_torch.zeros(bias.shape, dtype=self.__m_torch.bool)
+            slots = self.__m_torch.zeros(leak.shape, dtype=self.__m_torch.bool)
+            for index, places in enumerate(self.__m_slots):
+                for key in targets & set(places):
+                    rows[index, self.__m_row(places[key])] = True
+                    slots[index, places[key]] = True
+            self.__m_fixed = []
+            for value, places in ((weights, rows), (bias, rows), (leak, slots)):
+                where = places.to(value.device)
+                self.__m_fixed.append((value, where, value.detach()[where].clone()))
+            return True
+        except Exception as exc:
+            raise ValueError(f"neurons cannot be kept: {exc}") from exc
         finally:
             pass
 

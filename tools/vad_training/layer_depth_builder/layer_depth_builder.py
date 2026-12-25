@@ -60,9 +60,13 @@ class LayerDepthBuilder:
 
     @staticmethod
     def s_Bands(genome: Any) -> range:
-        """Return the input bands in use; the high ones belong to formants 4 and 5."""
+        """Return the input bands in use; the high ones belong to formants 4 and 5.
+
+        A specialist, whose only output is the one that opens, hears all of them.
+        """
         try:
-            high = max(LayerDepthBuilder.s_Driven(genome), default=0) > 2 * K.HIGH_FORMANT_FIRST
+            driven = LayerDepthBuilder.s_Driven(genome)
+            high = driven == [N.OPEN] or max(driven, default=0) > 2 * K.HIGH_FORMANT_FIRST
             return range((0 if high else K.HIGH_BAND_COUNT) - N.INPUT_COUNT, 0)
         except Exception:
             raise

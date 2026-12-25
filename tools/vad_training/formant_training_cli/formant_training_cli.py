@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+from src.dsp_core import VoiceKind
 from tools.vad_training.champion_translator import ChampionTranslator
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_monitor_app import EvolutionMonitorApp
@@ -22,6 +23,8 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 from tools.vad_training.gru_generation_trainer import GruGenerationTrainer
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.pretrain_job import PretrainJob
+from tools.vad_training.specialist_feature_store import SpecialistFeatureStore
+from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -38,7 +41,7 @@ class FormantTrainingCli:
                 "command",
                 choices=(
                     "prepare", "seal", "evolve", "gradient", "translate", "queue", "monitor",
-                    "pretrain",
+                    "pretrain", "specialists", "join",
                 ),
             )
             parser.add_argument("--data", default=K.DATA_DIR)
@@ -52,6 +55,10 @@ class FormantTrainingCli:
             parser.add_argument("--population", type=int, default=K.POPULATION)
             parser.add_argument("--checkpoint", default="")
             parser.add_argument("--kind", choices=("gru", "hybrid"), default="gru")
+            parser.add_argument(
+                "--target", choices=("", *map(SpecialistRound.s_Name, VoiceKind)), default="",
+                help="train a specialist that only recognises this sound"
+            )
             parser.add_argument("--genome", default="")
             parser.add_argument("--family", nargs="*", default=[], help="runs that train with it")
             parser.add_argument("--runners", type=int, default=1)
@@ -100,7 +107,10 @@ class FormantTrainingCli:
     def c_Gradient(args: argparse.Namespace) -> int:
         """Train a GRU, or evolve and train networks (HYBRID), for one seed."""
         try:
-            store = FormantFeatureStore(Path(args.data).resolve() / "features")
+            features = Path(args.data).resolve() / "features"
+            store = FormantFeatureStore(features)
+            if args.target:
+                store = SpecialistFeatureStore(features, SpecialistRound.s_Kind(args.target))
             run = args.run or f"{K.DEFAULT_RUN_DIR}/{args.kind}_seed{args.seed}"
             if args.kind == "hybrid":
                 result = HybridTrainer(store, Path(run).resolve()).m_evolve(args.seed, args.genome)
@@ -172,6 +182,14 @@ class FormantTrainingCli:
             if args.command == "pretrain":  # <runs>/designs/pretraining/<number>
                 folder = Path(args.run).resolve()
                 return PretrainJob(folder.parents[2], Path(args.data)).m_work(folder)
+            if args.command in ("specialists", "join"):
+                runs = EvolutionRunStore(Path(args.run or K.DEFAULT_RUN_DIR))
+                special = SpecialistRound(runs, Path(args.data))
+                if args.command == "specialists":
+                    return special.m_run(args.runners)
+                joined = special.m_join()
+                print(joined.m_get_message())
+                return 1 if joined.m_is_err() else 0
             if args.command == "gradient":
                 return FormantTrainingCli.c_Gradient(args)
             return FormantTrainingCli.c_Evolve(args)
