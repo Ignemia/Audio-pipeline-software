@@ -267,6 +267,10 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D96**: The joined network then evolves smaller. Goal: 70 % fewer neurons and connections with at least 90 % of its quality above guessing (your decision, 2026-12-25; "above guessing" is the reading used here).
 - **D97**: The specialists are trained by a program that you design: rounds, order, minutes and method per step, lookback per sound ([plan](fp1_round_designer_plan.md)) (your decision, 2026-12-25).
 - **D98**: For a voice specialist letting noise through counts little, because the noise network handles it: own sound 60 %, other voices 30 %, noise 10 % (your decision; the numbers are the reading used here). A voice above 80 % certainty opens the gate whatever noise says; below that a sure noise network can keep it closed. This refines D95.
+- **D99**: A program has stages instead of fixed repeats. Every network trains round after round until it reaches the goals of its step; the next stage begins when all have. Goals are set per stage and network ([plan](fp1_specialist_studio_plan.md)) (your decision, 2026-12-25).
+- **D100**: The specialists have an application of their own with three tabs: settings, models viewer, general settings with the training data. The training window no longer shows them (your decision, 2026-12-25).
+- **D101**: Specialist runs keep every network, so that each one can be looked at. For GRU candidates that is a drawing with the error, not the weights.
+- **D102**: The composition of the training data is picked from the prepared scenes when a round begins. The scenes that judge a network stay the same for all (needed so that results can be compared).
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
