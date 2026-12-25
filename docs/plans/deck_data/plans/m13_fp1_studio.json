@@ -754,9 +754,9 @@
         "VS-T-10",
         "VS-T-11",
         "VS-T-12",
-        "VS-T-20",
         "VS-T-21",
-        "VS-T-22"
+        "VS-T-22",
+        "VS-T-23"
       ],
       "gate": "tests pass"
     },
@@ -782,7 +782,8 @@
         "VS-T-16",
         "VS-T-17",
         "VS-T-18",
-        "VS-T-19"
+        "VS-T-19",
+        "VS-T-20"
       ],
       "gate": "tests pass"
     },
@@ -797,14 +798,14 @@
         "tools/vad_training/general_page/general_page.py"
       ],
       "tests": [
-        "VS-T-23",
         "VS-T-24",
         "VS-T-25",
         "VS-T-26",
         "VS-T-27",
         "VS-T-28",
         "VS-T-29",
-        "VS-T-30"
+        "VS-T-30",
+        "VS-T-31"
       ],
       "gate": "tests pass"
     }
@@ -949,13 +950,21 @@
     {
       "id": "VS-T-18",
       "file": "tests/test_tools/test_winner_archive.py",
+      "name": "test_top_of_last_generations",
+      "verifies": "Of a favoured training the five best networks of each late generation come too.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-19",
+      "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_first_generation",
       "verifies": "Half of a real population comes from the archive and can be trained; half is new.",
       "threshold": "",
       "status": "written"
     },
     {
-      "id": "VS-T-19",
+      "id": "VS-T-20",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_tested_networks_are_counted",
       "verifies": "From the count itself, before it existed from the parts, and never for a GRU.",
@@ -963,7 +972,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-20",
+      "id": "VS-T-21",
       "file": "tests/test_tools/test_stage_pause.py",
       "name": "test_pauses_and_goes_on",
       "verifies": "All of stage 1 trains, nothing of stage 2; after going on the rest does.",
@@ -971,7 +980,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-21",
+      "id": "VS-T-22",
       "file": "tests/test_tools/test_stage_pause.py",
       "name": "test_what_takes_it_away",
       "verifies": "Going on keeps a pause still to come; a new program does not.",
@@ -979,7 +988,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-22",
+      "id": "VS-T-23",
       "file": "tests/test_tools/test_stage_pause.py",
       "name": "test_switch_in_the_window",
       "verifies": "There while a program trains; afterwards the header says that it paused.",
@@ -987,7 +996,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-23",
+      "id": "VS-T-24",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -995,7 +1004,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-24",
+      "id": "VS-T-25",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -1003,7 +1012,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-25",
+      "id": "VS-T-26",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -1011,7 +1020,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-26",
+      "id": "VS-T-27",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -1019,7 +1028,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-27",
+      "id": "VS-T-28",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -1027,7 +1036,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-28",
+      "id": "VS-T-29",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -1035,7 +1044,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-29",
+      "id": "VS-T-30",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -1043,7 +1052,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-30",
+      "id": "VS-T-31",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
