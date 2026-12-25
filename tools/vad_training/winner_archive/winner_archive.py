@@ -8,6 +8,8 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
@@ -17,6 +19,7 @@ from tools.vad_training.population_evaluator.utils import (
     Population_Size,
     Population_Trained_Values,
 )
+from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.specialist_founder import SpecialistFounder
 from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.training_rating.utils import Rating_Measure
@@ -34,6 +37,10 @@ class WinnerArchive:
     FOLDER: str = "archive"
     MOST: int = 256  # networks that stay
     AT_ONCE: int = 16  # judged together
+    LAST: int = 5  # generations of a favoured training from which more than the winner comes
+    TRIED: int = 16  # networks of each of them that are judged
+    TOP: int = 5  # networks of each of them that stay
+    GENERATION: str = "/generation "  # in the origin of these networks
 
     def __init__(self, root: Path, column: str) -> None:
         """Bind the specialists' folder, whose settings say how to start, and the sound."""
@@ -73,9 +80,49 @@ class WinnerArchive:
                         EvolutionRunFolder.WINNERS) else path.parent
                     self.__m_take(EvolutionRunFolder(path.parent).m_read_file(path.name),
                                   run.relative_to(self.__m_root).as_posix())
+                for run in sorted({path.parent for path in sound.rglob(PopulationLog.FOLDER)}):
+                    if self.__m_is_favoured(run.relative_to(self.__m_root).as_posix()):
+                        self.__m_dig(run)
             return len(self.m_networks)
         except Exception as exc:
             raise ValueError(f"the best networks cannot be collected: {exc}") from exc
+        finally:
+            pass
+
+    def __m_dig(self, run: Path) -> int:
+        """Add the networks with the lowest errors of a training's last generations."""
+        try:
+            added, log = 0, PopulationLog(run)
+            name = run.relative_to(self.__m_root).as_posix()
+            pattern = EvolutionRunFolder(run).m_read_file(EvolutionRunFolder.FRONT_RUNNER)
+            for generation in log.m_list()[-self.LAST :]:
+                origin = f"{name}{self.GENERATION}{generation}"
+                page = log.m_read(generation)
+                if origin in self.__m_seen or not page:
+                    continue
+                self.__m_seen.add(origin)
+                best = page["key"][np.argsort(page["error"], kind="stable")[: self.TRIED]]
+                for key in best.tolist():
+                    added += self.__m_take(log.m_network(generation, key, pattern), origin)
+            return added
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_thin(self) -> bool:
+        """Keep only the TOP best ones of every generation; the networks are sorted already."""
+        try:
+            counts: dict[str, int] = {}
+            kept = []
+            for one in self.m_networks:
+                counts[one[2]] = counts.get(one[2], 0) + 1
+                if self.GENERATION not in one[2] or counts[one[2]] <= self.TOP:
+                    kept.append(one)
+            self.m_networks = kept[: self.MOST]
+            return True
+        except Exception:
+            raise
         finally:
             pass
 
@@ -155,7 +202,7 @@ class WinnerArchive:
                     judged[place] = tuned, 0.0
             self.m_networks = sorted((one for one, _ in judged),
                                      key=lambda one: (not self.__m_is_favoured(one[2]), -one[0]))
-            del self.m_networks[self.MOST :]
+            self.__m_thin()
             self.__m_store()
             return self.m_networks[0][1] if judged else None
         except Exception as exc:

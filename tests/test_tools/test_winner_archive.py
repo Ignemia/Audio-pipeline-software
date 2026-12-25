@@ -3,6 +3,7 @@
 import json
 import pickle
 import random
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.models_page.utils import Models_Work
 from tools.vad_training.population_evaluator import PopulationEvaluator
+from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_founders import RoundFounders
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.specialist_rule import SpecialistRule
@@ -189,6 +191,33 @@ class TestWinnerArchive:
 
             used = [leaf for child, _ in made[6:] for leaf in Leaves(child)]
             assert sum(leaf in first for leaf in used) > 0.75 * len(used)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_top_of_last_generations(self, tmp_path: Path) -> None:
+        """Of a favoured training the five best networks of each late generation come too."""
+        try:
+            root, _ = self.c_World(tmp_path)
+            run, made = root / "round2/speech/stage1-1", Starts.c_Networks(tmp_path, 70)[10:]
+            (run / EvolutionRunFolder.FRONT_RUNNER).write_bytes(pickle.dumps((0.1, made[0])))
+            for generation in range(7):
+                members = made[generation * 8 : generation * 8 + 8]
+                for key, genome in enumerate(members):
+                    genome.key, genome.fitness = key, -0.1 * key
+                assert PopulationLog(run).m_write(generation, members, {"parents": {}})
+            assert WinnerArchive(root, "speech").m_collect() == 7, "nobody is favoured"
+            assert StudioSettings(root).m_set(StudioSettings.FAVOURED, ["round2/*/stage1-1*"])
+            archive = WinnerArchive(root, "speech")
+            assert archive.m_collect() == 7 + 5 * 8
+            assert archive.m_rank(self.c_Judge()) is not None
+            late = [origin for _, _, origin in archive.m_networks if archive.GENERATION in origin]
+            assert Counter(late) == {
+                f"round2/speech/stage1-1{archive.GENERATION}{number}": 5 for number in range(2, 7)}
+            assert archive.m_first() == len(late) + 3
+            again = WinnerArchive(root, "speech")
+            assert again.m_collect() == len(archive.m_networks), "each generation once"
         except Exception:
             raise
         finally:
