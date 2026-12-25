@@ -16,6 +16,7 @@ from tools.vad_training.enums import TrainingMethod as M
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gpu_priority import GpuPriority
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_shape import NetworkShape
@@ -211,9 +212,10 @@ class TestSpecialistRound:
             monkeypatch.setattr(module, "Queue_Has_Room", Room)
             monkeypatch.setattr(module, "Queue_Keep_Awake", bool)
             monkeypatch.setattr(module.TrainingRunQueue, "CHECK_SECONDS", 0.0)
+            assert GpuPriority(special.m_root).m_toggle("singing") == "singing"
             assert special.m_run(2) == 0 and special.m_is_complete()
+            assert begun[0] == "singing1", "it has priority"
             assert max(most.values()) == 2 and most["joined"] == most["small"] == 1
-            assert begun[:2] == ["whisper1", "singing1"] or begun[0] in ("whisper1", "singing1")
             assert begun.count("whisper1") == 2, "it crashed once"
             assert begun.count("singing2") == 2, "without a goal it is not repeated"
             last = max(place for place, name in enumerate(begun) if name.endswith("1"))

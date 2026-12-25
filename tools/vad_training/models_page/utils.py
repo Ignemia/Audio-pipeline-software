@@ -1,5 +1,7 @@
 """Words and curves of the models viewer, scoped to ModelsPage."""
 
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -7,6 +9,7 @@ from tools.vad_training.candidate_log import CandidateLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.generation_leader import GenerationLeader
+from tools.vad_training.model_card import ModelCard
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.program_cell import ProgramCell
@@ -53,6 +56,40 @@ def Models_Card(
         return value, (f"Stage {stage} \u00b7 {words or 'waits'}", tone), goal
     except (KeyError, IndexError, TypeError):
         return "", ("", T.MUTED), ""
+    finally:
+        pass
+
+
+def Models_Cards(
+    ui: Any, page: Any, on_open: Callable[[str], Any], on_first: Callable[[str], Any]
+) -> dict[str, ModelCard]:
+    """Return the cards of the six networks, side by side in the page's first row."""
+    try:
+        cards, line = {}, ui.CTkFrame(page, fg_color="transparent")
+        line.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 10))
+        titles = zip(TrainingProgram.COLUMNS, TrainingProgram.TITLES, strict=True)
+        for place, (column, title) in enumerate(titles):
+            line.grid_columnconfigure(place, weight=1, uniform="card")
+            card = ModelCard(line, title, partial(on_open, column), partial(on_first, column))
+            card.m_frame.grid(row=0, column=place, sticky="ew", padx=(6 if place else 0, 0))
+            cards[column] = card
+        return cards
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Models_First(
+    column: str, rows: list[dict[str, dict[str, Any]]], favourite: str
+) -> bool | None:
+    """Return whether a network has priority; None when it neither trains nor has it."""
+    try:
+        works = any(steps[column]["state"] in SpecialistRound.AT_WORK
+                    for steps in rows if column in steps)
+        return column == favourite if works or column == favourite else None
+    except (KeyError, TypeError):
+        return None
     finally:
         pass
 
