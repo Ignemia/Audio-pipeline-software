@@ -12,6 +12,7 @@ from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTr
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -215,6 +216,9 @@ class TestHybridTrainer:
             assert len(history) >= 4, "the final training is recorded too"
             assert link.m_read_genome(1) is not None and link.m_read_genome() is not None
             assert link.m_read_status()["state"] == "finished"
+            leader = GenerationLeader.s_Read(link)
+            assert leader is not None and leader["tested"] == leader["total"] > 1
+            assert leader["network"].nodes and leader["error"] < history[0]["dev_loss"] * 2
             plan.m_change({"generations": 5})
             plan.m_save(run)
             assert HybridTrainer(store, run).m_evolve(0).m_is_ok(), "goes on without a start"

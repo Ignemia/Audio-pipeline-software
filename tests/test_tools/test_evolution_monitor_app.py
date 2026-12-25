@@ -201,6 +201,12 @@ class TestEvolutionMonitorApp:
                                                Network_From_Genome(genome))]
             weights = [sorted(link["weight"] for link in view["links"]) for view in views]
             np.testing.assert_allclose(weights[0], weights[1])
+            back = pickle.loads(pickle.dumps(genome))
+            ends, gene = next(iter(back.connections.items()))
+            back.connections[(-17, ends[1])] = gene
+            view = Network_From_Genome(back, (200.0,))
+            assert -17 in {node["id"] for node in view["nodes"]}, "hears earlier sound"
+            assert -17 in Network_Places(view, 900.0, 600.0)
             places = Network_Places(views[1], 900.0, 600.0)
             assert set(places) == {node["id"] for node in views[1]["nodes"]}
             assert all(0 < x < 900 and 0 < y < 600 for x, y in places.values())

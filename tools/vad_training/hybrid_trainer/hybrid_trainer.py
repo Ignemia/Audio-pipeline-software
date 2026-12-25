@@ -21,6 +21,7 @@ from tools.vad_training.formant_gradient_trainer.utils import (
 )
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.hybrid_breeder import HybridBreeder
@@ -261,6 +262,7 @@ class HybridTrainer:
             exam = torch.randperm(train[0].shape[0])[: self.JUDGE_SCENES]
             scenes = tuple(part[exam].to(self.__m_device) for part in train)
             luck, trained = int(torch.randint(0, 2**31, (1,))), []
+            leader = GenerationLeader(self.__m_link, self.__m_generation, len(family))
             for network in groups.m_groups(
                     family, size, step, self.__m_plan.m_get("step_memory")):
                 torch.manual_seed(luck)  # every group trains on the same scenes
@@ -273,6 +275,7 @@ class HybridTrainer:
                     genome = network.m_genome(index)
                     genome.fitness, genome.score = -loss, score
                     trained.append(genome)
+                leader.m_add(trained[-len(losses) :], losses)
             trained.sort(key=lambda genome: -genome.fitness)
             PopulationLog(self.__m_folder).m_write(self.__m_generation, trained, {
                 "score": {genome.key: genome.score for genome in trained},

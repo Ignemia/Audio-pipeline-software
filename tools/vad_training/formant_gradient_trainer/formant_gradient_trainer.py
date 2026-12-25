@@ -16,6 +16,7 @@ from tools.vad_training.formant_gradient_trainer.utils import Formant_Gru_View, 
 from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.gru_child import GruChild
 from tools.vad_training.gru_founder import GruFounder
 from tools.vad_training.gru_player import GruPlayer
@@ -418,9 +419,12 @@ class FormantGradientTrainer:
             with self.__m_torch.no_grad():
                 answers = stack.m_forward(scenes[0].float())
             error = self.__m_judge.m_judge_error(answers, scenes)
+            shown = error % TeacherJudge.LOUD
             self.__m_stale = 0 if error < self.__m_kept[0] else self.__m_stale + 1
             if error < self.__m_kept[0]:
-                self.__m_kept = error, stack.m_values()
+                self.__m_kept = error, (now := stack.m_values())
+                view = Formant_Gru_View(now["gru"], now["head"], {"kind": "gru"})
+                GenerationLeader(self.__m_link, self.__m_generation, 1).m_add([view], [shown])
             if error < self.__m_best:
                 self.__m_best = error
                 facts = self.__m_judge.m_measure(answers, scenes)
@@ -428,7 +432,6 @@ class FormantGradientTrainer:
                 self.__m_link.m_write_status(facts=facts)
                 self.__m_path = self.__m_save(error % TeacherJudge.LOUD, facts)
             auc = Formant_Activation_Auc(answers.cpu().numpy(), scenes[1].cpu().numpy())
-            shown = error % TeacherJudge.LOUD
             self.__m_record(shown if loss is None else loss, shown, auc)
             self.__m_told = time.time()
             self.__m_link.m_write_status(

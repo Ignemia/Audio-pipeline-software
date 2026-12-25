@@ -21,6 +21,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_gradient_trainer.utils import Formant_Store_Evolved
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.monitor_pages import MonitorPages
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_log import PopulationLog
@@ -299,7 +300,7 @@ class TestSpecialistStudio:
             (home / PopulationLog.KEEP_ALL).touch()
             genome.key, genome.fitness = 5, -0.5
             assert PopulationLog(home).m_write(0, [genome], {"parents": {}})
-            assert EvolutionRunFolder(home).m_save_winner(3, genome)
+            assert all(EvolutionRunFolder(home).m_save_winner(at, genome) for at in (3, 29))
 
             def Visit(app: Any, page: Any) -> None:
                 """Look at everything once."""
@@ -318,6 +319,9 @@ class TestSpecialistStudio:
                 assert [len(step["values"]) for step in steps] == [30, 30, 30]
                 assert page.m_turn(page.WINNERS) and page.m_generation(3)
                 assert "generation 3" in title.cget("text")
+                assert self.c_Part(page, "switch").get() == "", "neither best is drawn"
+                assert page.m_whose(page.GENERATION) and "best of" in title.cget("text")
+                assert page.m_whose(page.RUNNER) and title.cget("text").endswith("its best")
                 assert page.m_turn(page.POPULATION)
                 ends = time.monotonic() + 10.0
                 while "5" not in title.cget("text") and time.monotonic() < ends:
@@ -332,6 +336,9 @@ class TestSpecialistStudio:
                 assert page.m_open("small") and title.cget("text") == ""
                 card = self.c_Part(page, "cards")["speech"]
                 assert self.c_Part(card, "value").cget("text") == "86.0 %"
+                special = SpecialistRound(EvolutionRunStore(runs), tmp_path)
+                assert special.m_plan(ProgramLibrary.s_Standard(ProgramLibrary.STANDARD))
+                assert page.m_refresh() and self.c_Part(card, "value").cget("text") == "", "new"
 
             self.m_visit(runs, monkeypatch, Visit, SpecialistStudio.MODELS)
         except Exception:
@@ -367,6 +374,18 @@ class TestSpecialistStudio:
                 words = facts.cget("text")
                 assert "4,096 networks" in words and "4 of 12 parts" in words
                 assert "about 8 min" in words and "program 1, right 86.0 %" in words
+                assert page.m_whose(page.GENERATION) and "starts from" in self.c_Part(
+                    page, "title").cget("text"), "nothing was tested yet"
+                genome = Joined.c_Parts(tmp_path)[VoiceKind.SPEECH]
+                leader = GenerationLeader(link, 0, 4096)
+                assert leader.m_add([genome] * 4, np.array([0.5, 0.4, 0.6, 0.7]))
+                assert page.m_refresh() and page.m_refresh()
+                title = self.c_Part(page, "title").cget("text")
+                assert title.endswith("best of generation 0"), title
+                assert "Best of 4 networks tested so far, of 4,096" in facts.cget("text")
+                assert len(drawn) == 3, "drawn once more for each change"
+                assert page.m_whose(page.RUNNER)
+                assert "starts from" in self.c_Part(page, "title").cget("text")
 
             self.m_visit(runs, monkeypatch, Visit, SpecialistStudio.MODELS)
         except Exception:

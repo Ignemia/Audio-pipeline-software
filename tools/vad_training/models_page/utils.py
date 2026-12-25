@@ -3,8 +3,12 @@
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.candidate_log import CandidateLog
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.program_cell import ProgramCell
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.step_goals import StepGoals
@@ -22,11 +26,15 @@ def Models_Main(column: str, values: dict[str, float | None]) -> float | None:
 
 
 def Models_Card(
-    column: str, rows: list[dict[str, dict[str, Any]]], front: dict[str, Any] | None
+    column: str, rows: list[dict[str, dict[str, Any]]], made: list[dict[str, Any]]
 ) -> tuple[str, tuple[str, str], str]:
-    """Return best result, what it does now with a colour, and the goal of its stage."""
+    """Return best result, what it does now with a colour, and the goal of its stage.
+
+    made are the trainings of the current program: older programs do not count for the result.
+    """
     try:
-        best = Models_Main(column, front["values"]) if front else None
+        results = [Models_Main(column, one["values"]) for one in made]
+        best = max((value for value in results if value is not None), default=None)
         value = "" if best is None else f"{best:.1f} %"
         begun = [(stage, steps[column]) for stage, steps in enumerate(rows, 1)
                  if column in steps and (steps[column]["homes"] or steps[column]["over"])]
@@ -172,5 +180,71 @@ def Models_Waiting(entry: dict[str, Any], row: dict[str, Any], start: dict[str, 
         return "\n".join(lines)
     except (KeyError, TypeError, ValueError, AttributeError):
         return "No result yet."
+    finally:
+        pass
+
+
+def Models_Newest(link: EvolutionRunFolder, records: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Return the best network tested so far in the newest generation; None without one.
+
+    A run that wrote no leader file has the winner of its last complete generation.
+    """
+    try:
+        newest = max((int(one["generation"]) for one in records), default=-1)
+        page = GenerationLeader.s_Read(link, newest)
+        if page is not None:
+            return page
+        if not records:
+            return None
+        number = int(records[-1]["generation"])
+        if "step" not in records[-1]:
+            genome = link.m_read_genome(number)
+            error = float(records[-1].get("batch_loss", records[-1]["dev_loss"]))
+            return None if genome is None else {
+                "generation": number, "error": error, "network": genome}
+        known = CandidateLog(link.m_path).m_read()
+        last = max((one["generation"] for one in known), default=0)
+        best = min((one for one in known if one["generation"] == last),
+                   key=lambda one: one["error"], default=None)
+        return None if best is None else {
+            "generation": last, "error": best["error"], "network": best}
+    except (KeyError, TypeError, ValueError):
+        return None
+    finally:
+        pass
+
+
+def Models_Leader(entry: dict[str, Any], page: dict[str, Any]) -> str:
+    """Return what is known about the best network of the newest generation."""
+    try:
+        lines, network = [f"Error {page['error']:.3f}"], page["network"]
+        if not isinstance(network, dict):
+            size = Population_Size(network)
+            lines.append(f"{size['neurons']:,} neurons, {size['links']:,} connections")
+        tested, total = page.get("tested", 0), page.get("total", 0)
+        if total > 1:
+            lines.append(f"All {total:,} networks tested" if tested >= total else
+                         f"Best of {tested:,} networks tested so far, of {total:,}")
+        elif not total:
+            lines.append("The last complete generation")
+        lines += [entry["method"], "", "The share of right answers is measured only for the best "
+                  "of the runner."]
+        return "\n".join(lines)
+    except (KeyError, TypeError, ValueError):
+        return ""
+    finally:
+        pass
+
+
+def Models_Switch(ui: Any, parent: Any, names: list[str], command: Any) -> Any:
+    """Return a row of buttons of which one is on."""
+    try:
+        return ui.CTkSegmentedButton(
+            parent, values=names, command=command, font=T.s_Font(12), fg_color=T.RAISED,
+            selected_color=T.ACCENT, selected_hover_color=T.ACCENT_LIGHT,
+            unselected_color=T.RAISED,
+        )
+    except Exception:
+        raise
     finally:
         pass

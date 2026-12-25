@@ -144,8 +144,8 @@ def Formant_Gru_View(
             "units": [count, outward.shape[1]],
             "widths": [gru[f"weight_hh_l{layer}"].shape[1] for layer in range(count)],
             "kind": "gru",
-            "dev_auc": note["dev_auc"],
-            "facts": note["facts"],
+            "dev_auc": note.get("dev_auc", 0.0),
+            "facts": note.get("facts", {}),
         }
     except Exception as exc:
         raise ValueError(f"cannot describe the GRU: {exc}") from exc

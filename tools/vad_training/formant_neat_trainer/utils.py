@@ -18,6 +18,7 @@ from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.growth_surge import GrowthSurge
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.network_shape import NetworkShape
@@ -241,11 +242,14 @@ def Formant_Errors(
 ) -> np.ndarray:
     """Return the error of every candidate on the scenes of its batch.
 
-    With the run's folder the window learns how many batches are done and how long one takes.
+    With the run's folder the window learns how far it is and which network leads.
     """
     try:
         errors, large = np.zeros(len(members)), Population_Outliers(members)
-        began = time.perf_counter()
+        began, leader = time.perf_counter(), None
+        if link is not None:
+            number = int(link.m_read_status().get("generation", 0))
+            leader = GenerationLeader(link, number, len(members))
         for done, (group, batch) in enumerate(zip(groups, batches, strict=True)):
             if link is not None:
                 pace = (time.perf_counter() - began) / max(1, done)
@@ -260,6 +264,8 @@ def Formant_Errors(
             if lost.any() and not lost.all():
                 worst = errors[group[~lost]].max()
                 errors[group[lost]] = worst + evaluator.INVALID_MARGIN
+            if leader is not None:
+                leader.m_add([members[index] for index in group], errors[group], True)
         return errors
     except Exception:
         raise

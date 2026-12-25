@@ -15,11 +15,13 @@ from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
+from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.gru_child import GruChild
 from tools.vad_training.gru_generation_trainer import GruGenerationTrainer
 from tools.vad_training.gru_recombiner import GruRecombiner
 from tools.vad_training.gru_stack import GruStack
 from tools.vad_training.gru_tailor import GruTailor
+from tools.vad_training.network_canvas.utils import Network_From_Model
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_run_queue.utils import Queue_Family, Queue_Has_Room
@@ -203,6 +205,8 @@ class TestGruGenerations:
             assert EvolutionRunFolder(runs[1]).m_read_status()["state"] == "finished"
             view = json.loads((runs[1] / "best_model_view.json").read_text(encoding="utf-8"))
             assert view["widths"] == [5, 3], "nothing is joined to it"
+            leader = GenerationLeader.s_Read(EvolutionRunFolder(runs[1]))
+            assert leader is not None and Network_From_Model(leader["network"])["nodes"]
             copy = ChampionSeeder.s_Genome(runs[1] / ChampionSeeder.COPY)
             assert copy is not None and sorted(copy.layer_plan.values()) == 5 * [0] + 3 * [1]
         except Exception:

@@ -7,13 +7,17 @@ from tools.vad_training.candidate_log import CandidateLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.generation_table import GenerationTable
+from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.model_card import ModelCard
 from tools.vad_training.model_history import ModelHistory
 from tools.vad_training.models_page.utils import (
     Models_Card,
     Models_Curve,
     Models_Facts,
+    Models_Leader,
     Models_Line,
+    Models_Newest,
+    Models_Switch,
     Models_Waiting,
 )
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -32,7 +36,8 @@ class ModelsPage:
     """Above the six networks; left all trainings of the picked one; in the middle a network with
     a chart to pick others from; right what is known about it and the winner of every generation.
 
-    Without a choice the newest training is followed.
+    Without a choice the newest training is followed. The switch above the drawing says whose best
+    network is drawn: the whole training's, or that of its newest generation, complete or not.
     """
 
     PROGRESS: str = "Progress"
@@ -41,6 +46,8 @@ class ModelsPage:
     NEWEST: str = "newest"
     FRONT: str = "front"
     NOTHING: str = "No network yet"
+    RUNNER: str = "Best of runner"
+    GENERATION: str = "Best of generation"
 
     def __init__(
         self, parent: Any, store: EvolutionRunStore, special: SpecialistRound, scale: float
@@ -54,6 +61,7 @@ class ModelsPage:
             self.__m_column: str = TrainingProgram.COLUMNS[0]
             self.__m_picked: str = self.NEWEST
             self.__m_generation: int = -1
+            self.__m_whose: str = self.RUNNER
             self.__m_entry: dict[str, Any] | None = None
             self.__m_records: list[dict[str, Any]] = []
             self.__m_steps: list[dict[str, Any]] = []
@@ -124,16 +132,21 @@ class ModelsPage:
         try:
             panel = self.__m_panel(1, (0, 0))
             panel.grid_rowconfigure(1, weight=1)
+            head = self.__m_ui.CTkFrame(panel, fg_color="transparent")
+            head.grid(row=0, column=0, sticky="ew", padx=(16, 14), pady=(10, 6))
+            head.grid_columnconfigure(0, weight=1)
             self.__m_title: Any = self.__m_ui.CTkLabel(
-                panel, text="", font=T.s_Font(15, True), text_color=T.TEXT, anchor="w"
+                head, text="", font=T.s_Font(15, True), text_color=T.TEXT, anchor="w"
             )
-            self.__m_title.grid(row=0, column=0, sticky="ew", padx=16, pady=(10, 6))
+            self.__m_title.grid(row=0, column=0, sticky="ew")
+            self.__m_switch: Any = Models_Switch(
+                self.__m_ui, head, [self.RUNNER, self.GENERATION], self.m_whose
+            )
+            self.__m_switch.grid(row=0, column=1, sticky="e", padx=(10, 0))
             self.__m_network: NetworkCanvas = NetworkCanvas(panel, scale)
             self.__m_network.m_widget.grid(row=1, column=0, sticky="nsew", padx=2)
-            self.__m_view: Any = self.__m_ui.CTkSegmentedButton(
-                panel, values=[self.PROGRESS, self.WINNERS, self.POPULATION], command=self.m_turn,
-                font=T.s_Font(12), fg_color=T.RAISED, selected_color=T.ACCENT,
-                selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.RAISED,
+            self.__m_view: Any = Models_Switch(
+                self.__m_ui, panel, [self.PROGRESS, self.WINNERS, self.POPULATION], self.m_turn
             )
             self.__m_view.grid(row=2, column=0, sticky="w", padx=14, pady=(8, 2))
             self.__m_progress: ProgressChart = ProgressChart(panel, scale)
@@ -158,10 +171,26 @@ class ModelsPage:
         finally:
             pass
 
+    def m_whose(self, name: str) -> bool:
+        """Draw the best network of the training or of its newest generation from now on."""
+        try:
+            self.__m_whose, self.__m_generation, self.__m_drawn = name, -1, None
+            if self.__m_view.get() == self.POPULATION:
+                self.__m_view.set(self.PROGRESS)
+            return self.m_refresh()
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_place(self) -> bool:
         """Show the chart that is picked."""
         try:
             name, gru = self.__m_view.get(), self.__m_is_gru()
+            picked = self.__m_generation >= 0 or name == self.POPULATION
+            whose = "" if picked else self.__m_whose  # another network is drawn: neither is on
+            if self.__m_switch.get() != whose:
+                self.__m_switch.set(whose)
             widgets = {**self.__m_views, "": self.__m_grus.m_frame}
             wanted = "" if name == self.POPULATION and gru else name
             for key, widget in widgets.items():
@@ -264,9 +293,10 @@ class ModelsPage:
         """Show the newest state."""
         try:
             rows = self.__m_special.m_rows()
+            now = max(self.__m_history.m_programs(), default=0)
             for column, card in self.__m_cards.items():
-                front = self.__m_history.m_front(column)
-                card.m_show(*Models_Card(column, rows, front), column == self.__m_column)
+                made = [one for one in self.__m_history.m_entries(column) if one["program"] == now]
+                card.m_show(*Models_Card(column, rows, made), column == self.__m_column)
             entries = self.__m_history.m_entries(self.__m_column)
             self.__m_entry = entry = self.__m_choose(entries)
             self.__m_show_trainings(entries)
@@ -327,6 +357,9 @@ class ModelsPage:
         try:
             index = self.__m_generation
             winner = 0 <= index < len(self.__m_records) and "step" not in self.__m_records[index]
+            newest = not winner and self.__m_whose == self.GENERATION
+            if newest and self.__m_draw_newest(entry, row):
+                return True
             if not winner and row["best"] is None and row["state"] in SpecialistRound.AT_WORK and (
                 self.__m_store.m_read_model(Path(entry["folder"])) is None
             ):
@@ -339,9 +372,10 @@ class ModelsPage:
             if winner:
                 number = int(self.__m_records[index]["generation"])
                 genome = EvolutionRunFolder(Path(entry["folder"])).m_read_genome(number)
+                times = MethodHandover.s_Times(Path(entry["folder"]))
                 self.__m_say(f"{title} \u00b7 winner of generation {number:,}", entry, row,
                              self.__m_records[index])
-                view = Network_From_Genome(genome) if genome is not None else None
+                view = Network_From_Genome(genome, times) if genome is not None else None
                 self.__m_network.m_show(view, "The winner of this generation was not kept")
                 return True
             model = self.__m_store.m_read_model(Path(entry["folder"]))
@@ -349,6 +383,28 @@ class ModelsPage:
                          entry, row, None)
             view = Network_From_Model(model) if model is not None else None
             self.__m_network.m_show(view, self.NOTHING)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_draw_newest(self, entry: dict[str, Any], row: dict[str, Any]) -> bool:
+        """Draw the best network tested so far in the newest generation; False without one."""
+        try:
+            link = EvolutionRunFolder(Path(entry["folder"]))
+            page = Models_Newest(link, self.__m_records)
+            if page is None:
+                return False
+            number = page["generation"]
+            self.__m_title.configure(text=f"{row['name']} \u00b7 best of generation {number:,}")
+            self.__m_facts.configure(text=Models_Leader(entry, page))
+            mark = ("leader", entry["key"], number, page["error"])
+            if mark != self.__m_drawn:
+                self.__m_drawn, network = mark, page["network"]
+                times = MethodHandover.s_Times(link.m_path)
+                self.__m_network.m_show(Network_From_Model(network) if isinstance(network, dict)
+                                        else Network_From_Genome(network, times))
             return True
         except Exception:
             raise
@@ -399,7 +455,8 @@ class ModelsPage:
                 return False  # read in the background; meanwhile the view has changed
             self.__m_title.configure(text=title)
             self.__m_facts.configure(text=facts)
-            view = Network_From_Genome(genome) if genome is not None else None
+            times = MethodHandover.s_Times(Path(self.__m_entry["folder"])) if self.__m_entry else ()
+            view = Network_From_Genome(genome, times) if genome is not None else None
             self.__m_network.m_show(view, PopulationView.GONE if facts else "")
             return True
         except Exception:
