@@ -65,9 +65,12 @@ Both applications refuse to train at the same time. Nothing starts without the b
 | `GoalPoints` | new | what a value is worth for a goal |
 | `TrainingRating`, `SpecialistRule`, `StepGoals` | changed | goals in the rule; points as rating and fitness |
 | `PopulationEvaluator`, `HybridTrainer`, `TeacherJudge`, `MethodHandover` | changed | compare networks by the points |
+| `StagePause` | new | a pause that the user asks for at the end of the present stage |
+| `WinnerArchive` | new | the best networks of all generations of a sound, judged again, as the start of a NEAT round |
+| `RoundParents`, `RoundFounders` | changed | a start from the archive, with a share of random networks |
 | `GpuPriority` | new | the network whose training goes first on the graphics card |
 | `GpuGovernor` | changed | rests earlier while another training has priority |
-| `GenerationLeader` | new, trainers | tells the window which network of a generation leads, after every tested part |
+| `GenerationLeader` | new, trainers | tells the window how many networks of a generation are tested and which one leads, after every tested part |
 | `StagesPage`, `ModelsPage`, `GeneralPage` | new, window | the three tabs |
 | `FieldSheet`, `MixTable`, `ModelCard`, `PickList` | new, window | their parts |
 | `ProgramTable`, `ProgramCell`, `StepEditor`, `ProgressChart` | changed | stages, goals, a goal line per round |
