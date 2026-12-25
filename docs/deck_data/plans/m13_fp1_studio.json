@@ -1,0 +1,743 @@
+{
+  "schema": 1,
+  "milestone_id": "m13",
+  "task_id": "FP1-STUDIO",
+  "version": "1.0",
+  "status": "implementing",
+  "title": "Formant Activation VAD: Voice Specialists Application",
+  "summary": "Networks train round after round until they reach the goals of their stage. An application of its own shows every network and sets what they train with.",
+  "source_md": "docs/plans/fp1_specialist_studio_plan.md",
+  "research": [
+    {
+      "id": "OHI",
+      "label": "Discrimination of singing and speaking voices (Ohishi et al. 2006)",
+      "url": "https://staff.aist.go.jp/m.goto/PAPER/ICMPC2006ohishi.pdf"
+    }
+  ],
+  "classes": [
+    {
+      "name": "StepGoals",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/step_goals/step_goals.py",
+      "doc": "All in percent; 0 is not asked. Every one that is asked must be reached.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_asked",
+          "signature": "() -> dict[str, float]",
+          "doc": "Return the goals that count."
+        },
+        {
+          "name": "m_missing",
+          "signature": "(values: dict[str, float | None]) -> dict[str, float]",
+          "doc": "Return how many points every goal that is not reached is away."
+        },
+        {
+          "name": "m_is_met",
+          "signature": "(values: dict[str, float | None]) -> bool",
+          "doc": "True when something is asked and all of it is reached."
+        },
+        {
+          "name": "m_words",
+          "signature": "(values: dict[str, float | None]) -> str",
+          "doc": "Return the goal that is farthest away in words, else the first one."
+        },
+        {
+          "name": "s_Values",
+          "signature": "(facts: dict[str, Any], rating: float | None=None, size: float | None=None) -> dict[str, float | None]",
+          "doc": "Return what a measured network reaches, in percent; None was not measured."
+        }
+      ]
+    },
+    {
+      "name": "ProgramProgress",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/program_progress/program_progress.py",
+      "doc": "Reads the folders once, when it is made; nothing is written.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_over",
+          "signature": "(stage: int, column: str) -> str",
+          "doc": "Return why a network has nothing left to do in a stage, or an empty text."
+        },
+        {
+          "name": "m_state",
+          "signature": "(stage: int, column: str) -> str",
+          "doc": "Return why a network is done with a stage, as m_over; earlier stages always are."
+        },
+        {
+          "name": "m_due",
+          "signature": "() -> list[tuple[StepFolder, ProgramStep, int]]",
+          "doc": "Return what may train now, the first one first, each with its order and \"after\"."
+        },
+        {
+          "name": "m_is_complete",
+          "signature": "() -> bool",
+          "doc": "True when no stage is left."
+        }
+      ]
+    },
+    {
+      "name": "SceneMix",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/scene_mix/scene_mix.py",
+      "doc": "Shares of scenes, in percent, by the voice that a scene begins with; noise has no voice.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_pick",
+          "signature": "(labels: np.ndarray) -> np.ndarray | None",
+          "doc": "Return the numbers of the scenes to use, or None for all of them."
+        },
+        {
+          "name": "s_Kinds",
+          "signature": "(labels: np.ndarray) -> np.ndarray",
+          "doc": "Return for every scene (scenes, hops) the VoiceKind that it begins with."
+        }
+      ]
+    },
+    {
+      "name": "StudioSettings",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/studio_settings/studio_settings.py",
+      "doc": "Lives in <runs>/specialists. A training reads it when it begins.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_mix",
+          "signature": "(name: str) -> SceneMix",
+          "doc": "Return the scenes a sound, or the whole network (WHOLE), trains with."
+        },
+        {
+          "name": "m_set_mix",
+          "signature": "(name: str, mix: SceneMix) -> bool",
+          "doc": "Store a mix; it counts from the next training on."
+        },
+        {
+          "name": "m_mark",
+          "signature": "(folder: Path) -> bool",
+          "doc": "Tell the training in a folder whether to keep every network."
+        },
+        {
+          "name": "m_take_methods",
+          "signature": "(runs: Path) -> bool",
+          "doc": "Begin with the numbers of the other window; from then on they are separate."
+        }
+      ]
+    },
+    {
+      "name": "CandidateLog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/candidate_log/candidate_log.py",
+      "doc": "One small file per network in the run's folder \"candidates\", for runs that keep all.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_write",
+          "signature": "(generation: int, children: list[GruChild]) -> bool",
+          "doc": "Keep a generation, when the run keeps every network."
+        },
+        {
+          "name": "m_read",
+          "signature": "() -> list[dict[str, Any]]",
+          "doc": "Return every kept network with its drawing, the oldest first."
+        }
+      ]
+    },
+    {
+      "name": "ModelHistory",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/model_history/model_history.py",
+      "doc": "An entry is a folder with networks: program, title, method, values, state, kept, home.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_programs",
+          "signature": "() -> dict[int, str]",
+          "doc": "Return the name of every program that was ever started, by its number."
+        },
+        {
+          "name": "m_entries",
+          "signature": "(column: str) -> list[dict[str, Any]]",
+          "doc": "Return all trainings of a network, the newest first."
+        },
+        {
+          "name": "m_front",
+          "signature": "(column: str) -> dict[str, Any] | None",
+          "doc": "Return the best network of a sound, or the newest complete one of the whole."
+        },
+        {
+          "name": "m_row",
+          "signature": "(entry: dict[str, Any], column: str) -> dict[str, Any]",
+          "doc": "Return the run's row, as the population and the charts need it."
+        }
+      ]
+    },
+    {
+      "name": "FieldSheet",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/field_sheet/field_sheet.py",
+      "doc": "A typed value counts after Return or when the field is left. What cannot be used is said",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(fields: list[tuple[Any, ...]], anew: bool=False) -> bool",
+          "doc": "Show the fields; what is typed and not finished stays, unless something else is shown."
+        },
+        {
+          "name": "m_set",
+          "signature": "(name: str, value: str) -> bool",
+          "doc": "Take over a value from a field; False when it is the same or cannot be used."
+        }
+      ]
+    },
+    {
+      "name": "MixTable",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/mix_table/mix_table.py",
+      "doc": "A line per network: shares in percent, number of scenes, and the shares as a bar.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_take",
+          "signature": "(name: str) -> bool",
+          "doc": "Use a line when it is complete, else say what is missing; what is typed stays."
+        }
+      ]
+    },
+    {
+      "name": "ModelCard",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/model_card/model_card.py",
+      "doc": "Name and best result above, what it does now and its goal below; a click opens it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(value: str, now: tuple[str, str], goal: str, picked: bool) -> bool",
+          "doc": "Show the best result, (words, colour) for what it does, and its goal."
+        }
+      ]
+    },
+    {
+      "name": "PickList",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/pick_list/pick_list.py",
+      "doc": "Lines are (key, texts, tone); a key that begins with HEAD is a heading, not a choice.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(lines: list[tuple[str, tuple[str, ...], str]], picked: str='') -> bool",
+          "doc": "Show the lines and mark the picked one."
+        }
+      ]
+    },
+    {
+      "name": "StagesPage",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/stages_page/stages_page.py",
+      "doc": "Above the program and its runners, in the middle its table of stages, below the picked step.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_change",
+          "signature": "(program: TrainingProgram) -> str",
+          "doc": "Use a changed program; returns why that is not possible, or an empty text."
+        },
+        {
+          "name": "m_pick",
+          "signature": "(place: int, column: str) -> bool",
+          "doc": "Click on a cell: show its step; an empty one gets a step like the one above it."
+        },
+        {
+          "name": "m_rows",
+          "signature": "(action: str) -> bool",
+          "doc": "Add, copy, move or remove the stage of the picked cell."
+        },
+        {
+          "name": "m_start",
+          "signature": "(again: bool=False) -> bool",
+          "doc": "Play the program shown; says why when that is not possible."
+        },
+        {
+          "name": "m_refresh",
+          "signature": "() -> bool",
+          "doc": "Show the newest state of every step."
+        }
+      ]
+    },
+    {
+      "name": "ModelsPage",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/models_page/models_page.py",
+      "doc": "Above the six networks; left all trainings of the picked one; in the middle a network with",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_open",
+          "signature": "(column: str, key: str='') -> bool",
+          "doc": "Show another of the six networks, and one of its trainings or the newest."
+        },
+        {
+          "name": "m_pick",
+          "signature": "(key: str) -> bool",
+          "doc": "Show a training."
+        },
+        {
+          "name": "m_turn",
+          "signature": "(name: str) -> bool",
+          "doc": "Show another chart; the network drawn follows it."
+        },
+        {
+          "name": "m_generation",
+          "signature": "(index: int) -> bool",
+          "doc": "Show the winner of a generation of the shown training."
+        },
+        {
+          "name": "m_refresh",
+          "signature": "() -> bool",
+          "doc": "Show the newest state."
+        }
+      ]
+    },
+    {
+      "name": "GeneralPage",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/general_page/general_page.py",
+      "doc": "Left the graphics card and what is kept, then the numbers of every method; right the",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_refresh",
+          "signature": "() -> bool",
+          "doc": "Show the stored values."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistStudio",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_studio/specialist_studio.py",
+      "doc": "Three pages; training starts by its button only and goes on when the window is closed.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_run",
+          "signature": "(run_folder: str, data_dir: str, close_after_ms: int=0) -> int",
+          "doc": "Show the specialists of a runs folder until it is closed; returns the exit code."
+        },
+        {
+          "name": "m_show_tab",
+          "signature": "(name: str) -> bool",
+          "doc": "Bring one page to the front."
+        },
+        {
+          "name": "m_press",
+          "signature": "() -> bool",
+          "doc": "The button: start, go on or stop, whichever it says."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistRound",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_round/specialist_round.py",
+      "doc": "Lives in <runs>/specialists, so nothing of the normal rounds is touched.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_progress",
+          "signature": "() -> ProgramProgress | None",
+          "doc": "Return where the newest program stands."
+        },
+        {
+          "name": "m_rows",
+          "signature": "() -> list[dict[str, dict[str, Any]]]",
+          "doc": "Return for every stage of the newest program its networks by column, as they stand."
+        },
+        {
+          "name": "m_change",
+          "signature": "(program: TrainingProgram) -> str",
+          "doc": "Change stages that are not over; returns why that is not possible, or an empty text."
+        },
+        {
+          "name": "m_start",
+          "signature": "(runners: int, program: TrainingProgram, again: bool=False) -> str",
+          "doc": "Window: go on with the newest program, or begin the given one; returns why not, or \"\"."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Let every step save itself and end the round's process."
+        },
+        {
+          "name": "m_run",
+          "signature": "(runners: int) -> int",
+          "doc": "The round's process: start one step after the other; returns the exit code."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "SpecialistStudio",
+      "dst": "StagesPage",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistStudio",
+      "dst": "ModelsPage",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistStudio",
+      "dst": "GeneralPage",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistStudio",
+      "dst": "SpecialistRound",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "ProgramProgress",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ProgramProgress",
+      "dst": "StepGoals",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelsPage",
+      "dst": "ModelHistory",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelsPage",
+      "dst": "CandidateLog",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GeneralPage",
+      "dst": "MixTable",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "MixTable",
+      "dst": "StudioSettings",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "StudioSettings",
+      "dst": "SceneMix",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GeneralPage",
+      "dst": "FieldSheet",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "stage",
+      "title": "One stage",
+      "participants": [
+        "SpecialistStudio",
+        "SpecialistRound",
+        "ProgramProgress",
+        "StepGoals"
+      ],
+      "messages": [
+        {
+          "from": "SpecialistStudio",
+          "to": "SpecialistRound",
+          "text": "m_start(runners, program)",
+          "note": "only by the button"
+        },
+        {
+          "from": "SpecialistRound",
+          "to": "ProgramProgress",
+          "text": "m_due()",
+          "note": "who has not reached its goals"
+        },
+        {
+          "from": "ProgramProgress",
+          "to": "StepGoals",
+          "text": "m_is_met(values)",
+          "note": "against the best network so far"
+        },
+        {
+          "from": "ProgramProgress",
+          "to": "SpecialistRound",
+          "text": "m_is_complete()",
+          "note": "the next stage begins when all are there"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "V1",
+      "title": "Stages with goals",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/step_goals/step_goals.py",
+        "tools/vad_training/program_progress/program_progress.py",
+        "tools/vad_training/specialist_round/specialist_round.py"
+      ],
+      "tests": [
+        "VS-T-01",
+        "VS-T-02",
+        "VS-T-03",
+        "VS-T-04"
+      ],
+      "gate": "tests pass"
+    },
+    {
+      "id": "V2",
+      "title": "Training data and keeping every network",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/scene_mix/scene_mix.py",
+        "tools/vad_training/studio_settings/studio_settings.py",
+        "tools/vad_training/candidate_log/candidate_log.py",
+        "tools/vad_training/population_log/population_log.py"
+      ],
+      "tests": [
+        "VS-T-05",
+        "VS-T-06",
+        "VS-T-07",
+        "VS-T-08"
+      ],
+      "gate": "tests pass"
+    },
+    {
+      "id": "V3",
+      "title": "The application; the training window loses its tab",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/specialist_studio/specialist_studio.py",
+        "tools/vad_training/stages_page/stages_page.py",
+        "tools/vad_training/models_page/models_page.py",
+        "tools/vad_training/general_page/general_page.py"
+      ],
+      "tests": [
+        "VS-T-09",
+        "VS-T-10",
+        "VS-T-11",
+        "VS-T-12",
+        "VS-T-13",
+        "VS-T-14",
+        "VS-T-15",
+        "VS-T-16",
+        "VS-T-17"
+      ],
+      "gate": "tests pass"
+    }
+  ],
+  "tests": [
+    {
+      "id": "VS-T-01",
+      "file": "tests/test_tools/test_program_progress.py",
+      "name": "test_repeats_until_all_goals_are_met",
+      "verifies": "Whoever is there waits; the next stage begins when the last one is.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-02",
+      "file": "tests/test_tools/test_program_progress.py",
+      "name": "test_gives_up",
+      "verifies": "After its most rounds, or after three that failed; the others are not kept waiting.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-03",
+      "file": "tests/test_tools/test_program_progress.py",
+      "name": "test_joined_goal_sends_the_sounds_back",
+      "verifies": "A whole network that is not good enough: its sounds train again, then it is joined.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-04",
+      "file": "tests/test_tools/test_program_progress.py",
+      "name": "test_goals_in_words",
+      "verifies": "The farthest goal is named; a size must be small; nonsense is refused.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-05",
+      "file": "tests/test_tools/test_scene_mix.py",
+      "name": "test_picks_the_shares",
+      "verifies": "Exact shares, the same ones every time; rare kinds are used several times.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-06",
+      "file": "tests/test_tools/test_scene_mix.py",
+      "name": "test_store_uses_it_only_for_training",
+      "verifies": "The scenes that judge a network stay the same.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-07",
+      "file": "tests/test_tools/test_scene_mix.py",
+      "name": "test_settings_file",
+      "verifies": "Numbers of the other window are taken once; a damaged file is a new one.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-08",
+      "file": "tests/test_tools/test_scene_mix.py",
+      "name": "test_every_network_is_kept",
+      "verifies": "With the switch on, whole generations stay; GRUs leave drawings.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-09",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_shows_a_program_at_work",
+      "verifies": "Every cell says which round it is in and how far its goal is away.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-10",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_edits_a_program",
+      "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-11",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_button",
+      "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-12",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_models_can_be_browsed",
+      "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-13",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_every_gru_can_be_picked",
+      "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-14",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_general_settings",
+      "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-15",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_base_window_has_no_specialists",
+      "verifies": "Their page is gone there, but both never train at the same time.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-16",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_lookback_inputs_have_names",
+      "verifies": "Only those in use are drawn, with band, meaning and time.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-17",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_curve_places",
+      "verifies": "A step is as wide as its minutes; one half done fills half of it.",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D99",
+      "text": "Stages with goals per network instead of fixed repeats (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D100",
+      "text": "An application of its own with three tabs; the training window no longer shows the specialists (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D101",
+      "text": "Specialist runs keep every network."
+    },
+    {
+      "id": "D102",
+      "text": "The training data is picked from the prepared scenes; the judging scenes stay the same."
+    }
+  ],
+  "progress": "Built and tested (V1 to V3). A first real program waits for the user's start."
+}
