@@ -9,15 +9,13 @@ from typing import Any
 
 from tools.vad_training.automatic_view import AutomaticView
 from tools.vad_training.champion_seeder import ChampionSeeder
-from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_home_tab import EvolutionHomeTab
 from tools.vad_training.evolution_overview_tab import EvolutionOverviewTab
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.monitor_pages import MonitorPages
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_design_tab import NetworkDesignTab
-from tools.vad_training.network_trial import NetworkTrial
-from tools.vad_training.pretrain_job import PretrainJob
 from tools.vad_training.quiet_window import QuietWindow
 from tools.vad_training.rating_tab import RatingTab
 from tools.vad_training.rounds_tab import RoundsTab
@@ -32,10 +30,11 @@ class EvolutionMonitorApp:
     REFRESH_MS: int = 1500
     MESSAGE_MS: int = 12_000
     TITLE: str = "Voice network training"
-    HOME: str = "Overview"
-    DESIGN: str = "Design"
-    RATING: str = "Rating"
-    ROUNDS: str = "Rounds"
+    HOME: str = MonitorPages.HOME
+    DESIGN: str = MonitorPages.DESIGN
+    RATING: str = MonitorPages.RATING
+    ROUNDS: str = MonitorPages.ROUNDS
+    OTHERS: str = "The specialists are training. Stop them first: both together are too much."
     KINDS: tuple[str, ...] = ("neat", "gru", "hybrid")
     HINT: str = "Finish by: 10:45 stops at that time \u00b7 -8:00 trains for 8 hours"
 
@@ -50,6 +49,7 @@ class EvolutionMonitorApp:
             self.__m_rating: RatingTab | None = None
             self.__m_rounds: RoundsTab | None = None
             self.__m_auto: AutomaticView | None = None
+            self.__m_all: MonitorPages | None = None
             self.__m_methods: dict[str, EvolutionOverviewTab] = {}
             self.__m_phases: list[tuple[str, list[dict[str, Any]]]] = []
             self.__m_gpu: tuple[str, str] = ("\u2013", "")
@@ -114,7 +114,7 @@ class EvolutionMonitorApp:
                 head, text=self.TITLE, font=T.s_Font(20, True), text_color=T.TEXT
             ).grid(row=0, column=0, padx=(2, 26))
             self.__m_tabs: Any = ui.CTkSegmentedButton(
-                head, values=[self.HOME, *plan, self.ROUNDS, self.DESIGN, self.RATING],
+                head, values=MonitorPages.s_Titles(plan),
                 command=self.m_show_tab,
                 height=34,
                 font=T.s_Font(13), fg_color=T.PANEL, selected_color=T.ACCENT, corner_radius=8,
@@ -178,20 +178,14 @@ class EvolutionMonitorApp:
             body.grid_rowconfigure(0, weight=1)
             if store is None:
                 raise RuntimeError("no runs folder")
-            self.__m_home = EvolutionHomeTab(body, store, scale, self.__m_edit, self.__m_say)
-            for name in plan:
-                self.__m_methods[name] = EvolutionOverviewTab(
-                    body, store, name, scale, self.__m_edit, self.__m_start_one, self.__m_say,
-                    memory,
-                )
-            self.__m_design = NetworkDesignTab(
-                body, NetworkTrial(data_dir), scale, DesignStore(store.m_root),
-                PretrainJob(store.m_root, Path(data_dir)),
+            pages = MonitorPages(
+                body, store, plan, data_dir, scale, memory, self.__m_edit, self.__m_start_one,
+                self.__m_say,
             )
-            self.__m_rounds = RoundsTab(
-                body, store, scale, self.__m_edit, self.__m_start_one, self.__m_say, memory
-            )
-            self.__m_rating = RatingTab(body, store, self.__m_say, memory)
+            self.__m_all = pages
+            self.__m_home, self.__m_methods = pages.m_home, pages.m_methods
+            self.__m_design, self.__m_rounds = pages.m_design, pages.m_rounds
+            self.__m_rating = pages.m_rating
             self.__m_auto = AutomaticView(
                 head, memory, self.__m_tabs, self.__m_methods, self.m_show_tab
             )
@@ -218,15 +212,7 @@ class EvolutionMonitorApp:
     def __m_pages(self) -> dict[str, Any]:
         """Return every page's frame by tab name."""
         try:
-            pages = {name: tab.m_frame for name, tab in self.__m_methods.items()}
-            if self.__m_home is not None and self.__m_design is not None:
-                pages[self.HOME] = self.__m_home.m_frame
-                pages[self.DESIGN] = self.__m_design.m_frame
-            if self.__m_rating is not None:
-                pages[self.RATING] = self.__m_rating.m_frame
-            if self.__m_rounds is not None:
-                pages[self.ROUNDS] = self.__m_rounds.m_frame
-            return pages
+            return {} if self.__m_all is None else self.__m_all.m_frames()
         except Exception:
             return {}
         finally:
@@ -289,6 +275,8 @@ class EvolutionMonitorApp:
                 )
             if self.__m_shown == self.ROUNDS and self.__m_rounds is not None:
                 return self.__m_rounds.m_refresh(busy)
+            if self.__m_shown == MonitorPages.SPECIALISTS and self.__m_all is not None:
+                return self.__m_all.m_specialists.m_refresh()
             if self.__m_shown == self.RATING and self.__m_rating is not None:
                 named = []
                 for number, (name, group) in enumerate(self.__m_store.m_read_rounds()):
@@ -429,6 +417,8 @@ class EvolutionMonitorApp:
                 self.__m_say("Every run saves itself after its current generation, then stops.")
                 return self.__m_queue.m_stop_all()
             until = self.__m_until.get().strip()
+            if self.__m_queue.m_is_active(TrainingRunQueue.SPECIALISTS):
+                return not self.__m_say(self.OTHERS)
             self.__m_queue.s_Deadline(until)  # refuses nonsense before anything starts
             if not self.__m_queue.m_start_queue(self.__m_get_slots(), until):
                 return not self.__m_say("The last training is still ending. Try again in a minute.")
@@ -447,6 +437,8 @@ class EvolutionMonitorApp:
         try:
             if self.__m_queue is None:
                 return False
+            if self.__m_queue.m_is_active(TrainingRunQueue.SPECIALISTS):
+                return not self.__m_say(self.OTHERS)
             source = row["spec"].get("source")
             if source and self.__m_store is not None:
                 folder = self.__m_store.m_folder({"name": source})

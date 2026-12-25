@@ -67,13 +67,15 @@ def Hybrid_Random_Network(
 ) -> Any:
     """Return a small network like NEAT's own first ones: every band to neurons and outputs.
 
-    pattern only lends its genes; formants 4 and 5 and their bands start switched off.
+    pattern only lends its genes; formants 4 and 5 and their bands start switched off. When it has
+    only the output that opens, so has the new one, and it hears all bands.
     """
     try:
         genome = copy.deepcopy(pattern)
         link = GeneGates.s_Plain(copy.deepcopy(next(iter(genome.connections.values()))))
         node = GeneGates.s_Plain(copy.deepcopy(genome.nodes[0]))
-        outputs = range(N.BAND_FIRST + 2 * K.HIGH_FORMANT_FIRST)
+        single = {ends[1] for ends in genome.connections if ends[1] < N.OUTPUT_COUNT} == {N.OPEN}
+        outputs = range(1 if single else N.BAND_FIRST + 2 * K.HIGH_FORMANT_FIRST)
         count = dice.randint(K.NEAT_HIDDEN_LEAST, K.NEAT_HIDDEN_MOST)
         hidden = [new_key() for _ in range(count)]
         genome.nodes, genome.connections, genome.fitness = {}, {}, None
@@ -83,7 +85,7 @@ def Hybrid_Random_Network(
             fresh.key, fresh.bias = key, dice.gauss(0.0, 0.5)
             fresh.time_constant = min(60.0, max(1.0, dice.gauss(3.0, 2.0)))
             genome.nodes[key] = fresh
-        bands = range(K.HIGH_BAND_COUNT - N.INPUT_COUNT, 0)
+        bands = range((0 if single else K.HIGH_BAND_COUNT) - N.INPUT_COUNT, 0)
         pairs = [(source, target) for source in bands for target in (*hidden, *outputs)]
         for ends in pairs + [(source, target) for source in hidden for target in outputs]:
             fresh = copy.deepcopy(link)

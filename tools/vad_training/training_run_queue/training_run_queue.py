@@ -56,6 +56,7 @@ class TrainingRunQueue:
     STOP_FILE: str = "queue.stop"
     UNTIL_FILE: str = "queue.until"
     SLOTS_FILE: str = "queue.slots"
+    SPECIALISTS: str = "specialists"  # folder of SpecialistRound
     CLI: str = "tools/vad_training/formant_training_cli/__init__.py"
     CHECK_SECONDS: float = 2.0
     ALIVE_SECONDS: float = 60.0  # a queue that says nothing for so long is gone
@@ -150,10 +151,11 @@ class TrainingRunQueue:
     def m_start_queue(self, slots: dict[str, int], until: str = "") -> bool:
         """Window: start a background process that works through everything still open.
 
-        False while another one is at work: two would start twice as many runs as wanted.
+        False while another one, or that of the specialists, is at work: both together would be
+        more runs than wanted.
         """
         try:
-            if self.m_is_active():
+            if self.m_is_active() or self.m_is_active(self.SPECIALISTS):
                 return False
             for name in (self.STOP_FILE, self.UNTIL_FILE, self.SLOTS_FILE):
                 EvolutionRunFolder.s_Delete(self.__m_store.m_root / name)
@@ -232,10 +234,10 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def m_is_active(self) -> bool:
-        """Return True while a queue process is working."""
+    def m_is_active(self, part: str = "") -> bool:
+        """Return True while a queue process is working, here or in a folder of the runs."""
         try:
-            state = Queue_Read(self.__m_store.m_root / self.STATE_FILE)
+            state = Queue_Read(self.__m_store.m_root / part / self.STATE_FILE)
             return time.time() - float(state["updated"]) < self.ALIVE_SECONDS
         except (OSError, ValueError, KeyError):
             return False
