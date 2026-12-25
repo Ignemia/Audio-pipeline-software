@@ -1,6 +1,6 @@
 # FP-1: round designer for the specialist networks
 
-Status: **ordered by the user and built** (2026-12-25). What differs from the first plan is under [As built](#as-built). Builds on [`fp1_specialist_networks_plan.md`](fp1_specialist_networks_plan.md).
+Status: **ordered by the user and built** (2026-12-25). What differs from the first plan is under [As built](#as-built). **Repeats and the tab were replaced the same day** by stages with goals and an application of its own: [`fp1_specialist_studio_plan.md`](fp1_specialist_studio_plan.md). Builds on [`fp1_specialist_networks_plan.md`](fp1_specialist_networks_plan.md).
 
 ## Goal (user, 2026-12-25)
 
