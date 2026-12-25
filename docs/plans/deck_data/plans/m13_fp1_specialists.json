@@ -1,0 +1,506 @@
+{
+  "schema": 1,
+  "milestone_id": "m13",
+  "task_id": "FP1-SPEC",
+  "version": "1.0",
+  "status": "implementing",
+  "title": "Formant Activation VAD: One Specialist Network per Sound",
+  "summary": "Trains one small network each for speech, whisper, singing and noise, joins all four unchanged into one network and links their answers to the gate and kind outputs.",
+  "source_md": "docs/plans/fp1_specialist_networks_plan.md",
+  "research": [
+    {
+      "id": "OVA",
+      "label": "In Defense of One-Vs-All Classification (Rifkin & Klautau 2004)",
+      "url": "https://www.jmlr.org/papers/v5/rifkin04a.html"
+    },
+    {
+      "id": "MOD",
+      "label": "Modular networks for multiclass problems (Anand et al. 1995)",
+      "url": "https://doi.org/10.1109/72.363444"
+    },
+    {
+      "id": "STK",
+      "label": "Stacked generalization (Wolpert 1992)",
+      "url": "https://doi.org/10.1016/S0893-6080(05)80023-1"
+    },
+    {
+      "id": "TAY",
+      "label": "Pruning by estimated effect (Molchanov et al. 2016)",
+      "url": "https://arxiv.org/abs/1611.06440"
+    }
+  ],
+  "classes": [
+    {
+      "name": "SpecialistFeatureStore",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_feature_store/specialist_feature_store.py",
+      "doc": "Today's scenes with one sound as 1 and everything else as 0.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get",
+          "signature": "(split: str) -> ServiceResult[tuple[ndarray, ndarray, ndarray]]",
+          "doc": "Features, own labels, bands."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistRule",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_rule/specialist_rule.py",
+      "doc": "The rating of a network with one question; its size limit is a quarter of the whole one.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Make",
+          "signature": "(rule: TrainingRating) -> TrainingRating",
+          "doc": "Opening and size only."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistFounder",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_founder/specialist_founder.py",
+      "doc": "Cuts the best network down to one answer.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Make",
+          "signature": "(best: Any, kind: VoiceKind) -> Any",
+          "doc": "A network whose first output answers for this sound."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistExam",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_exam/specialist_exam.py",
+      "doc": "The share of moments a specialist gets right, against the target of 95 %.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Measure",
+          "signature": "(outputs: ndarray, labels: ndarray, kind: VoiceKind) -> dict[str, Any]",
+          "doc": "Own sound and every other one."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistJoiner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_joiner/specialist_joiner.py",
+      "doc": "Puts four networks side by side, unchanged.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Join",
+          "signature": "(parts: dict[VoiceKind, Any], setting: dict[str, float], bands: ndarray) -> Any",
+          "doc": "One network with fourteen outputs."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistReadout",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_readout/specialist_readout.py",
+      "doc": "How the four answers become gate and kinds: a detected voice always opens, noise only keeps closed.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Answers",
+          "signature": "(answers: ndarray, setting: dict[str, float]) -> ndarray",
+          "doc": "Gate and kinds."
+        },
+        {
+          "name": "s_Fit",
+          "signature": "(answers: ndarray, labels: ndarray, targets: ndarray, rule: TrainingRating) -> dict[str, float]",
+          "doc": "The best rated sharpness and noise weight."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistSlimmer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_slimmer/specialist_slimmer.py",
+      "doc": "Evolves the joined network smaller; the gate wiring stays.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_slim",
+          "signature": "(joined: Any, minutes: float) -> Any",
+          "doc": "The smallest version that keeps 90 % of the quality."
+        }
+      ]
+    },
+    {
+      "name": "AnswerEffects",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/answer_effects/answer_effects.py",
+      "doc": "How far the answers move without each neuron and link; takes out what they miss least.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_smaller",
+          "signature": "(neurons: float, links: float, fixed: set[int], kept: set[int]) -> Any",
+          "doc": "A copy without these shares; averages stay as bias."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistRound",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_round/specialist_round.py",
+      "doc": "Own process: trains the four, joins and judges them.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_plan",
+          "signature": "(minutes: float) -> bool",
+          "doc": "Plan a round, unless one goes on."
+        },
+        {
+          "name": "m_start",
+          "signature": "(runners: int, minutes: float) -> str",
+          "doc": "Why it cannot start, or an empty text."
+        },
+        {
+          "name": "m_run",
+          "signature": "(runners: int) -> int",
+          "doc": "The round's process."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Every run saves itself and stops."
+        },
+        {
+          "name": "m_is_active",
+          "signature": "() -> bool",
+          "doc": "A round is at work."
+        },
+        {
+          "name": "m_join",
+          "signature": "() -> ServiceResult[str]",
+          "doc": "Join, then make smaller."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistsTab",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialists_tab/specialists_tab.py",
+      "doc": "Four cards, the joined network, Start and Stop.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_refresh",
+          "signature": "() -> bool",
+          "doc": "Show the newest state."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Refused while rounds train."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Stop all four."
+        }
+      ]
+    },
+    {
+      "name": "MonitorPages",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/monitor_pages/monitor_pages.py",
+      "doc": "The pages of the training window, taken out of EvolutionMonitorApp.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_build",
+          "signature": "(body: Any) -> dict[str, Any]",
+          "doc": "All pages by name."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "SpecialistRound",
+      "dst": "SpecialistExam",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "SpecialistFeatureStore",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "SpecialistRule",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "SpecialistFounder",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "SpecialistJoiner",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "SpecialistReadout",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistsTab",
+      "dst": "SpecialistRound",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "MonitorPages",
+      "dst": "SpecialistsTab",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "SpecialistSlimmer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistSlimmer",
+      "dst": "AnswerEffects",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "specialists",
+      "title": "From four networks to one",
+      "participants": [
+        "SpecialistsTab",
+        "SpecialistRound",
+        "SpecialistJoiner",
+        "SpecialistReadout"
+      ],
+      "messages": [
+        {
+          "from": "SpecialistsTab",
+          "to": "SpecialistRound",
+          "text": "m_run(runners)",
+          "note": "only by the user's click"
+        },
+        {
+          "from": "SpecialistRound",
+          "to": "SpecialistJoiner",
+          "text": "s_Join(parts)",
+          "note": "when all four are done"
+        },
+        {
+          "from": "SpecialistRound",
+          "to": "SpecialistReadout",
+          "text": "s_Fit(answers, labels, targets, rule)",
+          "note": "specialists frozen"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Labels, rule, founder and exam",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/specialist_feature_store/specialist_feature_store.py",
+        "tools/vad_training/specialist_rule/specialist_rule.py",
+        "tools/vad_training/specialist_founder/specialist_founder.py",
+        "tools/vad_training/specialist_exam/specialist_exam.py"
+      ],
+      "tests": [
+        "SP-T-01",
+        "SP-T-02"
+      ],
+      "gate": "tests pass"
+    },
+    {
+      "id": "S2",
+      "title": "Joining",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/specialist_joiner/specialist_joiner.py"
+      ],
+      "tests": [
+        "SP-T-03"
+      ],
+      "gate": "parts answer as alone, below 1e-6"
+    },
+    {
+      "id": "S3",
+      "title": "Fitting the new links",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/specialist_readout/specialist_readout.py"
+      ],
+      "tests": [
+        "SP-T-04"
+      ],
+      "gate": "specialists unchanged"
+    },
+    {
+      "id": "S4",
+      "title": "The round and its commands",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/specialist_round/specialist_round.py"
+      ],
+      "tests": [
+        "SP-T-05"
+      ],
+      "gate": "tiny run trains, stops, resumes, joins"
+    },
+    {
+      "id": "S4b",
+      "title": "Evolving the joined network smaller",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/specialist_slimmer/specialist_slimmer.py"
+      ],
+      "tests": [
+        "SP-T-07"
+      ],
+      "gate": "gate rule holds in every version; size and quality reported"
+    },
+    {
+      "id": "S5",
+      "title": "The window",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/monitor_pages/monitor_pages.py",
+        "tools/vad_training/specialists_tab/specialists_tab.py"
+      ],
+      "tests": [
+        "SP-T-06"
+      ],
+      "gate": "window test on the invisible desktop"
+    },
+    {
+      "id": "S6",
+      "title": "First real run, started by the user",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/specialist_round/specialist_round.py"
+      ],
+      "tests": [],
+      "gate": "compared with the best network"
+    }
+  ],
+  "tests": [
+    {
+      "id": "SP-T-01",
+      "file": "tests/test_tools/test_specialist_questions.py",
+      "name": "test_only_the_own_sound_counts",
+      "verifies": "Exactly the own sound is 1.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "SP-T-02",
+      "file": "tests/test_tools/test_specialist_questions.py",
+      "name": "test_founder_answers_like_its_source",
+      "verifies": "Same answer as the output it was made from.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "SP-T-03",
+      "file": "tests/test_tools/test_specialist_joiner.py",
+      "name": "test_parts_answer_as_alone",
+      "verifies": "Gates, self links and different depths survive the joining.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "SP-T-04",
+      "file": "tests/test_tools/test_specialist_joiner.py",
+      "name": "test_a_detected_voice_always_opens",
+      "verifies": "For random answers any detected voice opens the gate and noise alone never does.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "SP-T-05",
+      "file": "tests/test_tools/test_specialist_round.py",
+      "name": "test_runner_limit_order_and_retry",
+      "verifies": "Never more runs than set; a missing part stops the joining.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "SP-T-06",
+      "file": "tests/test_tools/test_specialists_tab.py",
+      "name": "test_page_shows_and_starts",
+      "verifies": "One kind of training at a time.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "SP-T-07",
+      "file": "tests/test_tools/test_specialist_slimmer.py",
+      "name": "test_small_versions_keep_the_gate_rule",
+      "verifies": "Shrinking leaves the gate wiring alone.",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D94",
+      "text": "Four specialists, joined whole (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D95",
+      "text": "Noise only keeps the gate closed; any detected voice overrides it. Target: 95 % right each, better 98 % (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D96",
+      "text": "The joined network evolves smaller: 70 % smaller with at least 90 % of its quality above guessing (your decision, 2026-12-25)."
+    }
+  ],
+  "progress": "Built and tested (S1 to S5). S6, the first real run, waits for the user's start."
+}

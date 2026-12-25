@@ -104,6 +104,10 @@
     {
       "milestone_id": "m13",
       "file": "plans/m13_fp1_train.json"
+    },
+    {
+      "milestone_id": "m13",
+      "file": "plans/m13_fp1_specialists.json"
     }
   ]
 }
