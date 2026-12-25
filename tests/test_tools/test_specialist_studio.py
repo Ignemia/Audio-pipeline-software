@@ -292,7 +292,8 @@ class TestSpecialistStudio:
             root = runs / "specialists"
             genome = Joined.c_Parts(tmp_path)[VoiceKind.SPEECH]
             old = root / "round0/noise"  # from before there were programs
-            self.c_Store(old, genome, "neat", 0.7)
+            facts = self.c_Store(old, genome, "neat", 0.7)
+            EvolutionRunFolder(old).m_write_status(kind="neat", facts=facts)
             (old / EvolutionRunStore.HISTORY_FILE).write_text(
                 json.dumps({"generation": 0, "best_dev_loss": 0.4, "dev_loss": 0.4}) + "\n",
                 encoding="utf-8")
@@ -327,6 +328,9 @@ class TestSpecialistStudio:
                     time.sleep(0.05)
                 assert "5" in title.cget("text"), title.cget("text")
                 assert page.m_open("noise", str(old)) and "only round" in title.cget("text")
+                assert page.m_turn(page.PROGRESS)
+                steps = self.c_Part(self.c_Part(page, "progress"), "steps")
+                assert [step["name"] for step in steps] == ["NEAT"], "has a curve too"
                 assert page.m_open("small") and title.cget("text") == ""
                 card = self.c_Part(page, "cards")["speech"]
                 assert self.c_Part(card, "value").cget("text") == "86.0 %"
