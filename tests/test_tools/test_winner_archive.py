@@ -14,9 +14,10 @@ from tests.test_tools.test_guided_reproduction import TestGuidedReproduction as 
 from tests.test_tools.test_round_start import TestRoundStart as Starts
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.liked_network import LikedNetwork
-from tools.vad_training.models_page.utils import Models_Work
+from tools.vad_training.models_page.utils import Models_Card, Models_Work
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_log import PopulationLog
+from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.round_founders import RoundFounders
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.specialist_rule import SpecialistRule
@@ -246,6 +247,32 @@ class TestWinnerArchive:
             assert (root / "archive/speech.pkl").is_file()
             population.run(Breeding.c_Score, 2)
             assert len(population.population) == size
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_card_stays_in_its_stage(self) -> None:
+        """Done with stage 1 means its goals, until some network begins stage 2."""
+        try:
+            values = {"right": 76.0, "own": 83.0, "others": 61.0, "noise": None}
+            easy, hard = StepGoals(m_own=80.0, m_others=50.0), StepGoals(m_own=90.0, m_others=75.0)
+
+            def Row(goals: StepGoals, homes: int, over: str) -> dict[str, Any]:
+                """Return a network's row in a stage."""
+                return {"step": ProgramStep(m_goals=goals), "homes": [None] * homes, "over": over,
+                        "round": homes, "right": 0.76, "values": values,
+                        "state": "finished" if over else "waiting"}
+
+            first = {"speech": Row(easy, 1, "met"), "noise": Row(easy, 1, "met")}
+            rows = [first, {"speech": Row(hard, 0, ""), "noise": Row(hard, 0, "")}]
+            made = [{"values": values}]
+            value, (words, _), _ = Models_Card("speech", rows, made)
+            assert value.startswith("2,0") and value.endswith("/ 2,000"), value
+            assert words == "Stage 1 \u00b7 reached in round 1"
+            rows[1]["noise"] = Row(hard, 1, "")
+            value, (words, _), _ = Models_Card("speech", rows, made)
+            assert value.startswith("1,") and words.startswith("Stage 2"), "now it counts"
         except Exception:
             raise
         finally:

@@ -20,10 +20,16 @@ from tools.vad_training.training_program import TrainingProgram
 
 
 def Models_Open(column: str, rows: list[dict[str, dict[str, Any]]]) -> tuple[int, dict[str, Any]]:
-    """Return the stage a network is in and its row there; 0 without one."""
+    """Return the stage a network is in and its row there; 0 without one.
+
+    A network that is done stays in its stage until any network begins the next one. Before that
+    it would be held against goals that nobody has trained for.
+    """
     try:
         planned = [(stage, steps[column]) for stage, steps in enumerate(rows, 1)
                    if column in steps]
+        planned = [cell for cell in planned
+                   if any(row["homes"] for row in rows[cell[0] - 1].values())] or planned
         begun = [cell for cell in planned if cell[1]["homes"] or cell[1]["over"]]
         open_ = [cell for cell in planned if not cell[1]["over"]]
         return (open_ or begun or planned or [(0, {})])[0 if open_ else -1]
