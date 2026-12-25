@@ -132,6 +132,16 @@ Added 2026-12-25 for [`fp1_specialist_networks_plan.md`](../plans/fp1_specialist
 
 The last two are used to make the joined network smaller. None of them tested gated networks this small, so a better result than one network for everything is not shown yet.
 
+### 2.9 How long one must listen
+
+Added 2026-12-25 for [`fp1_round_designer_plan.md`](../plans/fp1_round_designer_plan.md). Read: S = summary only.
+
+| Source | Finding used here | Read |
+|---|---|---|
+| Ohishi et al. 2006, [ICMPC](https://staff.aist.go.jp/m.goto/PAPER/ICMPC2006ohishi.pdf) | Listeners told singing from speaking in 70.0 % of 200 ms signals and 99.7 % of one-second signals | S |
+
+Own measurement on the training scenes (linear test, asked from 200 ms on, guessing is 50 %): the average and the movement of every band over the last 400 to 1200 ms raise the share right from 68.9 to 76.8 % for speech, 63.0 to 70.0 % for whisper, 62.3 to 72.2 % for singing and 70.6 to 73.1 % for noise. The full table is in the plan. It shows what the inputs hold, not what trained networks reach.
+
 ## 3. What people say online
 
 Anecdotal, but useful. Reddit and Stack Overflow could not be searched with the tools available.
