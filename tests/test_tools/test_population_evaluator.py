@@ -18,6 +18,7 @@ from tools.vad_training.formant_neat_trainer.utils import (
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
+from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
@@ -272,6 +273,12 @@ class TestPopulationEvaluator:
             errors = Formant_Errors(judge, genomes, groups, batches, link)
             told = link.m_read_status()
             assert told["tested"] == 1 and told["batch_seconds"] >= 0.0, "for the window"
+            leader = GenerationLeader.s_Read(link)
+            assert leader is not None and leader["tested"] == leader["total"] == 6
+            leads = [errors[group] - np.median(errors[group]) for group in groups]
+            first = groups[int(np.argmin([lead.min() for lead in leads]))]
+            assert leader["network"].key == genomes[first[np.argmin(errors[first])]].key
+            assert GenerationLeader.s_Read(link, 1) is None, "from an older generation"
             for group, batch in zip(groups, batches, strict=True):
                 assert judge.m_compile([genomes[index] for index in group])
                 assert errors[group] == pytest.approx(judge.m_evaluate(*batch), abs=1e-5)

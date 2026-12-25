@@ -70,12 +70,17 @@ def Network_From_Model(model: dict[str, Any]) -> dict[str, Any]:
         pass
 
 
-def Network_From_Genome(genome: Any) -> dict[str, Any]:
-    """Return {"nodes", "links"} for a neat-python genome; ids are its own neuron numbers."""
+def Network_From_Genome(genome: Any, times: tuple[float, ...] = ()) -> dict[str, Any]:
+    """Return {"nodes", "links"} for a neat-python genome; ids are its own neuron numbers.
+
+    times are how far it looks back; its inputs for that are drawn when something hears them.
+    """
     try:
         layers = Population_Node_Layers(genome, N.OUTPUT_COUNT)
         gated = set.union(*GeneGates.s_Neurons(genome))
-        nodes = [Network_Input(index) for index in range(N.INPUT_COUNT)]
+        heard = {-source - 1 for source, _ in genome.connections if source < 0}
+        nodes = [Network_Input(index, list(times))
+                 for index in sorted(heard | set(range(N.INPUT_COUNT)))]
         nodes += [
             {"id": key, "layer": layers[key], "memory": HOP_MS * max(1.0, gene.time_constant),
              "bias": gene.bias, "gated": key in gated}
