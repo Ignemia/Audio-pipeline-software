@@ -12,6 +12,7 @@ from tools.vad_training.formant_feature_store.utils import (
     Formant_Init_Worker,
 )
 from tools.vad_training.formant_scene_mixer import FormantSceneMixer
+from tools.vad_training.scene_mix import SceneMix
 
 
 class FormantFeatureStore:
@@ -21,13 +22,15 @@ class FormantFeatureStore:
     """
 
     def __init__(
-        self, folder: Path, workers: int = 8, lookback_ms: tuple[float, ...] = ()
+        self, folder: Path, workers: int = 8, lookback_ms: tuple[float, ...] = (),
+        mix: SceneMix | None = None,
     ) -> None:
-        """Bind the cache folder and the times to look back."""
+        """Bind the cache folder, the times to look back, and which scenes to train with."""
         try:
             self.__m_folder: Path = Path(folder)
             self.__m_workers: int = max(1, workers)
             self.__m_lookback: tuple[float, ...] = tuple(lookback_ms)
+            self.__m_mix: SceneMix = mix or SceneMix()
         except Exception as exc:
             raise RuntimeError("Failed to initialize FormantFeatureStore") from exc
         finally:
@@ -97,7 +100,12 @@ class FormantFeatureStore:
             if not path.is_file():
                 return ServiceResult.s_Err(f"Not built yet: {path}", StatusCode.ERROR)
             with np.load(path) as stored:
-                data = (self.m_extend(stored["features"]), stored["labels"], stored["bands"])
+                labels = stored["labels"]
+                pick = self.__m_mix.m_pick(labels) if split == "train" else None
+                parts = (stored["features"], labels, stored["bands"])
+            if pick is not None:
+                parts = tuple(part[pick] for part in parts)
+            data = (self.m_extend(parts[0]), parts[1], parts[2])
             return ServiceResult.s_Ok(data, str(path))
         except Exception as exc:
             return ServiceResult.s_Err(f"Feature load failed: {exc}", StatusCode.ERROR)

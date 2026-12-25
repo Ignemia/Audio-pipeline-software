@@ -23,6 +23,7 @@ from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.specialist_feature_store import SpecialistFeatureStore
 from tools.vad_training.specialist_rule import SpecialistRule
 from tools.vad_training.step_folder import StepFolder
+from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_program import TrainingProgram
 from tools.vad_training.training_rating import TrainingRating
@@ -62,6 +63,7 @@ class SoundTrainer:
             self.__m_scenes: SpecialistFeatureStore = SpecialistFeatureStore(
                 Path(data_dir) / "features", MethodHandover.s_Kind(folder.m_column),
                 sound.m_times(), sound.m_apart,
+                StudioSettings(folder.m_root).m_mix(folder.m_column),
             )
             self.__m_rule: TrainingRating = SpecialistRule.s_Make(
                 TrainingRating.s_Load(store.m_root), sound.m_own, sound.m_others
@@ -75,11 +77,8 @@ class SoundTrainer:
     def m_work(self) -> ServiceResult[str]:
         """Train; the result is an empty path when the step was stopped before its end."""
         try:
-            best = self.__m_handover.m_best()
-            if best and 0.0 < self.__m_step.m_until <= 100.0 * TrainingRating.s_Opening(best):
-                self.__m_folder.m_finish(skipped=True, right=TrainingRating.s_Opening(best))
-                return ServiceResult.s_Ok(str(self.__m_path), "good enough already")
             self.__m_rule.m_save(self.__m_path)
+            StudioSettings(self.__m_folder.m_root).m_mark(self.__m_path)
             work = {
                 TrainingMethod.NEAT: self.__m_neat, TrainingMethod.HYBRID: self.__m_hybrid,
                 TrainingMethod.GRU: self.__m_gru,
@@ -116,7 +115,7 @@ class SoundTrainer:
     def __m_plan(self, kind: str, **more: float) -> TrainingSettings:
         """Return the user's settings for a method with this step's time."""
         try:
-            plan = TrainingSettings.s_Load(self.__m_store.m_root, kind)
+            plan = TrainingSettings.s_Load(self.__m_folder.m_root, kind)
             plan.m_change({"minutes": self.__m_step.m_minutes, **more})
             return plan
         except Exception:
@@ -146,7 +145,7 @@ class SoundTrainer:
                 parents.m_best = None if self.__m_step.m_fresh else self.__m_begin()
                 parents.m_save(self.__m_path)
             trainer = FormantNeatTrainer(self.__m_scenes, self.__m_path, checkpoint=checkpoint)
-            done = trainer.m_evolve(self.__m_folder.m_number)
+            done = trainer.m_evolve(self.__m_folder.m_seed())
             return self.__m_path if self.__m_settle(done) else None
         except Exception:
             raise
@@ -170,7 +169,7 @@ class SoundTrainer:
                     raise ValueError("HYBRID needs a network to start from: train NEAT first")
                 EvolutionRunFolder.s_Write(founder, pickle.dumps(genome))
             trainer = HybridTrainer(self.__m_scenes, self.__m_path)
-            done = trainer.m_evolve(self.__m_folder.m_number, str(founder))
+            done = trainer.m_evolve(self.__m_folder.m_seed(), str(founder))
             return self.__m_path if self.__m_settle(done) else None
         except Exception:
             raise
@@ -201,7 +200,9 @@ class SoundTrainer:
                     return None
             small.mkdir(exist_ok=True)
             self.__m_rule.m_save(small)
-            sizes = SpecialistRule.s_Sizes(self.__m_rule, RoundClock(self.__m_store).m_get())
+            sizes = SpecialistRule.s_Sizes(self.__m_rule, RoundClock(
+                EvolutionRunStore(self.__m_folder.m_root)
+            ).m_get())
             made = ChampionTranslator(self.__m_scenes).m_translate(
                 str(own), small, max(self.LEAST_MINUTES, copying), sizes
             )

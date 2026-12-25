@@ -23,6 +23,7 @@ from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.sound_trainer import SoundTrainer
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.step_folder import StepFolder
+from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.training_program import TrainingProgram
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_run_queue.utils import Queue_Beat
@@ -83,7 +84,7 @@ class TestSpecialistRound:
 
     @staticmethod
     def c_Program(name: str = "mine") -> TrainingProgram:
-        """Two rounds of all four sounds, then the whole network."""
+        """Two stages of all four sounds, then the whole network."""
         try:
             row = {sound: ProgramStep(M.HYBRID) for sound in TrainingProgram.SOUNDS}
             made = TrainingProgram(name).m_add({**row, "noise": ProgramStep(M.HYBRID, m_place=1),
@@ -153,10 +154,13 @@ class TestSpecialistRound:
             longer.m_rows[0]["speech"] = ProgramStep(M.NEAT, 99.0)
             assert Start(longer) == "" and special.m_folder() == folder
             rows = special.m_rows()
-            assert len(rows) == 3 and rows[0]["speech"]["step"].m_minutes == 5.0, "as it began"
+            assert len(rows) == 3 and rows[0]["speech"]["step"].m_minutes == 99.0, "as planned"
+            assert Path(rows[0]["speech"]["folder"]) == begun.m_path
+            step = begun.m_step()
+            assert step is not None and step.m_minutes == 5.0, "as it began"
             without = self.c_Program()
             del without.m_rows[0]["speech"]
-            assert "has begun already" in Start(without)
+            assert "it has begun already" in Start(without)
             other = self.c_Program()
             other.m_sounds["speech"] = type(other.m_sounds["speech"])(100.0)
             assert "hear something else" in Start(other)
@@ -184,7 +188,7 @@ class TestSpecialistRound:
             def Spawn(command: list[str], *_: Any) -> Any:
                 """A process that ends after two looks; two steps crash, one of them always."""
                 home, looks = StepFolder(Path(command[command.index("--run") + 1])), [0]
-                name = f"{home.m_column}{home.m_number}"
+                name = f"{home.m_column}{home.m_stage}"
                 begun.append(name)
                 fails = name == "singing2" or (name == "whisper1" and name not in crashed)
                 crashed.extend([name] if fails else [])
@@ -210,7 +214,8 @@ class TestSpecialistRound:
             assert special.m_run(2) == 0 and special.m_is_complete()
             assert max(most.values()) == 2 and most["joined"] == most["small"] == 1
             assert begun[:2] == ["whisper1", "singing1"] or begun[0] in ("whisper1", "singing1")
-            assert begun.count("whisper1") == 2 and begun.count("singing2") == 2
+            assert begun.count("whisper1") == 2, "it crashed once"
+            assert begun.count("singing2") == 2, "without a goal it is not repeated"
             last = max(place for place, name in enumerate(begun) if name.endswith("1"))
             assert all(name.endswith("2") for name in begun[last + 1 :])
             assert begun[-2:] == ["joined2", "small2"]
@@ -222,20 +227,23 @@ class TestSpecialistRound:
             pass
 
     def test_ends_early(self, tmp_path: Path) -> None:
-        """At the share that was asked for, a step at work is told to finish, once."""
+        """At all goals that were asked for, a step at work is told to finish, once."""
         try:
             special, _ = self.c_Round(tmp_path)
-            made = TrainingProgram("mine").m_add({"speech": ProgramStep(M.HYBRID, 20.0, 90.0)})
+            step = ProgramStep(M.HYBRID, 20.0, StepGoals(m_right=90.0, m_own=70.0))
+            made = TrainingProgram("mine").m_add({"speech": step})
             folder = StepFolder.s_Of(special.m_plan(made), "speech", 1)
-            folder.m_order(ProgramStep(M.HYBRID, 20.0, 90.0))
+            folder.m_order(step)
             link, hidden = EvolutionRunFolder(folder.m_path), special
             opened: Any = hidden
             opened._SpecialistRound__m_active[str(folder.m_path)] = None
             (folder.m_path / "history.jsonl").write_text(
                 '{"generation": 3, "best_dev_loss": 0.1}\n', encoding="utf-8")
-            for wrong, told in ((0.2, []), (0.09, ["finish"]), (0.05, [])):
-                link.m_write_status(state="running", facts={"opening_error": wrong})
-                opened._SpecialistRound__m_end_early(special.m_rows())
+            for wrong, own, told in ((0.2, 0.9, []), (0.09, 0.6, []), (0.09, 0.8, ["finish"]),
+                                     (0.05, 0.9, [])):
+                facts = {"opening_error": wrong, "open_speech": own}
+                link.m_write_status(state="running", facts=facts)
+                opened._SpecialistRound__m_end_early()
                 assert [command for command, _ in link.m_take_commands()] == told
         except Exception:
             raise
@@ -319,7 +327,7 @@ class TestSpecialistRound:
                 if kind != VoiceKind.SINGING:
                     name = "noise" if kind == VoiceKind.NONE else kind.name.lower()
                     self.c_Best(folder, name, part)
-            for number, steps in enumerate(program.m_rounds(), 1):
+            for number, steps in enumerate(program.m_stages(), 1):
                 for column, step in steps:
                     home = StepFolder.s_Of(folder, column, number)
                     home.m_order(step)
@@ -329,11 +337,11 @@ class TestSpecialistRound:
                         made = EvolutionRunFolder(folder / column).m_read_genome()
                         assert LayerDepthBuilder.s_Driven(made) == [0], "still one answer"
                         assert MethodHandover.s_Times(folder / column) == (800.0,)
-            assert (folder / "singing/step4/champion.pt").is_file(), "the GRU teaches HYBRID"
+            assert (folder / "singing/stage4-1/champion.pt").is_file(), "the GRU teaches HYBRID"
             assert special.m_is_complete()
             rows = special.m_rows()[-1]
             assert rows["joined"]["right"] and rows["small"]["right"]
-            assert MethodHandover.s_Times(folder / "small/step5") == (800.0,)
+            assert MethodHandover.s_Times(folder / "small/stage5-1") == (800.0,)
             assert rows["small"]["size"]["links"] <= rows["joined"]["size"]["links"]
             assert StepFolder.s_Json(folder / "singing/exam.json")
         except Exception:

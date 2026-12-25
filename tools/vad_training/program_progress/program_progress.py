@@ -1,0 +1,213 @@
+"""Where a program stands: which goals are reached, and what trains next."""
+
+from pathlib import Path
+from typing import Any
+
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.program_step import ProgramStep
+from tools.vad_training.step_folder import StepFolder
+from tools.vad_training.step_goals import StepGoals
+from tools.vad_training.training_program import TrainingProgram
+
+
+class ProgramProgress:
+    """Reads the folders once, when it is made; nothing is written.
+
+    A network repeats its step until the best one of its sound reaches the goals. The stage is
+    over when all of its networks are. A joined network that misses its goals sends every sound of
+    the stage into another round, because only they can make it better.
+    """
+
+    MET: str = "met"
+    ONCE: str = "once"  # nothing was asked: it trained, that is all
+    LIMIT: str = "limit"  # as many rounds as allowed
+    FAILED: str = "failed"
+    PASSED: str = "passed"  # a later stage has begun
+    GIVEN_UP: tuple[str, ...] = (LIMIT, FAILED)
+    FAILS: int = 3  # rounds in a row that failed; then it is left as it is
+
+    def __init__(self, round_folder: Path, program: TrainingProgram) -> None:
+        """Read what every network has trained so far."""
+        try:
+            self.__m_folder: Path = Path(round_folder)
+            self.__m_program: TrainingProgram = program
+            self.__m_homes: dict[str, list[StepFolder]] = {
+                column: StepFolder.s_All(self.__m_folder, column) for column in program.COLUMNS
+            }
+            self.__m_done: dict[str, dict[str, Any] | None] = {
+                str(home.m_path): home.m_done()
+                for homes in self.__m_homes.values() for home in homes
+            }
+            self.__m_best: dict[str, dict[str, float | None]] = {
+                sound: StepGoals.s_Values(EvolutionRunFolder(
+                    self.__m_folder / sound).m_read_status().get("facts") or {})
+                for sound in program.SOUNDS
+            }
+            self.m_stage: int = self.__m_find_stage()
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize ProgramProgress: {exc}") from exc
+        finally:
+            pass
+
+    def m_homes(self, stage: int, column: str) -> list[StepFolder]:
+        """Return the rounds of a network in a stage, the oldest first."""
+        try:
+            return [home for home in self.__m_homes[column] if home.m_stage == stage]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_facts(self, home: StepFolder) -> dict[str, Any] | None:
+        """Return what a round came to, None before its end."""
+        try:
+            return self.__m_done.get(str(home.m_path))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_ended(self, stage: int, column: str) -> list[StepFolder]:
+        """Return the rounds that are complete."""
+        try:
+            return [home for home in self.m_homes(stage, column) if self.m_facts(home) is not None]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_values(self, stage: int, column: str) -> dict[str, float | None]:
+        """Return what the goals are held against: the best of a sound, else the newest network."""
+        try:
+            if column in self.__m_best:
+                return self.__m_best[column]
+            ended = self.__m_ended(stage, column)
+            if not ended:
+                return StepGoals.s_Values({})
+            done = self.m_facts(ended[-1]) or {}
+            return StepGoals.s_Values({}, done.get("rating"), done.get("size"))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_demand(self, stage: int) -> int:
+        """Return after how many joinings every sound must have trained again, 0 for none."""
+        try:
+            joined = TrainingProgram.JOINED
+            step = self.__m_program.m_rows[stage - 1].get(joined)
+            ended = self.__m_ended(stage, joined)
+            if step is None or not ended or not step.m_goals.m_asked() or (
+                step.m_goals.m_is_met(self.m_values(stage, joined))
+                or 0 < step.m_most <= len(ended)
+            ):
+                return 0
+            return len(ended)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_over(self, stage: int, column: str) -> str:
+        """Return why a network has nothing left to do in a stage, or an empty text."""
+        try:
+            step = self.__m_program.m_rows[stage - 1][column]
+            homes, ended = self.m_homes(stage, column), self.__m_ended(stage, column)
+            sound = column in TrainingProgram.SOUNDS
+            met = step.m_goals.m_is_met(self.m_values(stage, column))
+            if not homes:  # an earlier stage may have reached it already
+                return self.MET if met and sound and not step.m_fresh else ""
+            if len(ended) < len(homes):
+                return ""
+            failed = [bool((self.m_facts(home) or {}).get("failed")) for home in ended]
+            if len(failed) >= self.FAILS and all(failed[-self.FAILS :]):
+                return self.FAILED
+            if not met and 0 < step.m_most <= len(ended):
+                return self.LIMIT
+            demand = self.__m_demand(stage)
+            if column == TrainingProgram.JOINED and demand:
+                sounds = [name for name in self.__m_program.m_rows[stage - 1]
+                          if name in TrainingProgram.SOUNDS]
+                again = any(home.m_after() >= demand for name in sounds
+                            for home in self.__m_ended(stage, name))
+                stuck = all(self.m_over(stage, name) in self.GIVEN_UP for name in sounds)
+                return self.LIMIT if stuck and not again else ""
+            if sound and demand and not any(home.m_after() >= demand for home in ended):
+                return ""
+            if step.m_goals.m_asked():
+                return self.MET if met else ""
+            return self.ONCE
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_find_stage(self) -> int:
+        """Return the stage that trains, from 1; one more than there are when all is over."""
+        try:
+            count = len(self.__m_program.m_rows)
+            begun = [stage for stage in range(1, count + 1)
+                     if any(self.m_homes(stage, column) for column in self.__m_homes)]
+            stage = max(begun, default=1)
+            while stage <= count and all(
+                self.m_over(stage, column) for column in self.__m_program.m_rows[stage - 1]
+            ):
+                stage += 1
+            return stage
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_is_complete(self) -> bool:
+        """True when no stage is left."""
+        try:
+            return self.m_stage > len(self.__m_program.m_rows)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_state(self, stage: int, column: str) -> str:
+        """Return why a network is done with a stage, as m_over; earlier stages always are."""
+        try:
+            over = self.m_over(stage, column)
+            return over or (self.PASSED if stage < self.m_stage else "")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_next(self, stage: int, column: str) -> StepFolder:
+        """Return the round that goes on or begins next."""
+        try:
+            homes = self.m_homes(stage, column)
+            if homes and self.m_facts(homes[-1]) is None:
+                return homes[-1]
+            return StepFolder.s_Of(self.__m_folder, column, stage, len(homes) + 1)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_due(self) -> list[tuple[StepFolder, ProgramStep, int]]:
+        """Return what may train now, the first one first, each with its order and "after".
+
+        The sounds do not wait for each other; whoever had fewer rounds goes first. The whole
+        network waits for all of them.
+        """
+        try:
+            if self.m_is_complete():
+                return []
+            stage = self.m_stage
+            steps = [(column, step) for column, step in self.__m_program.m_stages()[stage - 1]
+                     if not self.m_over(stage, column)]
+            sounds = [cell for cell in steps if cell[0] in TrainingProgram.SOUNDS]
+            sounds.sort(key=lambda cell: len(self.__m_ended(stage, cell[0])))
+            after = len(self.__m_ended(stage, TrainingProgram.JOINED))
+            return [(self.m_next(stage, column), step, after)
+                    for column, step in (sounds or steps[:1])]
+        except Exception:
+            raise
+        finally:
+            pass

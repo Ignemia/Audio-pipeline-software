@@ -6,6 +6,7 @@ from pathlib import Path
 from tools.vad_training.enums import TrainingMethod as M
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.program_step import ProgramStep
+from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.training_program import TrainingProgram
 
 
@@ -18,7 +19,11 @@ class ProgramLibrary:
     SHORT: str = "Short test"
     TRAIN_MINUTES: float = 20.0
     WHOLE_MINUTES: float = 30.0  # for the joined and for the smaller network
+    RIGHT: tuple[float, float, float] = (75.0, 85.0, 92.5)  # % by stage
+    SIZE: float = 30.0  # % of the joined network
     SHORT_MINUTES: float = 1.0
+    SHORT_RIGHT: float = 65.0
+    SHORT_ROUNDS: int = 2
     NAME_MOST: int = 60
 
     def __init__(self, root: Path) -> None:
@@ -38,23 +43,27 @@ class ProgramLibrary:
             short = name == library.SHORT
             train = library.SHORT_MINUTES if short else library.TRAIN_MINUTES
             whole = library.SHORT_MINUTES if short else library.WHOLE_MINUTES
+            most = library.SHORT_ROUNDS if short else 0
 
-            def Row(method: M) -> dict[str, ProgramStep]:
-                """All four sounds with the same method."""
-                return {sound: ProgramStep(method, train) for sound in sounds}
+            def Stage(method: M, right: float) -> dict[str, ProgramStep]:
+                """All four sounds with the same method and goal, then joined as they are."""
+                goals = StepGoals(m_right=library.SHORT_RIGHT if short else right)
+                made = {sound: ProgramStep(method, train, goals, most) for sound in sounds}
+                return {**made, TrainingProgram.JOINED: ProgramStep(M.JOIN)}
 
             made = TrainingProgram(name)
+            first, second, third = library.RIGHT
+            small = ProgramStep(M.HYBRID, whole, StepGoals(m_size=library.SIZE), most)
             if name == library.HYBRID_ONLY:
-                made.m_add(Row(M.HYBRID), 3)
-                made.m_add({TrainingProgram.JOINED: ProgramStep(M.JOIN),
-                            TrainingProgram.SMALL: ProgramStep(M.HYBRID, whole)})
+                made.m_add(Stage(M.HYBRID, first)).m_add(Stage(M.HYBRID, second))
+                made.m_rows[-1][TrainingProgram.SMALL] = small
                 return made
             if name not in (library.STANDARD, library.SHORT):
                 raise ValueError(f"there is no program '{name}'")
-            made.m_add(Row(M.NEAT)).m_add(Row(M.HYBRID), 1 if short else 2)
+            made.m_add(Stage(M.NEAT, first)).m_add(Stage(M.HYBRID, second))
             return made.m_add({
-                **Row(M.GRU), TrainingProgram.JOINED: ProgramStep(M.GRU, whole),
-                TrainingProgram.SMALL: ProgramStep(M.HYBRID, whole),
+                **Stage(M.GRU, third), TrainingProgram.JOINED: ProgramStep(M.GRU, whole),
+                TrainingProgram.SMALL: small,
             })
         except Exception:
             raise

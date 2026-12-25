@@ -1,4 +1,4 @@
-"""A table of rounds: which network trains when, how and for how long."""
+"""A table of stages: which network trains when, how, for how long, and until when."""
 
 from typing import Any
 
@@ -7,13 +7,15 @@ from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.sound_plan import SoundPlan
 from tools.vad_training.specialist_readout import SpecialistReadout
 from tools.vad_training.specialist_rule import SpecialistRule
+from tools.vad_training.step_goals import StepGoals
 
 
 class TrainingProgram:
-    """A row is a round, a column one of the four sounds or what they become; cells may be empty.
+    """A row is a stage, a column one of the four sounds or what they become; cells may be empty.
 
-    A round begins when the one before is complete. In it the sounds come first, by their order,
-    then joining, then making the result smaller.
+    In a stage every network trains round after round until it reaches its own goals; the next
+    stage begins when all of them have. The sounds come first, by their order, then joining, then
+    making the result smaller.
     """
 
     SOUNDS: tuple[str, ...] = ("speech", "whisper", "singing", "noise")
@@ -26,16 +28,15 @@ class TrainingProgram:
         JOINED: (TrainingMethod.GRU, TrainingMethod.JOIN),
         SMALL: (TrainingMethod.HYBRID,),
     }
-    ROUNDS_MOST: int = 50
+    STAGES_MOST: int = 50
     # where the inputs held most for each sound (docs/plans/fp1_round_designer_plan.md)
     LOOKBACK: tuple[float, ...] = (400.0, 1200.0, 800.0, 200.0)
 
     def __init__(self, name: str = "") -> None:
-        """Start with no rounds and the standard values of every sound."""
+        """Start with no stages and the standard values of every sound."""
         try:
             self.m_name: str = name
             self.m_rows: list[dict[str, ProgramStep]] = []
-            self.m_repeats: list[int] = []
             self.m_sounds: dict[str, SoundPlan] = {
                 sound: SoundPlan(lookback) for sound, lookback in
                 zip(self.SOUNDS, self.LOOKBACK, strict=True)
@@ -49,42 +50,34 @@ class TrainingProgram:
         finally:
             pass
 
-    def m_add(self, steps: dict[str, ProgramStep], repeat: int = 1) -> "TrainingProgram":
-        """Append a round; returns the program."""
+    def m_add(self, steps: dict[str, ProgramStep]) -> "TrainingProgram":
+        """Append a stage; returns the program."""
         try:
             for column, step in steps.items():
                 if step.m_method not in self.METHODS[column]:
                     raise ValueError(f"{column} cannot be trained with {step.m_method.value}")
+                asked = set(step.m_goals.m_asked()) - set(StepGoals.s_Names(column))
+                if asked:
+                    raise ValueError(f"{column} has no {', '.join(sorted(asked))}")
             self.m_rows.append(dict(steps))
-            self.m_repeats.append(max(1, int(repeat)))
             return self
         except KeyError as exc:
             raise ValueError(f"there is no column {exc}") from exc
         finally:
             pass
 
-    def m_rounds(self) -> list[list[tuple[str, ProgramStep]]]:
-        """Return every round that is played, each with its steps in the order of their start."""
+    def m_stages(self) -> list[list[tuple[str, ProgramStep]]]:
+        """Return the steps of every stage in the order of their start."""
         try:
-            rounds = []
-            for row, repeat in zip(self.m_rows, self.m_repeats, strict=True):
-                steps = sorted(row.items(), key=lambda cell: (
-                    cell[0] not in self.SOUNDS, self.COLUMNS.index(cell[0]) if
-                    cell[0] not in self.SOUNDS else cell[1].m_place, self.COLUMNS.index(cell[0])
-                ))
-                rounds += [steps] * repeat
-            return rounds
+            return [
+                sorted(row.items(), key=lambda cell: (
+                    cell[0] not in self.SOUNDS,
+                    cell[1].m_place if cell[0] in self.SOUNDS else 0,
+                    self.COLUMNS.index(cell[0]),
+                )) for row in self.m_rows
+            ]
         except Exception as exc:
             raise ValueError(f"the program cannot be read: {exc}") from exc
-        finally:
-            pass
-
-    def m_places(self) -> list[int]:
-        """Return for every played round the row it comes from."""
-        try:
-            return [place for place, repeat in enumerate(self.m_repeats) for _ in range(repeat)]
-        except Exception:
-            raise
         finally:
             pass
 
@@ -94,19 +87,22 @@ class TrainingProgram:
         known are the sounds that have a network from an earlier program.
         """
         try:
-            rounds, trained = self.m_rounds(), set(known or ())
-            if not any(rounds):
-                return "The program is empty: add a round and click a + in it."
-            if len(rounds) > self.ROUNDS_MOST:
-                return f"{len(rounds)} rounds are too many: at most {self.ROUNDS_MOST}."
+            stages, trained = self.m_stages(), set(known or ())
+            if not any(stages):
+                return "The program is empty: add a stage and click a + in it."
+            if len(stages) > self.STAGES_MOST:
+                return f"{len(stages)} stages are too many: at most {self.STAGES_MOST}."
             joined = False
-            for number, steps in enumerate(rounds, 1):
-                for column, _ in steps:
+            for number, steps in enumerate(stages, 1):
+                for column, step in steps:
                     missing = [sound for sound in self.SOUNDS if sound not in trained]
                     if column == self.JOINED and missing:
-                        return f"Round {number}: joining needs a network for {', '.join(missing)}."
+                        return f"Stage {number}: joining needs a network for {', '.join(missing)}."
                     if column == self.SMALL and not joined:
-                        return f"Round {number}: 'Smaller' needs a joined network before it."
+                        return f"Stage {number}: 'Smaller' needs a joined network before it."
+                    if column == self.JOINED and step.m_goals.m_asked() and steps[0][0] == column:
+                        return (f"Stage {number}: 'Joined' gets better only when sounds train in "
+                                "the same stage. Add one, or take its goal away.")
                     joined = joined or column == self.JOINED
                     trained.add(column)
             return ""
@@ -116,10 +112,10 @@ class TrainingProgram:
             pass
 
     def m_minutes(self, runners: int, first: int = 0) -> float:
-        """Return about how long the rounds from the given one take with so many runners."""
+        """Return how long the stages from the given one take at least: one round of each."""
         try:
             total = 0.0
-            for steps in self.m_rounds()[first:]:
+            for steps in self.m_stages()[first:]:
                 lines = [0.0] * max(1, runners)
                 for column, step in steps:
                     if column in self.SOUNDS:
@@ -136,11 +132,11 @@ class TrainingProgram:
         """Return everything for a file."""
         try:
             rows = [
-                {"repeat": repeat, "steps": {name: step.m_to_dict() for name, step in row.items()}}
-                for row, repeat in zip(self.m_rows, self.m_repeats, strict=True)
+                {"steps": {name: step.m_to_dict() for name, step in row.items()}}
+                for row in self.m_rows
             ]
             sounds = {name: plan.m_to_dict() for name, plan in self.m_sounds.items()}
-            return {"name": self.m_name, "rounds": rows, "sounds": sounds, "sure": self.m_sure}
+            return {"name": self.m_name, "stages": rows, "sounds": sounds, "sure": self.m_sure}
         except Exception:
             raise
         finally:
@@ -151,9 +147,9 @@ class TrainingProgram:
         """Return the program of a file; raises ValueError when it is none."""
         try:
             made = TrainingProgram(str(raw["name"]))
-            for row in raw["rounds"]:
+            for row in raw["stages"]:
                 steps = {name: ProgramStep.s_FromDict(step) for name, step in row["steps"].items()}
-                made.m_add(steps, int(row.get("repeat", 1)))
+                made.m_add(steps)
             for sound, plan in raw.get("sounds", {}).items():
                 if sound in made.m_sounds:
                     made.m_sounds[sound] = SoundPlan.s_FromDict(plan)

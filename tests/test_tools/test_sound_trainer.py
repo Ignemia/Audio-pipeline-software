@@ -62,7 +62,7 @@ class TestSoundTrainer:
             program = TrainingProgram("real")
             program.m_add({"singing": ProgramStep(method, 0.4)})
             home = StepFolder.s_Of(special.m_plan(program), "singing", 1)
-            home.m_order(program.m_rounds()[0][0][1])
+            home.m_order(program.m_stages()[0][0][1])
             watcher = self.c_StopIn(home.m_path / part)
             SpecialistRound.s_Work(home.m_path, tmp_path)
             watcher.join(1.0)

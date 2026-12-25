@@ -14,6 +14,7 @@ from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.specialist_founder import SpecialistFounder
 from tools.vad_training.step_folder import StepFolder
+from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.training_program import TrainingProgram
 from tools.vad_training.training_rating import TrainingRating
 
@@ -126,10 +127,10 @@ class MethodHandover:
     def m_teacher(self) -> Path | None:
         """Return the newest GRU that an earlier step of this program made for the sound."""
         try:
-            for number in range(self.__m_folder.m_number - 1, 0, -1):
-                folder = StepFolder.s_Of(
-                    self.__m_folder.m_round, self.__m_folder.m_column, number
-                )
+            own = self.__m_folder
+            for folder in reversed(StepFolder.s_All(own.m_round, own.m_column)):
+                if (folder.m_stage, folder.m_turn) >= (own.m_stage, own.m_turn):
+                    continue
                 if folder.m_done() and (folder.m_path / self.GRU_MODEL).is_file():
                     return folder.m_path
             return None
@@ -148,13 +149,23 @@ class MethodHandover:
             pass
 
     def m_keep(self, made: Path, rule: TrainingRating) -> bool:
-        """Make the network in a folder the best one of its sound, if it is; True then."""
+        """Make the network in a folder the best one of its sound, if it is; True then.
+
+        Better is what is closer to the goals of this step, then what the rule rates higher.
+        """
         try:
             link, before = EvolutionRunFolder(made), self.m_best()
             facts = link.m_read_status().get("facts") or {}
             if not facts or not (made / link.FRONT_RUNNER).is_file():
                 return False
-            if before and rule.m_rate(facts) <= rule.m_rate(before):
+            goals = self.__m_folder.m_planned().m_goals
+
+            def Worth(known: dict[str, Any]) -> tuple[float, float]:
+                """Return a pair that is larger for a better network."""
+                missing = goals.m_missing(StepGoals.s_Values(known))
+                return -sum(missing.values()), rule.m_rate(known)
+
+            if before and Worth(facts) <= Worth(before):
                 return False
             self.__m_sound.mkdir(parents=True, exist_ok=True)
             for name in (self.MODEL, link.FRONT_RUNNER):
@@ -162,7 +173,7 @@ class MethodHandover:
                 shutil.copyfile(made / name, partial)
                 link.s_Swap(partial, self.__m_sound / name)
             EvolutionRunFolder(self.__m_sound).m_write_status(
-                state="finished", kind="hybrid", facts=facts, step=self.__m_folder.m_number
+                state="finished", kind="hybrid", facts=facts, step=self.__m_folder.m_path.name
             )
             return True
         except Exception as exc:

@@ -1,10 +1,10 @@
-"""How often a network is right, over all rounds of a program."""
+"""How good a network is, over all rounds of a program."""
 
 import tkinter as tk
+from collections.abc import Callable
 from typing import Any
 
 from tools.vad_training.monitor_theme import MonitorTheme as T
-from tools.vad_training.specialist_exam import SpecialistExam
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 
@@ -16,6 +16,7 @@ class ProgressChart:
     RIGHT: float = 14.0
     TOP: float = 30.0
     BOTTOM: float = 14.0
+    EMPTY: str = "This network has not trained in this program yet"
     LOWEST: float = 0.5
     LABEL_LEAST: float = 58.0  # width of a step from which its name fits
 
@@ -33,7 +34,9 @@ class ProgressChart:
             self.m_widget: tk.Canvas = tk.Canvas(
                 parent, bg=T.PANEL, highlightthickness=0, bd=0, height=int(170 * scale)
             )
+            self.m_on_pick: Callable[[int], Any] = bool
             self.m_widget.bind("<Configure>", lambda _: self.__m_render())
+            self.m_widget.bind("<Button-1>", lambda event: self.m_click(float(event.x)))
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize ProgressChart: {exc}") from exc
         finally:
@@ -48,6 +51,22 @@ class ProgressChart:
             return self.__m_render()
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_click(self, x: float) -> int:
+        """Tell the owner which step is at this place (in unscaled pixels); -1 for none."""
+        try:
+            right = self.m_widget.winfo_width() / self.__m_scale - self.RIGHT
+            begins, _, _ = self.s_Spots(self.__m_steps, self.LEFT, right, 0.0, 1.0)
+            spot = x / self.__m_scale
+            place = max((index for index, begin in enumerate(begins) if begin <= spot), default=-1)
+            if place >= 0 and spot <= right:
+                self.m_on_pick(place)
+                return place
+            return -1
+        except (ValueError, ZeroDivisionError):
+            return -1
         finally:
             pass
 
@@ -93,8 +112,7 @@ class ProgressChart:
             if self.__m_steps:
                 self.__m_paint(brush, font, wide / self.__m_scale, high / self.__m_scale, grow)
             else:
-                brush.text((size[0] / 2, size[1] / 2), "No step in this column yet", T.DIM, font,
-                           "mm")
+                brush.text((size[0] / 2, size[1] / 2), self.EMPTY, T.DIM, font, "mm")
             small = picture.resize((wide, high), self.__m_image.Resampling.LANCZOS)
             self.__m_shown = self.__m_photo(small)
             self.m_widget.delete("all")
@@ -114,12 +132,13 @@ class ProgressChart:
                 y = (bottom - (bottom - self.TOP) * (level - low) / (1.0 - low)) * grow
                 brush.line((self.LEFT * grow, y, right * grow, y), T.BORDER, int(grow))
                 brush.text(((self.LEFT - 8.0) * grow, y), f"{level:.0%}", T.DIM, font, "rm")
-            goal = SpecialistExam.GOAL
-            y = (bottom - (bottom - self.TOP) * (goal - low) / (1.0 - low)) * grow
-            for dash in range(int(self.LEFT), int(right), 7):
-                brush.line((dash * grow, y, (dash + 4) * grow, y), T.SUCCESS, int(grow))
             ends = [*begins[1:], right]
             for step, begin, end in zip(self.__m_steps, begins, ends, strict=True):
+                if step.get("goal"):
+                    share = (max(low, step["goal"]) - low) / (1.0 - low)
+                    y = (bottom - (bottom - self.TOP) * share) * grow
+                    for dash in range(int(begin), int(end) - 3, 7):
+                        brush.line((dash * grow, y, (dash + 4) * grow, y), T.SUCCESS, int(grow))
                 colour = step["colour"] if step["values"] else T.DIM
                 brush.line((begin * grow, 10.0 * grow, begin * grow, bottom * grow), colour,
                            int(grow))

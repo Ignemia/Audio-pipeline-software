@@ -17,12 +17,14 @@ class PopulationLog:
 
     The results of all networks stay. The networks themselves are far larger: once the next
     generation is born, only those stay that had children, are the user's or were among the best.
+    With a file KEEP_ALL in the run's folder all of them stay.
 
     A page is a dict of equally long arrays: key, first and second (parents, -1 for none), error,
     score (nan when it was not measured), neurons, links, species and mark (MINE + LIKED + FRESH).
     """
 
     FOLDER: str = "population"
+    KEEP_ALL: str = "keep_all"
     MINE: int = 1  # descends from a network the user inserted
     LIKED: int = 2  # a liked network or one of its descendants
     FRESH: int = 4  # was inserted just now, so it has no parents here
@@ -86,7 +88,8 @@ class PopulationLog:
     def __m_thin(self, generation: int, parents: np.ndarray) -> bool:
         """Drop the networks of a page that nobody will look for; their results stay."""
         try:
-            if not self.__m_path(generation).is_file():
+            kept = (self.__m_folder.parent / self.KEEP_ALL).is_file()
+            if kept or not self.__m_path(generation).is_file():
                 return False
             with np.load(self.__m_path(generation)) as stored:
                 page = {name: stored[name] for name in stored.files}

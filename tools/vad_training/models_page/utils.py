@@ -1,0 +1,145 @@
+"""Words and curves of the models viewer, scoped to ModelsPage."""
+
+from pathlib import Path
+from typing import Any
+
+from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.program_cell import ProgramCell
+from tools.vad_training.specialist_round import SpecialistRound
+from tools.vad_training.step_goals import StepGoals
+from tools.vad_training.training_program import TrainingProgram
+
+
+def Models_Main(column: str, values: dict[str, float | None]) -> float | None:
+    """Return the value that sums a network up, in percent."""
+    try:
+        return values.get("right" if column in TrainingProgram.SOUNDS else "rating")
+    except AttributeError:
+        return None
+    finally:
+        pass
+
+
+def Models_Card(
+    column: str, rows: list[dict[str, dict[str, Any]]], front: dict[str, Any] | None
+) -> tuple[str, tuple[str, str], str]:
+    """Return best result, what it does now with a colour, and the goal of its stage."""
+    try:
+        best = Models_Main(column, front["values"]) if front else None
+        value = "" if best is None else f"{best:.1f} %"
+        begun = [(stage, steps[column]) for stage, steps in enumerate(rows, 1)
+                 if column in steps and (steps[column]["homes"] or steps[column]["over"])]
+        planned = [(stage, steps[column]) for stage, steps in enumerate(rows, 1)
+                   if column in steps]
+        if not planned:
+            return value, ("not in the program", T.MUTED), ""
+        open_ = [cell for cell in planned if not cell[1]["over"]]
+        stage, row = (open_ or begun or planned)[0 if open_ else -1]
+        words, tone = ProgramCell.s_Words(row["step"], row)
+        goal = row["step"].m_goals.m_words(row["values"])
+        words = words.removesuffix(goal).rstrip(" \u00b7") if goal else words
+        if row["state"] in SpecialistRound.AT_WORK:
+            words = f"{words} \u00b7 training"
+        return value, (f"Stage {stage} \u00b7 {words or 'waits'}", tone), goal
+    except (KeyError, IndexError, TypeError):
+        return "", ("", T.MUTED), ""
+    finally:
+        pass
+
+
+def Models_Line(entry: dict[str, Any]) -> tuple[str, tuple[str, ...], str]:
+    """Return a training as a line of the list."""
+    try:
+        values = entry["values"]
+        value = values["rating"] if values["rating"] is not None else values["right"]
+        text = "" if value is None else f"{value:.1f} %"
+        tone = "good" if entry["kept"] else ""
+        if entry["failed"]:
+            text, tone = "failed", "bad"
+        elif entry["done"] is None and entry["state"] in ("running", "paused"):
+            tone = "busy"
+        return entry["key"], (entry["title"], entry["method"], text), tone
+    except (KeyError, TypeError):
+        return str(entry.get("key", "")), ("", "", ""), ""
+    finally:
+        pass
+
+
+def Models_Right(record: dict[str, Any]) -> float | None:
+    """Return the share of right answers in a record of any method."""
+    try:
+        value = record.get("best_auc", record.get("dev_auc"))
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        return None
+    finally:
+        pass
+
+
+def Models_Curve(store: EvolutionRunStore, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the trainings of a program, the oldest first, for ProgressChart."""
+    try:
+        methods = dict(T.METHODS.values())
+        steps = []
+        for entry in entries:
+            home, records = entry["home"], store.m_read_history(Path(entry["folder"]))
+            values = [value for value in map(Models_Right, records) if value is not None]
+            step = home.m_step()
+            steps.append({
+                "key": entry["key"], "colour": methods[entry["method"]], "values": values,
+                "name": f"{home.m_stage}.{home.m_turn} \u00b7 {entry['method']}", "used": 1.0,
+                "minutes": max(1.0, step.m_time() if step else 1.0),
+                "goal": home.m_planned().m_goals.m_right / 100.0,
+            })
+        return steps
+    except Exception as exc:
+        raise ValueError(f"no curve: {exc}") from exc
+    finally:
+        pass
+
+
+def Models_Facts(
+    column: str, entry: dict[str, Any], row: dict[str, Any], record: dict[str, Any] | None,
+    program: str = "",
+) -> str:
+    """Return what is known about the network drawn, one fact per line."""
+    try:
+        lines = []
+        if record is not None:
+            right = Models_Right(record)
+            lines.append(f"Error {record.get('dev_loss', 0.0):.3f}, best so far "
+                         f"{record.get('best_dev_loss', 0.0):.3f}")
+            if right is not None:
+                lines.append(f"Best so far right in {right:.1%}")
+            return "\n".join(lines)
+        goals = entry["home"].m_planned().m_goals if entry["home"] is not None else StepGoals()
+        asked, missing = goals.m_asked(), goals.m_missing(entry["values"])
+        for name in dict.fromkeys(("right", *StepGoals.s_Names(column))):
+            value = entry["values"].get(name)
+            if value is None or (name == "right" and column not in TrainingProgram.SOUNDS):
+                continue
+            goal = ""
+            if name in asked:
+                sign = "at most " if name == StepGoals.LESS_IS_BETTER else ""
+                there = "" if name in missing else ", reached"
+                goal = f"  (goal {sign}{asked[name]:g} %{there})"
+            lines.append(f"{StepGoals.NAMES[name].capitalize()} {value:.1f} %{goal}")
+        size = row.get("size")
+        if size:
+            lines.append(f"{size['neurons']:,} neurons, {size['links']:,} connections")
+        lines.append(f"{entry['method']} \u00b7 {row['at']}")
+        if row["state"] == "running" and row["left"]:
+            lines.append(row["left"])
+        if program:
+            lines.append(f"Program {entry['program']}: {program}")
+        if entry["failed"]:
+            lines.append("This training failed")
+        elif entry["done"] is not None and column in TrainingProgram.SOUNDS:
+            lines.append("Became the front runner" if entry["kept"] else
+                         "Not better than the front runner of that time")
+        return "\n".join(lines)
+    except (KeyError, TypeError):
+        return ""
+    finally:
+        pass

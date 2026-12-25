@@ -275,8 +275,6 @@ class EvolutionMonitorApp:
                 )
             if self.__m_shown == self.ROUNDS and self.__m_rounds is not None:
                 return self.__m_rounds.m_refresh(busy)
-            if self.__m_shown == MonitorPages.SPECIALISTS and self.__m_all is not None:
-                return self.__m_all.m_specialists.m_refresh()
             if self.__m_shown == self.RATING and self.__m_rating is not None:
                 named = []
                 for number, (name, group) in enumerate(self.__m_store.m_read_rounds()):

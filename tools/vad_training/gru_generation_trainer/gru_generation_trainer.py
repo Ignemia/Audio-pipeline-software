@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.vad_training.candidate_log import CandidateLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_translator.utils import Translator_Pattern
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -111,6 +112,7 @@ class GruGenerationTrainer:
                     pass
                 began = time.time()
                 pool = [child for line in going for child in line.m_pool()]
+                CandidateLog(self.__m_folders[0]).m_write(number, pool)
             result = self.__m_finish(pool, recombiner, joins)
             if not joins and result.m_is_ok():
                 self.__m_copy(torch, str(result.m_get_data()), sound)
