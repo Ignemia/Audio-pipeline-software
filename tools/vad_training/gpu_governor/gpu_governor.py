@@ -6,13 +6,15 @@ import time
 from typing import Any
 
 from tools.vad_training.gpu_governor.utils import Governor_Open, Governor_Read
+from tools.vad_training.gpu_priority import GpuPriority
 
 
 class GpuGovernor:
     """Rests after each piece of work so that the card's total load stays at the limit.
 
     Every process reads the load of all of them and adjusts its own rest, so no process needs to
-    know about the others. Without an NVIDIA card nothing ever waits.
+    know about the others. With a GpuPriority all but one step back further. Without an NVIDIA
+    card nothing ever waits.
     """
 
     LIMIT: float = 0.80
@@ -59,7 +61,8 @@ class GpuGovernor:
             now = time.monotonic()
             if now - self.__m_read >= self.INTERVAL:
                 self.__m_read = now
-                away = Governor_Read(self.__m_card)[0] - (self.__m_limit - self.MARGIN)
+                aim = self.__m_limit - self.MARGIN - GpuPriority.s_StepBack()
+                away = Governor_Read(self.__m_card)[0] - aim
                 factor = self.__m_factor * math.exp(self.GAIN * away)
                 self.__m_factor = min(self.HIGHEST, max(self.LOWEST, factor))
             slept = min(self.LONGEST, max(0.0, self.__m_factor * worked))

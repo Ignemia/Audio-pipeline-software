@@ -336,6 +336,8 @@ class TestSpecialistStudio:
                 assert page.m_open("small") and title.cget("text") == ""
                 card = self.c_Part(page, "cards")["speech"]
                 assert self.c_Part(card, "value").cget("text") == "86.0 %"
+                assert page.m_first("speech") and card.m_first.cget("text") == card.IS_FIRST
+                assert page.m_first("speech") and not card.m_first.grid_info(), "it is idle"
                 special = SpecialistRound(EvolutionRunStore(runs), tmp_path)
                 assert special.m_plan(ProgramLibrary.s_Standard(ProgramLibrary.STANDARD))
                 assert page.m_refresh() and self.c_Part(card, "value").cget("text") == "", "new"

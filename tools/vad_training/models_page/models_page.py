@@ -7,13 +7,16 @@ from tools.vad_training.candidate_log import CandidateLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.generation_table import GenerationTable
+from tools.vad_training.gpu_priority import GpuPriority
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.model_card import ModelCard
 from tools.vad_training.model_history import ModelHistory
 from tools.vad_training.models_page.utils import (
     Models_Card,
+    Models_Cards,
     Models_Curve,
     Models_Facts,
+    Models_First,
     Models_Leader,
     Models_Line,
     Models_Newest,
@@ -70,7 +73,9 @@ class ModelsPage:
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure(1, weight=1)
             self.m_frame.grid_rowconfigure(1, weight=1)
-            self.__m_build_cards()
+            self.__m_cards: dict[str, ModelCard] = Models_Cards(
+                self.__m_ui, self.m_frame, self.m_open, self.m_first
+            )
             left = self.__m_panel(0, (0, 10), 290)
             self.__m_trainings: PickList = PickList(
                 left, (("Training", 126), ("Method", 58), ("Result", 58)), self.m_pick
@@ -109,21 +114,13 @@ class ModelsPage:
         finally:
             pass
 
-    def __m_build_cards(self) -> bool:
-        """The six networks."""
+    def m_first(self, column: str) -> bool:
+        """Give the training of a network priority over the others, or take it back."""
         try:
-            line = self.__m_ui.CTkFrame(self.m_frame, fg_color="transparent")
-            line.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 10))
-            self.__m_cards: dict[str, ModelCard] = {}
-            titles = zip(TrainingProgram.COLUMNS, TrainingProgram.TITLES, strict=True)
-            for place, (column, title) in enumerate(titles):
-                line.grid_columnconfigure(place, weight=1, uniform="card")
-                card = ModelCard(line, title, lambda column=column: self.m_open(column))
-                card.m_frame.grid(row=0, column=place, sticky="ew", padx=(0 if not place else 6, 0))
-                self.__m_cards[column] = card
-            return True
+            GpuPriority(self.__m_special.m_root).m_toggle(column)
+            return self.m_refresh()
         except Exception:
-            raise
+            return False
         finally:
             pass
 
@@ -294,9 +291,11 @@ class ModelsPage:
         try:
             rows = self.__m_special.m_rows()
             now = max(self.__m_history.m_programs(), default=0)
+            favourite = GpuPriority(self.__m_special.m_root).m_get()
             for column, card in self.__m_cards.items():
                 made = [one for one in self.__m_history.m_entries(column) if one["program"] == now]
-                card.m_show(*Models_Card(column, rows, made), column == self.__m_column)
+                card.m_show(*Models_Card(column, rows, made), column == self.__m_column,
+                            Models_First(column, rows, favourite))
             entries = self.__m_history.m_entries(self.__m_column)
             self.__m_entry = entry = self.__m_choose(entries)
             self.__m_show_trainings(entries)

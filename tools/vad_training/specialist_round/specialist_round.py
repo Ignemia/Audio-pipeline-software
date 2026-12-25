@@ -9,6 +9,7 @@ from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.gpu_governor import GpuGovernor
+from tools.vad_training.gpu_priority import GpuPriority
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_assembler import NetworkAssembler
 from tools.vad_training.program_progress import ProgramProgress
@@ -420,7 +421,10 @@ class SpecialistRound:
             progress = self.m_progress()
             if progress is None or len(self.__m_active) >= max(1, runners):
                 return None
-            for home, step, after in progress.m_due():
+            favourite = GpuPriority(self.m_root).m_get()
+            for home, step, after in sorted(
+                progress.m_due(), key=lambda due: due[0].m_column != favourite
+            ):
                 if self.__m_may_start(home):
                     return {**self.m_read(home, step), "after": after}
             return None
@@ -467,6 +471,7 @@ class SpecialistRound:
         """The process of one step; returns the exit code."""
         try:
             home = StepFolder(Path(folder).resolve())
+            GpuPriority.s_Join(home.m_root, home.m_column)
             store = EvolutionRunStore(home.m_root.parent)
             worker = SoundTrainer if home.m_column in TrainingProgram.SOUNDS else NetworkAssembler
             done = worker(store, data_dir, home).m_work()
@@ -477,4 +482,4 @@ class SpecialistRound:
             EvolutionRunFolder(Path(folder)).m_write_status(state="failed")
             return 1
         finally:
-            pass
+            GpuPriority.s_Join(Path(folder), "")

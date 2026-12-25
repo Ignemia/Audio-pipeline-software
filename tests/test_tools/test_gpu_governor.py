@@ -1,12 +1,14 @@
 """FP1-T-05: the training programs rest so that the graphics card keeps room for others."""
 
 import math
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 
 from tools.vad_training.gpu_governor import GpuGovernor
+from tools.vad_training.gpu_priority import GpuPriority
 
 MODULE: str = "tools.vad_training.gpu_governor.gpu_governor"
 GIGABYTE: float = 1024.0**3
@@ -64,6 +66,39 @@ class TestGpuGovernor:
             raise
         finally:
             pass
+
+    def test_priority(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Three trainings that each could fill the card: the favourite gets most of it."""
+        try:
+            state = self.c_Card(monkeypatch)
+            sounds = ("speech", "singing", "noise")
+
+            def Shares(silent: str = "") -> dict[str, float]:
+                """Let all train for a while; return what part of the card each one uses."""
+                governors = {sound: GpuGovernor() for sound in sounds if sound != silent}
+                parts = dict.fromkeys(governors, 0.3)
+                for _ in range(300):
+                    for sound, governor in governors.items():
+                        state["load"] = min(1.0, sum(parts.values()))
+                        GpuPriority.s_Join(tmp_path, sound)
+                        parts[sound] = 0.1 / (0.1 + governor.m_rest(0.1))
+                return parts
+
+            alike = Shares()
+            assert max(alike.values()) - min(alike.values()) < 0.05
+            window = GpuPriority(tmp_path)
+            assert window.m_toggle("singing") == "singing" == window.m_get()
+            shares = Shares()
+            assert shares["singing"] > 3.0 * max(shares["speech"], shares["noise"])
+            assert min(shares.values()) > 0.05, "the others go on"
+            assert sum(shares.values()) < GpuGovernor.LIMIT + 0.05, "the limit holds"
+            monkeypatch.setattr(GpuPriority, "FRESH", -1.0)
+            assert Shares("singing")["speech"] > 0.3, "it does not train: nobody steps back"
+            assert window.m_toggle("singing") == "" == window.m_get()
+        except Exception:
+            raise
+        finally:
+            GpuPriority.s_Join(tmp_path, "")
 
     def test_no_card_never_waits(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Without an NVIDIA card there is no load, no rest and always room."""
