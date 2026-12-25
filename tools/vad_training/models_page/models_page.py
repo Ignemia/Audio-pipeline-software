@@ -14,6 +14,7 @@ from tools.vad_training.models_page.utils import (
     Models_Curve,
     Models_Facts,
     Models_Line,
+    Models_Waiting,
 )
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas import NetworkCanvas
@@ -326,6 +327,10 @@ class ModelsPage:
         try:
             index = self.__m_generation
             winner = 0 <= index < len(self.__m_records) and "step" not in self.__m_records[index]
+            if not winner and row["best"] is None and row["state"] in SpecialistRound.AT_WORK and (
+                self.__m_store.m_read_model(Path(entry["folder"])) is None
+            ):
+                return self.__m_draw_start(entry, row)
             mark = (entry["key"], index if winner else -1, row["best"], row["state"], row["done"])
             if mark == self.__m_drawn:
                 return True
@@ -344,6 +349,26 @@ class ModelsPage:
                          entry, row, None)
             view = Network_From_Model(model) if model is not None else None
             self.__m_network.m_show(view, self.NOTHING)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_draw_start(self, entry: dict[str, Any], row: dict[str, Any]) -> bool:
+        """Draw the network that a training begins with, until it has one of its own."""
+        try:
+            step = entry["home"].m_step() if entry["home"] is not None else None
+            known = self.__m_column in TrainingProgram.SOUNDS and not (step and step.m_fresh)
+            start = self.__m_history.m_front(self.__m_column) if known else None
+            model = self.__m_store.m_read_model(Path(start["folder"])) if start else None
+            self.__m_title.configure(text=f"{row['name']} \u00b7 " + (
+                "the network it starts from" if model else "no network yet"))
+            self.__m_facts.configure(text=Models_Waiting(entry, row, start if model else None))
+            mark = ("start", entry["key"], str(start and start["folder"]))
+            if mark != self.__m_drawn:
+                self.__m_drawn = mark
+                self.__m_network.m_show(Network_From_Model(model) if model else None, self.NOTHING)
             return True
         except Exception:
             raise

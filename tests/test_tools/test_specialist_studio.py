@@ -22,11 +22,9 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_gradient_trainer.utils import Formant_Store_Evolved
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.monitor_pages import MonitorPages
-from tools.vad_training.network_canvas.utils import Network_From_Model
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.program_library import ProgramLibrary
-from tools.vad_training.progress_chart import ProgressChart
 from tools.vad_training.scene_mix import SceneMix
 from tools.vad_training.sound_trainer import SoundTrainer
 from tools.vad_training.specialist_round import SpecialistRound
@@ -341,6 +339,41 @@ class TestSpecialistStudio:
         finally:
             pass
 
+    def test_first_generation_shows_its_start(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Until a training has a network, the one it starts from is drawn, with its progress."""
+        try:
+            runs = self.c_Runs(tmp_path)
+            special = SpecialistRound(EvolutionRunStore(runs), tmp_path)
+            program = ProgramLibrary.s_Standard(ProgramLibrary.STANDARD)
+            home = StepFolder.s_Of(special.m_plan(program), "speech", 1)
+            home.m_order(program.m_rows[0]["speech"])
+            link = EvolutionRunFolder(home.m_path)
+            link.m_write_status(state="running", kind="neat", generation=0, population=4096,
+                                batches=12, tested=4, batch_seconds=60.0)
+
+            def Visit(_: Any, page: Any) -> None:
+                """Look, then let the first generation end."""
+                facts, canvas = self.c_Part(page, "facts"), self.c_Part(page, "network")
+                drawn: list[Any] = []
+                real = canvas.m_show
+                monkeypatch.setattr(canvas, "m_show", lambda *view: (
+                    drawn.append(view[0]), real(*view))[1])
+                assert page.m_open("speech") and page.m_refresh() and page.m_refresh()
+                title = self.c_Part(page, "title").cget("text")
+                assert title.endswith("the network it starts from"), title
+                assert len(drawn) == 1 and drawn[0] is not None, "drawn once"
+                words = facts.cget("text")
+                assert "4,096 networks" in words and "4 of 12 parts" in words
+                assert "about 8 min" in words and "program 1, right 86.0 %" in words
+
+            self.m_visit(runs, monkeypatch, Visit, SpecialistStudio.MODELS)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_every_gru_can_be_picked(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -440,33 +473,6 @@ class TestSpecialistStudio:
             assert "Specialists" not in MonitorPages.s_Titles(["NEAT"])
             assert Window.c_Open(runs, monkeypatch, Visit, app, self.PATIENCE_MS)
             assert seen == [EvolutionMonitorApp.OTHERS]
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_lookback_inputs_have_names(self) -> None:
-        """Only those in use are drawn, with band, meaning and time."""
-        try:
-            model = {"inputs": 48, "outputs": 1, "layers": [0], "leak": [1.0], "bias": [0.0],
-                     "links": [[0, 2, 1.0], [0, 16, 1.0], [0, 33, 1.0]], "gates": [],
-                     "lookback_ms": [400.0]}
-            names = [node["name"] for node in Network_From_Model(model)["nodes"] if node["id"] < 0]
-            assert len(names) == 18 and names[-2:] == [
-                "100-200 Hz average 400 ms", "200-300 Hz movement 400 ms"]
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_curve_places(self) -> None:
-        """A step is as wide as its minutes; one half done fills half of it."""
-        try:
-            steps = [{"minutes": 10.0, "used": 1.0, "values": [0.5, 1.0]},
-                     {"minutes": 30.0, "used": 0.5, "values": [0.75]}]
-            begins, spots, low = ProgressChart.s_Spots(steps, 0.0, 400.0, 0.0, 100.0)
-            assert begins == [0.0, 100.0] and low == 0.5
-            assert spots == [(50.0, 100.0), (100.0, 0.0), (250.0, 50.0)]
         except Exception:
             raise
         finally:

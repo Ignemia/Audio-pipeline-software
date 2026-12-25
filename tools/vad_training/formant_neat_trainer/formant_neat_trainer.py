@@ -190,7 +190,7 @@ class FormantNeatTrainer:
             breeding = self.__m_living.reproduction
             first = [*breeding.m_leaders.m_get_placed(), *breeding.m_get_newest()]
             groups = Formant_Deal(self.__m_rng, members, first, len(self.__m_batches))
-            losses = Formant_Errors(evaluator, members, groups, self.__m_batches)
+            losses = Formant_Errors(evaluator, members, groups, self.__m_batches, self.__m_link)
             self.__m_group_best = [round(float(losses[group].min()), 4) for group in groups]
             if len(groups) > 1:  # batches differ in difficulty: compare within, not across
                 middles = [float(np.median(losses[group])) for group in groups]
