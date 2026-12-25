@@ -1,0 +1,696 @@
+{
+  "schema": 1,
+  "milestone_id": "m13",
+  "task_id": "FP1-DESIGN",
+  "version": "1.0",
+  "status": "implementing",
+  "title": "Formant Activation VAD: Round Designer for the Specialists",
+  "summary": "A training program sets rounds, order, minutes, method and lookback for every specialist network, and the training window shows its progress.",
+  "source_md": "docs/plans/fp1_round_designer_plan.md",
+  "research": [
+    {
+      "id": "OHI",
+      "label": "Discrimination of singing and speaking voices (Ohishi et al. 2006)",
+      "url": "https://staff.aist.go.jp/m.goto/PAPER/ICMPC2006ohishi.pdf"
+    }
+  ],
+  "classes": [
+    {
+      "name": "ProgramStep",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/program_step/program_step.py",
+      "doc": "A step never changes; the designer replaces it by another one.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_time",
+          "signature": "() -> float",
+          "doc": "Return the minutes it trains; only joining takes no time worth counting."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Return the values for a file."
+        },
+        {
+          "name": "s_FromDict",
+          "signature": "(raw: dict[str, Any]) -> 'ProgramStep'",
+          "doc": "Return the step of a file; raises ValueError for values it cannot have."
+        }
+      ]
+    },
+    {
+      "name": "SoundPlan",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/sound_plan/sound_plan.py",
+      "doc": "How far the network looks back, when it must tell voices apart, and what counts for it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_times",
+          "signature": "() -> tuple[float, ...]",
+          "doc": "Return the lookback times as the network needs them."
+        }
+      ]
+    },
+    {
+      "name": "TrainingProgram",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/training_program/training_program.py",
+      "doc": "A row is a round, a column one of the four sounds or what they become; cells may be empty.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_add",
+          "signature": "(steps: dict[str, ProgramStep], repeat: int=1) -> 'TrainingProgram'",
+          "doc": "Append a round; returns the program."
+        },
+        {
+          "name": "m_rounds",
+          "signature": "() -> list[list[tuple[str, ProgramStep]]]",
+          "doc": "Return every round that is played, each with its steps in the order of their start."
+        },
+        {
+          "name": "m_problem",
+          "signature": "(known: set[str] | None=None) -> str",
+          "doc": "Return why the program cannot be played, or an empty text."
+        },
+        {
+          "name": "m_minutes",
+          "signature": "(runners: int, first: int=0) -> float",
+          "doc": "Return about how long the rounds from the given one take with so many runners."
+        }
+      ]
+    },
+    {
+      "name": "ProgramLibrary",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/program_library/program_library.py",
+      "doc": "One file per saved program. A saved one replaces a standard one of the same name.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_names",
+          "signature": "() -> list[str]",
+          "doc": "Return the names of all programs, the standard ones first."
+        },
+        {
+          "name": "m_load",
+          "signature": "(name: str) -> TrainingProgram",
+          "doc": "Return a program; raises ValueError when there is none or it is damaged."
+        },
+        {
+          "name": "m_save",
+          "signature": "(program: TrainingProgram) -> Path",
+          "doc": "Keep a program under its name; raises ValueError for a name that cannot be used."
+        }
+      ]
+    },
+    {
+      "name": "StepFolder",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/step_folder/step_folder.py",
+      "doc": "What was ordered (step.json) and, once it is complete, what came of it (done.json).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_order",
+          "signature": "(step: ProgramStep) -> bool",
+          "doc": "Write down what this step has to do; later changes of the program do not reach it."
+        },
+        {
+          "name": "m_done",
+          "signature": "() -> dict[str, Any] | None",
+          "doc": "Return what the complete step came to, None before that."
+        },
+        {
+          "name": "m_finish",
+          "signature": "(**facts: Any) -> bool",
+          "doc": "Note that the step is complete."
+        }
+      ]
+    },
+    {
+      "name": "MethodHandover",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/method_handover/method_handover.py",
+      "doc": "Every step ends with a small evolved network, so any method can follow any other.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "(step: ProgramStep, store: EvolutionRunStore) -> tuple[Any, str]",
+          "doc": "Return the network to start from and where it comes from; None: from nothing."
+        },
+        {
+          "name": "m_teacher",
+          "signature": "() -> Path | None",
+          "doc": "Return the newest GRU that an earlier step of this program made for the sound."
+        },
+        {
+          "name": "m_keep",
+          "signature": "(made: Path, rule: TrainingRating) -> bool",
+          "doc": "Make the network in a folder the best one of its sound, if it is; True then."
+        }
+      ]
+    },
+    {
+      "name": "SoundTrainer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/sound_trainer/sound_trainer.py",
+      "doc": "NEAT and HYBRID train the network itself. A GRU step trains a GRU made from it and then",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_work",
+          "signature": "() -> ServiceResult[str]",
+          "doc": "Train; the result is an empty path when the step was stopped before its end."
+        }
+      ]
+    },
+    {
+      "name": "NetworkAssembler",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/network_assembler/network_assembler.py",
+      "doc": "Joining keeps every part as it was. With GRU a copy of the joined network trains on as a",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_work",
+          "signature": "() -> ServiceResult[str]",
+          "doc": "Do the step; the result is an empty path when it was stopped before its end."
+        }
+      ]
+    },
+    {
+      "name": "NetworkShape",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/network_shape/network_shape.py",
+      "doc": "A process trains one kind of network, so this is set once, when it starts.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Use",
+          "signature": "(lookback_ms: tuple[float, ...]=(), single: bool=False) -> bool",
+          "doc": "Set the lookback times, and whether there is only one answer."
+        },
+        {
+          "name": "s_Lookback",
+          "signature": "() -> tuple[float, ...]",
+          "doc": "Return the lookback times in milliseconds."
+        },
+        {
+          "name": "s_Inputs",
+          "signature": "() -> int",
+          "doc": "Return how many values a network hears."
+        },
+        {
+          "name": "s_IsSingle",
+          "signature": "() -> bool",
+          "doc": "True when only the output that opens is in use."
+        }
+      ]
+    },
+    {
+      "name": "LookbackInputs",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/lookback_inputs/lookback_inputs.py",
+      "doc": "For every time W: each band's running average and its running movement.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Count",
+          "signature": "(times: int) -> int",
+          "doc": "Return how many inputs a network with so many lookback times has."
+        },
+        {
+          "name": "m_step",
+          "signature": "(inputs: np.ndarray) -> bool",
+          "doc": "Read this hop's bands and write everything behind them; allocates no arrays."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Forget the past."
+        }
+      ]
+    },
+    {
+      "name": "LookbackNetwork",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/lookback_network/lookback_network.py",
+      "doc": "Works out the lookback inputs of every hop itself, then asks the evolved network.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_step_into",
+          "signature": "(features: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Advance one hop; bad input leaves both memories untouched and returns False."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear both memories."
+        }
+      ]
+    },
+    {
+      "name": "ProgramTable",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/program_table/program_table.py",
+      "doc": "Clicking a cell picks its step, clicking a + adds one. A repeated round is one row, which",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(program: TrainingProgram, rows: list[dict[str, dict[str, Any]]], picked: tuple[int, str]) -> bool",
+          "doc": "Show a program; rows are the steps of SpecialistRound when it is the one played."
+        }
+      ]
+    },
+    {
+      "name": "StepEditor",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/step_editor/step_editor.py",
+      "doc": "A typed value counts after Return or when the field is left. What cannot be used is said",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(program: TrainingProgram, picked: tuple[int, str]) -> bool",
+          "doc": "Show a step; fields that were typed in and not finished stay as they are."
+        }
+      ]
+    },
+    {
+      "name": "StepProgress",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/step_progress/step_progress.py",
+      "doc": "The curve belongs to the whole column, words, generations and drawing to the picked step.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(program: TrainingProgram, rows: list[dict[str, dict[str, Any]]], column: str, row: dict[str, Any] | None) -> bool",
+          "doc": "Show a column, and in it the step whose row is given."
+        },
+        {
+          "name": "m_turn",
+          "signature": "(name: str) -> bool",
+          "doc": "Show the curve or the network; both have the whole place."
+        }
+      ]
+    },
+    {
+      "name": "SpecialistRound",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "vad_training",
+      "module": "tools/vad_training/specialist_round/specialist_round.py",
+      "doc": "Lives in <runs>/specialists, so nothing of the normal rounds is touched.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_plan",
+          "signature": "(program: TrainingProgram) -> Path",
+          "doc": "Make a folder for a program that starts from its beginning; returns it."
+        },
+        {
+          "name": "m_change",
+          "signature": "(program: TrainingProgram) -> str",
+          "doc": "Change what has not begun of the newest program; returns why not, or an empty text."
+        },
+        {
+          "name": "m_start",
+          "signature": "(runners: int, program: TrainingProgram, again: bool=False) -> str",
+          "doc": "Window: go on with the newest program, or begin the given one; returns why not, or \"\"."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Let every step save itself and end the round's process."
+        },
+        {
+          "name": "m_run",
+          "signature": "(runners: int) -> int",
+          "doc": "The round's process: start one step after the other; returns the exit code."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "SpecialistRound",
+      "dst": "TrainingProgram",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "TrainingProgram",
+      "dst": "ProgramStep",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "TrainingProgram",
+      "dst": "SoundPlan",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "SoundTrainer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "NetworkAssembler",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SoundTrainer",
+      "dst": "MethodHandover",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "LookbackNetwork",
+      "dst": "LookbackInputs",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "program",
+      "title": "One step of a program",
+      "participants": [
+        "StepEditor",
+        "SpecialistRound",
+        "SoundTrainer",
+        "MethodHandover"
+      ],
+      "messages": [
+        {
+          "from": "StepEditor",
+          "to": "SpecialistRound",
+          "text": "m_change(program)",
+          "note": "only steps that have not started"
+        },
+        {
+          "from": "SpecialistRound",
+          "to": "SoundTrainer",
+          "text": "m_work()",
+          "note": "a process of its own"
+        },
+        {
+          "from": "SoundTrainer",
+          "to": "MethodHandover",
+          "text": "m_start(step, store)",
+          "note": "the best network so far"
+        },
+        {
+          "from": "SoundTrainer",
+          "to": "MethodHandover",
+          "text": "m_keep(made, rule)",
+          "note": "only if better"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "R1",
+      "title": "Lookback inputs in the app and in training",
+      "layer": "tools",
+      "files": [
+        "src/dsp_nodes/formant_vad/lookback_inputs/lookback_inputs.py",
+        "tools/vad_training/network_shape/network_shape.py"
+      ],
+      "tests": [
+        "RD-T-01",
+        "RD-T-02",
+        "RD-T-03",
+        "RD-T-04"
+      ],
+      "gate": "tests pass"
+    },
+    {
+      "id": "R2",
+      "title": "Program, methods and handover",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/training_program/training_program.py",
+        "tools/vad_training/method_handover/method_handover.py",
+        "tools/vad_training/sound_trainer/sound_trainer.py",
+        "tools/vad_training/network_assembler/network_assembler.py",
+        "tools/vad_training/specialist_round/specialist_round.py"
+      ],
+      "tests": [
+        "RD-T-05",
+        "RD-T-06",
+        "RD-T-07",
+        "RD-T-08",
+        "RD-T-09",
+        "RD-T-10",
+        "RD-T-11",
+        "RD-T-12",
+        "RD-T-13",
+        "RD-T-14",
+        "RD-T-15"
+      ],
+      "gate": "tests pass"
+    },
+    {
+      "id": "R3",
+      "title": "The designer in the training window",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/specialists_tab/specialists_tab.py",
+        "tools/vad_training/program_table/program_table.py",
+        "tools/vad_training/step_editor/step_editor.py",
+        "tools/vad_training/step_progress/step_progress.py"
+      ],
+      "tests": [
+        "RD-T-16",
+        "RD-T-17",
+        "RD-T-18",
+        "RD-T-19",
+        "RD-T-20",
+        "RD-T-21"
+      ],
+      "gate": "tests pass"
+    }
+  ],
+  "tests": [
+    {
+      "id": "RD-T-01",
+      "file": "tests/test_dsp/test_lookback_inputs.py",
+      "name": "test_formula",
+      "verifies": "average += k (band - average); movement += k (|band - before| - movement).",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-02",
+      "file": "tests/test_dsp/test_lookback_inputs.py",
+      "name": "test_training_and_app_agree",
+      "verifies": "The cached scenes get exactly the inputs that the app works out hop by hop.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-03",
+      "file": "tests/test_dsp/test_lookback_inputs.py",
+      "name": "test_no_memory_is_allocated",
+      "verifies": "A step in the audio path leaves the heap as it was.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-04",
+      "file": "tests/test_dsp/test_lookback_inputs.py",
+      "name": "test_model_files",
+      "verifies": "Schema 4 carries the times; the old files still load; a wrong count is refused.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-05",
+      "file": "tests/test_tools/test_training_program.py",
+      "name": "test_order_and_repeats",
+      "verifies": "A row counts as often as it repeats; sounds go by their place, the whole comes last.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-06",
+      "file": "tests/test_tools/test_training_program.py",
+      "name": "test_saved_and_read_again",
+      "verifies": "Nothing gets lost, similar names do not mix, and damaged files are left out.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-07",
+      "file": "tests/test_tools/test_training_program.py",
+      "name": "test_standard_programs",
+      "verifies": "All three can be played from nothing; the standard one is what was asked for.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-08",
+      "file": "tests/test_tools/test_training_program.py",
+      "name": "test_what_cannot_be_played",
+      "verifies": "Empty, joining without a network, shrinking without joining, too long, bad values.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-09",
+      "file": "tests/test_tools/test_specialist_round.py",
+      "name": "test_start_is_refused_while_rounds_train",
+      "verifies": "Never both kinds at once, never twice, and never what cannot be played.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-10",
+      "file": "tests/test_tools/test_specialist_round.py",
+      "name": "test_goes_on_or_begins_anew",
+      "verifies": "An open program goes on, changed where nothing began; another one is a new round.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-11",
+      "file": "tests/test_tools/test_specialist_round.py",
+      "name": "test_order_runner_limit_and_retry",
+      "verifies": "At most as many as set; a round waits for the one before; the whole network is alone.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-12",
+      "file": "tests/test_tools/test_specialist_round.py",
+      "name": "test_ends_early",
+      "verifies": "At the share that was asked for, a step at work is told to finish, once.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-13",
+      "file": "tests/test_tools/test_specialist_round.py",
+      "name": "test_best_network_is_handed_on",
+      "verifies": "A worse result does not replace it; earlier programs and other lookbacks can start.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-14",
+      "file": "tests/test_tools/test_specialist_round.py",
+      "name": "test_all_methods_really_work",
+      "verifies": "NEAT, HYBRID, GRU and HYBRID again on one sound; then joining with GRU and shrinking.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-15",
+      "file": "tests/test_tools/test_sound_trainer.py",
+      "name": "test_stopped_step_goes_on",
+      "verifies": "Nothing is handed on after a stop; the second start ends the step.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-16",
+      "file": "tests/test_tools/test_specialists_tab.py",
+      "name": "test_shows_a_program_at_work",
+      "verifies": "Every cell says how its step stands; the picked one has curve, list and words.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-17",
+      "file": "tests/test_tools/test_specialists_tab.py",
+      "name": "test_edits_a_program",
+      "verifies": "Fields, new steps and whole rounds; nonsense is refused in words and put back.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-18",
+      "file": "tests/test_tools/test_specialists_tab.py",
+      "name": "test_button",
+      "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-19",
+      "file": "tests/test_tools/test_specialists_tab.py",
+      "name": "test_lookback_inputs_have_names",
+      "verifies": "Only those in use are drawn, with band, meaning and time.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-20",
+      "file": "tests/test_tools/test_specialists_tab.py",
+      "name": "test_curve_places",
+      "verifies": "A step is as wide as its minutes; one half done fills half of it.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "RD-T-21",
+      "file": "tests/test_tools/test_specialists_tab.py",
+      "name": "test_empty_page",
+      "verifies": "Before the first round there are no cards, and nothing is written.",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D97",
+      "text": "The user designs the program: rounds, order, minutes and method per step, lookback per sound (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D98",
+      "text": "Own sound 60 %, other voices 30 %, noise 10 %; a voice above 80 % certainty opens whatever noise says (your decision; the numbers are the reading used here)."
+    }
+  ],
+  "progress": "Built and tested (R1 to R3). A first real program waits for the user's start."
+}
