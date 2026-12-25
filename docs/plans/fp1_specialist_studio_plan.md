@@ -41,7 +41,7 @@ All numbers in these pictures are made up.
 
 ![General and data](assets/fp1_specialist_studio_general.png)
 
-- **Models**: a card per network shows its best result within the current program and its goal. The list holds all trainings of all programs, also those from before there were programs. "Generations" shows the winner of every generation, "Population" every single network. A click draws it. A switch above the drawing chooses between "Best of runner" (the whole training) and "Best of generation" (the newest generation, also while it is still tested).
+- **Models**: a card per network shows its best result within the current program and its goal. The list holds all trainings of all programs, also those from before there were programs. "Generations" shows the winner of every generation, "Population" every single network. A click draws it. "Prioritize" on a card lets that training go first. A switch above the drawing chooses between "Best of runner" (the whole training) and "Best of generation" (the newest generation, also while it is still tested).
 - **Every network is kept** (switch, on). Before, only parents and the best stayed. GRU trainings keep a drawing with the error of each candidate, not its weights.
 - **Training data**: per network the shares of noise-only, speech, whisper and singing scenes, and how many scenes. They are picked from the 30,000 prepared scenes (24 % noise only, 28 % speech, 26 % whisper, 21 % singing, by the first voice of a scene). When a kind is short, its scenes are used several times. The scenes that judge a network never change. A change counts from the next round on.
 - Card limit and method numbers are copied once from the training window, then they are separate.
@@ -62,6 +62,8 @@ Both applications refuse to train at the same time. Nothing starts without the b
 | `PopulationLog`, `SpecialistSlimmer`, `GruGenerationTrainer` | changed | keep everything when asked to |
 | `ModelHistory` | new | all trainings of a network |
 | `SpecialistStudio` | new, window | header, pages, Start and Stop |
+| `GpuPriority` | new | the network whose training goes first on the graphics card |
+| `GpuGovernor` | changed | rests earlier while another training has priority |
 | `GenerationLeader` | new, trainers | tells the window which network of a generation leads, after every tested part |
 | `StagesPage`, `ModelsPage`, `GeneralPage` | new, window | the three tabs |
 | `FieldSheet`, `MixTable`, `ModelCard`, `PickList` | new, window | their parts |

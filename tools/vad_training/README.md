@@ -224,6 +224,8 @@ Open it with a double click on `tools/vad_training/voice_specialists.cmd` or wit
 
 **Tab "Models".** The cards show the best result within the current program, the stage and the goal of each network. On the left are all its trainings, on top "Newest, followed" and "Front runner". Below the drawing: "Progress" (all rounds of the program, dashed the goal), "Generations" (the winner of each) and "Population" (every network). A click draws the network. Until the first generation of a training is complete, the network it starts from is drawn, with how much of that generation is done. The switch above the drawing says whose best network is drawn. "Best of runner" is the best one of the whole training. "Best of generation" is the best one tested so far in the newest generation, whether that has ended or not.
 
+**Priority.** While a network trains, its card has the button "Prioritize". That training then gets most of the graphics card. The others go on slowly, and have the card for themselves whenever the prioritized one does not use it. The limit of the card stays. A network with priority is also the next one to start when a runner is free. It keeps the priority from round to round until you press the button again or choose another network.
+
 **Tab "General and data".** Card limit, what is kept, the numbers of the methods, and which scenes each network trains with: shares by the first voice of a scene, and how many. A line counts once it adds up to 100 %. The scenes that judge a network never change.
 
 - **Programs**: "NEAT, then HYBRID, then GRU", "HYBRID only" and "Short test" come with it. "Save" keeps your own under a name in `<runs>/specialists/programs/`.
