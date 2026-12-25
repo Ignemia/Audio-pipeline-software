@@ -8,6 +8,8 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas.utils import (
     Network_Curve,
+    Network_Label,
+    Network_Label_Places,
     Network_Levels,
     Network_Names,
     Network_Places,
@@ -22,6 +24,7 @@ class NetworkCanvas:
     """Blue links push up, orange ones push down, dashed ones look one step back in time.
 
     The picture is drawn at double size and scaled down, which tkinter's own lines cannot do.
+    A click on a neuron or link shows the weights, and the delay of links that have one.
     On an editable canvas every neuron stays where it was first drawn or moved to.
     """
 
@@ -31,6 +34,7 @@ class NetworkCanvas:
     REACH: float = 13.0
     APART: float = 30.0  # between a new neuron and those already there
     EDGE: float = 14.0
+    LOOP: float = 36.0  # from a neuron up to the label of its link to itself
 
     def __init__(self, parent: Any, scale: float = 1.0) -> None:
         """Create the drawing area inside parent."""
@@ -200,6 +204,7 @@ class NetworkCanvas:
                 self.__m_arrange(*logical)
                 self.__m_paint_links(brush)
                 self.__m_paint_nodes(brush)
+                self.__m_paint_labels(brush)
             small = picture.resize((wide, high), self.__m_image.Resampling.LANCZOS)
             self.__m_shown = self.__m_photo(small)
             self.m_widget.delete("all")
@@ -316,6 +321,43 @@ class NetworkCanvas:
             if self.__m_drag is not None and self.m_editable and not self.m_moving:
                 self.__m_paint_new_link(brush, self.__m_drag, grow)
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_paint_labels(self, brush: Any) -> bool:
+        """Write weight and delay on the links of the clicked neuron, or on the clicked link."""
+        try:
+            item = self.__m_picked
+            if item is None or self.__m_hover not in (None, item):
+                return False
+            links = [link for link in self.__m_view["links"] if (
+                item[0] in (link["source"], link["target"]) if len(item) == 1
+                else (link["source"], link["target"]) == item
+            )]
+            links.sort(key=lambda link: -abs(link["weight"]))  # the strongest choose first
+            grow, font, lines = self.__m_scale * self.SHARP, self.__m_font(10, True), []
+            for link in links:
+                ends = link["source"], link["target"]
+                start, end = (self.__m_places[key] for key in ends)
+                lines.append([(end[0], end[1] - self.LOOP)] if ends[0] == ends[1] else
+                             Network_Curve(start, end, link["back"], ends in self.__m_within))
+            texts = [Network_Label(link) for link in links]
+            sizes = [(brush.textlength(text, font=font) / grow + 8.0, 15.0) for text in texts]
+            neurons = [self.__m_places[node["id"]] for node in self.__m_view["nodes"]]
+            picked = item[0] if len(item) == 1 else None
+            spots = Network_Label_Places(links, lines, picked, sizes, neurons)
+            for link, text, (x, y), (wide, high) in reversed(
+                list(zip(links, texts, spots, sizes, strict=True))
+            ):
+                box = [value * grow for value in (
+                    x - wide / 2, y - high / 2, x + wide / 2, y + high / 2)]
+                pushes = link["weight"] or sum(link.get("gates", ()))
+                colour = self.UP if pushes >= 0 else self.DOWN
+                brush.rounded_rectangle(box, 4.0 * grow, fill=T.PANEL, outline=T.BORDER)
+                brush.text((x * grow, y * grow), text, colour, font, "mm")
+            return bool(links)
         except Exception:
             raise
         finally:

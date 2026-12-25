@@ -12,11 +12,14 @@ from tools.vad_training.network_canvas.utils import (
     SPAN_SHARE,
     Network_Curve,
     Network_From_Model,
+    Network_Label,
+    Network_Label_Places,
     Network_Levels,
     Network_Places,
     Network_Trim,
     Network_Within,
 )
+from tools.vad_training.torch_module_host import TorchModuleHost
 
 
 class TestNetworkLayers:
@@ -152,3 +155,60 @@ class TestNetworkLayers:
             raise
         finally:
             window.destroy()
+
+    def test_click_shows_weights_and_delays(self) -> None:
+        """A clicked neuron tells about each of its links; a delay only where there is one."""
+        window: Any = board_tests.TestDesignBoard.c_Window()
+        try:
+            canvas, host = NetworkCanvas(window), TorchModuleHost()
+            view = self.c_View(3, [(0, 1), (1, 2), (1, 1)])
+            first, second = N.OUTPUT_COUNT, N.OUTPUT_COUNT + 1
+            for link, weight, back in zip(
+                [one for one in view["links"] if one["source"] >= N.OUTPUT_COUNT
+                 and one["target"] >= N.OUTPUT_COUNT], (0.5, -1.25, 2.0), (False, True, True),
+                strict=True,
+            ):
+                link.update(weight=weight, back=back)
+            assert canvas.m_show(view)
+            hidden = "_NetworkCanvas__m_"
+            assert getattr(canvas, hidden + "arrange")(900.0, 600.0)
+            picture = host.m_require("PIL.Image").new("RGB", (1800, 1200))
+            brush = host.m_require("PIL.ImageDraw").Draw(picture, "RGBA")
+            written: list[str] = []
+            real = brush.text
+            brush.text = lambda place, text, *more: (written.append(text), real(place, text, *more))
+            paint = getattr(canvas, hidden + "paint_labels")
+            assert not paint(brush) and not written, "nothing was clicked"
+            assert canvas.m_select((second,)) and paint(brush)
+            assert {"+0.50", "-1.25 \u00b7 20 ms late", "+2.00 \u00b7 20 ms late"} <= set(written)
+            written.clear()
+            assert canvas.m_select((first, second)) and paint(brush) and written == ["+0.50"]
+            gate = {"weight": 0.0, "gates": (-1.1, 0.0), "back": False}
+            assert Network_Label(gate) == "hold -1.10", "it reaches only a gate"
+            assert Network_Label({**gate, "weight": 0.004, "gates": (0.0, 2.0)}) == (
+                "+0.004 \u00b7 reset +2.00")
+            assert Network_Label({"weight": 0.0, "back": False}) == "only a gate"
+            model = {"inputs": 16, "outputs": N.OUTPUT_COUNT, "layers": [0, *[1] * N.OUTPUT_COUNT],
+                     "links": [[0, 2, 0.5]], "gates": [[[0, 2, 1.5]], [[0, 3, -2.0]]]}
+            told = [Network_Label(link) for link in Network_From_Model(model)["links"]]
+            assert told == ["+0.50 \u00b7 hold +1.50", "reset -2.00"], "from a file as well"
+        except Exception:
+            raise
+        finally:
+            window.destroy()
+
+    def test_labels_stay_apart(self) -> None:
+        """Many links to one neuron: no two labels cover each other."""
+        try:
+            count = 30
+            links = [{"source": -place - 1, "target": 5, "weight": 1.0, "back": False}
+                     for place in range(count)]
+            lines = [Network_Curve((100.0, 20.0 * place), (800.0, 300.0), False)
+                     for place in range(count)]
+            spots = Network_Label_Places(links, lines, 5, [(40.0, 15.0)] * count)
+            assert all(abs(a - c) >= 40.0 or abs(b - d) >= 15.0
+                       for place, (a, b) in enumerate(spots) for c, d in spots[:place])
+        except Exception:
+            raise
+        finally:
+            pass

@@ -13,6 +13,11 @@ HOP_MS: float = 20.0
 STEP_SHARE: float = 0.2  # of the gap to the next column: one step right inside a layer
 SPAN_SHARE: float = 0.42  # of that gap: how far right the deepest neuron of a layer may go
 DENSE_SHARE: float = 0.8  # of all pairs linked both ways: steps would mean nothing
+LABEL_SHARES: tuple[float, ...] = (0.2, 0.3, 0.4, 0.5, 0.6, 0.7)  # of a line, from its far end
+LABEL_ROWS: tuple[float, ...] = (0.0, 1.1, -1.1, 2.2, -2.2)  # label heights beside its line
+NEURON_SIZE: tuple[float, float] = (20.0, 20.0)
+GATE_NAMES: tuple[str, str] = ("hold", "reset")
+SMALL: float = 0.1  # weights below it get a third digit
 SLANT_LEAST: float = 6.0  # pixels sideways before a link inside a layer is drawn slanted
 
 
@@ -43,7 +48,9 @@ def Network_From_Model(model: dict[str, Any]) -> dict[str, Any]:
             node = column - inputs
             return node - hidden if node >= hidden else HIDDEN_ID + node
 
-        gates = [(target, source) for target, source in model.get("gates", [])]
+        strengths = [{(target, source): weight for target, source, weight in kind}
+                     for kind in model.get("gates", [])]
+        gates = [ends for kind in strengths for ends in kind]
         gated = {target for target, _ in gates}
         known = {(target, source) for target, source, _ in model["links"]}
         only = [(*ends, 0.0) for ends in sorted(set(gates) - known)]  # links that reach no value
@@ -60,6 +67,7 @@ def Network_From_Model(model: dict[str, Any]) -> dict[str, Any]:
             )
         links = [
             {"source": Node_Id(source), "target": Node_Id(inputs + target), "weight": weight,
+             "gates": tuple(kind.get((target, source), 0.0) for kind in strengths),
              "back": source >= inputs and layers[source - inputs] >= layers[target]}
             for target, source, weight in [*model["links"], *only]
         ]
@@ -88,6 +96,7 @@ def Network_From_Genome(genome: Any, times: tuple[float, ...] = ()) -> dict[str,
         ]
         links = [
             {"source": source, "target": target, "weight": link.weight,
+             "gates": GeneGates.s_Of(link),
              "back": source >= 0 and layers.get(source, 0) >= layers[target]}
             for (source, target), link in genome.connections.items()
             if link.enabled and target in layers and (source < 0 or source in layers)
@@ -333,5 +342,60 @@ def Network_Curve(
         return points
     except Exception:
         return [start, end]
+    finally:
+        pass
+
+
+def Network_Label(link: dict[str, Any]) -> str:
+    """Return a link's weights in words, and its delay when it hears the step before.
+
+    hold and reset are its weights to the gates of the neuron. Many links reach only those.
+    """
+    try:
+        gates = zip(GATE_NAMES, link.get("gates", ()), strict=False)
+        parts = [f"{name} {value:+.2f}" for name, value in gates if value]
+        if link["weight"]:
+            parts.insert(0, f"{link['weight']:+.{2 if abs(link['weight']) >= SMALL else 3}f}")
+        late = [f"{HOP_MS:.0f} ms late"] if link["back"] else []
+        return " \u00b7 ".join([*(parts or ["only a gate"]), *late])
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Network_Label_Places(
+    links: list[dict[str, Any]], lines: list[list[tuple[float, float]]], picked: int | None,
+    sizes: list[tuple[float, float]], neurons: list[tuple[float, float]] | None = None,
+) -> list[tuple[float, float]]:
+    """Return the middle of every label, at its line and apart from others and from neurons.
+
+    A label stands near the other neuron, where the lines of the picked one have spread. When all
+    places on a line are taken it moves beside it, to where it covers least.
+    """
+    try:
+        taken = [(spot, NEURON_SIZE) for spot in neurons or []]
+        made: list[tuple[float, float]] = []
+        for link, line, (wide, high) in zip(links, lines, sizes, strict=True):
+            order = line if link["target"] == picked else line[::-1]
+            shares = (LABEL_SHARES if len(line) > 1 else (0.0,))
+            line_spots = [order[round(share * (len(order) - 1))] for share in shares]
+            spots = [(x, y + rows * high) for rows in LABEL_ROWS for x, y in line_spots]
+
+            def Covered(
+                spot: tuple[float, float], half: tuple[float, float] = (wide, high)
+            ) -> float:
+                """Return the area that other labels already take there."""
+                return sum(
+                    max(0.0, (half[0] + a) / 2 - abs(spot[0] - x))
+                    * max(0.0, (half[1] + b) / 2 - abs(spot[1] - y))
+                    for (x, y), (a, b) in taken
+                )
+
+            made.append(min(spots, key=Covered))  # the first of equally good ones
+            taken.append((made[-1], (wide, high)))
+        return made
+    except Exception as exc:
+        raise ValueError(f"labels cannot be placed: {exc}") from exc
     finally:
         pass
