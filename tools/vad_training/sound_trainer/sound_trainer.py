@@ -66,7 +66,8 @@ class SoundTrainer:
                 StudioSettings(folder.m_root).m_mix(folder.m_column),
             )
             self.__m_rule: TrainingRating = SpecialistRule.s_Make(
-                TrainingRating.s_Load(store.m_root), sound.m_own, sound.m_others
+                TrainingRating.s_Load(store.m_root), sound.m_own, sound.m_others,
+                folder.m_planned().m_goals
             )
             NetworkShape.s_Use(sound.m_times(), single=True)
         except Exception as exc:

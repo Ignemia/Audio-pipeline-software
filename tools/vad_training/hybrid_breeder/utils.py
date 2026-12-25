@@ -63,6 +63,21 @@ def Hybrid_Scores(
         pass
 
 
+def Hybrid_Gap(
+    rating: TrainingRating, sizes: list[dict[str, int]], answers: Any, scenes: tuple[Any, ...],
+    errors: list[float],
+) -> list[float]:
+    """Return what networks are compared by: with goals what is missing to the most points."""
+    try:
+        if not rating.m_has_goals():
+            return errors
+        return [1.0 - score for score in Hybrid_Scores(rating, sizes, answers, scenes)]
+    except Exception:
+        raise
+    finally:
+        pass
+
+
 def Hybrid_Random_Network(
     pattern: Any, new_key: Callable[[], int], dice: random.Random
 ) -> Any:

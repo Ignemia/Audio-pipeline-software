@@ -214,6 +214,7 @@ class TestHybridTrainer:
             assert history[-1]["best_dev_loss"] < history[0]["dev_loss"]
             assert [line["generation"] for line in history[:3]] == [0, 1, 2]
             assert len(history) >= 4, "the final training is recorded too"
+            assert history[-1]["facts"]["neurons"] > 0, "for the curve of the points"
             assert link.m_read_genome(1) is not None and link.m_read_genome() is not None
             assert link.m_read_status()["state"] == "finished"
             leader = GenerationLeader.s_Read(link)

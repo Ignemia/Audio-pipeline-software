@@ -20,6 +20,7 @@ from tools.vad_training.models_page.utils import (
     Models_Leader,
     Models_Line,
     Models_Newest,
+    Models_Scored,
     Models_Switch,
     Models_Waiting,
 )
@@ -78,7 +79,7 @@ class ModelsPage:
             )
             left = self.__m_panel(0, (0, 10), 290)
             self.__m_trainings: PickList = PickList(
-                left, (("Training", 126), ("Method", 58), ("Result", 58)), self.m_pick
+                left, (("Training", 126), ("Method", 58), ("Points", 58)), self.m_pick
             )
             self.__m_trainings.m_frame.grid(row=0, column=0, sticky="nsew", padx=(10, 4), pady=10)
             left.grid_rowconfigure(0, weight=1)
@@ -274,11 +275,9 @@ class ModelsPage:
         """Return the training to show."""
         try:
             front = self.__m_history.m_front(self.__m_column)
-            if self.__m_picked == self.FRONT and front is not None:
-                return front
-            for entry in entries:
-                if entry["key"] == self.__m_picked:
-                    return entry
+            known = {entry["key"]: entry for entry in entries} | {self.FRONT: front}
+            if known.get(self.__m_picked) is not None:
+                return known[self.__m_picked]
             self.__m_picked = self.NEWEST
             return entries[0] if entries else front
         except Exception:
@@ -296,8 +295,11 @@ class ModelsPage:
                 made = [one for one in self.__m_history.m_entries(column) if one["program"] == now]
                 card.m_show(*Models_Card(column, rows, made), column == self.__m_column,
                             Models_First(column, rows, favourite))
-            entries = self.__m_history.m_entries(self.__m_column)
-            self.__m_entry = entry = self.__m_choose(entries)
+            column = self.__m_column
+            entries = [Models_Scored(one, column, rows, now)
+                       for one in self.__m_history.m_entries(column)]
+            found = self.__m_choose(entries)
+            self.__m_entry = entry = found and Models_Scored(found, column, rows, now)
             self.__m_show_trainings(entries)
             self.__m_place()
             if entry is None:

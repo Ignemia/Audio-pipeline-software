@@ -22,6 +22,8 @@ from tools.vad_training.training_rating.utils import (
     Rating_Band_Gain,
     Rating_Band_Loss,
     Rating_Error,
+    Rating_Goal_Share,
+    Rating_Groups,
     Rating_Marks,
     Rating_Sums,
 )
@@ -37,6 +39,7 @@ class PopulationEvaluator:
     INVALID_LOSS: float = 1e9
     INVALID_MARGIN: float = 0.1
     REST_HOPS: int = 64  # the card rests this often within one run
+    GUIDE: float = 0.01  # of the smooth error: tells networks with equal points apart
 
     def __init__(
         self,
@@ -207,7 +210,7 @@ class PopulationEvaluator:
         labels is (scenes, hops) with a VoiceKind each; every kind counts the same however rare
         it is. bands is (scenes, 10) targets in (-1, 1). A NaN target is left out on its own, so
         one unlabelled formant does not silence the others. Good bands lower the error a little,
-        bad ones cost nothing.
+        bad ones cost nothing. With goals the error is what is missing to the most points.
         """
         try:
             torch, rule, card = self.__m_torch, self.__m_rating, self.__m_device
@@ -223,7 +226,8 @@ class PopulationEvaluator:
                 leaked, band_sum = (torch.zeros(genomes, device=card) for _ in range(2))
                 dropped, band_count = torch.zeros((genomes, N.KIND_COUNT), device=card), 0.0
                 opened = torch.zeros((genomes, labels.shape[0]), device=card)
-                above = opened.clone()
+                above, groups = opened.clone(), Rating_Groups(torch, kinds)
+                passed = torch.zeros((genomes, len(groups)), device=card)
                 for hop, step in enumerate(self.__m_walk(features)):
                     if hop < K.BURN_IN_HOPS:
                         continue
@@ -236,6 +240,7 @@ class PopulationEvaluator:
                     now = (logit[:, N.OPEN] > 0.0).float()
                     dropped += (1.0 - now) @ here[1:].T
                     leaked += now @ here[0]
+                    passed += now @ groups[:, :, hop].T
                     if hop % BAND_STRIDE == 0:
                         use = known * here[int(VoiceKind.SPEECH)][:, None]
                         values = step[:, N.BAND_FIRST :, :].permute(0, 2, 1)
@@ -254,7 +259,11 @@ class PopulationEvaluator:
                 loss += rule.m_singing_cut(missed[:, int(VoiceKind.SINGING) - 1])
                 mean = band_sum / max(1e-6, band_count)
                 loss -= Rating_Band_Gain(torch, rule, mean, band_count)
-                result = loss.cpu().numpy().astype(np.float64) + self.__m_size_cuts
+                result = loss.cpu().numpy().astype(np.float64)
+                if rule.m_has_goals():
+                    points = Rating_Goal_Share(rule, passed, groups[:, :, K.BURN_IN_HOPS :])
+                    result = 1.0 - points + self.GUIDE * result
+                result += self.__m_size_cuts
             if self.__m_valid.any():
                 # Just worse than the worst: a huge value would flatten species selection.
                 result[~self.__m_valid] = result[self.__m_valid].max() + self.INVALID_MARGIN

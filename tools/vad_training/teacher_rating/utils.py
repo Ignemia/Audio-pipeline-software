@@ -45,7 +45,8 @@ def Teacher_Losses(
         missed = missed / there.sum().clamp(min=1.0)
         leaked = sums[1] / held[0].clamp(min=1.0)
         if rating.m_is_specialist():
-            return rating.m_own_share * missed + (1.0 - rating.m_own_share) * leaked
+            own = rating.m_shares()[0]
+            return own * missed + (1.0 - own) * leaked
         if hard:
             share = Teacher_Open_Noise(answers, kinds)
         else:

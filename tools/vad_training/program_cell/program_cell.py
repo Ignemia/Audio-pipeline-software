@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.specialist_round import SpecialistRound
@@ -69,7 +70,10 @@ class ProgramCell:
                     "limit": (f"gave up after {rounds}", T.WARNING),
                     "failed": ("failed, left out", T.WARNING),
                 }.get(over, ("", T.SUCCESS))
+                points = step.m_goals.m_points(values)
                 number = "" if row["right"] is None else f"{100.0 * row['right']:.1f} %"
+                if points is not None:
+                    number = "" if over == "met" else GoalPoints.s_Words(*points)
                 return " \u00b7 ".join(part for part in (words or "done", number) if part), colour
             word = rounds if row["state"] in ("running", SpecialistRound.AGAIN) else (
                 title.lower()

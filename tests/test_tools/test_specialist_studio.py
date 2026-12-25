@@ -94,7 +94,7 @@ class TestSpecialistStudio:
                 name = "best_auc" if stage == 1 else "dev_auc"
                 (home.m_path / "history.jsonl").write_text("".join(json.dumps({
                     "generation": number, "best_dev_loss": 0.5, "dev_loss": 0.5, "nodes": 30,
-                    "links": 90, name: round(right - 0.12 * 0.8**number, 4),
+                    "links": 90, "facts": facts, name: round(right - 0.12 * 0.8**number, 4),
                 }) + "\n" for number in range(30)), encoding="utf-8")
                 if done:
                     home.m_finish(right=right, better=True)
@@ -166,9 +166,9 @@ class TestSpecialistStudio:
                     return self.c_Part(cells[place][column], "words").cget("text")
 
                 assert len(cells) == 3
-                assert Words(0, "whisper") == "reached in round 2 \u00b7 75.0 %"
-                assert Words(0, "speech") == "reached in round 1 \u00b7 76.0 %"
-                assert Words(1, "speech") == "reached in round 1 \u00b7 86.0 %"
+                assert Words(0, "whisper") == "reached in round 2"
+                assert Words(0, "speech") == "reached in round 1"
+                assert Words(1, "speech") == "reached in round 1"
                 assert Words(1, "whisper") == "round 1 \u00b7 right 79 of 85 %"
                 assert Words(1, "noise") == "right 77 of 85 %"
                 states = [label.cget("text") for _, label in self.c_Part(table, "labels")]
@@ -335,7 +335,7 @@ class TestSpecialistStudio:
                 assert [step["name"] for step in steps] == ["NEAT"], "has a curve too"
                 assert page.m_open("small") and title.cget("text") == ""
                 card = self.c_Part(page, "cards")["speech"]
-                assert self.c_Part(card, "value").cget("text") == "86.0 %"
+                assert self.c_Part(card, "value").cget("text") == "915 / 1,000"
                 assert page.m_first("speech") and card.m_first.cget("text") == card.IS_FIRST
                 assert page.m_first("speech") and not card.m_first.grid_info(), "it is idle"
                 special = SpecialistRound(EvolutionRunStore(runs), tmp_path)
@@ -375,7 +375,7 @@ class TestSpecialistStudio:
                 assert len(drawn) == 1 and drawn[0] is not None, "drawn once"
                 words = facts.cget("text")
                 assert "4,096 networks" in words and "4 of 12 parts" in words
-                assert "about 8 min" in words and "program 1, right 86.0 %" in words
+                assert "about 8 min" in words and "program 1, 1,0" in words
                 assert page.m_whose(page.GENERATION) and "starts from" in self.c_Part(
                     page, "title").cget("text"), "nothing was tested yet"
                 genome = Joined.c_Parts(tmp_path)[VoiceKind.SPEECH]

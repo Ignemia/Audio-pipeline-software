@@ -427,8 +427,7 @@ class FormantGradientTrainer:
                 GenerationLeader(self.__m_link, self.__m_generation, 1).m_add([view], [shown])
             if error < self.__m_best:
                 self.__m_best = error
-                facts = self.__m_judge.m_measure(answers, scenes)
-                facts.update(neurons=None, links=None)
+                facts = self.__m_judge.m_measure(answers, scenes) | {"neurons": None, "links": None}
                 self.__m_link.m_write_status(facts=facts)
                 self.__m_path = self.__m_save(error % TeacherJudge.LOUD, facts)
             auc = Formant_Activation_Auc(answers.cpu().numpy(), scenes[1].cpu().numpy())
@@ -463,6 +462,7 @@ class FormantGradientTrainer:
                 "step": float(self.__m_step), "generation": self.__m_generation,
                 "batch_loss": loss, "dev_loss": score, "best_dev_loss": best, "dev_auc": auc,
             }
+            record["facts"] = self.__m_link.m_read_status().get("facts")  # of the best one
             if self.__m_origin:
                 record["origin"], self.__m_origin = self.__m_origin, ""
             self.__m_history.append(record)
