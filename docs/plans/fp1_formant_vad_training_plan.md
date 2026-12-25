@@ -271,6 +271,7 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D100**: The specialists have an application of their own with three tabs: settings, models viewer, general settings with the training data. The training window no longer shows them (your decision, 2026-12-25).
 - **D101**: Specialist runs keep every network, so that each one can be looked at. For GRU candidates that is a drawing with the error, not the weights.
 - **D102**: The composition of the training data is picked from the prepared scenes when a round begins. The scenes that judge a network stay the same for all (needed so that results can be compared).
+- **D103**: A specialist is judged by points for how close it comes to the goals of its stage: much for getting closer, little beyond a goal (your decision, 2026-12-25). The points are shown and are the fitness of NEAT, HYBRID and GRU. Each goal counts the same.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
