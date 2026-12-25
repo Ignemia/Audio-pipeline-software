@@ -265,6 +265,8 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D94**: Speech, whisper, singing and noise each get a network of their own; the four are joined whole and linked to the gate and kind outputs ([plan](fp1_specialist_networks_plan.md)) (your decision, 2026-12-25).
 - **D95**: In the joined network noise only helps to keep the gate closed while no voice is detected; any detected voice overrides it. Target for every specialist: 95 % of the moments right, better 98 % (your decision, 2026-12-25).
 - **D96**: The joined network then evolves smaller. Goal: 70 % fewer neurons and connections with at least 90 % of its quality above guessing (your decision, 2026-12-25; "above guessing" is the reading used here).
+- **D97**: The specialists are trained by a program that you design: rounds, order, minutes and method per step, lookback per sound ([plan](fp1_round_designer_plan.md)) (your decision, 2026-12-25).
+- **D98**: For a voice specialist letting noise through counts little, because the noise network handles it: own sound 60 %, other voices 30 %, noise 10 % (your decision; the numbers are the reading used here). A voice above 80 % certainty opens the gate whatever noise says; below that a sure noise network can keep it closed. This refines D95.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
