@@ -222,7 +222,7 @@ Open it with a double click on `tools/vad_training/voice_specialists.cmd` or wit
 | Own sound, other voices | sound | What counts how much. Refusing noise counts the rest |
 | Sure voice | all | From this certainty on, a voice opens the gate whatever the noise network says |
 
-**Tab "Models".** The cards show the best result, stage and goal of each network. On the left are all its trainings, on top "Newest, followed" and "Front runner". Below the drawing: "Progress" (all rounds of the program, dashed the goal), "Generations" (the winner of each) and "Population" (every network). A click draws the network. Until the first generation of a training is complete, the network it starts from is drawn, with how much of that generation is done.
+**Tab "Models".** The cards show the best result within the current program, the stage and the goal of each network. On the left are all its trainings, on top "Newest, followed" and "Front runner". Below the drawing: "Progress" (all rounds of the program, dashed the goal), "Generations" (the winner of each) and "Population" (every network). A click draws the network. Until the first generation of a training is complete, the network it starts from is drawn, with how much of that generation is done. The switch above the drawing says whose best network is drawn. "Best of runner" is the best one of the whole training. "Best of generation" is the best one tested so far in the newest generation, whether that has ended or not.
 
 **Tab "General and data".** Card limit, what is kept, the numbers of the methods, and which scenes each network trains with: shares by the first voice of a scene, and how many. A line counts once it adds up to 100 %. The scenes that judge a network never change.
 
