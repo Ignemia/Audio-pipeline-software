@@ -17,6 +17,7 @@ class RoundParents:
     """
 
     FILE: str = "parents.pkl"
+    m_archive: Any = None  # a WinnerArchive: then the run starts from all of its networks
 
     def __init__(self) -> None:
         """Start without any network."""
@@ -78,6 +79,10 @@ class RoundParents:
             self.m_guest = None if self.m_guest is None else Renewed(self.m_guest)
             for name in ("m_finals", "m_bests", "m_likes", "m_guests"):
                 setattr(self, name, [Renewed(genome) for genome in getattr(self, name)])
+            if self.m_archive is not None:
+                for _, genome, origin in self.m_archive.m_networks:
+                    self.__m_origins.setdefault(id(genome), origin)
+                self.m_archive.m_renew(Renewed)
             self.__m_origins, self.__m_known = {}, {}
             return True
         except Exception as exc:

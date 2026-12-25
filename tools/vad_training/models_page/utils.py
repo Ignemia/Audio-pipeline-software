@@ -137,16 +137,24 @@ def Models_Cards(
         pass
 
 
-def Models_First(
+def Models_Work(
     column: str, rows: list[dict[str, dict[str, Any]]], favourite: str
-) -> bool | None:
-    """Return whether a network has priority; None when it neither trains nor has it."""
+) -> tuple[bool | None, tuple[int, int] | None]:
+    """Return whether a network has priority, and how many of its generation are tested.
+
+    None when it neither trains nor has priority, and when a training does not count networks.
+    """
     try:
-        works = any(steps[column]["state"] in SpecialistRound.AT_WORK
-                    for steps in rows if column in steps)
-        return column == favourite if works or column == favourite else None
-    except (KeyError, TypeError):
-        return None
+        works = [steps[column]["status"] for steps in rows if column in steps
+                 and steps[column]["state"] in SpecialistRound.AT_WORK]
+        first = column == favourite if works or column == favourite else None
+        count = works[0].get("candidates") if works else None
+        if works and count is None and works[0].get("batches"):  # began before it was counted
+            whole, status = int(works[0].get("population", 0)), works[0]
+            count = (whole * int(status.get("tested", 0)) // int(status["batches"]), whole)
+        return first, (int(count[0]), int(count[1])) if count else None
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None, None
     finally:
         pass
 

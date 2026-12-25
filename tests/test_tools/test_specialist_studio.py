@@ -385,7 +385,7 @@ class TestSpecialistStudio:
                 title = self.c_Part(page, "title").cget("text")
                 assert title.endswith("best of generation 0"), title
                 assert "Best of 4 networks tested so far, of 4,096" in facts.cget("text")
-                assert len(drawn) == 3, "drawn once more for each change"
+                assert len(drawn) == 3 and link.m_read_status()["candidates"][0] == 4
                 assert page.m_whose(page.RUNNER)
                 assert "starts from" in self.c_Part(page, "title").cget("text")
 
@@ -443,7 +443,7 @@ class TestSpecialistStudio:
                 assert page.m_method("GRU") and page.m_methods.m_set("generations", "7")
                 assert page.m_card.m_set("card", "70") and not page.m_card.m_set("card", "700")
                 page.m_keep.deselect()
-                assert page.m_change_keep()
+                assert page.m_change_keep() and page.m_start.m_set(StudioSettings.RANDOM, "40")
                 fields = page.m_mixes.m_fields["whisper"]
                 for field, text in zip(fields, ("20", "20", "50", "", "500"), strict=True):
                     field.delete(0, "end")
@@ -469,7 +469,7 @@ class TestSpecialistStudio:
             assert json.loads((root / "round.json").read_text(encoding="utf-8"))["card"] == 70.0
             settings = StudioSettings(root)
             assert settings.m_mix("whisper") == SceneMix(20.0, 20.0, 50.0, 10.0, 500)
-            assert settings.m_get(StudioSettings.KEEP) is False
+            assert [settings.m_get(name) for name in ("keep_all", "random_start")] == [False, 40.0]
         except Exception:
             raise
         finally:

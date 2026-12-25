@@ -10,6 +10,7 @@ from tools.vad_training.models_page import ModelsPage
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.quiet_window import QuietWindow
 from tools.vad_training.specialist_round import SpecialistRound
+from tools.vad_training.stage_pause import StagePause
 from tools.vad_training.stages_page import StagesPage
 from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -28,6 +29,7 @@ class SpecialistStudio:
     START: str = "Start training"
     GO_ON: str = "Go on"
     STOP: str = "Stop training"
+    PAUSE: str = "Pause after this stage"
     TAB: str = "tab"  # name in the window's memory
     SIZE: tuple[int, int] = (1440, 900)
     LEAST: tuple[int, int] = (1240, 760)
@@ -115,6 +117,11 @@ class SpecialistStudio:
                 corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
             )
             self.m_anew.grid(row=0, column=3, padx=(0, 10))
+            self.m_pause: Any = ui.CTkSwitch(
+                head, text=self.PAUSE, command=self.m_change_pause, font=T.s_Font(12),
+                progress_color=T.ACCENT, text_color=T.TEXT,
+            )
+            self.m_pause.grid(row=0, column=3, padx=(0, 14))
             self.m_go: Any = ui.CTkButton(
                 head, text=self.START, command=self.m_press, height=34, width=130,
                 corner_radius=8, font=T.s_Font(13, True), fg_color=T.ACCENT,
@@ -182,6 +189,12 @@ class SpecialistStudio:
                 self.m_anew.grid()
             else:
                 self.m_anew.grid_remove()
+            if busy:
+                self.m_pause.grid()
+                (self.m_pause.select if StagePause(self.__m_special.m_root).m_asked()
+                 else self.m_pause.deselect)()
+            else:
+                self.m_pause.grid_remove()
             self.__m_tell(busy)
             return bool(self.m_pages[self.__m_shown].m_refresh())
         except Exception as exc:
@@ -193,7 +206,10 @@ class SpecialistStudio:
     def __m_tell(self, busy: bool) -> bool:
         """Say in the header what trains."""
         try:
-            rows = self.__m_special.m_rows() if self.__m_special else []
+            if self.__m_special is None:
+                return False
+            rows = self.__m_special.m_rows()
+            paused = StagePause(self.__m_special.m_root).m_paused()
             at_work = [
                 (stage, row) for stage, steps in enumerate(rows, 1) for row in steps.values()
                 if row["state"] in SpecialistRound.AT_WORK
@@ -201,6 +217,8 @@ class SpecialistStudio:
             if at_work and busy:
                 names = ", ".join(row["name"].split(",")[0] for _, row in at_work)
                 text, colour = f"Stage {at_work[0][0]} of {len(rows)} trains: {names}", T.CYAN
+            elif paused and not busy:
+                text, colour = f"Paused after stage {paused}. 'Go on' begins the next", T.TEXT
             else:
                 text, colour = ("The next training begins", T.CYAN) if busy else ("", T.MUTED)
             self.__m_state.configure(text=text, text_color=colour)
@@ -237,6 +255,22 @@ class SpecialistStudio:
             self.m_refresh()
             return bool(done)
         except Exception:
+            return False
+        finally:
+            pass
+
+    def m_change_pause(self) -> bool:
+        """The switch: stop by itself when the stage that trains now is over, or not."""
+        try:
+            progress = self.__m_special.m_progress() if self.__m_special else None
+            if self.__m_special is None or progress is None:
+                return False
+            wanted = bool(self.m_pause.get())
+            self.m_say("The program stops when every network is done with this stage. 'Go on' "
+                       "begins the next one." if wanted else "The next stage begins by itself.")
+            return StagePause(self.__m_special.m_root).m_ask(progress.m_stage if wanted else 0)
+        except Exception as exc:
+            self.m_say(f"This cannot be stored: {exc}")
             return False
         finally:
             pass

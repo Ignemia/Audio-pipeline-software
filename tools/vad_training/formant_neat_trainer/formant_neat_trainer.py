@@ -327,8 +327,8 @@ class FormantNeatTrainer:
             self.__m_leader.m_begin(RoundParents.s_Load(self.__m_folder), self.__m_measure)
             self.__m_follow()
             if self.__m_generation == 0:
-                count = Formant_Found(population, self.__m_folder, self.__m_settings)
-                print(f"{count} networks come from the last round, others are random", flush=True)
+                judge = (self.__m_scorer(), self.__m_rating, self.__m_data["dev"], self.__m_floor)
+                Formant_Found(population, self.__m_folder, self.__m_settings, judge)
             state = self.__m_run(population)
             saved = self.__m_save(self.__m_generation)
             self.__m_link.m_write_status(state=state)

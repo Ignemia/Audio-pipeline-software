@@ -39,6 +39,7 @@ class GeneralPage:
     )
     KINDS: dict[str, str] = {"NEAT": "neat", "HYBRID": "hybrid", "GRU": "gru"}
     NOT_SHOWN: tuple[str, ...] = ("minutes", "seeds", "networks", "units_2", "units_3", "layers")
+    START: str = "New random networks at the start of a NEAT round, %"
     MIX_HINT: str = (
         "What a network trains with, by the voice a scene has first. More scenes of a kind than "
         "were prepared: those are used several times. The scenes that judge the networks never "
@@ -117,9 +118,11 @@ class GeneralPage:
                 self.m_keep.select()
             self.m_keep.grid(row=3, column=0, sticky="w", padx=10)
             self.__m_disk: Any = self.__m_words(panel, 4, "")
-            self.__m_words(panel, 5, "The small copy of every GRU", True)
+            self.m_start: FieldSheet = FieldSheet(panel, self.__m_set_start)
+            self.m_start.m_frame.grid(row=5, column=0, sticky="ew", padx=10)
+            self.__m_words(panel, 6, "The small copy of every GRU", True)
             self.m_copy: FieldSheet = FieldSheet(panel, self.__m_set_clock)
-            self.m_copy.m_frame.grid(row=6, column=0, sticky="ew", padx=10)
+            self.m_copy.m_frame.grid(row=7, column=0, sticky="ew", padx=10)
             return True
         except Exception:
             raise
@@ -161,6 +164,19 @@ class GeneralPage:
             return True
         except Exception:
             raise
+        finally:
+            pass
+
+    def __m_set_start(self, name: str, value: str) -> str:
+        """Store how much of a NEAT round's first networks is random."""
+        try:
+            share = float(value.strip().replace(",", "."))
+            if not 0.0 <= share <= StudioSettings.MOST_RANDOM:
+                return f"It must be from 0 to {StudioSettings.MOST_RANDOM:g} %."
+            self.m_settings.m_set(name, share)
+            return ""
+        except (ValueError, OSError):
+            return f"'{value}' is not a number that can be stored."
         finally:
             pass
 
@@ -267,6 +283,8 @@ class GeneralPage:
             for sheet, names in ((self.m_card, self.CARD), (self.m_copy, self.COPY)):
                 sheet.m_show([(name, label, f"{clock[name]:.10g}", (), plain)
                               for name, label in names])
+            name = StudioSettings.RANDOM
+            self.m_start.m_show([(name, self.START, f"{self.m_settings.m_get(name):g}", (), plain)])
             kind = self.KINDS[self.__m_kind]
             plan = TrainingSettings.s_Load(self.__m_root, kind)
             return self.m_methods.m_show([

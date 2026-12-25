@@ -11,8 +11,9 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 class GenerationLeader:
     """One file in the run's folder, replaced after every tested part of a generation.
 
-    It holds generation, tested, total, error and the network: evolved, or a GRU's drawing. The
-    file of a complete generation stays until the next one has a first result.
+    The run's status says how many networks are tested. The file holds generation, tested, total,
+    error and the network: evolved, or a GRU's drawing. The file of a complete generation stays
+    until the next one has a first result.
     """
 
     FILE: str = "leader.pkl"
@@ -26,6 +27,8 @@ class GenerationLeader:
             self.__m_tested: int = 0
             self.__m_lead: float = float("inf")
             self.__m_best: tuple[float, Any] = (float("inf"), None)
+            if total > 1:
+                link.m_write_status(candidates=[0, total])
         except Exception as exc:
             raise RuntimeError("Failed to initialize GenerationLeader") from exc
         finally:
@@ -41,6 +44,8 @@ class GenerationLeader:
             place = int(np.argmin(errors))
             lead = float(errors[place]) - (float(np.median(errors)) if own_scenes else 0.0)
             self.__m_tested += len(networks)
+            if self.__m_total > 1:
+                self.__m_link.m_write_status(candidates=[self.__m_tested, self.__m_total])
             if lead < self.__m_lead:
                 self.__m_lead = lead
                 self.__m_best = float(errors[place]), networks[place]

@@ -4,7 +4,7 @@ import pickle
 from pathlib import Path
 from typing import Any
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode, VoiceKind
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_translator import ChampionTranslator
 from tools.vad_training.enums import TrainingMethod
@@ -28,6 +28,7 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_program import TrainingProgram
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
+from tools.vad_training.winner_archive import WinnerArchive
 
 
 class SoundTrainer:
@@ -136,14 +137,20 @@ class SoundTrainer:
             pass
 
     def __m_neat(self) -> Path | None:
-        """Evolve; a fresh step has only random networks."""
+        """Evolve from the best networks of all generations; a fresh step has only random ones."""
         try:
             checkpoint = self.__m_link.m_find_checkpoint()
             if not checkpoint:
                 self.__m_put_aside()
                 self.__m_plan("neat", generations=0).m_save(self.__m_path)
                 parents = RoundParents()
-                parents.m_best = None if self.__m_step.m_fresh else self.__m_begin()
+                if not self.__m_step.m_fresh:
+                    parents.m_best, root = self.__m_begin(), self.__m_folder.m_root
+                    archive = WinnerArchive(root, self.__m_folder.m_column)
+                    count = archive.m_collect()
+                    if MethodHandover.s_Kind(self.__m_folder.m_column) == VoiceKind.NONE:
+                        count += archive.m_cut(self.__m_store.m_root)
+                    parents.m_archive = archive if count else None
                 parents.m_save(self.__m_path)
             trainer = FormantNeatTrainer(self.__m_scenes, self.__m_path, checkpoint=checkpoint)
             done = trainer.m_evolve(self.__m_folder.m_seed())

@@ -12,6 +12,9 @@ from tools.vad_training.round_recipe import RoundRecipe
 class RoundFounders:
     """How networks are crossed, changed and copied is up to the method."""
 
+    TOURNAMENT: int = 3
+    BEST: int = 16
+
     def __init__(
         self, cross: Callable[[Any, Any], Any], mutate: Callable[[Any], Any],
         duplicate: Callable[[Any], Any], dice: random.Random,
@@ -27,6 +30,36 @@ class RoundFounders:
         finally:
             pass
 
+    def __m_fill(self, archive: Any, places: int) -> list[tuple[Any, Any]]:
+        """Return the kept networks and their children; the archive says what stays random.
+
+        At most half of the places are for the networks themselves. A parent is the best of
+        TOURNAMENT that chance picks, so better ones have more children. Favoured networks stand
+        first; most parents are picked among them alone. Every other child is changed as well. Only
+        the first BEST, or all favoured ones, have an original here: they are protected.
+        """
+        try:
+            networks = [genome for _, genome, _ in archive.m_networks]
+            favoured, best = archive.m_first(), max(self.BEST, archive.m_first())
+
+            def Parent() -> Any:
+                """Pick one."""
+                own = favoured and self.__m_dice.random() < archive.m_favour / 100.0
+                places = range(favoured if own else len(networks))
+                return networks[min(self.__m_dice.choices(places, k=self.TOURNAMENT))]
+
+            room = round(places * (1.0 - archive.m_random / 100.0))
+            made = [(self.__m_copy(genome), genome if place < best else None)
+                    for place, genome in enumerate(networks[: max(1, room // 2)])]
+            while len(made) < room:
+                child = self.__m_child(Parent(), Parent(), False)
+                made.append((self.__m_mutate(child) if len(made) % 2 else child, None))
+            return made
+        except Exception as exc:
+            raise ValueError(f"the kept networks cannot breed: {exc}") from exc
+        finally:
+            pass
+
     def m_build(self, parents: RoundParents, places: int) -> list[tuple[Any, Any]]:
         """Return at most places pairs (network, its unchanged original or None).
 
@@ -34,6 +67,8 @@ class RoundFounders:
         share of its networks.
         """
         try:
+            if parents.m_archive is not None:
+                return self.__m_fill(parents.m_archive, places)
             whole = [(self.__m_copy(genome), genome) for genome in parents.m_unchanged()][:places]
             bred: list[tuple[Any, Any]] = []
             strangers = () if parents.m_base is not None else (parents.m_guest, *parents.m_guests)

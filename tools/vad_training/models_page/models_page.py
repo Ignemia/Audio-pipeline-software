@@ -16,13 +16,13 @@ from tools.vad_training.models_page.utils import (
     Models_Cards,
     Models_Curve,
     Models_Facts,
-    Models_First,
     Models_Leader,
     Models_Line,
     Models_Newest,
     Models_Scored,
     Models_Switch,
     Models_Waiting,
+    Models_Work,
 )
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas import NetworkCanvas
@@ -294,7 +294,7 @@ class ModelsPage:
             for column, card in self.__m_cards.items():
                 made = [one for one in self.__m_history.m_entries(column) if one["program"] == now]
                 card.m_show(*Models_Card(column, rows, made), column == self.__m_column,
-                            Models_First(column, rows, favourite))
+                            *Models_Work(column, rows, favourite))
             column = self.__m_column
             entries = [Models_Scored(one, column, rows, now)
                        for one in self.__m_history.m_entries(column)]

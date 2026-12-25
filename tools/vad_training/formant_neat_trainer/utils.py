@@ -165,11 +165,13 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
         pass
 
 
-def Formant_Found(population: Any, folder: Path, settings: TrainingSettings) -> int:
+def Formant_Found(
+    population: Any, folder: Path, settings: TrainingSettings, judge: tuple[Any, ...] = (),
+) -> int:
     """Put the networks of the last round into a new population; returns how many.
 
     They replace random small networks, which fill all other places. The best network of all
-    runs, if any is known yet, takes its places in every batch.
+    runs, if any is known yet, takes its places in every batch. judge is for WinnerArchive.m_rank.
     """
     try:
         parents, breeding = RoundParents.s_Load(folder), population.reproduction
@@ -190,6 +192,8 @@ def Formant_Found(population: Any, folder: Path, settings: TrainingSettings) -> 
             child.mutate(genes)
             return child
 
+        if parents.m_archive is not None:
+            parents.m_best = parents.m_archive.m_rank(judge)
         parents.m_renew(Renewed)
         founders = RoundFounders(
             lambda first, second: PairBreeder.s_Cross(first, second, tracker), Mutated,
@@ -212,6 +216,7 @@ def Formant_Found(population: Any, folder: Path, settings: TrainingSettings) -> 
             config.species_set_config, population.reporters
         )
         population.species.speciate(config, population.population, 0)
+        print(f"{len(founders)} networks come from earlier ones, others are random", flush=True)
         return len(founders)
     except Exception as exc:
         raise ValueError(f"the first generation cannot be built: {exc}") from exc

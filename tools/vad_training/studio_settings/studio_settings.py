@@ -22,7 +22,11 @@ class StudioSettings:
     FILE: str = "studio.json"
     MIXES: str = "mixes"
     KEEP: str = "keep_all"  # every network of every generation, not only parents and the best
-    STANDARD: dict[str, Any] = {KEEP: True, MIXES: {}}
+    RANDOM: str = "random_start"  # percent of a NEAT round's first networks that are new
+    MOST_RANDOM: float = 95.0
+    FAVOURED: str = "favoured"  # trainings whose networks come first, "round5/*/stage1-5"
+    FAVOUR: str = "favour"  # percent of the parents of a NEAT round that come from them
+    STANDARD: dict[str, Any] = {KEEP: True, RANDOM: 50.0, FAVOURED: [], FAVOUR: 75.0, MIXES: {}}
     WHOLE: str = "whole"  # the mix of the joined and of the smaller network
 
     def __init__(self, root: Path) -> None:

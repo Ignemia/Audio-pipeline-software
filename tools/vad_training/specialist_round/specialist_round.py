@@ -16,6 +16,7 @@ from tools.vad_training.program_progress import ProgramProgress
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.sound_trainer import SoundTrainer
+from tools.vad_training.stage_pause import StagePause
 from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.studio_settings import StudioSettings
@@ -62,6 +63,7 @@ class SpecialistRound:
             self.__m_repo: Path = Path(__file__).resolve().parents[3]
             self.__m_active: dict[str, subprocess.Popen[bytes]] = {}
             self.__m_tries: dict[str, int] = {}
+            self.__m_pause: StagePause = StagePause(self.m_root)
             self.__m_ending: set[str] = set()
         except Exception as exc:
             raise RuntimeError("Failed to initialize SpecialistRound") from exc
@@ -278,6 +280,7 @@ class SpecialistRound:
                 same = not problem and not self.m_is_complete()
             if not same:
                 self.m_plan(program)
+            self.__m_pause.m_go_on(not same)
             EvolutionRunFolder.s_Delete(self.m_root / TrainingRunQueue.STOP_FILE)
             Queue_Beat(self.m_root / TrainingRunQueue.STATE_FILE)  # active from now on
             with open(self.m_root / "queue.log", "ab") as log:
@@ -355,6 +358,11 @@ class SpecialistRound:
                     continue
                 self.__m_end_early()
                 due = self.__m_due(runners)
+                now = self.m_progress()
+                if now is not None and self.__m_pause.m_is_reached(now.m_stage):
+                    due = None
+                    if not self.__m_active:
+                        return 0 if self.__m_pause.m_finish() else 1
                 if due is None and not self.__m_active:
                     return 0 if self.m_is_complete() else 1
                 if due is not None and Queue_Has_Room(governor, due, self.__m_active, values):
