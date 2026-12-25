@@ -177,6 +177,42 @@
       ]
     },
     {
+      "name": "GpuPriority",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/gpu_priority/gpu_priority.py",
+      "doc": "The window names a network in a file; the trainings read it while they work.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get",
+          "signature": "() -> str",
+          "doc": "Return the favourite's column, or an empty text."
+        },
+        {
+          "name": "m_toggle",
+          "signature": "(column: str) -> str",
+          "doc": "Window: make a network the favourite, or no longer; returns the favourite."
+        },
+        {
+          "name": "m_step_back",
+          "signature": "() -> float",
+          "doc": "Training: give the favourite's sign of life, or look for it."
+        },
+        {
+          "name": "s_Join",
+          "signature": "(root: Path, column: str) -> bool",
+          "doc": "Training: say what this process trains; its governors ask s_StepBack from now on."
+        },
+        {
+          "name": "s_StepBack",
+          "signature": "() -> float",
+          "doc": "Return how far below the limit this process has to stay; 0 outside the specialists."
+        }
+      ]
+    },
+    {
       "name": "ModelHistory",
       "stereotype": "class",
       "change": "new",
@@ -255,7 +291,7 @@
       "methods": [
         {
           "name": "m_show",
-          "signature": "(value: str, now: tuple[str, str], goal: str, picked: bool) -> bool",
+          "signature": "(value: str, now: tuple[str, str], goal: str, picked: bool, first: bool | None=None) -> bool",
           "doc": "Show the best result, (words, colour) for what it does, and its goal."
         }
       ]
@@ -345,6 +381,11 @@
           "name": "m_whose",
           "signature": "(name: str) -> bool",
           "doc": "Draw the best network of the training or of its newest generation from now on."
+        },
+        {
+          "name": "m_first",
+          "signature": "(column: str) -> bool",
+          "doc": "Give the training of a network priority over the others, or take it back."
         },
         {
           "name": "m_refresh",
@@ -489,6 +530,18 @@
     {
       "src": "ModelsPage",
       "dst": "GenerationLeader",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelsPage",
+      "dst": "GpuPriority",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "GpuPriority",
       "kind": "uses",
       "label": ""
     },
