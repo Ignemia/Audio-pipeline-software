@@ -35,6 +35,11 @@
           "doc": "Return how many points every goal that is not reached is away."
         },
         {
+          "name": "m_points",
+          "signature": "(values: dict[str, float | None]) -> tuple[float, float] | None",
+          "doc": "Return a network's points and those for reaching every goal; None: none are asked."
+        },
+        {
           "name": "m_is_met",
           "signature": "(values: dict[str, float | None]) -> bool",
           "doc": "True when something is asked and all of it is reached."
@@ -173,6 +178,32 @@
           "name": "s_Read",
           "signature": "(link: EvolutionRunFolder, newest: int=-1) -> dict[str, Any] | None",
           "doc": "Return the file's content; None without one or when it is older than newest."
+        }
+      ]
+    },
+    {
+      "name": "GoalPoints",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/goal_points/goal_points.py",
+      "doc": "A reached goal is worth 1000 points. Below it every step closer earns much, above it little.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Points",
+          "signature": "(value: Any, goal: float) -> Any",
+          "doc": "Return the points for values in percent, a number or an array."
+        },
+        {
+          "name": "s_Share",
+          "signature": "(parts: list[tuple[Any, float]]) -> Any",
+          "doc": "Return the points of (value, goal) pairs as a share of the most there can be."
+        },
+        {
+          "name": "s_Words",
+          "signature": "(points: float, most: float) -> str",
+          "doc": "Return points as text; they are rounded down, so a missed goal never looks reached."
         }
       ]
     },
@@ -546,6 +577,12 @@
       "label": ""
     },
     {
+      "src": "StepGoals",
+      "dst": "GoalPoints",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "GeneralPage",
       "dst": "MixTable",
       "kind": "uses",
@@ -622,7 +659,11 @@
         "VS-T-01",
         "VS-T-02",
         "VS-T-03",
-        "VS-T-04"
+        "VS-T-04",
+        "VS-T-09",
+        "VS-T-10",
+        "VS-T-11",
+        "VS-T-12"
       ],
       "gate": "tests pass"
     },
@@ -655,14 +696,14 @@
         "tools/vad_training/general_page/general_page.py"
       ],
       "tests": [
-        "VS-T-09",
-        "VS-T-10",
-        "VS-T-11",
-        "VS-T-12",
         "VS-T-13",
         "VS-T-14",
         "VS-T-15",
-        "VS-T-16"
+        "VS-T-16",
+        "VS-T-17",
+        "VS-T-18",
+        "VS-T-19",
+        "VS-T-20"
       ],
       "gate": "tests pass"
     }
@@ -734,6 +775,38 @@
     },
     {
       "id": "VS-T-09",
+      "file": "tests/test_tools/test_goal_points.py",
+      "name": "test_values_of_the_user",
+      "verifies": "Four values for a goal of 80 %, and the network that is close everywhere wins.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-10",
+      "file": "tests/test_tools/test_goal_points.py",
+      "name": "test_other_goals",
+      "verifies": "Only right, a size, and nothing asked.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-11",
+      "file": "tests/test_tools/test_goal_points.py",
+      "name": "test_rule",
+      "verifies": "The rating follows the points; the training error asks for noise as well.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-12",
+      "file": "tests/test_tools/test_goal_points.py",
+      "name": "test_population_is_scored_by_points",
+      "verifies": "The error of a whole generation is what its networks miss when measured singly.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-13",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -741,7 +814,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-10",
+      "id": "VS-T-14",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -749,7 +822,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-11",
+      "id": "VS-T-15",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -757,7 +830,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-12",
+      "id": "VS-T-16",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -765,7 +838,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-13",
+      "id": "VS-T-17",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -773,7 +846,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-14",
+      "id": "VS-T-18",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -781,7 +854,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-15",
+      "id": "VS-T-19",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -789,7 +862,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-16",
+      "id": "VS-T-20",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
@@ -813,6 +886,10 @@
     {
       "id": "D102",
       "text": "The training data is picked from the prepared scenes; the judging scenes stay the same."
+    },
+    {
+      "id": "D103",
+      "text": "Networks are judged by points for the goals of their stage: much for getting closer, little beyond a goal (your decision, 2026-12-25)."
     }
   ],
   "progress": "Built and tested (V1 to V3). The first real program is training."
