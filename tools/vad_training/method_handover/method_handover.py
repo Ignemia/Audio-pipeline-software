@@ -151,7 +151,8 @@ class MethodHandover:
     def m_keep(self, made: Path, rule: TrainingRating) -> bool:
         """Make the network in a folder the best one of its sound, if it is; True then.
 
-        Better is what is closer to the goals of this step, then what the rule rates higher.
+        Better is what reaches all goals of this step, then what has more points for them. Without
+        goals for the sound and what to refuse: what misses less, then what the rule rates higher.
         """
         try:
             link, before = EvolutionRunFolder(made), self.m_best()
@@ -163,7 +164,8 @@ class MethodHandover:
             def Worth(known: dict[str, Any]) -> tuple[float, float]:
                 """Return a pair that is larger for a better network."""
                 missing = goals.m_missing(StepGoals.s_Values(known))
-                return -sum(missing.values()), rule.m_rate(known)
+                away = float(bool(missing)) if rule.m_has_goals() else sum(missing.values())
+                return -away, rule.m_rate(known)
 
             if before and Worth(facts) <= Worth(before):
                 return False

@@ -79,8 +79,13 @@ class TeacherJudge:
             pass
 
     def m_judge_error(self, answers: Any, scenes: tuple[Any, Any, Any]) -> float:
-        """Return the training error of answers (scenes, hops, outputs), with LOUD when too loud."""
+        """Return the training error of answers (scenes, hops, outputs), with LOUD when too loud.
+
+        With goals it is what is missing to the most points.
+        """
         try:
+            if self.m_rule.m_has_goals():
+                return 1.0 - self.m_rule.m_rate(self.m_measure(answers, scenes))
             error = float(Teacher_Losses(
                 self.__m_torch, self.m_rule, answers[None], scenes[1], True
             )[0])

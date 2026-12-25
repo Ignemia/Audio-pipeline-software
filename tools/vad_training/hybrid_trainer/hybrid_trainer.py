@@ -25,7 +25,7 @@ from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.hybrid_breeder import HybridBreeder
-from tools.vad_training.hybrid_breeder.utils import NEARLY, Hybrid_Choose, Hybrid_Scores
+from tools.vad_training.hybrid_breeder.utils import NEARLY, Hybrid_Choose, Hybrid_Gap, Hybrid_Scores
 from tools.vad_training.hybrid_likes import HybridLikes
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.network_groups import NetworkGroups
@@ -369,17 +369,17 @@ class HybridTrainer:
             (features, labels, targets), began = scenes, time.perf_counter()
             with self.__m_torch.no_grad():
                 answers = network.m_forward(features.float())
-                losses = Formant_Losses(
-                    self.__m_torch, self.__m_rating, answers, labels, targets, True
-                )
-            cuts = [self.__m_rating.m_size_cut(**size) for size in network.m_get_sizes()]
+                losses = Formant_Losses(self.__m_torch, self.__m_rating, answers, labels,
+                                        targets, True)
+            sizes = network.m_get_sizes()
+            cuts = [self.__m_rating.m_size_cut(**size) for size in sizes]
             found = [
                 value + cut if np.isfinite(value) else 1e9
                 for value, cut in zip(losses.tolist(), cuts, strict=True)
             ]
             if features.device.type == "cuda":
                 self.__m_governor.m_rest(time.perf_counter() - began)
-            return found, answers
+            return Hybrid_Gap(self.__m_rating, sizes, answers, scenes, found), answers
         except Exception:
             raise
         finally:
@@ -428,7 +428,7 @@ class HybridTrainer:
             record = {
                 "generation": self.__m_generation - 1, "batch_loss": batch_loss, "dev_loss": loss,
                 "best_dev_loss": self.__m_best[0], "dev_auc": TrainingRating.s_Opening(facts),
-                "nodes": len(winner.nodes), "links": facts["links"],
+                "nodes": len(winner.nodes), "links": facts["links"], "facts": self.__m_facts,
                 "layers": LayerDepthBuilder.s_Depth(winner),
                 "steps": steps, "seconds": round(self.__m_trained - began, 1),
                 "liked": self.__m_likes.m_is_family(winner.key),

@@ -3,6 +3,7 @@
 from src.dsp_core import VoiceKind
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.specialist_readout import SpecialistReadout
+from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.training_rating import TrainingRating
 
 
@@ -28,13 +29,19 @@ class SpecialistRule:
 
     @staticmethod
     def s_Make(
-        rule: TrainingRating, own: float = OWN, others: float = OTHERS
+        rule: TrainingRating, own: float = OWN, others: float = OTHERS,
+        goals: StepGoals | None = None,
     ) -> TrainingRating:
-        """Return the rule for a specialist, made from the user's rule and what counts for it."""
+        """Return the rule for a specialist, made from the user's rule and what counts for it.
+
+        With the goals of its stage it is judged by the points for them.
+        """
         try:
             values = rule.m_to_dict()
             values.update(dict.fromkeys(SpecialistRule.OFF, 0.0))
             values.update(own_share=own, others_share=min(others, 1.0 - own))
+            for name in ("own", "others", "noise"):
+                values[f"goal_{name}"] = getattr(goals, f"m_{name}", 0.0) / StepGoals.MOST
             parts = len(VoiceKind)
             for edge in ("goldilocks_max", "acceptable_max"):
                 neurons, links = values[f"neurons_{edge}"], values[f"links_{edge}"]

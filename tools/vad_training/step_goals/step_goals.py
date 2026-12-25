@@ -3,6 +3,7 @@
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.training_rating import TrainingRating
 
 
@@ -100,6 +101,28 @@ class StepGoals:
                     if points > 0.0:
                         away[name] = points
             return away
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_points(self, values: dict[str, float | None]) -> tuple[float, float] | None:
+        """Return a network's points and those for reaching every goal; None: none are asked.
+
+        The share of right answers only counts when nothing else is asked: it is the sum of the
+        others. What was not measured has no points.
+        """
+        try:
+            asked = self.m_asked()
+            if len(asked) > 1:
+                asked.pop("right", None)
+            points = 0.0
+            for name, wanted in asked.items():
+                value = values.get(name)
+                if value is not None and name == self.LESS_IS_BETTER:
+                    value = wanted * wanted / max(value, 1e-9)  # half the size is twice as good
+                points += 0.0 if value is None else float(GoalPoints.s_Points(value, wanted))
+            return (points, GoalPoints.REACHED * len(asked)) if asked else None
         except Exception:
             raise
         finally:

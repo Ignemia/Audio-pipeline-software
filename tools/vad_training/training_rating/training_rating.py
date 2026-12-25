@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.goal_points import GoalPoints
 
 
 class TrainingRating:
@@ -67,6 +68,9 @@ class TrainingRating:
         "accept_kinds": (0.5, 1.0),
         "own_share": (0.0, 0.9),
         "others_share": (0.0, 0.9),
+        "goal_own": (0.0, 1.0),
+        "goal_others": (0.0, 1.0),
+        "goal_noise": (0.0, 1.0),
     }
 
     # the edges of each measure, from the smallest to the largest
@@ -106,6 +110,10 @@ class TrainingRating:
             # the rest is for refusing noise. 0 is a network with all answers.
             self.m_own_share: float = 0.0
             self.m_others_share: float = 0.0
+            # only for a specialist: the goals of its stage; 0 is not asked
+            self.m_goal_own: float = 0.0
+            self.m_goal_others: float = 0.0
+            self.m_goal_noise: float = 0.0
             self.m_floor: dict[str, Any] = self.AVERAGE_VOICE
         except Exception as exc:
             raise RuntimeError("Failed to initialize TrainingRating") from exc
@@ -324,8 +332,12 @@ class TrainingRating:
             pass
 
     def m_rate(self, facts: dict[str, Any]) -> float:
-        """Return the overall rating, 0 to 1."""
+        """Return the overall rating, 0 to 1: with goals the points for them."""
         try:
+            if self.m_has_goals():
+                cut = self.m_size_cut(facts.get("neurons"), facts.get("links"))
+                passed = [facts[f"open_{name}"] for name in ("speech", "others", "noise")]
+                return float(self.m_goal_share(*passed)) * max(self.LEAST_LEFT, 1.0 - cut)
             rating = self.s_Mean([
                 (1.0 - facts["opening_error"], self.m_speech_power),
                 (facts.get("whisper_apart"), self.m_whisper_power),
@@ -347,6 +359,54 @@ class TrainingRating:
             return self.m_own_share > 0.0
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_has_goals(self) -> bool:
+        """True when a specialist is judged by its goals: to find its sound and to refuse others.
+
+        With only one of these always open, or always closed, would be perfect.
+        """
+        try:
+            return self.m_is_specialist() and self.m_goal_own > 0.0 and (
+                self.m_goal_others > 0.0 or self.m_goal_noise > 0.0)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_goal_share(self, own: Any, others: Any, noise: Any) -> Any:
+        """Return the points as a share of the most there can be, for one network or an array.
+
+        The values are what the gate lets through, 0 to 1. None was not tested and is left out.
+        """
+        try:
+            parts = [(own, self.m_goal_own, False), (others, self.m_goal_others, True),
+                     (noise, self.m_goal_noise, True)]
+            return GoalPoints.s_Share([
+                (100.0 * (1.0 - share if turned else share), 100.0 * goal)
+                for share, goal, turned in parts if goal > 0.0 and share is not None
+            ])
+        except Exception as exc:
+            raise ValueError(f"no points for the goals: {exc}") from exc
+        finally:
+            pass
+
+    def m_shares(self) -> tuple[float, float, float]:
+        """Return what own sound, other voices and noise count in a specialist's training error.
+
+        Noise that a goal asks to refuse counts at least as much as other voices, or nothing
+        would teach the network to refuse it.
+        """
+        try:
+            own, others = self.m_own_share, self.m_others_share
+            noise = max(0.0, 1.0 - own - others)
+            if self.m_has_goals() and self.m_goal_noise > 0.0:
+                noise = max(noise, others)
+            total = own + others + noise
+            return own / total, others / total, noise / total
+        except Exception as exc:
+            raise ValueError(f"nothing counts: {exc}") from exc
         finally:
             pass
 

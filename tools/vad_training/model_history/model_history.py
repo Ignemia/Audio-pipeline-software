@@ -59,6 +59,7 @@ class ModelHistory:
             entry = {
                 "key": str(folder), "folder": folder, "home": home, "program": number,
                 "title": title, "method": T.METHODS[method][0], "done": done,
+                "goals": home.m_planned().m_goals if home is not None else StepGoals(),
                 "values": StepGoals.s_Values(status.get("facts") or {}, rating,
                                              (done or {}).get("size")),
                 "state": str(status.get("state", SpecialistRound.WAITING)),

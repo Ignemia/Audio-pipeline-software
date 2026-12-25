@@ -13,6 +13,7 @@ SPEECH_FOUND: float = 0.90
 PIECE_HEARD: float = 0.5  # of a whisper or a sung phrase; with less it counts as dropped
 PIECE_HOPS: int = 10  # shorter pieces (under 200 ms) are not counted
 SETTLE_HOPS: int = 50  # after a change of kind the right one is asked for only after a second
+OTHER_VOICES: tuple[int, ...] = tuple(-int(kind) for kind in VoiceKind if kind > 0)
 BAND_STRIDE: int = 5  # bands move slowly: every fifth hop (100 ms) is enough
 
 
@@ -103,9 +104,9 @@ def Rating_Marks(torch: Any, kinds: Any, rating: TrainingRating | None = None) -
             return marks
         others = [(kinds == -int(kind)).float() for kind in VoiceKind if kind != VoiceKind.NONE]
         others = [mark for mark in others if bool(mark.any())]
-        noise = max(0.0, 1.0 - rating.m_own_share - rating.m_others_share)
+        _, voices, noise = rating.m_shares()
         shares = [(marks[0], noise if bool(marks[0].any()) else 0.0)]
-        shares += [(mark, rating.m_others_share / len(others)) for mark in others]
+        shares += [(mark, voices / len(others)) for mark in others]
         total = max(1e-9, sum(share for _, share in shares))
         marks[0] = sum(
             mark * (share / total * kinds.numel() / mark.sum().clamp(min=1.0))
@@ -114,6 +115,35 @@ def Rating_Marks(torch: Any, kinds: Any, rating: TrainingRating | None = None) -
         return marks
     except Exception as exc:
         raise ValueError(f"bad labels: {exc}") from exc
+    finally:
+        pass
+
+
+def Rating_Groups(torch: Any, kinds: Any) -> Any:
+    """Return (5, ...) ones and zeros for a specialist's labels: noise, its sound, other voices."""
+    try:
+        return torch.stack([(kinds == label).float() for label in (0, 1, *OTHER_VOICES)])
+    except Exception as exc:
+        raise ValueError(f"bad labels: {exc}") from exc
+    finally:
+        pass
+
+
+def Rating_Goal_Share(rating: TrainingRating, passed: Any, groups: Any) -> np.ndarray:
+    """Return each network's points as a share, from the moments it let through in each group.
+
+    passed is (networks, groups), groups as from Rating_Groups. Every other voice counts the same.
+    """
+    try:
+        held = groups.sum(dim=(1, 2)).cpu().numpy()
+        shares = passed.cpu().numpy().astype(np.float64) / np.maximum(1.0, held)
+        others = [shares[:, place] for place in range(2, len(held)) if held[place] > 0.0]
+        return np.asarray(rating.m_goal_share(
+            shares[:, 1], sum(others) / len(others) if others else None,
+            shares[:, 0] if held[0] > 0.0 else None,
+        ))
+    except Exception as exc:
+        raise ValueError(f"goals cannot be weighed: {exc}") from exc
     finally:
         pass
 
@@ -166,7 +196,7 @@ def Rating_Error(
         missed, noise = sums[0] / held[1:].clamp(min=1.0), sums[1] / held[0].clamp(min=1.0)
         voice = (missed * there).sum(dim=1) / there.sum().clamp(min=1.0)
         kinds = rating.m_kinds_power * float(there.any())
-        own = rating.m_own_share if rating.m_is_specialist() else 0.5
+        own = rating.m_shares()[0] if rating.m_is_specialist() else 0.5
         parts = [
             (rating.m_speech_power, own * voice + (1.0 - own) * noise + penalty),
             (rating.m_whisper_power * float(there[1]), 0.5 * (missed[:, 1] + noise)),

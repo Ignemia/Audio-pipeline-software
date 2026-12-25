@@ -243,7 +243,7 @@ class FormantNeatTrainer:
                 "links": Population_Size(winners[pick])["links"],
                 "seconds": round(seconds, 2),
                 "species": float(len(self.__m_living.species.species)),
-                "best_auc": self.__m_auc,
+                "best_auc": self.__m_auc, "facts": self.__m_facts,
                 "improved": improved,
                 "batch": self.__m_batch_number,
                 "batches": self.__m_group_best,
