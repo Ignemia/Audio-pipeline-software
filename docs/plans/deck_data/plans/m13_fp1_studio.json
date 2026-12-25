@@ -182,6 +182,83 @@
       ]
     },
     {
+      "name": "StagePause",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/stage_pause/stage_pause.py",
+      "doc": "The window asks for the pause in a file; the round's process reads it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_ask",
+          "signature": "(stage: int) -> bool",
+          "doc": "Pause after this stage; 0 takes it back."
+        },
+        {
+          "name": "m_asked",
+          "signature": "() -> int",
+          "doc": "Return after which stage the program will pause, 0 for none."
+        },
+        {
+          "name": "m_paused",
+          "signature": "() -> int",
+          "doc": "Return after which stage the program has paused, 0 when it has not."
+        },
+        {
+          "name": "m_is_reached",
+          "signature": "(stage: int) -> bool",
+          "doc": "Return whether the pause was asked for after an earlier stage than the present one."
+        },
+        {
+          "name": "m_finish",
+          "signature": "() -> bool",
+          "doc": "Remember that the program has paused."
+        },
+        {
+          "name": "m_go_on",
+          "signature": "(anew: bool) -> bool",
+          "doc": "Forget a pause that is over; for a program from its beginning one that was asked for."
+        }
+      ]
+    },
+    {
+      "name": "WinnerArchive",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/winner_archive/winner_archive.py",
+      "doc": "Lives in <runs>/specialists/archive, one file per sound, best network first. Networks",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_collect",
+          "signature": "() -> int",
+          "doc": "Read what is kept and add every winner that is not known yet; returns how many."
+        },
+        {
+          "name": "m_cut",
+          "signature": "(runs: Path) -> int",
+          "doc": "Add specialists cut from the best networks of the normal rounds; returns how many."
+        },
+        {
+          "name": "m_first",
+          "signature": "() -> int",
+          "doc": "Return how many networks are favoured; after m_rank they stand before all others."
+        },
+        {
+          "name": "m_rank",
+          "signature": "(judge: tuple[Any, Any, tuple[Any, Any, Any], Any]) -> Any",
+          "doc": "Judge all networks again, keep and store the best ones; returns the first one."
+        },
+        {
+          "name": "m_renew",
+          "signature": "(renew: Callable[[Any], Any]) -> bool",
+          "doc": "Replace every network by its copy for a new run."
+        }
+      ]
+    },
+    {
       "name": "GoalPoints",
       "stereotype": "class",
       "change": "new",
@@ -322,7 +399,7 @@
       "methods": [
         {
           "name": "m_show",
-          "signature": "(value: str, now: tuple[str, str], goal: str, picked: bool, first: bool | None=None) -> bool",
+          "signature": "(value: str, now: tuple[str, str], goal: str, picked: bool, first: bool | None=None, tested: tuple[int, int] | None=None) -> bool",
           "doc": "Show the best result, (words, colour) for what it does, and its goal."
         }
       ]
@@ -577,6 +654,18 @@
       "label": ""
     },
     {
+      "src": "SpecialistRound",
+      "dst": "StagePause",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistStudio",
+      "dst": "StagePause",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "StepGoals",
       "dst": "GoalPoints",
       "kind": "uses",
@@ -653,7 +742,8 @@
       "files": [
         "tools/vad_training/step_goals/step_goals.py",
         "tools/vad_training/program_progress/program_progress.py",
-        "tools/vad_training/specialist_round/specialist_round.py"
+        "tools/vad_training/specialist_round/specialist_round.py",
+        "tools/vad_training/stage_pause/stage_pause.py"
       ],
       "tests": [
         "VS-T-01",
@@ -663,7 +753,10 @@
         "VS-T-09",
         "VS-T-10",
         "VS-T-11",
-        "VS-T-12"
+        "VS-T-12",
+        "VS-T-20",
+        "VS-T-21",
+        "VS-T-22"
       ],
       "gate": "tests pass"
     },
@@ -675,13 +768,21 @@
         "tools/vad_training/scene_mix/scene_mix.py",
         "tools/vad_training/studio_settings/studio_settings.py",
         "tools/vad_training/candidate_log/candidate_log.py",
+        "tools/vad_training/winner_archive/winner_archive.py",
         "tools/vad_training/population_log/population_log.py"
       ],
       "tests": [
         "VS-T-05",
         "VS-T-06",
         "VS-T-07",
-        "VS-T-08"
+        "VS-T-08",
+        "VS-T-13",
+        "VS-T-14",
+        "VS-T-15",
+        "VS-T-16",
+        "VS-T-17",
+        "VS-T-18",
+        "VS-T-19"
       ],
       "gate": "tests pass"
     },
@@ -696,14 +797,14 @@
         "tools/vad_training/general_page/general_page.py"
       ],
       "tests": [
-        "VS-T-13",
-        "VS-T-14",
-        "VS-T-15",
-        "VS-T-16",
-        "VS-T-17",
-        "VS-T-18",
-        "VS-T-19",
-        "VS-T-20"
+        "VS-T-23",
+        "VS-T-24",
+        "VS-T-25",
+        "VS-T-26",
+        "VS-T-27",
+        "VS-T-28",
+        "VS-T-29",
+        "VS-T-30"
       ],
       "gate": "tests pass"
     }
@@ -807,6 +908,86 @@
     },
     {
       "id": "VS-T-13",
+      "file": "tests/test_tools/test_winner_archive.py",
+      "name": "test_collected_and_ranked",
+      "verifies": "Each network of the sound once, best first; a second time only new ones are read.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-14",
+      "file": "tests/test_tools/test_winner_archive.py",
+      "name": "test_answer_is_adjusted",
+      "verifies": "One that tells sounds apart but always says yes gets another bias, and reaches all.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-15",
+      "file": "tests/test_tools/test_winner_archive.py",
+      "name": "test_noise_gets_layers",
+      "verifies": "The best networks of normal rounds are cut for Noise, once; specialists are not.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-16",
+      "file": "tests/test_tools/test_winner_archive.py",
+      "name": "test_share_stays_random",
+      "verifies": "Kept networks first, then children of the better ones; the rest is left free.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-17",
+      "file": "tests/test_tools/test_winner_archive.py",
+      "name": "test_favoured_come_first",
+      "verifies": "Networks of a favoured training stand first, are protected, and are most parents.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-18",
+      "file": "tests/test_tools/test_winner_archive.py",
+      "name": "test_first_generation",
+      "verifies": "Half of a real population comes from the archive and can be trained; half is new.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-19",
+      "file": "tests/test_tools/test_winner_archive.py",
+      "name": "test_tested_networks_are_counted",
+      "verifies": "From the count itself, before it existed from the parts, and never for a GRU.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-20",
+      "file": "tests/test_tools/test_stage_pause.py",
+      "name": "test_pauses_and_goes_on",
+      "verifies": "All of stage 1 trains, nothing of stage 2; after going on the rest does.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-21",
+      "file": "tests/test_tools/test_stage_pause.py",
+      "name": "test_what_takes_it_away",
+      "verifies": "Going on keeps a pause still to come; a new program does not.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-22",
+      "file": "tests/test_tools/test_stage_pause.py",
+      "name": "test_switch_in_the_window",
+      "verifies": "There while a program trains; afterwards the header says that it paused.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-23",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -814,7 +995,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-14",
+      "id": "VS-T-24",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -822,7 +1003,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-15",
+      "id": "VS-T-25",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -830,7 +1011,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-16",
+      "id": "VS-T-26",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -838,7 +1019,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-17",
+      "id": "VS-T-27",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -846,7 +1027,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-18",
+      "id": "VS-T-28",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -854,7 +1035,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-19",
+      "id": "VS-T-29",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -862,7 +1043,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-20",
+      "id": "VS-T-30",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
@@ -890,6 +1071,10 @@
     {
       "id": "D103",
       "text": "Networks are judged by points for the goals of their stage: much for getting closer, little beyond a goal (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D104",
+      "text": "A NEAT round begins with the best networks of all generations, judged again; about 50 % of the first generation are new random networks (your decision, 2026-12-25)."
     }
   ],
   "progress": "Built and tested (V1 to V3). The first real program is training."
