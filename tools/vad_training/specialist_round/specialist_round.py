@@ -1,4 +1,4 @@
-"""Plays a training program: four specialists, round after round, then the whole network."""
+"""Plays a training program: four specialists, stage after stage, and the whole network."""
 
 import subprocess
 import time
@@ -11,10 +11,13 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_assembler import NetworkAssembler
+from tools.vad_training.program_progress import ProgramProgress
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.sound_trainer import SoundTrainer
 from tools.vad_training.step_folder import StepFolder
+from tools.vad_training.step_goals import StepGoals
+from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.training_program import TrainingProgram
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_run_queue import TrainingRunQueue
@@ -32,9 +35,10 @@ from tools.vad_training.training_run_queue.utils import (
 class SpecialistRound:
     """Lives in <runs>/specialists, so nothing of the normal rounds is touched.
 
-    Every started program has a folder round<N> with its own copy of the program. Each step is a
-    process of its own; this one only decides who is next. A round of the program begins when the
-    one before is complete. Steps that have not begun may still be changed.
+    Every started program has a folder round<N> with its own copy of the program. Each
+    training is a process of its own; this one only starts what ProgramProgress says is due.
+    Goals and settings may be changed until a stage is over; a training that has begun keeps its
+    settings, but ends as soon as the goals of its step are reached.
     """
 
     FOLDER: str = TrainingRunQueue.SPECIALISTS
@@ -43,6 +47,7 @@ class SpecialistRound:
     COMMAND: str = "step"
     FINISHED: str = "finished"
     WAITING: str = "waiting"
+    AGAIN: str = "again"  # its goals are not reached, the next round has not begun
     AT_WORK: tuple[str, ...] = ("running", "paused")
     BUSY: str = "The normal rounds are training. Stop them first: both together are too much."
 
@@ -95,57 +100,93 @@ class SpecialistRound:
         finally:
             pass
 
-    def m_rows(self) -> list[dict[str, dict[str, Any]]]:
-        """Return for every round of the newest program its steps by column, as they stand."""
+    def m_progress(self) -> ProgramProgress | None:
+        """Return where the newest program stands."""
         try:
             folder, program = self.m_folder(), self.m_program()
             if folder is None or program is None:
+                return None
+            return ProgramProgress(folder, program)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_rows(self) -> list[dict[str, dict[str, Any]]]:
+        """Return for every stage of the newest program its networks by column, as they stand."""
+        try:
+            progress, program = self.m_progress(), self.m_program()
+            if progress is None or program is None:
                 return []
             return [
-                {column: self.__m_row(StepFolder.s_Of(folder, column, number), step)
-                 for column, step in steps}
-                for number, steps in enumerate(program.m_rounds(), 1)
+                {column: self.__m_row(progress, stage, column, step) for column, step in steps}
+                for stage, steps in enumerate(program.m_stages(), 1)
             ]
-        except (OSError, ValueError):
+        except (OSError, RuntimeError, ValueError):
             return []
         finally:
             pass
 
-    def __m_row(self, folder: StepFolder, step: ProgramStep) -> dict[str, Any]:
-        """Return what the window shows for a step: the run's row, and right, 0 to 1."""
+    def __m_row(
+        self, progress: ProgramProgress, stage: int, column: str, step: ProgramStep
+    ) -> dict[str, Any]:
+        """Return what the window shows for a network in a stage: the row of its newest round.
+
+        over says why it has nothing left to do; values are what its goals are held against, of
+        the training network while one trains.
+        """
         try:
-            step, done = folder.m_step() or step, folder.m_done()
-            path, gru = folder.m_path, folder.m_path / NetworkAssembler.GRU
+            homes, over = progress.m_homes(stage, column), progress.m_state(stage, column)
+            home = homes[-1] if homes else progress.m_next(stage, column)
+            row = self.m_read(home, step)
+            values, working = progress.m_values(stage, column), row["state"] in self.AT_WORK
+            if working and row["facts"] and column in TrainingProgram.SOUNDS:
+                values = StepGoals.s_Values(row["facts"])
+            if over:
+                row.update(state=self.FINISHED, progress=1.0)
+            elif homes and row["done_facts"] is not None:  # its next round has not begun
+                row.update(state=self.AGAIN, progress=0.0)
+            row.update(step=step, over=over, homes=homes, values=values, round=len(homes))
+            return row
+        except Exception as exc:
+            raise ValueError(f"stage {stage}, {column} cannot be read: {exc}") from exc
+        finally:
+            pass
+
+    def m_read(self, home: StepFolder, step: ProgramStep | None = None) -> dict[str, Any]:
+        """Return the run's row of one training, and right, 0 to 1."""
+        try:
+            step, done = home.m_step() or step or ProgramStep(), home.m_done()
+            path, gru = home.m_path, home.m_path / NetworkAssembler.GRU
             if done is None and gru.is_dir():
                 path = gru  # the joined network is complete, its copy still trains
             kind = "hybrid" if step.m_method == TrainingMethod.JOIN else step.m_method.value
-            title = TrainingProgram.TITLES[TrainingProgram.COLUMNS.index(folder.m_column)]
+            title = TrainingProgram.TITLES[TrainingProgram.COLUMNS.index(home.m_column)]
             row = self.__m_store.m_read_run({
-                "name": f"{title} {folder.m_number}", "folder": str(path), "kind": kind,
+                "name": f"{title}, {home.m_name()}", "folder": str(path), "kind": kind,
                 "minutes": step.m_minutes,
             })
-            row.update(step=step, column=folder.m_column, number=folder.m_number, done_facts=done,
-                       home=folder)
+            row.update(step=step, column=home.m_column, done_facts=done, home=home)
             if done is not None:
                 row.update(state=self.FINISHED, progress=1.0, seconds_left=0.0)
             elif row["state"] == self.FINISHED:
                 row["state"], row["at"] = "running", "copying it into a small network"
             facts = row["facts"]
-            if folder.m_column in TrainingProgram.SOUNDS:
+            if home.m_column in TrainingProgram.SOUNDS:
                 row["rating"] = TrainingRating.s_Opening(facts) if facts else None
             right = (done or {}).get("right", row["rating"])
             row["right"] = (done or {}).get("rating", right)
             return row
         except Exception as exc:
-            raise ValueError(f"{folder.m_path} cannot be read: {exc}") from exc
+            raise ValueError(f"{home.m_path} cannot be read: {exc}") from exc
         finally:
             pass
 
     def m_is_complete(self) -> bool:
         """True when nothing of the newest program is left to do."""
         try:
-            rows = [row for steps in self.m_rows() for row in steps.values()]
-            return all(row["state"] == self.FINISHED for row in rows)
+            progress = self.m_progress()
+            return progress is not None and progress.m_is_complete()
         except Exception:
             return False
         finally:
@@ -168,6 +209,7 @@ class SpecialistRound:
             before = self.m_folder()
             number = 1 if before is None else self.__m_own.m_get_round() + 1
             folder = self.m_root / f"round{number}"
+            StudioSettings(self.m_root).m_take_methods(self.__m_store.m_root)
             StepFolder.s_Store(folder / StepFolder.PROGRAM, program.m_to_dict())
             StepFolder.s_Store(
                 self.m_root / EvolutionRunStore.PHASES_FILE, {"round": number, "phases": []}
@@ -179,7 +221,7 @@ class SpecialistRound:
             pass
 
     def m_change(self, program: TrainingProgram) -> str:
-        """Change what has not begun of the newest program; returns why not, or an empty text."""
+        """Change stages that are not over; returns why that is not possible, or an empty text."""
         try:
             folder, now = self.m_folder(), self.m_program()
             if folder is None or now is None:
@@ -188,15 +230,19 @@ class SpecialistRound:
             if problem:
                 return problem
             if any(folder.glob(f"*/{StepFolder.PREFIX}*")) and program.m_sounds != now.m_sounds:
-                return ("What holds for a sound in every round cannot be changed after the start: "
+                return ("What holds for a sound in every stage cannot be changed after the start: "
                         "the networks would hear something else.")
-            planned = [dict(steps) for steps in program.m_rounds()]
-            for path in folder.glob(f"*/{StepFolder.PREFIX}*/{StepFolder.STEP}"):
-                begun = StepFolder(path.parent)
-                if begun.m_number > len(planned) or (
-                    begun.m_column not in planned[begun.m_number - 1]
-                ):
-                    return f"Round {begun.m_number}, {begun.m_column}: it has begun already."
+            progress = ProgramProgress(folder, now)
+            over = progress.m_stage - 1
+            for stage in range(1, over + 1):
+                if program.m_rows[stage - 1 : stage] != now.m_rows[stage - 1 : stage]:
+                    return (f"Stage {stage} is over and stays as it was. To change it, save the "
+                            "program under another name.")
+            here = program.m_rows[over] if over < len(program.m_rows) else {}
+            for column in () if progress.m_is_complete() else now.m_rows[over]:
+                homes = progress.m_homes(over + 1, column)
+                if homes and progress.m_facts(homes[-1]) is None and column not in here:
+                    return f"Stage {over + 1}, {column}: it has begun already."
             StepFolder.s_Store(folder / StepFolder.PROGRAM, program.m_to_dict())
             return ""
         except Exception as exc:
@@ -207,7 +253,8 @@ class SpecialistRound:
     def m_start(self, runners: int, program: TrainingProgram, again: bool = False) -> str:
         """Window: go on with the newest program, or begin the given one; returns why not, or "".
 
-        It goes on when that program has the same name and is not complete, unless again is set.
+        It goes on when that program has the same name and something left to do, unless again is
+        set.
         """
         try:
             if self.m_is_active():
@@ -221,12 +268,15 @@ class SpecialistRound:
             if problem:
                 return problem
             now = self.m_program()
-            if (again or now is None or now.m_name != program.m_name or self.m_is_complete()):
-                self.m_plan(program)
-            else:
+            same = not again and now is not None and now.m_name == program.m_name
+            if same:
+                was = self.m_is_complete()
                 problem = self.m_change(program)
-                if problem:
+                if problem and not was:
                     return problem
+                same = not problem and not self.m_is_complete()
+            if not same:
+                self.m_plan(program)
             EvolutionRunFolder.s_Delete(self.m_root / TrainingRunQueue.STOP_FILE)
             Queue_Beat(self.m_root / TrainingRunQueue.STATE_FILE)  # active from now on
             with open(self.m_root / "queue.log", "ab") as log:
@@ -290,7 +340,7 @@ class SpecialistRound:
                 print("the specialists are training already")
                 return 1
             Queue_Keep_Awake()
-            values = RoundClock(self.__m_store).m_get()
+            values = RoundClock(self.__m_own).m_get()
             governor = GpuGovernor()
             governor.m_set_limit(values[RoundClock.CARD] / 100.0)
             while True:
@@ -302,9 +352,8 @@ class SpecialistRound:
                         return 0
                     time.sleep(TrainingRunQueue.CHECK_SECONDS)
                     continue
-                rows = self.m_rows()
-                self.__m_end_early(rows)
-                due = self.__m_due(rows, runners)
+                self.__m_end_early()
+                due = self.__m_due(runners)
                 if due is None and not self.__m_active:
                     return 0 if self.m_is_complete() else 1
                 if due is not None and Queue_Has_Room(governor, due, self.__m_active, values):
@@ -338,61 +387,52 @@ class SpecialistRound:
                     MethodHandover.s_Find(home.m_round, home.m_column) is not None
                 ):
                     home.m_finish(failed=True, better=False)
-                    print(f"{home.m_column}, round {home.m_number} failed and is left out",
-                          flush=True)
+                    print(f"{home.m_column}, {home.m_name()} failed", flush=True)
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_end_early(self, rows: list[dict[str, dict[str, Any]]]) -> bool:
-        """End the training of steps that are as good as they were asked to be."""
+    def __m_end_early(self) -> bool:
+        """End trainings of specialists whose network reaches all goals of its step."""
         try:
-            for row in [row for steps in rows for row in steps.values()]:
-                name, step = str(row["home"].m_path), row["step"]
-                if name not in self.__m_active or name in self.__m_ending or not step.m_until:
+            for name in [name for name in self.__m_active if name not in self.__m_ending]:
+                home, link = StepFolder(Path(name)), EvolutionRunFolder(Path(name))
+                status, goals = link.m_read_status(), home.m_planned().m_goals
+                if home.m_column not in TrainingProgram.SOUNDS or (
+                    status.get("state") not in self.AT_WORK
+                ):
                     continue
-                if row["right"] is not None and 100.0 * row["right"] >= step.m_until:
+                values = StepGoals.s_Values(status.get("facts") or {})
+                if goals.m_is_met(values):
                     self.__m_ending.add(name)
-                    reason = f"right in {step.m_until:g} % was asked for"
-                    link = EvolutionRunFolder(row["home"].m_path)
-                    if link.m_read_status().get("state") in self.AT_WORK:
-                        link.m_send_command(link.FINISH, reason)
+                    link.m_send_command(link.FINISH, f"goals reached: {goals.m_words(values)}")
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_due(
-        self, rows: list[dict[str, dict[str, Any]]], runners: int
-    ) -> dict[str, Any] | None:
-        """Return the step that starts next, if one may."""
+    def __m_due(self, runners: int) -> dict[str, Any] | None:
+        """Return the training that starts next, if one may."""
         try:
-            if len(self.__m_active) >= max(1, runners):
+            progress = self.m_progress()
+            if progress is None or len(self.__m_active) >= max(1, runners):
                 return None
-            for steps in rows:
-                left = [row for row in steps.values() if row["state"] != self.FINISHED]
-                if not left:
-                    continue
-                sounds = [row for row in left if row["column"] in TrainingProgram.SOUNDS]
-                for row in sounds:
-                    if self.__m_may_start(row):
-                        return row
-                if sounds or self.__m_active:  # the whole network waits for all of them
-                    return None
-                return left[0] if self.__m_may_start(left[0]) else None
+            for home, step, after in progress.m_due():
+                if self.__m_may_start(home):
+                    return {**self.m_read(home, step), "after": after}
             return None
         except Exception:
             raise
         finally:
             pass
 
-    def __m_may_start(self, row: dict[str, Any]) -> bool:
+    def __m_may_start(self, home: StepFolder) -> bool:
         """True for a step that is not at work and has not failed too often."""
         try:
-            name = str(row["home"].m_path)
+            name = str(home.m_path)
             return name not in self.__m_active and self.__m_tries.get(name, 0) < self.ATTEMPTS
         except Exception:
             raise
@@ -406,18 +446,18 @@ class SpecialistRound:
             name, folder = str(home.m_path), home.m_path
             self.__m_tries[name] = self.__m_tries.get(name, 0) + 1
             folder.mkdir(parents=True, exist_ok=True)
-            home.m_order(row["step"])
+            home.m_order(row["step"], row["after"])
             for path in (folder, folder / SoundTrainer.SMALL, folder / NetworkAssembler.GRU):
                 EvolutionRunFolder(path).m_take_commands()  # nothing old may stop a new start
             command = self.__m_command(self.COMMAND)
             command[command.index("--run") + 1] = name
             with open(folder.with_suffix(".log"), "ab") as log:
                 self.__m_active[name] = Queue_Spawn(command, self.__m_repo, log)
-            print(f"{home.m_column}, round {home.m_number} starts: {row['step'].m_method.value}",
+            print(f"{home.m_column}, {home.m_name()} starts: {row['step'].m_method.value}",
                   flush=True)
             return True
         except Exception as exc:
-            print(f"{home.m_column}, round {home.m_number} could not start: {exc}", flush=True)
+            print(f"{home.m_column}, {home.m_name()} could not start: {exc}", flush=True)
             return False
         finally:
             pass

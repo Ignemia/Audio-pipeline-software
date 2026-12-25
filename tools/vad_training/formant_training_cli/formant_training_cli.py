@@ -23,6 +23,7 @@ from tools.vad_training.gru_generation_trainer import GruGenerationTrainer
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.pretrain_job import PretrainJob
 from tools.vad_training.specialist_round import SpecialistRound
+from tools.vad_training.specialist_studio import SpecialistStudio
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -39,7 +40,7 @@ class FormantTrainingCli:
                 "command",
                 choices=(
                     "prepare", "seal", "evolve", "gradient", "translate", "queue", "monitor",
-                    "pretrain", "specialists", "step",
+                    "pretrain", "studio", "specialists", "step",
                 ),
             )
             parser.add_argument("--data", default=K.DATA_DIR)
@@ -160,6 +161,8 @@ class FormantTrainingCli:
                 return 0
             if args.command == "monitor":
                 return EvolutionMonitorApp().m_run(args.run or K.DEFAULT_RUN_DIR, args.data)
+            if args.command == "studio":
+                return SpecialistStudio().m_run(args.run or K.DEFAULT_RUN_DIR, args.data)
             if args.command == "queue":
                 store = EvolutionRunStore(Path(args.run or K.DEFAULT_RUN_DIR))
                 slots = TrainingRunQueue.s_Slots(args.slots)

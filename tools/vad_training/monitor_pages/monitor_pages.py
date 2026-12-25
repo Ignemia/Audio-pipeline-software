@@ -13,7 +13,6 @@ from tools.vad_training.network_trial import NetworkTrial
 from tools.vad_training.pretrain_job import PretrainJob
 from tools.vad_training.rating_tab import RatingTab
 from tools.vad_training.rounds_tab import RoundsTab
-from tools.vad_training.specialists_tab import SpecialistsTab
 from tools.vad_training.window_memory import WindowMemory
 
 
@@ -22,7 +21,6 @@ class MonitorPages:
 
     HOME: str = "Overview"
     ROUNDS: str = "Rounds"
-    SPECIALISTS: str = "Specialists"
     DESIGN: str = "Design"
     RATING: str = "Rating"
 
@@ -49,9 +47,6 @@ class MonitorPages:
             self.m_rounds: RoundsTab = RoundsTab(
                 body, store, scale, on_edit, on_start, on_message, memory
             )
-            self.m_specialists: SpecialistsTab = SpecialistsTab(
-                body, store, data_dir, scale, on_message, memory
-            )
             self.m_rating: RatingTab = RatingTab(body, store, on_message, memory)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize MonitorPages: {exc}") from exc
@@ -63,8 +58,7 @@ class MonitorPages:
         """Return the names of all tabs in their order."""
         try:
             pages = MonitorPages
-            return [pages.HOME, *methods, pages.ROUNDS, pages.SPECIALISTS, pages.DESIGN,
-                    pages.RATING]
+            return [pages.HOME, *methods, pages.ROUNDS, pages.DESIGN, pages.RATING]
         except Exception:
             raise
         finally:
@@ -79,7 +73,6 @@ class MonitorPages:
                 self.DESIGN: self.m_design.m_frame,
                 self.RATING: self.m_rating.m_frame,
                 self.ROUNDS: self.m_rounds.m_frame,
-                self.SPECIALISTS: self.m_specialists.m_frame,
             }
         except Exception:
             return {}

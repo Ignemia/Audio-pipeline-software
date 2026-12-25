@@ -23,6 +23,7 @@ from tools.vad_training.network_groups import NetworkGroups
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.specialist_joiner import SpecialistJoiner
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Measure
@@ -51,6 +52,7 @@ class SpecialistSlimmer:
     SETTLED: float = 0.1
     REPORT_SECONDS: float = 5.0
     STATE: str = "slimmer.pkl"
+    KEYS: int = 1000  # numbers for the versions of one generation
 
     def __init__(
         self, torch: Any, data: FormantTensorData, rule: TrainingRating, folder: Path,
@@ -103,6 +105,7 @@ class SpecialistSlimmer:
                     return None
                 judged = [self.m_entry(genome, facts) for genome, facts in
                           zip(trained, self.m_measure(trained), strict=True)]
+                self.__m_log(judged)
                 fresh = any(self.__m_is_good(entry) for entry in judged[len(pool) :])
                 change = self.BOLDER if fresh else self.CALMER
                 self.__m_most = min(self.CUT_MOST, max(self.CUT_LEAST, change * self.__m_most))
@@ -131,6 +134,22 @@ class SpecialistSlimmer:
             return list(state["pool"])
         except Exception:
             raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_GoOn(before: Path, folder: Path) -> bool:
+        """Let a new run begin with the versions an ended one had; it has its whole time again."""
+        try:
+            path, own = Path(before) / SpecialistSlimmer.STATE, Path(folder)
+            if not path.is_file() or (own / SpecialistSlimmer.STATE).is_file():
+                return False
+            state = {**pickle.loads(path.read_bytes()), "trained": 0.0}  # our own file
+            own.mkdir(parents=True, exist_ok=True)
+            EvolutionRunFolder.s_Write(own / SpecialistSlimmer.STATE, pickle.dumps(state))
+            return True
+        except Exception as exc:
+            raise ValueError(f"the smaller versions cannot go on: {exc}") from exc
         finally:
             pass
 
@@ -210,6 +229,21 @@ class SpecialistSlimmer:
         finally:
             pass
 
+    def __m_log(self, judged: list[dict[str, Any]]) -> bool:
+        """Keep every version of this generation for the window."""
+        try:
+            for entry in judged:
+                entry["genome"].fitness = entry["quality"] - 1.0
+            members = [entry["genome"] for entry in judged]
+            return PopulationLog(self.__m_folder).m_write(self.__m_generation, members, {
+                "parents": {genome.key: getattr(genome, "parents", ()) for genome in members},
+                "score": {entry["genome"].key: entry["quality"] for entry in judged},
+            })
+        except Exception:
+            raise
+        finally:
+            pass
+
     def __m_family(self, parents: list[Any]) -> list[Any]:
         """Return the parents, which train on, and smaller versions of them."""
         try:
@@ -223,7 +257,11 @@ class SpecialistSlimmer:
                 if self.__m_dice.random() < self.ONLY_NEURONS:  # their links go with them
                     links = 0.0
                 known = effects[len(family) % len(effects)]
-                family.append(self.s_Smaller(known, self.__m_whole, neurons, links))
+                child = self.s_Smaller(known, self.__m_whole, neurons, links)
+                parent = parents[len(family) % len(effects)].key
+                child.key = self.KEYS * (self.__m_generation + 1) + len(family)
+                child.parents = (parent,)
+                family.append(child)
             return family
         except Exception:
             raise

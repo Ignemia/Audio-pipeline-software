@@ -1,4 +1,4 @@
-"""The folder of one step of a program: <runs>/specialists/round<N>/<column>/step<K>."""
+"""One training of a program: <runs>/specialists/round<N>/<column>/stage<S>-<round>."""
 
 import json
 from pathlib import Path
@@ -15,7 +15,8 @@ class StepFolder:
     PROGRAM: str = "program.json"  # in the round's folder
     STEP: str = "step.json"
     DONE: str = "done.json"
-    PREFIX: str = "step"
+    PREFIX: str = "stage"
+    SEEDS: int = 1000  # more than a stage has rounds
 
     def __init__(self, folder: Path) -> None:
         """Bind the folder, which need not exist yet."""
@@ -24,17 +25,53 @@ class StepFolder:
             self.m_column: str = self.m_path.parent.name
             self.m_round: Path = self.m_path.parent.parent
             self.m_root: Path = self.m_round.parent
-            self.m_number: int = int(self.m_path.name.removeprefix(self.PREFIX))
+            stage, _, turn = self.m_path.name.removeprefix(self.PREFIX).partition("-")
+            self.m_stage: int = int(stage)
+            self.m_turn: int = int(turn)
         except ValueError as exc:
             raise ValueError(f"{folder} is not the folder of a step") from exc
         finally:
             pass
 
     @staticmethod
-    def s_Of(round_folder: Path, column: str, number: int) -> "StepFolder":
-        """Return the folder of a column in the given round of the program, counted from 1."""
+    def s_Of(round_folder: Path, column: str, stage: int, turn: int = 1) -> "StepFolder":
+        """Return the folder of a column in a stage and its round there, both from 1."""
         try:
-            return StepFolder(Path(round_folder) / column / f"{StepFolder.PREFIX}{number}")
+            return StepFolder(Path(round_folder) / column / f"{StepFolder.PREFIX}{stage}-{turn}")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_All(round_folder: Path, column: str) -> list["StepFolder"]:
+        """Return everything a column has trained so far, the oldest first."""
+        try:
+            found = []
+            for path in (Path(round_folder) / column).glob(f"{StepFolder.PREFIX}*-*"):
+                try:
+                    found.append(StepFolder(path))
+                except ValueError:
+                    continue  # its log, or a folder that is not ours
+            return sorted(found, key=lambda home: (home.m_stage, home.m_turn))
+        except OSError:
+            return []
+        finally:
+            pass
+
+    def m_name(self) -> str:
+        """Return in words which training this is."""
+        try:
+            return f"stage {self.m_stage}, round {self.m_turn}"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_seed(self) -> int:
+        """Return a number that no other training of this sound has."""
+        try:
+            return self.SEEDS * self.m_stage + self.m_turn
         except Exception:
             raise
         finally:
@@ -72,12 +109,15 @@ class StepFolder:
         finally:
             pass
 
-    def m_order(self, step: ProgramStep) -> bool:
-        """Write down what this step has to do; later changes of the program do not reach it."""
+    def m_order(self, step: ProgramStep, after: int = 0) -> bool:
+        """Write down what this training has to do; later changes do not reach it.
+
+        after is how often the stage had joined its networks before it.
+        """
         try:
             if self.m_step() is not None:
                 return False
-            self.s_Store(self.m_path / self.STEP, step.m_to_dict())
+            self.s_Store(self.m_path / self.STEP, {**step.m_to_dict(), "after": after})
             return True
         except Exception:
             raise
@@ -91,6 +131,27 @@ class StepFolder:
             return None if raw is None else ProgramStep.s_FromDict(raw)
         except ValueError:
             return None
+        finally:
+            pass
+
+    def m_after(self) -> int:
+        """Return how often the stage had joined its networks before this training."""
+        try:
+            return int((self.s_Json(self.m_path / self.STEP) or {}).get("after", 0))
+        except (TypeError, ValueError):
+            return 0
+        finally:
+            pass
+
+    def m_planned(self) -> ProgramStep:
+        """Return the step as the program says now: its goals may change while it trains."""
+        try:
+            program = self.s_Program(self.m_round)
+            rows = [] if program is None else program.m_rows
+            planned = rows[self.m_stage - 1] if self.m_stage <= len(rows) else {}
+            return planned.get(self.m_column) or self.m_step() or ProgramStep()
+        except Exception:
+            raise
         finally:
             pass
 

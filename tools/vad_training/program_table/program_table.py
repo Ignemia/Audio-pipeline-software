@@ -1,4 +1,4 @@
-"""The table of a training program: rounds down, networks across."""
+"""The table of a training program: stages down, networks across."""
 
 from collections.abc import Callable
 from typing import Any
@@ -11,9 +11,7 @@ from tools.vad_training.training_program import TrainingProgram
 
 
 class ProgramTable:
-    """Clicking a cell picks its step, clicking a + adds one. A repeated round is one row, which
-    shows the repetition that is at work.
-    """
+    """Clicking a cell picks its step, clicking a + adds one."""
 
     HEIGHT: int = 232
     GAP: int = 6
@@ -84,40 +82,18 @@ class ProgramTable:
             pass
 
     @staticmethod
-    def s_Now(
-        program: TrainingProgram, rows: list[dict[str, dict[str, Any]]], place: int
-    ) -> tuple[int, int, dict[str, dict[str, Any]]]:
-        """Return which repetition of a row is shown (from 1), of how many, and its steps.
-
-        That is the first one with something left to do, else the last.
-        """
-        try:
-            numbers = [number for number, row in enumerate(program.m_places()) if row == place]
-            for turn, number in enumerate(numbers, 1):
-                steps = rows[number] if number < len(rows) else {}
-                left = any(row["state"] != SpecialistRound.FINISHED for row in steps.values())
-                if left or not steps or turn == len(numbers):
-                    return turn, len(numbers), steps
-            return 1, max(1, len(numbers)), {}
-        except Exception as exc:
-            raise ValueError(f"round {place + 1} cannot be shown: {exc}") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_State(steps: dict[str, dict[str, Any]], turn: int, turns: int) -> str:
-        """Return in words how a row stands."""
+    def s_State(steps: dict[str, dict[str, Any]]) -> tuple[str, str]:
+        """Return in a word how a stage stands, and its colour."""
         try:
             states = {row["state"] for row in steps.values()}
-            often = f"repeat {turns} times" if turns > 1 else ""
             if not states or states == {SpecialistRound.WAITING}:
-                return often or "waits"
-            word = "done" if states == {SpecialistRound.FINISHED} else (
-                "training" if states & set(SpecialistRound.AT_WORK) else "begun"
-            )
-            return f"{word}, {turn} of {turns}" if turns > 1 else word
-        except Exception:
-            return ""
+                return "waits", T.MUTED
+            if states == {SpecialistRound.FINISHED}:
+                return "done", T.SUCCESS
+            busy = states & set(SpecialistRound.AT_WORK)
+            return ("training", T.CYAN) if busy else ("begun", T.WARNING)
+        except KeyError:
+            return "", T.MUTED
         finally:
             pass
 
@@ -132,17 +108,18 @@ class ProgramTable:
                 plan = program.m_sounds.get(column)
                 far = f"looks back {plan.m_lookback:g} ms" if plan and plan.m_lookback else (
                     "no lookback" if plan else "all four in one"
-                    if column == TrainingProgram.JOINED else "goal: 30 % of the size"
+                    if column == TrainingProgram.JOINED else "the joined one, shrunk"
                 )
                 note.configure(text=far, text_color=T.CYAN if plan else T.MUTED)
             for place, (steps, cells) in enumerate(
                 zip(program.m_rows, self.__m_cells, strict=True)
             ):
-                turn, turns, now = self.s_Now(program, rows, place)
+                now = rows[place] if place < len(rows) else {}
                 name, state = self.__m_labels[place]
-                name.configure(text=f"Round {place + 1}",
+                name.configure(text=f"Stage {place + 1}",
                                text_color=T.ACCENT_LIGHT if place == picked[0] else T.TEXT)
-                state.configure(text=self.s_State(now, turn, turns))
+                word, colour = self.s_State(now)
+                state.configure(text=word, text_color=colour)
                 for column, cell in cells.items():
                     cell.m_show(steps.get(column), now.get(column), (place, column) == picked)
             return True

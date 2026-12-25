@@ -1,4 +1,4 @@
-"""One place in the table of rounds: a step, or a + where one can be added."""
+"""One place in the table of stages: a step, or a + where one can be added."""
 
 from collections.abc import Callable
 from typing import Any
@@ -7,7 +7,6 @@ from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.torch_module_host import TorchModuleHost
-from tools.vad_training.training_program import TrainingProgram
 
 
 class ProgramCell:
@@ -57,24 +56,25 @@ class ProgramCell:
     def s_Words(step: ProgramStep, row: dict[str, Any] | None) -> tuple[str, str]:
         """Return in a few words how a step stands, and their colour."""
         try:
-            until = f"until {step.m_until:g} %" if step.m_until else "waits"
+            values = {} if row is None else row["values"]
+            goal = step.m_goals.m_words(values)
             if row is None or row["state"] == SpecialistRound.WAITING:
-                return until, T.MUTED
-            facts, right = row["done_facts"] or {}, row["right"]
+                return goal or "waits", T.MUTED
             title, colour = T.STATES.get(row["state"], T.STATES["failed"])
-            if facts.get("failed"):
-                return "failed, left out", T.WARNING
-            if facts.get("skipped"):
-                return "not needed any more", T.SUCCESS
-            number = "" if right is None else (
-                f"{right:.1%} right" if row["column"] in TrainingProgram.SOUNDS
-                else f"rating {100.0 * right:.1f}"
+            count, over = row["round"], row["over"]
+            rounds = f"round {count}"
+            if over:
+                words, colour = {
+                    "met": (f"reached in {rounds}" if count else "reached already", T.SUCCESS),
+                    "limit": (f"gave up after {rounds}", T.WARNING),
+                    "failed": ("failed, left out", T.WARNING),
+                }.get(over, ("", T.SUCCESS))
+                number = "" if row["right"] is None else f"{100.0 * row['right']:.1f} %"
+                return " \u00b7 ".join(part for part in (words or "done", number) if part), colour
+            word = rounds if row["state"] in ("running", SpecialistRound.AGAIN) else (
+                title.lower()
             )
-            word = "done" if row["state"] == SpecialistRound.FINISHED else title.lower()
-            if row["state"] == "running":
-                done = row["done"]
-                word = "training" if row["spec"]["kind"] == "gru" else f"gen. {done}"
-            return " \u00b7 ".join(part for part in (word, number) if part), colour
+            return " \u00b7 ".join(part for part in (word, goal) if part), colour
         except (KeyError, TypeError):
             return "", T.MUTED
         finally:

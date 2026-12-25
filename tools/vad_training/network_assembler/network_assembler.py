@@ -25,12 +25,15 @@ from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.program_step import ProgramStep
+from tools.vad_training.scene_mix import SceneMix
 from tools.vad_training.specialist_exam import SpecialistExam
 from tools.vad_training.specialist_joiner import SpecialistJoiner
 from tools.vad_training.specialist_readout import SpecialistReadout
 from tools.vad_training.specialist_rule import SpecialistRule
 from tools.vad_training.specialist_slimmer import SpecialistSlimmer
 from tools.vad_training.step_folder import StepFolder
+from tools.vad_training.step_goals import StepGoals
+from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_program import TrainingProgram
 from tools.vad_training.training_rating import TrainingRating
@@ -54,6 +57,7 @@ class NetworkAssembler:
             self.__m_store: EvolutionRunStore = store
             self.__m_scenes: Path = Path(data_dir) / "features"
             self.__m_folder: StepFolder = folder
+            self.__m_mix: SceneMix = StudioSettings(folder.m_root).m_mix(StudioSettings.WHOLE)
             self.__m_rule: TrainingRating = TrainingRating.s_Load(store.m_root)
             program, step = StepFolder.s_Program(folder.m_round), folder.m_step()
             if program is None or step is None:
@@ -74,8 +78,9 @@ class NetworkAssembler:
             done = self.__m_join() if joining else self.__m_shrink()
             if not done:
                 return ServiceResult.s_Ok("", "stopped")
-            facts = EvolutionRunFolder(folder.m_path).m_read_status().get("facts") or {}
-            folder.m_finish(rating=self.__m_rule.m_rate(facts))
+            status = EvolutionRunFolder(folder.m_path).m_read_status()
+            folder.m_finish(rating=self.__m_rule.m_rate(status.get("facts") or {}),
+                            size=status.get("share"), joined=status.get("joined"))
             return ServiceResult.s_Ok(str(folder.m_path), "joined" if joining else "made smaller")
         except Exception as exc:
             EvolutionRunFolder(folder.m_path).m_write_status(state="failed")
@@ -87,7 +92,7 @@ class NetworkAssembler:
         """Return the usual scenes with all the lookback inputs that the network needs."""
         try:
             NetworkShape.s_Use(times)
-            store = FormantFeatureStore(self.__m_scenes, lookback_ms=times)
+            store = FormantFeatureStore(self.__m_scenes, lookback_ms=times, mix=self.__m_mix)
             return FormantTensorData(store, self.__m_torch, near=False)
         except Exception:
             raise
@@ -109,12 +114,27 @@ class NetworkAssembler:
             joined = EvolutionRunFolder(path).m_read_genome()
             if joined is None:
                 joined = self.__m_put_together(self.__m_load(every), homes, times)
-            if self.__m_step.m_method != TrainingMethod.GRU:
+            if self.__m_step.m_method != TrainingMethod.GRU or self.__m_comes_again():
                 return True
             NetworkShape.s_Use(every)
             return self.__m_train_gru(joined, FormantFeatureStore(
-                self.__m_scenes, lookback_ms=every
+                self.__m_scenes, lookback_ms=every, mix=self.__m_mix
             ))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_comes_again(self) -> bool:
+        """True when the joined network misses its goals and the sounds train again: no GRU yet."""
+        try:
+            step, folder = self.__m_folder.m_planned(), self.__m_folder
+            facts = EvolutionRunFolder(folder.m_path).m_read_status().get("facts") or {}
+            values = StepGoals.s_Values({}, self.__m_rule.m_rate(facts))
+            if not step.m_goals.m_missing(values) or 0 < step.m_most <= folder.m_turn:
+                return False
+            print(f"not there yet: {step.m_goals.m_words(values)}", flush=True)
+            return True
         except Exception:
             raise
         finally:
@@ -235,7 +255,8 @@ class NetworkAssembler:
             values = values or GruConverter.s_FromEvolved(self.__m_torch, joined)
             path.mkdir(parents=True, exist_ok=True)
             self.__m_rule.m_save(path)
-            plan, minutes = TrainingSettings.s_Load(self.__m_store.m_root, "gru"), (
+            StudioSettings(self.__m_folder.m_root).m_mark(path)
+            plan, minutes = TrainingSettings.s_Load(self.__m_folder.m_root, "gru"), (
                 self.__m_step.m_minutes
             )
             plan.m_change({
@@ -280,17 +301,22 @@ class NetworkAssembler:
         """Evolve the newest joined network smaller; False after a stop."""
         try:
             folder, joined = self.__m_folder, None
-            for number in range(folder.m_number, 0, -1):
-                home = StepFolder.s_Of(folder.m_round, TrainingProgram.JOINED, number)
+            for home in reversed(StepFolder.s_All(folder.m_round, TrainingProgram.JOINED)):
                 if home.m_done():
                     joined = home.m_path
                     break
             genome = None if joined is None else EvolutionRunFolder(joined).m_read_genome()
             if joined is None or genome is None:
                 raise ValueError("there is no joined network yet")
+            before = [home for home in StepFolder.s_All(folder.m_round, folder.m_column)
+                      if (home.m_done() or {}).get("joined") == joined.name]
+            if before:
+                SpecialistSlimmer.s_GoOn(before[-1].m_path, folder.m_path)
+            EvolutionRunFolder(folder.m_path).m_write_status(joined=joined.name)
             data = self.__m_load(MethodHandover.s_Times(joined))
             self.__m_rule.m_save(folder.m_path)
-            plan = TrainingSettings.s_Load(self.__m_store.m_root, "hybrid")
+            StudioSettings(folder.m_root).m_mark(folder.m_path)
+            plan = TrainingSettings.s_Load(folder.m_root, "hybrid")
             plan.m_change({"minutes": self.__m_step.m_minutes, "generations": 0})
             plan.m_save(folder.m_path)
             slimmer = SpecialistSlimmer(

@@ -1,0 +1,280 @@
+"""The third page of the specialists' application: what holds for every program."""
+
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.field_sheet import FieldSheet
+from tools.vad_training.formant_feature_store import FormantFeatureStore
+from tools.vad_training.mix_table import MixTable
+from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.round_clock import RoundClock
+from tools.vad_training.scene_mix import SceneMix
+from tools.vad_training.studio_settings import StudioSettings
+from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_settings import TrainingSettings
+
+
+class GeneralPage:
+    """Left the graphics card and what is kept, then the numbers of every method; right the
+    scenes that each network trains with. All of it counts from the next round on.
+    """
+
+    CARD: tuple[tuple[str, str], ...] = (
+        (RoundClock.CARD, "Uses at most, % of the graphics card"),
+        (RoundClock.NEEDS_NEAT, "A NEAT training needs, MB"),
+        (RoundClock.NEEDS_HYBRID, "A HYBRID training needs, MB"),
+        (RoundClock.NEEDS_GRU, "A GRU training needs, MB"),
+    )
+    COPY: tuple[tuple[str, str], ...] = (
+        (RoundClock.VERSIONS, "Smaller versions to try"),
+        (RoundClock.SCREEN, "Time for trying them, %"),
+        (RoundClock.FINALISTS, "Versions trained to the end"),
+        (RoundClock.NEURONS_MIN, "Fewest neurons"), (RoundClock.NEURONS_MAX, "Most neurons"),
+        (RoundClock.LINKS_MIN, "Fewest connections"), (RoundClock.LINKS_MAX, "Most connections"),
+    )
+    KINDS: dict[str, str] = {"NEAT": "neat", "HYBRID": "hybrid", "GRU": "gru"}
+    NOT_SHOWN: tuple[str, ...] = ("minutes", "seeds", "networks", "units_2", "units_3", "layers")
+    MIX_HINT: str = (
+        "What a network trains with, by the voice a scene has first. More scenes of a kind than "
+        "were prepared: those are used several times. The scenes that judge the networks never "
+        "change, so results stay comparable."
+    )
+
+    def __init__(
+        self, parent: Any, root: Path, data_dir: Path, scale: float,
+        on_message: Callable[[str], Any],
+    ) -> None:
+        """Build the page; root is the specialists' folder."""
+        try:
+            self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
+            self.__m_root: Path = root
+            self.__m_scenes: Path = Path(data_dir) / "features"
+            self.__m_on_message: Callable[[str], Any] = on_message
+            self.m_settings: StudioSettings = StudioSettings(root)
+            self.__m_clock: RoundClock = RoundClock(EvolutionRunStore(root))
+            self.__m_kind: str = next(iter(self.KINDS))
+            self.__m_found: dict[str, Any] = {}
+            self.__m_looking: threading.Thread | None = None
+            self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
+            self.m_frame.grid_rowconfigure(0, weight=1)
+            for place, weight in enumerate((3, 3, 5)):
+                self.m_frame.grid_columnconfigure(place, weight=weight, uniform="card")
+            self.__m_build_card()
+            self.__m_build_methods()
+            self.__m_build_scenes(scale)
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize GeneralPage: {exc}") from exc
+        finally:
+            pass
+
+    def __m_panel(self, place: int) -> Any:
+        """Return one of the three cards."""
+        try:
+            panel = self.__m_ui.CTkScrollableFrame(
+                self.m_frame, fg_color=T.PANEL, corner_radius=12, border_width=1,
+                border_color=T.BORDER, scrollbar_button_color=T.BORDER,
+            )
+            panel.grid(row=0, column=place, sticky="nsew", padx=(0 if not place else 10, 0))
+            panel.grid_columnconfigure(0, weight=1)
+            return panel
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_words(self, panel: Any, line: int, text: str, title: bool = False) -> Any:
+        """Put a title or an explanation into a card."""
+        try:
+            label = self.__m_ui.CTkLabel(
+                panel, text=text, font=T.s_Font(15 if title else 11, title), anchor="w",
+                text_color=T.TEXT if title else T.MUTED, justify="left", wraplength=300,
+            )
+            label.grid(row=line, column=0, sticky="ew", padx=10, pady=(8 if title else 0, 4))
+            return label
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_build_card(self) -> bool:
+        """Graphics card, what is kept, and copies of GRUs."""
+        try:
+            panel = self.__m_panel(0)
+            self.__m_words(panel, 0, "Graphics card", True)
+            self.m_card: FieldSheet = FieldSheet(panel, self.__m_set_clock)
+            self.m_card.m_frame.grid(row=1, column=0, sticky="ew", padx=10)
+            self.__m_words(panel, 2, "Networks", True)
+            self.m_keep: Any = self.__m_ui.CTkSwitch(
+                panel, text="Keep every network for the models viewer", font=T.s_Font(12),
+                progress_color=T.ACCENT, command=self.m_change_keep,
+            )
+            if self.m_settings.m_get(StudioSettings.KEEP):
+                self.m_keep.select()
+            self.m_keep.grid(row=3, column=0, sticky="w", padx=10)
+            self.__m_disk: Any = self.__m_words(panel, 4, "")
+            self.__m_words(panel, 5, "The small copy of every GRU", True)
+            self.m_copy: FieldSheet = FieldSheet(panel, self.__m_set_clock)
+            self.m_copy.m_frame.grid(row=6, column=0, sticky="ew", padx=10)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_build_methods(self) -> bool:
+        """Every number of the picked method."""
+        try:
+            panel = self.__m_panel(1)
+            self.__m_words(panel, 0, "Training methods", True)
+            self.__m_words(panel, 1, "For all sounds. Minutes and goals are set per stage; "
+                                     "the other window has its own numbers.")
+            self.__m_choice: Any = self.__m_ui.CTkSegmentedButton(
+                panel, values=list(self.KINDS), command=self.m_method, font=T.s_Font(12),
+                fg_color=T.RAISED, selected_color=T.ACCENT, unselected_color=T.RAISED,
+                selected_hover_color=T.ACCENT_LIGHT,
+            )
+            self.__m_choice.set(self.__m_kind)
+            self.__m_choice.grid(row=2, column=0, sticky="w", padx=10, pady=(2, 8))
+            self.m_methods: FieldSheet = FieldSheet(panel, self.__m_set_method)
+            self.m_methods.m_frame.grid(row=3, column=0, sticky="ew", padx=10)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_build_scenes(self, scale: float) -> bool:
+        """The composition of the training data."""
+        try:
+            panel = self.__m_panel(2)
+            self.__m_words(panel, 0, "Training data", True)
+            self.__m_words(panel, 1, self.MIX_HINT).configure(wraplength=560)
+            self.__m_prepared: Any = self.__m_words(panel, 2, "Counting the prepared scenes ...")
+            self.__m_prepared.configure(wraplength=560)
+            self.m_mixes: MixTable = MixTable(panel, self.m_settings, self.__m_on_message, scale)
+            self.m_mixes.m_frame.grid(row=3, column=0, sticky="w", padx=10, pady=(4, 10))
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_set_clock(self, name: str, value: str) -> str:
+        """Store a number of the card or of the copies."""
+        try:
+            self.__m_clock.m_set({name: value.strip().replace(",", ".")})
+            self.m_refresh()
+            return ""
+        except (ValueError, OSError) as exc:
+            return str(exc)
+        finally:
+            pass
+
+    def __m_set_method(self, name: str, value: str) -> str:
+        """Store a number of a method."""
+        try:
+            kind = self.KINDS[self.__m_kind]
+            plan = TrainingSettings.s_Load(self.__m_root, kind)
+            plan.m_change({name: value.strip().replace(",", ".")})
+            if not plan.m_save(self.__m_root):
+                return "The settings file cannot be written."
+            self.m_refresh()
+            return ""
+        except ValueError as exc:
+            return str(exc)
+        finally:
+            pass
+
+    def m_method(self, name: str) -> bool:
+        """Show the numbers of another method."""
+        try:
+            self.__m_kind = name
+            self.__m_choice.set(name)
+            return self.m_refresh()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_change_keep(self) -> bool:
+        """The switch was used."""
+        try:
+            return self.m_settings.m_set(StudioSettings.KEEP, bool(self.m_keep.get()))
+        except (OSError, ValueError) as exc:
+            self.__m_on_message(f"This cannot be stored: {exc}")
+            return False
+        finally:
+            pass
+
+    def __m_look(self) -> bool:
+        """Count scenes and disk use; takes seconds, so it works in the background."""
+        try:
+            path = FormantFeatureStore(self.__m_scenes).m_path("train")
+            if path.is_file():
+                with np.load(path) as stored:
+                    kinds = SceneMix.s_Kinds(stored["labels"])
+                self.__m_found["counts"] = np.bincount(kinds, minlength=4)[:4]
+            else:
+                self.__m_found["counts"] = np.zeros(4, dtype=np.int64)
+            self.__m_found["bytes"] = sum(
+                file.stat().st_size for file in self.__m_root.rglob("*") if file.is_file()
+            )
+            return True
+        except (OSError, ValueError, KeyError):
+            return False
+        finally:
+            pass
+
+    def __m_tell(self) -> bool:
+        """Show what the background found."""
+        try:
+            counts, used = self.__m_found.get("counts"), self.__m_found.get("bytes")
+            if counts is not None:
+                total = int(counts.sum())
+                shares = tuple(100.0 * float(count) / max(1, total) for count in counts)
+                names = [name.lower() for name, _ in MixTable.KINDS]
+                text = ", ".join(f"{share:.0f} % {name}" for share, name in
+                                 zip(shares, names, strict=True))
+                self.__m_prepared.configure(
+                    text=f"Prepared are {total:,} scenes: {text}." if total
+                    else "No scenes were prepared yet."
+                )
+                self.m_mixes.m_prepared(shares)
+            if used is not None:
+                self.__m_disk.configure(text=(
+                    f"All trainings of the specialists take {used / 1e9:.1f} GB on the disk. "
+                    "Without it only parents and the best networks stay."
+                ))
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_refresh(self) -> bool:
+        """Show the stored values."""
+        try:
+            if self.__m_looking is None:
+                self.__m_looking = threading.Thread(target=self.__m_look, daemon=True)
+                self.__m_looking.start()
+            self.__m_tell()
+            plain, clock = ("", ""), self.__m_clock.m_get()
+            for sheet, names in ((self.m_card, self.CARD), (self.m_copy, self.COPY)):
+                sheet.m_show([(name, label, f"{clock[name]:.10g}", (), plain)
+                              for name, label in names])
+            kind = self.KINDS[self.__m_kind]
+            plan = TrainingSettings.s_Load(self.__m_root, kind)
+            return self.m_methods.m_show([
+                (name, title, np.format_float_positional(plan.m_get(name), trim="-"), (), plain)
+                for name, title, *_ in TrainingSettings.SPECS[kind] if name not in self.NOT_SHOWN
+                and not (name == "generations" and kind != "gru")
+            ])
+        except Exception:
+            return False
+        finally:
+            pass

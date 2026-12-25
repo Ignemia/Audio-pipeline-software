@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode, VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_feature_store import FormantFeatureStore
+from tools.vad_training.scene_mix import SceneMix
 
 
 class SpecialistFeatureStore(FormantFeatureStore):
@@ -23,11 +24,11 @@ class SpecialistFeatureStore(FormantFeatureStore):
 
     def __init__(
         self, folder: Path, kind: VoiceKind, lookback_ms: tuple[float, ...] = (),
-        apart_ms: float = 0.0,
+        apart_ms: float = 0.0, mix: SceneMix | None = None,
     ) -> None:
         """Bind the cache folder, the sound to recognise, and when voices must be told apart."""
         try:
-            super().__init__(folder, lookback_ms=lookback_ms)
+            super().__init__(folder, lookback_ms=lookback_ms, mix=mix)
             self.__m_kind: VoiceKind = VoiceKind(kind)
             self.__m_apart: float = apart_ms
         except Exception as exc:

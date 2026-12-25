@@ -19,7 +19,7 @@ class NetworkShape:
         try:
             LookbackInputs(tuple(lookback_ms))  # refuses times that the app cannot use
             NetworkShape.__s_m_lookback = tuple(float(time) for time in lookback_ms)
-            NetworkShape.__s_m_single = bool(single)
+            NetworkShape.__s_m_single = single
             return True
         except ValueError:
             raise
