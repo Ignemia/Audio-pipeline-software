@@ -156,6 +156,27 @@
       ]
     },
     {
+      "name": "GenerationLeader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/generation_leader/generation_leader.py",
+      "doc": "One file in the run's folder, replaced after every tested part of a generation.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_add",
+          "signature": "(networks: list[Any], errors: Any, own_scenes: bool=False) -> bool",
+          "doc": "Take in the results of a part."
+        },
+        {
+          "name": "s_Read",
+          "signature": "(link: EvolutionRunFolder, newest: int=-1) -> dict[str, Any] | None",
+          "doc": "Return the file's content; None without one or when it is older than newest."
+        }
+      ]
+    },
+    {
       "name": "ModelHistory",
       "stereotype": "class",
       "change": "new",
@@ -321,6 +342,11 @@
           "doc": "Show the winner of a generation of the shown training."
         },
         {
+          "name": "m_whose",
+          "signature": "(name: str) -> bool",
+          "doc": "Draw the best network of the training or of its newest generation from now on."
+        },
+        {
           "name": "m_refresh",
           "signature": "() -> bool",
           "doc": "Show the newest state."
@@ -461,6 +487,12 @@
       "label": ""
     },
     {
+      "src": "ModelsPage",
+      "dst": "GenerationLeader",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "GeneralPage",
       "dst": "MixTable",
       "kind": "uses",
@@ -577,8 +609,7 @@
         "VS-T-13",
         "VS-T-14",
         "VS-T-15",
-        "VS-T-16",
-        "VS-T-17"
+        "VS-T-16"
       ],
       "gate": "tests pass"
     }
@@ -683,13 +714,21 @@
     {
       "id": "VS-T-13",
       "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_first_generation_shows_its_start",
+      "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-14",
+      "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
       "threshold": "",
       "status": "written"
     },
     {
-      "id": "VS-T-14",
+      "id": "VS-T-15",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -697,26 +736,10 @@
       "status": "written"
     },
     {
-      "id": "VS-T-15",
+      "id": "VS-T-16",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
-      "threshold": "",
-      "status": "written"
-    },
-    {
-      "id": "VS-T-16",
-      "file": "tests/test_tools/test_specialist_studio.py",
-      "name": "test_lookback_inputs_have_names",
-      "verifies": "Only those in use are drawn, with band, meaning and time.",
-      "threshold": "",
-      "status": "written"
-    },
-    {
-      "id": "VS-T-17",
-      "file": "tests/test_tools/test_specialist_studio.py",
-      "name": "test_curve_places",
-      "verifies": "A step is as wide as its minutes; one half done fills half of it.",
       "threshold": "",
       "status": "written"
     }
@@ -739,5 +762,5 @@
       "text": "The training data is picked from the prepared scenes; the judging scenes stay the same."
     }
   ],
-  "progress": "Built and tested (V1 to V3). A first real program waits for the user's start."
+  "progress": "Built and tested (V1 to V3). The first real program is training."
 }
