@@ -8,9 +8,9 @@ import numpy as np
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_tensor_data import FormantTensorData
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.gru_player import GruPlayer
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.teacher_rating.utils import Teacher_Losses, Teacher_Open_Noise
 from tools.vad_training.training_rating import TrainingRating
@@ -47,7 +47,8 @@ class TeacherJudge:
         """Return the facts about one network's answers (scenes, hops, outputs)."""
         try:
             facts = Rating_Measure(
-                answers.float().cpu().numpy(), scenes[1].cpu().numpy(), scenes[2].cpu().numpy()
+                answers.float().cpu().numpy(), scenes[1].cpu().numpy(), scenes[2].cpu().numpy(),
+                self.m_rule
             )
             return {**facts, "floor": self.m_floor}
         except Exception as exc:
@@ -83,6 +84,8 @@ class TeacherJudge:
             error = float(Teacher_Losses(
                 self.__m_torch, self.m_rule, answers[None], scenes[1], True
             )[0])
+            if self.m_rule.m_is_specialist():
+                return error
             loud = float(Teacher_Open_Noise(answers[None], scenes[1])[0]) >= TeacherRating.LOUDEST
             return error + self.LOUD * loud
         except Exception as exc:
@@ -118,7 +121,9 @@ class TeacherJudge:
                 marks = []
                 for answers in self.__m_run(family, (scenes[0], scenes[1], scenes[2])):
                     facts = self.m_measure(answers, (scenes[0], scenes[1], scenes[2]))
-                    calm = float(facts["open_noise"]) <= self.CALM
+                    calm = self.m_rule.m_is_specialist() or (
+                        float(facts["open_noise"]) <= self.CALM
+                    )
                     marks.append((calm, self.m_rule.m_rate(facts)))
                 best = family[max(range(len(family)), key=marks.__getitem__)]
             return best
@@ -131,7 +136,8 @@ class TeacherJudge:
         """Return the answers of several networks (networks, scenes, hops, outputs)."""
         try:
             sound = scenes[0]
-            network = EvolvedTorchNetwork(self.__m_torch, genomes, K.BAND_COUNT, sound.device)
+            inputs = NetworkShape.s_Inputs()
+            network = EvolvedTorchNetwork(self.__m_torch, genomes, inputs, sound.device)
             with self.__m_torch.no_grad():
                 return network.m_forward(sound.float())
         except Exception:

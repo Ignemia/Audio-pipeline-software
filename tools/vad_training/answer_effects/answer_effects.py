@@ -8,6 +8,7 @@ from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.hybrid_breeder import HybridBreeder
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.network_simplifier import NetworkSimplifier
 
 
@@ -28,7 +29,9 @@ class AnswerEffects:
         try:
             pick = torch.randperm(features.shape[0])[: self.SCENES]
             heard = features[pick.to(features.device), : self.HOPS].to(device).float()
-            network = EvolvedTorchNetwork(torch, [genome] * self.COPIES, K.BAND_COUNT, device)
+            network = EvolvedTorchNetwork(
+                torch, [genome] * self.COPIES, NetworkShape.s_Inputs(), device
+            )
             burn = min(K.BURN_IN_HOPS, heard.shape[1] // 2)
             self.__m_genome: Any = genome
             self.__m_average, self.__m_links, self.__m_neurons = network.m_effects(

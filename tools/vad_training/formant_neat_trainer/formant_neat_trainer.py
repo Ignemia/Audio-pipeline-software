@@ -121,7 +121,8 @@ class FormantNeatTrainer:
                     return ServiceResult.s_Err(loaded.m_get_message(), loaded.m_get_code())
                 features, labels, bands = data
                 self.__m_data[split] = (features, labels, Formant_Band_Targets(bands))
-            flat = self.__m_data["train"][0].reshape(-1, K.BAND_COUNT)
+            heard = self.__m_data["train"][0]
+            flat = heard.reshape(-1, heard.shape[-1])
             mean, std = flat.mean(axis=0), flat.std(axis=0) + 1e-3
             self.__m_rating = TrainingRating.s_Load(self.__m_folder)
             self.__m_leader = LeaderWatch(self.__m_folder, self.__m_rating)
@@ -344,7 +345,7 @@ class FormantNeatTrainer:
             features, labels, bands = self.__m_data["dev"]
             evaluator = self.__m_scorer()
             evaluator.m_compile([genome])
-            facts = Rating_Measure(evaluator.m_outputs(features)[0], labels, bands)
+            facts = Rating_Measure(evaluator.m_outputs(features)[0], labels, bands, self.__m_rating)
             return {**facts, **Population_Size(genome), "floor": self.__m_floor}
         except Exception:
             raise

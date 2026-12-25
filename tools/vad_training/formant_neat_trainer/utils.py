@@ -18,6 +18,7 @@ from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.growth_surge import GrowthSurge
 from tools.vad_training.liked_network import LikedNetwork
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.pair_breeder import PairBreeder
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import Population_Outliers, Population_Size
@@ -122,7 +123,7 @@ def Formant_Write_Settings(path: Path, population: int) -> Path:
             NEAT_SETTINGS.format(
                 population=population,
                 hidden=K.NEAT_HIDDEN_LEAST,
-                inputs=K.BAND_COUNT,
+                inputs=NetworkShape.s_Inputs(),
                 outputs=N.OUTPUT_COUNT,
             ),
             encoding="utf-8",
@@ -297,7 +298,7 @@ def Formant_Scores(
             group = genomes[first : first + SCORED_AT_ONCE]
             evaluator.m_compile(group)
             for genome, outputs in zip(group, evaluator.m_outputs(features), strict=True):
-                facts = Rating_Measure(outputs, labels, targets)
+                facts = Rating_Measure(outputs, labels, targets, rating)
                 scores.append(rating.m_rate({**facts, **Population_Size(genome)}))
         return scores
     except Exception as exc:
@@ -331,7 +332,7 @@ def Formant_Rate_Winners(
         features, labels, targets = scenes
         rated: list[float] = []
         for genome, outputs in zip(genomes, evaluator.m_outputs(features), strict=True):
-            facts = Rating_Measure(outputs, labels, targets)
+            facts = Rating_Measure(outputs, labels, targets, rating)
             rated.append(rating.m_rate({**facts, **Population_Size(genome), "floor": floor}))
         return rated
     except Exception as exc:
@@ -442,7 +443,7 @@ def Formant_Write_Model(path: Path, weights: SpeechNetworkWeights, note: dict[st
     """Write a model file the app can load."""
     try:
         document = {
-            N.KEY_SCHEMA: N.SCHEMA_VERSION,
+            N.KEY_SCHEMA: N.SCHEMA_LOOKBACK if weights.m_lookback_ms else N.SCHEMA_VERSION,
             N.KEY_METADATA: {key: str(value) for key, value in note.items()},
             N.KEY_NETWORKS: {N.MAIN_NETWORK: weights.m_to_dict()},
         }

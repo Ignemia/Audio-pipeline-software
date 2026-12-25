@@ -35,6 +35,7 @@ class GuidedReproduction(neat.DefaultReproduction):
         """Set up normal reproduction and pick up guidance stored in a checkpoint."""
         try:
             super().__init__(config, reporters, stagnation)
+            self._adjust_spawn_exact: Any = self.s_Spread  # neat's own gives up too early
             self.__m_queue: list[ManualChildRequest] = []
             self.__m_newest: list[int] = []
             self.m_leaders: LeaderBreeder = LeaderBreeder(config)
@@ -46,6 +47,29 @@ class GuidedReproduction(neat.DefaultReproduction):
                     setattr(config, name, empty)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize GuidedReproduction: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Spread(sizes: list[int], wanted: int, least: int) -> list[int]:
+        """Return sizes of the species that add up to wanted; none falls below least.
+
+        Missing networks go to the smallest species, spare ones leave the largest. neat's own
+        version stops with an error when more than one network per species has to leave, which
+        happens when many small species appear at once.
+        """
+        try:
+            if len(sizes) * least > wanted:
+                raise RuntimeError(
+                    f"{len(sizes)} species of at least {least} do not fit into {wanted} networks"
+                )
+            spread = list(sizes)
+            while (missing := wanted - sum(spread)) != 0:
+                place = spread.index(min(spread) if missing > 0 else max(spread))
+                spread[place] += 1 if missing > 0 else -1
+            return spread
+        except RuntimeError:
+            raise
         finally:
             pass
 

@@ -15,6 +15,7 @@ from tools.vad_training.formant_neat_trainer.utils import (
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gru_player import GruPlayer
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.teacher_rating.utils import Teacher_Losses
@@ -75,9 +76,10 @@ def Translator_Exercise(
     """Train copies side by side; returns them and the number of steps, None when told to stop."""
     try:
         features, labels = scenes[:2]
-        network = EvolvedTorchNetwork(torch, family, K.BAND_COUNT, features.device)
+        network = EvolvedTorchNetwork(torch, family, NetworkShape.s_Inputs(), features.device)
         optimiser = torch.optim.AdamW(network.m_get_parameters(), weight_decay=0.0)
         hops = features.shape[1]
+        told = N.OPEN + 1 if rule.m_is_specialist() else N.BAND_FIRST  # not the bands
         excerpt, steps, began = min(hops, EXCERPT_HOPS), 0, time.time()
         governor = GpuGovernor()
         while not steps or time.time() - began < seconds:
@@ -94,7 +96,7 @@ def Translator_Exercise(
             wanted = teacher.m_answers(heard)[:, part]
             answers = network.m_forward(heard[:, part])
             losses = Teacher_Losses(torch, rule, answers, labels[pick, part], False)
-            away = (answers - wanted)[:, :, K.BURN_IN_HOPS :, : N.BAND_FIRST]  # not the bands
+            away = (answers - wanted)[:, :, K.BURN_IN_HOPS :, :told]
             losses = losses + IMITATION * (away**2).mean(dim=(1, 2, 3))
             optimiser.zero_grad()
             losses.sum().backward()

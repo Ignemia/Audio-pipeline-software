@@ -10,6 +10,7 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.middle_size_breeder import MiddleSizeBreeder
 from tools.vad_training.mutation_drive import MutationDrive
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 neat: Any = TorchModuleHost().m_require("neat")
@@ -194,7 +195,7 @@ class FormantGenome(neat.DefaultGenome):
                 config.node_gene_type = FormantNodeGene
             super().mutate(config)
             self.m_change_gates(getattr(config, self.GATE_CHANCE, 0.0))
-            off = self.__m_off_formants()
+            off = [] if NetworkShape.s_IsSingle() else self.__m_off_formants()
             if off and random.random() < K.HIGH_FORMANT_ON_PROBABILITY:
                 self.__m_switch_on(config, random.choice(off))
             MutationDrive.s_Forget(self)
@@ -255,6 +256,8 @@ class FormantGenome(neat.DefaultGenome):
         """True for a link into a switched-off output, or from a high band with both off."""
         try:
             source, target = key
+            if NetworkShape.s_IsSingle():
+                return N.OPEN < target < N.OUTPUT_COUNT
             high = range(K.HIGH_FORMANT_FIRST, N.FORMANT_COUNT)
             off_outputs = {
                 node for formant in high if formant not in active

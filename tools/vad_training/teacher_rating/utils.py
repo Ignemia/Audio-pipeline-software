@@ -36,7 +36,7 @@ def Teacher_Losses(
     try:
         burn = K.BURN_IN_HOPS
         logit = N.LOGIT_GAIN * answers[:, :, burn:, : N.BAND_FIRST].float()
-        marks = Rating_Marks(torch, kinds[:, burn:])
+        marks = Rating_Marks(torch, kinds[:, burn:], rating)
         held = marks.sum(dim=(1, 2))
         there = (held[1:] > 0.0).float()
         flat = logit.permute(0, 3, 1, 2).flatten(2)
@@ -44,6 +44,8 @@ def Teacher_Losses(
         missed = (sums[0] / held[1:].clamp(min=1.0) * there).sum(dim=1)
         missed = missed / there.sum().clamp(min=1.0)
         leaked = sums[1] / held[0].clamp(min=1.0)
+        if rating.m_is_specialist():
+            return rating.m_own_share * missed + (1.0 - rating.m_own_share) * leaked
         if hard:
             share = Teacher_Open_Noise(answers, kinds)
         else:

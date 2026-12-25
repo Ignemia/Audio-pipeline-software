@@ -91,10 +91,27 @@ def Rating_Band_Bonus(
         pass
 
 
-def Rating_Marks(torch: Any, kinds: Any) -> Any:
-    """Return (4, ...) ones and zeros: where there is noise, speech, whisper and singing."""
+def Rating_Marks(torch: Any, kinds: Any, rating: TrainingRating | None = None) -> Any:
+    """Return (4, ...) ones and zeros: where there is noise, speech, whisper and singing.
+
+    For a specialist "speech" is its own sound, and "noise" all that it has to refuse. There the
+    marks are weights: noise and the other voices have the importance of the rule in total.
+    """
     try:
-        return torch.stack([(kinds == int(kind)).float() for kind in VoiceKind])
+        marks = torch.stack([(kinds == int(kind)).float() for kind in VoiceKind])
+        if rating is None or not rating.m_is_specialist():
+            return marks
+        others = [(kinds == -int(kind)).float() for kind in VoiceKind if kind != VoiceKind.NONE]
+        others = [mark for mark in others if bool(mark.any())]
+        noise = max(0.0, 1.0 - rating.m_own_share - rating.m_others_share)
+        shares = [(marks[0], noise if bool(marks[0].any()) else 0.0)]
+        shares += [(mark, rating.m_others_share / len(others)) for mark in others]
+        total = max(1e-9, sum(share for _, share in shares))
+        marks[0] = sum(
+            mark * (share / total * kinds.numel() / mark.sum().clamp(min=1.0))
+            for mark, share in shares
+        )
+        return marks
     except Exception as exc:
         raise ValueError(f"bad labels: {exc}") from exc
     finally:
@@ -149,8 +166,9 @@ def Rating_Error(
         missed, noise = sums[0] / held[1:].clamp(min=1.0), sums[1] / held[0].clamp(min=1.0)
         voice = (missed * there).sum(dim=1) / there.sum().clamp(min=1.0)
         kinds = rating.m_kinds_power * float(there.any())
+        own = rating.m_own_share if rating.m_is_specialist() else 0.5
         parts = [
-            (rating.m_speech_power, 0.5 * (voice + noise) + penalty),
+            (rating.m_speech_power, own * voice + (1.0 - own) * noise + penalty),
             (rating.m_whisper_power * float(there[1]), 0.5 * (missed[:, 1] + noise)),
             (rating.m_singing_power * float(there[2]), 0.5 * (missed[:, 2] + noise)),
             (kinds, Rating_Kinds_Error(torch, sums, held)),
@@ -163,7 +181,8 @@ def Rating_Error(
 
 
 def Rating_Measure(
-    outputs: np.ndarray, labels: np.ndarray, targets: np.ndarray
+    outputs: np.ndarray, labels: np.ndarray, targets: np.ndarray,
+    rating: TrainingRating | None = None,
 ) -> dict[str, Any]:
     """Return everything the rating asks about one network on given scenes.
 
@@ -175,6 +194,9 @@ def Rating_Measure(
     noise is the share of noise let through when 90 % of speech and whispers are found; whisper
     and singing are the shares dropped as noise at that same setting. The open_ values are the
     shares let through at the app's own setting. What the scenes do not hold is None.
+
+    With a specialist's rule open_speech is its own sound, open_others the other voices, and
+    opening_error the share of wrong answers at the app's own setting.
     """
     try:
         burn, kinds = K.BURN_IN_HOPS, labels.astype(np.int8)
@@ -194,7 +216,7 @@ def Rating_Measure(
             parts.append(np.exp(total / np.maximum(1, use.sum(axis=(0, 1)))).tolist())
         opened = [round(float((score[mark] > 0.0).mean()), 4) if mark.any() else None
                   for mark in marks]
-        return {
+        facts = {
             "opening_error": round(1.0 - sum(known) / len(known), 4) if known else float("nan"),
             "speech": apart[0],
             "whisper_apart": apart[1],
@@ -210,6 +232,14 @@ def Rating_Measure(
             "placement": [round(value, 4) for value in parts[0]],
             "width": [round(value, 4) for value in parts[1]],
         }
+        if rating is not None and rating.m_is_specialist():
+            others = [float((score[kinds == -int(kind)] > 0.0).mean())
+                      for kind in VoiceKind if kind > 0 and (kinds == -int(kind)).any()]
+            wrong = round(sum(others) / len(others), 4) if others else None
+            refused = [None if share is None else 1.0 - share for share in (wrong, opened[0])]
+            right = rating.m_right(opened[1], *refused)
+            facts.update(open_others=wrong, opening_error=round(1.0 - right, 4))
+        return facts
     except Exception as exc:
         raise ValueError(f"network cannot be measured: {exc}") from exc
     finally:

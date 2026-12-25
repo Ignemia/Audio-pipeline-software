@@ -58,6 +58,23 @@ class TestGuidedReproduction:
         finally:
             pass
 
+    def test_species_always_fill_the_population(self) -> None:
+        """Many small species at once: neat's own arithmetic gives up here."""
+        try:
+            from tools.vad_training.guided_reproduction import GuidedReproduction
+
+            sizes = [6] * 9 + [30]
+            with pytest.raises(RuntimeError, match="Internal error"):
+                neat.DefaultReproduction._adjust_spawn_exact(None, list(sizes), 60, 6)
+            assert GuidedReproduction.s_Spread(sizes, 60, 6) == [6] * 10
+            assert GuidedReproduction.s_Spread([6, 8], 17, 6) == [9, 8]
+            with pytest.raises(RuntimeError, match="do not fit"):
+                GuidedReproduction.s_Spread([6] * 11, 60, 6)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_manual_child_rules(self, tmp_path: Path) -> None:
         """One request, one exact child; copies vary; kept networks survive; size is constant."""
         try:

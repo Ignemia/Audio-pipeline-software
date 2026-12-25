@@ -51,13 +51,14 @@ class TestAnswerEffects:
                 other = next(ends for ends in whole.connections if ends[1] == listener)
                 setattr(whole.connections[other], name, 0.4)
             whole.connections[link.key] = link
-            sound = torch.randn(4, 40, K.BAND_COUNT)
+            sound = torch.randn(4, 80, K.BAND_COUNT)
             fixed = {key for key in whole.nodes if key != steady}
             effects = AnswerEffects(torch, whole, sound, "cpu")
             child = effects.m_smaller(1.0, 0.0, fixed, set())
             assert steady not in child.nodes and steady in whole.nodes
             before, after = self.c_Answers(whole, sound), self.c_Answers(child, sound)
-            assert float((before - after).abs().max()) < 1e-3
+            settled = 20  # hops: the steady neuron is still silent at the very first one
+            assert float((before - after)[:, settled:].abs().max()) < 1e-3
         except Exception:
             raise
         finally:

@@ -8,6 +8,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_evaluator.utils import (
     Population_Node_Layers,
     Population_Trained_Values,
@@ -188,7 +189,7 @@ class GenomeEditor:
                 return self.s_Refuse("A link must end at a neuron")
             if source >= 0 and source not in genome.nodes:
                 return self.s_Refuse("That neuron does not exist")
-            if source < 0 and -source > N.INPUT_COUNT:
+            if source < 0 and -source > NetworkShape.s_Inputs():
                 return self.s_Refuse("That input does not exist")
             if 0 <= source < N.OUTPUT_COUNT and source != target:
                 return self.s_Refuse("Outputs can only feed back into themselves")

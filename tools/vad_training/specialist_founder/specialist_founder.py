@@ -73,6 +73,23 @@ class SpecialistFounder:
             pass
 
     @staticmethod
+    def s_Single(genome: Any) -> Any:
+        """Empty every output but the one that opens, and drop what leads nowhere; returns it."""
+        try:
+            for ends in [ends for ends in genome.connections
+                         if any(N.OPEN < end < N.OUTPUT_COUNT for end in ends)]:
+                del genome.connections[ends]
+            for key in range(N.OPEN + 1, N.OUTPUT_COUNT):
+                genome.nodes[key].bias = 0.0
+            unheard = {key for key in genome.nodes if key >= N.OUTPUT_COUNT}
+            NetworkSimplifier.s_Drop(genome, unheard - SpecialistFounder.s_Useful(genome))
+            return genome
+        except Exception as exc:
+            raise ValueError(f"outputs cannot be emptied: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_Turn(genome: Any) -> bool:
         """Turn the answer round: every yes becomes a no, and nothing else changes."""
         try:

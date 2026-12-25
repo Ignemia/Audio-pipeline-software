@@ -9,6 +9,7 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.genome_editor import GenomeEditor
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_evaluator.utils import Population_Node_Layers
 
 
@@ -67,7 +68,9 @@ class LayerDepthBuilder:
         try:
             driven = LayerDepthBuilder.s_Driven(genome)
             high = driven == [N.OPEN] or max(driven, default=0) > 2 * K.HIGH_FORMANT_FIRST
-            return range((0 if high else K.HIGH_BAND_COUNT) - N.INPUT_COUNT, 0)
+            if high:
+                return range(-NetworkShape.s_Inputs(), 0)
+            return range(K.HIGH_BAND_COUNT - N.INPUT_COUNT, 0)
         except Exception:
             raise
         finally:

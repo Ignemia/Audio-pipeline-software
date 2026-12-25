@@ -22,6 +22,12 @@ class MonitorTheme:
     WARNING: str = "#fb6340"
     DANGER: str = "#f5365c"
     FONT: str = "Segoe UI"
+    METHODS: dict[str, tuple[str, str]] = {  # by TrainingMethod
+        "neat": ("NEAT", "#f0a030"),
+        "hybrid": ("HYBRID", "#7789f2"),
+        "gru": ("GRU", "#2dce89"),
+        "join": ("Join only", "#e2e8f0"),
+    }
     STATES: dict[str, tuple[str, str]] = {
         "waiting": ("Waiting", "#546074"),
         "running": ("Training", "#38bdf8"),

@@ -100,6 +100,7 @@ class EvolutionRunStore:
                     "outputs": int(network["outputs"]),
                     "layers": network["layers"],
                     "links": network["links"],
+                    "lookback_ms": network.get("lookback_ms", []),
                     "gates": [link[:2] for name in ("hold_links", "reset_links")
                               for link in network.get(name, [])],
                     "leak": network["leak"],

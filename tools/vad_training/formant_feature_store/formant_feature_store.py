@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.formant_vad import LookbackInputs
 from tools.vad_training.formant_feature_store.utils import (
     Formant_Build_Scene,
     Formant_Init_Worker,
@@ -14,13 +15,19 @@ from tools.vad_training.formant_scene_mixer import FormantSceneMixer
 
 
 class FormantFeatureStore:
-    """One npz file per split: features (scenes, hops, 16), labels and speaker bands."""
+    """One npz file per split: features (scenes, hops, 16), labels and speaker bands.
 
-    def __init__(self, folder: Path, workers: int = 8) -> None:
-        """Bind the cache folder."""
+    Lookback inputs are worked out while loading, by the code that the app uses.
+    """
+
+    def __init__(
+        self, folder: Path, workers: int = 8, lookback_ms: tuple[float, ...] = ()
+    ) -> None:
+        """Bind the cache folder and the times to look back."""
         try:
             self.__m_folder: Path = Path(folder)
             self.__m_workers: int = max(1, workers)
+            self.__m_lookback: tuple[float, ...] = tuple(lookback_ms)
         except Exception as exc:
             raise RuntimeError("Failed to initialize FormantFeatureStore") from exc
         finally:
@@ -62,6 +69,27 @@ class FormantFeatureStore:
         finally:
             pass
 
+    def m_extend(self, bands: np.ndarray) -> np.ndarray:
+        """Return the features (scenes, hops, 16) with their lookback inputs behind them."""
+        try:
+            if not self.__m_lookback:
+                return bands
+            scenes, hops, count = bands.shape
+            inputs = LookbackInputs.s_Count(len(self.__m_lookback))
+            heard = np.zeros((scenes, hops, inputs), dtype=np.float32)
+            lookback = LookbackInputs(self.__m_lookback, (scenes,))
+            now = np.zeros((scenes, inputs))
+            for hop in range(hops):
+                now[:, :count] = bands[:, hop]
+                if not lookback.m_step(now):
+                    raise ValueError("the scenes do not fit the lookback")
+                heard[:, hop] = now
+            return heard
+        except Exception as exc:
+            raise ValueError(f"no lookback: {exc}") from exc
+        finally:
+            pass
+
     def m_get(self, split: str) -> ServiceResult[tuple[np.ndarray, np.ndarray, np.ndarray]]:
         """Load features, labels and bands of a cached split."""
         try:
@@ -69,7 +97,7 @@ class FormantFeatureStore:
             if not path.is_file():
                 return ServiceResult.s_Err(f"Not built yet: {path}", StatusCode.ERROR)
             with np.load(path) as stored:
-                data = (stored["features"], stored["labels"], stored["bands"])
+                data = (self.m_extend(stored["features"]), stored["labels"], stored["bands"])
             return ServiceResult.s_Ok(data, str(path))
         except Exception as exc:
             return ServiceResult.s_Err(f"Feature load failed: {exc}", StatusCode.ERROR)

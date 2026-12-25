@@ -39,7 +39,7 @@ def Formant_Losses(
     try:
         burn, count = K.BURN_IN_HOPS, N.BAND_FIRST
         logit = N.LOGIT_GAIN * answers[:, :, burn:, :count].float()
-        marks = Rating_Marks(torch, kinds[:, burn:])
+        marks = Rating_Marks(torch, kinds[:, burn:], rating)
         held, noise = marks.sum(dim=(1, 2)), marks[0]
         flat = logit.permute(0, 3, 1, 2).flatten(2)
         sums = Rating_Sums(torch, flat, marks.flatten(1))
