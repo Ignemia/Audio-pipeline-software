@@ -118,6 +118,20 @@ Added 2026-12-23 for [`fp1_gru_generations_plan.md`](../plans/fp1_gru_generation
 
 Our own measurements agree: averaging two related GRUs lowered the error from 0.338 to 0.316, two side by side as one GRU reached 0.322, and 1,000 more steps for the best one lowered nothing.
 
+### 2.8 One network per sound, then combined
+
+Added 2026-12-25 for [`fp1_specialist_networks_plan.md`](../plans/fp1_specialist_networks_plan.md). Read: S = summary only.
+
+| Source | Finding used here | Read |
+|---|---|---|
+| Rifkin & Klautau 2004, [JMLR 5:101-141](https://www.jmlr.org/papers/v5/rifkin04a.html) | One classifier per class against all others is about as accurate as other schemes when each is well tuned | S |
+| Anand et al. 1995, [doi 10.1109/72.363444](https://doi.org/10.1109/72.363444) | One small network per class learned faster than one for all, on speech data too; sometimes only the separate ones learned at all | S |
+| Wolpert 1992, [doi 10.1016/S0893-6080(05)80023-1](https://doi.org/10.1016/S0893-6080(05)80023-1) | A second, small stage trained on the answers of finished models combines them | S |
+| Molchanov et al. 2016, [arXiv 1611.06440](https://arxiv.org/abs/1611.06440) | Remove what changes the result least, estimated from gradients, and train in between; better than going by the size of the weights | S |
+| Molchanov et al. 2019, [arXiv 1906.10771](https://arxiv.org/abs/1906.10771) | The same estimate per neuron agrees over 93 % with its true importance (ImageNet networks) | S |
+
+The last two are used to make the joined network smaller. None of them tested gated networks this small, so a better result than one network for everything is not shown yet.
+
 ## 3. What people say online
 
 Anecdotal, but useful. Reddit and Stack Overflow could not be searched with the tools available.
