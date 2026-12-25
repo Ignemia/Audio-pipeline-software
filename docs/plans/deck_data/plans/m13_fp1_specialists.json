@@ -205,11 +205,11 @@
       ]
     },
     {
-      "name": "SpecialistsTab",
+      "name": "StagesPage",
       "stereotype": "class",
       "change": "new",
       "layer": "vad_training",
-      "module": "tools/vad_training/specialists_tab/specialists_tab.py",
+      "module": "tools/vad_training/stages_page/stages_page.py",
       "doc": "Four cards, the joined network, Start and Stop.",
       "attributes": [],
       "methods": [
@@ -285,14 +285,14 @@
       "label": ""
     },
     {
-      "src": "SpecialistsTab",
+      "src": "StagesPage",
       "dst": "SpecialistRound",
       "kind": "uses",
       "label": ""
     },
     {
       "src": "MonitorPages",
-      "dst": "SpecialistsTab",
+      "dst": "StagesPage",
       "kind": "uses",
       "label": ""
     },
@@ -314,14 +314,14 @@
       "id": "specialists",
       "title": "From four networks to one",
       "participants": [
-        "SpecialistsTab",
+        "StagesPage",
         "SpecialistRound",
         "SpecialistJoiner",
         "SpecialistReadout"
       ],
       "messages": [
         {
-          "from": "SpecialistsTab",
+          "from": "StagesPage",
           "to": "SpecialistRound",
           "text": "m_run(runners)",
           "note": "only by the user's click"
@@ -412,7 +412,7 @@
       "layer": "tools",
       "files": [
         "tools/vad_training/monitor_pages/monitor_pages.py",
-        "tools/vad_training/specialists_tab/specialists_tab.py"
+        "tools/vad_training/stages_page/stages_page.py"
       ],
       "tests": [
         "SP-T-06"
@@ -473,8 +473,8 @@
     },
     {
       "id": "SP-T-06",
-      "file": "tests/test_tools/test_specialists_tab.py",
-      "name": "test_page_shows_and_starts",
+      "file": "tests/test_tools/test_specialist_studio.py",
+      "name": "test_shows_a_program_at_work",
       "verifies": "One kind of training at a time.",
       "threshold": "",
       "status": "written"

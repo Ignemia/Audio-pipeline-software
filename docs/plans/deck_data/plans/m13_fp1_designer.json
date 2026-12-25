@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "implementing",
   "title": "Formant Activation VAD: Round Designer for the Specialists",
-  "summary": "A training program sets rounds, order, minutes, method and lookback for every specialist network, and the training window shows its progress.",
+  "summary": "A training program sets rounds, order, minutes, method and lookback for every specialist network, and the application shows its progress.",
   "source_md": "docs/plans/fp1_round_designer_plan.md",
   "research": [
     {
@@ -63,18 +63,18 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/training_program/training_program.py",
-      "doc": "A row is a round, a column one of the four sounds or what they become; cells may be empty.",
+      "doc": "A row is a stage, a column one of the four sounds or what they become; cells may be empty.",
       "attributes": [],
       "methods": [
         {
           "name": "m_add",
-          "signature": "(steps: dict[str, ProgramStep], repeat: int=1) -> 'TrainingProgram'",
-          "doc": "Append a round; returns the program."
+          "signature": "(steps: dict[str, ProgramStep]) -> 'TrainingProgram'",
+          "doc": "Append a stage; returns the program."
         },
         {
-          "name": "m_rounds",
+          "name": "m_stages",
           "signature": "() -> list[list[tuple[str, ProgramStep]]]",
-          "doc": "Return every round that is played, each with its steps in the order of their start."
+          "doc": "Return the steps of every stage in the order of their start."
         },
         {
           "name": "m_problem",
@@ -84,7 +84,7 @@
         {
           "name": "m_minutes",
           "signature": "(runners: int, first: int=0) -> float",
-          "doc": "Return about how long the rounds from the given one take with so many runners."
+          "doc": "Return how long the stages from the given one take at least: one round of each."
         }
       ]
     },
@@ -125,8 +125,8 @@
       "methods": [
         {
           "name": "m_order",
-          "signature": "(step: ProgramStep) -> bool",
-          "doc": "Write down what this step has to do; later changes of the program do not reach it."
+          "signature": "(step: ProgramStep, after: int=0) -> bool",
+          "doc": "Write down what this training has to do; later changes do not reach it."
         },
         {
           "name": "m_done",
@@ -282,7 +282,7 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/program_table/program_table.py",
-      "doc": "Clicking a cell picks its step, clicking a + adds one. A repeated round is one row, which",
+      "doc": "Clicking a cell picks its step, clicking a + adds one.",
       "attributes": [],
       "methods": [
         {
@@ -298,34 +298,13 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/step_editor/step_editor.py",
-      "doc": "A typed value counts after Return or when the field is left. What cannot be used is said",
+      "doc": "Three cards beside each other: how it trains, until when, and what its sound needs.",
       "attributes": [],
       "methods": [
         {
           "name": "m_show",
-          "signature": "(program: TrainingProgram, picked: tuple[int, str]) -> bool",
-          "doc": "Show a step; fields that were typed in and not finished stay as they are."
-        }
-      ]
-    },
-    {
-      "name": "StepProgress",
-      "stereotype": "class",
-      "change": "new",
-      "layer": "vad_training",
-      "module": "tools/vad_training/step_progress/step_progress.py",
-      "doc": "The curve belongs to the whole column, words, generations and drawing to the picked step.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_show",
-          "signature": "(program: TrainingProgram, rows: list[dict[str, dict[str, Any]]], column: str, row: dict[str, Any] | None) -> bool",
-          "doc": "Show a column, and in it the step whose row is given."
-        },
-        {
-          "name": "m_turn",
-          "signature": "(name: str) -> bool",
-          "doc": "Show the curve or the network; both have the whole place."
+          "signature": "(program: TrainingProgram, picked: tuple[int, str], values: dict[str, float | None] | None=None) -> bool",
+          "doc": "Show a step; values are what its network reaches now, by the names of the goals."
         }
       ]
     },
@@ -346,7 +325,7 @@
         {
           "name": "m_change",
           "signature": "(program: TrainingProgram) -> str",
-          "doc": "Change what has not begun of the newest program; returns why not, or an empty text."
+          "doc": "Change stages that are not over; returns why that is not possible, or an empty text."
         },
         {
           "name": "m_start",
@@ -493,21 +472,17 @@
     },
     {
       "id": "R3",
-      "title": "The designer in the training window",
+      "title": "The table and the editor of the designer",
       "layer": "tools",
       "files": [
-        "tools/vad_training/specialists_tab/specialists_tab.py",
         "tools/vad_training/program_table/program_table.py",
-        "tools/vad_training/step_editor/step_editor.py",
-        "tools/vad_training/step_progress/step_progress.py"
+        "tools/vad_training/step_editor/step_editor.py"
       ],
       "tests": [
-        "RD-T-16",
-        "RD-T-17",
-        "RD-T-18",
-        "RD-T-19",
-        "RD-T-20",
-        "RD-T-21"
+        "RD-T-05",
+        "RD-T-06",
+        "RD-T-07",
+        "RD-T-08"
       ],
       "gate": "tests pass"
     }
@@ -548,8 +523,8 @@
     {
       "id": "RD-T-05",
       "file": "tests/test_tools/test_training_program.py",
-      "name": "test_order_and_repeats",
-      "verifies": "A row counts as often as it repeats; sounds go by their place, the whole comes last.",
+      "name": "test_order",
+      "verifies": "Sounds go by their place, the whole network comes last.",
       "threshold": "",
       "status": "written"
     },
@@ -565,7 +540,7 @@
       "id": "RD-T-07",
       "file": "tests/test_tools/test_training_program.py",
       "name": "test_standard_programs",
-      "verifies": "All three can be played from nothing; the standard one is what was asked for.",
+      "verifies": "All three can be played from nothing; every stage of the standard one asks for more.",
       "threshold": "",
       "status": "written"
     },
@@ -605,7 +580,7 @@
       "id": "RD-T-12",
       "file": "tests/test_tools/test_specialist_round.py",
       "name": "test_ends_early",
-      "verifies": "At the share that was asked for, a step at work is told to finish, once.",
+      "verifies": "At all goals that were asked for, a step at work is told to finish, once.",
       "threshold": "",
       "status": "written"
     },
@@ -632,54 +607,6 @@
       "verifies": "Nothing is handed on after a stop; the second start ends the step.",
       "threshold": "",
       "status": "written"
-    },
-    {
-      "id": "RD-T-16",
-      "file": "tests/test_tools/test_specialists_tab.py",
-      "name": "test_shows_a_program_at_work",
-      "verifies": "Every cell says how its step stands; the picked one has curve, list and words.",
-      "threshold": "",
-      "status": "written"
-    },
-    {
-      "id": "RD-T-17",
-      "file": "tests/test_tools/test_specialists_tab.py",
-      "name": "test_edits_a_program",
-      "verifies": "Fields, new steps and whole rounds; nonsense is refused in words and put back.",
-      "threshold": "",
-      "status": "written"
-    },
-    {
-      "id": "RD-T-18",
-      "file": "tests/test_tools/test_specialists_tab.py",
-      "name": "test_button",
-      "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
-      "threshold": "",
-      "status": "written"
-    },
-    {
-      "id": "RD-T-19",
-      "file": "tests/test_tools/test_specialists_tab.py",
-      "name": "test_lookback_inputs_have_names",
-      "verifies": "Only those in use are drawn, with band, meaning and time.",
-      "threshold": "",
-      "status": "written"
-    },
-    {
-      "id": "RD-T-20",
-      "file": "tests/test_tools/test_specialists_tab.py",
-      "name": "test_curve_places",
-      "verifies": "A step is as wide as its minutes; one half done fills half of it.",
-      "threshold": "",
-      "status": "written"
-    },
-    {
-      "id": "RD-T-21",
-      "file": "tests/test_tools/test_specialists_tab.py",
-      "name": "test_empty_page",
-      "verifies": "Before the first round there are no cards, and nothing is written.",
-      "threshold": "",
-      "status": "written"
     }
   ],
   "decisions": [
@@ -692,5 +619,5 @@
       "text": "Own sound 60 %, other voices 30 %, noise 10 %; a voice above 80 % certainty opens whatever noise says (your decision; the numbers are the reading used here)."
     }
   ],
-  "progress": "Built and tested (R1 to R3). A first real program waits for the user's start."
+  "progress": "Built and tested (R1 to R3). Repeats and the tab were replaced by stages and an application of its own (plan FP1-STUDIO)."
 }
