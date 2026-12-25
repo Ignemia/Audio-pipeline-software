@@ -284,7 +284,7 @@ class ModelsPage:
             name = self.__m_view.get()
             if name == self.PROGRESS:
                 same = [one for one in entries if one["program"] == entry["program"]
-                        and one["home"] is not None and one["folder"] == one["home"].m_path]
+                        and (one["home"] is None or one["folder"] == one["home"].m_path)]
                 self.__m_steps = Models_Curve(self.__m_store, list(reversed(same)))
                 self.__m_progress.m_show(self.__m_steps)
             elif name == self.WINNERS:

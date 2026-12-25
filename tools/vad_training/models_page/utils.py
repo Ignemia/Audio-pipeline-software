@@ -33,7 +33,8 @@ def Models_Card(
         planned = [(stage, steps[column]) for stage, steps in enumerate(rows, 1)
                    if column in steps]
         if not planned:
-            return value, ("not in the program", T.MUTED), ""
+            words = "not in the program" if rows else "no program was started yet"
+            return value, (words, T.MUTED), ""
         open_ = [cell for cell in planned if not cell[1]["over"]]
         stage, row = (open_ or begun or planned)[0 if open_ else -1]
         words, tone = ProgramCell.s_Words(row["step"], row)
@@ -85,12 +86,13 @@ def Models_Curve(store: EvolutionRunStore, entries: list[dict[str, Any]]) -> lis
         for entry in entries:
             home, records = entry["home"], store.m_read_history(Path(entry["folder"]))
             values = [value for value in map(Models_Right, records) if value is not None]
-            step = home.m_step()
+            step = home.m_step() if home is not None else None
+            place = f"{home.m_stage}.{home.m_turn} \u00b7 " if home is not None else ""
             steps.append({
                 "key": entry["key"], "colour": methods[entry["method"]], "values": values,
-                "name": f"{home.m_stage}.{home.m_turn} \u00b7 {entry['method']}", "used": 1.0,
+                "name": place + entry["method"], "used": 1.0,
                 "minutes": max(1.0, step.m_time() if step else 1.0),
-                "goal": home.m_planned().m_goals.m_right / 100.0,
+                "goal": home.m_planned().m_goals.m_right / 100.0 if home is not None else 0.0,
             })
         return steps
     except Exception as exc:

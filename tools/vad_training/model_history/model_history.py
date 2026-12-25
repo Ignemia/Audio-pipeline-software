@@ -49,7 +49,8 @@ class ModelHistory:
             status = EvolutionRunFolder(folder).m_read_status()
             done = home.m_done() if home is not None else None
             step = home.m_step() if home is not None else None
-            method = step.m_method.value if step is not None else "hybrid"
+            kind = str(status.get("kind", "hybrid"))  # of rounds without a program
+            method = step.m_method.value if step is not None else kind
             if folder.name == SoundTrainer.SMALL:
                 method = "hybrid"
             elif folder.name == NetworkAssembler.GRU:
