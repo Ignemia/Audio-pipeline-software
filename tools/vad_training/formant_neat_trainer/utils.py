@@ -5,6 +5,7 @@ import json
 import math
 import pickle
 import random
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import Champion_Vary
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.growth_surge import GrowthSurge
 from tools.vad_training.liked_network import LikedNetwork
@@ -235,11 +237,19 @@ def Formant_Deal(
 def Formant_Errors(
     evaluator: PopulationEvaluator, members: list[Any], groups: list[np.ndarray],
     batches: list[tuple[np.ndarray, np.ndarray, np.ndarray]],
+    link: EvolutionRunFolder | None = None,
 ) -> np.ndarray:
-    """Return the error of every candidate on the scenes of its batch."""
+    """Return the error of every candidate on the scenes of its batch.
+
+    With the run's folder the window learns how many batches are done and how long one takes.
+    """
     try:
         errors, large = np.zeros(len(members)), Population_Outliers(members)
-        for group, batch in zip(groups, batches, strict=True):
+        began = time.perf_counter()
+        for done, (group, batch) in enumerate(zip(groups, batches, strict=True)):
+            if link is not None:
+                pace = (time.perf_counter() - began) / max(1, done)
+                link.m_write_status(tested=done, batch_seconds=round(pace, 1))
             for part in (group[~large[group]], group[large[group]]):
                 if not part.size:
                     continue

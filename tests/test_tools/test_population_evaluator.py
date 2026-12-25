@@ -9,6 +9,7 @@ import pytest
 
 from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Deal,
@@ -267,7 +268,10 @@ class TestPopulationEvaluator:
             batches = [(part, labels, np.full((2, 10), np.nan)) for part in sound]
             groups = Formant_Deal(np.random.default_rng(1), genomes, [genomes[5].key], 2)
             assert groups[0][0] == 5 and sorted(np.concatenate(groups)) == list(range(6))
-            errors = Formant_Errors(judge, genomes, groups, batches)
+            link = EvolutionRunFolder(tmp_path / "run")
+            errors = Formant_Errors(judge, genomes, groups, batches, link)
+            told = link.m_read_status()
+            assert told["tested"] == 1 and told["batch_seconds"] >= 0.0, "for the window"
             for group, batch in zip(groups, batches, strict=True):
                 assert judge.m_compile([genomes[index] for index in group])
                 assert errors[group] == pytest.approx(judge.m_evaluate(*batch), abs=1e-5)

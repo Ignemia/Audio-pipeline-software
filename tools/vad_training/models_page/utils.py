@@ -145,3 +145,32 @@ def Models_Facts(
         return ""
     finally:
         pass
+
+
+def Models_Waiting(entry: dict[str, Any], row: dict[str, Any], start: dict[str, Any] | None) -> str:
+    """Return what a training does that has no network yet, and what is drawn instead."""
+    try:
+        status = row["status"]
+        count, batches = int(status.get("population", 0)), int(status.get("batches", 0))
+        lines = ["No result yet."]
+        if count:
+            lines.append(f"The first generation is tested: {count:,} networks.")
+        if "tested" in status and batches:
+            done = int(status["tested"])
+            lines.append(f"{done} of {batches} parts done")
+            if done:
+                left = (batches - done) * float(status["batch_seconds"]) / 60.0
+                lines.append(f"First result in about {max(1, round(left))} min")
+        lines.append("Its best network and the numbers appear when that is complete.")
+        if start is not None:
+            lines += ["", "Drawn is the network it starts from:"]
+            value = start["values"].get("right")
+            if value is not None:
+                lines.append(f"program {start['program']}, right {value:.1f} % as counted then")
+        lines += ["", f"{entry['method']} \u00b7 at most {entry['home'].m_step().m_minutes:g} min, "
+                  "ends after a complete generation"]
+        return "\n".join(lines)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return "No result yet."
+    finally:
+        pass
