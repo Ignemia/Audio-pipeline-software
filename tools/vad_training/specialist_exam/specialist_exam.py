@@ -7,45 +7,60 @@ import numpy as np
 from src.dsp_core import VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
-from tools.vad_training.training_rating.utils import Rating_Settled
+from tools.vad_training.specialist_feature_store import SpecialistFeatureStore
+from tools.vad_training.training_rating import TrainingRating
 
 
 class SpecialistExam:
-    """Recognising the own sound counts half, refusing the others the other half.
+    """The same questions as in training, with the same importance, sound by sound.
 
-    So a network that always says no is right in 50 %, however rare its sound is. Every other
-    sound counts the same. Within a second after a change of voice nothing is asked, like in the
-    rating of the kinds.
+    Every other voice counts the same, however rare it is. "later" asks once more, but only from
+    a second after a voice began: a held note cannot be told from a word much earlier.
     """
 
     GOAL: float = 0.95
     HOPED: float = 0.98
+    LATER_HOPS: int = 50
 
     @staticmethod
-    def s_Measure(outputs: np.ndarray, labels: np.ndarray, kind: VoiceKind) -> dict[str, Any]:
-        """Return the shares of right moments: "right", "own" and per other sound "refused".
+    def s_Measure(
+        outputs: np.ndarray, labels: np.ndarray, kind: VoiceKind, rule: TrainingRating,
+        apart_ms: float = 0.0,
+    ) -> dict[str, Any]:
+        """Return the shares of right moments: "right", "later", "own", per sound "refused".
 
-        outputs is (scenes, hops, outputs) of the specialist, labels the usual VoiceKind per hop.
-        A sound that the scenes do not hold is None and left out.
+        outputs is (scenes, hops, outputs) of the specialist, labels the usual VoiceKind per hop,
+        rule the specialist's. A sound that the scenes do not hold is None and left out.
         """
         try:
             burn = K.BURN_IN_HOPS
-            asked = (Rating_Settled(labels.astype(np.int8)) | (labels == 0))[:, burn:]
-            told, yes = labels[:, burn:], outputs[:, burn:, N.OPEN] > 0.0
-            shares: dict[VoiceKind, float | None] = {}
-            for sound in VoiceKind:
-                mark = asked & (told == int(sound))
-                share = float(yes[mark].mean()) if mark.any() else None
-                shares[sound] = share if sound == kind or share is None else 1.0 - share
-            own = shares.pop(kind)
-            others = [share for share in shares.values() if share is not None]
-            known = own is not None and bool(others)
-            right = 0.5 * (own or 0.0) + 0.5 * sum(others) / len(others) if known else None
-            return {
-                "right": right, "own": own,
-                "refused": {sound.name.lower(): share for sound, share in shares.items()},
-                "reached": right is not None and right >= SpecialistExam.GOAL,
-            }
+            told = SpecialistFeatureStore.s_Labels(labels, kind, apart_ms)
+            long = SpecialistFeatureStore.s_Since(labels) >= SpecialistExam.LATER_HOPS
+            yes = outputs[:, burn:, N.OPEN] > 0.0
+
+            def Shares(asked: np.ndarray) -> tuple[float | None, dict[str, float | None], Any]:
+                """Return own share, refused shares and the share right of these moments."""
+                own: float | None = None
+                refused: dict[str, float | None] = {}
+                for sound in VoiceKind:
+                    code = SpecialistFeatureStore.MINE if sound == kind else -int(sound)
+                    mark = (asked & (told == code) & (labels == int(sound)))[:, burn:]
+                    share = float(yes[mark].mean()) if mark.any() else None
+                    if sound == kind:
+                        own = share
+                    else:
+                        refused[sound.name.lower()] = None if share is None else 1.0 - share
+                noise = refused.get(VoiceKind.NONE.name.lower())
+                voices = [share for name, share in refused.items()
+                          if share is not None and name != VoiceKind.NONE.name.lower()]
+                others = sum(voices) / len(voices) if voices else None
+                known = own is not None and (others is not None or noise is not None)
+                return own, refused, rule.m_right(own, others, noise) if known else None
+
+            own, refused, right = Shares(np.ones(labels.shape, dtype=bool))
+            _, _, later = Shares(long | (labels == 0))
+            return {"right": right, "later": later, "own": own, "refused": refused,
+                    "reached": right is not None and right >= SpecialistExam.GOAL}
         except Exception as exc:
             raise ValueError(f"specialist cannot be measured: {exc}") from exc
         finally:

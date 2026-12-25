@@ -29,3 +29,12 @@ class FormantModelKind(Enum):
     GUIDED = "guided"
     HYBRID = "hybrid"
     GRU = "gru"
+
+
+class TrainingMethod(Enum):
+    """What a step of a training program does."""
+
+    NEAT = "neat"
+    HYBRID = "hybrid"
+    GRU = "gru"
+    JOIN = "join"  # only puts the four networks together

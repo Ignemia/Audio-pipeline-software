@@ -8,10 +8,15 @@ import pytest
 
 from src.dsp_core import VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from src.dsp_nodes.formant_vad import LookbackNetwork
 from tests.test_tools.test_hybrid_trainer import TestHybridTrainer as App
 from tests.test_tools.test_population_evaluator import TestPopulationEvaluator as Networks
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
-from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.network_shape import NetworkShape
+from tools.vad_training.population_evaluator.utils import (
+    Population_Genome_Weights,
+    Population_Size,
+)
 from tools.vad_training.specialist_founder import SpecialistFounder
 from tools.vad_training.specialist_joiner import SpecialistJoiner
 from tools.vad_training.specialist_readout import SpecialistReadout
@@ -24,7 +29,7 @@ class TestSpecialistJoiner:
     """The joined network is calculated by the app's own code."""
 
     SETTING: dict[str, float] = {
-        "sharp_speech": 4.0, "sharp_whisper": 8.0, "sharp_singing": 3.0, "keep_closed": 0.5,
+        "sharp_speech": 4.0, "sharp_whisper": 8.0, "sharp_singing": 3.0, "sure": 0.8,
     }
 
     @staticmethod
@@ -62,31 +67,93 @@ class TestSpecialistJoiner:
         finally:
             pass
 
-    def test_a_detected_voice_always_opens(self) -> None:
-        """Whatever noise says; and noise alone can neither open nor override a voice."""
+    def test_a_sure_voice_always_opens(self) -> None:
+        """Whatever noise says; and noise alone can neither open nor override a sure voice."""
         try:
             dice = np.random.default_rng(7)
             answers = dice.uniform(-1.0, 1.0, (200_000, 4))
             answers[:50_000] = np.sign(answers[:50_000]) * 0.999  # everybody is sure
             answers[50_000:90_000, 0] = 0.999
-            detected = (answers[:, 1:] > 1e-6).any(axis=1)
             away = (answers[:, 1:] < -0.7).all(axis=1)
-            assert detected.any() and away.any()
-            for hold in SpecialistReadout.KEEP_CLOSED:
+            names = [SpecialistReadout.s_Name(kind) for kind in SpecialistReadout.VOICES]
+            for sure in (0.5, 0.8, 0.95):
+                heard = (answers[:, 1:] > SpecialistReadout.s_Level(sure)).any(axis=1)
+                assert heard.any() and away.any()
                 for sharp in SpecialistReadout.SHARPNESS:
-                    names = [SpecialistReadout.s_Name(kind) for kind in SpecialistReadout.VOICES]
-                    setting = {**dict.fromkeys(names, sharp), "keep_closed": hold}
+                    setting = {**dict.fromkeys(names, sharp), "sure": sure}
                     found = SpecialistReadout.s_Answers(answers, setting)
-                    assert (found[detected, 0] > 0.0).all()
+                    assert (found[heard, 0] > 0.0).all()
                     assert (found[away, 0] < 0.0).all()
                     assert np.array_equal(found[:, 1:] > 0.0, answers[:, 1:] > 0.0)
-            unsure = np.array([[0.99, -0.02, -0.99, -0.99], [-0.99, -0.02, -0.99, -0.99]])
-            gate = SpecialistReadout.s_Answers(unsure, self.SETTING)[:, 0]
-            assert gate[0] < 0.0 < gate[1], "for an unsure voice noise decides"
         except Exception:
             raise
         finally:
             pass
+
+    def test_the_users_example(self) -> None:
+        """Speech 60 %, singing 40 %, whisper 70 %: open, but closed when noise is at 90 %."""
+        try:
+            def Gate(**certain: float) -> float:
+                """Return the gate for certainties of noise, speech, whisper and singing."""
+                order = [certain[name] for name in ("noise", "speech", "whisper", "singing")]
+                answers = np.log(np.array(order) / (1.0 - np.array(order))) / N.LOGIT_GAIN
+                return float(SpecialistReadout.s_Answers(answers[None], self.SETTING)[0, 0])
+
+            unsure = {"speech": 0.6, "whisper": 0.7, "singing": 0.4}
+            assert Gate(noise=0.1, **unsure) > 0.0 > Gate(noise=0.9, **unsure)
+            assert Gate(noise=0.99, **{**unsure, "whisper": 0.85}) > 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_different_lookbacks_side_by_side(self, tmp_path: Path) -> None:
+        """Each part hears its own times in the joined network, as it did alone."""
+        try:
+            parts, bands = self.c_Parts(tmp_path), np.zeros(10)
+            times: dict[VoiceKind, tuple[float, ...]] = {
+                     VoiceKind.NONE: (), VoiceKind.SPEECH: (400.0,), VoiceKind.WHISPER: (100.0,),
+                     VoiceKind.SINGING: (400.0,)}
+            sound = np.random.default_rng(5).normal(0.0, 1.0, (60, K.BAND_COUNT))
+            alone = []
+            for kind in VoiceKind:
+                if times[kind]:  # some links hear the past instead of the present
+                    links = parts[kind].connections
+                    for place, ends in enumerate([ends for ends in links if ends[0] < 0]):
+                        link = links.pop(ends)
+                        link.key = (ends[0] - 16 * (1 + place % 2), ends[1])
+                        links[link.key] = link
+                alone.append(self.c_App(parts[kind], sound, times[kind])[:, 0])
+            every = SpecialistJoiner.s_Lookback(times)
+            assert every == (100.0, 400.0)
+            whole = SpecialistJoiner.s_Join(parts, self.SETTING, bands, times)
+            found = self.c_App(whole, sound, every)
+            wanted = SpecialistReadout.s_Answers(np.stack(alone, axis=-1), self.SETTING)
+            assert np.abs(found[:, :4] - wanted).max() < 1e-6
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_App(genome: Any, sound: np.ndarray, times: tuple[float, ...]) -> np.ndarray:
+        """Return what the app computes from the 16 bands, lookback included."""
+        try:
+            NetworkShape.s_Use(times)
+            inputs, out = NetworkShape.s_Inputs(), np.zeros(N.OUTPUT_COUNT)
+            weights = Population_Genome_Weights(
+                genome, np.zeros(inputs), np.ones(inputs), N.OUTPUT_COUNT
+            )
+            assert weights.m_lookback_ms == times
+            network, rows = LookbackNetwork(weights), []
+            for hop in sound:
+                assert network.m_step_into(hop, out)
+                rows.append(out.copy())
+            return np.array(rows)
+        except Exception:
+            raise
+        finally:
+            NetworkShape.s_Use()
 
     def test_fit_prefers_what_helps(self) -> None:
         """With good answers the fitted setting names and opens nearly everything right."""

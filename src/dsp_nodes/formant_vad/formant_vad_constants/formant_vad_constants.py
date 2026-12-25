@@ -11,6 +11,7 @@ class FormantVadConstants:
     MODEL_DIR_REL: str = "assets/models"
     REPO_MARKER_FILE: str = "pyproject.toml"
     SCHEMA_VERSION: int = 3  # 1 and 2 had eleven outputs and knew no kinds of voice
+    SCHEMA_LOOKBACK: int = 4  # a network that also hears what the bands did a moment ago
     MAX_FILE_BYTES: int = 1048576
     MAIN_NETWORK: str = "main"
     KEY_SCHEMA: str = "schema"
@@ -20,6 +21,8 @@ class FormantVadConstants:
 
     # Network limits: they bound the work per 20 ms hop.
     INPUT_COUNT: int = 16
+    HOP_MS: float = 20.0
+    LOOKBACK_MOST_MS: float = 2000.0
     OUTPUT_COUNT: int = 14
     OPEN: int = 0  # this output opens the gate; the next ones are the kinds, as in VoiceKind
     KIND_COUNT: int = 3

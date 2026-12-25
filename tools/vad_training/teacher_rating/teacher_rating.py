@@ -50,7 +50,7 @@ class TeacherRating(TrainingRating):
     def m_is_loud(self, facts: dict[str, Any]) -> bool:
         """True when too much noise is let through for this version to go on."""
         try:
-            return float(facts["open_noise"]) >= self.LOUDEST
+            return not self.m_is_specialist() and float(facts["open_noise"]) >= self.LOUDEST
         except (KeyError, TypeError, ValueError):
             return True
         finally:
@@ -69,6 +69,8 @@ class TeacherRating(TrainingRating):
     def m_rate(self, facts: dict[str, Any]) -> float:
         """Return how useful this GRU is as a teacher, 0 to 1."""
         try:
+            if self.m_is_specialist():  # it answers the one question itself
+                return super().m_rate(facts)
             power = self.m_speech_power / len(self.KINDS)
             score = self.s_Mean(
                 [(facts[f"open_{kind}"], power) for kind in self.KINDS] + self.m_kind_parts(facts)

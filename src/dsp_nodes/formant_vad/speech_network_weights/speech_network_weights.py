@@ -26,6 +26,7 @@ class SpeechNetworkWeights:
     KEY_HOLD: str = "hold_links"
     KEY_RESET: str = "reset_links"
     KEY_RESET_BIAS: str = "reset_bias"
+    KEY_LOOKBACK: str = "lookback_ms"  # times of the inputs behind the 16 bands
 
     def __init__(
         self,
@@ -37,10 +38,12 @@ class SpeechNetworkWeights:
         leak: np.ndarray,
         output_count: int,
         gates: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
+        lookback_ms: tuple[float, ...] = (),
     ) -> None:
         """Store the arrays; raises ValueError when they do not form a valid network.
 
-        gates holds the hold weights, the reset weights and the reset biases.
+        gates holds the hold weights, the reset weights and the reset biases. lookback_ms are the
+        times of the inputs that LookbackInputs adds to the 16 bands.
         """
         try:
             self.m_mean: np.ndarray = np.asarray(mean, dtype=np.float64)
@@ -50,6 +53,7 @@ class SpeechNetworkWeights:
             self.m_bias: np.ndarray = np.asarray(bias, dtype=np.float64)
             self.m_leak: np.ndarray = np.asarray(leak, dtype=np.float64)
             self.m_output_count: int = output_count
+            self.m_lookback_ms: tuple[float, ...] = tuple(float(time) for time in lookback_ms)
             blank = np.zeros_like(self.m_weights)
             hold, reset, open_bias = gates or (blank, blank, np.zeros_like(self.m_bias))
             self.m_hold: np.ndarray = np.asarray(hold, dtype=np.float64)
@@ -71,6 +75,10 @@ class SpeechNetworkWeights:
             nodes, inputs = self.m_layers.shape[0], self.m_mean.shape[0]
             if not 1 <= nodes <= K.MAX_NODES or not 1 <= inputs <= K.MAX_NODES:
                 return f"{nodes} nodes and {inputs} inputs are outside the limits"
+            if self.m_lookback_ms and inputs != K.INPUT_COUNT * (1 + 2 * len(self.m_lookback_ms)):
+                return f"{inputs} inputs do not fit the lookback times"
+            if any(not 0.0 < time <= K.LOOKBACK_MOST_MS for time in self.m_lookback_ms):
+                return "a lookback time is outside the limits"
             if self.m_std.shape != (inputs,) or self.m_weights.shape != (nodes, inputs + nodes):
                 return "feature or weight arrays have the wrong shape"
             if not self.m_hold.shape == self.m_weights.shape == self.m_reset.shape:
@@ -124,6 +132,7 @@ class SpeechNetworkWeights:
                     raw[keys.KEY_LEAK],
                     int(raw[keys.KEY_OUTPUTS]),
                     (matrices[0], matrices[1], raw.get(keys.KEY_RESET_BIAS, np.zeros(nodes))),
+                    tuple(raw.get(keys.KEY_LOOKBACK, ())),
                 ),
                 K.MSG_MODEL_OK,
             )
@@ -188,6 +197,7 @@ class SpeechNetworkWeights:
                 self.KEY_OUTPUTS: self.m_output_count,
                 self.KEY_LINKS: self.s_Links(self.m_weights),
                 **(gates if self.m_is_gated() else {}),
+                **({self.KEY_LOOKBACK: list(self.m_lookback_ms)} if self.m_lookback_ms else {}),
             }
         except Exception:
             return {}

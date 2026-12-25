@@ -1,8 +1,6 @@
-"""The specialists' own kind of training: planning, runner limit, stopping and joining."""
+"""The specialists' round: order, runner limit, retries, changes on the way, and the real work."""
 
-import json
 import pickle
-import shutil
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -13,14 +11,19 @@ import pytest
 from src.dsp_core import VoiceKind
 from tests.test_tools.test_specialist_joiner import TestSpecialistJoiner as Joined
 from tools.vad_training import specialist_round as package
+from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.enums import TrainingMethod as M
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
-from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
-from tools.vad_training.specialist_feature_store import SpecialistFeatureStore
+from tools.vad_training.method_handover import MethodHandover
+from tools.vad_training.network_shape import NetworkShape
+from tools.vad_training.program_step import ProgramStep
+from tools.vad_training.sound_trainer import SoundTrainer
 from tools.vad_training.specialist_round import SpecialistRound
-from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.step_folder import StepFolder
+from tools.vad_training.training_program import TrainingProgram
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_run_queue.utils import Queue_Beat
 from tools.vad_training.training_settings import TrainingSettings
@@ -45,7 +48,6 @@ class TestSpecialistRound:
         finally:
             pass
 
-
     @staticmethod
     def c_Leader(folder: Path, patch: pytest.MonkeyPatch) -> Path:
         """Let a made-up network be the best one of the normal rounds."""
@@ -53,13 +55,12 @@ class TestSpecialistRound:
             path = folder / "leader.pkl"
             path.write_bytes(pickle.dumps((0.1, Joined.c_Parts(folder)[VoiceKind.SPEECH])))
             found = {"name": "NEAT 1", "file": str(path), "rating": 0.8}
-            patch.setattr(module.ChampionSeeder, "m_find", lambda *_: found)
+            patch.setattr(ChampionSeeder, "m_find", lambda *_: found)
             return path
         except Exception:
             raise
         finally:
             pass
-
 
     @staticmethod
     def c_Scenes(folder: Path) -> Path:
@@ -80,148 +81,262 @@ class TestSpecialistRound:
         finally:
             pass
 
-
-    def test_plan_and_new_round(self, tmp_path: Path) -> None:
-        """Four runs with a rule of their own; an open round goes on, a complete one is kept."""
+    @staticmethod
+    def c_Program(name: str = "mine") -> TrainingProgram:
+        """Two rounds of all four sounds, then the whole network."""
         try:
-            special, store = self.c_Round(tmp_path)
-            assert special.m_specialists() == [] and special.m_plan(5.0)
-            rows = special.m_specialists()
-            assert [row["name"] for row in rows] == ["Speech", "Whisper", "Singing", "Noise"]
-            assert not (store.m_root / "phases.json").exists(), "the normal plan is left alone"
-            assert TrainingRating.s_Load(special.m_root).m_kinds_power == 0.0
-            assert not special.m_plan(5.0), "an open round goes on"
-            small = Path(special.m_result(SpecialistRound.SMALL)["folder"])
-            EvolutionRunFolder(small).m_write_status(state="finished")
-            assert special.m_plan(5.0)
-            assert "round2" in special.m_specialists()[0]["folder"] and small.is_dir()
+            row = {sound: ProgramStep(M.HYBRID) for sound in TrainingProgram.SOUNDS}
+            made = TrainingProgram(name).m_add({**row, "noise": ProgramStep(M.HYBRID, m_place=1),
+                                                "speech": ProgramStep(M.HYBRID, m_place=2)})
+            return made.m_add({**row, "joined": ProgramStep(M.JOIN), "small": ProgramStep()})
         except Exception:
             raise
         finally:
             pass
 
+    @staticmethod
+    def c_Best(folder: Path, sound: str, genome: Any) -> Path:
+        """Let a sound have a network."""
+        try:
+            (folder / sound).mkdir(parents=True, exist_ok=True)
+            path = folder / sound / EvolutionRunFolder.FRONT_RUNNER
+            path.write_bytes(pickle.dumps((0.1, genome)))
+            return path
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_start_is_refused_while_rounds_train(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Never both kinds at once, never twice, and not without a network to start from."""
+        """Never both kinds at once, never twice, and never what cannot be played."""
         try:
             started: list[Any] = []
             monkeypatch.setattr(module, "Queue_Spawn", lambda *part: started.append(part))
             special, store = self.c_Round(tmp_path)
-            assert "Train NEAT" in special.m_start(2, 5.0)
-            self.c_Leader(tmp_path, monkeypatch)
+            assert special.m_rows() == [] and special.m_program() is None
+            assert "empty" in special.m_start(2, TrainingProgram("nothing"))
             Queue_Beat(store.m_root / TrainingRunQueue.STATE_FILE)
-            assert special.m_start(2, 5.0) == SpecialistRound.BUSY and not started
+            assert special.m_start(2, self.c_Program()) == SpecialistRound.BUSY and not started
             (store.m_root / TrainingRunQueue.STATE_FILE).unlink()
-            assert special.m_start(2, 5.0) == "" and len(started) == 1
+            assert special.m_start(2, self.c_Program()) == "" and len(started) == 1
             command = started[0][0]
             assert command[command.index("--runners") + 1] == "2"
-            assert special.m_is_active() and "already" in special.m_start(2, 5.0)
+            assert special.m_is_active() and "already" in special.m_start(2, self.c_Program())
             assert not TrainingRunQueue(store, tmp_path).m_start_queue({"neat": 1})
-            assert len(started) == 1
+            assert not (store.m_root / "phases.json").exists(), "the normal plan is left alone"
         except Exception:
             raise
         finally:
             pass
 
-
-    def test_runner_limit_order_and_retry(
+    def test_goes_on_or_begins_anew(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """At most as many as set; a crash gets one more try; joining comes last and alone."""
+        """An open program goes on, changed where nothing began; another one is a new round."""
+        try:
+            monkeypatch.setattr(module, "Queue_Spawn", lambda *_: None)
+            special, _ = self.c_Round(tmp_path)
+
+            def Start(program: TrainingProgram, again: bool = False) -> str:
+                """Start as if the last process had ended."""
+                (special.m_root / TrainingRunQueue.STATE_FILE).unlink(missing_ok=True)
+                return special.m_start(1, program, again)
+
+            assert Start(self.c_Program()) == ""
+            folder = special.m_folder()
+            assert folder is not None and folder.name == "round1"
+            begun = StepFolder.s_Of(folder, "speech", 1)
+            assert begun.m_order(ProgramStep(M.HYBRID, 5.0)) and not begun.m_order(ProgramStep())
+            longer = self.c_Program().m_add({"speech": ProgramStep(M.GRU)})
+            longer.m_rows[0]["speech"] = ProgramStep(M.NEAT, 99.0)
+            assert Start(longer) == "" and special.m_folder() == folder
+            rows = special.m_rows()
+            assert len(rows) == 3 and rows[0]["speech"]["step"].m_minutes == 5.0, "as it began"
+            without = self.c_Program()
+            del without.m_rows[0]["speech"]
+            assert "has begun already" in Start(without)
+            other = self.c_Program()
+            other.m_sounds["speech"] = type(other.m_sounds["speech"])(100.0)
+            assert "hear something else" in Start(other)
+            assert Start(self.c_Program("another")) == ""
+            assert Path(str(special.m_folder())).name == "round2"
+            assert Start(self.c_Program("another"), again=True) == ""
+            assert Path(str(special.m_folder())).name == "round3"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_order_runner_limit_and_retry(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """At most as many as set; a round waits for the one before; the whole network is alone."""
         try:
             special, _ = self.c_Round(tmp_path)
-            self.c_Leader(tmp_path, monkeypatch)
-            special.m_plan(5.0)
-            most, begun, crashed = [0], [], [False]
+            folder = special.m_plan(self.c_Program())
+            most: dict[str, int] = {}
+            begun: list[str] = []
+            crashed: list[str] = []
+            self.c_Best(folder, "singing", None)
 
             def Spawn(command: list[str], *_: Any) -> Any:
-                """A process that ends after two looks; singing crashes the first time."""
-                name = command[command.index("--target") + 1] if "--target" in command else "small"
+                """A process that ends after two looks; two steps crash, one of them always."""
+                home, looks = StepFolder(Path(command[command.index("--run") + 1])), [0]
+                name = f"{home.m_column}{home.m_number}"
                 begun.append(name)
-                fails = name == "singing" and not crashed[0]
-                crashed[0] = crashed[0] or fails
-                looks, folder = [0], next(
-                    Path(f) for f in (*[r["folder"] for r in special.m_specialists()],
-                                      special.m_result("small")["folder"]) if Path(f).name == name
-                )
-                EvolutionRunFolder(folder).m_write_status(state="running")
+                fails = name == "singing2" or (name == "whisper1" and name not in crashed)
+                crashed.extend([name] if fails else [])
+                EvolutionRunFolder(home.m_path).m_write_status(state="running")
 
                 def Poll() -> int | None:
                     """End after a while."""
                     looks[0] += 1
-                    if looks[0] < 3:
-                        return None
                     if looks[0] == 3 and not fails:
-                        EvolutionRunFolder(folder).m_write_status(state="finished")
-                    return 0
+                        home.m_finish(right=0.8, rating=0.7)
+                    return None if looks[0] < 3 else 0
                 return SimpleNamespace(poll=Poll)
 
-            def Room(_: Any, __: Any, active: dict[str, Any], *___: Any) -> bool:
+            def Room(_: Any, due: dict[str, Any], active: dict[str, Any], *___: Any) -> bool:
                 """Always room; notes how many are at work."""
-                most[0] = max(most[0], len(active) + 1)
+                most[due["column"]] = max(most.get(due["column"], 0), len(active) + 1)
                 return True
 
             monkeypatch.setattr(module, "Queue_Spawn", Spawn)
             monkeypatch.setattr(module, "Queue_Has_Room", Room)
             monkeypatch.setattr(module, "Queue_Keep_Awake", bool)
             monkeypatch.setattr(module.TrainingRunQueue, "CHECK_SECONDS", 0.0)
-            assert special.m_run(2) == 0
-            assert most[0] == 2 and begun[-1] == "small" and begun.count("small") == 1
-            assert sorted(begun[:-1]) == ["noise", "singing", "singing", "speech", "whisper"]
-            assert not special.m_is_active()
-            folder = Path(special.m_specialists()[0]["folder"])
-            assert TrainingRating.s_Load(folder).m_kinds_power == 0.0
-            assert TrainingSettings.s_Load(folder, "hybrid").m_get("minutes") == 5.0
-            founder = EvolutionRunFolder(folder).m_read_file(SpecialistRound.FOUNDER)
-            assert LayerDepthBuilder.s_Driven(founder) == [0]
+            assert special.m_run(2) == 0 and special.m_is_complete()
+            assert max(most.values()) == 2 and most["joined"] == most["small"] == 1
+            assert begun[:2] == ["whisper1", "singing1"] or begun[0] in ("whisper1", "singing1")
+            assert begun.count("whisper1") == 2 and begun.count("singing2") == 2
+            last = max(place for place, name in enumerate(begun) if name.endswith("1"))
+            assert all(name.endswith("2") for name in begun[last + 1 :])
+            assert begun[-2:] == ["joined2", "small2"]
+            assert StepFolder.s_Of(folder, "singing", 2).m_done() == {
+                "failed": True, "better": False}
         except Exception:
             raise
         finally:
             pass
 
+    def test_ends_early(self, tmp_path: Path) -> None:
+        """At the share that was asked for, a step at work is told to finish, once."""
+        try:
+            special, _ = self.c_Round(tmp_path)
+            made = TrainingProgram("mine").m_add({"speech": ProgramStep(M.HYBRID, 20.0, 90.0)})
+            folder = StepFolder.s_Of(special.m_plan(made), "speech", 1)
+            folder.m_order(ProgramStep(M.HYBRID, 20.0, 90.0))
+            link, hidden = EvolutionRunFolder(folder.m_path), special
+            opened: Any = hidden
+            opened._SpecialistRound__m_active[str(folder.m_path)] = None
+            (folder.m_path / "history.jsonl").write_text(
+                '{"generation": 3, "best_dev_loss": 0.1}\n', encoding="utf-8")
+            for wrong, told in ((0.2, []), (0.09, ["finish"]), (0.05, [])):
+                link.m_write_status(state="running", facts={"opening_error": wrong})
+                opened._SpecialistRound__m_end_early(special.m_rows())
+                assert [command for command, _ in link.m_take_commands()] == told
+        except Exception:
+            raise
+        finally:
+            pass
 
-    def test_trains_joins_and_shrinks(
+    def test_best_network_is_handed_on(self, tmp_path: Path) -> None:
+        """A worse result does not replace it; earlier programs and other lookbacks can start."""
+        try:
+            parts, root = Joined.c_Parts(tmp_path), tmp_path / "runs" / "specialists"
+            rule = package.SpecialistRound  # only for its folder names
+            old = self.c_Best(root / "round1", "speech", parts[VoiceKind.SPEECH])
+            step = StepFolder.s_Of(root / "round2", "speech", 1)
+            handover = MethodHandover(step)
+            assert MethodHandover.s_Find(root / "round2", "speech") == old.parent
+            assert MethodHandover.s_Find(root / "round2", "noise") is None and rule.FOLDER
+            store = EvolutionRunStore(tmp_path / "runs")
+            genome, source = handover.m_start(ProgramStep(), store)
+            assert source == "round1" and set(genome.nodes) == set(parts[VoiceKind.SPEECH].nodes)
+            far = genome.connections[next(iter(genome.connections))]
+            far.key = (-40, 0)
+            genome.connections[far.key] = far
+            assert (-40, 0) not in MethodHandover.s_Fit(genome).connections, "nobody hears that"
+            NetworkShape.s_Use((400.0,))
+            assert (-40, 0) in MethodHandover.s_Fit(genome).connections
+
+            from tools.vad_training.specialist_rule import SpecialistRule
+            from tools.vad_training.training_rating import TrainingRating
+
+            given = SpecialistRule.s_Make(TrainingRating())
+            for wrong, better in ((0.3, True), (0.4, False), (0.2, True)):
+                made = tmp_path / f"made{wrong}"
+                made.mkdir()
+                for name in (MethodHandover.MODEL, EvolutionRunFolder.FRONT_RUNNER):
+                    (made / name).write_text(str(wrong), encoding="utf-8")
+                EvolutionRunFolder(made).m_write_status(facts={"opening_error": wrong})
+                assert handover.m_keep(made, given) == better
+            kept = root / "round2" / "speech" / MethodHandover.MODEL
+            assert kept.read_text(encoding="utf-8") == "0.2"
+        except Exception:
+            raise
+        finally:
+            NetworkShape.s_Use()
+
+    @staticmethod
+    def c_Quick(folder: Path, patch: pytest.MonkeyPatch) -> SpecialistRound:
+        """Return a round whose steps really train, but only for seconds, on the processor."""
+        try:
+            special, store = TestSpecialistRound.c_Round(folder)
+            TestSpecialistRound.c_Scenes(folder)
+            TestSpecialistRound.c_Leader(folder, patch)
+            patch.setattr("torch.cuda.is_available", lambda: False)
+            patch.setattr(ProgramStep, "MINUTES", (0.01, 10.0))
+            patch.setattr(SoundTrainer, "LEAST_MINUTES", 0.1)
+            quick = {"hybrid": {"train_seconds": 0.2, "scenes": 8, "excerpt": 1, "population": 6,
+                                "group": 6, "elites": 1},
+                     "neat": {"population": 60, "batches": 1},
+                     "gru": {"steps": 20, "generations": 2, "scenes": 8, "units": 16, "seeds": 1}}
+            for kind, values in quick.items():
+                plan = TrainingSettings(kind)
+                plan.m_change(values)
+                plan.m_save(store.m_root)
+            return special
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_all_methods_really_work(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The real work of the processes in a few seconds: a specialist, joining, shrinking."""
+        """NEAT, HYBRID, GRU and HYBRID again on one sound; then joining with GRU and shrinking."""
         try:
-            special, store = self.c_Round(tmp_path)
-            features = self.c_Scenes(tmp_path)
-            leader = self.c_Leader(tmp_path, monkeypatch)
-            monkeypatch.setattr("torch.cuda.is_available", lambda: False)
-            quick = TrainingSettings("hybrid")
-            quick.m_change({"train_seconds": 0.2, "scenes": 8, "excerpt": 1, "population": 6,
-                            "group": 6, "elites": 1})
-            quick.m_save(store.m_root)
-            special.m_plan(0.1)
-            assert special.m_minutes() == 0.1
-            assert special.m_join().m_is_err(), "nothing is trained yet"
-            speech = Path(special.m_specialists()[0]["folder"])
-            hidden: Any = special
-            hidden._SpecialistRound__m_prepare(speech, {"minutes": 0.1})
-            trainer = HybridTrainer(SpecialistFeatureStore(features, VoiceKind.SPEECH), speech)
-            done = trainer.m_evolve(0, str(speech / SpecialistRound.FOUNDER))
-            assert done.m_is_ok(), done.m_get_message()
-            made = EvolutionRunFolder(speech).m_read_genome()
-            assert LayerDepthBuilder.s_Driven(made) == [0], "still one answer after breeding"
-            for row in special.m_specialists()[1:]:
-                folder = Path(row["folder"])
-                folder.mkdir(parents=True)
-                shutil.copy(leader, folder / EvolutionRunFolder.FRONT_RUNNER)
-            joined = special.m_join()
-            assert joined.m_is_ok() and Path(str(joined.m_get_data())).is_file(), (
-                joined.m_get_message()
-            )
-            rows = special.m_specialists()
-            assert all(0.0 <= row["exam"]["right"] <= 1.0 for row in rows)
-            whole, small = (special.m_result(name) for name in ("joined", "small"))
-            assert whole["state"] == small["state"] == "finished"
-            assert small["size"]["links"] <= whole["size"]["links"]
-            assert whole["rating"] is not None and small["rating"] is not None
-            assert json.loads((speech / "exam.json").read_text("utf-8"))["refused"]
+            special = self.c_Quick(tmp_path, monkeypatch)
+            program = TrainingProgram("real")
+            for method in (M.NEAT, M.HYBRID, M.GRU, M.HYBRID):
+                program.m_add({"singing": ProgramStep(method, 0.1)})
+            program.m_add({"joined": ProgramStep(M.GRU, 0.1), "small": ProgramStep(M.HYBRID, 0.1)})
+            folder = special.m_plan(program)
+            for kind, part in Joined.c_Parts(tmp_path).items():
+                if kind != VoiceKind.SINGING:
+                    name = "noise" if kind == VoiceKind.NONE else kind.name.lower()
+                    self.c_Best(folder, name, part)
+            for number, steps in enumerate(program.m_rounds(), 1):
+                for column, step in steps:
+                    home = StepFolder.s_Of(folder, column, number)
+                    home.m_order(step)
+                    assert SpecialistRound.s_Work(home.m_path, tmp_path) == 0, (column, number)
+                    assert home.m_done() is not None, (column, number)
+                    if column == "singing":
+                        made = EvolutionRunFolder(folder / column).m_read_genome()
+                        assert LayerDepthBuilder.s_Driven(made) == [0], "still one answer"
+                        assert MethodHandover.s_Times(folder / column) == (800.0,)
+            assert (folder / "singing/step4/champion.pt").is_file(), "the GRU teaches HYBRID"
+            assert special.m_is_complete()
+            rows = special.m_rows()[-1]
+            assert rows["joined"]["right"] and rows["small"]["right"]
+            assert MethodHandover.s_Times(folder / "small/step5") == (800.0,)
+            assert rows["small"]["size"]["links"] <= rows["joined"]["size"]["links"]
+            assert StepFolder.s_Json(folder / "singing/exam.json")
         except Exception:
             raise
         finally:
-            pass
+            NetworkShape.s_Use()

@@ -213,7 +213,7 @@ class PopulationEvaluator:
             torch, rule, card = self.__m_torch, self.__m_rating, self.__m_device
             with torch.no_grad():
                 kinds = torch.from_numpy(labels.astype(np.int8)).to(card)
-                marks = Rating_Marks(torch, kinds)
+                marks = Rating_Marks(torch, kinds, rule)
                 targets = torch.from_numpy(np.nan_to_num(bands).astype(np.float32))
                 targets = targets.to(card).unsqueeze(0)
                 known = torch.from_numpy(np.isfinite(bands[:, 0::2])).to(card)

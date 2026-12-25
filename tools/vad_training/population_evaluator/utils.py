@@ -8,6 +8,7 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
+from tools.vad_training.network_shape import NetworkShape
 
 SMALL_NEURONS: int = 48  # networks up to this size never need a run of their own
 
@@ -78,7 +79,8 @@ def Population_Genome_Weights(
         opened = np.array([GeneGates.s_Bias(genome.nodes[key]) for key in order])
         opened[~reset.any(axis=1)] = 0.0  # a neuron without that gate has no such value
         return SpeechNetworkWeights(
-            mean, std, ranked, weights, bias, leak, output_count, (hold, reset, opened)
+            mean, std, ranked, weights, bias, leak, output_count, (hold, reset, opened),
+            NetworkShape.s_Lookback() if inputs == NetworkShape.s_Inputs() else (),
         )
     except Exception as exc:
         raise ValueError(f"cannot convert genome: {exc}") from exc

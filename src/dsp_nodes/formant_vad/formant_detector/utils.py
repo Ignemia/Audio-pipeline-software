@@ -5,6 +5,7 @@ from pathlib import Path
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad.formant_vad_constants import FormantVadConstants as K
+from src.dsp_nodes.formant_vad.lookback_inputs import LookbackInputs
 from src.dsp_nodes.formant_vad.speech_network_weights import SpeechNetworkWeights
 
 
@@ -35,7 +36,7 @@ def Formant_Read_Model(path: str) -> ServiceResult[dict[str, SpeechNetworkWeight
         schema = document.get(K.KEY_SCHEMA) if isinstance(document, dict) else None
         if isinstance(schema, int) and 0 < schema < K.SCHEMA_VERSION:
             return ServiceResult.s_Err(K.MSG_MODEL_OLD, StatusCode.ERROR)
-        if schema != K.SCHEMA_VERSION:
+        if schema not in (K.SCHEMA_VERSION, K.SCHEMA_LOOKBACK):
             return ServiceResult.s_Err(f"{K.MSG_MODEL_INVALID}: schema", StatusCode.ERROR)
         networks: dict[str, SpeechNetworkWeights] = {}
         for name, raw in document[K.KEY_NETWORKS].items():
@@ -49,7 +50,8 @@ def Formant_Read_Model(path: str) -> ServiceResult[dict[str, SpeechNetworkWeight
         if main is None or main.m_output_count != K.OUTPUT_COUNT:
             message = f"{K.MSG_MODEL_INVALID}: no main network with {K.OUTPUT_COUNT} outputs"
             return ServiceResult.s_Err(message, StatusCode.ERROR)
-        if any(weights.m_mean.shape[0] != K.INPUT_COUNT for weights in networks.values()):
+        if any(weights.m_mean.shape[0] != LookbackInputs.s_Count(len(weights.m_lookback_ms))
+               for weights in networks.values()):
             message = f"{K.MSG_MODEL_INVALID}: every network needs {K.INPUT_COUNT} inputs"
             return ServiceResult.s_Err(message, StatusCode.ERROR)
         return ServiceResult.s_Ok(networks, K.MSG_MODEL_OK)

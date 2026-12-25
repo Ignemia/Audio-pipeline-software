@@ -29,6 +29,7 @@ from tools.vad_training.hybrid_likes import HybridLikes
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.network_groups import NetworkGroups
 from tools.vad_training.network_pruner import NetworkPruner
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_parents import RoundParents
@@ -254,7 +255,7 @@ class HybridTrainer:
             size, steps = int(self.__m_plan.m_get("group")), 0
             heard = NetworkGroups.s_Excerpt(train[0].shape[1], self.__m_plan.m_get("excerpt"))
             step = (int(self.__m_plan.m_get("scenes")), heard)
-            groups = NetworkGroups(torch, K.BAND_COUNT, self.__m_device)
+            groups = NetworkGroups(torch, NetworkShape.s_Inputs(), self.__m_device)
             # networks of similar depth share a group; the slowest group sets the pace
             family = sorted(family, key=LayerDepthBuilder.s_Depth, reverse=True)
             exam = torch.randperm(train[0].shape[0])[: self.JUDGE_SCENES]
@@ -392,12 +393,13 @@ class HybridTrainer:
         """
         try:
             dev = self.__m_split("dev")
-            network = EvolvedTorchNetwork(self.__m_torch, finalists, K.BAND_COUNT, dev[0].device)
+            inputs = NetworkShape.s_Inputs()
+            network = EvolvedTorchNetwork(self.__m_torch, finalists, inputs, dev[0].device)
             losses, answers = self.__m_judge(network, dev)
             place = Hybrid_Choose(losses, finalists)
             winner, loss = finalists[place], losses[place]
             outputs, labels = answers[place].cpu().numpy(), dev[1].cpu().numpy()
-            facts = Rating_Measure(outputs, labels, dev[2].cpu().numpy())
+            facts = Rating_Measure(outputs, labels, dev[2].cpu().numpy(), self.__m_rating)
             facts.update(Population_Size(winner), floor=self.__m_rating.m_floor)
             size = f"{facts['neurons']} neurons, {facts['links']} links"
             if pruner is not None:
@@ -468,7 +470,8 @@ class HybridTrainer:
         try:
             first, version = self.__m_trained, pruner.m_next()
             start = 0.5 * self.__m_plan.m_get("learning_rate")
-            network = EvolvedTorchNetwork(self.__m_torch, [version], K.BAND_COUNT, self.__m_device)
+            inputs = NetworkShape.s_Inputs()
+            network = EvolvedTorchNetwork(self.__m_torch, [version], inputs, self.__m_device)
             optimiser = self.__m_torch.optim.AdamW(
                 network.m_get_parameters(), weight_decay=self.DECAY
             )

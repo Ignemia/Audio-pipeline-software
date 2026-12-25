@@ -12,23 +12,40 @@ from tools.vad_training.training_rating.utils import Rating_Measure
 
 
 class SpecialistReadout:
-    """A detected voice always opens the gate; noise only helps to keep it closed without one.
+    """A sure voice always opens the gate; a sure noise only holds back an unsure voice.
 
-    An answer above 0 means "detected". Per voice d = tanh(sharpness x answer + atanh(w)), so d
-    lies above w exactly then. The gate opens for d1 + d2 + d3 + 2 > w x noise. The two other d
-    are above -1 and noise is below 1, so one detected voice is always enough. With no voice near
-    detection the left side is about -1, which even "surely no noise" cannot open. In between,
-    for a voice just below detection, noise decides.
+    An answer above 0 means "more likely than not". shut is about 0 while the noise network says
+    no and about 1 when it is sure. Per voice d = tanh(sharpness x (answer - level x shut)), where
+    level is the answer of a voice that is sure enough. So d is above 0 for a voice that is
+    detected, or, against a sure noise, for one above the level. The gate opens for
+    d1 + d2 + d3 + 2 > 0: the two other d are above -1, so one such voice is always enough, and
+    noise alone can neither open the gate nor override a sure voice. The kind of voice is told by
+    the answers themselves.
     """
 
     VOICES: tuple[VoiceKind, ...] = (VoiceKind.SPEECH, VoiceKind.WHISPER, VoiceKind.SINGING)
     SHARPNESS: tuple[float, ...] = (3.0, 4.0, 6.0, 8.0)  # 8 is the largest weight of a link
-    KEEP_CLOSED: tuple[float, ...] = (0.125, 0.25, 0.5)  # w
-    NOISE: str = "keep_closed"
+    SURE: str = "sure"  # certainty from which a voice needs no consent, 0.5 to 0.99
+    STANDARD_SURE: float = 0.8
+    NOISE_GAIN: float = 8.0  # shut = (tanh(gain x noise + bias) + 1) / 2
+    NOISE_BIAS: float = -2.0  # half shut at 73 % certainty, 0.02 at 50 %
     OPEN_GAIN: float = 3.0
     KIND_GAIN: float = 4.0
-    NEW_NEURONS: int = len(VOICES)
-    NEW_LINKS: int = 3 * len(VOICES) + 1  # to the d, from them to gate and kind, and noise
+    NEW_NEURONS: int = len(VOICES) + 1  # the d, and shut
+    # answers to the d and to the kinds, shut to the d, the d to the gate, noise to shut
+    NEW_LINKS: int = 4 * len(VOICES) + 1
+
+    @staticmethod
+    def s_Level(sure: float) -> float:
+        """Return the answer (-1 to 1) of a network that is so certain."""
+        try:
+            if not 0.5 <= sure < 1.0:
+                raise ValueError(f"{sure} is not a certainty from 0.5 to 0.99")
+            return min(1.0, math.log(sure / (1.0 - sure)) / N.LOGIT_GAIN)
+        except ValueError:
+            raise
+        finally:
+            pass
 
     @staticmethod
     def s_Name(kind: VoiceKind) -> str:
@@ -44,13 +61,15 @@ class SpecialistReadout:
     def s_Answers(answers: np.ndarray, setting: dict[str, float]) -> np.ndarray:
         """Return gate, speech, whisper and singing (..., 4) for answers (..., 4) by VoiceKind."""
         try:
-            hold = setting[SpecialistReadout.NOISE]
             sharp = np.array([setting[SpecialistReadout.s_Name(kind)]
                               for kind in SpecialistReadout.VOICES])
-            heard = np.tanh(sharp * answers[..., 1:] + math.atanh(hold))
+            noise = SpecialistReadout.NOISE_GAIN * answers[..., :1] + SpecialistReadout.NOISE_BIAS
+            shut = 0.5 * (np.tanh(noise) + 1.0)
+            level = SpecialistReadout.s_Level(setting[SpecialistReadout.SURE])
+            heard = np.tanh(sharp * (answers[..., 1:] - level * shut))
             total = heard.sum(axis=-1, keepdims=True) + len(SpecialistReadout.VOICES) - 1.0
-            gate = SpecialistReadout.OPEN_GAIN * (total - hold * answers[..., :1])
-            kinds = SpecialistReadout.KIND_GAIN * (heard - hold)
+            gate = SpecialistReadout.OPEN_GAIN * total
+            kinds = SpecialistReadout.KIND_GAIN * answers[..., 1:]
             return np.tanh(np.concatenate([gate, kinds], axis=-1))
         except Exception as exc:
             raise ValueError(f"answers cannot be joined: {exc}") from exc
@@ -59,9 +78,12 @@ class SpecialistReadout:
 
     @staticmethod
     def s_Fit(
-        answers: np.ndarray, labels: np.ndarray, targets: np.ndarray, rule: TrainingRating
+        answers: np.ndarray, labels: np.ndarray, targets: np.ndarray, rule: TrainingRating,
+        sure: float = STANDARD_SURE,
     ) -> dict[str, float]:
         """Return the best rated setting: first one sharpness for all, then one for each voice.
+
+        sure is not fitted: how much noise may say is the user's decision.
 
         answers is (scenes, hops, 4) by VoiceKind, targets the usual resonances of each scene.
         """
@@ -75,8 +97,8 @@ class SpecialistReadout:
 
             names = [SpecialistReadout.s_Name(kind) for kind in SpecialistReadout.VOICES]
             tried = [
-                {**dict.fromkeys(names, sharp), SpecialistReadout.NOISE: hold}
-                for sharp in SpecialistReadout.SHARPNESS for hold in SpecialistReadout.KEEP_CLOSED
+                {**dict.fromkeys(names, sharp), SpecialistReadout.SURE: sure}
+                for sharp in SpecialistReadout.SHARPNESS
             ]
             best = max(tried, key=Rated)
             for name in names:

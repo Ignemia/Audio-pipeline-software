@@ -65,6 +65,8 @@ class TrainingRating:
         "steep_penalty": (0.1, 10.0),  # never 0: a larger excess must always cost more
         "accept_error": (0.0, 0.5),
         "accept_kinds": (0.5, 1.0),
+        "own_share": (0.0, 0.9),
+        "others_share": (0.0, 0.9),
     }
 
     # the edges of each measure, from the smallest to the largest
@@ -100,6 +102,10 @@ class TrainingRating:
             self.m_formant_weights: list[float] = [1.0] * self.FORMANTS
             self.m_accept_error: float = 0.025
             self.m_accept_kinds: float = 0.80
+            # only for a specialist: what recognising its sound and refusing other voices count;
+            # the rest is for refusing noise. 0 is a network with all answers.
+            self.m_own_share: float = 0.0
+            self.m_others_share: float = 0.0
             self.m_floor: dict[str, Any] = self.AVERAGE_VOICE
         except Exception as exc:
             raise RuntimeError("Failed to initialize TrainingRating") from exc
@@ -332,6 +338,28 @@ class TrainingRating:
             return min(1.0, float(rating * max(self.LEAST_LEFT, left) * self.m_bonus(facts)))
         except KeyError:
             return 0.0
+        finally:
+            pass
+
+    def m_is_specialist(self) -> bool:
+        """True for the rule of a network that only recognises one sound."""
+        try:
+            return self.m_own_share > 0.0
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_right(self, own: float | None, others: float | None, noise: float | None) -> float:
+        """Return a specialist's share of right answers from its three; None was not tested."""
+        try:
+            left = max(0.0, 1.0 - self.m_own_share - self.m_others_share)
+            parts = [(own, self.m_own_share), (others, self.m_others_share), (noise, left)]
+            known = [(share, count) for share, count in parts if share is not None]
+            total = sum(count for _, count in known)
+            return sum(share * count for share, count in known) / total if total > 0.0 else 0.0
+        except Exception as exc:
+            raise ValueError(f"no share of right answers: {exc}") from exc
         finally:
             pass
 

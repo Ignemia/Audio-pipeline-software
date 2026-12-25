@@ -14,6 +14,7 @@ from tools.vad_training.gru_converter.utils import (
     Gru_Parts,
     Gru_Watch,
 )
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_evaluator.utils import Population_Node_Layers
 
 
@@ -43,7 +44,8 @@ class GruConverter:
             influence = Gru_Influence(stored, [moved for _, moved in seen])
             genome = GenomeEditor.s_Blank(pattern)
             link_gene = GeneGates.s_Plain(copy.deepcopy(next(iter(pattern.connections.values()))))
-            before = [(-band - 1, band) for band in range(N.INPUT_COUNT)]  # (neuron, unit)
+            # pairs of neuron and unit
+            before = [(-band - 1, band) for band in range(NetworkShape.s_Inputs())]
             following = GenomeEditor.NEW_NODE_FIRST
             for place, (inward, own, bias_in, bias_own) in enumerate(layers):
                 count = units[place] if units else own.shape[1]
@@ -94,14 +96,14 @@ class GruConverter:
         try:
             depth = Population_Node_Layers(genome, N.OUTPUT_COUNT)
             keys = sorted(depth)
-            first = {key: N.INPUT_COUNT + place for place, key in enumerate(keys)}
+            first = {key: NetworkShape.s_Inputs() + place for place, key in enumerate(keys)}
             late = [key for key in keys if key < N.OUTPUT_COUNT or depth[key] >= 1]
             second = {key: place for place, key in enumerate(late)}
-            units = N.INPUT_COUNT + len(keys)
-            inward = [np.zeros((GATES, units, size)) for size in (N.INPUT_COUNT, units)]
+            units = NetworkShape.s_Inputs() + len(keys)
+            inward = [np.zeros((GATES, units, size)) for size in (NetworkShape.s_Inputs(), units)]
             own = [np.zeros((GATES, units, units)) for _ in range(2)]
             bias = [np.zeros((GATES, units)) for _ in range(2)]
-            for band in range(N.INPUT_COUNT):
+            for band in range(NetworkShape.s_Inputs()):
                 inward[0][2, band, band], bias[0][1, band] = GruConverter.PASS, -GruConverter.SHUT
             has_hold, has_reset = GeneGates.s_Neurons(genome)
             for layer, places in enumerate((first, second)):

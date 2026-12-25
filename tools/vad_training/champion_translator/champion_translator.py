@@ -21,9 +21,11 @@ from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.round_clock import RoundClock
+from tools.vad_training.specialist_founder import SpecialistFounder
 from tools.vad_training.teacher_judge import TeacherJudge
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
@@ -57,13 +59,19 @@ class ChampionTranslator:
             pass
 
     def m_translate(
-        self, gru_path: str, folder: Path, minutes: float = 0.0
+        self, gru_path: str, folder: Path, minutes: float = 0.0,
+        values: dict[str, float] | None = None,
     ) -> ServiceResult[str]:
-        """Write the translation into folder like a HYBRID run; returns its model file."""
+        """Write the translation into folder like a HYBRID run; returns its model file.
+
+        values are those of RoundClock; without them they are read from the runs folder.
+        """
         try:
             folder.mkdir(parents=True, exist_ok=True)
             self.__m_link = EvolutionRunFolder(folder)
-            self.__m_values = RoundClock(EvolutionRunStore(folder.parent.parent)).m_get()
+            self.__m_values = values or RoundClock(
+                EvolutionRunStore(folder.parent.parent)
+            ).m_get()
             minutes = minutes or self.__m_values[RoundClock.SEARCH]
             self.__m_link.m_write_status(
                 state="running", kind="hybrid", budget_seconds=60.0 * minutes, trained_seconds=0.0
@@ -120,7 +128,9 @@ class ChampionTranslator:
         try:
             train = data.m_get("train")
             sound = train[0][:48, :300].float().cpu().numpy()
+            single = NetworkShape.s_IsSingle()
             full = GruConverter.s_ToEvolved(stored, pattern, sound)
+            full = SpecialistFounder.s_Single(full) if single else full
             layers = LayerDepthBuilder.s_Depth(full)
             teacher = GruPlayer(self.__m_torch, stored, train[0].device)
             began, copies = time.time(), {}
@@ -136,9 +146,10 @@ class ChampionTranslator:
                 family, limits = [], []
                 for units, links in plans[first : first + size]:
                     if units not in copies:
-                        copies[units] = GruConverter.s_ToEvolved(
+                        made = GruConverter.s_ToEvolved(
                             stored, pattern, sound, (units,) * layers
                         )
+                        copies[units] = SpecialistFounder.s_Single(made) if single else made
                     small = pickle.loads(pickle.dumps(copies[units]))  # our own object
                     self.s_Cut(small, links)
                     family.append(small)

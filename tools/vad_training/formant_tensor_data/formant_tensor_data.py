@@ -6,7 +6,6 @@ import numpy as np
 
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import Formant_Band_Targets
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 
 
 class FormantTensorData:
@@ -31,7 +30,7 @@ class FormantTensorData:
                     raise RuntimeError(loaded.m_get_message())
                 features, labels, bands = data
                 if split == "train":
-                    flat = features.reshape(-1, K.BAND_COUNT)
+                    flat = features.reshape(-1, features.shape[-1])
                     self.m_scale = (flat.mean(axis=0), flat.std(axis=0) + 1e-3)
                 mean, std = self.m_scale
                 # half precision for the many training scenes: several runs share one card

@@ -1,7 +1,6 @@
 """Puts four specialists side by side, complete and unchanged, into one network."""
 
 import copy
-import math
 from typing import Any
 
 import numpy as np
@@ -17,13 +16,30 @@ from tools.vad_training.specialist_readout import SpecialistReadout
 class SpecialistJoiner:
     """Every neuron keeps its layer, so each part sees the same moments as it did alone.
 
-    Each specialist's answer becomes a hidden neuron. Behind them stand the three neurons of
-    SpecialistReadout, then the usual fourteen outputs.
+    Each specialist's answer becomes a hidden neuron. Behind them stand the four neurons of
+    SpecialistReadout, then the usual fourteen outputs. Specialists may look back differently far:
+    the whole hears the bands once and the inputs of every such time once.
     """
 
     @staticmethod
-    def s_Join(parts: dict[VoiceKind, Any], setting: dict[str, float], bands: np.ndarray) -> Any:
-        """Return one network; bands are the ten fixed resonance outputs, within -1 and 1."""
+    def s_Lookback(times: dict[VoiceKind, tuple[float, ...]]) -> tuple[float, ...]:
+        """Return the lookback times that the joined network needs, each once."""
+        try:
+            return tuple(sorted({time for some in times.values() for time in some}))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Join(
+        parts: dict[VoiceKind, Any], setting: dict[str, float], bands: np.ndarray,
+        times: dict[VoiceKind, tuple[float, ...]] | None = None,
+    ) -> Any:
+        """Return one network; bands are the ten fixed resonance outputs, within -1 and 1.
+
+        times are the lookback times of each specialist.
+        """
         try:
             missing = [kind.name.lower() for kind in VoiceKind if kind not in parts]
             if missing:
@@ -33,7 +49,13 @@ class SpecialistJoiner:
             blank = GeneGates.s_Plain(copy.deepcopy(whole.nodes[N.OPEN]))
             whole.nodes, whole.connections, whole.fitness = {}, {}, None
             whole.layer_plan = {}
-            ends = {kind: SpecialistJoiner.s_Take(whole, parts[kind]) for kind in VoiceKind}
+            known = times or {}
+            every = SpecialistJoiner.s_Lookback(known)
+            ends = {
+                kind: SpecialistJoiner.s_Take(
+                    whole, parts[kind], tuple(every.index(time) for time in known.get(kind, ()))
+                ) for kind in VoiceKind
+            }
 
             def Neuron(key: int, bias: float) -> int:
                 """Add a neuron without memory."""
@@ -49,24 +71,29 @@ class SpecialistJoiner:
                 whole.connections[link.key] = link
                 return True
 
-            hold, voices = setting[SpecialistReadout.NOISE], SpecialistReadout.VOICES
+            level = SpecialistReadout.s_Level(setting[SpecialistReadout.SURE])
+            voices = SpecialistReadout.VOICES
             gain, tell = SpecialistReadout.OPEN_GAIN, SpecialistReadout.KIND_GAIN
             last = max(whole.layer_plan.values()) + 1
             Neuron(N.OPEN, gain * (len(voices) - 1.0))
-            Link(ends[VoiceKind.NONE], N.OPEN, -gain * hold)
+            shut = Neuron(max(whole.nodes) + 1, SpecialistReadout.NOISE_BIAS)
+            whole.layer_plan[shut] = last
+            Link(ends[VoiceKind.NONE], shut, SpecialistReadout.NOISE_GAIN)
             for kind in voices:
-                heard = Neuron(max(whole.nodes) + 1, math.atanh(hold))
-                whole.layer_plan[heard] = last
-                Link(ends[kind], heard, setting[SpecialistReadout.s_Name(kind)])
+                sharp = setting[SpecialistReadout.s_Name(kind)]
+                heard = Neuron(max(whole.nodes) + 1, -0.5 * sharp * level)
+                whole.layer_plan[heard] = last + 1
+                Link(ends[kind], heard, sharp)
+                Link(shut, heard, -0.5 * sharp * level)
                 Link(heard, N.OPEN, gain)
-                Link(heard, Neuron(int(kind), -tell * hold), tell)
+                Link(ends[kind], Neuron(int(kind), 0.0), tell)
             for place, value in enumerate(bands):
                 Neuron(N.BAND_FIRST + place, float(np.arctanh(np.clip(value, -0.999, 0.999))))
             for number, link in enumerate(whole.connections.values()):
                 link.innovation = -number - 1
-            if len(whole.nodes) > N.MAX_NODES or last + 2 > N.MAX_LAYERS:
+            if len(whole.nodes) > N.MAX_NODES or last + 3 > N.MAX_LAYERS:
                 raise ValueError(
-                    f"{len(whole.nodes)} neurons in {last + 2} layers; the app takes "
+                    f"{len(whole.nodes)} neurons in {last + 3} layers; the app takes "
                     f"{N.MAX_NODES} in {N.MAX_LAYERS}"
                 )
             return whole
@@ -84,10 +111,12 @@ class SpecialistJoiner:
         """
         try:
             kinds = {int(kind) for kind in SpecialistReadout.VOICES}
-            heard = {source for source, target in whole.connections if target in kinds}
-            asked = {source for source, target in whole.connections
-                     if target in heard or target == N.OPEN}
-            return set(range(N.OUTPUT_COUNT)) | heard, asked - heard
+            links = list(whole.connections)
+            voices = {source for source, target in links if target in kinds}
+            heard = {source for source, target in links if target == N.OPEN}
+            shut = {source for source, target in links if target in heard} - voices
+            noise = {source for source, target in links if target in shut}
+            return set(range(N.OUTPUT_COUNT)) | heard | shut, voices | noise
         except Exception as exc:
             raise ValueError(f"not a joined network: {exc}") from exc
         finally:
@@ -112,8 +141,11 @@ class SpecialistJoiner:
             pass
 
     @staticmethod
-    def s_Take(whole: Any, part: Any) -> int:
-        """Copy a specialist into the whole network; returns the number of its answer."""
+    def s_Take(whole: Any, part: Any, places: tuple[int, ...] = ()) -> int:
+        """Copy a specialist into the whole network; returns the number of its answer.
+
+        places says for each of its lookback times which one of the whole network's that is.
+        """
         try:
             layers = Population_Node_Layers(part, N.OUTPUT_COUNT)
             kept = sorted(key for key in part.nodes if key >= N.OUTPUT_COUNT) + [N.OPEN]
@@ -128,6 +160,10 @@ class SpecialistJoiner:
                     continue
                 if source >= 0 and source not in names:  # an output without a meaning here
                     continue
+                band = -source - 1
+                if band >= N.INPUT_COUNT:  # behind the bands: 32 inputs for each time
+                    place, rest = divmod(band - N.INPUT_COUNT, 2 * N.INPUT_COUNT)
+                    source = -(N.INPUT_COUNT * (1 + 2 * places[place]) + rest) - 1
                 copied = copy.deepcopy(link)
                 copied.key = (names.get(source, source), names[target])
                 whole.connections[copied.key] = copied

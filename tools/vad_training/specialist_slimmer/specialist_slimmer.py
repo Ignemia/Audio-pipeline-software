@@ -16,9 +16,11 @@ from tools.vad_training.formant_gradient_trainer.utils import Formant_Losses, Fo
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gpu_governor import GpuGovernor
+from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.hybrid_breeder import HybridBreeder
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.network_groups import NetworkGroups
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.specialist_joiner import SpecialistJoiner
@@ -51,13 +53,18 @@ class SpecialistSlimmer:
     STATE: str = "slimmer.pkl"
 
     def __init__(
-        self, torch: Any, data: FormantTensorData, rule: TrainingRating, folder: Path
+        self, torch: Any, data: FormantTensorData, rule: TrainingRating, folder: Path,
+        teacher: GruPlayer | None = None,
     ) -> None:
-        """Bind the scenes, the user's rule and the folder, whose settings say how to train."""
+        """Bind the scenes, the user's rule and the folder, whose settings say how to train.
+
+        teacher is a GRU to learn from; without one it is the joined network itself.
+        """
         try:
             self.__m_torch: Any = torch
             self.__m_data: FormantTensorData = data
             self.__m_rule: TrainingRating = rule
+            self.__m_teacher: GruPlayer | None = teacher
             self.__m_folder: Path = Path(folder)
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
             self.__m_plan: TrainingSettings = TrainingSettings.s_Load(self.__m_folder, "hybrid")
@@ -245,8 +252,8 @@ class SpecialistSlimmer:
             hops = NetworkGroups.s_Excerpt(features.shape[1], plan.m_get("excerpt"))
             step = (int(plan.m_get("scenes")), hops)
             fixed, _ = SpecialistJoiner.s_Frame(self.__m_whole)
-            teacher = EvolvedTorchNetwork(torch, [self.__m_whole], K.BAND_COUNT, device)
-            groups, made = NetworkGroups(torch, K.BAND_COUNT, device), []
+            teacher = EvolvedTorchNetwork(torch, [self.__m_whole], NetworkShape.s_Inputs(), device)
+            groups, made = NetworkGroups(torch, NetworkShape.s_Inputs(), device), []
             for network in groups.m_groups(
                 family, int(plan.m_get("group")), step, plan.m_get("step_memory")
             ):
@@ -265,7 +272,8 @@ class SpecialistSlimmer:
                     heard = features[pick, part].to(device).float()
                     answers = network.m_forward(heard)
                     with torch.no_grad():
-                        wanted = teacher.m_forward(heard)
+                        wanted = (teacher.m_forward(heard) if self.__m_teacher is None
+                                  else self.__m_teacher.m_answers(heard))
                     losses = Formant_Losses(
                         torch, self.__m_rule, answers, labels[pick, part].to(device),
                         targets[pick].to(device), False,
@@ -313,7 +321,7 @@ class SpecialistSlimmer:
         try:
             torch, (features, labels, targets) = self.__m_torch, self.__m_data.m_get("dev")
             kinds, wanted = labels.cpu().numpy(), targets.cpu().numpy()
-            network = EvolvedTorchNetwork(torch, genomes, K.BAND_COUNT, features.device)
+            network = EvolvedTorchNetwork(torch, genomes, NetworkShape.s_Inputs(), features.device)
             with torch.no_grad():
                 answers = network.m_forward(features.float()).cpu().numpy()
             return [Rating_Measure(outputs, kinds, wanted) for outputs in answers]

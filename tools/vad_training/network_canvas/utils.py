@@ -47,7 +47,10 @@ def Network_From_Model(model: dict[str, Any]) -> dict[str, Any]:
         gated = {target for target, _ in gates}
         known = {(target, source) for target, source, _ in model["links"]}
         only = [(*ends, 0.0) for ends in sorted(set(gates) - known)]  # links that reach no value
-        nodes = [Network_Input(index) for index in range(inputs)]
+        heard = {source for _, source, *_ in [*model["links"], *gates]}
+        times = model.get("lookback_ms", [])
+        nodes = [Network_Input(index, times) for index in range(inputs)
+                 if index < N.INPUT_COUNT or index in heard]
         for index, layer in enumerate(layers):
             leak, bias = model.get("leak"), model.get("bias")
             nodes.append(
@@ -91,10 +94,20 @@ def Network_From_Genome(genome: Any) -> dict[str, Any]:
         pass
 
 
-def Network_Input(index: int) -> dict[str, Any]:
-    """Return the drawable form of an input band."""
+def Network_Input(index: int, times: list[float] | None = None) -> dict[str, Any]:
+    """Return the drawable form of an input: a band, or what it did within a lookback time."""
     try:
-        return {"id": -index - 1, "layer": -1, "memory": None, "bias": 0.0, "gated": False}
+        name = ""
+        if index >= N.INPUT_COUNT:
+            place, rest = divmod(index - N.INPUT_COUNT, 2 * N.INPUT_COUNT)
+            low, high = FormantBandConstants.BAND_EDGES_HZ[rest % N.INPUT_COUNT]
+            time = f" {times[place]:.0f} ms" if times and place < len(times) else ""
+            what = "average" if rest < N.INPUT_COUNT else "movement"
+            name = f"{low:.0f}-{high:.0f} Hz {what}{time}"
+        return {
+            "name": name, "id": -index - 1, "layer": -1, "memory": None, "bias": 0.0,
+            "gated": False,
+        }
     except Exception:
         raise
     finally:

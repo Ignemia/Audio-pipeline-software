@@ -305,7 +305,8 @@ class NetworkCanvas:
                 shade = T.TEXT if alive and not faded else T.DIM
                 gap = r + 8.0 * grow
                 if key < 0:
-                    brush.text((x - gap, y), bands[-key - 1], shade, plain, "rm")
+                    text = node.get("name") or bands[-key - 1]
+                    brush.text((x - gap, y), text, shade, plain, "rm")
                 elif key < N.OUTPUT_COUNT:
                     font = strong if decides else plain
                     brush.text((x + gap, y), names[key], shade, font, "lm")

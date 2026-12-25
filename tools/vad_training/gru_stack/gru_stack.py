@@ -3,7 +3,7 @@
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.network_shape import NetworkShape
 
 
 class GruStack:
@@ -26,7 +26,7 @@ class GruStack:
             self.__m_trains: bool = False
             self.m_widths: tuple[int, ...] = tuple(widths)
             self.m_is_fast: bool = "cuda" in str(device)
-            sizes = (K.BAND_COUNT, *widths)
+            sizes = (NetworkShape.s_Inputs(), *widths)
             self.__m_layers: list[Any] = [
                 torch.nn.GRU(before, own, 1, batch_first=True).to(device)
                 for before, own in zip(sizes, sizes[1:], strict=False)

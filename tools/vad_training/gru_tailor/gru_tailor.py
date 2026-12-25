@@ -4,10 +4,10 @@ from typing import Any
 
 import numpy as np
 
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.gru_converter.utils import GATES, Gru_Influence
 from tools.vad_training.gru_stack import GruStack
+from tools.vad_training.network_shape import NetworkShape
 
 
 class GruTailor:
@@ -53,7 +53,7 @@ class GruTailor:
             more = layers - old
             if more <= 0:
                 return values
-            bands, example = K.BAND_COUNT, values["head"]["weight"]
+            bands, example = NetworkShape.s_Inputs(), values["head"]["weight"]
             gru: dict[str, Any] = {}
             for place in range(more):
                 inward = torch.zeros(GATES, bands, bands)

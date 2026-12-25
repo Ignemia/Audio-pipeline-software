@@ -16,6 +16,7 @@ from src.dsp_nodes.formant_vad.formant_detector.utils import (
     Formant_Read_Model,
 )
 from src.dsp_nodes.formant_vad.formant_vad_constants import FormantVadConstants as K
+from src.dsp_nodes.formant_vad.lookback_network import LookbackNetwork
 from src.dsp_nodes.formant_vad.speech_network import SpeechNetwork
 
 
@@ -61,7 +62,9 @@ class FormantDetector:
             networks = result.m_get_data()
             if result.m_is_err() or networks is None:
                 return ServiceResult.s_Err(result.m_get_message(), result.m_get_code(), False)
-            self.__m_network = EvolvedSpeechNetwork(networks[K.MAIN_NETWORK])
+            weights = networks[K.MAIN_NETWORK]
+            kind = LookbackNetwork if weights.m_lookback_ms else EvolvedSpeechNetwork
+            self.__m_network = kind(weights)
             self.m_reset()
             return ServiceResult.s_Ok(True, K.MSG_MODEL_OK)
         except Exception as exc:

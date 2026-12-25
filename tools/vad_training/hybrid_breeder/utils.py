@@ -10,6 +10,7 @@ import numpy as np
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
+from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Measure
@@ -52,7 +53,7 @@ def Hybrid_Scores(
     try:
         labels, targets = (part.cpu().numpy() for part in scenes[1:])
         return [
-            rating.m_rate({**Rating_Measure(outputs, labels, targets), **size})
+            rating.m_rate({**Rating_Measure(outputs, labels, targets, rating), **size})
             if np.isfinite(outputs).all() else 0.0
             for outputs, size in zip(answers.float().cpu().numpy(), sizes, strict=True)
         ]
@@ -85,7 +86,8 @@ def Hybrid_Random_Network(
             fresh.key, fresh.bias = key, dice.gauss(0.0, 0.5)
             fresh.time_constant = min(60.0, max(1.0, dice.gauss(3.0, 2.0)))
             genome.nodes[key] = fresh
-        bands = range((0 if single else K.HIGH_BAND_COUNT) - N.INPUT_COUNT, 0)
+        first = -NetworkShape.s_Inputs() if single else K.HIGH_BAND_COUNT - N.INPUT_COUNT
+        bands = range(first, 0)
         pairs = [(source, target) for source in bands for target in (*hidden, *outputs)]
         for ends in pairs + [(source, target) for source in hidden for target in outputs]:
             fresh = copy.deepcopy(link)
