@@ -233,6 +233,27 @@
       ]
     },
     {
+      "name": "LegacyModels",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/legacy_models/legacy_models.py",
+      "doc": "Lives in <runs>/specialists/legacy, a numbered folder for every time.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_shown",
+          "signature": "() -> list[Path]",
+          "doc": "Return the folders with networks that are in use now."
+        },
+        {
+          "name": "m_put_away",
+          "signature": "() -> int",
+          "doc": "Move all of them; returns how many. When one cannot be moved, all stay."
+        }
+      ]
+    },
+    {
       "name": "WinnerArchive",
       "stereotype": "class",
       "change": "new",
@@ -512,7 +533,7 @@
         },
         {
           "name": "m_start",
-          "signature": "(again: bool=False) -> bool",
+          "signature": "(again: bool=False, over: bool=False) -> bool",
           "doc": "Play the program shown; says why when that is not possible."
         },
         {
@@ -636,7 +657,7 @@
         },
         {
           "name": "m_start",
-          "signature": "(runners: int, program: TrainingProgram, again: bool=False) -> str",
+          "signature": "(runners: int, program: TrainingProgram, again: bool=False, over: bool=False) -> str",
           "doc": "Window: go on with the newest program, or begin the given one; returns why not, or \"\"."
         },
         {
@@ -722,6 +743,12 @@
     {
       "src": "SpecialistRound",
       "dst": "StagePause",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "LegacyModels",
       "kind": "uses",
       "label": ""
     },
@@ -835,7 +862,11 @@
         "VS-T-13",
         "VS-T-23",
         "VS-T-24",
-        "VS-T-25"
+        "VS-T-25",
+        "VS-T-26",
+        "VS-T-27",
+        "VS-T-28",
+        "VS-T-29"
       ],
       "gate": "tests pass"
     },
@@ -878,17 +909,17 @@
         "tools/vad_training/general_page/general_page.py"
       ],
       "tests": [
-        "VS-T-26",
-        "VS-T-27",
-        "VS-T-28",
-        "VS-T-29",
         "VS-T-30",
         "VS-T-31",
         "VS-T-32",
         "VS-T-33",
         "VS-T-34",
         "VS-T-35",
-        "VS-T-36"
+        "VS-T-36",
+        "VS-T-37",
+        "VS-T-38",
+        "VS-T-39",
+        "VS-T-40"
       ],
       "gate": "tests pass"
     }
@@ -1096,6 +1127,38 @@
     },
     {
       "id": "VS-T-26",
+      "file": "tests/test_tools/test_legacy_models.py",
+      "name": "test_all_or_nothing",
+      "verifies": "Every file is still there, settings stay, and one that cannot move keeps the rest.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-27",
+      "file": "tests/test_tools/test_legacy_models.py",
+      "name": "test_nothing_starts_from_them",
+      "verifies": "A refused start moves nothing; afterwards NEAT finds no network, old or normal.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-28",
+      "file": "tests/test_tools/test_legacy_models.py",
+      "name": "test_neat_really_begins_alone",
+      "verifies": "A whole NEAT step for Noise without any network to begin from.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-29",
+      "file": "tests/test_tools/test_legacy_models.py",
+      "name": "test_button_asks_once_more",
+      "verifies": "One press does nothing; the second one starts; it is not there while it trains.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-30",
       "file": "tests/test_tools/test_split_sliders.py",
       "name": "test_the_others_follow",
       "verifies": "They keep their ratio; locked ones and limits stay.",
@@ -1103,7 +1166,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-27",
+      "id": "VS-T-31",
       "file": "tests/test_tools/test_split_sliders.py",
       "name": "test_the_sum_stays",
       "verifies": "Many random moves with random locks and limits.",
@@ -1111,7 +1174,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-28",
+      "id": "VS-T-32",
       "file": "tests/test_tools/test_split_sliders.py",
       "name": "test_in_the_window",
       "verifies": "Reported once at the end; going back restores; a refused change is put back.",
@@ -1119,7 +1182,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-29",
+      "id": "VS-T-33",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -1127,7 +1190,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-30",
+      "id": "VS-T-34",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -1135,7 +1198,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-31",
+      "id": "VS-T-35",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -1143,7 +1206,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-32",
+      "id": "VS-T-36",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -1151,7 +1214,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-33",
+      "id": "VS-T-37",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -1159,7 +1222,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-34",
+      "id": "VS-T-38",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -1167,7 +1230,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-35",
+      "id": "VS-T-39",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -1175,7 +1238,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-36",
+      "id": "VS-T-40",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
@@ -1203,6 +1266,10 @@
     {
       "id": "D103",
       "text": "Networks are judged by points for the goals of their stage: much for getting closer, little beyond a goal (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D111",
+      "text": "Start over puts all models away and trains from new networks (your decision, 2026-12-26)."
     },
     {
       "id": "D110",
