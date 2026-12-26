@@ -7,6 +7,7 @@ from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.fork_probe_node import ForkProbeNode
+from tests.support.gate_aware_probe_node import GateAwareProbeNode
 from tests.support.recording_audio_tap_sink import RecordingAudioTapSink
 
 BLOCK = 256
@@ -94,7 +95,7 @@ class TestGraphBlockExecutor:
             assert not graph.m_get_active_plan().m_is_serial()
             service = self.__m_service(graph)
             sink = RecordingAudioTapSink(armed=True)
-            assert service.m_set_tap_sink(sink)
+            assert service.m_add_tap_sink(sink)
             signal = np.linspace(-0.01, 0.01, BLOCK, dtype=np.float32)
             before = signal.copy()
             out = service.m_process_block(signal).m_get_master_buffer()
@@ -102,6 +103,30 @@ class TestGraphBlockExecutor:
             assert np.array_equal(signal, before)
             assert fork.m_active_ports == frozenset({PORT})
             assert {name for name, _ in sink.m_offers} >= {"raw", "double", "triple", "output"}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_branching_graph_forgets_the_last_gate_report(self) -> None:
+        """A node that rests behind a silent gate must not stay asleep once streams branch."""
+        try:
+            graph, _ = self.__m_fork_graph(
+                [GraphEdge("input", "fork"), GraphEdge("fork", "output")]
+            )
+            probe = GateAwareProbeNode("probe")
+            assert graph.m_register_node(probe).m_is_ok()
+            wired = graph.m_replace_edges(
+                [
+                    GraphEdge("input", "probe"),
+                    GraphEdge("input", "double"),
+                    GraphEdge("probe", "output"),
+                    GraphEdge("double", "output"),
+                ]
+            )
+            assert wired.m_is_ok()
+            self.__m_service(graph).m_process_block(np.zeros(BLOCK, dtype=np.float32))
+            assert probe.m_report == (False, False, 0)
         except Exception:
             raise
         finally:

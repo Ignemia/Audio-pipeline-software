@@ -2,7 +2,13 @@
 
 import numpy as np
 
-from src.dsp_core import AudioNode, IAudioTapSink, IMultiOutputNode, OutputPortRole
+from src.dsp_core import (
+    AudioNode,
+    IAudioTapSink,
+    IMultiOutputNode,
+    IUpstreamGateAware,
+    OutputPortRole,
+)
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.graph_block_executor.utils import Executor_Used_Ports
 from src.dsp_graph.graph_constants import GraphConstants
@@ -40,6 +46,10 @@ class GraphBlockExecutor:
             self.__m_mixes = {}
             if plan.m_is_serial():
                 return True
+            for node in nodes:
+                if isinstance(node, IUpstreamGateAware):
+                    # Only plain chains report the gate before a node; forget what they said last.
+                    node.m_set_upstream_gate(False, False, 0)
             for node_id in plan.m_get_ordered_ids():
                 edges = PathDelayAligner.c_MainEdges(plan, node_id)
                 self.__m_inputs[node_id] = edges
