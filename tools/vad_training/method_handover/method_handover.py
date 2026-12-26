@@ -7,6 +7,7 @@ from typing import Any
 
 from src.dsp_core import VoiceKind
 from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.network_shape import NetworkShape
@@ -15,6 +16,7 @@ from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.specialist_founder import SpecialistFounder
 from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.step_goals import StepGoals
+from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.training_program import TrainingProgram
 from tools.vad_training.training_rating import TrainingRating
 
@@ -102,7 +104,7 @@ class MethodHandover:
         """Return the network to start from and where it comes from; None: from nothing.
 
         Without a network for this sound, or when the step begins afresh, it is cut from the best
-        network of the normal rounds.
+        network of the normal rounds. NEAT needs none: after a new start it gets only random ones.
         """
         try:
             found = None if step.m_fresh else self.s_Find(
@@ -112,6 +114,9 @@ class MethodHandover:
                 genome = EvolutionRunFolder(found).m_read_genome()
                 if genome is not None:
                     return self.s_Fit(genome), found.parent.name
+            alone = not StudioSettings(self.__m_folder.m_root).m_get(StudioSettings.NORMAL)
+            if alone and step.m_method == TrainingMethod.NEAT:
+                return None, "random networks"
             leader = ChampionSeeder(store).m_find("evolved")
             if leader is None:
                 return None, "nothing"

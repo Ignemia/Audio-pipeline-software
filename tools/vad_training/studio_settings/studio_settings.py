@@ -27,9 +27,11 @@ class StudioSettings:
     MOST_RANDOM: float = 95.0
     FAVOURED: str = "favoured"  # trainings whose networks come first, "round5/*/stage1-5"
     FAVOUR: str = "favour"  # percent of the parents of a NEAT round that come from them
+    NORMAL: str = "normal_rounds"  # NEAT may begin from networks of the normal rounds
     POINTS: str = "points"  # what a perfect value of each goal brings
     STANDARD: dict[str, Any] = {
         KEEP: True, RANDOM: 50.0, FAVOURED: [], FAVOUR: 75.0, MIXES: {}, POINTS: {},
+        NORMAL: True,
     }
     WHOLE: str = "whole"  # the mix of the joined and of the smaller network
 

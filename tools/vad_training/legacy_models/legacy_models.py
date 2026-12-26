@@ -1,0 +1,79 @@
+"""Where the specialists' networks go when the user starts over."""
+
+import time
+from pathlib import Path
+
+
+class LegacyModels:
+    """Lives in <runs>/specialists/legacy, a numbered folder for every time.
+
+    Nothing reads what lies there: it is not shown, and no training starts or breeds from it.
+    Nothing is deleted either. Programs keep their numbers, new ones count on, so a folder that
+    is moved back by hand is shown again.
+    """
+
+    FOLDER: str = "legacy"
+    ARCHIVE: str = "archive"  # the best networks of all rounds, see WinnerArchive
+    ROUND: str = "round"
+    TRIES: int = 5  # a file that is being read cannot be moved on Windows
+    WAIT_SECONDS: float = 0.2
+
+    def __init__(self, root: Path) -> None:
+        """Bind the specialists' folder."""
+        try:
+            self.__m_root: Path = Path(root)
+        except TypeError as exc:
+            raise RuntimeError("Failed to initialize LegacyModels") from exc
+        finally:
+            pass
+
+    def m_shown(self) -> list[Path]:
+        """Return the folders with networks that are in use now."""
+        try:
+            rounds = [path for path in self.__m_root.glob(f"{self.ROUND}*")
+                      if path.is_dir() and path.name.removeprefix(self.ROUND).isdigit()]
+            archive = self.__m_root / self.ARCHIVE
+            return [*sorted(rounds), *([archive] if archive.is_dir() else [])]
+        except OSError:
+            return []
+        finally:
+            pass
+
+    def m_put_away(self) -> int:
+        """Move all of them; returns how many. When one cannot be moved, all stay."""
+        moved: list[tuple[Path, Path]] = []
+        try:
+            shown = self.m_shown()
+            if not shown:
+                return 0
+            home = self.__m_root / self.FOLDER
+            numbers = [int(path.name) for path in home.glob("*") if path.name.isdigit()]
+            target = home / str(max(numbers, default=0) + 1)
+            target.mkdir(parents=True)
+            for path in shown:
+                self.__m_move(path, target / path.name)
+                moved.append((path, target / path.name))
+            return len(moved)
+        except OSError as exc:
+            for path, there in reversed(moved):
+                self.__m_move(there, path)
+            raise ValueError(f"the old models could not be put away: {exc}") from exc
+        finally:
+            pass
+
+    def __m_move(self, path: Path, target: Path) -> bool:
+        """Move a folder; a file in it that is read just now gets a moment."""
+        try:
+            for left in reversed(range(self.TRIES)):
+                try:
+                    path.rename(target)
+                    return True
+                except PermissionError:
+                    if not left:
+                        raise
+                    time.sleep(self.WAIT_SECONDS)
+            return False
+        except OSError:
+            raise
+        finally:
+            pass

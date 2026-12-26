@@ -148,7 +148,8 @@ class SoundTrainer:
                     parents.m_best, root = self.__m_begin(), self.__m_folder.m_root
                     archive = WinnerArchive(root, self.__m_folder.m_column)
                     count = archive.m_collect()
-                    if MethodHandover.s_Kind(self.__m_folder.m_column) == VoiceKind.NONE:
+                    if (MethodHandover.s_Kind(self.__m_folder.m_column) == VoiceKind.NONE
+                            and StudioSettings(root).m_get(StudioSettings.NORMAL)):
                         count += archive.m_cut(self.__m_store.m_root)
                     parents.m_archive = archive if count else None
                 parents.m_save(self.__m_path)

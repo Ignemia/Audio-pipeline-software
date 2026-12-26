@@ -10,6 +10,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gpu_priority import GpuPriority
+from tools.vad_training.legacy_models import LegacyModels
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_assembler import NetworkAssembler
 from tools.vad_training.program_progress import ProgramProgress
@@ -253,11 +254,12 @@ class SpecialistRound:
         finally:
             pass
 
-    def m_start(self, runners: int, program: TrainingProgram, again: bool = False) -> str:
+    def m_start(self, runners: int, program: TrainingProgram, again: bool = False,
+                over: bool = False) -> str:
         """Window: go on with the newest program, or begin the given one; returns why not, or "".
 
         It goes on when that program has the same name and something left to do, unless again is
-        set.
+        set. over puts all networks away first and starts without any.
         """
         try:
             if self.m_is_active():
@@ -267,9 +269,12 @@ class SpecialistRound:
                 row["state"] in self.AT_WORK for row in rows
             ):
                 return self.BUSY
-            problem = program.m_problem(self.m_known())
+            problem = program.m_problem(set() if over else self.m_known())
             if problem:
                 return problem
+            if over:
+                LegacyModels(self.m_root).m_put_away()
+                StudioSettings(self.m_root).m_set(StudioSettings.NORMAL, False)
             now = self.m_program()
             same = not again and now is not None and now.m_name == program.m_name
             if same:

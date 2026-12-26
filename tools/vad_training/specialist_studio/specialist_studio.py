@@ -6,6 +6,7 @@ from typing import Any
 
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.general_page import GeneralPage
+from tools.vad_training.legacy_models import LegacyModels
 from tools.vad_training.models_page import ModelsPage
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.quiet_window import QuietWindow
@@ -29,6 +30,10 @@ class SpecialistStudio:
     START: str = "Start training"
     GO_ON: str = "Go on"
     STOP: str = "Stop training"
+    AGAIN: str = "Repeat with the best"
+    OVER: str = "Start over"
+    SURE: str = "Really start over?"
+    SURE_MS: int = 8000  # to press again
     PAUSE: str = "Pause after this stage"
     TAB: str = "tab"  # name in the window's memory
     SIZE: tuple[int, int] = (1440, 900)
@@ -44,6 +49,7 @@ class SpecialistStudio:
             self.__m_memory: WindowMemory = WindowMemory(Path("."))
             self.__m_shown: str = self.STAGES
             self.__m_fading: str = ""
+            self.__m_doubt: str = ""  # while Start over waits for the second press
         except Exception as exc:
             raise RuntimeError("Failed to initialize SpecialistStudio") from exc
         finally:
@@ -113,7 +119,7 @@ class SpecialistStudio:
             )
             self.__m_state.grid(row=0, column=2, sticky="ew", padx=14)
             self.m_anew: Any = ui.CTkButton(
-                head, text="From the beginning", command=self.m_begin, height=34, width=140,
+                head, text=self.AGAIN, command=self.m_begin, height=34, width=140,
                 corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
             )
             self.m_anew.grid(row=0, column=3, padx=(0, 10))
@@ -122,12 +128,17 @@ class SpecialistStudio:
                 progress_color=T.ACCENT, text_color=T.TEXT,
             )
             self.m_pause.grid(row=0, column=3, padx=(0, 14))
+            self.m_over: Any = ui.CTkButton(
+                head, text=self.OVER, command=self.m_start_over, height=34, width=100,
+                corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
+            )
+            self.m_over.grid(row=0, column=4, padx=(0, 10))
             self.m_go: Any = ui.CTkButton(
                 head, text=self.START, command=self.m_press, height=34, width=130,
                 corner_radius=8, font=T.s_Font(13, True), fg_color=T.ACCENT,
                 hover_color=T.ACCENT_LIGHT,
             )
-            self.m_go.grid(row=0, column=4)
+            self.m_go.grid(row=0, column=5)
             body = ui.CTkFrame(window, fg_color="transparent")
             body.grid(row=1, column=0, sticky="nsew", padx=20)
             body.grid_columnconfigure(0, weight=1)
@@ -189,6 +200,10 @@ class SpecialistStudio:
                 self.m_anew.grid()
             else:
                 self.m_anew.grid_remove()
+            if not busy and LegacyModels(self.__m_special.m_root).m_shown():
+                self.m_over.grid()
+            else:
+                self.m_over.grid_remove()
             if busy:
                 self.m_pause.grid()
                 (self.m_pause.select if StagePause(self.__m_special.m_root).m_asked()
@@ -279,6 +294,38 @@ class SpecialistStudio:
         """Play the program from its first stage; its networks so far are kept."""
         try:
             done = self.m_pages[self.STAGES].m_start(True)
+            self.m_refresh()
+            return bool(done)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_calm(self) -> bool:
+        """Forget the first press of Start over."""
+        try:
+            if self.__m_doubt:
+                self.m_window.after_cancel(self.__m_doubt)
+            self.__m_doubt = ""
+            self.m_over.configure(text=self.OVER, fg_color=T.RAISED, hover_color=T.BORDER)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_start_over(self) -> bool:
+        """Put all models away and train the program shown from nothing; it asks once more."""
+        try:
+            if not self.__m_doubt:
+                self.m_over.configure(text=self.SURE, fg_color=T.DANGER, hover_color=T.WARNING)
+                self.m_say("Press again: all models so far go to the legacy models. They are not "
+                           "shown any more, nothing breeds from them, and training begins with "
+                           "new networks. Your settings stay.")
+                self.__m_doubt = self.m_window.after(self.SURE_MS, self.__m_calm)
+                return False
+            self.__m_calm()
+            done = self.m_pages[self.STAGES].m_start(True, True)
             self.m_refresh()
             return bool(done)
         except Exception:

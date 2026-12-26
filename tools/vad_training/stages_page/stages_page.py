@@ -286,21 +286,12 @@ class StagesPage:
         finally:
             pass
 
-    def m_anew(self) -> bool:
-        """Play the program from its first stage, though it is not complete."""
-        try:
-            return self.m_start(True)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_start(self, again: bool = False) -> bool:
+    def m_start(self, again: bool = False, over: bool = False) -> bool:
         """Play the program shown; says why when that is not possible."""
         try:
             runners = int(self.__m_runners.get())
             self.__m_memory.m_set(self.RUNNERS, runners)
-            problem = self.__m_round.m_start(runners, self.__m_copy(), again)
+            problem = self.__m_round.m_start(runners, self.__m_copy(), again, over)
             self.__m_on_message(problem or "The specialists train, even if you close this window.")
             self.m_refresh()
             return not problem
