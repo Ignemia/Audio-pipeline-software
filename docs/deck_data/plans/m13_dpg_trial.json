@@ -2,7 +2,7 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "DPG-TRIAL",
-  "version": "1.1",
+  "version": "1.2",
   "status": "implementing",
   "title": "Trial Application with Dear PyGui",
   "summary": "The hardest parts of the training viewer in Dear PyGui: it decides whether the framework is good enough for all desktop applications.",
@@ -81,9 +81,88 @@
           "doc": "Give a window another size; Dear PyGui's own call for it would bring it to the front."
         },
         {
+          "name": "s_Dark",
+          "signature": "(handle: int) -> bool",
+          "doc": "Give a window a dark title bar, as today's window has."
+        },
+        {
           "name": "s_Close",
           "signature": "(handle: int) -> bool",
           "doc": "Close a window whose Dear PyGui context is gone."
+        }
+      ]
+    },
+    {
+      "name": "SegmentChoice",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/segment_choice/segment_choice.py",
+      "doc": "Looks like the choices of today's window: one dark bar, the picked name on a light field.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set",
+          "signature": "(name: str) -> bool",
+          "doc": "Show another name as picked; nobody is told."
+        },
+        {
+          "name": "m_pick",
+          "signature": "(name: str) -> bool",
+          "doc": "A button was pressed; the picked one changes nothing."
+        }
+      ]
+    },
+    {
+      "name": "SlimSlider",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/slim_slider/slim_slider.py",
+      "doc": "Dear PyGui's own slider does the work and cannot be seen; the look is drawn over it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(value: float, text: str='', held: bool=False) -> bool",
+          "doc": "Show a value, and a text for it beside the free room; held: it cannot be moved."
+        }
+      ]
+    },
+    {
+      "name": "NumberField",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/number_field/number_field.py",
+      "doc": "A value counts after Return or when the field is left.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set",
+          "signature": "(text: str) -> bool",
+          "doc": "Show a text in the middle."
+        }
+      ]
+    },
+    {
+      "name": "ProgressDrawing",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/progress_drawing/progress_drawing.py",
+      "doc": "Takes the steps of ProgressChart and puts everything where that one does.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(steps: list[dict[str, Any]]) -> bool",
+          "doc": "Draw steps with name, colour, minutes, used and values (0 to 1)."
+        },
+        {
+          "name": "m_fit",
+          "signature": "(wide: int) -> bool",
+          "doc": "Take another width."
         }
       ]
     },
@@ -98,7 +177,7 @@
       "methods": [
         {
           "name": "m_run",
-          "signature": "(title: str, size: tuple[int, int], build: Callable[[], Any], card: str='') -> int",
+          "signature": "(title: str, size: tuple[int, int], build: Callable[[], Any], card: str='', icon: str='') -> int",
           "doc": "Open the window quietly and draw until it is closed; returns the exit code."
         },
         {
@@ -162,6 +241,41 @@
           "name": "m_px",
           "signature": "(size: float) -> int",
           "doc": "Return a length at 100 % in pixels of this screen."
+        },
+        {
+          "name": "m_font",
+          "signature": "(size: int=USUAL, bold: bool=False) -> int | str",
+          "doc": "Return the font with letters of a size at 100 %; it is loaded once."
+        },
+        {
+          "name": "m_line",
+          "signature": "(size: int=USUAL) -> int",
+          "doc": "Return how high a line with letters of a size is, in pixels of this screen."
+        },
+        {
+          "name": "m_wide",
+          "signature": "(text: str, size: int=USUAL, bold: bool=False) -> float",
+          "doc": "Return how wide a text is, in pixels of this screen; needs no window."
+        },
+        {
+          "name": "m_style",
+          "signature": "(colours: dict[str, str], sizes: dict[str, tuple[float, ...]] | None=None) -> int | str",
+          "doc": "Return a look for single items: colours by Dear PyGui's names (\"\" is see-through)."
+        },
+        {
+          "name": "m_panel",
+          "signature": "(parent: int | str, wide: int, high: int=-1, scrolls: bool=False) -> int",
+          "doc": "Return a card with frame and room inside; wide and high in pixels, negative: up to."
+        },
+        {
+          "name": "m_plain",
+          "signature": "(parent: int | str, wide: int, high: int=-1) -> int",
+          "doc": "Return a part of a window without frame, background and room inside."
+        },
+        {
+          "name": "m_button",
+          "signature": "(parent: int | str, text: str, on_press: Callable[[], Any], wide: int, high: int, size: int=11, pos: tuple[int, int] | None=None, colour: str='MUTED') -> int",
+          "doc": "Return a plain button; wide and high are at 100 %, pos in pixels of its window."
         },
         {
           "name": "m_bind",
@@ -400,6 +514,11 @@
           "name": "m_read",
           "signature": "(column: str, picked: str) -> TrialNews",
           "doc": "Return the trainings of a network, how far it is, and the picked training's best."
+        },
+        {
+          "name": "s_Generations",
+          "signature": "(records: list[dict[str, Any]]) -> tuple[tuple[str, tuple[str, ...], str], ...]",
+          "doc": "Return the generations as GenerationTable lists them, the newest first."
         }
       ]
     },
@@ -414,14 +533,50 @@
       "methods": []
     },
     {
+      "name": "SoundNews",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/viewer_trial/sound_news/sound_news.py",
+      "doc": "The texts of its card.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SoundCard",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/viewer_trial/sound_card/sound_card.py",
+      "doc": "Says the same as ModelCard of today's window, without its button: the trial only reads.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_fit",
+          "signature": "(wide: int) -> bool",
+          "doc": "Take another width."
+        },
+        {
+          "name": "m_show",
+          "signature": "(news: SoundNews | None, picked: bool) -> bool",
+          "doc": "Show points, stage, work and goal; the picked card is lighter."
+        }
+      ]
+    },
+    {
       "name": "ModelsTrial",
       "stereotype": "class",
       "change": "new",
       "layer": "tools",
       "module": "tools/viewer_trial/models_trial/models_trial.py",
-      "doc": "Left the list, right the network. What is picked is read by another thread.",
+      "doc": "Laid out as ModelsPage: cards above; left the trainings, in the middle the network and the progress, right what is known. What is picked is read by another thread.",
       "attributes": [],
       "methods": [
+        {
+          "name": "m_fit",
+          "signature": "() -> bool",
+          "doc": "Give everything that is drawn the room there is; True for a change."
+        },
         {
           "name": "m_open",
           "signature": "(column: str) -> bool",
@@ -448,6 +603,16 @@
       "doc": "The two ratings, one at a time. Nothing here reaches a training.",
       "attributes": [],
       "methods": [
+        {
+          "name": "m_goal",
+          "signature": "(name: str, text: str) -> bool",
+          "doc": "Take a typed goal of the whole network; one that cannot be used is put back."
+        },
+        {
+          "name": "m_turn",
+          "signature": "(side: str) -> bool",
+          "doc": "Show the split of the points or the rewards."
+        },
         {
           "name": "s_State",
           "signature": "(settings: StudioSettings) -> dict[str, Any]",
@@ -509,6 +674,16 @@
           "name": "m_run",
           "signature": "(run_folder: str, close_after_ms: int=0) -> int",
           "doc": "Open it until it is closed; returns the exit code."
+        },
+        {
+          "name": "s_Icon",
+          "signature": "() -> str",
+          "doc": "Return the icon of today's window; empty without it."
+        },
+        {
+          "name": "m_turn",
+          "signature": "(name: str) -> bool",
+          "doc": "Show one page; undo and redo belong to the settings only."
         },
         {
           "name": "m_keys",
@@ -625,6 +800,54 @@
       "dst": "CurveFields",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "EvaluationTrial",
+      "dst": "SegmentChoice",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SliderGroup",
+      "dst": "SlimSlider",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "RewardSliders",
+      "dst": "SlimSlider",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "RewardSliders",
+      "dst": "NumberField",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "CurveFields",
+      "dst": "NumberField",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelsTrial",
+      "dst": "SoundCard",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelsTrial",
+      "dst": "ProgressDrawing",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "TrialNews",
+      "dst": "SoundNews",
+      "kind": "uses",
+      "label": ""
     }
   ],
   "sequences": [
@@ -689,7 +912,10 @@
         "tools/desktop_ui/network_drawing/network_drawing.py",
         "tools/viewer_trial/trial_source/trial_source.py",
         "tools/viewer_trial/trial_news/trial_news.py",
-        "tools/viewer_trial/models_trial/models_trial.py"
+        "tools/viewer_trial/models_trial/models_trial.py",
+        "tools/desktop_ui/progress_drawing/progress_drawing.py",
+        "tools/viewer_trial/sound_card/sound_card.py",
+        "tools/viewer_trial/sound_news/sound_news.py"
       ],
       "tests": [
         "DT-T-06",
@@ -704,6 +930,9 @@
       "files": [
         "tools/desktop_ui/slider_group/slider_group.py",
         "tools/desktop_ui/curve_plot/curve_plot.py",
+        "tools/desktop_ui/segment_choice/segment_choice.py",
+        "tools/desktop_ui/slim_slider/slim_slider.py",
+        "tools/desktop_ui/number_field/number_field.py",
         "tools/desktop_ui/reward_sliders/reward_sliders.py",
         "tools/desktop_ui/curve_fields/curve_fields.py",
         "tools/viewer_trial/trial_practice/trial_practice.py",
@@ -837,6 +1066,10 @@
     {
       "id": "DT2",
       "text": "The trial reads the real trainings and changes only a copy of the settings."
+    },
+    {
+      "id": "DT3",
+      "text": "The trial must look like today's window (your judgement of the first version, 2026-12-26)."
     }
   ],
   "progress": "T1 to T3 are built. T4 needs the real screen, a training started by the user, and the judgement of the user."
