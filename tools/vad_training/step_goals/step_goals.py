@@ -69,7 +69,7 @@ class StepGoals:
     def s_Values(
         facts: dict[str, Any], rating: float | None = None, size: float | None = None
     ) -> dict[str, float | None]:
-        """Return what a measured network reaches, in percent; None was not measured.
+        """Return what a measured network reaches, in percent, and its size; None: not measured.
 
         facts are those of Rating_Measure; rating and size (0 to 1) are only for whole networks.
         """
@@ -90,6 +90,7 @@ class StepGoals:
                 **{name: Share(facts.get(f"open_{name}"))
                    for name in ("speech", "whisper", "singing")},
                 "kinds": Share(min(told)) if told else None,
+                "neurons": facts.get("neurons"), "links": facts.get("links"),
             }
         except (TypeError, ValueError) as exc:
             raise ValueError(f"no values: {exc}") from exc
@@ -127,7 +128,8 @@ class StepGoals:
     def m_points(self, values: Mapping[str, float | None]) -> tuple[float, float] | None:
         """Return a network's points in this stage and those of a perfect one; None: no goals.
 
-        The goals that are asked share the points. What was not measured has none.
+        The goals that are asked share the points. What was not measured has none. A network for
+        one voice pays for its size, as in training.
         """
         try:
             scheme, parts = ShownSchemes.c_Stage, []
@@ -136,7 +138,22 @@ class StepGoals:
                 if value is not None and name == self.LESS_IS_BETTER:
                     value = wanted * wanted / max(value, 1e-9)  # half the size is twice as good
                 parts.append((value or 0.0, wanted, scheme.m_count(name)))
-            return (scheme.m_points(parts), GoalPoints.TOTAL) if parts else None
+            if not parts:
+                return None
+            left = 1.0 - self.s_Cost(values) / self.MOST
+            return scheme.m_points(parts) * left, GoalPoints.TOTAL
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Cost(values: Mapping[str, float | None]) -> float:
+        """Return what the size of a network for one voice costs, in percent of its points."""
+        try:
+            if ShownSchemes.c_Size is None or values.get("others") is None:
+                return 0.0
+            return ShownSchemes.c_Size.m_cost(values.get("neurons"), values.get("links"))
         except Exception:
             raise
         finally:

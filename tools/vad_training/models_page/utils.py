@@ -265,7 +265,9 @@ def Models_Facts(
             lines.append(f"{StepGoals.NAMES[name].capitalize()} {value:.1f} %{goal}")
         size = row.get("size")
         if size:
-            lines.append(f"{size['neurons']:,} neurons, {size['links']:,} connections")
+            cost = StepGoals.s_Cost(entry["values"])
+            lines.append(f"{size['neurons']:,} neurons, {size['links']:,} connections"
+                         + (f", cost {cost:.1f} % of the points" if cost else ""))
         lines.append(f"{entry['method']} \u00b7 {row['at']}")
         if row["state"] == "running" and row["left"]:
             lines.append(row["left"])

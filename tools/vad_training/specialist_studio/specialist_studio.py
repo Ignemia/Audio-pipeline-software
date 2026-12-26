@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evaluation_change import EvaluationChange
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.fresh_start import FreshStart
 from tools.vad_training.general_page import GeneralPage
@@ -246,7 +247,14 @@ class SpecialistStudio:
             if self.__m_special is None:
                 return False
             special, busy = self.__m_special, self.__m_special.m_is_active()
-            count = EvaluationChange(special.m_root).m_apply(special.m_folder(), busy)
+            change = EvaluationChange(special.m_root)
+            count = change.m_apply(special.m_folder(), busy)
+            if busy:  # at once, also when the round's process began with an earlier version
+                rows = [row for steps in special.m_rows() for row in steps.values()]
+                for name in change.m_old(str(row["home"].m_path) for row in rows
+                                         if row["state"] in special.AT_WORK):
+                    special.s_Tell(
+                        Path(name), EvolutionRunFolder.STOP, "the evaluation was changed")
             if not busy:
                 self.m_say("The kept networks were judged again"
                            + (f": {count} sounds have another best one." if count else "."))

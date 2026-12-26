@@ -31,6 +31,7 @@ from tools.vad_training.specialist_joiner import SpecialistJoiner
 from tools.vad_training.specialist_readout import SpecialistReadout
 from tools.vad_training.specialist_rule import SpecialistRule
 from tools.vad_training.specialist_slimmer import SpecialistSlimmer
+from tools.vad_training.stage_rule import StageRule
 from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.studio_settings import StudioSettings
@@ -58,7 +59,7 @@ class NetworkAssembler:
             self.__m_scenes: Path = Path(data_dir) / "features"
             self.__m_folder: StepFolder = folder
             self.__m_mix: SceneMix = StudioSettings(folder.m_root).m_mix(StudioSettings.WHOLE)
-            self.__m_rule: TrainingRating = TrainingRating.s_Load(store.m_root)
+            self.__m_rule: TrainingRating = StageRule.s_Whole(folder.m_root)
             program, step = StepFolder.s_Program(folder.m_round), folder.m_step()
             if program is None or step is None:
                 raise ValueError(f"nothing was ordered in {folder.m_path}")

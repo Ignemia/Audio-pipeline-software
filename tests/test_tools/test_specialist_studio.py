@@ -375,7 +375,7 @@ class TestSpecialistStudio:
                 assert len(drawn) == 1 and drawn[0] is not None, "drawn once"
                 words = facts.cget("text")
                 assert "4,096 networks" in words and "4 of 12 parts" in words
-                assert "about 8 min" in words and "program 1, 4,520 / 5,000" in words
+                assert "about 8 min" in words and "program 1, 4,354 / 5,000" in words
                 assert page.m_whose(page.GENERATION) and "starts from" in self.c_Part(
                     page, "title").cget("text"), "nothing was tested yet"
                 genome = Joined.c_Parts(tmp_path)[VoiceKind.SPEECH]

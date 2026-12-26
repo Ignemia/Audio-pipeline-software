@@ -378,6 +378,8 @@ class SpecialistRound:
                 for part in (SoundTrainer.SMALL, NetworkAssembler.GRU):
                     if (home.m_path / part).is_dir():
                         Queue_Close(home.m_path / part)
+                if self.__m_change.m_asked():
+                    self.__m_tries[name] = 0  # it stopped for that and did not fail
                 stopped = (self.m_root / TrainingRunQueue.STOP_FILE).is_file()
                 spent = self.__m_tries.get(name, 0) >= self.ATTEMPTS
                 if spent and not stopped and home.m_column in TrainingProgram.SOUNDS and (

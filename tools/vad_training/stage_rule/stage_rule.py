@@ -1,5 +1,8 @@
-"""The rule by which the networks of a sound are judged in their stage."""
+"""The rules by which the networks of a program are judged."""
 
+from pathlib import Path
+
+from tools.vad_training.size_rule import SizeRule
 from tools.vad_training.specialist_rule import SpecialistRule
 from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.studio_settings import StudioSettings
@@ -17,11 +20,41 @@ class StageRule:
             if program is None:
                 raise ValueError(f"nothing was ordered in {home.m_path}")
             sound = program.m_sounds[home.m_column]
-            return SpecialistRule.s_Make(
+            rule = SpecialistRule.s_Make(
                 TrainingRating.s_Load(home.m_root.parent), sound.m_own, sound.m_others,
                 home.m_planned().m_goals, StudioSettings(home.m_root).m_scheme(scheme),
             )
+            return StageRule.s_Size(home.m_root, StudioSettings.SINGLE).m_apply(rule)
         except Exception as exc:
             raise ValueError(f"no rule for {home.m_path}: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Whole(root: Path) -> TrainingRating:
+        """Return the rule for combined networks: the user's own, with the size set here."""
+        try:
+            rule = TrainingRating.s_Load(Path(root).parent)
+            return StageRule.s_Size(root, StudioSettings.WHOLE).m_apply(rule)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Size(root: Path, group: str) -> SizeRule:
+        """Return what the size costs, for StudioSettings.SINGLE or WHOLE.
+
+        Until it is set it follows the rule of the other window; a single network may have a
+        quarter of that.
+        """
+        try:
+            rule = TrainingRating.s_Load(Path(root).parent)
+            if group == StudioSettings.SINGLE:
+                rule = SpecialistRule.s_Make(rule)
+            stored = StudioSettings(root).m_get(StudioSettings.SIZES).get(group)
+            return SizeRule.s_FromDict(stored, SizeRule.s_Of(rule))
+        except Exception:
+            raise
         finally:
             pass

@@ -11,7 +11,10 @@ from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.point_scheme import PointScheme
 from tools.vad_training.shown_schemes import ShownSchemes
+from tools.vad_training.size_panel import SizePanel
+from tools.vad_training.size_rule import SizeRule
 from tools.vad_training.split_sliders import SplitSliders
+from tools.vad_training.stage_rule import StageRule
 from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -24,7 +27,7 @@ class RatingPanel:
 
     KINDS: dict[str, str] = {
         "Whole network": StudioSettings.WHOLE, "In its stage": StudioSettings.STAGE,
-        "GRU in its stage": StudioSettings.GRU,
+        "GRU in its stage": StudioSettings.GRU, "Size": StudioSettings.SIZES,
     }
     HINTS: dict[str, str] = {
         StudioSettings.WHOLE: "The large number: the same in every stage, held against the goals "
@@ -33,6 +36,8 @@ class RatingPanel:
         "breeds and keeps networks by it.",
         StudioSettings.GRU: "GRUs count like the others in their stage until you change something "
         "here. The noise limits are for the GRU of the joined network.",
+        StudioSettings.SIZES: "Taken off the points in the stage, for neurons and for connections. "
+        "Training breeds and keeps networks by what is left. GRUs pay nothing.",
     }
     PARTS: tuple[tuple[str, str, str], ...] = (
         ("own", "Own sound", T.SUCCESS), ("others", "Refuses voices", T.CYAN),
@@ -50,6 +55,7 @@ class RatingPanel:
     def __init__(
         self, parent: Any, settings: StudioSettings, is_busy: Callable[[], bool],
         on_change: Callable[[], Any], scale: float,
+        best: Callable[[], dict[str, tuple[float, float]]],
     ) -> None:
         """Build the panel; on_change is called when a rating that training uses was stored."""
         try:
@@ -80,6 +86,7 @@ class RatingPanel:
             )
             self.__m_hint.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 6))
             left = ui.CTkFrame(self.m_frame, fg_color="transparent")
+            self.__m_left: Any = left
             left.grid(row=2, column=0, sticky="new", padx=(0, 30))
             left.grid_columnconfigure(0, weight=1)
             self.m_split: SplitSliders = SplitSliders(
@@ -91,6 +98,8 @@ class RatingPanel:
             self.m_numbers.m_frame.grid(row=1, column=0, sticky="ew")
             self.m_curve: CurveEditor = CurveEditor(self.m_frame, self.__m_set_curve, scale)
             self.m_curve.m_frame.grid(row=2, column=1, sticky="nsew")
+            self.m_size: SizePanel = SizePanel(self.m_frame, self.__m_set_size, best)
+            self.m_size.m_frame.grid(row=2, column=0, columnspan=2, sticky="new")
             self.m_pick(next(iter(self.KINDS)))
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize RatingPanel: {exc}") from exc
@@ -133,6 +142,30 @@ class RatingPanel:
         finally:
             pass
 
+    def m_sizes(self) -> dict[str, SizeRule]:
+        """Return what sizes cost as it would be with the draft."""
+        try:
+            root, drawn = self.__m_settings.m_root, self.m_draft.get(StudioSettings.SIZES) or {}
+            stored = {group: StageRule.s_Size(root, group) for group, _ in SizePanel.GROUPS}
+            return {group: SizeRule.s_FromDict(drawn.get(group), rule)
+                    for group, rule in stored.items()}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_set_size(self, group: str, rule: SizeRule) -> str:
+        """Store what sizes cost for one kind of network."""
+        try:
+            known = self.m_draft.get(StudioSettings.SIZES) or (
+                self.__m_settings.m_get(StudioSettings.SIZES))
+            self.__m_take(StudioSettings.SIZES, {**known, group: rule.m_to_dict()})
+            return ""
+        except (ValueError, OSError) as exc:
+            return str(exc)
+        finally:
+            pass
+
     def __m_take(self, name: str, value: Any) -> bool:
         """Put a change into the draft; without a training it is used at once."""
         try:
@@ -147,7 +180,7 @@ class RatingPanel:
         """Store the draft; the trainings are told by on_change."""
         try:
             for name, value in list(self.m_draft.items()):
-                if name == StudioSettings.TEACHER:
+                if name in (StudioSettings.TEACHER, StudioSettings.SIZES):
                     self.__m_settings.m_set(name, value)
                 else:
                     self.__m_settings.m_set_scheme(name, value)
@@ -191,7 +224,15 @@ class RatingPanel:
         try:
             settings = self.__m_settings
             ShownSchemes.s_Use(settings.m_scheme(StudioSettings.STAGE),
-                               settings.m_scheme(StudioSettings.WHOLE))
+                               settings.m_scheme(StudioSettings.WHOLE),
+                               StageRule.s_Size(settings.m_root, StudioSettings.SINGLE))
+            sizes = self.m_kind == StudioSettings.SIZES
+            for frame in (self.__m_left, self.m_curve.m_frame):
+                (frame.grid_remove if sizes else frame.grid)()
+            (self.m_size.m_frame.grid if sizes else self.m_size.m_frame.grid_remove)()
+            if sizes:
+                self.m_like.grid_remove()
+                return self.m_size.m_show(self.m_sizes(), anew)
             scheme = self.m_scheme(self.m_kind)
             self.m_split.m_show(scheme.m_split, anew)
             self.m_numbers.m_show(self.__m_fields(scheme), anew)

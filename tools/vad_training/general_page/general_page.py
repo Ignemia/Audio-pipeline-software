@@ -21,6 +21,7 @@ from tools.vad_training.split_sliders import SplitSliders
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_program import TrainingProgram
 from tools.vad_training.training_settings import TrainingSettings
 
 
@@ -263,11 +264,28 @@ class GeneralPage:
             panel.grid_columnconfigure(0, weight=1)
             panel.grid_rowconfigure(0, weight=1)
             self.m_rating: RatingPanel = RatingPanel(
-                panel, self.m_settings, self.__m_round.m_is_active, self.__m_on_change, scale)
+                panel, self.m_settings, self.__m_round.m_is_active, self.__m_on_change, scale,
+                self.__m_sizes)
             self.m_rating.m_frame.grid(row=0, column=0, sticky="nsew", padx=14, pady=12)
             return True
         except Exception:
             raise
+        finally:
+            pass
+
+    def __m_sizes(self) -> dict[str, tuple[float, float]]:
+        """Return neurons and connections of the newest network of every sound, by its title."""
+        try:
+            found: dict[str, tuple[float, float]] = {}
+            for steps in self.__m_round.m_rows():
+                for column, row in steps.items():
+                    size = row["facts"].get("neurons"), row["facts"].get("links")
+                    if column in TrainingProgram.SOUNDS and None not in size:
+                        place = TrainingProgram.COLUMNS.index(column)
+                        found[TrainingProgram.TITLES[place]] = size
+            return found
+        except (AttributeError, KeyError):
+            return {}
         finally:
             pass
 

@@ -63,7 +63,9 @@ class DesignPretrainer:
         try:
             simple = TrainingRating()
             simple.m_from_dict(rating.m_to_dict())
-            simple.m_opening_penalty = simple.m_small_penalty = simple.m_steep_penalty = 0.0
+            simple.m_opening_penalty = 0.0
+            for name in (name for pair in simple.PENALTIES.values() for name in pair):
+                setattr(simple, f"m_{name}", 0.0)
             return simple
         except Exception:
             raise

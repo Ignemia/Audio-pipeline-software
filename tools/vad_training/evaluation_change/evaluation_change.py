@@ -90,9 +90,13 @@ class EvaluationChange:
                 scheme = StudioSettings.GRU if gru else StudioSettings.STAGE
                 used = TrainingRating.s_Load(small if copying else home.m_path)
                 return used.m_to_dict() != StageRule.s_Of(home, scheme).m_to_dict()
+            if home.m_column == TrainingProgram.COLUMNS[-1]:  # made smaller by the combined rule
+                used = TrainingRating.s_Load(home.m_path)
+                return (home.m_path / TrainingRating.FILE).is_file() and (
+                    used.m_to_dict() != StageRule.s_Whole(home.m_root).m_to_dict())
             gru_folder = home.m_path / NetworkAssembler.GRU
             if not (gru_folder / TrainingRating.FILE).is_file():
-                return False  # joining, and making smaller, follow the user's own rule
+                return False  # joining itself takes a moment
             known = TrainingRating.s_Load(gru_folder).m_to_dict()
             limits = StudioSettings(home.m_root).m_teacher()
             return any(known[name] != value for name, value in limits.items())

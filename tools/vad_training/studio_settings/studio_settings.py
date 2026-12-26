@@ -32,13 +32,15 @@ class StudioSettings:
     SCHEMES: str = "schemes"
     STAGE: str = "stage"
     GRU: str = "gru"
+    SIZES: str = "sizes"  # what the size costs, for SINGLE and WHOLE, see SizeRule
+    SINGLE: str = "single"  # networks for one voice, and the noise network
     TEACHER: str = "teacher"  # how a GRU with all answers is rated, see TrainingRating
     NOISE: dict[str, float] = {
         "gru_noise_most": 0.4, "gru_noise_cost": 0.1, "gru_noise_error": 0.125,
     }
     STANDARD: dict[str, Any] = {
         KEEP: True, RANDOM: 50.0, FAVOURED: [], FAVOUR: 75.0, MIXES: {}, POINTS: {},
-        NORMAL: True, SCHEMES: {}, TEACHER: {},
+        NORMAL: True, SCHEMES: {}, TEACHER: {}, SIZES: {},
     }
     WHOLE: str = "whole"  # the mix of the combined networks; the rating of a whole network
 

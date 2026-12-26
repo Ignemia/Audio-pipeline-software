@@ -162,8 +162,10 @@ class RatingTab:
                 ("links_goldilocks_max", "Connections: goldilocks up to"),
                 ("links_acceptable_min", "Connections: acceptable from"),
                 ("links_acceptable_max", "Connections: acceptable up to"),
-                ("small_penalty", "Small penalty, at the acceptable edge"),
-                ("steep_penalty", "Steep penalty, outside acceptable"),
+                ("small_penalty", "Neurons: small penalty, at the acceptable edge"),
+                ("steep_penalty", "Neurons: steep penalty, outside acceptable"),
+                ("links_small_penalty", "Connections: small penalty, at the edge"),
+                ("links_steep_penalty", "Connections: steep penalty, outside"),
             ):
                 self.__m_slider(size, key, title, *TrainingRating.LIMITS[key])
             limits = self.__m_card(

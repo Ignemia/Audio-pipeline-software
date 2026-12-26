@@ -183,6 +183,10 @@ class TestEvaluationChange:
             root = runs / "specialists"
             state, change = root / TrainingRunQueue.STATE_FILE, EvaluationChange(root)
 
+            told: list[Path] = []
+            monkeypatch.setattr(SpecialistRound, "s_Tell",
+                                staticmethod(lambda path, *_: told.append(path) is None))
+
             def Visit(app: Any, page: Any) -> None:
                 """Change, discard, change, confirm; then with nothing training."""
                 panel = page.m_rating
@@ -202,6 +206,8 @@ class TestEvaluationChange:
                 assert not app.m_press(), "first confirm"
                 Queue_Beat(state)
                 assert app.m_apply() and change.m_asked() and not panel.m_draft
+                assert told and all(path.is_relative_to(root) for path in told), "at once"
+                assert not any(StepFolder(path).m_done() for path in told), "only who trains"
                 assert app.m_bar.grid_info() and not app.m_apply_button.grid_info()
                 assert StudioSettings(root).m_scheme("stage").m_split["own"] == 2000.0
                 assert change.m_finish(None) == 0 and not change.m_asked()

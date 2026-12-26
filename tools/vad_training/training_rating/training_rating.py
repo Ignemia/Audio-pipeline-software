@@ -65,6 +65,8 @@ class TrainingRating:
         "links_acceptable_max": (0.0, 8000.0),
         "small_penalty": (0.0, 0.5),
         "steep_penalty": (0.1, 10.0),  # never 0: a larger excess must always cost more
+        "links_small_penalty": (0.0, 0.5),
+        "links_steep_penalty": (0.1, 10.0),
         "accept_error": (0.0, 0.5),
         "accept_kinds": (0.5, 1.0),
         "own_share": (0.0, 0.9),
@@ -82,6 +84,11 @@ class TrainingRating:
         "gru_noise_error": (0.0, 1.0),
     }
 
+    # each measure has its own; stored before that, connections cost the same as neurons
+    PENALTIES: dict[str, tuple[str, str]] = {
+        "neurons": ("small_penalty", "steep_penalty"),
+        "links": ("links_small_penalty", "links_steep_penalty"),
+    }
     # the edges of each measure, from the smallest to the largest
     ZONE_EDGES: tuple[str, ...] = (
         "acceptable_min", "goldilocks_min", "goldilocks_max", "acceptable_max",
@@ -112,6 +119,8 @@ class TrainingRating:
             self.m_links_acceptable_max: float = 768.0
             self.m_small_penalty: float = 0.05
             self.m_steep_penalty: float = 2.0
+            self.m_links_small_penalty: float = 0.05
+            self.m_links_steep_penalty: float = 2.0
             self.m_formant_weights: list[float] = [1.0] * self.FORMANTS
             self.m_accept_error: float = 0.025
             self.m_accept_kinds: float = 0.80
@@ -184,6 +193,9 @@ class TrainingRating:
         The four edges of a size measure are put in order when they were entered otherwise.
         """
         try:
+            for old, new in zip(*self.PENALTIES.values(), strict=True):
+                if old in raw and new not in raw:
+                    raw = {**raw, new: raw[old]}
             for name, (low, high) in self.LIMITS.items():
                 if name in raw:
                     setattr(self, f"m_{name}", min(high, max(low, float(raw[name]))))
@@ -297,13 +309,14 @@ class TrainingRating:
                 least, ideal_least, ideal_most, most = (
                     getattr(self, f"m_{measure}_{edge}") for edge in self.ZONE_EDGES
                 )
+                small, steep = (getattr(self, f"m_{name}") for name in self.PENALTIES[measure])
                 for distance, width, past, edge in (
                     (ideal_least - count, ideal_least - least, least - count, least),
                     (count - ideal_most, most - ideal_most, count - most, most),
                 ):
                     if width > 0.0:  # no acceptable zone on this side: only the steep part
-                        cut += self.m_small_penalty * min(1.0, max(0.0, distance) / width)
-                    cut += self.m_steep_penalty * max(0.0, past) / max(1.0, edge)
+                        cut += small * min(1.0, max(0.0, distance) / width)
+                    cut += steep * max(0.0, past) / max(1.0, edge)
             return cut
         except Exception as exc:
             raise ValueError(f"size cannot be weighed: {exc}") from exc
