@@ -1,0 +1,2131 @@
+{
+  "schema": 1,
+  "milestone_id": "m13",
+  "task_id": "DPG-VIEWER",
+  "version": "1.0",
+  "status": "implementing",
+  "title": "Voice Specialists with Dear PyGui",
+  "summary": "The window Voice specialists, drawn by the graphics card: the pages are the same code as today, only what draws them is new.",
+  "source_md": "docs/plans/dpg_viewer_translation_plan.md",
+  "research": [
+    {
+      "id": "DPG",
+      "label": "Dear PyGui 2.3.1",
+      "url": "https://github.com/hoffstadt/DearPyGui"
+    },
+    {
+      "id": "DPG-LOOP",
+      "label": "Dear PyGui render loop",
+      "url": "https://dearpygui.readthedocs.io/en/latest/documentation/render-loop.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "GraphicsCard",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/graphics_card/graphics_card.py",
+      "doc": "Never the card that Windows emulates with the processor: GpuAdapterProbe leaves it out.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Cards",
+          "signature": "() -> tuple[GpuAdapterInfo, ...]",
+          "doc": "Return the cards; m_index is the number that Dear PyGui wants."
+        },
+        {
+          "name": "s_Choose",
+          "signature": "(wanted: str='') -> GpuAdapterInfo",
+          "doc": "Return the card with this in its name, else an NVIDIA card, else the first one."
+        }
+      ]
+    },
+    {
+      "name": "QuietStart",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/quiet_start/quiet_start.py",
+      "doc": "Dear PyGui activates its window when it shows it, and has no option against that.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_User",
+          "signature": "() -> Any",
+          "doc": "Return the Windows calls for windows, with the types that 64 bits need."
+        },
+        {
+          "name": "s_Find",
+          "signature": "(title: str) -> int",
+          "doc": "Return Dear PyGui's window in this thread, 0 without one; also one that is hidden."
+        },
+        {
+          "name": "s_Show",
+          "signature": "(show: Callable[[], int], place: tuple[int, int]) -> int",
+          "doc": "Call show, which makes a window OUTSIDE and returns its handle, then put it in place."
+        },
+        {
+          "name": "s_SetAware",
+          "signature": "() -> float",
+          "doc": "Declare the program sharp on scaled screens; returns the scale of the main screen."
+        },
+        {
+          "name": "s_Scale",
+          "signature": "(handle: int) -> float",
+          "doc": "Return the scale of the screen that a window is on."
+        },
+        {
+          "name": "s_Resize",
+          "signature": "(handle: int, size: tuple[int, int]) -> bool",
+          "doc": "Give a window another size; Dear PyGui's own call for it would bring it to the front."
+        },
+        {
+          "name": "s_Dark",
+          "signature": "(handle: int) -> bool",
+          "doc": "Give a window a dark title bar, as today's window has."
+        },
+        {
+          "name": "s_Close",
+          "signature": "(handle: int) -> bool",
+          "doc": "Close a window whose Dear PyGui context is gone."
+        }
+      ]
+    },
+    {
+      "name": "DesktopLoop",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/desktop_loop/desktop_loop.py",
+      "doc": "Draws up to MOST_PICTURES a second while somebody uses the window, a few pictures when there is news, and CALM_PICTURES otherwise: the card belongs to trainings and games.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_run",
+          "signature": "(title: str, size: tuple[int, int], build: Callable[[], Any], card: str='', icon: str='', least: tuple[int, int] | None=None) -> int",
+          "doc": "Open the window quietly and draw until it is closed; returns the exit code."
+        },
+        {
+          "name": "m_fit",
+          "signature": "(size: tuple[float, float], least: tuple[int, int]) -> bool",
+          "doc": "Give the contents of the open window a size, at 100 %; the frame comes on top."
+        },
+        {
+          "name": "m_wake",
+          "signature": "() -> bool",
+          "doc": "Ask for a new picture, from any thread."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Close the window, from any thread."
+        }
+      ]
+    },
+    {
+      "name": "DesktopTheme",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/desktop_theme/desktop_theme.py",
+      "doc": "What holds for a whole window. Sizes are for 100 % and grow with the screen's scale.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Colour",
+          "signature": "(name: str, alpha: int=255) -> tuple[int, int, int, int]",
+          "doc": "Return a colour of MonitorTheme by its name, or one written as \"#rrggbb\"."
+        },
+        {
+          "name": "m_px",
+          "signature": "(size: float) -> int",
+          "doc": "Return a length at 100 % in pixels of this screen."
+        },
+        {
+          "name": "m_bind",
+          "signature": "(scale: float) -> bool",
+          "doc": "Use the colours and the letters for a scale everywhere."
+        }
+      ]
+    },
+    {
+      "name": "PageModules",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_modules/page_modules.py",
+      "doc": "Stands in for customtkinter, tkinter and the drawing of PIL in this process.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Module",
+          "signature": "(name: str, contents: dict[str, Any], real: ModuleType | None=None) -> ModuleType",
+          "doc": "Put a module under a name; what it does not have comes from the real one."
+        },
+        {
+          "name": "s_Install",
+          "signature": "() -> bool",
+          "doc": "Do it once; returns whether it was done now."
+        }
+      ]
+    },
+    {
+      "name": "PageWindow",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_window/page_window.py",
+      "doc": "Between two pictures it deals with the mouse, the keys and the time, gives every part its place again when something changed, and draws only what looks different.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_ground",
+          "signature": "() -> Any",
+          "doc": "Return its colour."
+        },
+        {
+          "name": "m_title",
+          "signature": "(words: str) -> bool",
+          "doc": "Set the words in the title."
+        },
+        {
+          "name": "m_geometry",
+          "signature": "(size: str) -> bool",
+          "doc": "Set the size, written as \"1440x900\", at 100 %."
+        },
+        {
+          "name": "m_minsize",
+          "signature": "(wide: int, high: int) -> bool",
+          "doc": "Set the least size, at 100 %."
+        },
+        {
+          "name": "m_iconbitmap",
+          "signature": "(path: str) -> bool",
+          "doc": "Set the picture in the title."
+        },
+        {
+          "name": "m_mainloop",
+          "signature": "() -> bool",
+          "doc": "Show the window until it is closed."
+        },
+        {
+          "name": "m_destroy",
+          "signature": "() -> bool",
+          "doc": "Close the window."
+        },
+        {
+          "name": "m_winfo_id",
+          "signature": "() -> int",
+          "doc": "Return the number that Windows has for it."
+        },
+        {
+          "name": "m_build",
+          "signature": "() -> bool",
+          "doc": "Make everything in Dear PyGui; also when the window came to another scale."
+        },
+        {
+          "name": "m_bare",
+          "signature": "() -> int | str",
+          "doc": "Return a look without edges and room at them."
+        },
+        {
+          "name": "m_listen",
+          "signature": "() -> bool",
+          "doc": "Ask Dear PyGui for the mouse and the keys."
+        },
+        {
+          "name": "m_mouse_place",
+          "signature": "() -> tuple[int, int]",
+          "doc": "Return where the mouse is, in pixels from the corner of the contents."
+        },
+        {
+          "name": "m_key",
+          "signature": "(key: int) -> bool",
+          "doc": "A key was pressed."
+        },
+        {
+          "name": "m_tell",
+          "signature": "(part: PageWidget, event: str, what: PageEvent | None=None) -> bool",
+          "doc": "Call those who asked for an event: at the part itself, then at the window."
+        },
+        {
+          "name": "m_note",
+          "signature": "(part: PageWidget, event: str, what: PageEvent) -> bool",
+          "doc": "Tell something when every part has its place."
+        },
+        {
+          "name": "m_later",
+          "signature": "(wait: float, action: Callable[[], Any]) -> str",
+          "doc": "Call something later."
+        },
+        {
+          "name": "m_cancel",
+          "signature": "(name: str) -> bool",
+          "doc": "Do not call it any more."
+        },
+        {
+          "name": "m_type_in",
+          "signature": "(field: PageEntry | None) -> bool",
+          "doc": "The keyboard belongs to another field now, or to none."
+        },
+        {
+          "name": "m_open_menu",
+          "signature": "(menu: PageMenu | None) -> bool",
+          "doc": "Open the list of a menu, or close it."
+        },
+        {
+          "name": "m_paint_menu",
+          "signature": "() -> bool",
+          "doc": "Draw the open list above everything."
+        },
+        {
+          "name": "m_fields_shown",
+          "signature": "() -> list[PageEntry]",
+          "doc": "Return the fields that are in the window now."
+        },
+        {
+          "name": "m_field_look",
+          "signature": "(colour: str, away: int) -> int | str",
+          "doc": "Return a look for a field: only its text is seen, so far from the left."
+        },
+        {
+          "name": "m_surface_new",
+          "signature": "() -> PageSurface",
+          "doc": "Return a new drawing in the window."
+        },
+        {
+          "name": "m_ask_arrange",
+          "signature": "() -> bool",
+          "doc": "Something may need another place."
+        },
+        {
+          "name": "m_forget",
+          "signature": "(part: PageWidget) -> bool",
+          "doc": "A part is gone."
+        },
+        {
+          "name": "m_arrange",
+          "signature": "() -> bool",
+          "doc": "Give every part its place, when something changed."
+        },
+        {
+          "name": "m_tell_notes",
+          "signature": "() -> bool",
+          "doc": "Tell the parts that have another size now."
+        },
+        {
+          "name": "m_settle",
+          "signature": "() -> bool",
+          "doc": "Deal with all that is due, until everything has its place and is drawn."
+        },
+        {
+          "name": "m_look",
+          "signature": "() -> bool",
+          "doc": "Before every picture; returns whether it looks different."
+        },
+        {
+          "name": "m_begin",
+          "signature": "() -> bool",
+          "doc": "The window is there: its contents, not its frame, get the wanted size."
+        }
+      ]
+    },
+    {
+      "name": "PageFrame",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_frame/page_frame.py",
+      "doc": "Can have a colour, an edge and round corners.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Fill it; without a colour only an edge is seen."
+        }
+      ]
+    },
+    {
+      "name": "PageLabel",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_label/page_label.py",
+      "doc": "Lines break at wraplength and where the text says so.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_lines",
+          "signature": "() -> tuple[list[str], str, float]",
+          "doc": "Return the lines with the file and the size of their font."
+        },
+        {
+          "name": "m_natural",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Have room for all lines."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Write the lines where anchor and justify want them."
+        }
+      ]
+    },
+    {
+      "name": "PageButton",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_button/page_button.py",
+      "doc": "Calls its command when the mouse is released over it. It has another colour under the mouse, and shows its own again for a moment when it was pressed.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_natural",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Have room for the text between the round corners."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw it with the colour that it has now."
+        },
+        {
+          "name": "m_mouse",
+          "signature": "(kind: str, event: PageEvent) -> bool",
+          "doc": "Change its colour, and do what it is for wherever it is pressed."
+        },
+        {
+          "name": "m_calm",
+          "signature": "() -> bool",
+          "doc": "The moment is over."
+        },
+        {
+          "name": "m_invoke",
+          "signature": "() -> Any",
+          "doc": "Call the command as if it was pressed."
+        },
+        {
+          "name": "m_cursor",
+          "signature": "() -> str",
+          "doc": "Show a hand while it can be pressed."
+        }
+      ]
+    },
+    {
+      "name": "PageSegments",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_segments/page_segments.py",
+      "doc": "Every choice has its own colour under the mouse.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_widths",
+          "signature": "() -> list[float]",
+          "doc": "Return how wide every choice has to be."
+        },
+        {
+          "name": "m_natural",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Have room for all choices."
+        },
+        {
+          "name": "m_edges",
+          "signature": "() -> list[int]",
+          "doc": "Return where every choice begins, and where the last one ends."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw the ground and every choice in it."
+        },
+        {
+          "name": "m_mouse",
+          "signature": "(kind: str, event: PageEvent) -> bool",
+          "doc": "Mark the choice under the mouse; pick it when the mouse is released there."
+        },
+        {
+          "name": "m_set",
+          "signature": "(value: str) -> bool",
+          "doc": "Pick a choice without calling the command."
+        },
+        {
+          "name": "m_get",
+          "signature": "() -> str",
+          "doc": "Return what is picked."
+        },
+        {
+          "name": "m_cursor",
+          "signature": "() -> str",
+          "doc": "Show a hand."
+        }
+      ]
+    },
+    {
+      "name": "PageSwitch",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_switch/page_switch.py",
+      "doc": "A press anywhere on it turns it on or off.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_natural",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Have room for the switch and its words."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw the track, the knob at one of its ends, and the words."
+        },
+        {
+          "name": "m_mouse",
+          "signature": "(kind: str, event: PageEvent) -> bool",
+          "doc": "Follow the mouse; it does not matter where on it that is."
+        },
+        {
+          "name": "m_toggle",
+          "signature": "() -> bool",
+          "doc": "Turn it and call the command."
+        },
+        {
+          "name": "m_select",
+          "signature": "() -> bool",
+          "doc": "Turn it on without calling the command."
+        },
+        {
+          "name": "m_deselect",
+          "signature": "() -> bool",
+          "doc": "Turn it off without calling the command."
+        },
+        {
+          "name": "m_get",
+          "signature": "() -> int",
+          "doc": "Return 1 while it is on, else 0."
+        },
+        {
+          "name": "m_cursor",
+          "signature": "() -> str",
+          "doc": "Show a hand while it can be turned."
+        }
+      ]
+    },
+    {
+      "name": "PageSlider",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_slider/page_slider.py",
+      "doc": "The knob goes where the mouse is while it is held. The wheel does not move it: a page learns of a new value when the mouse is released, and a turned wheel has no such end.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw the track, the part before the knob in its own colour, and the knob."
+        },
+        {
+          "name": "m_mouse",
+          "signature": "(kind: str, event: PageEvent) -> bool",
+          "doc": "Follow the mouse."
+        },
+        {
+          "name": "m_set",
+          "signature": "(value: float) -> bool",
+          "doc": "Show a value without calling the command."
+        },
+        {
+          "name": "m_get",
+          "signature": "() -> float",
+          "doc": "Return the value."
+        },
+        {
+          "name": "m_cursor",
+          "signature": "() -> str",
+          "doc": "Show a hand while it can be moved."
+        }
+      ]
+    },
+    {
+      "name": "PageBar",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_bar/page_bar.py",
+      "doc": "A thin bar that fills from the left.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw both parts; an empty one still shows a dot."
+        },
+        {
+          "name": "m_set",
+          "signature": "(value: float) -> bool",
+          "doc": "Show a share from 0 to 1."
+        },
+        {
+          "name": "m_get",
+          "signature": "() -> float",
+          "doc": "Return the share."
+        }
+      ]
+    },
+    {
+      "name": "PageEntry",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_entry/page_entry.py",
+      "doc": "The frame is drawn here; the text is a field of Dear PyGui, which knows how to type.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_natural",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Have room for a line between the edges."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw the frame and put the field into it."
+        },
+        {
+          "name": "m_place_text",
+          "signature": "() -> bool",
+          "doc": "Put the field where the text belongs; it has a width of its own, so it can be moved."
+        },
+        {
+          "name": "m_write",
+          "signature": "() -> bool",
+          "doc": "Show the text of the page in the field."
+        },
+        {
+          "name": "m_look",
+          "signature": "() -> bool",
+          "doc": "Before every picture: see whether somebody types. Returns whether that changed."
+        },
+        {
+          "name": "m_read",
+          "signature": "() -> bool",
+          "doc": "Take over what was typed; returns whether that is new."
+        },
+        {
+          "name": "m_enter",
+          "signature": "() -> bool",
+          "doc": "The return key was pressed; Dear PyGui ends the typing with it."
+        },
+        {
+          "name": "m_leave",
+          "signature": "() -> bool",
+          "doc": "The keyboard went elsewhere: from now on only the page changes the text."
+        },
+        {
+          "name": "m_put",
+          "signature": "(box: tuple[int, int, int, int], surface: PageSurface) -> bool",
+          "doc": "The field follows its frame."
+        },
+        {
+          "name": "m_hide",
+          "signature": "() -> bool",
+          "doc": "The field goes with its frame."
+        },
+        {
+          "name": "m_renew",
+          "signature": "() -> bool",
+          "doc": "The window is made anew."
+        },
+        {
+          "name": "m_destroy",
+          "signature": "() -> bool",
+          "doc": "Take the field away too."
+        },
+        {
+          "name": "m_get",
+          "signature": "() -> str",
+          "doc": "Return the text."
+        },
+        {
+          "name": "m_insert",
+          "signature": "(place: Any, text: str) -> bool",
+          "doc": "Put more text in, at a place or at the \"end\"."
+        },
+        {
+          "name": "m_delete",
+          "signature": "(first: Any, last: Any=None) -> bool",
+          "doc": "Take text away."
+        },
+        {
+          "name": "m_xview_moveto",
+          "signature": "(share: float) -> bool",
+          "doc": "Nothing to do: a field that is left shows its beginning by itself."
+        }
+      ]
+    },
+    {
+      "name": "PageMenu",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_menu/page_menu.py",
+      "doc": "The list lies above everything else until something is picked or pressed elsewhere.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_natural",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Have room for the text beside the arrow."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw the shown choice and the arrow."
+        },
+        {
+          "name": "m_mouse",
+          "signature": "(kind: str, event: PageEvent) -> bool",
+          "doc": "Open or close the list; it does not matter where it is pressed."
+        },
+        {
+          "name": "m_list_box",
+          "signature": "() -> tuple[int, int, int, int]",
+          "doc": "Return where the list lies in the window: below, or above when there is no room."
+        },
+        {
+          "name": "m_list_font",
+          "signature": "() -> tuple[str, float]",
+          "doc": "Return the file and size of the letters in the list."
+        },
+        {
+          "name": "m_line",
+          "signature": "() -> int",
+          "doc": "Return how high a choice in the list is."
+        },
+        {
+          "name": "m_draw_list",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw the open list."
+        },
+        {
+          "name": "m_find",
+          "signature": "(x: int, y: int) -> int",
+          "doc": "Return the choice at a place of the window, -1 without one."
+        },
+        {
+          "name": "m_choose",
+          "signature": "(at: int) -> bool",
+          "doc": "Take a choice of the list and call the command."
+        },
+        {
+          "name": "m_set",
+          "signature": "(value: str) -> bool",
+          "doc": "Show a choice without calling the command."
+        },
+        {
+          "name": "m_get",
+          "signature": "() -> str",
+          "doc": "Return the shown choice."
+        },
+        {
+          "name": "m_cursor",
+          "signature": "() -> str",
+          "doc": "Show a hand."
+        }
+      ]
+    },
+    {
+      "name": "PageScrollBar",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_scroll_bar/page_scroll_bar.py",
+      "doc": "Calls its command with (\"moveto\", share), as tkinter's lists expect it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw the bar."
+        },
+        {
+          "name": "m_mouse",
+          "signature": "(kind: str, event: PageEvent) -> bool",
+          "doc": "Move with the mouse."
+        },
+        {
+          "name": "m_set",
+          "signature": "(first: Any, last: Any) -> bool",
+          "doc": "Show which part is seen, from 0 to 1."
+        },
+        {
+          "name": "m_get",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Return which part is seen."
+        }
+      ]
+    },
+    {
+      "name": "PageScrollFrame",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_scroll_frame/page_scroll_frame.py",
+      "doc": "What is put into it lies in a part that moves. The bar and that part are known to the pages under the names that customtkinter has for them.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_edge",
+          "signature": "() -> int",
+          "doc": "Return the room between the frame and its contents."
+        },
+        {
+          "name": "m_need",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Ask for the size that is set, not for that of the contents."
+        },
+        {
+          "name": "m_view",
+          "signature": "() -> tuple[int, int, int, int]",
+          "doc": "Return the part of the window in which the contents are seen."
+        },
+        {
+          "name": "m_long",
+          "signature": "() -> float",
+          "doc": "Return how high the contents are."
+        },
+        {
+          "name": "m_put_children",
+          "signature": "(box: tuple[int, int, int, int], surface: PageSurface) -> bool",
+          "doc": "Put the contents into the part of the box that is seen, moved by what is above it."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw the frame."
+        },
+        {
+          "name": "m_yview",
+          "signature": "(*move: Any) -> tuple[float, float]",
+          "doc": "Return which part is seen; (\"moveto\", share) shows another one first."
+        },
+        {
+          "name": "m_reach",
+          "signature": "(x: int, y: int) -> list[PageWidget]",
+          "doc": "What is cut off cannot be under the mouse."
+        },
+        {
+          "name": "m_mouse",
+          "signature": "(kind: str, event: PageEvent) -> bool",
+          "doc": "The wheel moves the contents."
+        },
+        {
+          "name": "m_hide",
+          "signature": "() -> bool",
+          "doc": "The contents and the bar go with the frame."
+        },
+        {
+          "name": "m_renew",
+          "signature": "() -> bool",
+          "doc": "The window is made anew."
+        }
+      ]
+    },
+    {
+      "name": "PageList",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_list/page_list.py",
+      "doc": "Lines have a name (iid), texts and tags; one of them can be selected.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_shown",
+          "signature": "() -> list[str]",
+          "doc": "Return the columns that are seen."
+        },
+        {
+          "name": "m_natural",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Ask for the columns as they are set, and the wanted number of lines."
+        },
+        {
+          "name": "m_line",
+          "signature": "() -> int",
+          "doc": "Return how high a line is, in pixels."
+        },
+        {
+          "name": "m_top",
+          "signature": "() -> int",
+          "doc": "Return how high the line with the titles is."
+        },
+        {
+          "name": "m_head_style",
+          "signature": "() -> str",
+          "doc": "Return the name of the titles' style."
+        },
+        {
+          "name": "m_room",
+          "signature": "() -> int",
+          "doc": "Return how many whole lines are seen."
+        },
+        {
+          "name": "m_put",
+          "signature": "(box: tuple[int, int, int, int], surface: PageSurface) -> bool",
+          "doc": "With another height another part is seen."
+        },
+        {
+          "name": "m_widths",
+          "signature": "() -> list[int]",
+          "doc": "Return how wide the columns are now: some take what is left, or give way."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw the titles and the lines that are seen."
+        },
+        {
+          "name": "m_write",
+          "signature": "(brush: PageBrush, texts: list[str], widths: list[int], style: str, place: tuple[int, int], colour: Any) -> bool",
+          "doc": "Write the texts of one line, cut where a column ends."
+        },
+        {
+          "name": "m_mouse",
+          "signature": "(kind: str, event: PageEvent) -> bool",
+          "doc": "Select a line, or move by the wheel."
+        },
+        {
+          "name": "m_move",
+          "signature": "(first: int) -> bool",
+          "doc": "Show the lines from this one on, and tell the bar."
+        },
+        {
+          "name": "m_yview",
+          "signature": "(*move: Any) -> tuple[float, float]",
+          "doc": "Return which part is seen; (\"moveto\", share) shows another one first."
+        },
+        {
+          "name": "m_yview_moveto",
+          "signature": "(share: float) -> bool",
+          "doc": "Show the part that begins at a share of the list."
+        },
+        {
+          "name": "m_heading",
+          "signature": "(name: str, **options: Any) -> bool",
+          "doc": "Set the title of a column."
+        },
+        {
+          "name": "m_tag_configure",
+          "signature": "(tag: str, foreground: Any) -> bool",
+          "doc": "Set the colour of lines with a tag."
+        },
+        {
+          "name": "m_insert",
+          "signature": "(_: str, place: Any, iid: str, values: Any=(), tags: Any=()) -> str",
+          "doc": "Add a line at a place or at the \"end\"."
+        },
+        {
+          "name": "m_item",
+          "signature": "(name: str, option: str='', **options: Any) -> Any",
+          "doc": "Change the texts and tags of a line, or return them."
+        },
+        {
+          "name": "m_delete",
+          "signature": "(*names: str) -> bool",
+          "doc": "Remove lines."
+        },
+        {
+          "name": "m_get_children",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return the names of all lines."
+        },
+        {
+          "name": "m_exists",
+          "signature": "(name: str) -> bool",
+          "doc": "Return whether there is such a line."
+        },
+        {
+          "name": "m_selection",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return the selected lines."
+        },
+        {
+          "name": "m_selection_set",
+          "signature": "(*names: Any) -> bool",
+          "doc": "Select other lines; the page learns of it, as with tkinter."
+        },
+        {
+          "name": "m_see",
+          "signature": "(name: str) -> bool",
+          "doc": "Move until a line is seen."
+        }
+      ]
+    },
+    {
+      "name": "PageStyle",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_style/page_style.py",
+      "doc": "One table for all windows, by the name of a style.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Get",
+          "signature": "(style: str, name: str, usual: Any) -> Any",
+          "doc": "Return an option of a style."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(style: str, **options: Any) -> bool",
+          "doc": "Set options."
+        },
+        {
+          "name": "m_map",
+          "signature": "(style: str, **options: Any) -> bool",
+          "doc": "Set the colours of a selected line."
+        },
+        {
+          "name": "m_theme_use",
+          "signature": "(name: str) -> str",
+          "doc": "There is only one look."
+        },
+        {
+          "name": "m_layout",
+          "signature": "(style: str, parts: Any) -> bool",
+          "doc": "The parts are always the same."
+        }
+      ]
+    },
+    {
+      "name": "PageCanvas",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_canvas/page_canvas.py",
+      "doc": "Unlike the parts of customtkinter its sizes are in pixels.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_natural",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Ask for the size that is set."
+        },
+        {
+          "name": "m_delete",
+          "signature": "(_: str='all') -> bool",
+          "doc": "Remove everything; the pages never remove a part."
+        },
+        {
+          "name": "m_create_image",
+          "signature": "(x: float, y: float, **options: Any) -> int",
+          "doc": "Add a picture with its upper left corner at a place."
+        },
+        {
+          "name": "m_create_line",
+          "signature": "(*places: Any, **options: Any) -> int",
+          "doc": "Add a line through some places."
+        },
+        {
+          "name": "m_create_oval",
+          "signature": "(*places: Any, **options: Any) -> int",
+          "doc": "Add a circle in a box."
+        },
+        {
+          "name": "m_create_text",
+          "signature": "(x: float, y: float, **options: Any) -> int",
+          "doc": "Add a text at a place."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw all steps."
+        },
+        {
+          "name": "m_draw_image",
+          "signature": "(brush: PageBrush, places: Any, options: dict[str, Any]) -> bool",
+          "doc": "Draw a picture: its pixels when it has some, then its steps."
+        },
+        {
+          "name": "m_drop",
+          "signature": "() -> bool",
+          "doc": "Free the room that the pixels took."
+        },
+        {
+          "name": "m_draw_line",
+          "signature": "(brush: PageBrush, places: Any, options: dict[str, Any]) -> bool",
+          "doc": "Draw a line, or its dashes when it is level or upright."
+        },
+        {
+          "name": "m_draw_oval",
+          "signature": "(brush: PageBrush, places: Any, options: dict[str, Any]) -> bool",
+          "doc": "Draw a circle."
+        },
+        {
+          "name": "m_draw_text",
+          "signature": "(brush: PageBrush, places: Any, options: dict[str, Any]) -> bool",
+          "doc": "Write a text; anchor names the side of it that lies at the place."
+        },
+        {
+          "name": "m_renew",
+          "signature": "() -> bool",
+          "doc": "The window is made anew, and with it the room for pixels."
+        },
+        {
+          "name": "m_destroy",
+          "signature": "() -> bool",
+          "doc": "Free the pixels too."
+        }
+      ]
+    },
+    {
+      "name": "PagePart",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_part/page_part.py",
+      "doc": "Options, events, and calls for later, used like a widget of customtkinter.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_px",
+          "signature": "(size: float) -> int",
+          "doc": "Return a size at 100 % in pixels."
+        },
+        {
+          "name": "m_get_font",
+          "signature": "() -> tuple[str, float]",
+          "doc": "Return the file and the size in pixels of the font that is set."
+        },
+        {
+          "name": "m_ground",
+          "signature": "() -> Any",
+          "doc": "Return the colour that is seen behind a see-through part."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(**options: Any) -> bool",
+          "doc": "Change options; only what is really another value is drawn again."
+        },
+        {
+          "name": "m_cget",
+          "signature": "(name: str) -> Any",
+          "doc": "Return an option."
+        },
+        {
+          "name": "m_redraw",
+          "signature": "() -> bool",
+          "doc": "Draw again before the next picture."
+        },
+        {
+          "name": "m_bind",
+          "signature": "(event: str, action: Callable[[Any], Any], add: Any=None) -> bool",
+          "doc": "Call action with a PageEvent when something happens here."
+        },
+        {
+          "name": "m_mouse",
+          "signature": "(kind: str, event: PageEvent) -> bool",
+          "doc": "React to the mouse before the pages do; kind is enter, leave, move, press, drag, release or wheel. Returns whether it used that."
+        },
+        {
+          "name": "m_reach",
+          "signature": "(x: int, y: int) -> list[Any]",
+          "doc": "Return what can be under the mouse at a place, the uppermost first."
+        },
+        {
+          "name": "m_cursor",
+          "signature": "() -> str",
+          "doc": "Return which mouse pointer it wants."
+        },
+        {
+          "name": "m_event_generate",
+          "signature": "(event: str) -> bool",
+          "doc": "Say that something happened, as if the user had done it."
+        },
+        {
+          "name": "m_after",
+          "signature": "(wait: float, action: Callable[..., Any] | None=None, *given: Any) -> str",
+          "doc": "Call something after so many thousandths of a second, or only let them pass."
+        },
+        {
+          "name": "m_after_idle",
+          "signature": "(action: Callable[[], Any]) -> str",
+          "doc": "Call something when all that happened is dealt with."
+        },
+        {
+          "name": "m_after_cancel",
+          "signature": "(name: str) -> bool",
+          "doc": "Do not call it any more."
+        },
+        {
+          "name": "m_focus_set",
+          "signature": "() -> bool",
+          "doc": "Take the keyboard: a field in which somebody types is done."
+        },
+        {
+          "name": "m_update",
+          "signature": "() -> bool",
+          "doc": "Deal with all that is waiting."
+        },
+        {
+          "name": "m_winfo_children",
+          "signature": "() -> list[Any]",
+          "doc": "Return what is inside."
+        },
+        {
+          "name": "m_winfo_width",
+          "signature": "() -> int",
+          "doc": "Return how wide it is in the window, with all that was asked for until now."
+        },
+        {
+          "name": "m_winfo_height",
+          "signature": "() -> int",
+          "doc": "Return how high it is in the window, with all that was asked for until now."
+        },
+        {
+          "name": "m_winfo_rootx",
+          "signature": "() -> int",
+          "doc": "Return where it begins, from the left."
+        },
+        {
+          "name": "m_winfo_rooty",
+          "signature": "() -> int",
+          "doc": "Return where it begins, from above."
+        },
+        {
+          "name": "m_winfo_viewable",
+          "signature": "() -> bool",
+          "doc": "Return whether it is in the window now."
+        },
+        {
+          "name": "m_winfo_exists",
+          "signature": "() -> bool",
+          "doc": "Return whether it was not destroyed."
+        }
+      ]
+    },
+    {
+      "name": "PageWidget",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_widget/page_widget.py",
+      "doc": "A box in the tree of a page. It has a grid for those inside, as in tkinter; places and sizes of boxes are in pixels of the window.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_columnconfigure",
+          "signature": "(places: Any, **rules: Any) -> bool",
+          "doc": "Set the rules of columns."
+        },
+        {
+          "name": "m_rowconfigure",
+          "signature": "(places: Any, **rules: Any) -> bool",
+          "doc": "Set the rules of rows."
+        },
+        {
+          "name": "m_grid_info",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Return where it is in the grid; empty while it is taken away."
+        },
+        {
+          "name": "m_winfo_manager",
+          "signature": "() -> str",
+          "doc": "Return \"grid\" or \"place\", or an empty text while it has no place."
+        },
+        {
+          "name": "m_grid_propagate",
+          "signature": "(follows: bool) -> bool",
+          "doc": "Say whether its size follows its contents."
+        },
+        {
+          "name": "m_grid",
+          "signature": "(**spot: Any) -> bool",
+          "doc": "Put it into the grid of its parent, where it was last or somewhere else."
+        },
+        {
+          "name": "m_grid_remove",
+          "signature": "() -> bool",
+          "doc": "Take it away; grid without options brings it back."
+        },
+        {
+          "name": "m_grid_forget",
+          "signature": "() -> bool",
+          "doc": "Take it away and forget where it was."
+        },
+        {
+          "name": "m_place",
+          "signature": "(**spot: Any) -> bool",
+          "doc": "Put it at a share of its parent's size."
+        },
+        {
+          "name": "m_natural",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Return the size it needs for itself, in pixels."
+        },
+        {
+          "name": "m_parts",
+          "signature": "(across: bool) -> list[tuple[int, int, float]]",
+          "doc": "Return what those in its grid need, in columns or in rows."
+        },
+        {
+          "name": "m_rules",
+          "signature": "(across: bool) -> dict[int, dict[str, Any]]",
+          "doc": "Return the rules of columns or rows, in pixels."
+        },
+        {
+          "name": "m_need",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Return the size it asks for, worked out once in every round."
+        },
+        {
+          "name": "m_put",
+          "signature": "(box: tuple[int, int, int, int], surface: PageSurface) -> bool",
+          "doc": "Take a place in the window, and give those inside theirs."
+        },
+        {
+          "name": "s_Cut",
+          "signature": "(box: tuple[int, int, int, int], limit: tuple[int, int, int, int]) -> tuple[int, int, int, int]",
+          "doc": "Return the part of a box that is inside another one."
+        },
+        {
+          "name": "m_put_children",
+          "signature": "(box: tuple[int, int, int, int], surface: PageSurface) -> bool",
+          "doc": "Share a box out among those inside."
+        },
+        {
+          "name": "m_hide",
+          "signature": "() -> bool",
+          "doc": "Leave the window, with all inside."
+        },
+        {
+          "name": "m_paint",
+          "signature": "() -> bool",
+          "doc": "Draw it again."
+        },
+        {
+          "name": "m_draw",
+          "signature": "(brush: PageBrush) -> bool",
+          "doc": "Draw it, seen from its upper left corner."
+        },
+        {
+          "name": "m_renew",
+          "signature": "() -> bool",
+          "doc": "The window is made anew, for example in another size: draw into the new one."
+        },
+        {
+          "name": "m_destroy",
+          "signature": "() -> bool",
+          "doc": "Leave the page for good."
+        },
+        {
+          "name": "m_winfo_reqwidth",
+          "signature": "() -> int",
+          "doc": "Return how wide it wants to be."
+        },
+        {
+          "name": "m_winfo_reqheight",
+          "signature": "() -> int",
+          "doc": "Return how high it wants to be."
+        }
+      ]
+    },
+    {
+      "name": "PageGrid",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_grid/page_grid.py",
+      "doc": "A rule of a row or column has weight, minsize and uniform. Sizes are in pixels.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Sizes",
+          "signature": "(parts: list[tuple[int, int, float]], rules: dict[int, dict[str, Any]]) -> list[float]",
+          "doc": "Return how large every row or column has to be."
+        },
+        {
+          "name": "s_Even",
+          "signature": "(sizes: list[float], weights: list[float], rules: dict[int, dict[str, Any]]) -> bool",
+          "doc": "Give those of a uniform group sizes in proportion to their weights."
+        },
+        {
+          "name": "s_Edges",
+          "signature": "(sizes: list[float], rules: dict[int, dict[str, Any]], room: float) -> list[int]",
+          "doc": "Share the room out by weight; returns where each begins, and where the last one ends."
+        },
+        {
+          "name": "s_Pads",
+          "signature": "(pad: Any) -> tuple[float, float]",
+          "doc": "Return the room before and after something."
+        },
+        {
+          "name": "s_Fit",
+          "signature": "(start: int, room: float, need: float, ends: tuple[bool, bool]) -> tuple[int, int]",
+          "doc": "Return where something begins in its cell and how large it is there."
+        }
+      ]
+    },
+    {
+      "name": "PageSurface",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_surface/page_surface.py",
+      "doc": "One Dear PyGui drawing; the parts of the pages get a node in it each.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_fit",
+          "signature": "(box: tuple[int, int, int, int]) -> bool",
+          "doc": "Put the drawing at a place of the window; returns whether it was elsewhere."
+        },
+        {
+          "name": "m_show",
+          "signature": "(shown: bool) -> bool",
+          "doc": "Show or hide all of it."
+        },
+        {
+          "name": "m_corner",
+          "signature": "() -> tuple[int, int]",
+          "doc": "Return its place in the window."
+        },
+        {
+          "name": "m_box",
+          "signature": "() -> tuple[int, int, int, int]",
+          "doc": "Return its place and size."
+        },
+        {
+          "name": "m_node",
+          "signature": "() -> int | str",
+          "doc": "Return a new place to draw in; later ones lie above earlier ones."
+        },
+        {
+          "name": "m_remove",
+          "signature": "() -> bool",
+          "doc": "Take the drawing out of the window."
+        }
+      ]
+    },
+    {
+      "name": "PageBrush",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_brush/page_brush.py",
+      "doc": "All places are in pixels from a corner that is given at the start.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_at",
+          "signature": "(x: float, y: float) -> tuple[float, float]",
+          "doc": "Return a place as the drawing counts it."
+        },
+        {
+          "name": "m_box",
+          "signature": "(x: float, y: float, wide: float, high: float, colour: Any, radius: float=0.0) -> bool",
+          "doc": "Fill a rectangle with round corners."
+        },
+        {
+          "name": "m_frame",
+          "signature": "(size: tuple[int, int], radius: float, border: int, inside: Any, edge: Any) -> bool",
+          "doc": "Fill a rectangle with an edge of its own colour inside it."
+        },
+        {
+          "name": "m_text",
+          "signature": "(x: float, y: float, text: str, colour: Any, file: str, size: float) -> float",
+          "doc": "Write a line with its upper left corner at a place; returns how wide it is."
+        },
+        {
+          "name": "m_line",
+          "signature": "(points: list[tuple[float, float]], colour: Any, thick: float) -> bool",
+          "doc": "Draw a line through some places."
+        },
+        {
+          "name": "m_circle",
+          "signature": "(middle: tuple[float, float], radius: float, inside: Any, edge: Any='', thick: float=1.0) -> bool",
+          "doc": "Draw a circle; the edge lies inside the radius."
+        }
+      ]
+    },
+    {
+      "name": "PageFonts",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_fonts/page_fonts.py",
+      "doc": "Sizes are those of the letters in pixels, as tkinter counts them.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_File",
+          "signature": "(font: Any) -> str",
+          "doc": "Return the file for a font as customtkinter takes it: (family, size, weight)."
+        },
+        {
+          "name": "s_Line",
+          "signature": "(size: float) -> int",
+          "doc": "Return how high a line with letters of this size is on a page."
+        },
+        {
+          "name": "s_Load",
+          "signature": "(size: float, file: str=PLAIN) -> float",
+          "doc": "Return the height that Dear PyGui loads letters of this size with."
+        },
+        {
+          "name": "m_open",
+          "signature": "() -> bool",
+          "doc": "Make room for fonts; those for the scale of another screen stay loaded."
+        },
+        {
+          "name": "m_font",
+          "signature": "(file: str, line: float) -> int | str",
+          "doc": "Return the font for lines of this height."
+        },
+        {
+          "name": "m_runs",
+          "signature": "(text: str, file: str) -> list[tuple[str, str]]",
+          "doc": "Cut a text where another file is needed for a sign."
+        },
+        {
+          "name": "m_wide",
+          "signature": "(text: str, file: str, size: float) -> float",
+          "doc": "Return how wide a line of text is: in whole sizes the same as in tkinter."
+        },
+        {
+          "name": "m_measure",
+          "signature": "(text: str, file: str, size: int) -> float",
+          "doc": "Return how wide a text is that needs one file only."
+        },
+        {
+          "name": "m_wrap",
+          "signature": "(text: str, file: str, size: float, room: float) -> list[str]",
+          "doc": "Return the lines of a text; without room it breaks only where it says so."
+        },
+        {
+          "name": "m_shorten",
+          "signature": "(text: str, file: str, size: float, room: float) -> str",
+          "doc": "Return a text that fits, with dots where it is cut."
+        },
+        {
+          "name": "m_cut",
+          "signature": "(text: str, file: str, size: float, room: float) -> str",
+          "doc": "Return the letters that are not all beyond the room."
+        }
+      ]
+    },
+    {
+      "name": "PageColours",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_colours/page_colours.py",
+      "doc": "Understands what the pages write: \"#rrggbb\", \"gray41\", \"transparent\" and tuples.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Colour",
+          "signature": "(colour: Any) -> tuple[int, int, int, int]",
+          "doc": "Return red, green, blue and how solid, from 0 to 255."
+        },
+        {
+          "name": "s_Read",
+          "signature": "(colour: str) -> tuple[int, int, int, int]",
+          "doc": "Read a written colour; raises ValueError for one that is not known."
+        }
+      ]
+    },
+    {
+      "name": "PageEvent",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_event/page_event.py",
+      "doc": "The same names as in tkinter's events, which the pages read.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "PageMouse",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_mouse/page_mouse.py",
+      "doc": "While a button is held, everything goes to the part that it was pressed on.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_find",
+          "signature": "(part: PageWidget) -> PageWidget",
+          "doc": "Return the innermost part under the mouse."
+        },
+        {
+          "name": "m_event",
+          "signature": "(part: PageWidget, delta: int=0) -> PageEvent",
+          "doc": "Return the place of the mouse as a part of a page sees it."
+        },
+        {
+          "name": "m_enter",
+          "signature": "(now: PageWidget | None) -> bool",
+          "doc": "Tell the parts that the mouse left and came to."
+        },
+        {
+          "name": "m_move",
+          "signature": "(x: int, y: int) -> bool",
+          "doc": "The mouse may be somewhere else, or something else may lie under it now."
+        },
+        {
+          "name": "m_press",
+          "signature": "(button: int) -> bool",
+          "doc": "A button went down."
+        },
+        {
+          "name": "m_release",
+          "signature": "(button: int) -> bool",
+          "doc": "A button went up."
+        },
+        {
+          "name": "m_wheel",
+          "signature": "(notches: int) -> bool",
+          "doc": "The wheel was turned: the innermost part that has a use for it takes it."
+        },
+        {
+          "name": "m_answer",
+          "signature": "() -> int",
+          "doc": "Return which of Windows' pointers belongs here."
+        }
+      ]
+    },
+    {
+      "name": "PagePointer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_pointer/page_pointer.py",
+      "doc": "Dear PyGui always answers with an arrow when Windows asks for the pointer. So the question is answered here; every other message goes on to Dear PyGui.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_User",
+          "signature": "() -> Any",
+          "doc": "Return the calls of Windows with their types."
+        },
+        {
+          "name": "m_attach",
+          "signature": "(handle: int) -> bool",
+          "doc": "Begin to answer for a window."
+        },
+        {
+          "name": "m_reply",
+          "signature": "(handle: int, message: int, first: int, second: int) -> int",
+          "doc": "Answer one message."
+        },
+        {
+          "name": "m_set",
+          "signature": "(number: int) -> bool",
+          "doc": "Show a pointer of Windows."
+        },
+        {
+          "name": "m_look",
+          "signature": "(inside: bool) -> bool",
+          "doc": "Something else lies under a mouse that does not move: show what belongs there."
+        }
+      ]
+    },
+    {
+      "name": "PageClock",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/page_clock/page_clock.py",
+      "doc": "Those without a time are done as soon as all that happened is dealt with.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_later",
+          "signature": "(wait: float, action: Callable[[], Any]) -> str",
+          "doc": "Call after so many thousandths of a second; below 0 as soon as possible."
+        },
+        {
+          "name": "m_cancel",
+          "signature": "(name: str) -> bool",
+          "doc": "Do not call it any more."
+        },
+        {
+          "name": "m_run",
+          "signature": "() -> bool",
+          "doc": "Do what is due; returns whether that was something."
+        },
+        {
+          "name": "s_Do",
+          "signature": "(action: Callable[..., Any], *given: Any) -> Any",
+          "doc": "Call something of a page; an error is printed and the window goes on, as in tkinter."
+        }
+      ]
+    },
+    {
+      "name": "DrawnPicture",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/drawn_picture/drawn_picture.py",
+      "doc": "Used by the pages like an image of PIL. Only when somebody asks for its pixels is it really painted, by PIL and as it always was.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_New",
+          "signature": "(_: str, size: tuple[int, int], colour: Any=0) -> 'DrawnPicture'",
+          "doc": "Do what PIL.Image.new does."
+        },
+        {
+          "name": "s_From",
+          "signature": "(pixels: Any) -> 'DrawnPicture'",
+          "doc": "Do what PIL.Image.fromarray does."
+        },
+        {
+          "name": "s_Same",
+          "signature": "(picture: Any) -> Any",
+          "doc": "Do what PIL.ImageTk.PhotoImage does: nothing is needed here."
+        },
+        {
+          "name": "m_resize",
+          "signature": "(size: tuple[int, int], _: Any=None) -> 'DrawnPicture'",
+          "doc": "Return the same drawing for another size."
+        },
+        {
+          "name": "m_paint",
+          "signature": "() -> Any",
+          "doc": "Return an image of PIL with all that was drawn."
+        },
+        {
+          "name": "s_Real",
+          "signature": "(value: Any) -> Any",
+          "doc": "Return the font of PIL in place of the one that only knows its name."
+        },
+        {
+          "name": "s_Pixels",
+          "signature": "(known: dict[str, Any], dtype: Any) -> Any",
+          "doc": "Return an array from what PIL tells about an image."
+        }
+      ]
+    },
+    {
+      "name": "DrawnBrush",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/drawn_brush/drawn_brush.py",
+      "doc": "Used by the pages like PIL.ImageDraw.Draw: line, text, ellipse and all others.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_text_length",
+          "signature": "(text: str, font: Any=None) -> float",
+          "doc": "Return how wide a text is."
+        }
+      ]
+    },
+    {
+      "name": "DrawnFont",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/drawn_font/drawn_font.py",
+      "doc": "Used by the pages like a font of PIL.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Load",
+          "signature": "(size: float=10.0) -> 'DrawnFont'",
+          "doc": "Do what PIL.ImageFont.load_default does."
+        },
+        {
+          "name": "m_real",
+          "signature": "() -> Any",
+          "doc": "Return the font of PIL."
+        }
+      ]
+    },
+    {
+      "name": "PicturePlayer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/page_ui/picture_player/picture_player.py",
+      "doc": "Has a method for every step that the pages use, with the arguments of PIL.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_play",
+          "signature": "(picture: DrawnPicture) -> int",
+          "doc": "Draw all steps; returns how many there were."
+        },
+        {
+          "name": "m_points",
+          "signature": "(places: Any) -> list[tuple[float, float]]",
+          "doc": "Return places, written flat or as pairs, in the size that is shown."
+        },
+        {
+          "name": "m_line",
+          "signature": "(places: Any, fill: Any=None, width: int=1, joint: Any=None) -> bool",
+          "doc": "Draw a line."
+        },
+        {
+          "name": "m_ellipse",
+          "signature": "(box: Any, fill: Any='', outline: Any='', width: int=1) -> bool",
+          "doc": "Draw a circle; the pages have no other ellipses."
+        },
+        {
+          "name": "m_arc",
+          "signature": "(box: Any, start: float, end: float, fill: Any, width: int=1) -> bool",
+          "doc": "Draw a part of a circle; 0 is on the right, and degrees grow clockwise."
+        },
+        {
+          "name": "m_polygon",
+          "signature": "(places: Any, fill: Any) -> bool",
+          "doc": "Fill the room between a curve and the level line of the last two places."
+        },
+        {
+          "name": "m_rectangle",
+          "signature": "(box: Any, fill: Any) -> bool",
+          "doc": "Fill a rectangle."
+        },
+        {
+          "name": "m_rounded_rectangle",
+          "signature": "(box: Any, radius: float, fill: Any, outline: Any) -> bool",
+          "doc": "Fill a rectangle with round corners and an edge."
+        },
+        {
+          "name": "m_text",
+          "signature": "(place: Any, text: str, fill: Any, font: Any, anchor: str='la', align: str='left') -> bool",
+          "doc": "Write a text; anchor says which part of it lies at the place."
+        }
+      ]
+    },
+    {
+      "name": "VoiceSpecialists",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/voice_specialists/voice_specialists/voice_specialists.py",
+      "doc": "Shows the pages of tools/vad_training as they are; only what draws them is another.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Run",
+          "signature": "(runs: str=K.DEFAULT_RUN_DIR, data: str=K.DATA_DIR) -> int",
+          "doc": "Show the window until it is closed; returns the exit code."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "VoiceSpecialists",
+      "dst": "PageModules",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageModules",
+      "dst": "PageWindow",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageWindow",
+      "dst": "DesktopLoop",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageWindow",
+      "dst": "PageMouse",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageWindow",
+      "dst": "PagePointer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageWindow",
+      "dst": "PageClock",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageWindow",
+      "dst": "PageFonts",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageWidget",
+      "dst": "PageGrid",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageWidget",
+      "dst": "PageSurface",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageWidget",
+      "dst": "PageBrush",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PageCanvas",
+      "dst": "PicturePlayer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PicturePlayer",
+      "dst": "DrawnPicture",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DrawnBrush",
+      "dst": "DrawnPicture",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DesktopLoop",
+      "dst": "QuietStart",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DesktopLoop",
+      "dst": "GraphicsCard",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DesktopLoop",
+      "dst": "DesktopTheme",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "hover",
+      "title": "The mouse over the network",
+      "participants": [
+        "PageWindow",
+        "PageMouse",
+        "PageCanvas",
+        "PicturePlayer"
+      ],
+      "messages": [
+        {
+          "from": "PageWindow",
+          "to": "PageMouse",
+          "text": "m_move(x, y)",
+          "note": "before every picture"
+        },
+        {
+          "from": "PageMouse",
+          "to": "PageCanvas",
+          "text": "<Motion>",
+          "note": "the page decides what is under the mouse"
+        },
+        {
+          "from": "PageWindow",
+          "to": "PageCanvas",
+          "text": "m_paint()",
+          "note": "only parts that changed"
+        },
+        {
+          "from": "PageCanvas",
+          "to": "PicturePlayer",
+          "text": "m_play(picture)",
+          "note": "lines, circles and texts on the graphics card"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "V1",
+      "title": "A window that never disturbs",
+      "layer": "tools",
+      "files": [
+        "tools/desktop_ui/graphics_card/graphics_card.py",
+        "tools/desktop_ui/quiet_start/quiet_start.py",
+        "tools/desktop_ui/desktop_loop/desktop_loop.py",
+        "tools/desktop_ui/desktop_theme/desktop_theme.py"
+      ],
+      "tests": [
+        "DV-T-01",
+        "DV-T-02",
+        "DV-T-03",
+        "DV-T-04",
+        "DV-T-05"
+      ],
+      "gate": "tests pass"
+    },
+    {
+      "id": "V2",
+      "title": "The parts that the pages use",
+      "layer": "tools",
+      "files": [
+        "tools/page_ui/page_modules/page_modules.py",
+        "tools/page_ui/page_window/page_window.py",
+        "tools/page_ui/page_frame/page_frame.py",
+        "tools/page_ui/page_label/page_label.py",
+        "tools/page_ui/page_button/page_button.py",
+        "tools/page_ui/page_segments/page_segments.py",
+        "tools/page_ui/page_switch/page_switch.py",
+        "tools/page_ui/page_slider/page_slider.py",
+        "tools/page_ui/page_bar/page_bar.py",
+        "tools/page_ui/page_entry/page_entry.py",
+        "tools/page_ui/page_menu/page_menu.py",
+        "tools/page_ui/page_scroll_bar/page_scroll_bar.py",
+        "tools/page_ui/page_scroll_frame/page_scroll_frame.py",
+        "tools/page_ui/page_list/page_list.py",
+        "tools/page_ui/page_style/page_style.py",
+        "tools/page_ui/page_canvas/page_canvas.py",
+        "tools/page_ui/page_part/page_part.py",
+        "tools/page_ui/page_widget/page_widget.py",
+        "tools/page_ui/page_grid/page_grid.py",
+        "tools/page_ui/page_surface/page_surface.py",
+        "tools/page_ui/page_brush/page_brush.py",
+        "tools/page_ui/page_fonts/page_fonts.py",
+        "tools/page_ui/page_colours/page_colours.py",
+        "tools/page_ui/page_event/page_event.py",
+        "tools/page_ui/page_mouse/page_mouse.py",
+        "tools/page_ui/page_pointer/page_pointer.py",
+        "tools/page_ui/page_clock/page_clock.py",
+        "tools/page_ui/drawn_picture/drawn_picture.py",
+        "tools/page_ui/drawn_brush/drawn_brush.py",
+        "tools/page_ui/drawn_font/drawn_font.py",
+        "tools/page_ui/picture_player/picture_player.py"
+      ],
+      "tests": [
+        "DV-T-06",
+        "DV-T-07",
+        "DV-T-08"
+      ],
+      "gate": "the tests of today's window pass"
+    },
+    {
+      "id": "V3",
+      "title": "The whole window",
+      "layer": "tools",
+      "files": [
+        "tools/voice_specialists/voice_specialists/voice_specialists.py"
+      ],
+      "tests": [
+        "DV-T-09"
+      ],
+      "gate": "pictures of all pages compared; the judgement of the user"
+    }
+  ],
+  "tests": [
+    {
+      "id": "DV-T-01",
+      "file": "tests/test_desktop_ui/test_quiet_start.py",
+      "name": "test_does_not_activate",
+      "verifies": "The window is shown behind the others; another one stays active.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "DV-T-02",
+      "file": "tests/test_desktop_ui/test_quiet_start.py",
+      "name": "test_nothing_without_a_window",
+      "verifies": "Without a window nothing stays behind that could disturb.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "DV-T-03",
+      "file": "tests/test_desktop_ui/test_graphics_card.py",
+      "name": "test_never_software",
+      "verifies": "The card that Windows emulates is never chosen.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "DV-T-04",
+      "file": "tests/test_desktop_ui/test_desktop_loop.py",
+      "name": "test_rests_and_wakes",
+      "verifies": "Without news and input it rests; news is drawn at once.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "DV-T-05",
+      "file": "tests/test_desktop_ui/test_desktop_loop.py",
+      "name": "test_another_scale",
+      "verifies": "On a screen with another scale everything is made in that size.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "DV-T-06",
+      "file": "tests/test_page_ui/test_page_fonts.py",
+      "name": "test_widths",
+      "verifies": "Texts are as wide as in tkinter.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "DV-T-07",
+      "file": "tests/test_page_ui/test_page_fonts.py",
+      "name": "test_breaks",
+      "verifies": "Lines break at the same words as in tkinter.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "DV-T-08",
+      "file": "tests/test_page_ui/test_pages.py",
+      "name": "test_same_tests_pass",
+      "verifies": "11 test files of the window with customtkinter pass on Dear PyGui.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "DV-T-09",
+      "file": "tests/test_page_ui/test_pages.py",
+      "name": "test_window",
+      "verifies": "Hover, clicks, dragging, menus, typing, undo, sliders and curve with real mouse and key messages; other sizes and another screen.",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DV1",
+      "text": "Dear PyGui is the framework for all Python desktop applications (the user, 2026-12-26)."
+    },
+    {
+      "id": "DV2",
+      "text": "The new window has to be a one-to-one copy with every reaction to the mouse (the user, 2026-12-26), so the pages stay as they are and only what draws them is replaced."
+    },
+    {
+      "id": "DV3",
+      "text": "The trial application was removed: it showed part of the window only."
+    }
+  ],
+  "progress": "Built and compared with pictures of every page. The judgement of the user is open."
+}

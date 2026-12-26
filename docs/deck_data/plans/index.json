@@ -159,7 +159,7 @@
     },
     {
       "milestone_id": "m13",
-      "file": "plans/m13_dpg_trial.json"
+      "file": "plans/m13_dpg_viewer.json"
     }
   ]
 }
