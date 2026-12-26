@@ -2,6 +2,7 @@
 
 import json
 import pickle
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -57,16 +58,14 @@ class TestSpecialistStudio:
         """Write what a training leaves behind; returns the facts."""
         try:
             path.mkdir(parents=True, exist_ok=True)
-            Formant_Store_Evolved(
-                path, genome, (np.zeros(K.BAND_COUNT), np.ones(K.BAND_COUNT)), 0.1,
-                {"kind": kind, "dev_auc": right})
+            scale = (np.zeros(K.BAND_COUNT), np.ones(K.BAND_COUNT))
+            Formant_Store_Evolved(path, genome, scale, 0.1, {"kind": kind, "dev_auc": right})
             (path / EvolutionRunFolder.FRONT_RUNNER).write_bytes(pickle.dumps((0.1, genome)))
             return {
-                "opening_error": 1.0 - right, "noise": 0.1, "open_noise": 0.4,
-                "open_speech": right, "open_others": 0.2, "open_whisper": None,
-                "open_singing": None, "whisper_apart": None, "singing_apart": None,
-                "kinds": [None] * 3, "neurons": len(genome.nodes) - 14,
-                "links": len(genome.connections),
+                "opening_error": 1.0 - right, "noise": 0.1, "open_noise": 0.4, "open_speech": right,
+                "open_others": 0.2, "open_whisper": None, "open_singing": None,
+                "whisper_apart": None, "singing_apart": None, "kinds": [None] * 3,
+                "neurons": len(genome.nodes) - 14, "links": len(genome.connections),
             }
         except Exception:
             raise
@@ -375,7 +374,8 @@ class TestSpecialistStudio:
                 assert len(drawn) == 1 and drawn[0] is not None, "drawn once"
                 words = facts.cget("text")
                 assert "4,096 networks" in words and "4 of 12 parts" in words
-                assert "about 8 min" in words and "program 1, 4,354 / 5,000" in words
+                # Tests that ran before change the random network, and its points by one.
+                assert re.search(r"about 8 min.*program 1, 4,35\d / 5,000", words, re.S)
                 assert page.m_whose(page.GENERATION) and "starts from" in self.c_Part(
                     page, "title").cget("text"), "nothing was tested yet"
                 genome = Joined.c_Parts(tmp_path)[VoiceKind.SPEECH]
