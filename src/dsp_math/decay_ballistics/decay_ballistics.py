@@ -1,5 +1,7 @@
 """Instant rise and limited fall for a whole spectrum."""
 
+import math
+
 import numpy as np
 
 
@@ -20,7 +22,8 @@ class DecayBallistics:
     def m_update(self, levels_db: np.ndarray, elapsed_s: float) -> np.ndarray:
         """Return a copy of the displayed levels after elapsed_s with these new levels."""
         try:
-            self.__m_shown_db -= self.__m_fall_db_per_s * max(0.0, elapsed_s)
+            if self.__m_fall_db_per_s > 0.0 and math.isfinite(elapsed_s) and elapsed_s > 0.0:
+                self.__m_shown_db -= self.__m_fall_db_per_s * elapsed_s
             np.maximum(self.__m_shown_db, self.__m_floor_db, out=self.__m_shown_db)
             # fmax ignores NaN, so one broken block cannot stick on the display.
             np.fmax(self.__m_shown_db, levels_db, out=self.__m_shown_db)

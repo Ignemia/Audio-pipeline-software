@@ -221,3 +221,22 @@ class TestEqPresetTransfer:
             raise
         finally:
             pass
+
+    def test_importing_all_invalid_hidden_presets_keeps_existing_hidden_list(
+        self, tmp_path: Path
+    ) -> None:
+        """An import whose hidden list has only invalid entries must not wipe saved hidden ones."""
+        try:
+            rig = Rig(tmp_path)
+            assert rig.m_service.m_update("walkie", {"hidden": True}).m_is_ok()
+            probe = LoaderProbe(
+                rig.m_store.m_get_document_snapshot(),
+                {SECTION: {"hidden": ["flat", "not-a-preset"]}},
+            )
+            merged = probe.m_get_document()
+            assert merged is not None
+            assert merged.m_get_eq_presets().m_get_hidden_builtins() == ("walkie",)
+        except Exception:
+            raise
+        finally:
+            pass

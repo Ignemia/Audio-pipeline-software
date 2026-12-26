@@ -1,12 +1,12 @@
 """M14: switching curves is never louder than the curves themselves; stops leave nothing behind."""
 
 import threading
-import time
 from typing import Any
 
 import numpy as np
 import pytest
 
+from src.dsp_core import ServiceResult
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_designer import EqDesigner
@@ -66,39 +66,40 @@ class TestEqTransitions:
 
     def test_a_stopped_worker_forgets_its_queue(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A request queued before the stop is not designed after the next start."""
+        worker = EqDesignWorker(EqDesignSlot())
+        release = threading.Event()
         try:
-            original = EqDesigner.s_Design
             designed: list[Any] = []
             busy = threading.Event()
 
-            def slow_design(settings: Any, sample_rate: int) -> Any:
-                """Record the request and take long enough for another one to queue."""
+            def slow_design(settings: Any, _sample_rate: int) -> Any:
+                """Record the request and wait briefly so another one queues behind it."""
                 try:
                     designed.append(settings)
                     busy.set()
-                    time.sleep(0.1)
-                    return original(settings, sample_rate)
+                    release.wait(2.0)
+                    return ServiceResult.s_Ok(settings)
                 except Exception:
                     raise
                 finally:
                     pass
 
             monkeypatch.setattr(EqDesigner, "s_Design", staticmethod(slow_design))
-            worker = EqDesignWorker(EqDesignSlot())
             settings: list[Any] = ["running", "queued"]
             assert worker.m_start().m_is_ok()
             assert worker.m_submit(settings[0], EqProbe.RATE)
             assert busy.wait(2.0)
             assert worker.m_submit(settings[1], EqProbe.RATE)
+            release.set()
             assert worker.m_stop().m_is_ok()
             assert worker.m_start().m_is_ok()
-            time.sleep(0.2)
             assert worker.m_stop().m_is_ok()
             assert designed == ["running"]
         except Exception:
             raise
         finally:
-            pass
+            release.set()
+            worker.m_stop()
 
     def test_an_audition_copy_designs_nothing(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EQ-R12: the copy is made on the audio thread, so making it must not design."""

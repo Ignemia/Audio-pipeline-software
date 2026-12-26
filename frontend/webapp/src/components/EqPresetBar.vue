@@ -81,10 +81,10 @@ function askDelete(): void {
         <option v-if="!active" value="">{{ placeholder }}</option>
         <template v-if="options">
           <optgroup :label="PRESET_TEXT.builtinGroup">
-            <option v-for="o in options.builtins" :key="o.value" :value="o.value">{{ o.title }}</option>
+            <option v-for="option in options.builtins" :key="option.value" :value="option.value">{{ option.title }}</option>
           </optgroup>
           <optgroup v-if="options.own.length" :label="PRESET_TEXT.ownGroup">
-            <option v-for="o in options.own" :key="o.value" :value="o.value">{{ o.title }}</option>
+            <option v-for="option in options.own" :key="option.value" :value="option.value">{{ option.title }}</option>
           </optgroup>
         </template>
       </select>
@@ -95,17 +95,17 @@ function askDelete(): void {
         aria-labelledby="ra-eq-preset-pitch-label" :title="PRESET_TEXT.pitchHint">
         <span id="ra-eq-preset-pitch-label" class="ra-preset-bar-label">{{ PRESET_TEXT.pitchLabel }}:</span>
         <div class="ra-mode-switch-wrap">
-          <button v-for="p in active.pitches" :key="p" type="button" class="ra-mode-switch-btn"
-            :class="{ 'is-active': active.pitch === p }" :aria-pressed="active.pitch === p" @click="choosePitch(p)">
-            {{ pitchLabel(active.id, p) }}
+          <button v-for="pitch in active.pitches" :key="pitch" type="button" class="ra-mode-switch-btn"
+            :class="{ 'is-active': active.pitch === pitch }" :aria-pressed="active.pitch === pitch" @click="choosePitch(pitch)">
+            {{ pitchLabel(active.id, pitch) }}
           </button>
         </div>
       </div>
 
       <button v-if="library && !active && naming !== 'save'" id="ra-eq-preset-save" type="button" class="ra-eq-chip-btn"
-        @click="openField('save')">Save as preset</button>
+        :disabled="eqPresetState.busy" @click="openField('save')">Save as preset</button>
       <template v-if="active?.own">
-        <button type="button" class="ra-eq-chip-btn" @click="openField('rename')">Rename</button>
+        <button type="button" class="ra-eq-chip-btn" :disabled="eqPresetState.busy" @click="openField('rename')">Rename</button>
         <button type="button" class="ra-eq-chip-btn ra-eq-preset-bar__delete" :class="{ 'is-confirming': confirmingDelete }"
           :disabled="eqPresetState.busy" @click="askDelete" @blur="confirmingDelete = false">
           {{ confirmingDelete ? 'Really delete?' : 'Delete' }}

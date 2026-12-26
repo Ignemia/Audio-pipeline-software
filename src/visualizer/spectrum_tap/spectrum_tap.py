@@ -42,6 +42,8 @@ class SpectrumTap(IAudioTapSink, ISpectrumAudioReader):
     def m_offer(self, tap_id: str, block: np.ndarray) -> bool:
         """Audio thread: remember the block, and store the pair when the watched node is offered."""
         try:
+            if not self.__m_armed:
+                return False
             if tap_id != self.__m_node_id:
                 self.__m_previous_block = block
                 return False

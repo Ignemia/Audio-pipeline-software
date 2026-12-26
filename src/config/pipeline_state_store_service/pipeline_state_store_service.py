@@ -198,6 +198,7 @@ class PipelineStateStoreService:
         try:
             with self.__m_lock:
                 previous = self.__m_document
+                prev_dirty, prev_revision = self.__m_dirty, self.__m_revision
                 changed = change(previous.m_clone())
                 next_doc = changed.m_get_data()
                 if changed.m_is_err() or next_doc is None:
@@ -206,6 +207,7 @@ class PipelineStateStoreService:
                 flushed = self.m_flush_now()
                 if flushed.m_is_err():
                     self.__m_document = previous
+                    self.__m_dirty, self.__m_revision = prev_dirty, prev_revision
                     return ServiceResult.s_Err(flushed.m_get_message(), code=flushed.m_get_code())
                 return ServiceResult.s_Ok(self.__m_document.m_clone(), changed.m_get_message())
         except Exception as exc:

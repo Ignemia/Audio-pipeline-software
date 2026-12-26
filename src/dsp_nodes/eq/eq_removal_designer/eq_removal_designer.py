@@ -56,8 +56,8 @@ class EqRemovalDesigner:
                 stages.append(
                     BiquadDesigner.s_EllipticSos(
                         kind,
-                        tuple(float(f) for f in passed),
-                        tuple(float(f) for f in stopped),
+                        tuple(float(freq_hz) for freq_hz in passed),
+                        tuple(float(freq_hz) for freq_hz in stopped),
                         EqConstants.REMOVAL_RIPPLE_DB,
                         depth,
                         sample_rate,

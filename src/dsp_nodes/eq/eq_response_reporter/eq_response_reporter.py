@@ -1,5 +1,7 @@
 """Curves of the equalizer for the user interface."""
 
+from copy import deepcopy
+
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_designer import EqDesigner
@@ -28,14 +30,14 @@ class EqResponseReporter:
             if cached is not None:
                 cached_request, cached_report = cached
                 if cached_request == request:
-                    return ServiceResult.s_Ok(cached_report)
+                    return ServiceResult.s_Ok(deepcopy(cached_report))
             result = EqDesigner.s_Design(settings, sample_rate)
             design = result.m_get_data()
             if result.m_is_err() or design is None:
                 return ServiceResult.s_Err(result.m_get_message(), result.m_get_code())
             report = self.c_MakeReport(design)
             self.__m_cached = (request, report)
-            return ServiceResult.s_Ok(report)
+            return ServiceResult.s_Ok(deepcopy(report))
         except Exception as exc:
             return ServiceResult.s_Err(f"EQ report failed: {exc}", StatusCode.ERROR)
         finally:

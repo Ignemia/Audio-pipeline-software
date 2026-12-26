@@ -1,7 +1,7 @@
 // M14 task 14-002: the preset store, with replies that come late or changes that are not sent.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 
 // The store imports without file endings, as Vite allows; Node needs them. The live preview is left out.
 const NO_PREVIEW = 'data:text/javascript,export const scheduleNodePreview = () => {};';
@@ -16,7 +16,7 @@ registerHooks({
 });
 
 const { bridge, nodeStates, popup } = await import('../src/workstation/wsState.ts');
-const { deletePreset, eqPresetState, loadEqLibrary, loadVoicePreset, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
+const { choosePreset, deletePreset, eqPresetState, loadEqLibrary, loadVoicePreset, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
 
 const FREQS = [100, 1000, 8000];
 const CURVE = {
@@ -34,6 +34,18 @@ const envelope = (data: unknown) => new Response(
 );
 /** An equalizer with the own preset p-1 loaded. */
 const equalizer = () => ({ bypassed: false, ...structuredClone(CURVE), outGain: 0, _activePreset: 'own:p-1' });
+const realFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  bridge.online = true;
+  popup.nodeType = null;
+  popup.tempState = null;
+  popup.snapshot = null;
+  eqPresetState.library = null;
+  eqPresetState.busy = false;
+  eqPresetState.error = '';
+});
 
 test('a delete that ends after the popup was opened again still forgets the preset', async () => {
   let saved = ['p-1', 'p-2'];
@@ -118,4 +130,53 @@ test('an all-filter preset loads its voice preset in the pitch in use, or leaves
   globalThis.fetch = (async () => { throw new Error('down'); }) as typeof fetch;
   assert.equal(await loadVoicePreset(state as never, 'flat'), false);
   assert.deepEqual([state._activePreset, state.gains], ['radio:high', [3, 3, 3]]);
+  bridge.online = false;
+  let calledOffline = false;
+  globalThis.fetch = (async () => { calledOffline = true; return envelope(library); }) as typeof fetch;
+  assert.equal(await loadVoicePreset(state as never, 'radio'), false);
+  assert.equal(calledOffline, false);
+});
+
+test('reopening the popup during an in-flight mutation preserves the mutation lock and clears it on completion', async () => {
+  let finishFirst = (): void => {};
+  let writes = 0;
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    if (init?.method === 'GET') return envelope(libraryWith(['p-1']));
+    writes += 1;
+    await new Promise<void>((resolve) => { finishFirst = resolve; });
+    return envelope(libraryWith(['p-1']));
+  }) as typeof fetch;
+  popup.nodeType = 'eq';
+  popup.tempState = equalizer() as never;
+  assert.equal(await loadEqLibrary(), true);
+  const first = renamePreset('p-1', 'First');
+  assert.equal(eqPresetState.busy, true);
+  popup.tempState = equalizer() as never;
+  assert.equal(await loadEqLibrary(), true);
+  assert.equal(eqPresetState.busy, true, 'reopening must not release the mutation lock');
+  const second = await saveAsPreset('Second');
+  assert.equal(second.outcome, 'notSent');
+  assert.equal(writes, 1);
+  finishFirst();
+  assert.deepEqual(await first, { outcome: 'done' });
+  assert.equal(eqPresetState.busy, false, 'completing the stale mutation must release the lock');
+});
+
+test('saveAsPreset does not overwrite _activePreset if the curve changed while saving', async () => {
+  let finishSave = (): void => {};
+  const savedLibrary = { ...libraryWith(['p-1', 'p-new']), saved_id: 'p-new' };
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    if (init?.method === 'GET') return envelope(libraryWith(['p-1']));
+    await new Promise<void>((resolve) => { finishSave = resolve; });
+    return envelope(savedLibrary);
+  }) as typeof fetch;
+  popup.nodeType = 'eq';
+  const eq = { ...equalizer(), _activePreset: null as string | null };
+  popup.tempState = eq as never;
+  await loadEqLibrary();
+  const saving = saveAsPreset('New');
+  assert.equal(choosePreset('flat'), true);
+  finishSave();
+  assert.deepEqual(await saving, { outcome: 'done' });
+  assert.equal(popup.tempState?._activePreset, 'flat');
 });

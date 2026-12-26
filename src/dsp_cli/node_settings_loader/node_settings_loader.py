@@ -121,22 +121,29 @@ class NodeSettingsLoader:
 
     @staticmethod
     def s_Apply(node: AudioNode, settings: NodeSettings) -> ServiceResult[bool]:
-        """Apply mode, enabled flag, and each parameter; then check them together."""
+        """Validate mode, enabled flag, and parameters as a batch, then apply them."""
         try:
-            if settings.m_mode is not None:
-                node.m_set_config_mode(NodeConfigMode(settings.m_mode))
-            node.m_set_enabled(settings.m_enabled)
+            mode = NodeConfigMode(settings.m_mode) if settings.m_mode is not None else None
             errors: list[str] = []
             for key, value in settings.m_params.items():
-                res = node.m_set_parameter(key, value)
-                if res.m_is_err():
-                    errors.append(f"{key}: {res.m_get_message()}")
+                checked = node.m_validate_parameter(key, value)
+                if checked.m_is_err():
+                    errors.append(f"{key}: {checked.m_get_message()}")
             whole = node.m_validate_parameter_batch(settings.m_params)
             if not errors and whole.m_is_err():
                 errors.append(whole.m_get_message())
             if errors:
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_SETTINGS_INVALID_PARAM}: " + "; ".join(errors),
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+            applied = node.m_apply_parameter_batch(
+                settings.m_params, enabled=settings.m_enabled, mode=mode
+            )
+            if applied.m_is_err():
+                return ServiceResult.s_Err(
+                    f"{CliConstants.MSG_SETTINGS_INVALID_PARAM}: {applied.m_get_message()}",
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )

@@ -159,13 +159,13 @@ class TestSpectrumAnalyzer:
                 held = tracemalloc.get_traced_memory()[0]
                 run_blocks(50)
                 peaks.append(tracemalloc.get_traced_memory()[1] - held)
-            tracemalloc.stop()
             assert max(peaks) < block.nbytes // 2
             assert tap.m_get_dropped_blocks() > 0 and transforms == [] and lock.m_acquired == 0
         except Exception:
             raise
         finally:
-            pass
+            if tracemalloc.is_tracing():
+                tracemalloc.stop()
 
     def test_opening_on_a_steady_tone_shows_only_the_tone(self) -> None:
         """The first pictures must not smear the start of the collected audio over all bands."""
@@ -210,6 +210,7 @@ class TestSpectrumAnalyzer:
         """RTA-R11: reading, skipping and flushing while blocks arrive never shifts one side."""
         interval = sys.getswitchinterval()
         enough = threading.Event()
+        producer: threading.Thread | None = None
         try:
             sys.setswitchinterval(1e-5)
             tap = SpectrumTap()
@@ -248,6 +249,8 @@ class TestSpectrumAnalyzer:
             raise
         finally:
             enough.set()
+            if producer is not None and producer.is_alive():
+                producer.join(5.0)
             sys.setswitchinterval(interval)
 
     def test_r11_flat_gain_is_exact_through_overflow_and_slow_reading(self) -> None:

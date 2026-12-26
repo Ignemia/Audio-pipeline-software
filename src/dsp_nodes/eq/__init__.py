@@ -12,7 +12,13 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(
         0,
-        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+        str(
+            next(
+                parent
+                for parent in Path(__file__).resolve().parents
+                if (parent / "pyproject.toml").is_file()
+            )
+        ),
     )
 
 from src.dsp_nodes.eq.eq_band_layout import EqBandLayout

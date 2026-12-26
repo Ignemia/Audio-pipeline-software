@@ -58,6 +58,12 @@ test('the library reply is read, and refused when anything in it is wrong', () =
   const strange = reply();
   strange.own[0].curve = { ...ownCurve, curveType: 'zigzag' as never };
   assert.equal(parseLibrary(strange), null);
+  assert.equal(parseLibrary({ ...reply(), frequencies: [] }), null);
+  const tiny = reply();
+  tiny.own[0].curve = {
+    bandCount: 1, frequencies: [1000], gains: [0], slopes: [0], slopeManual: [0], curveType: 'pchip',
+  };
+  assert.equal(parseLibrary(tiny), null);
 });
 
 test('preset keys are read in the three forms of the contract only', () => {

@@ -33,15 +33,17 @@ export function typedFrequency(current: number, text: string): number {
 
 /** The gains of a curve at other frequencies, straight between its points on the log axis. */
 export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: number[]): number[] {
+  if (oldFreqs.length === 0 || oldGains.length === 0) return new Array<number>(newFreqs.length).fill(0);
   const out: number[] = [];
   for (const f of newFreqs) {
     let g = 0;
     if (f <= oldFreqs[0]) g = oldGains[0];
-    else if (f >= oldFreqs[oldFreqs.length - 1]) g = oldGains[oldFreqs.length - 1];
+    else if (f >= oldFreqs[oldFreqs.length - 1]) g = oldGains[oldGains.length - 1];
     else {
       for (let j = 0; j < oldFreqs.length - 1; j++) {
         if (f >= oldFreqs[j] && f <= oldFreqs[j + 1]) {
-          const t = (Math.log10(f) - Math.log10(oldFreqs[j])) / (Math.log10(oldFreqs[j + 1]) - Math.log10(oldFreqs[j]));
+          const denom = Math.log10(oldFreqs[j + 1]) - Math.log10(oldFreqs[j]);
+          const t = Number.isFinite(denom) && denom !== 0 ? (Math.log10(f) - Math.log10(oldFreqs[j])) / denom : 0;
           g = oldGains[j] + t * (oldGains[j + 1] - oldGains[j]);
           break;
         }
@@ -54,10 +56,11 @@ export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: 
 
 /** Band frequencies for a band count (DSP_SPECIFICATION 8.1). */
 export function bandFrequencies(count: number): number[] {
-  const named = NAMED_BANDS[count];
+  const clamped = Math.max(MIN_BANDS, Math.min(MAX_BANDS, Math.round(count)));
+  const named = NAMED_BANDS[clamped];
   if (named) return [...named];
-  return Array.from({ length: count }, (_, i) =>
-    Math.round(EQ_MIN_HZ * Math.pow(EQ_MAX_HZ / EQ_MIN_HZ, i / (count - 1)) * 100) / 100);
+  return Array.from({ length: clamped }, (_, i) =>
+    Math.round(EQ_MIN_HZ * Math.pow(EQ_MAX_HZ / EQ_MIN_HZ, i / (clamped - 1)) * 100) / 100);
 }
 
 /** The per-band parameters, which the backend only accepts with one common length. */

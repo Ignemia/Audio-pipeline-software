@@ -183,6 +183,11 @@ class HttpControlServerService:
                 f"serving {self.__m_mockup_dir}",
             )
         except OSError as exc:
+            if self.__m_spectrum_stream is not None:
+                self.__m_spectrum_stream.m_stop()
+            if self.__m_server is not None:
+                self.__m_server.server_close()
+                self.__m_server = None
             self.__m_status = HttpServerStatus.ERROR
             return ServiceResult.s_Err(
                 f"Failed to start HTTP server on {self.__m_host}:{self.__m_port}: {exc}",

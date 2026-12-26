@@ -99,9 +99,15 @@ class BlendedBandAnalyzer:
         try:
             if levels_db.shape != self.__m_centers_hz.shape:
                 return 0
-            if self.__m_long.m_analyze_into(samples, self.__m_long_powers) == 0:
+            if (
+                self.__m_long_powers.shape[0] > 0
+                and self.__m_long.m_analyze_into(samples, self.__m_long_powers) == 0
+            ):
                 return 0
-            if self.__m_short.m_analyze_into(samples, self.__m_short_powers) == 0:
+            if (
+                self.__m_short_powers.shape[0] > 0
+                and self.__m_short.m_analyze_into(samples, self.__m_short_powers) == 0
+            ):
                 return 0
             levels_db.fill(0.0)
             levels_db[self.__m_long_bands] += self.__m_long_share * self.__m_long_powers

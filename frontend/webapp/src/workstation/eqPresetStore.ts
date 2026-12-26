@@ -5,7 +5,7 @@ import type { NodeBaseState } from '../types/pipeline';
 import { createPreset, fetchLibrary, removePreset, updatePreset, type LibraryReply } from './eqPresetApi';
 import {
   activePreset, curveFromState, guardActivePreset, keyForOption, loadPreset, ownKey, parsePresetKey, pitchKey,
-  type EqPresetLibrary,
+  sameCurve, type EqPresetLibrary,
 } from './eqPresets';
 import { scheduleNodePreview } from './wsSync';
 import { bridge, nodeStates, popup } from './wsState';
@@ -40,7 +40,6 @@ export async function loadEqLibrary(): Promise<boolean> {
   const serial = ++loadSerial;
   fetchedFor = openState();
   eqPresetState.library = null;
-  eqPresetState.busy = false;
   eqPresetState.error = '';
   eqPresetState.chosenPitch = parsePresetKey(openState()?._activePreset)?.pitch ?? eqPresetState.chosenPitch;
   if (!bridge.online) {
@@ -83,6 +82,7 @@ export function choosePitch(pitch: VoicePitch): boolean {
 
 /** Load a voice preset outside the popup, in the pitch in use; false when it could not be done. */
 export async function loadVoicePreset(state: NodeBaseState, presetId: string): Promise<boolean> {
+  if (!bridge.online) return false;
   const pitch = parsePresetKey(state._activePreset)?.pitch ?? eqPresetState.chosenPitch;
   const reply = await fetchLibrary();
   if (!reply.ok) return false;
@@ -98,19 +98,23 @@ async function change(
   const serial = loadSerial;
   eqPresetState.busy = true;
   eqPresetState.error = '';
-  const reply = await send();
-  if (serial !== loadSerial) {
-    // The popup was opened again meanwhile: the change still happened, so finish it and take a new list.
+  let refreshAfter = false;
+  try {
+    const reply = await send();
     if (!reply.ok) return { outcome: 'failed', error: reply.error };
+    if (serial !== loadSerial) {
+      // The popup was opened again meanwhile: the change still happened, so finish it and take a new list.
+      done(reply.savedId);
+      refreshAfter = Boolean(openState());
+      return { outcome: 'done' };
+    }
+    eqPresetState.library = reply.library;
     done(reply.savedId);
-    if (openState() && !eqPresetState.busy) void loadEqLibrary();
     return { outcome: 'done' };
+  } finally {
+    eqPresetState.busy = false;
+    if (refreshAfter) void loadEqLibrary();
   }
-  eqPresetState.busy = false;
-  if (!reply.ok) return { outcome: 'failed', error: reply.error };
-  eqPresetState.library = reply.library;
-  done(reply.savedId);
-  return { outcome: 'done' };
 }
 
 /** Save the curve in the popup as a new preset and select it. */
@@ -119,8 +123,8 @@ export function saveAsPreset(title: string): Promise<PresetChange> {
   if (!state) return Promise.resolve(NOT_SENT);
   const curve = curveFromState(state);
   return change(() => createPreset(title, curve), (savedId) => {
-    if (popup.tempState !== state || !savedId) return;
-    state._activePreset = ownKey(savedId); // the guard takes it back if the curve moved meanwhile
+    if (popup.tempState !== state || !savedId || !sameCurve(curveFromState(state), curve)) return;
+    state._activePreset = ownKey(savedId);
     scheduleNodePreview('eq', state);
   });
 }
@@ -137,11 +141,15 @@ function reportInBar(result: PresetChange): boolean {
 
 /** Forget a deleted preset everywhere, so that Cancel or OK never names it again. */
 function dropPresetKey(key: string): void {
+  let dropped = false;
   for (const state of [popup.snapshot, popup.tempState, nodeStates.eq]) {
-    if (state && state._activePreset === key) state._activePreset = null;
+    if (state && state._activePreset === key) {
+      state._activePreset = null;
+      dropped = true;
+    }
   }
   const state = openState();
-  if (state) scheduleNodePreview('eq', state);
+  if (dropped && state) scheduleNodePreview('eq', state);
 }
 
 /** Delete an own preset; true once the backend did it. */

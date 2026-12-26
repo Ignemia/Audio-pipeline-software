@@ -195,8 +195,11 @@ class TestAudioTapFanOut:
             while time.monotonic() < end and state not in ("DONE", "FAILED"):
                 time.sleep(0.01)
                 if manifest.exists():
-                    text = manifest.read_text(encoding="utf-8") or "{}"
-                    state = json.loads(text).get("state", "")
+                    try:
+                        text = manifest.read_text(encoding="utf-8") or "{}"
+                        state = json.loads(text).get("state", "")
+                    except (OSError, json.JSONDecodeError):
+                        continue
             return state
         except Exception:
             return ""
@@ -205,9 +208,9 @@ class TestAudioTapFanOut:
 
     def test_r9_debug_capture_and_spectrum_work_together(self, tmp_path: Path) -> None:
         """A real capture armed mid-block starts both files at the next block; the tap goes on."""
+        capture = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
         try:
             pipe = self.c_Pipeline()
-            capture = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
             assert capture.m_start()
             tap = SpectrumTap()
             identifiers: list[str] = []
@@ -236,8 +239,7 @@ class TestAudioTapFanOut:
             entered, left = np.zeros(65536, np.float32), np.zeros(65536, np.float32)
             count = tap.m_read_into(entered, left)
             assert count == 101 * BLOCK and np.array_equal(left[:count], entered[:count] * 2.0)
-            capture.m_stop()
         except Exception:
             raise
         finally:
-            pass
+            capture.m_stop()

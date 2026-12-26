@@ -42,6 +42,9 @@ test('a response is accepted only when its lists match', () => {
     freqs: [20, 200], target: [0, 1], actual: [0, 0.9], removed: [{ lowHz: 20, highHz: 40 }],
   });
   assert.equal(parseResponse({ ...data, target_db: [0] }), null);
+  assert.equal(parseResponse({ ...data, freqs_hz: [0, 200] }), null);
+  assert.equal(parseResponse({ ...data, target_db: [NaN, 1] }), null);
+  assert.equal(parseResponse({ ...data, removed: [null] }), null);
   assert.equal(parseResponse(undefined), null);
 });
 
@@ -104,6 +107,7 @@ test('a steep handle stays inside the plot and keeps its slope', () => {
 test('a gentle handle keeps its usual length', () => {
   const end = handleEnd(bandFrequencies(10), 5, 0, 6, 1, 155);
   assert.ok(Math.abs(Math.log2(end.hz / 1000) - 0.3) < 1e-9);
+  assert.deepEqual(handleEnd(bandFrequencies(10), 5, 0, 6, 1, 0), { hz: 1000, db: 0 });
 });
 
 test('the mouse pointer shows what a drag can move', () => {

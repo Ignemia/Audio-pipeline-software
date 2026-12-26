@@ -146,8 +146,12 @@ test('broken or missing storage leaves the choices usable', () => {
   assert.equal(readChoice(SHOW_KEY, blocked), true);
   assert.equal(writeChoice(SHOW_KEY, false, blocked), false);
   assert.deepEqual([spectrumPrefs.showSpectrum, spectrumPrefs.viewAb], [true, true]); // no window here
-  assert.equal(toggleViewAb(), false);
-  assert.equal(spectrumPrefs.viewAb, false);
+  try {
+    assert.equal(toggleViewAb(), false);
+    assert.equal(spectrumPrefs.viewAb, false);
+  } finally {
+    spectrumPrefs.viewAb = true;
+  }
 });
 
 test('the stream is wanted only for a visible equalizer popup with Spectrum on and a backend', () => {

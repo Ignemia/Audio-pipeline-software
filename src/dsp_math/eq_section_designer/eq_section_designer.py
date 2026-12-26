@@ -22,7 +22,14 @@ class EqSectionDesigner:
         stays accurate near Nyquist; the matched numerator is minimum phase, so it inverts.
         """
         try:
-            if center_hz <= 0.0 or quality <= 0.0 or sample_rate <= 0:
+            if (
+                not math.isfinite(center_hz)
+                or not math.isfinite(gain_db)
+                or not math.isfinite(quality)
+                or center_hz <= 0.0
+                or quality <= 0.0
+                or sample_rate <= 0
+            ):
                 return False
             # Names follow Vicanek 2016: a/b = filter coefficients, A/B = their squared-magnitude
             # terms (big_*), p0..p2 = frequency terms at the centre, r1/r2 = matching targets.
@@ -50,6 +57,8 @@ class EqSectionDesigner:
             root1 = math.sqrt(max(big_b1, 0.0))
             half_sum = 0.5 * (root0 + root1)
             b0 = 0.5 * (half_sum + math.sqrt(max(half_sum * half_sum + big_b2, 0.0)))
+            if b0 <= 0.0 or not math.isfinite(b0):
+                return False
             zeros = (b0, 0.5 * (root0 - root1), -big_b2 / (4.0 * b0))
             poles = (1.0, a1, a2)
             top, bottom = (zeros, poles) if gain_db >= 0.0 else (poles, zeros)
@@ -101,14 +110,21 @@ class EqSectionDesigner:
     ) -> bool:
         """RBJ shelf; side is +1 for the low shelf, -1 for the high one (mirrored signs)."""
         try:
-            if center_hz <= 0.0 or quality <= 0.0 or sample_rate <= 0:
+            if (
+                not math.isfinite(center_hz)
+                or not math.isfinite(gain_db)
+                or not math.isfinite(quality)
+                or center_hz <= 0.0
+                or quality <= 0.0
+                or sample_rate <= 0
+            ):
                 return False
             # w0 = centre in radians per sample, a0 = common divisor (RBJ cookbook names).
             w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
             # The cookbook's A is the square root of the shelf's gain, hence half the dB.
             amp = DspUnitConverter.s_DbToLinear(gain_db / 2.0)
             cos_w0 = math.cos(w0)
-            beta = 2.0 * math.sqrt(amp) * math.sin(w0) / (2.0 * quality)
+            beta = math.sqrt(amp) * math.sin(w0) / quality
             plus, minus = amp + 1.0, amp - 1.0
             a0 = plus + side * minus * cos_w0 + beta
             row[0] = amp * (plus - side * minus * cos_w0 + beta) / a0

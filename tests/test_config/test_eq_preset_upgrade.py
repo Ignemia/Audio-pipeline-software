@@ -126,3 +126,32 @@ class TestSchema8Upgrade:
             raise
         finally:
             pass
+
+    def test_failed_migration_step_is_not_stamped_as_current_version(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """s_Migrate returns an error when any upgrade step returns False."""
+        try:
+            monkeypatch.setattr(
+                SettingsSchemaMigrator,
+                "c_UpgradeV7ToV8",
+                classmethod(lambda _cls, _upgraded: False),
+            )
+            result = SettingsSchemaMigrator.s_Migrate({"schema_version": 7, "nodes": {}})
+            assert result.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_empty_gains_list_is_not_kept_as_flat_preset_on_v7_upgrade(self) -> None:
+        """An empty gains list does not satisfy 'all gains are zero' for keeping flat."""
+        try:
+            raw = self.c_Old("flat", [])
+            migrated: Any = SettingsSchemaMigrator.s_Migrate(raw).m_get_data()
+            assert migrated is not None
+            assert migrated["nodes"]["eq"]["active_preset"] is None
+        except Exception:
+            raise
+        finally:
+            pass

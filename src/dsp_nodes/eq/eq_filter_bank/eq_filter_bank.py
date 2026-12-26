@@ -60,6 +60,8 @@ class EqFilterBank:
                 self.__m_warmup_left = DspUnitConverter.s_MsToSamples(
                     EqConstants.WARMUP_MS, self.__m_sample_rate
                 )
+                if self.__m_warmup_left <= 0:
+                    self.__m_fader.m_start()
             self.__m_design = design
             return True
         except Exception:

@@ -24,6 +24,7 @@ class EqDesigner:
     EqRemovalDesigner adds the filters of the removed bands.
     """
 
+    LOW_EDGE_COLUMN: int = 0
     HIGH_EDGE_COLUMN: int = 1  # a removed region is a row (low edge, high edge) in Hz
 
     @staticmethod
@@ -62,11 +63,17 @@ class EqDesigner:
                     positions, used = EqBandLayout.s_HandlePositions(frequencies, kept, manual)
                 sos = EqDesigner.s_Sections(positions, used, fit_hz, goal, weights, sample_rate)
                 sos = EqRemovalDesigner.s_Append(sos, frequencies[kept], removed, sample_rate)
+            if not np.all(np.isfinite(sos)):
+                return ServiceResult.s_Err(
+                    "EQ design produced non-finite coefficients", StatusCode.ERROR
+                )
             response = settings.m_output_gain_db + SosResponseEvaluator.s_MagnitudeDb(
                 sos, grid, sample_rate
             )
+            nyquist = sample_rate / 2.0
+            removed = removed[removed[:, EqDesigner.LOW_EDGE_COLUMN] < nyquist].copy()
             high_edges = removed[:, EqDesigner.HIGH_EDGE_COLUMN]
-            np.minimum(high_edges, sample_rate / 2.0, out=high_edges)
+            np.minimum(high_edges, nyquist, out=high_edges)
             return ServiceResult.s_Ok(
                 EqDesign(
                     sample_rate,
@@ -119,9 +126,10 @@ class EqDesigner:
             )
             sos = np.zeros((len(kinds), BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
             for i, kind in enumerate(kinds):
-                EqGainFitter.s_Write(
+                if not EqGainFitter.s_Write(
                     kind, centers[kept][i], gains[i], qualities[kept][i], sample_rate, sos[i]
-                )
+                ):
+                    raise ValueError(f"Failed writing EQ section {i}")
             return sos
         except Exception as exc:
             raise RuntimeError("EqDesigner.s_Sections failed") from exc

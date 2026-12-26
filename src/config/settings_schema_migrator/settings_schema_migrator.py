@@ -475,7 +475,10 @@ class SettingsSchemaMigrator:
                 SettingsSchemaMigrator.c_UpgradeV7ToV8,
             )
             for run_upgrade in upgrade_steps[parsed_ver:]:
-                run_upgrade(upgraded)
+                if not run_upgrade(upgraded):
+                    return ServiceResult.s_Err(
+                        SettingsSchemaConstants.MSG_MIGRATION_FAILED, code=StatusCode.ERROR
+                    )
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = (
                 SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             )

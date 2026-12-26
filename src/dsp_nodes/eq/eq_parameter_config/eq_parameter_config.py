@@ -64,7 +64,10 @@ class EqParameterConfig:
                     EqConstants.MAX_FREQUENCY_HZ,
                 ),
                 EqParamKeys.GAINS: (EqConstants.MIN_GAIN_DB, EqConstants.MAX_GAIN_DB),
-                EqParamKeys.SLOPES: (-float("inf"), float("inf")),
+                EqParamKeys.SLOPES: (
+                    -EqConstants.MAX_SLOPE_DB_PER_OCT,
+                    EqConstants.MAX_SLOPE_DB_PER_OCT,
+                ),
             }
             low, high = limits[key]
             numbers = [cls.c_Number(item, low, high) for item in value]

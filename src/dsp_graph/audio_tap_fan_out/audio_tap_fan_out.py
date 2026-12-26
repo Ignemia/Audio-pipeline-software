@@ -30,7 +30,7 @@ class AudioTapFanOut(IAudioTapSink):
         """Add a listener; False when it is already there."""
         try:
             with self.__m_edit_lock:
-                if sink in self.__m_sinks:
+                if any(known is sink for known in self.__m_sinks):
                     return False
                 self.__m_sinks = (*self.__m_sinks, sink)
                 return True

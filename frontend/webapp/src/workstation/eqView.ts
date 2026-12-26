@@ -41,26 +41,35 @@ export function yToDb(y: number, height: number): number {
   return ((height / 2 - y) / height) * PLOT_SPAN_DB;
 }
 
+/** True for a list of finite numbers only. */
+const isFiniteList = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'number' && Number.isFinite(item));
+
 /** The `response` object of the eq node state, or null when it is absent or inconsistent. */
 export function parseResponse(data: unknown): EqResponse | null {
   const raw = data as Record<string, unknown> | null | undefined;
-  if (!raw) return null;
+  if (!raw || typeof raw !== 'object') return null;
   const { freqs_hz: freqs, target_db: target, response_db: actual, removed } = raw;
-  if (!Array.isArray(freqs) || !Array.isArray(target) || !Array.isArray(actual) || !Array.isArray(removed)) return null;
-  if (target.length !== freqs.length || actual.length !== freqs.length) return null;
-  return {
-    freqs: freqs as number[],
-    target: target as number[],
-    actual: actual as number[],
-    removed: (removed as { low_hz: number; high_hz: number }[]).map((range) => ({ lowHz: range.low_hz, highHz: range.high_hz })),
-  };
+  if (!isFiniteList(freqs) || !isFiniteList(target) || !isFiniteList(actual) || !Array.isArray(removed)) return null;
+  if (target.length !== freqs.length || actual.length !== freqs.length || freqs.some((hz) => hz <= 0)) return null;
+  const ranges: { lowHz: number; highHz: number }[] = [];
+  for (const item of removed) {
+    if (!item || typeof item !== 'object') return null;
+    const range = item as Record<string, unknown>;
+    if (typeof range.low_hz !== 'number' || typeof range.high_hz !== 'number') return null;
+    if (!Number.isFinite(range.low_hz) || !Number.isFinite(range.high_hz)) return null;
+    ranges.push({ lowHz: range.low_hz, highHz: range.high_hz });
+  }
+  return { freqs, target, actual, removed: ranges };
 }
 
 /** Value of a response line at any frequency, linear on the log axis; position is 0 to 1 between two points. */
 function lineAt(freqs: number[], values: number[], hz: number): number {
   let i = 1;
   while (i < freqs.length - 1 && freqs[i] < hz) i++;
-  const position = Math.log(hz / freqs[i - 1]) / Math.log(freqs[i] / freqs[i - 1]);
+  const denom = Math.log(freqs[i] / freqs[i - 1]);
+  if (!Number.isFinite(denom) || denom === 0) return values[i - 1] ?? 0;
+  const position = Math.log(hz / freqs[i - 1]) / denom;
   return values[i - 1] + Math.max(0, Math.min(1, position)) * (values[i] - values[i - 1]);
 }
 
@@ -96,11 +105,12 @@ export function handleEnd(
   freqs: number[], index: number, db: number, slope: number, side: number, height: number
 ): { hz: number; db: number } {
   const hz = freqs[index];
+  if (height <= 2 * EDGE_PX || !Number.isFinite(slope)) return { hz, db };
   const beside = freqs[index + side];
   const gap = beside === undefined ? Infinity : Math.abs(Math.log2(beside / hz));
   let octaves = Math.min(HANDLE_OCTAVES, NEIGHBOUR_SHARE * gap);
   const rise = side * slope * octaves;
-  const room = Math.abs(yToDb(rise > 0 ? EDGE_PX : height - EDGE_PX, height) - db);
+  const room = Math.max(0, rise > 0 ? yToDb(EDGE_PX, height) - db : db - yToDb(height - EDGE_PX, height));
   if (Math.abs(rise) > room) octaves *= room / Math.abs(rise);
   return { hz: hz * Math.pow(2, side * octaves), db: db + side * slope * octaves };
 }

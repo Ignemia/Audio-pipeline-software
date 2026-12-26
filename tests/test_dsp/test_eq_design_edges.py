@@ -3,9 +3,11 @@
 import numpy as np
 import pytest
 
-from src.dsp_math import CurveType, SosResponseEvaluator
+from src.dsp_math import BlendedBandAnalyzer, CurveType, EqSectionDesigner, SosResponseEvaluator
+from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_designer import EqDesigner
+from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
 from src.dsp_nodes.eq.eq_settings import EqSettings
 from tests.support.eq_probe import EqProbe
 
@@ -79,6 +81,45 @@ class TestEqDesignEdges:
             design = self.c_Design([-18.0] * 7 + [0.0] * 3, rate=8000)
             top = np.array([3959.0])
             assert SosResponseEvaluator.s_MagnitudeDb(design.m_sos, top, 8000)[0] >= -1.2
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_above_nyquist_removed_band_never_emits_inverted_range(self) -> None:
+        """Removing the 16 kHz band at 16 kHz SR drops the above-Nyquist removed range."""
+        try:
+            gains = [0.0] * 9 + [-18.0]
+            design = self.c_Design(gains, rate=16000)
+            for low_hz, high_hz in design.m_removed_hz:
+                assert low_hz < high_hz <= 8000.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_extreme_slopes_are_rejected_and_nonfinite_sections_fail(self) -> None:
+        """SLOPES are bounded to MAX_SLOPE_DB_PER_OCT and EqSectionDesigner rejects NaN."""
+        try:
+            config = EqParameterConfig()
+            too_steep = [EqConstants.MAX_SLOPE_DB_PER_OCT + 1.0] * 10
+            assert config.m_parse("slopes", too_steep).m_is_err()
+            row = np.zeros(6, dtype=np.float64)
+            assert not EqSectionDesigner.s_WriteMatchedBell(1000.0, float("nan"), 1.0, 48000, row)
+            assert not EqSectionDesigner.s_WriteLowShelf(1000.0, float("inf"), 0.707, 48000, row)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_blended_band_analyzer_handles_low_rate_without_short_bands(self) -> None:
+        """Below 2262 Hz SR, short bands are empty but long bands still analyze cleanly."""
+        try:
+            analyzer = BlendedBandAnalyzer(2000)
+            samples = np.zeros(analyzer.m_get_history_length(), dtype=np.float32)
+            levels = np.zeros(analyzer.m_get_centers_hz().shape[0], dtype=np.float64)
+            assert analyzer.m_analyze_into(samples, levels) == levels.shape[0]
+            assert np.all(np.isfinite(levels))
         except Exception:
             raise
         finally:

@@ -42,8 +42,11 @@ function takeEqResponse(data: Record<string, unknown> | null): void {
   eqResponseFailed.value = eqResponse.value === null;
 }
 
+let eqResponseSerial = 0;
+
 /** Fetch the lines for a newly opened equalizer popup. */
 export async function refreshEqResponse(): Promise<void> {
+  const serial = ++eqResponseSerial;
   eqResponse.value = null;
   eqResponseFailed.value = false;
   if (!bridge.online) return;
@@ -54,6 +57,7 @@ export async function refreshEqResponse(): Promise<void> {
   } catch {
     data = null; // the plot then shows the points and says that the curve is missing
   }
+  if (serial !== eqResponseSerial) return;
   if (!eqResponse.value) takeEqResponse(data);
 }
 

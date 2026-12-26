@@ -84,12 +84,16 @@ class SettingsVersionArchive:
             stem, suffix = self.__m_path.stem, self.__m_path.suffix
             payload = raw_text.encode(StorageConstants.UTF8_ENCODING)
             for copy in self.__m_path.parent.glob(f"{stem}.{mark}*{suffix}"):
-                if copy.read_bytes() == payload:
+                if copy.is_file() and copy.read_bytes() == payload:
                     return copy.name
             target = self.__m_path.with_name(f"{stem}.{mark}{suffix}")
             if target.exists():
                 stamp = datetime.now(timezone.utc).strftime(StorageConstants.VERSIONED_TIME_FMT)
                 target = self.__m_path.with_name(f"{stem}.{mark}-{stamp}{suffix}")
+                counter = StorageConstants.QUARANTINE_COUNTER_START
+                while target.exists():
+                    target = self.__m_path.with_name(f"{stem}.{mark}-{stamp}-{counter}{suffix}")
+                    counter += 1
             temp = Path(f"{target}{SettingsSchemaConstants.TEMP_SUFFIX}")
             AtomicFileWriter.s_Write(target, payload, temp)
             return target.name

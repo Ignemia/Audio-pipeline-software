@@ -1,5 +1,7 @@
 """Visual equalizer node (Task 14-001)."""
 
+import threading
+
 import numpy as np
 
 from src.dsp_core import (
@@ -15,6 +17,7 @@ from src.dsp_core import (
 )
 from src.dsp_math import BypassCrossfader, DspUnitConverter, ScratchBuffer
 from src.dsp_nodes.eq.eq_constants import EqConstants
+from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_filter_bank import EqFilterBank
@@ -43,6 +46,8 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             self.__m_reporter: EqResponseReporter = EqResponseReporter()
             self.__m_bank: EqFilterBank = EqFilterBank(sample_rate)
             self.__m_requested: tuple[EqSettings, int] | None = None
+            self.__m_request_lock: threading.Lock = threading.Lock()
+            self.__m_published_design: EqDesign | None = None
             self.__m_follower: bool = followed_slot is not None
             self.__m_in_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
             self.__m_out_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
@@ -63,13 +68,16 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def __m_request_design(self) -> bool:
         """Have the current settings designed if they are new."""
         try:
-            if self.__m_follower or not self.__m_config.m_check_consistency({}).m_is_ok():
+            if self.__m_follower:
                 return False
-            request = (self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate)
-            if request == self.__m_requested:
-                return False
-            self.__m_requested = request
-            return self.__m_worker.m_submit(*request)
+            with self.__m_request_lock:
+                if not self.__m_config.m_check_consistency({}).m_is_ok():
+                    return False
+                request = (self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate)
+                if request == self.__m_requested:
+                    return False
+                self.__m_requested = request
+                return self.__m_worker.m_submit(*request)
         except Exception as exc:
             raise RuntimeError(f"EQ design request failed: {exc}") from exc
         finally:
@@ -123,8 +131,9 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             if parsed.m_is_err():
                 return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
             canonical = parsed.m_get_data()
+            stored = list(canonical) if isinstance(canonical, list) else canonical
             self.__m_config.m_store(param_name, canonical)
-            return super().m_set_parameter(param_name, canonical)
+            return super().m_set_parameter(param_name, stored)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"Failed setting EQ parameter: {exc}", StatusCode.ERROR, False
@@ -135,6 +144,9 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_get_response_curve(self) -> ServiceResult[dict[str, object]]:
         """Report for the current settings, computed on the caller's thread and cached."""
         try:
+            consistent = self.__m_config.m_check_consistency({})
+            if consistent.m_is_err():
+                return ServiceResult.s_Err(consistent.m_get_message(), consistent.m_get_code())
             return self.__m_reporter.m_get_report(
                 self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate
             )
@@ -192,6 +204,8 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_start_async_worker(self) -> ServiceResult[bool]:
         """Start the design thread."""
         try:
+            if self.__m_follower:
+                return ServiceResult.s_Ok(True)
             return self.__m_worker.m_start()
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -204,8 +218,11 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         A thread too busy to stop in time takes this last request too, so only one designs.
         """
         try:
+            if self.__m_follower:
+                return ServiceResult.s_Ok(True)
             result = self.__m_worker.m_stop()
-            self.__m_requested = None
+            with self.__m_request_lock:
+                self.__m_requested = None
             self.__m_request_design()
             return result
         except Exception as exc:
@@ -216,6 +233,8 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_is_async_worker_running(self) -> bool:
         """Return True while the thread runs."""
         try:
+            if self.__m_follower:
+                return False
             return self.__m_worker.m_is_running()
         except Exception:
             return False
@@ -250,8 +269,12 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             src, out = self.__m_in_buf[:count], self.__m_out_buf[:count]
             DspUnitConverter.s_SanitizeInto(audio_buffer, src)
             design = self.__m_slot.m_read()
-            if design is not None:
-                self.__m_bank.m_apply(design)
+            if (
+                design is not None
+                and self.__m_bank.m_apply(design)
+                and design is not self.__m_published_design
+            ):
+                self.__m_published_design = design
                 Eq_Publish_Telemetry(self.m_telemetry, design)
             self.__m_bank.m_process_into(src, out, count)
             return out

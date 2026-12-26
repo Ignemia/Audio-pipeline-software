@@ -30,6 +30,7 @@ class EqConstants:
     MIN_FREQUENCY_HZ: float = 20.0
     MAX_FREQUENCY_HZ: float = 20000.0
     MIN_SPACING_HZ: float = 4.9
+    MAX_SLOPE_DB_PER_OCT: float = 96.0
 
     REMOVE_GAIN_DB: float = -18.0
     SHELF_Q: float = 0.707

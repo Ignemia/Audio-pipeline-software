@@ -136,3 +136,22 @@ class TestEqDamagedSettingsApi:
             raise
         finally:
             pass
+
+    def test_corrupted_ten_band_frequencies_rejects_whole_curve(self, tmp_path: Path) -> None:
+        """A damaged frequencies field on a 10-band curve rejects the whole curve."""
+        try:
+            config_dir = tmp_path / "config"
+            self.c_WriteFile(
+                config_dir,
+                {"bandCount": 10, "frequencies": "corrupt", "gains": [6.0] * 10},
+            )
+            harness = EqPresetApiHarness(tmp_path)
+            try:
+                _, node = harness.m_base.m_request_json("GET", "/api/nodes/eq")
+                assert node["data"]["params"]["gains"] == [0.0] * 10
+            finally:
+                harness.m_shutdown()
+        except Exception:
+            raise
+        finally:
+            pass

@@ -1,5 +1,6 @@
 """Helper functions for SettingsSchemaMigrator version-by-version upgrades."""
 
+import math
 from copy import deepcopy
 from itertools import pairwise
 
@@ -17,7 +18,7 @@ from src.dsp_nodes.denoise import (
     DenoiseParameterConfig,
     DenoiseParamKeys,
 )
-from src.dsp_nodes.eq import EqParamKeys, EqPresetCatalog
+from src.dsp_nodes.eq import EqConstants, EqParamKeys, EqPresetCatalog
 
 
 def Config_Upgrade_V0_Flat_Keys(upgraded: dict[str, object]) -> bool:
@@ -69,7 +70,11 @@ def Config_Upgrade_V7_Eq_Preset(raw_nodes: dict[str, object]) -> bool:
             still_flat = (
                 name == EqPresetCatalog.FLAT_ID
                 and isinstance(gains, list)
-                and all(gain == 0 for gain in gains)
+                and bool(gains)
+                and all(
+                    not isinstance(gain, bool) and isinstance(gain, (int, float)) and gain == 0
+                    for gain in gains
+                )
             )
             if name is not None:
                 entry[SettingsJsonKeys.ACTIVE_PRESET] = name if still_flat else None
@@ -336,17 +341,28 @@ def Config_Spread_Eq_Frequencies(saved: object) -> list[object] | None:
     try:
         if not isinstance(saved, list) or len(saved) < 2:
             return None
+        if any(
+            isinstance(band, bool)
+            or not isinstance(band, (int, float))
+            or not math.isfinite(float(band))
+            for band in saved
+        ):
+            return None
         bands = [float(band) for band in saved]
         gap = SettingsSchemaConstants.EQ_MIN_BAND_GAP_HZ
         digits = SettingsSchemaConstants.EQ_BAND_DIGITS
-        if all(high - low >= gap for low, high in pairwise(bands)):
+        floor_hz = EqConstants.MIN_FREQUENCY_HZ
+        if all(high - low >= gap for low, high in pairwise(bands)) and bands[0] >= floor_hz:
             return None
-        for i in range(1, len(bands)):
-            bands[i] = round(max(bands[i], bands[i - 1] + gap), digits)
+        bands[0] = round(max(bands[0], floor_hz), digits)
+        for band_index in range(1, len(bands)):
+            bands[band_index] = round(max(bands[band_index], bands[band_index - 1] + gap), digits)
         ceiling = SettingsSchemaConstants.EQ_MAX_BAND_HZ
-        for i in reversed(range(len(bands))):
-            bands[i] = round(min(bands[i], ceiling), digits)
-            ceiling = bands[i] - gap
+        for band_index in reversed(range(len(bands))):
+            bands[band_index] = round(min(bands[band_index], ceiling), digits)
+            ceiling = bands[band_index] - gap
+        if bands[0] < floor_hz:
+            return None
         return list(bands)
     except Exception:
         return None
@@ -364,7 +380,7 @@ def Config_Flatten_Old_Eq_Default(
     A chosen preset counts as a choice, even when it has the old default gains.
     """
     try:
-        has_chosen_preset = any(
+        has_chosen_preset = bool(params.get(SettingsJsonKeys.ACTIVE_PRESET_LEGACY)) or any(
             isinstance(entry, dict)
             and entry.get(SettingsJsonKeys.PARAMS) is params
             and entry.get(SettingsJsonKeys.ACTIVE_PRESET)

@@ -98,7 +98,10 @@ export function setGlobalTempBuffer(bufferSamples: string): void {
   globalTemp.bufferAutoNote = '';
 }
 
+let globalApplySerial = 0;
+
 export function applyGlobalPopup(): void {
+  const serial = ++globalApplySerial;
   globalState.appMode = globalTemp.mode;
   popup.configMode = globalTemp.mode;
   for (const key of Object.keys(nodeStates) as NodeId[]) nodeStates[key].mode = globalTemp.mode;
@@ -120,15 +123,22 @@ export function applyGlobalPopup(): void {
   globalState.buffer = globalTemp.buffer;
   player.setEngineBufferSize(parseInt(globalState.buffer, 10));
   const choice = globalTemp.monitorChoice || monitorChoiceOf(false, globalTemp.phones);
-  const equalizer = shouldApplyPreset && preset?.eqPreset ? loadChainEqualizer(preset.eqPreset) : Promise.resolve(true);
-  void Promise.all([applyMonitorChoice(choice), equalizer]).then(() => finishGlobalApply(shouldApplyPreset));
+  const equalizer = shouldApplyPreset && preset?.eqPreset
+    ? loadChainEqualizer(preset.eqPreset, serial)
+    : Promise.resolve(true);
+  void Promise.allSettled([applyMonitorChoice(choice), equalizer]).then(() => {
+    if (serial === globalApplySerial) finishGlobalApply(shouldApplyPreset);
+  });
   ui.globalOpen = false;
 }
 
 /** The equalizer curve of an all-filter preset; says so when it could not be loaded. */
-async function loadChainEqualizer(presetId: string): Promise<boolean> {
-  const loaded = await loadVoicePreset(nodeStates.eq, presetId);
-  if (!loaded) showToast(PRESET_TEXT.chainLoadFailed, 'error');
+async function loadChainEqualizer(presetId: string, serial: number): Promise<boolean> {
+  const draft = { ...nodeStates.eq };
+  const loaded = await loadVoicePreset(draft, presetId);
+  if (serial !== globalApplySerial) return false;
+  if (loaded) Object.assign(nodeStates.eq, draft);
+  else showToast(PRESET_TEXT.chainLoadFailed, 'error');
   return loaded;
 }
 

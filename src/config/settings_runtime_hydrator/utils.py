@@ -103,21 +103,31 @@ def Config_Split_Saved_Params(
         nid = live_node.m_get_node_id()
         valid: dict[str, object] = {}
         rejected: list[str] = []
+        rejected_keys: set[str] = set()
         for key, value in params.items():
             checked = live_node.m_validate_parameter(key, value)
             if checked.m_is_ok():
                 valid[key] = value
             else:
+                rejected_keys.add(key)
                 rejected.append(f"{nid}.{key}: {checked.m_get_message()}")
         if nid == NodeIds.EQ:
+            band_key_rejected = bool(rejected_keys & set(EqPresetLibraryConstants.BAND_KEYS))
             together = live_node.m_validate_parameter_batch(valid)
-            if together.m_is_err():
+            if band_key_rejected or together.m_is_err():
                 for key in EqPresetLibraryConstants.BAND_KEYS:
                     valid.pop(key, None)
-                rejected.append(
-                    f"{nid}: {together.m_get_message()}; "
-                    f"{StateStoreConstants.MSG_SAVED_CURVE_NOT_USED}"
+                reason = (
+                    together.m_get_message()
+                    if together.m_is_err()
+                    else StateStoreConstants.MSG_SAVED_CURVE_NOT_USED
                 )
+                if together.m_is_err():
+                    rejected.append(
+                        f"{nid}: {reason}; {StateStoreConstants.MSG_SAVED_CURVE_NOT_USED}"
+                    )
+                else:
+                    rejected.append(f"{nid}: {reason}")
         return valid, rejected
     except Exception as exc:
         raise RuntimeError(f"Failed checking saved node parameters: {exc}") from exc

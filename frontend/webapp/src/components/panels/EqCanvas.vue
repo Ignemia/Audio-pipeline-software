@@ -70,10 +70,12 @@ watchEffect(() => {
   handles = res ? res.handles : [];
 }, { flush: 'post' });
 
-/** Pointer position in canvas pixels, with the canvas size. */
-function localXY(e: PointerEvent): { x: number; y: number; w: number; h: number } {
-  const el = canvas.value as HTMLCanvasElement;
+/** Pointer position in canvas pixels, with the canvas size; null when unmounted or zero-sized. */
+function localXY(e: PointerEvent): { x: number; y: number; w: number; h: number } | null {
+  const el = canvas.value;
+  if (!el) return null;
   const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0 || el.width <= 2 * PLOT_MARGIN || el.height <= 0) return null;
   const x = (e.clientX - rect.left) * (el.width / rect.width);
   const y = (e.clientY - rect.top) * (el.height / rect.height);
   return { x, y, w: el.width, h: el.height };
@@ -97,26 +99,38 @@ function setCursor(e: PointerEvent, item: EqPoint | EqHandle | null, grabbing: b
 }
 
 /** Set the slope of a point so that its handle follows the pointer. */
-function moveHandle(at: ReturnType<typeof localXY>, hz: number, grabbed: EqHandle): void {
+function moveHandle(at: NonNullable<ReturnType<typeof localXY>>, hz: number, grabbed: EqHandle): void {
   const i = grabbed.index;
   const frequencies = list('frequencies');
+  const gains = list('gains');
+  if (i < 0 || i >= frequencies.length || i >= gains.length || !Number.isFinite(hz) || hz <= 0) return;
   const beside = grabbed.side < 0
     ? Math.min(hz, frequencies[i] / HANDLE_MIN_HZ_RATIO)
     : Math.max(hz, frequencies[i] * HANDLE_MIN_HZ_RATIO);
-  const slope = slopeFromPointer(frequencies[i], list('gains')[i], beside, yToDb(at.y, at.h));
+  const slope = slopeFromPointer(frequencies[i], gains[i], beside, yToDb(at.y, at.h));
+  if (!Number.isFinite(slope)) return;
   Object.assign(props.s, withSlope(frequencies.length, list('slopes'), list('slopeManual'), i, slope));
 }
 
 /** Move the grabbed point or handle and let the change be heard. */
 function drag(e: PointerEvent): void {
   const at = localXY(e);
+  if (!at) return;
   const hz = ratioToHz((at.x - PLOT_MARGIN) / (at.w - 2 * PLOT_MARGIN));
+  if (!Number.isFinite(hz) || hz <= 0) return;
   if (handle) moveHandle(at, hz, handle);
   else {
     const i = dragged.value;
     const free = freedom(e);
-    if (free.gain) list('gains')[i] = snapGain(yToDb(at.y, at.h));
-    if (free.frequency) list('frequencies')[i] = clampBandFrequency(list('frequencies'), i, Math.round(hz));
+    const gains = list('gains');
+    const frequencies = list('frequencies');
+    if (free.gain && i >= 0 && i < gains.length) {
+      const nextGain = snapGain(yToDb(at.y, at.h));
+      if (Number.isFinite(nextGain)) gains[i] = nextGain;
+    }
+    if (free.frequency && i >= 0 && i < frequencies.length) {
+      frequencies[i] = clampBandFrequency(frequencies, i, Math.round(hz));
+    }
   }
   setCursor(e, handle ?? points[dragged.value] ?? null, true);
   scheduleNodePreview('eq', props.s);
@@ -124,13 +138,14 @@ function drag(e: PointerEvent): void {
 
 /** Grab the point or handle under the pointer. */
 function onDown(e: PointerEvent): void {
-  const { x, y } = localXY(e);
-  const hit = itemAt(x, y);
+  const at = localXY(e);
+  if (!at) return;
+  const hit = itemAt(at.x, at.y);
   if (!hit) return;
   handle = 'side' in hit ? hit : null;
   dragged.value = hit.index;
   canvas.value?.setPointerCapture(e.pointerId);
-  drag(e);
+  setCursor(e, hit, true);
   e.preventDefault();
 }
 
@@ -140,8 +155,9 @@ function onMove(e: PointerEvent): void {
     drag(e);
     return;
   }
-  const { x, y } = localXY(e);
-  const hit = itemAt(x, y);
+  const at = localXY(e);
+  if (!at) return;
+  const hit = itemAt(at.x, at.y);
   hovered.value = hit ? hit.index : -1;
   setCursor(e, hit, false);
 }
@@ -151,8 +167,8 @@ function onUp(e: PointerEvent): void {
   if (dragged.value === -1) return;
   dragged.value = -1;
   handle = null;
-  const { x, y } = localXY(e);
-  setCursor(e, itemAt(x, y), false);
+  const at = localXY(e);
+  setCursor(e, at ? itemAt(at.x, at.y) : null, false);
   flushNodePreview();
 }
 

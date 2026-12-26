@@ -266,6 +266,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 parsed = Config_Try_Parse_Settings_File(path, self.__m_migrator).m_get_data()
                 if parsed is None:
                     continue
+                self.__m_keep_refused_content(parsed[0], parsed[2], warnings)
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
                         document=parsed[0],

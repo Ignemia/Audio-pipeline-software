@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { Component } from 'vue';
 import type { NodeId } from '../types/pipeline';
+import { eqPresetState } from '../workstation/eqPresetStore';
 import { spectrumPrefs, toggleShowSpectrum, toggleViewAb } from '../workstation/spectrumPrefs';
 import { applyNodePopup, cancelNodePopup, onPopupBodyMutated, popupTitle, setNodeConfigMode, togglePopupBypass } from '../workstation/wsPopup';
 import { bridge, popup, reviewHref } from '../workstation/wsState';
@@ -60,9 +61,9 @@ const isAdv = computed(() => popup.configMode === 'adv');
           <a id="popup-review-btn" class="ra-live-pill-btn ra-live-review-link ra-popup-review-link" :href="reviewHref" title="Open Side-by-Side A/B Review">📊 Review ↗</a>
           <!-- Display choices of this browser: not node settings, so neither previewed nor saved with the node. -->
           <div v-if="popup.nodeType === 'eq'" class="ra-mode-switch-wrap">
-            <button id="btn-eq-spectrum" type="button" class="ra-mode-switch-btn" :class="{ 'is-active': spectrumPrefs.showSpectrum }"
+            <button id="ra-eq-spectrum-btn" type="button" class="ra-mode-switch-btn" :class="{ 'is-active': spectrumPrefs.showSpectrum }"
               :aria-pressed="spectrumPrefs.showSpectrum" title="Show your live voice spectrum behind the curve" @click="toggleShowSpectrum()">Spectrum</button>
-            <button id="btn-eq-view-ab" type="button" class="ra-mode-switch-btn" :class="{ 'is-active': spectrumPrefs.viewAb }"
+            <button id="ra-eq-view-ab-btn" type="button" class="ra-mode-switch-btn" :class="{ 'is-active': spectrumPrefs.viewAb }"
               :aria-pressed="spectrumPrefs.viewAb" :disabled="!spectrumPrefs.showSpectrum"
               title="Show the level before the equalizer too" @click="toggleViewAb()">View A/B</button>
           </div>
@@ -86,8 +87,8 @@ const isAdv = computed(() => popup.configMode === 'adv');
       </div>
 
       <div class="ra-modal-footer">
-        <button class="ra-btn-secondary" @click="cancelNodePopup()">Cancel</button>
-        <button class="ra-btn-primary" @click="applyNodePopup()">OK</button>
+        <button type="button" class="ra-btn-secondary" @click="cancelNodePopup()">Cancel</button>
+        <button type="button" class="ra-btn-primary" :disabled="popup.nodeType === 'eq' && eqPresetState.busy" @click="applyNodePopup()">OK</button>
       </div>
     </div>
   </div>

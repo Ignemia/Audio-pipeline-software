@@ -91,6 +91,7 @@ class EqPresetSectionReader:
             if not isinstance(entries, list):
                 self.__m_report_refused(path, entries, keys.MSG_LIST)
                 return library
+            seen_ids: set[str] = set()
             for index, entry in enumerate(entries):
                 entry_path = f"{path}[{index}]"
                 parsed = EqOwnPreset.s_FromDict(entry)
@@ -98,8 +99,9 @@ class EqPresetSectionReader:
                 if parsed.m_is_err() or preset is None:
                     self.__m_report_refused(entry_path, entry, parsed.m_get_message())
                     continue
-                is_known = library.m_find_own(preset.m_get_id()) is not None
-                if is_known and not self.__m_can_replace:
+                preset_id = preset.m_get_id()
+                existing = library.m_find_own(preset_id)
+                if preset_id in seen_ids or (existing is not None and not self.__m_can_replace):
                     self.__m_report_refused(entry_path, entry, keys.MSG_DUPLICATE_ID)
                     continue
                 added = library.m_with_own(preset)
@@ -107,9 +109,11 @@ class EqPresetSectionReader:
                 if added.m_is_err() or grown is None:
                     self.__m_report_refused(entry_path, entry, added.m_get_message())
                     continue
+                seen_ids.add(preset_id)
                 library = grown
                 if self.__m_report_applied is not None:
-                    self.__m_report_applied(entry_path, None, preset.m_get_title())
+                    old_title = existing.m_get_title() if existing is not None else None
+                    self.__m_report_applied(entry_path, old_title, preset.m_get_title())
             return library
         except Exception as exc:
             raise ValueError("Failed to read the own presets") from exc
@@ -136,9 +140,12 @@ class EqPresetSectionReader:
                     )
                     continue
                 chosen = grown
+            accepted_hidden = chosen.m_get_hidden_builtins()
+            if preset_ids and not accepted_hidden:
+                return library
             before = library.m_get_hidden_builtins()
-            if self.__m_report_applied is not None and chosen.m_get_hidden_builtins() != before:
-                self.__m_report_applied(path, list(before), preset_ids)
+            if self.__m_report_applied is not None and accepted_hidden != before:
+                self.__m_report_applied(path, list(before), list(accepted_hidden))
             return chosen
         except Exception as exc:
             raise ValueError("Failed to read the hidden presets") from exc

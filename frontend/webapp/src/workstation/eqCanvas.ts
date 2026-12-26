@@ -87,11 +87,11 @@ function drawDot(ctx: CanvasRenderingContext2D, x: number, y: number, fill: stri
 }
 
 /** Both tangent handles of a point; gives back where their ends are, for grabbing. */
-function drawHandles(ctx: CanvasRenderingContext2D, inp: EqDrawInput, i: number, point: EqPoint, w: number, h: number): EqHandle[] {
-  const hz = inp.frequencies[i];
-  const slope = inp.slopeManual[i] ? inp.slopes[i] : slopeAt(inp.response, hz);
+function drawHandles(ctx: CanvasRenderingContext2D, input: EqDrawInput, i: number, point: EqPoint, w: number, h: number): EqHandle[] {
+  const hz = input.frequencies[i];
+  const slope = input.slopeManual[i] ? input.slopes[i] : slopeAt(input.response, hz);
   return [-1, 1].map((side) => {
-    const end = handleEnd(inp.frequencies, i, inp.gains[i], slope, side, h);
+    const end = handleEnd(input.frequencies, i, input.gains[i], slope, side, h);
     const x = xOfHz(end.hz, w);
     const y = dbToY(end.db, h);
     ctx.strokeStyle = EQ_THEME.handleLine;
@@ -112,29 +112,30 @@ function drawLabel(ctx: CanvasRenderingContext2D, point: EqPoint, text: string, 
 }
 
 /** Draws the whole plot and gives back where its points and handles are; null without a canvas. */
-export function drawEqCanvas(canvas: HTMLCanvasElement | null, inp: EqDrawInput): EqDrawResult | null {
+export function drawEqCanvas(canvas: HTMLCanvasElement | null, input: EqDrawInput): EqDrawResult | null {
   const parent = canvas ? canvas.parentElement : null;
   const ctx = canvas ? canvas.getContext('2d') : null;
   if (!canvas || !parent || !ctx) return null;
   const w = parent.clientWidth;
   const h = parent.clientHeight;
-  canvas.width = w;
-  canvas.height = h;
+  if (w <= 0 || h <= 0) return null;
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
   drawGrid(ctx, w, h);
-  if (inp.response) {
-    drawRemoved(ctx, inp.response, w, h);
-    drawResponseLine(ctx, inp.response.freqs, inp.response.actual, w, h, EQ_THEME.actualLine, 1);
-    drawResponseLine(ctx, inp.response.freqs, inp.response.target, w, h, EQ_THEME.accent, 2.5);
+  if (input.response) {
+    drawRemoved(ctx, input.response, w, h);
+    drawResponseLine(ctx, input.response.freqs, input.response.actual, w, h, EQ_THEME.actualLine, 1);
+    drawResponseLine(ctx, input.response.freqs, input.response.target, w, h, EQ_THEME.accent, 2.5);
   }
-  const points = inp.frequencies.map((hz, i) => ({ x: xOfHz(hz, w), y: dbToY(inp.gains[i] ?? 0, h), index: i }));
-  const handles = inp.showHandles ? points.flatMap((p, i) => drawHandles(ctx, inp, i, p, w, h)) : [];
-  points.forEach((p, i) => {
-    const tag = gainTag(inp.gains, i);
-    const active = inp.hovered === i || inp.dragged === i;
-    drawDot(ctx, p.x, p.y, tag ? EQ_THEME.danger : EQ_THEME.accentLight, active ? 6 : 4);
-    if (tag) drawLabel(ctx, p, tag, w);
-    if (inp.dragged === i) {
-      drawLabel(ctx, { ...p, y: p.y - 11 }, `${formatHz(inp.frequencies[i])}  |  ${(inp.gains[i] ?? 0).toFixed(1)} dB`, w);
+  const points = input.frequencies.map((hz, i) => ({ x: xOfHz(hz, w), y: dbToY(input.gains[i] ?? 0, h), index: i }));
+  const handles = input.showHandles ? points.flatMap((point, i) => drawHandles(ctx, input, i, point, w, h)) : [];
+  points.forEach((point, i) => {
+    const tag = gainTag(input.gains, i);
+    const active = input.hovered === i || input.dragged === i;
+    drawDot(ctx, point.x, point.y, tag ? EQ_THEME.danger : EQ_THEME.accentLight, active ? 6 : 4);
+    if (tag) drawLabel(ctx, point, tag, w);
+    if (input.dragged === i) {
+      drawLabel(ctx, { ...point, y: point.y - 11 }, `${formatHz(input.frequencies[i])}  |  ${(input.gains[i] ?? 0).toFixed(1)} dB`, w);
     }
   });
   return { points, handles };

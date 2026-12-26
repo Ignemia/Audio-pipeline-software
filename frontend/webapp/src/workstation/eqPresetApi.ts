@@ -1,6 +1,7 @@
 // The preset library of the backend: reading its replies and the four requests.
 import { EQ_PRESETS_PATH, PITCH_ORDER, PRESET_TEXT, type VoicePitch } from '../constants/eqPresetConstants.ts';
 import { isEqCurveType } from '../constants/eqCurveTypes.ts';
+import { MAX_BANDS, MIN_BANDS } from '../constants/eqLimits.ts';
 import { list, record, text } from './apiValues.ts';
 import type { EqPresetCurve, EqPresetLibrary } from './eqPresets.ts';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp.ts';
@@ -33,13 +34,13 @@ function parseCurves(value: unknown, length: number): Partial<Record<VoicePitch,
 function parseCurve(value: unknown): EqPresetCurve | null {
   const raw = record(value);
   const count = Number(raw.bandCount);
-  if (!Number.isInteger(count) || count < 1) return null;
+  if (!Number.isInteger(count) || count < MIN_BANDS || count > MAX_BANDS) return null;
   const frequencies = numbersOf(raw.frequencies, count);
   const gains = numbersOf(raw.gains, count);
   const slopes = numbersOf(raw.slopes, count);
   const slopeManual = numbersOf(raw.slopeManual, count);
   const curveType = text(raw.curveType);
-  if (!frequencies || !gains || !slopes || !slopeManual || !isEqCurveType(curveType)) return null;
+  if (!frequencies || frequencies.some((hz) => hz <= 0) || !gains || !slopes || !slopeManual || !isEqCurveType(curveType)) return null;
   return { bandCount: count, frequencies, gains, slopes, slopeManual, curveType };
 }
 
@@ -47,7 +48,7 @@ function parseCurve(value: unknown): EqPresetCurve | null {
 export function parseLibrary(data: unknown): EqPresetLibrary | null {
   const raw = record(data);
   const frequencies = Array.isArray(raw.frequencies) ? numbersOf(raw.frequencies, raw.frequencies.length) : null;
-  if (!frequencies || !Array.isArray(raw.presets) || !Array.isArray(raw.own)) return null;
+  if (!frequencies || frequencies.length < MIN_BANDS || frequencies.some((hz) => hz <= 0) || !Array.isArray(raw.presets) || !Array.isArray(raw.own)) return null;
   const library: EqPresetLibrary = { frequencies, presets: [], own: [] };
   for (const one of list(raw.presets)) {
     const curves = parseCurves(one.curves, frequencies.length);

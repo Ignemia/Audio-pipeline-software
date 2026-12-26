@@ -35,9 +35,10 @@ class EqGainFitter:
             sos = np.zeros((count, BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
             basis = np.zeros((len(grid_hz), count), dtype=np.float64)
             for i, kind in enumerate(kinds):
-                fitter.s_Write(
+                if not fitter.s_Write(
                     kind, centers_hz[i], fitter.BASIS_GAIN_DB, qualities[i], sample_rate, sos[i]
-                )
+                ):
+                    raise ValueError(f"Failed writing EQ basis section {i}")
                 basis[:, i] = SosResponseEvaluator.s_MagnitudeDb(
                     sos[i : i + 1], grid_hz, sample_rate
                 )
@@ -47,7 +48,10 @@ class EqGainFitter:
             gains = np.interp(np.log(centers_hz), np.log(grid_hz), target_db)
             for _ in range(fitter.PASSES):
                 for i, kind in enumerate(kinds):
-                    fitter.s_Write(kind, centers_hz[i], gains[i], qualities[i], sample_rate, sos[i])
+                    if not fitter.s_Write(
+                        kind, centers_hz[i], gains[i], qualities[i], sample_rate, sos[i]
+                    ):
+                        raise ValueError(f"Failed writing EQ fitted section {i}")
                 reached = SosResponseEvaluator.s_MagnitudeDb(sos, grid_hz, sample_rate)
                 gains = np.clip(
                     gains + solve @ (target_db - reached),
