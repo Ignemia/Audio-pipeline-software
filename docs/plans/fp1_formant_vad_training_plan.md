@@ -286,6 +286,7 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D115**: The evaluation can be changed while a program trains. A change must be confirmed; then the trainings it concerns stop, the kept networks are judged again (your decision, 2026-12-26), and those trainings go on by themselves.
 - **D116**: Settings in the specialists' application never scroll; what does not fit gets a tab (your decision, 2026-12-26). Lists of trainings, networks and stages may still scroll.
 - **D117**: What large networks cost is set in the specialists' application, for neurons and for connections, and for single and for combined networks separately (your decision, 2026-12-26). The standard is the size rule of the training window, unchanged.
+- **D118**: "Stop training" ends all trainings at once (your decision, 2026-12-26). At most the generation in progress is lost.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
