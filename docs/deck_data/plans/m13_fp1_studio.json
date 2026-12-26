@@ -368,6 +368,84 @@
       ]
     },
     {
+      "name": "ChangeHistory",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/change_history/change_history.py",
+      "doc": "A step holds, for every part that changed, its value before and after.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_look",
+          "signature": "(state: dict[str, Any], others: Iterable[str]=()) -> bool",
+          "doc": "Remember what is different now as one step; others are parts not changed by the user."
+        },
+        {
+          "name": "m_next",
+          "signature": "(back: bool) -> dict[str, Any]",
+          "doc": "Return the values to put in place for the next step; empty without one."
+        },
+        {
+          "name": "m_move",
+          "signature": "(back: bool, state: dict[str, Any], kept: bool=True) -> bool",
+          "doc": "The next step is in place, and this is the state now; not kept forgets the step."
+        },
+        {
+          "name": "m_count",
+          "signature": "(back: bool) -> int",
+          "doc": "Return how many steps can be taken back, or done again."
+        }
+      ]
+    },
+    {
+      "name": "SettingsState",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/settings_state/settings_state.py",
+      "doc": "Reads the state from the files and the pages, and puts parts of an earlier one back.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_take",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Return the state as it is now."
+        },
+        {
+          "name": "m_put",
+          "signature": "(values: dict[str, Any]) -> str",
+          "doc": "Put values in place and show them; returns why not, or an empty text."
+        },
+        {
+          "name": "s_Words",
+          "signature": "(names: Iterable[str]) -> str",
+          "doc": "Return in words which parts these are."
+        }
+      ]
+    },
+    {
+      "name": "UndoBar",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/undo_bar/undo_bar.py",
+      "doc": "Looks for a change whenever the mouse or a key was released or a field was left.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_look",
+          "signature": "(pause: bool=False) -> bool",
+          "doc": "Remember a change of the user; pause says that its switch was used just now."
+        },
+        {
+          "name": "m_go",
+          "signature": "(back: bool) -> bool",
+          "doc": "Take the newest change back, or do it again."
+        }
+      ]
+    },
+    {
       "name": "GoalRewards",
       "stereotype": "class",
       "change": "new",
@@ -1217,6 +1295,24 @@
   "relations": [
     {
       "src": "SpecialistStudio",
+      "dst": "UndoBar",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "UndoBar",
+      "dst": "ChangeHistory",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "UndoBar",
+      "dst": "SettingsState",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistStudio",
       "dst": "StagesPage",
       "kind": "uses",
       "label": ""
@@ -1612,7 +1708,12 @@
         "VS-T-63",
         "VS-T-64",
         "VS-T-65",
-        "VS-T-66"
+        "VS-T-66",
+        "VS-T-67",
+        "VS-T-68",
+        "VS-T-69",
+        "VS-T-70",
+        "VS-T-71"
       ],
       "gate": "tests pass"
     }
@@ -2044,6 +2145,46 @@
     },
     {
       "id": "VS-T-54",
+      "file": "tests/test_tools/test_undo.py",
+      "name": "test_history",
+      "verifies": "Five steps, both ways; a new change ends doing again, others' changes are no step.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-55",
+      "file": "tests/test_tools/test_undo.py",
+      "name": "test_settings",
+      "verifies": "Files and fields have the old values again, then the new ones.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-56",
+      "file": "tests/test_tools/test_undo.py",
+      "name": "test_program",
+      "verifies": "The program that is played changes with it; another one only shown does not touch it.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-57",
+      "file": "tests/test_tools/test_undo.py",
+      "name": "test_while_it_trains",
+      "verifies": "Drafts come back, the end of a pause is no change, and nothing is stopped.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-58",
+      "file": "tests/test_tools/test_undo.py",
+      "name": "test_settings_of_others_stay",
+      "verifies": "Start over writes the same file as the window: neither undoes the other.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-59",
       "file": "tests/test_tools/test_process_end.py",
       "name": "test_ends_only_its_own",
       "verifies": "A step and its part are one process; other programs and this one are left alone.",
@@ -2051,7 +2192,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-55",
+      "id": "VS-T-60",
       "file": "tests/test_tools/test_process_end.py",
       "name": "test_the_button_ends_the_round",
       "verifies": "All trainings are gone when the button returns, and the round's process soon after.",
@@ -2059,7 +2200,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-56",
+      "id": "VS-T-61",
       "file": "tests/test_tools/test_batch_view.py",
       "name": "test_lines",
       "verifies": "What a batch does now, its best so far, and all its generations on the same sounds.",
@@ -2067,7 +2208,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-57",
+      "id": "VS-T-62",
       "file": "tests/test_tools/test_batch_view.py",
       "name": "test_a_training_keeps_them",
       "verifies": "The best network of every batch is on disk, with the error that the history tells.",
@@ -2075,7 +2216,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-58",
+      "id": "VS-T-63",
       "file": "tests/test_tools/test_batch_view.py",
       "name": "test_in_the_window",
       "verifies": "A click on a batch draws its best network, one below that of a generation.",
@@ -2083,7 +2224,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-59",
+      "id": "VS-T-64",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -2091,7 +2232,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-60",
+      "id": "VS-T-65",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -2099,7 +2240,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-61",
+      "id": "VS-T-66",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -2107,7 +2248,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-62",
+      "id": "VS-T-67",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -2115,7 +2256,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-63",
+      "id": "VS-T-68",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -2123,7 +2264,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-64",
+      "id": "VS-T-69",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -2131,7 +2272,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-65",
+      "id": "VS-T-70",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -2139,7 +2280,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-66",
+      "id": "VS-T-71",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
@@ -2175,6 +2316,10 @@
     {
       "id": "D119",
       "text": "Goals reached at the same time bring rewards on top of the points, and the curve of a goal can have up to 6 points on each side of it (your decision, 2026-12-26). The rewards are 0 until they are set."
+    },
+    {
+      "id": "D120",
+      "text": "The last 5 changes in the specialists' window can be taken back and done again (your decision, 2026-12-26). Networks and trainings are no part of it."
     },
     {
       "id": "D117",
