@@ -37,7 +37,12 @@
         {
           "name": "m_points",
           "signature": "(values: Mapping[str, float | None]) -> tuple[float, float] | None",
-          "doc": "Return a network's points and those of a perfect one; None: no goals are asked."
+          "doc": "Return a network's points in this stage and those of a perfect one; None: no goals."
+        },
+        {
+          "name": "s_Whole",
+          "signature": "(values: Mapping[str, float | None]) -> float | None",
+          "doc": "Return a network's points as a whole: the same rating in every stage and program."
         },
         {
           "name": "m_is_met",
@@ -128,14 +133,19 @@
           "doc": "Store a mix; it counts from the next training on."
         },
         {
-          "name": "m_points",
-          "signature": "() -> dict[str, float]",
-          "doc": "Return how the goals share the points; what is missing or damaged is standard."
+          "name": "m_scheme",
+          "signature": "(name: str) -> PointScheme",
+          "doc": "Return how one of the ratings (WHOLE, STAGE, GRU) gives points."
         },
         {
-          "name": "m_set_points",
-          "signature": "(points: dict[str, float]) -> bool",
-          "doc": "Store what the goals bring; a training takes it when it begins."
+          "name": "m_set_scheme",
+          "signature": "(name: str, scheme: PointScheme | None) -> bool",
+          "doc": "Store how a rating gives points; None: like the others again. Trainings take it when"
+        },
+        {
+          "name": "m_teacher",
+          "signature": "() -> dict[str, float]",
+          "doc": "Return the noise limits of a GRU with all answers, standard where none is stored."
         },
         {
           "name": "m_mark",
@@ -244,12 +254,122 @@
         {
           "name": "m_shown",
           "signature": "() -> list[Path]",
-          "doc": "Return the folders with networks that are in use now."
+          "doc": "Return the folders with networks that are in use now, not programs that never began."
         },
         {
           "name": "m_put_away",
           "signature": "() -> int",
           "doc": "Move all of them; returns how many. When one cannot be moved, all stay."
+        }
+      ]
+    },
+    {
+      "name": "FreshStart",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/fresh_start/fresh_start.py",
+      "doc": "All networks go to the legacy models. Nothing trains until the user presses Start.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_is_possible",
+          "signature": "() -> bool",
+          "doc": "Return whether there are networks to put away and nothing trains."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> str",
+          "doc": "Put the networks away; returns why not, or an empty text."
+        }
+      ]
+    },
+    {
+      "name": "EvaluationChange",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/evaluation_change/evaluation_change.py",
+      "doc": "The window asks for it in a file. The round's process then stops the trainings whose rule",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_apply",
+          "signature": "(folder: Path | None, active: bool) -> int",
+          "doc": "Window: use the evaluation as it is set now; returns how many best networks changed."
+        },
+        {
+          "name": "m_asked",
+          "signature": "() -> bool",
+          "doc": "Return whether a change still waits for the trainings to stop."
+        },
+        {
+          "name": "m_old",
+          "signature": "(names: Iterable[str]) -> list[str]",
+          "doc": "Return which of these step folders train by another rule than the one set now."
+        },
+        {
+          "name": "m_is_old",
+          "signature": "(home: StepFolder) -> bool",
+          "doc": "Return whether a step trains by another rule than the one set now."
+        },
+        {
+          "name": "m_judge",
+          "signature": "(folder: Path | None) -> int",
+          "doc": "Compare what every complete step kept; returns how many sounds have a new best."
+        },
+        {
+          "name": "m_finish",
+          "signature": "(folder: Path | None) -> int",
+          "doc": "The round's process: judge the kept networks, now that the trainings have stopped."
+        }
+      ]
+    },
+    {
+      "name": "KeptWinners",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/kept_winners/kept_winners.py",
+      "doc": "For NEAT and HYBRID. The population is not touched: every generation is judged anew.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_judge",
+          "signature": "(rule: TrainingRating) -> int",
+          "doc": "Make the best kept network by this rule the front runner; returns how many were judged."
+        }
+      ]
+    },
+    {
+      "name": "StageRule",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/stage_rule/stage_rule.py",
+      "doc": "Made from what the user has set by now, so it can differ from the one of a training.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Of",
+          "signature": "(home: StepFolder, scheme: str=StudioSettings.STAGE) -> TrainingRating",
+          "doc": "Return the rule for a step of a sound; scheme is StudioSettings.STAGE or GRU."
+        }
+      ]
+    },
+    {
+      "name": "ProgramChange",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/program_change/program_change.py",
+      "doc": "Stages that are over stay as they were; everything else may change.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Try",
+          "signature": "(folder: Path, now: TrainingProgram, program: TrainingProgram, known: set[str]) -> str",
+          "doc": "Store a changed program in its round's folder; returns why not, or an empty text."
         }
       ]
     },
@@ -299,29 +419,154 @@
       "attributes": [],
       "methods": [
         {
-          "name": "s_Use",
-          "signature": "(split: dict[str, float]) -> bool",
-          "doc": "Show points by another split in this process; trainings have theirs in their rule."
-        },
-        {
-          "name": "s_Count",
-          "signature": "(name: str) -> float",
-          "doc": "Return what a perfect value of a goal brings before the sum is made 5000."
-        },
-        {
-          "name": "s_Points",
-          "signature": "(value: Any, goal: float) -> Any",
-          "doc": "Return the parts for values in percent, a number or an array."
-        },
-        {
           "name": "s_Share",
-          "signature": "(parts: list[tuple[Any, float, float]]) -> Any",
+          "signature": "(parts: list[tuple[Any, float, float]], curve: GoalCurve) -> Any",
           "doc": "Return the points of (value, goal, count) as a share of the most there can be."
         },
         {
           "name": "s_Words",
           "signature": "(points: float, most: float) -> str",
           "doc": "Return points as text; they are rounded down, so a missed goal never looks reached."
+        }
+      ]
+    },
+    {
+      "name": "GoalCurve",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/goal_curve/goal_curve.py",
+      "doc": "Points (way, worth), joined by straight lines. Way 0 to 1 is the way to the goal, 1 to 2",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_share",
+          "signature": "(value: Any, goal: float) -> Any",
+          "doc": "Return the worth of values in percent, a number or an array; 1 is a perfect value."
+        },
+        {
+          "name": "m_met",
+          "signature": "() -> float",
+          "doc": "Return the share that a goal which is just reached is worth."
+        },
+        {
+          "name": "m_moved",
+          "signature": "(place: int, way: float, worth: float) -> 'GoalCurve'",
+          "doc": "Return the curve with a point as near to another place as its neighbours allow."
+        },
+        {
+          "name": "s_FromList",
+          "signature": "(raw: Any) -> 'GoalCurve'",
+          "doc": "Return the curve of a file; without a usable one the standard."
+        }
+      ]
+    },
+    {
+      "name": "PointScheme",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/point_scheme/point_scheme.py",
+      "doc": "How the goals share the points, the curve of a goal, and goals of its own.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_count",
+          "signature": "(name: str) -> float",
+          "doc": "Return what a perfect value of a goal brings; unknown ones count like the first."
+        },
+        {
+          "name": "m_points",
+          "signature": "(parts: list[tuple[float, float, float]]) -> float",
+          "doc": "Return the points for (value, goal, count)."
+        },
+        {
+          "name": "m_met",
+          "signature": "() -> float",
+          "doc": "Return the points of a network that just reaches every goal."
+        },
+        {
+          "name": "s_FromDict",
+          "signature": "(raw: Any) -> 'PointScheme'",
+          "doc": "Return the scheme of a file; what is missing or damaged is standard."
+        }
+      ]
+    },
+    {
+      "name": "ShownSchemes",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/shown_schemes/shown_schemes.py",
+      "doc": "Set by the settings page, read wherever points are shown. Trainings do not use it: their",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Use",
+          "signature": "(stage: PointScheme, whole: PointScheme) -> bool",
+          "doc": "Show points by these from now on."
+        }
+      ]
+    },
+    {
+      "name": "CurveEditor",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/curve_editor/curve_editor.py",
+      "doc": "Left of the middle the way to the goal, right of it the way from the goal to 100 %.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(curve: GoalCurve) -> bool",
+          "doc": "Show a stored curve, unless a point is held."
+        },
+        {
+          "name": "m_press",
+          "signature": "(x: float, y: float) -> bool",
+          "doc": "Take the nearest point that can be moved."
+        },
+        {
+          "name": "m_drag",
+          "signature": "(x: float, y: float) -> bool",
+          "doc": "Move the point that is held."
+        },
+        {
+          "name": "m_release",
+          "signature": "() -> bool",
+          "doc": "Let the point go; True when the curve was changed."
+        },
+        {
+          "name": "m_standard",
+          "signature": "() -> bool",
+          "doc": "Take the standard curve again."
+        }
+      ]
+    },
+    {
+      "name": "RatingPanel",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/rating_panel/rating_panel.py",
+      "doc": "One of three ratings at a time: the split of the points, numbers of its own, the curve.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_pick",
+          "signature": "(title: str) -> bool",
+          "doc": "Show another rating."
+        },
+        {
+          "name": "m_refresh",
+          "signature": "(anew: bool=False) -> bool",
+          "doc": "Show the stored values, here and on the other pages."
+        },
+        {
+          "name": "m_same",
+          "signature": "() -> bool",
+          "doc": "Rate GRUs like the other networks in their stage again."
         }
       ]
     },
@@ -345,9 +590,24 @@
           "doc": "Window: make a network the favourite, or no longer; returns the favourite."
         },
         {
+          "name": "m_shares",
+          "signature": "() -> dict[str, float]",
+          "doc": "Return the priority of every sound in percent; standard where none is stored."
+        },
+        {
+          "name": "m_set_shares",
+          "signature": "(shares: dict[str, float]) -> bool",
+          "doc": "Window: store the priorities; the trainings follow at once."
+        },
+        {
+          "name": "m_order",
+          "signature": "(column: str, turn: int) -> tuple[bool, float]",
+          "doc": "Return a key by which waiting networks are sorted: the favourite, then by priority."
+        },
+        {
           "name": "m_step_back",
           "signature": "() -> float",
-          "doc": "Training: give the favourite's sign of life, or look for it."
+          "doc": "Training: give a sign of life, and return how much room those before it need."
         },
         {
           "name": "s_Join",
@@ -481,13 +741,13 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/model_card/model_card.py",
-      "doc": "Name and best result above, what it does now and its goal below; a click opens it.",
+      "doc": "Name and points as a whole, small below them those in its stage, then what it does now and",
       "attributes": [],
       "methods": [
         {
           "name": "m_show",
-          "signature": "(value: str, now: tuple[str, str], goal: str, picked: bool, first: bool | None=None, tested: tuple[int, int] | None=None) -> bool",
-          "doc": "Show the best result, (words, colour) for what it does, and its goal."
+          "signature": "(value: str, stage: str, now: tuple[str, str], goal: str, picked: bool, first: bool | None=None, tested: tuple[int, int] | None=None) -> bool",
+          "doc": "Show both ratings of its best network, (words, colour) for what it does, and its goal."
         }
       ]
     },
@@ -533,7 +793,7 @@
         },
         {
           "name": "m_start",
-          "signature": "(again: bool=False, over: bool=False) -> bool",
+          "signature": "(again: bool=False) -> bool",
           "doc": "Play the program shown; says why when that is not possible."
         },
         {
@@ -595,7 +855,7 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/general_page/general_page.py",
-      "doc": "Left the graphics card and what is kept, then the numbers of every method; right the",
+      "doc": "Left the graphics card, what is kept and the priorities, then the numbers of every",
       "attributes": [],
       "methods": [
         {
@@ -657,7 +917,7 @@
         },
         {
           "name": "m_start",
-          "signature": "(runners: int, program: TrainingProgram, again: bool=False, over: bool=False) -> str",
+          "signature": "(runners: int, program: TrainingProgram, again: bool=False) -> str",
           "doc": "Window: go on with the newest program, or begin the given one; returns why not, or \"\"."
         },
         {
@@ -695,6 +955,36 @@
     {
       "src": "SpecialistStudio",
       "dst": "SpecialistRound",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistStudio",
+      "dst": "FreshStart",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FreshStart",
+      "dst": "LegacyModels",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "EvaluationChange",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "ProgramChange",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "EvaluationChange",
+      "dst": "StageRule",
       "kind": "uses",
       "label": ""
     },
@@ -747,12 +1037,6 @@
       "label": ""
     },
     {
-      "src": "SpecialistRound",
-      "dst": "LegacyModels",
-      "kind": "uses",
-      "label": ""
-    },
-    {
       "src": "SpecialistStudio",
       "dst": "StagePause",
       "kind": "uses",
@@ -760,7 +1044,43 @@
     },
     {
       "src": "StepGoals",
+      "dst": "ShownSchemes",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ShownSchemes",
+      "dst": "PointScheme",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PointScheme",
       "dst": "GoalPoints",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PointScheme",
+      "dst": "GoalCurve",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "RatingPanel",
+      "dst": "CurveEditor",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "RatingPanel",
+      "dst": "SplitSliders",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GeneralPage",
+      "dst": "RatingPanel",
       "kind": "uses",
       "label": ""
     },
@@ -859,14 +1179,13 @@
         "VS-T-10",
         "VS-T-11",
         "VS-T-12",
-        "VS-T-13",
+        "VS-T-22",
         "VS-T-23",
         "VS-T-24",
         "VS-T-25",
         "VS-T-26",
         "VS-T-27",
-        "VS-T-28",
-        "VS-T-29"
+        "VS-T-28"
       ],
       "gate": "tests pass"
     },
@@ -886,6 +1205,7 @@
         "VS-T-06",
         "VS-T-07",
         "VS-T-08",
+        "VS-T-13",
         "VS-T-14",
         "VS-T-15",
         "VS-T-16",
@@ -893,8 +1213,7 @@
         "VS-T-18",
         "VS-T-19",
         "VS-T-20",
-        "VS-T-21",
-        "VS-T-22"
+        "VS-T-21"
       ],
       "gate": "tests pass"
     },
@@ -909,6 +1228,7 @@
         "tools/vad_training/general_page/general_page.py"
       ],
       "tests": [
+        "VS-T-29",
         "VS-T-30",
         "VS-T-31",
         "VS-T-32",
@@ -919,7 +1239,16 @@
         "VS-T-37",
         "VS-T-38",
         "VS-T-39",
-        "VS-T-40"
+        "VS-T-40",
+        "VS-T-41",
+        "VS-T-42",
+        "VS-T-43",
+        "VS-T-44",
+        "VS-T-45",
+        "VS-T-46",
+        "VS-T-47",
+        "VS-T-48",
+        "VS-T-49"
       ],
       "gate": "tests pass"
     }
@@ -1016,21 +1345,13 @@
     {
       "id": "VS-T-12",
       "file": "tests/test_tools/test_goal_points.py",
-      "name": "test_the_split_can_be_set",
-      "verifies": "The page stores it, every page shows it and the next training is judged by it.",
-      "threshold": "",
-      "status": "written"
-    },
-    {
-      "id": "VS-T-13",
-      "file": "tests/test_tools/test_goal_points.py",
       "name": "test_population_is_scored_by_points",
       "verifies": "The error of a whole generation is what its networks miss when measured singly.",
       "threshold": "",
       "status": "written"
     },
     {
-      "id": "VS-T-14",
+      "id": "VS-T-13",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_collected_and_ranked",
       "verifies": "Each network of the sound once, best first; a second time only new ones are read.",
@@ -1038,7 +1359,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-15",
+      "id": "VS-T-14",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_answer_is_adjusted",
       "verifies": "One that tells sounds apart but always says yes gets another bias, and reaches all.",
@@ -1046,7 +1367,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-16",
+      "id": "VS-T-15",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_noise_gets_layers",
       "verifies": "The best networks of normal rounds are cut for Noise, once; specialists are not.",
@@ -1054,7 +1375,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-17",
+      "id": "VS-T-16",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_share_stays_random",
       "verifies": "Kept networks first, then children of the better ones; the rest is left free.",
@@ -1062,7 +1383,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-18",
+      "id": "VS-T-17",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_favoured_come_first",
       "verifies": "Networks of a favoured training stand first, are protected, and are most parents.",
@@ -1070,7 +1391,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-19",
+      "id": "VS-T-18",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_top_of_last_generations",
       "verifies": "Of a favoured training the five best networks of each late generation come too.",
@@ -1078,7 +1399,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-20",
+      "id": "VS-T-19",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_first_generation",
       "verifies": "Half of a real population comes from the archive and can be trained; half is new.",
@@ -1086,7 +1407,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-21",
+      "id": "VS-T-20",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_card_stays_in_its_stage",
       "verifies": "Done with stage 1 means its goals, until some network begins stage 2.",
@@ -1094,7 +1415,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-22",
+      "id": "VS-T-21",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_tested_networks_are_counted",
       "verifies": "From the count itself, before it existed from the parts, and never for a GRU.",
@@ -1102,7 +1423,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-23",
+      "id": "VS-T-22",
       "file": "tests/test_tools/test_stage_pause.py",
       "name": "test_pauses_and_goes_on",
       "verifies": "All of stage 1 trains, nothing of stage 2; after going on the rest does.",
@@ -1110,7 +1431,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-24",
+      "id": "VS-T-23",
       "file": "tests/test_tools/test_stage_pause.py",
       "name": "test_what_takes_it_away",
       "verifies": "Going on keeps a pause still to come; a new program does not.",
@@ -1118,7 +1439,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-25",
+      "id": "VS-T-24",
       "file": "tests/test_tools/test_stage_pause.py",
       "name": "test_switch_in_the_window",
       "verifies": "There while a program trains; afterwards the header says that it paused.",
@@ -1126,7 +1447,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-26",
+      "id": "VS-T-25",
       "file": "tests/test_tools/test_legacy_models.py",
       "name": "test_all_or_nothing",
       "verifies": "Every file is still there, settings stay, and one that cannot move keeps the rest.",
@@ -1134,15 +1455,15 @@
       "status": "written"
     },
     {
-      "id": "VS-T-27",
+      "id": "VS-T-26",
       "file": "tests/test_tools/test_legacy_models.py",
       "name": "test_nothing_starts_from_them",
-      "verifies": "A refused start moves nothing; afterwards NEAT finds no network, old or normal.",
+      "verifies": "A refused reset moves nothing; afterwards NEAT finds no network, old or normal.",
       "threshold": "",
       "status": "written"
     },
     {
-      "id": "VS-T-28",
+      "id": "VS-T-27",
       "file": "tests/test_tools/test_legacy_models.py",
       "name": "test_neat_really_begins_alone",
       "verifies": "A whole NEAT step for Noise without any network to begin from.",
@@ -1150,15 +1471,15 @@
       "status": "written"
     },
     {
-      "id": "VS-T-29",
+      "id": "VS-T-28",
       "file": "tests/test_tools/test_legacy_models.py",
       "name": "test_button_asks_once_more",
-      "verifies": "One press does nothing; the second one starts; it is not there while it trains.",
+      "verifies": "One press does nothing, the second one resets; nothing trains until Start is pressed.",
       "threshold": "",
       "status": "written"
     },
     {
-      "id": "VS-T-30",
+      "id": "VS-T-29",
       "file": "tests/test_tools/test_split_sliders.py",
       "name": "test_the_others_follow",
       "verifies": "They keep their ratio; locked ones and limits stay.",
@@ -1166,7 +1487,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-31",
+      "id": "VS-T-30",
       "file": "tests/test_tools/test_split_sliders.py",
       "name": "test_the_sum_stays",
       "verifies": "Many random moves with random locks and limits.",
@@ -1174,7 +1495,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-32",
+      "id": "VS-T-31",
       "file": "tests/test_tools/test_split_sliders.py",
       "name": "test_in_the_window",
       "verifies": "Reported once at the end; going back restores; a refused change is put back.",
@@ -1182,7 +1503,87 @@
       "status": "written"
     },
     {
+      "id": "VS-T-32",
+      "file": "tests/test_tools/test_rating_panel.py",
+      "name": "test_curve",
+      "verifies": "Points stay in order, the goal stays put, and a damaged curve becomes the standard.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
       "id": "VS-T-33",
+      "file": "tests/test_tools/test_rating_panel.py",
+      "name": "test_whole_network",
+      "verifies": "The same in every stage; a combined network shares the points among its voices.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-34",
+      "file": "tests/test_tools/test_rating_panel.py",
+      "name": "test_goals_of_combined_networks",
+      "verifies": "Each of them can hold the stage open, also in rounds that only stored their status.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-35",
+      "file": "tests/test_tools/test_rating_panel.py",
+      "name": "test_noise_of_a_gru",
+      "verifies": "A higher limit lets a louder GRU live; its cost is a part of the rating.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-36",
+      "file": "tests/test_tools/test_rating_panel.py",
+      "name": "test_set_in_the_window",
+      "verifies": "Three ratings that do not disturb each other; GRUs follow the stage until changed.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-37",
+      "file": "tests/test_tools/test_rating_panel.py",
+      "name": "test_every_method_gets_its_rule",
+      "verifies": "A GRU is trained by its own scheme, its small copy and all others by the stage's.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-38",
+      "file": "tests/test_tools/test_evaluation_change.py",
+      "name": "test_only_who_is_concerned_stops",
+      "verifies": "A change for GRUs stops the GRU, which then goes on in the same round.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-39",
+      "file": "tests/test_tools/test_evaluation_change.py",
+      "name": "test_best_network_is_chosen_again",
+      "verifies": "Of two complete rounds the other one is the best when noise counts instead.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-40",
+      "file": "tests/test_tools/test_evaluation_change.py",
+      "name": "test_a_stopped_training_judges_what_it_kept",
+      "verifies": "A real one goes on with its population; its best network is found among the winners.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-41",
+      "file": "tests/test_tools/test_evaluation_change.py",
+      "name": "test_confirmed_in_the_window",
+      "verifies": "While it trains a change is a draft; Apply asks for it, Discard forgets it.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-42",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -1190,7 +1591,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-34",
+      "id": "VS-T-43",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -1198,7 +1599,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-35",
+      "id": "VS-T-44",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -1206,7 +1607,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-36",
+      "id": "VS-T-45",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -1214,7 +1615,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-37",
+      "id": "VS-T-46",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -1222,7 +1623,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-38",
+      "id": "VS-T-47",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -1230,7 +1631,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-39",
+      "id": "VS-T-48",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -1238,7 +1639,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-40",
+      "id": "VS-T-49",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
@@ -1268,8 +1669,24 @@
       "text": "Networks are judged by points for the goals of their stage: much for getting closer, little beyond a goal (your decision, 2026-12-25)."
     },
     {
+      "id": "D115",
+      "text": "The evaluation can be changed while a program trains: after a confirmation the trainings it concerns stop, kept networks are judged again, and they go on (your decision, 2026-12-26)."
+    },
+    {
+      "id": "D114",
+      "text": "Priority is a share per sound; combined networks have goals per voice, for noise and for telling voices apart (your decision, 2026-12-26)."
+    },
+    {
+      "id": "D113",
+      "text": "GRUs can have a split and a curve of their own; noise limits of the joined GRU are settings (your decision, 2026-12-26)."
+    },
+    {
+      "id": "D112",
+      "text": "Two ratings of up to 5,000 points: as a whole and in the stage (your decision, 2026-12-26)."
+    },
+    {
       "id": "D111",
-      "text": "Start over puts all models away and trains from new networks (your decision, 2026-12-26)."
+      "text": "Start over puts all models away and only resets; the start button then trains new networks (your decision, 2026-12-26)."
     },
     {
       "id": "D110",
