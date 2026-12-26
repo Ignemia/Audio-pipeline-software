@@ -368,6 +368,63 @@
       ]
     },
     {
+      "name": "GoalRewards",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/goal_rewards/goal_rewards.py",
+      "doc": "Points for one, two, three and all goals reached at once, each the whole reward.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_given",
+          "signature": "(parts: list[tuple[Any, float, float]]) -> Any",
+          "doc": "Return the reward for (value, goal, count), for one network or an array."
+        },
+        {
+          "name": "m_typed",
+          "signature": "(place: int, points: float) -> 'GoalRewards'",
+          "doc": "Return the rewards with one set exactly; others in its way are moved along."
+        },
+        {
+          "name": "m_most",
+          "signature": "() -> float",
+          "doc": "Return the reward for all goals."
+        },
+        {
+          "name": "s_FromList",
+          "signature": "(raw: Any) -> 'GoalRewards'",
+          "doc": "Return the rewards of a file; without usable ones there are none."
+        }
+      ]
+    },
+    {
+      "name": "RewardSheet",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/reward_sheet/reward_sheet.py",
+      "doc": "A slider with a number for one, two, three and all goals. More goals never bring less, so",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(rewards: GoalRewards, anew: bool=False) -> bool",
+          "doc": "Show stored rewards; what is typed and not finished stays."
+        },
+        {
+          "name": "m_type",
+          "signature": "(place: int, points: float) -> bool",
+          "doc": "Take over one reward."
+        },
+        {
+          "name": "m_take",
+          "signature": "(rewards: GoalRewards) -> bool",
+          "doc": "Hand over new rewards; refused ones are put back."
+        }
+      ]
+    },
+    {
       "name": "SizeRule",
       "stereotype": "class",
       "change": "new",
@@ -608,12 +665,12 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/goal_points/goal_points.py",
-      "doc": "A network that is perfect in every goal has 5000 points, which the goals share.",
+      "doc": "A network that is perfect in every goal has 5000 points, which the goals share, and the",
       "attributes": [],
       "methods": [
         {
           "name": "s_Share",
-          "signature": "(parts: list[tuple[Any, float, float]], curve: GoalCurve) -> Any",
+          "signature": "(parts: list[tuple[Any, float, float]], curve: GoalCurve, rewards: GoalRewards | None=None) -> Any",
           "doc": "Return the points of (value, goal, count) as a share of the most there can be."
         },
         {
@@ -665,7 +722,7 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/point_scheme/point_scheme.py",
-      "doc": "How the goals share the points, the curve of a goal, and goals of its own.",
+      "doc": "How the goals share the points, the curve of a goal, goals of its own, and the rewards.",
       "attributes": [],
       "methods": [
         {
@@ -723,7 +780,7 @@
         {
           "name": "m_press",
           "signature": "(x: float, y: float) -> bool",
-          "doc": "Take the nearest point that can be moved."
+          "doc": "Take the nearest point that can be moved, or a new one on the line."
         },
         {
           "name": "m_drag",
@@ -774,7 +831,7 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/rating_panel/rating_panel.py",
-      "doc": "One of three ratings at a time: the split of the points, numbers of its own, the curve.",
+      "doc": "One of three ratings at a time: the split of the points, numbers of its own, the curve,",
       "attributes": [],
       "methods": [
         {
@@ -1551,7 +1608,11 @@
         "VS-T-59",
         "VS-T-60",
         "VS-T-61",
-        "VS-T-62"
+        "VS-T-62",
+        "VS-T-63",
+        "VS-T-64",
+        "VS-T-65",
+        "VS-T-66"
       ],
       "gate": "tests pass"
     }
@@ -1951,6 +2012,38 @@
     },
     {
       "id": "VS-T-50",
+      "file": "tests/test_tools/test_goal_rewards.py",
+      "name": "test_rewards",
+      "verifies": "The numbers of the user; all goals always bring the last one.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-51",
+      "file": "tests/test_tools/test_goal_rewards.py",
+      "name": "test_fitness",
+      "verifies": "Training and window agree; one goal more beats perfection in the goals there are.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-52",
+      "file": "tests/test_tools/test_goal_rewards.py",
+      "name": "test_more_points",
+      "verifies": "A new point changes nothing until it is moved; the fixed ones cannot be removed.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-53",
+      "file": "tests/test_tools/test_goal_rewards.py",
+      "name": "test_set_in_the_window",
+      "verifies": "With the mouse and with numbers; every change is stored for its rating only.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-54",
       "file": "tests/test_tools/test_process_end.py",
       "name": "test_ends_only_its_own",
       "verifies": "A step and its part are one process; other programs and this one are left alone.",
@@ -1958,7 +2051,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-51",
+      "id": "VS-T-55",
       "file": "tests/test_tools/test_process_end.py",
       "name": "test_the_button_ends_the_round",
       "verifies": "All trainings are gone when the button returns, and the round's process soon after.",
@@ -1966,7 +2059,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-52",
+      "id": "VS-T-56",
       "file": "tests/test_tools/test_batch_view.py",
       "name": "test_lines",
       "verifies": "What a batch does now, its best so far, and all its generations on the same sounds.",
@@ -1974,7 +2067,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-53",
+      "id": "VS-T-57",
       "file": "tests/test_tools/test_batch_view.py",
       "name": "test_a_training_keeps_them",
       "verifies": "The best network of every batch is on disk, with the error that the history tells.",
@@ -1982,7 +2075,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-54",
+      "id": "VS-T-58",
       "file": "tests/test_tools/test_batch_view.py",
       "name": "test_in_the_window",
       "verifies": "A click on a batch draws its best network, one below that of a generation.",
@@ -1990,7 +2083,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-55",
+      "id": "VS-T-59",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -1998,7 +2091,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-56",
+      "id": "VS-T-60",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -2006,7 +2099,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-57",
+      "id": "VS-T-61",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -2014,7 +2107,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-58",
+      "id": "VS-T-62",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -2022,7 +2115,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-59",
+      "id": "VS-T-63",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -2030,7 +2123,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-60",
+      "id": "VS-T-64",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -2038,7 +2131,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-61",
+      "id": "VS-T-65",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -2046,7 +2139,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-62",
+      "id": "VS-T-66",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
@@ -2078,6 +2171,10 @@
     {
       "id": "D118",
       "text": "The stop button ends all trainings at once; at most the generation in progress is lost (your decision, 2026-12-26)."
+    },
+    {
+      "id": "D119",
+      "text": "Goals reached at the same time bring rewards on top of the points, and the curve of a goal can have up to 6 points on each side of it (your decision, 2026-12-26). The rewards are 0 until they are set."
     },
     {
       "id": "D117",
