@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from tools.desktop_ui.desktop_theme import DesktopTheme
+from tools.desktop_ui.number_field import NumberField
 from tools.vad_training.curve_table import CurveTable
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -15,7 +16,10 @@ class CurveFields:
     A value counts after Return or when its field is left.
     """
 
-    FIELD_WIDE: int = 74  # at 100 %
+    FIELD_WIDE: int = 64  # at 100 %
+    BUTTON: int = 22
+    ROW: int = 25
+    STEPS: tuple[tuple[int, int, int], ...] = ((0, 84, 156), (0, 130, 202))  # of the columns
 
     def __init__(
         self, parent: int | str, on_type: Callable[[int, float, float], str],
@@ -27,10 +31,10 @@ class CurveFields:
             self.__m_on_type: Callable[[int, float, float], str] = on_type
             self.__m_on_add: Callable[[float], Any] = on_add
             self.__m_on_remove: Callable[[int], Any] = on_remove
-            self.__m_wide: int = theme.m_px(self.FIELD_WIDE)
+            self.__m_theme: DesktopTheme = theme
             self.__m_curve: GoalCurve = GoalCurve()
             self.__m_plan: tuple[bool, ...] = ()  # which points lie beyond the goal
-            self.m_fields: dict[tuple[int, int], int] = {}
+            self.m_fields: dict[tuple[int, int], NumberField] = {}
             self.m_buttons: dict[str, int] = {}
             self.m_frame: int = self.__m_ui.add_group(parent=parent, horizontal=True)
         except Exception as exc:
@@ -41,47 +45,50 @@ class CurveFields:
     def __m_build(self) -> bool:
         """Two fields for every point that can be moved, one for the last point."""
         try:
-            ui, points = self.__m_ui, self.__m_curve.m_points
+            ui, theme, points = self.__m_ui, self.__m_theme, self.__m_curve.m_points
             ui.delete_item(self.m_frame, children_only=True)
             self.m_fields, self.m_buttons = {}, {}
-            for side, (title, when, much) in enumerate(CurveTable.HEADS):
-                with ui.group(parent=self.m_frame):
-                    with ui.group(horizontal=True):
-                        ui.add_text(title)
-                        self.m_buttons[f"add{side}"] = ui.add_button(
-                            label="+", callback=lambda _s, _v, side: self.__m_on_add(
-                                self.__m_curve.m_widest(bool(side))), user_data=side)
-                    ui.add_text(f"{when}, {much}", color=DesktopTheme.s_Colour("MUTED"))
+            for side, (title, *heads) in enumerate(CurveTable.HEADS):
+                steps = self.STEPS[side]
+                with ui.group(parent=self.m_frame) as column:
+                    line = ui.add_group(horizontal=True, xoffset=theme.m_px(steps[2]))
+                    ui.bind_item_font(ui.add_text(title, parent=line), theme.m_font(bold=True))
+                    self.m_buttons[f"add{side}"] = theme.m_button(
+                        line, "+", lambda side=side: self.__m_on_add(
+                            self.__m_curve.m_widest(bool(side))), self.BUTTON, self.BUTTON,
+                        colour="TEXT")
+                    with ui.group(horizontal=True, xoffset=theme.m_px(steps[1])) as names:
+                        for head in heads:
+                            ui.add_text(head, color=DesktopTheme.s_Colour("MUTED"))
+                    ui.bind_item_font(names, theme.m_font(11))
                     for place, (way, _) in enumerate(points):
-                        if self.__m_curve.m_is_fixed(place) or side != int(way > GoalCurve.GOAL[0]):
-                            continue
-                        with ui.group(horizontal=True):
-                            self.__m_line(place, place == len(points) - 1)
-                ui.add_spacer(width=self.__m_wide // 2, parent=self.m_frame)
+                        if not self.__m_curve.m_is_fixed(place) and (
+                            side == int(way > GoalCurve.GOAL[0])
+                        ):
+                            self.__m_line(column, place, place == len(points) - 1, steps)
+                ui.add_spacer(width=theme.m_px(self.BUTTON), parent=self.m_frame)
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_line(self, place: int, last: bool) -> bool:
+    def __m_line(self, column: int | str, place: int, last: bool, steps: tuple[int, ...]) -> bool:
         """Make the fields of one point."""
         try:
-            ui = self.__m_ui
+            theme = self.__m_theme
+            line = theme.m_plain(
+                column, theme.m_px(steps[2] + self.BUTTON), theme.m_px(self.ROW))
             for part in (CurveTable.WHEN, CurveTable.MUCH):
                 fixed = last and part == CurveTable.WHEN  # perfect is always 100 %
-                field = ui.add_input_text(width=self.__m_wide, decimal=True, enabled=not fixed)
-                self.m_fields[place, part] = field
-                with ui.item_handler_registry() as events:
-                    ui.add_item_deactivated_after_edit_handler(
-                        user_data=(place, part, field),
-                        callback=lambda _s, _v, key: self.m_set(
-                            key[0], key[1], ui.get_value(key[2])))
-                ui.bind_item_handler_registry(field, events)
+                self.m_fields[place, part] = NumberField(
+                    line, self.FIELD_WIDE,
+                    lambda text, part=part: self.m_set(place, part, text), theme,
+                    (theme.m_px(steps[int(part == CurveTable.MUCH)]), 0), not fixed)
             if self.__m_curve.m_can_go(place):
-                self.m_buttons[f"remove{place}"] = ui.add_button(
-                    label="\u00d7", user_data=place,
-                    callback=lambda _s, _v, place: self.__m_on_remove(place))
+                self.m_buttons[f"remove{place}"] = theme.m_button(
+                    line, "\u00d7", lambda: self.__m_on_remove(place), self.BUTTON, self.BUTTON,
+                    pos=(theme.m_px(steps[2]), 0), colour="SUCCESS")
             return True
         except Exception:
             raise
@@ -101,7 +108,7 @@ class CurveFields:
                 from_way, from_worth = CurveTable.s_Base(way)
                 value = GoalCurve.FULL * (way - from_way) if part == CurveTable.WHEN else (
                     worth - from_worth)
-                self.__m_ui.set_value(field, f"{round(value, 1):g}")
+                field.m_set(f"{round(value, 1):g}")
             return True
         except Exception:
             raise

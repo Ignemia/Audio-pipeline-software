@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from tools.desktop_ui.desktop_theme import DesktopTheme
+from tools.desktop_ui.slim_slider import SlimSlider
 from tools.vad_training.split_sliders.utils import Split_Fit, Split_Move, Split_Round
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -18,8 +19,9 @@ class SliderGroup:
     LOCK: str = "Lock"
     LOCKED: str = "Locked"
     STUCK: str = "Unlock another value: nothing can make room for this one."
-    LOCK_WIDE: int = 74  # at 100 %
-    TITLE_WIDE: int = 130
+    WIDE: int = 438  # at 100 %
+    LOCK_WIDE: int = 50
+    LOCK_HIGH: int = 20
 
     def __init__(
         self, parent: int | str, parts: tuple[tuple[str, str, str, float, float], ...],
@@ -38,6 +40,7 @@ class SliderGroup:
             self.m_values: dict[str, float] = {}
             self.m_locked: set[str] = set()
             self.m_sliders: dict[str, int] = {}
+            self.__m_slim: dict[str, SlimSlider] = {}
             self.m_locks: dict[str, int] = {}
             self.m_frame: int = self.__m_ui.add_group(parent=parent)
             for name, label, colour, *_ in parts:
@@ -50,25 +53,15 @@ class SliderGroup:
             pass
 
     def __m_build(self, name: str, label: str, colour: str, theme: DesktopTheme) -> bool:
-        """Make label, lock and slider of one value."""
+        """Make slider and lock of one value."""
         try:
-            ui, wide = self.__m_ui, theme.m_px(self.LOCK_WIDE)
-            line = ui.add_group(horizontal=True, parent=self.m_frame,
-                                xoffset=theme.m_px(self.TITLE_WIDE))
-            ui.add_text(label, parent=line)
-            with ui.group(horizontal=True, parent=line):
-                self.m_locks[name] = ui.add_button(
-                    label=self.LOCK, width=wide, callback=lambda: self.m_lock(name))
-                self.m_sliders[name] = slider = ui.add_slider_float(
-                    width=-1, min_value=self.__m_limits[name][0], format="%.0f", clamped=True,
-                    max_value=self.__m_limits[name][1], no_input=True,
-                    callback=lambda _sender, value: self.m_slide(name, value))
-            with ui.theme() as look, ui.theme_component(ui.mvAll):
-                ui.add_theme_color(ui.mvThemeCol_SliderGrab, DesktopTheme.s_Colour(colour))
-            ui.bind_item_theme(slider, look)
-            with ui.item_handler_registry() as events:
-                ui.add_item_deactivated_after_edit_handler(callback=lambda: self.m_release())
-            ui.bind_item_handler_registry(slider, events)
+            slim = SlimSlider(
+                self.m_frame, label, colour, self.__m_limits[name], self.WIDE, self.LOCK_WIDE,
+                lambda value: self.m_slide(name, value), self.m_release, theme)
+            self.__m_slim[name], self.m_sliders[name] = slim, slim.m_item
+            self.m_locks[name] = theme.m_button(
+                slim.m_frame, self.LOCK, lambda: self.m_lock(name), self.LOCK_WIDE,
+                self.LOCK_HIGH, pos=slim.m_right)
             return True
         except Exception:
             raise
@@ -80,7 +73,7 @@ class SliderGroup:
         try:
             self.m_values = values
             for name, value in values.items():
-                self.__m_ui.set_value(self.m_sliders[name], value)
+                self.__m_slim[name].m_show(value, f"{value:,.0f}", name in self.m_locked)
             return True
         except Exception:
             raise
@@ -93,8 +86,7 @@ class SliderGroup:
             for name, button in self.m_locks.items():
                 held = name in self.m_locked
                 self.__m_ui.configure_item(button, label=self.LOCKED if held else self.LOCK)
-                self.__m_ui.configure_item(self.m_sliders[name], enabled=not held)
-            return bool(self.m_locked)
+            return self.__m_draw(self.m_values)
         except Exception:
             raise
         finally:

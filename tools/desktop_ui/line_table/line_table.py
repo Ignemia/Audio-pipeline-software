@@ -38,8 +38,11 @@ class LineTable:
                 self.__m_looks[tone] = look
             self.m_table: int = ui.add_table(
                 parent=parent, header_row=True, scrollY=True, clipper=True, height=-1,
-                policy=ui.mvTable_SizingFixedFit, borders_innerH=True,
+                policy=ui.mvTable_SizingFixedFit,
             )
+            ui.bind_item_theme(self.m_table, theme.m_style(
+                {"Text": "MUTED", "TableHeaderBg": ""},
+                {"CellPadding": (4, 5), "FramePadding": (0, 0)}))
             for place, (title, width) in enumerate(columns):
                 ui.add_table_column(
                     parent=self.m_table, label=title, width_stretch=not place,

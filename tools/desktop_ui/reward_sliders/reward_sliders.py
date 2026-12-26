@@ -4,6 +4,8 @@ from collections.abc import Callable
 from typing import Any
 
 from tools.desktop_ui.desktop_theme import DesktopTheme
+from tools.desktop_ui.number_field import NumberField
+from tools.desktop_ui.slim_slider import SlimSlider
 from tools.vad_training.goal_rewards import GoalRewards
 from tools.vad_training.reward_sheet import RewardSheet
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -12,8 +14,9 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 class RewardSliders:
     """More goals never bring less, so a change moves the others when they are in its way."""
 
-    FIELD_WIDE: int = 74  # at 100 %
-    TITLE_WIDE: int = 160
+    WIDE: int = 438  # at 100 %
+    FIELD_WIDE: int = 76
+    BUTTON: tuple[int, int] = (215, 26)
 
     def __init__(
         self, parent: int | str, on_change: Callable[[GoalRewards], str], theme: DesktopTheme
@@ -26,18 +29,23 @@ class RewardSliders:
             self.__m_before: GoalRewards | None = None  # when a slider was taken
             self.m_rewards: GoalRewards = GoalRewards()
             self.m_sliders: list[int] = []
-            self.m_fields: list[int] = []
+            self.m_fields: list[NumberField] = []
+            self.__m_slim: list[SlimSlider] = []
             self.m_frame: int = ui.add_group(parent=parent)
             for place, title in enumerate(RewardSheet.TITLES):
                 self.__m_build(place, title, theme)
-            with ui.group(horizontal=True, parent=self.m_frame):
-                usual = " / ".join(f"{points:,.0f}" for points in GoalRewards.USUAL)
-                self.m_usual: int = ui.add_button(
-                    label=usual, callback=lambda: self.m_take(GoalRewards(GoalRewards.USUAL)))
-                self.m_none: int = ui.add_button(
-                    label="No rewards", callback=lambda: self.m_take(GoalRewards()))
             self.m_words: int = ui.add_text(
-                RewardSheet.HINT, parent=self.m_frame, wrap=0, color=DesktopTheme.s_Colour("MUTED"))
+                RewardSheet.HINT, parent=self.m_frame, wrap=theme.m_px(self.WIDE),
+                color=DesktopTheme.s_Colour("MUTED"))
+            ui.bind_item_font(self.m_words, theme.m_font(11))
+            with ui.group(horizontal=True, parent=self.m_frame) as line:
+                usual = " / ".join(f"{points:,.0f}" for points in GoalRewards.USUAL)
+                self.m_usual: int = theme.m_button(
+                    line, usual, lambda: self.m_take(GoalRewards(GoalRewards.USUAL)),
+                    *self.BUTTON, size=12, colour="TEXT")
+                self.m_none: int = theme.m_button(
+                    line, "No rewards", lambda: self.m_take(GoalRewards()), *self.BUTTON, size=12,
+                    colour="TEXT")
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize RewardSliders: {exc}") from exc
         finally:
@@ -46,22 +54,14 @@ class RewardSliders:
     def __m_build(self, place: int, title: str, theme: DesktopTheme) -> bool:
         """Make title, field and slider of one reward."""
         try:
-            ui = self.__m_ui
-            line = ui.add_group(horizontal=True, parent=self.m_frame,
-                                xoffset=theme.m_px(self.TITLE_WIDE))
-            ui.add_text(title, parent=line)
-            with ui.group(horizontal=True, parent=line):
-                field = ui.add_input_text(width=theme.m_px(self.FIELD_WIDE), decimal=True)
-                slider = ui.add_slider_float(
-                    width=-1, max_value=GoalRewards.MOST, format="", no_input=True, clamped=True,
-                    callback=lambda _sender, value: self.m_slide(place, value))
-            for item, done in ((field, lambda: self.m_type(place, ui.get_value(field))),
-                               (slider, self.m_release)):
-                with ui.item_handler_registry() as events:
-                    ui.add_item_deactivated_after_edit_handler(callback=done)
-                ui.bind_item_handler_registry(item, events)
-            self.m_fields.append(field)
-            self.m_sliders.append(slider)
+            slim = SlimSlider(
+                self.m_frame, title, "ACCENT", (0.0, GoalRewards.MOST), self.WIDE, self.FIELD_WIDE,
+                lambda value: self.m_slide(place, value), self.m_release, theme)
+            self.m_fields.append(NumberField(
+                slim.m_frame, self.FIELD_WIDE, lambda text: self.m_type(place, text), theme,
+                slim.m_right))
+            self.__m_slim.append(slim)
+            self.m_sliders.append(slim.m_item)
             return True
         except Exception:
             raise
@@ -73,10 +73,10 @@ class RewardSliders:
         try:
             self.m_rewards = rewards
             for slider, field, points in zip(
-                self.m_sliders, self.m_fields, rewards.m_points, strict=True
+                self.__m_slim, self.m_fields, rewards.m_points, strict=True
             ):
-                self.__m_ui.set_value(slider, points)
-                self.__m_ui.set_value(field, f"{points:.0f}")
+                slider.m_show(points)
+                field.m_set(f"{points:.0f}")
             return True
         except Exception:
             raise

@@ -56,7 +56,8 @@ class DesktopLoop:
             pass
 
     def m_run(
-        self, title: str, size: tuple[int, int], build: Callable[[], Any], card: str = ""
+        self, title: str, size: tuple[int, int], build: Callable[[], Any], card: str = "",
+        icon: str = "",
     ) -> int:
         """Open the window quietly and draw until it is closed; returns the exit code.
 
@@ -74,7 +75,7 @@ class DesktopLoop:
             ui.create_viewport(
                 title=title, width=wide, height=high, min_width=wide, min_height=high,
                 x_pos=QuietStart.OUTSIDE, y_pos=QuietStart.OUTSIDE, vsync=False,
-                clear_color=DesktopTheme.s_Colour("APP"),
+                clear_color=DesktopTheme.s_Colour("APP"), small_icon=icon, large_icon=icon,
             )
             ui.setup_dearpygui()
             self.m_refused = QuietStart.s_Show(lambda: self.__m_open(title), self.PLACE)
@@ -96,6 +97,7 @@ class DesktopLoop:
             self.__m_ui.show_viewport()
             self.__m_ui.render_dearpygui_frame()
             self.m_handle = QuietStart.s_Find(title)
+            QuietStart.s_Dark(self.m_handle)
             return self.m_handle
         except Exception:
             raise

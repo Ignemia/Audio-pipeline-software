@@ -18,7 +18,12 @@ class CurvePlot:
 
     LEFT: int = 0  # mouse buttons
     RIGHT: int = 1
-    PLOT_HIGH: int = 235  # at 100 %
+    PLOT_HIGH: int = 296  # at 100 %, with FEW lines of fields below it
+    FEW: int = 4
+    DASHES: int = 30  # of the line at the goal
+    DOTS: tuple[int, int] = (8, 4)  # at 100 %, of points that move and that do not
+    WIDE: int = 560
+    SPACE: int = 6  # between two lines
 
     def __init__(
         self, parent: int | str, on_change: Callable[[GoalCurve], str], theme: DesktopTheme
@@ -27,6 +32,7 @@ class CurvePlot:
         try:
             ui: Any = TorchModuleHost().m_require(DesktopTheme.LIBRARY)
             self.__m_ui: Any = ui
+            self.__m_theme: DesktopTheme = theme
             self.__m_on_change: Callable[[GoalCurve], str] = on_change
             self.__m_before: GoalCurve | None = None  # when a point was taken
             self.m_curve: GoalCurve = GoalCurve()
@@ -34,15 +40,21 @@ class CurvePlot:
             self.m_plot: int = ui.add_plot(
                 parent=parent, width=-1, height=theme.m_px(self.PLOT_HIGH), no_menus=True,
                 no_box_select=True, no_mouse_pos=True)
-            ways = ui.add_plot_axis(ui.mvXAxis, parent=self.m_plot, no_highlight=True)
+            ways = ui.add_plot_axis(
+                ui.mvXAxis, parent=self.m_plot, no_highlight=True, no_gridlines=True,
+                no_tick_marks=True)
             self.__m_axis: int = ui.add_plot_axis(
-                ui.mvYAxis, parent=self.m_plot, no_highlight=True)
-            ui.set_axis_limits(ways, -0.04, GoalCurve.PERFECT + 0.04)
+                ui.mvYAxis, parent=self.m_plot, no_highlight=True, no_tick_marks=True)
+            ui.set_axis_limits(ways, -0.04, GoalCurve.PERFECT + 0.06)
             ui.set_axis_limits(self.__m_axis, -6.0, GoalCurve.MOST + 6.0)
             ui.set_axis_ticks(ways, (("0 %", 0.0), ("goal", 1.0), ("100 %", GoalCurve.PERFECT)))
             ui.set_axis_ticks(
                 self.__m_axis, tuple((f"{line} %", float(line)) for line in CurveEditor.LINES))
-            ui.add_inf_line_series([GoalCurve.GOAL[0]], parent=self.__m_axis)
+            dash = GoalCurve.MOST / self.DASHES
+            for place in range(self.DASHES):
+                ui.draw_line(
+                    (GoalCurve.GOAL[0], dash * place), (GoalCurve.GOAL[0], dash * (place + 0.6)),
+                    parent=self.m_plot, color=DesktopTheme.s_Colour("MUTED"), thickness=0.0)
             self.__m_line: int = ui.add_line_series([0.0, 1.0], [0.0, 1.0], parent=self.__m_axis)
             with ui.theme() as look, ui.theme_component(ui.mvLineSeries):
                 ui.add_theme_color(ui.mvPlotCol_Line, DesktopTheme.s_Colour("ACCENT"),
@@ -50,6 +62,8 @@ class CurvePlot:
                 ui.add_theme_style(ui.mvPlotStyleVar_LineWeight, theme.m_px(2),
                                    category=ui.mvThemeCat_Plots)
             ui.bind_item_theme(self.__m_line, look)
+            self.__m_marks: list[int] = [self.__m_dots(place) for place in range(len(self.DOTS))]
+            self.__m_plain()
             with ui.item_handler_registry() as events:
                 ui.add_item_clicked_handler(callback=lambda _s, given: self.m_click(
                     given[0], *ui.get_plot_mouse_pos()))
@@ -57,16 +71,58 @@ class CurvePlot:
             with ui.handler_registry():
                 ui.add_mouse_release_handler(self.LEFT, callback=lambda: self.m_release())
             self.m_words: int = ui.add_text(
-                CurveEditor.HINT, parent=parent, wrap=0, color=DesktopTheme.s_Colour("MUTED"))
+                CurveEditor.HINT, parent=parent, wrap=theme.m_px(self.WIDE),
+                color=DesktopTheme.s_Colour("MUTED"))
+            ui.bind_item_font(self.m_words, theme.m_font(11))
             below = ui.add_group(horizontal=True, parent=parent)
             self.m_fields: CurveFields = CurveFields(
                 below, self.m_type, self.m_add, self.m_remove, theme)
-            self.m_reset: int = ui.add_button(
-                label="Standard curve", parent=below,
-                callback=lambda: self.__m_change(GoalCurve()))
+            self.m_reset: int = theme.m_button(
+                below, "Standard curve", lambda: self.__m_change(GoalCurve()), 110, 22, size=12,
+                colour="TEXT")
             self.__m_draw()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize CurvePlot: {exc}") from exc
+        finally:
+            pass
+
+    def __m_dots(self, kind: int) -> int:
+        """Return the round marks of the points that move (0) or of those that do not (1)."""
+        try:
+            ui, colour = self.__m_ui, DesktopTheme.s_Colour(("ACCENT_LIGHT", "SUCCESS")[kind])
+            marks = ui.add_scatter_series([0.0], [0.0], parent=self.__m_axis)
+            with ui.theme() as look, ui.theme_component(ui.mvScatterSeries):
+                for part in ("MarkerFill", "MarkerOutline"):
+                    ui.add_theme_color(getattr(ui, f"mvPlotCol_{part}"), colour,
+                                       category=ui.mvThemeCat_Plots)
+                for part, size in (("Marker", ui.mvPlotMarker_Circle),
+                                   ("MarkerSize", self.__m_theme.m_px(self.DOTS[kind]))):
+                    ui.add_theme_style(getattr(ui, f"mvPlotStyleVar_{part}"), size,
+                                       category=ui.mvThemeCat_Plots)
+            ui.bind_item_theme(marks, look)
+            return int(marks)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_plain(self) -> bool:
+        """Take frame and background away from the plot: only lines, as in today's window."""
+        try:
+            ui = self.__m_ui
+            with ui.theme() as look, ui.theme_component(ui.mvPlot):
+                for part, colour in (("FrameBg", ""), ("PlotBg", ""), ("PlotBorder", ""),
+                                     ("AxisGrid", "BORDER"), ("AxisText", "DIM")):
+                    ui.add_theme_color(
+                        getattr(ui, f"mvPlotCol_{part}"),
+                        DesktopTheme.s_Colour(colour) if colour else (0, 0, 0, 0),
+                        category=ui.mvThemeCat_Plots)
+                ui.add_theme_style(ui.mvPlotStyleVar_PlotPadding, 0, 4,
+                                   category=ui.mvThemeCat_Plots)
+            ui.bind_item_theme(self.m_plot, look)
+            return True
+        except Exception:
+            raise
         finally:
             pass
 
@@ -87,11 +143,19 @@ class CurvePlot:
             for place, item in self.m_points.items():
                 fixed = curve.m_is_fixed(place)
                 ui.configure_item(
-                    item, no_inputs=fixed, thickness=4.0 if fixed else 7.0,
+                    item, no_inputs=fixed,
                     color=DesktopTheme.s_Colour("SUCCESS" if fixed else "ACCENT_LIGHT"))
                 ui.set_value(item, curve.m_points[place])
             ways, worths = (list(row) for row in zip(*curve.m_points, strict=True))
             ui.set_value(self.__m_line, [ways, worths])
+            for kind, marks in enumerate(self.__m_marks):
+                ui.set_value(marks, [[row[place] for place in places
+                                      if curve.m_is_fixed(place) == bool(kind)]
+                                     for row in (ways, worths)])
+            beyond = sum(way > GoalCurve.GOAL[0] for way, _ in curve.m_points)
+            lines = max(beyond, len(curve.m_points) - beyond - 2)  # without start and goal
+            ui.configure_item(self.m_plot, height=self.__m_theme.m_px(
+                self.PLOT_HIGH - max(0, lines - self.FEW) * (CurveFields.ROW + self.SPACE)))
             return self.m_fields.m_show(curve)
         except Exception:
             raise

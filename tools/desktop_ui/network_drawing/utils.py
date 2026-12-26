@@ -1,5 +1,6 @@
 """Works out where a network is drawn, scoped to NetworkDrawing; needs no window."""
 
+from math import cos, pi, sin
 from typing import Any
 
 from tools.vad_training.network_canvas.utils import (
@@ -15,6 +16,7 @@ NOMINAL: tuple[float, float] = (900.0, 520.0)  # the size that a layout is made 
 SIDE: float = 118.0  # of it, left and right, for the names; as in Network_Places
 EDGE: float = 34.0  # above and below
 LOOP: float = 28.0  # from a neuron up to the top of its connection to itself
+PIECES: int = 24  # of that circle
 MANY: int = 1500  # connections; from here on each is drawn with fewer pieces
 FEW: int = 4  # every fourth point
 
@@ -70,9 +72,9 @@ def Drawing_Curves(
             start, end = places[source], places[target]
             if source == target:
                 x, y = end
-                half, top = LOOP / 2.0, y - LOOP
-                curves.append([(x, y), (x - half, y - half), (x - half / 2, top),
-                               (x + half / 2, top), (x + half, y - half), (x, y)])
+                turns = [2.0 * pi * place / PIECES for place in range(PIECES + 1)]
+                curves.append([(x + LOOP / 2.0 * sin(turn), y - LOOP / 2.0 * (1.0 - cos(turn)))
+                               for turn in turns])
                 continue
             within = (source, target) in view["within"]
             curves.append(Network_Curve(start, end, link["back"], within)[::every])

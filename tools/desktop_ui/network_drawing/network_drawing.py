@@ -1,6 +1,7 @@
 """A network as neurons and connections, with zoom and picking."""
 
 import time
+from math import ceil
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
@@ -240,10 +241,10 @@ class NetworkDrawing:
                                parent=self.__m_front)
             ui.draw_circle((x, y), size, color=ring, fill=core, thickness=2.2 * theme.m_scale,
                            parent=self.__m_front)
-            if key >= N.OUTPUT_COUNT:
+            if key >= N.OUTPUT_COUNT or (key < 0 and (key + 1) % self.__m_every()):
                 return alive
             text = (node.get("name") or bands[-key - 1]) if key < 0 else names[key]
-            high, gap = theme.m_px(DesktopTheme.FONT_SIZE - 2), size + theme.m_px(7)
+            high, gap = theme.m_px(DesktopTheme.FONT_SIZE - 2), size + theme.m_px(11)
             if key < 0:
                 high = min(high, self.__m_high * self.m_zoom)
             wide = self.__m_wide(text, high)
@@ -251,6 +252,17 @@ class NetworkDrawing:
                          color=DesktopTheme.s_Colour("TEXT" if alive else "DIM"),
                          parent=self.__m_front)
             return alive
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_every(self) -> int:
+        """Return that every so many inputs have room for a name; zooming shows more."""
+        try:
+            count = sum(node["id"] < 0 for node in dict(self.__m_view or {})["nodes"])
+            apart = (self.__m_size[1] - 2 * EDGE * self.__m_theme.m_scale) / max(1, count)
+            return max(1, ceil(self.SMALLEST * self.__m_theme.m_scale / (apart * self.m_zoom)))
         except Exception:
             raise
         finally:

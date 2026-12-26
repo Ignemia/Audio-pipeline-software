@@ -1,6 +1,7 @@
 """The trial application: both pages, undo, and the measured numbers at the bottom."""
 
 import faulthandler
+import inspect
 import time
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 from tools.desktop_ui.background_reader import BackgroundReader
 from tools.desktop_ui.desktop_loop import DesktopLoop
 from tools.desktop_ui.desktop_theme import DesktopTheme
+from tools.desktop_ui.segment_choice import SegmentChoice
 from tools.vad_training.change_history import ChangeHistory
 from tools.vad_training.models_page import ModelsPage
 from tools.vad_training.specialist_studio import SpecialistStudio
@@ -31,7 +33,13 @@ class ViewerTrial:
     TITLE: str = "Voice specialists - Dear PyGui trial"
     RUNS: str = "data/vad/fp1/runs"
     CRASH: str = "crash.log"
-    FOOT_HIGH: int = 36  # at 100 %
+    FOOT_HIGH: int = 32  # at 100 %
+    HEAD_HIGH: int = 40
+    EDGE: tuple[int, int] = (20, 14)  # around everything
+    MODELS: str = "Models"
+    EVALUATION: str = "Evaluation"
+    NOTE_RIGHT: int = 22  # the frame of the window belongs to its size
+    NOTE: str = "Trial: it only reads the trainings; settings in it are a practice copy"
     MAIN: str = "trial_main"
 
     def __init__(self) -> None:
@@ -48,6 +56,7 @@ class ViewerTrial:
             self.__m_news: TrialNews | None = None
             self.__m_wanted: tuple[str, str] = (TrainingProgram.COLUMNS[0], ModelsPage.NEWEST)
             self.__m_foot: int = 0
+            self.m_page: str = self.MODELS
             self.__m_trouble: str = ""
             self.__m_measured: bool = False
             self.__m_until: float = 0.0
@@ -69,7 +78,8 @@ class ViewerTrial:
             source = TrialSource(runs)
             self.m_reader.m_start(lambda: source.m_read(*self.__m_wanted))
             self.__m_until = time.monotonic() + close_after_ms / 1000.0 if close_after_ms else 0.0
-            return self.m_loop.m_run(self.TITLE, SpecialistStudio.LEAST, self.__m_build)
+            return self.m_loop.m_run(
+                self.TITLE, SpecialistStudio.LEAST, self.__m_build, icon=self.s_Icon())
         except Exception as exc:
             if crash is not None:
                 crash.write(f"{type(exc).__name__}: {exc}\n")
@@ -79,6 +89,17 @@ class ViewerTrial:
             if crash is not None:
                 faulthandler.disable()
                 crash.close()
+
+    @staticmethod
+    def s_Icon() -> str:
+        """Return the icon of today's window; empty without it."""
+        try:
+            path = Path(inspect.getfile(SpecialistStudio)).with_name("icon.ico")
+            return str(path) if path.is_file() else ""
+        except (OSError, TypeError):
+            return ""
+        finally:
+            pass
 
     def __m_build(self) -> bool:
         """Make both pages; again when the window came to a screen with another scale."""
@@ -93,18 +114,36 @@ class ViewerTrial:
                     if ui.does_item_exist(old) and "HandlerRegistry" in ui.get_item_type(old):
                         ui.delete_item(old)
             with ui.window(tag=self.MAIN, no_scrollbar=True):
-                with ui.child_window(height=-theme.m_px(self.FOOT_HIGH), border=False,
-                                     no_scrollbar=True) as body, ui.tab_bar():
-                    with ui.tab(label="Models") as models:
-                        pass
-                    with ui.tab(label="Evaluation (practice)") as evaluation:
-                        pass
-                self.__m_foot = ui.add_text("", color=DesktopTheme.s_Colour("MUTED"))
-            self.m_tabs: dict[str, int] = {"models": models, "evaluation": evaluation}
-            self.m_areas: tuple[int | str, ...] = (self.MAIN, body)
-            self.m_models = ModelsTrial(models, theme, self.__m_pick, *self.__m_wanted)
+                pass
+            ui.bind_item_theme(self.MAIN, theme.m_style(
+                {}, {"WindowPadding": self.EDGE, "ItemSpacing": (8, 6)}))
+            bar = theme.m_plain(self.MAIN, -1, theme.m_px(self.HEAD_HIGH))
+            ui.bind_item_font(
+                ui.add_text(SpecialistStudio.TITLE, parent=bar, pos=(2, theme.m_px(3))),
+                theme.m_font(20, True))
+            begin = round(theme.m_wide(SpecialistStudio.TITLE, 20, True)) + theme.m_px(28)
+            tools = ui.add_group(horizontal=True, parent=bar, pos=(begin, 0),
+                                 horizontal_spacing=theme.m_px(6))
+            self.m_choice: SegmentChoice = SegmentChoice(
+                tools, (self.MODELS, self.EVALUATION), self.m_turn, theme, 13, 34, "PANEL")
+            ui.add_spacer(parent=tools, width=theme.m_px(4))
+            self.__m_undo: int = ui.add_group(horizontal=True, parent=tools)
+            wide = theme.m_px(SpecialistStudio.LEAST[0] - 2 * self.EDGE[0])
+            ui.add_text(self.NOTE, parent=bar, color=DesktopTheme.s_Colour("MUTED"), pos=(
+                wide - round(theme.m_wide(self.NOTE)) - theme.m_px(self.NOTE_RIGHT), theme.m_px(9)))
+            foot = -theme.m_px(self.FOOT_HIGH)
+            self.m_tabs: dict[str, int] = {
+                name: theme.m_plain(self.MAIN, -1, foot) for name in (self.MODELS, self.EVALUATION)}
+            self.__m_foot = ui.add_text(
+                "", parent=self.MAIN, color=DesktopTheme.s_Colour("DIM"))
+            ui.bind_item_font(self.__m_foot, theme.m_font(11))
+            self.m_areas: tuple[int | str, ...] = (self.MAIN, *self.m_tabs.values())
+            self.m_models = ModelsTrial(
+                self.m_tabs[self.MODELS], theme, self.__m_pick, *self.__m_wanted)
             self.m_evaluation = EvaluationTrial(
-                evaluation, theme, self.__m_settings, self.__m_history, kind)
+                self.m_tabs[self.EVALUATION], self.__m_undo, theme, self.__m_settings,
+                self.__m_history, kind)
+            self.m_turn(self.m_page)
             with ui.handler_registry():
                 for key, back in ((ui.mvKey_Z, True), (ui.mvKey_Y, False)):
                     ui.add_key_press_handler(
@@ -118,14 +157,26 @@ class ViewerTrial:
         finally:
             pass
 
+    def m_turn(self, name: str) -> bool:
+        """Show one page; undo and redo belong to the settings only."""
+        try:
+            self.m_page = name
+            self.m_choice.m_set(name)
+            for title, page in self.m_tabs.items():
+                self.__m_ui.configure_item(page, show=title == name)
+            self.__m_ui.configure_item(self.__m_undo, show=name == self.EVALUATION)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_keys(self, back: bool) -> bool:
         """Ctrl+Z and Ctrl+Y on the page with settings."""
         try:
             ui = self.__m_ui
             held = ui.is_key_down(ui.mvKey_LControl) or ui.is_key_down(ui.mvKey_RControl)
-            if not held or self.m_evaluation is None or not ui.is_item_visible(
-                self.m_evaluation.m_back
-            ):
+            if not held or self.m_evaluation is None or self.m_page != self.EVALUATION:
                 return False
             return self.m_evaluation.m_undo(back)
         except Exception:
@@ -155,8 +206,8 @@ class ViewerTrial:
             if self.m_models is not None:
                 if news is not None:
                     self.__m_news, changed = news, self.m_models.m_refresh(news)
-                if self.__m_ui.is_item_visible(self.m_models.m_title):
-                    changed = self.m_models.m_network.m_fit() or changed
+                if self.m_page == self.MODELS:
+                    changed = self.m_models.m_fit() or changed
             if self.__m_measured:
                 self.__m_measured = False
                 self.__m_ui.set_value(self.__m_foot, self.m_words())

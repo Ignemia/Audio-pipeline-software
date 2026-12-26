@@ -12,7 +12,9 @@ from tools.desktop_ui.curve_plot import CurvePlot
 from tools.desktop_ui.desktop_loop import DesktopLoop
 from tools.desktop_ui.desktop_theme import DesktopTheme
 from tools.desktop_ui.line_table import LineTable
+from tools.desktop_ui.progress_drawing import ProgressDrawing
 from tools.desktop_ui.reward_sliders import RewardSliders
+from tools.desktop_ui.segment_choice import SegmentChoice
 from tools.desktop_ui.slider_group import SliderGroup
 from tools.vad_training.curve_editor import CurveEditor
 from tools.vad_training.goal_curve import GoalCurve
@@ -240,13 +242,51 @@ class TestControls:
                 assert len(told[-1].m_points) == count
                 for _ in range(3):
                     yield
-                yield from script.m_type(plot.m_fields.m_fields[1, 1], "20")
+                yield from script.m_type(plot.m_fields.m_fields[1, 1].m_item, "20")
                 assert told[-1].m_points[1][1] == 20.0
                 yield from script.m_mouse(script.m_point(plot.m_reset))
                 assert told[-1] == GoalCurve()
 
             assert self.c_Play(lambda parent, theme: CurvePlot(
                 parent, lambda curve: "" if told.append(curve) is None else "", theme), Steps)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_choice(self) -> None:
+        """A press picks a name and tells it once."""
+        try:
+            told: list[str] = []
+
+            def Steps(script: DesktopScript, choice: SegmentChoice) -> Iterator[Any]:
+                """Press the second name twice."""
+                assert choice.m_picked == "one"
+                for _ in range(2):
+                    yield from script.m_mouse(script.m_point(choice.m_buttons["two"]))
+                assert told == ["two"] and choice.m_picked == "two"
+
+            assert self.c_Play(lambda parent, theme: SegmentChoice(
+                parent, ("one", "two"), told.append, theme), Steps)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_progress(self) -> None:
+        """Rounds with many values, one and none are drawn; the same again changes nothing."""
+        try:
+            def Steps(script: DesktopScript, chart: ProgressDrawing) -> Iterator[Any]:
+                """Show nothing, then three rounds."""
+                assert not chart.m_show([]) and chart.m_fit(500)
+                steps = [{"name": f"1.{len(values)}", "colour": "#38bdf8", "values": values,
+                          "minutes": 10.0, "used": 1.0, "goal": 0.7}
+                         for values in ([0.6, 0.7, 0.8], [0.9], [])]
+                assert chart.m_show(steps) and not chart.m_show(list(steps))
+                assert len(script.m_ui.get_item_children(chart.m_item, 2)) > 60, "with dashes"
+                yield
+
+            assert self.c_Play(ProgressDrawing, Steps)
         except Exception:
             raise
         finally:
@@ -261,7 +301,7 @@ class TestControls:
                 """The button, a field, a slider."""
                 yield from script.m_mouse(script.m_point(rewards.m_usual))
                 assert told == [GoalRewards(GoalRewards.USUAL)]
-                yield from script.m_type(rewards.m_fields[1], "3500")
+                yield from script.m_type(rewards.m_fields[1].m_item, "3500")
                 assert told[-1].m_points == (700.0, 3500.0, 3500.0, 5000.0)
                 assert not rewards.m_type(0, "many") and rewards.m_rewards == told[-1]
                 assert not rewards.m_type(0, "nan") and not rewards.m_type(0, "inf")

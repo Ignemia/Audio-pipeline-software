@@ -11,6 +11,7 @@ import pytest
 
 from tests.support.desktop_script import DesktopScript
 from tools.vad_training.goal_rewards import GoalRewards
+from tools.vad_training.rating_panel import RatingPanel
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.studio_settings import StudioSettings
 from tools.viewer_trial import ViewerTrial
@@ -72,7 +73,9 @@ class TestViewerTrial:
                 assert models is not None and evaluation is not None
                 ui = script.m_ui
                 yield from Wait(lambda: "stage 2" in str(ui.get_value(models.m_title)).lower())
-                yield from script.m_mouse(script.m_point(models.m_sounds["whisper"]))
+                for _ in range(4):  # the cards take their width
+                    yield
+                yield from script.m_mouse(script.m_point(models.m_sounds["whisper"].m_item, 0.2))
                 yield from Wait(lambda: "Whisper" in str(ui.get_value(models.m_title)))
                 rows = ui.get_item_children(models.m_list.m_table, 1)
                 line = ui.get_item_children(rows[4], 1)[0]  # below the newest and a heading
@@ -83,10 +86,17 @@ class TestViewerTrial:
                 yield
                 for area in (*trial.m_areas, *models.m_areas):
                     assert ui.get_y_scroll_max(area) == 0.0 == ui.get_x_scroll_max(area), area
-                tab = trial.m_tabs["evaluation"]
-                ui.set_value(ui.get_item_parent(tab), tab)
-                for _ in range(4):
-                    yield
+                for name in models.m_sounds:
+                    assert ui.get_item_rect_size(models.m_sounds[name].m_item)[0] > 150
+                assert "neurons" in ui.get_value(models.m_facts)
+                yield from script.m_mouse(script.m_point(trial.m_choice.m_buttons["Evaluation"]))
+                yield
+                yield from script.m_type(evaluation.m_goals["own"].m_item, "85")
+                assert not evaluation.m_goal("own", "many"), "it is put back"
+                assert ui.get_value(evaluation.m_goals["own"].m_item) == "85"
+                yield from script.m_mouse(script.m_point(
+                    evaluation.m_side.m_buttons[RatingPanel.REWARDS]))
+                yield
                 yield from script.m_mouse(script.m_point(evaluation.m_rewards.m_usual))
                 stored = json.loads((tmp_path / TrialPractice.FOLDER / "studio.json").read_text())
                 assert stored["schemes"]["whole"]["rewards"] == list(GoalRewards.USUAL)

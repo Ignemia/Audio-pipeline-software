@@ -24,6 +24,7 @@ class QuietStart:
     KEEP: int = 0x0001 | 0x0010 | 0x0040  # the size stays; shown, but not activated
     RESIZE: int = 0x0004 | 0x0010  # the order of the windows stays, and it is not activated
     LONGEST_NAME: int = 256
+    DARK: int = 20  # DWMWA_USE_IMMERSIVE_DARK_MODE
     ANSWERS: int = -4  # what answers the messages of a window
     PER_SCREEN: int = -4  # sharp on every screen, also after moving to another one
     POINTS: float = 96.0  # per inch at 100 %
@@ -142,6 +143,19 @@ class QuietStart:
             return bool(user.SetWindowPos(
                 handle, None, frame.left, frame.top, *size, QuietStart.RESIZE))
         except (AttributeError, OSError, RuntimeError):
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_Dark(handle: int) -> bool:
+        """Give a window a dark title bar, as today's window has."""
+        try:
+            wanted = ctypes.c_int(1)
+            return ctypes.WinDLL("dwmapi").DwmSetWindowAttribute(
+                wintypes.HWND(handle), QuietStart.DARK, ctypes.byref(wanted),
+                ctypes.sizeof(wanted)) == 0
+        except (AttributeError, OSError):
             return False
         finally:
             pass
