@@ -1,31 +1,31 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { DEFAULT_CURVE_TYPE, EQ_CURVE_CHOICES, isEqCurveType } from '../../constants/eqCurveTypes';
+import { BAND_COUNT_CHOICES, DEFAULT_BANDS, EQ_MAX_DB, MAX_BANDS, MIN_BANDS } from '../../constants/eqLimits';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { clampBandFrequency, formatHz, generateLogFrequencies, parseHz, resampleGains } from '../../workstation/eqMath';
+import { gainTag, gainTagTitle, snapGain } from '../../workstation/eqGeometry';
+import { bandFrequencies, bandLists, clampBandFrequency, formatHz, spokenHz, typedFrequency } from '../../workstation/eqMath';
+import { onPopupBodyMutated } from '../../workstation/wsPopup';
 import { popup } from '../../workstation/wsState';
 import EqCanvas from './EqCanvas.vue';
 import HelpBtn from './HelpBtn.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 
-const CURVES: Array<[string, string]> = [
-  ['bezier', 'Cubic Bezier (Catmull-Rom)'],
-  ['bspline', 'Uniform B-Spline'],
-  ['pchip', 'Monotone Spline (PCHIP)'],
-  ['polyline', 'Polyline (Linear)'],
-];
+const BAND_COUNT_TITLE = `Type number of EQ bands (${MIN_BANDS} to ${MAX_BANDS})`;
+const GAIN_TITLE = `Click to type exact dB value (-${EQ_MAX_DB} to +${EQ_MAX_DB})`;
 const H_LOCKED_TITLE = 'Horizontal frequency dragging is LOCKED (Hz positions protected). Click to unlock horizontal movement.';
 const H_FREE_TITLE = 'Horizontal frequency dragging is UNLOCKED (free dragging between neighbors). Click to lock.';
 const V_LOCKED_TITLE = 'Vertical gain dragging is LOCKED. Click to unlock gain adjustment.';
 const V_FREE_TITLE = 'Vertical gain dragging is ENABLED. Click to lock gain.';
 
 const gains = computed(() => (Array.isArray(props.s.gains) ? (props.s.gains as number[]) : []));
-const count = computed(() => Number(props.s.bandCount) || (Array.isArray(props.s.gains) ? gains.value.length : 10));
+const count = computed(() => Number(props.s.bandCount) || (Array.isArray(props.s.gains) ? gains.value.length : DEFAULT_BANDS));
 const freqs = computed(() => {
   const f = props.s.frequencies;
-  return Array.isArray(f) && f.length === count.value ? (f as number[]) : generateLogFrequencies(count.value);
+  return Array.isArray(f) && f.length === count.value ? (f as number[]) : bandFrequencies(count.value);
 });
-const curveType = computed(() => (typeof props.s.curveType === 'string' && props.s.curveType ? props.s.curveType : 'bezier'));
+const curveType = computed(() => (isEqCurveType(props.s.curveType) ? props.s.curveType : DEFAULT_CURVE_TYPE));
 const hLocked = computed(() => props.s.lockHorizontal !== false);
 const vLocked = computed(() => Boolean(props.s.lockVertical));
 
@@ -39,21 +39,17 @@ const selectLater = (ev: Event): void => {
 
 function rerenderBody(): void {
   popup.renderKey++;
+  onPopupBodyMutated();
 }
 
 function changeEqBandCount(raw: string | number): void {
-  const newCount = Math.max(3, Math.min(32, parseInt(String(raw)) || 10));
-  const oldGains = Array.isArray(props.s.gains) ? gains.value : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  const oldFreqs = Array.isArray(props.s.frequencies) ? (props.s.frequencies as number[]) : generateLogFrequencies(oldGains.length || 10);
-  const newFreqs = generateLogFrequencies(newCount);
-  props.s.bandCount = newCount;
-  props.s.gains = resampleGains(oldFreqs, oldGains, newFreqs);
-  props.s.frequencies = newFreqs;
+  const wanted = parseInt(String(raw), 10) || DEFAULT_BANDS;
+  Object.assign(props.s, bandLists(freqs.value, gains.value, wanted));
   rerenderBody();
 }
 
 function resetEqFrequenciesToLog(): void {
-  props.s.frequencies = generateLogFrequencies(count.value);
+  props.s.frequencies = bandFrequencies(count.value);
   rerenderBody();
 }
 
@@ -76,9 +72,10 @@ function onValBlur(ev: Event, i: number): void {
   const el = target(ev);
   let numVal = parseFloat(el.value.trim().replace(/dB/i, '').replace(/,/g, '.'));
   if (isNaN(numVal)) numVal = gains.value[i] || 0;
-  numVal = Math.max(-15, Math.min(15, Math.round(numVal * 10) / 10));
+  numVal = snapGain(numVal);
   gains.value[i] = numVal;
   el.value = fmtGain(numVal);
+  onPopupBodyMutated();
 }
 
 function onFreqKeydown(ev: KeyboardEvent, i: number): void {
@@ -95,9 +92,10 @@ function onFreqBlur(ev: Event, i: number): void {
   const f = props.s.frequencies as number[] | undefined;
   if (!Array.isArray(f)) return;
   const el = target(ev);
-  const clamped = clampBandFrequency(f, i, parseHz(el.value));
+  const clamped = clampBandFrequency(f, i, typedFrequency(f[i], el.value));
   f[i] = clamped;
   el.value = formatHz(clamped);
+  onPopupBodyMutated();
 }
 
 function toggleH(): void {
@@ -114,18 +112,18 @@ function toggleV(): void {
     <div class="ra-eq-top-controls-bar">
       <div class="ra-eq-title-info">
         <span class="ra-eq-main-title">
-          <span>Graphic EQ &amp; RTA Spectrum</span>
+          <span>Graphic EQ</span>
           <HelpBtn k="eq_faders" />
         </span>
         <div class="ra-eq-band-count-group">
-          <label class="ra-eq-band-label">Bands:</label>
-          <input type="text" inputmode="numeric" pattern="[0-9]*" class="ra-eq-band-input" :value="count"
-            title="Type number of EQ bands (3 to 32)"
+          <label class="ra-eq-band-label" for="ra-eq-band-count">Bands:</label>
+          <input id="ra-eq-band-count" type="text" inputmode="numeric" pattern="[0-9]*" class="ra-eq-band-input" :value="count"
+            :title="BAND_COUNT_TITLE"
             @focus="target($event).select()"
             @change="changeEqBandCount(target($event).value)"
             @keydown.enter="target($event).blur()">
           <div class="ra-eq-quick-chips">
-            <button v-for="n in [7, 10, 15]" :key="n" class="ra-eq-chip-btn" :class="{ 'is-active': count === n }" @click="changeEqBandCount(n)">{{ n }}</button>
+            <button v-for="n in BAND_COUNT_CHOICES" :key="n" type="button" class="ra-eq-chip-btn" :class="{ 'is-active': count === n }" @click="changeEqBandCount(n)">{{ n }}</button>
           </div>
         </div>
       </div>
@@ -133,22 +131,22 @@ function toggleV(): void {
       <div class="ra-eq-top-actions">
         <template v-if="adv">
           <div class="ra-eq-curve-select-wrap">
-            <label class="ra-eq-curve-label" title="Interpolation curve algorithm between EQ band points">Curve:</label>
-            <select class="ra-eq-curve-select" @change="s.curveType = target($event).value">
-              <option v-for="c in CURVES" :key="c[0]" :value="c[0]" :selected="curveType === c[0]">{{ c[1] }}</option>
+            <label class="ra-eq-curve-label" for="ra-eq-curve-select" title="Interpolation curve algorithm between EQ band points">Curve:</label>
+            <select id="ra-eq-curve-select" class="ra-eq-curve-select" :value="curveType" @change="s.curveType = target($event).value">
+              <option v-for="c in EQ_CURVE_CHOICES" :key="c.value" :value="c.value">{{ c.label }}</option>
             </select>
           </div>
           <div class="ra-eq-lock-group">
-            <button id="btn-eq-lock-freq" class="ra-eq-toggle-btn" :class="hLocked ? 'ra-locked' : 'ra-unlocked'"
+            <button id="btn-eq-lock-freq" type="button" class="ra-eq-toggle-btn" :class="hLocked ? 'ra-locked' : 'ra-unlocked'"
               :title="hLocked ? H_LOCKED_TITLE : H_FREE_TITLE" @click="toggleH">
               {{ hLocked ? '🔒 Lock Freq (↔)' : '🔓 Free Freq (↔)' }}
             </button>
-            <button id="btn-eq-lock-gain" class="ra-eq-toggle-btn" :class="{ 'ra-locked': vLocked }"
+            <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'ra-locked': vLocked }"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
               {{ vLocked ? '🔒 Lock Gain (↕)' : '↕ Gain Free' }}
             </button>
           </div>
-          <button class="ra-btn-adv-reset-log" title="Reset all band frequencies to standard logarithmic octave distribution" @click="resetEqFrequenciesToLog">
+          <button type="button" class="ra-btn-adv-reset-log" title="Reset all band frequencies to standard logarithmic octave distribution" @click="resetEqFrequenciesToLog">
             ↺ Reset Spacing
           </button>
         </template>
@@ -157,13 +155,10 @@ function toggleV(): void {
             <span class="ra-eq-toggle-status-badge" title="Basic Mode: Frequencies are fixed at standard logarithmic intervals. Switch to Advanced Mode to drag or customize frequencies.">
               🔒 Freq Fixed (Log)
             </span>
-            <button id="btn-eq-lock-gain" class="ra-eq-toggle-btn" :class="{ 'ra-locked': vLocked }"
+            <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'ra-locked': vLocked }"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
               {{ vLocked ? '🔒 Lock Gain (↕)' : '↕ Gain Free' }}
             </button>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px; font-size:10px;">
-            <span style="color:#7892b4; font-weight:600;">Post-EQ Live Spectrum</span>
           </div>
         </template>
       </div>
@@ -171,20 +166,29 @@ function toggleV(): void {
 
     <EqCanvas :s="s" :adv="adv" />
 
+    <label class="ra-eq-band-label">
+      Output gain
+      <input type="range" class="ra-eq-output-slider" :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="Number(s.outGain) || 0"
+        aria-label="Output gain" :aria-valuetext="`${fmtGain(Number(s.outGain) || 0)} dB`"
+        @input="s.outGain = Number(target($event).value)">
+      {{ fmtGain(Number(s.outGain) || 0) }} dB
+    </label>
+
     <div class="ra-eq-faders-row">
       <div v-for="(f, i) in freqs" :key="i" class="ra-fader-col">
         <span :id="`eq-badge-${i}`" class="ra-fader-filter-badge"
-          :class="{ 'ra-badge-lp': gainAt(i) <= -15, 'ra-badge-hp': gainAt(i) >= 15 }">{{ gainAt(i) <= -15 ? 'LP' : gainAt(i) >= 15 ? 'HP' : '' }}</span>
+          :class="{ 'ra-badge-lp': gainTag(gains, i) }" :title="gainTagTitle(gains, i)">{{ gainTag(gains, i) ?? '' }}</span>
         <input :id="`eq-slider-${i}`" type="range" class="ra-fader-slider-v"
-          :class="{ 'is-extreme-low': gainAt(i) <= -15, 'is-extreme-high': gainAt(i) >= 15 }"
-          min="-15" max="15" step="0.1" :value="gainAt(i)" @input="onFaderInput(i, target($event).value)">
-        <input :id="`eq-val-${i}`" type="text" class="ra-fader-val-input" :class="{ 'ra-val-extreme': Math.abs(gainAt(i)) >= 15 }"
-          :value="fmtGain(gainAt(i))" title="Click to type exact dB value (-15 to +15)"
+          :class="{ 'is-extreme-low': gainTag(gains, i) }"
+          :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)"
+          :aria-label="`${spokenHz(f)} gain`" :aria-valuetext="`${fmtGain(gainAt(i))} dB`" @input="onFaderInput(i, target($event).value)">
+        <input :id="`eq-val-${i}`" type="text" class="ra-fader-val-input" :class="{ 'ra-val-extreme': gainTag(gains, i) }"
+          :value="fmtGain(gainAt(i))" :title="GAIN_TITLE"
           @focus="selectLater" @blur="onValBlur($event, i)" @keydown="onValKeydown($event, i)">
-        <input v-if="adv" type="text" class="ra-fader-freq-input" :class="{ 'ra-lbl-extreme': Math.abs(gainAt(i)) >= 15 }" :value="formatHz(f)"
+        <input v-if="adv" type="text" class="ra-fader-freq-input" :class="{ 'ra-lbl-extreme': gainTag(gains, i) }" :value="formatHz(f)"
           title="Advanced Mode: Click to type exact frequency in Hz or kHz (e.g. 80Hz, 1.2k)"
           @focus="selectLater" @blur="onFreqBlur($event, i)" @keydown="onFreqKeydown($event, i)">
-        <span v-else class="ra-fader-lbl" :class="{ 'ra-lbl-extreme': Math.abs(gainAt(i)) >= 15 }" :title="`${f} Hz`">{{ formatHz(f) }}</span>
+        <span v-else class="ra-fader-lbl" :class="{ 'ra-lbl-extreme': gainTag(gains, i) }" :title="`${f} Hz`">{{ formatHz(f) }}</span>
       </div>
     </div>
   </div>

@@ -2,6 +2,8 @@
 
 from src import AppMetadata
 from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.eq_preset_library_model import EqPresetLibraryModel
+from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
@@ -34,6 +36,7 @@ class UserSettingsDocument:
         node_positions: dict[str, NodePosition2D],
         audition: AuditionSelection,
         ui: UiWindowSettings,
+        eq_presets: EqPresetLibraryModel | None = None,
     ) -> None:
         """Initialize complete UserSettingsDocument aggregate."""
         try:
@@ -52,6 +55,7 @@ class UserSettingsDocument:
             }
             self.__m_audition: AuditionSelection = audition
             self.__m_ui: UiWindowSettings = UiWindowSettings(ui.m_get_width(), ui.m_get_height())
+            self.__m_eq_presets: EqPresetLibraryModel = eq_presets or EqPresetLibraryModel()
         except Exception as exc:
             raise ValueError("Failed to initialize UserSettingsDocument") from exc
         finally:
@@ -150,6 +154,15 @@ class UserSettingsDocument:
         finally:
             pass
 
+    def m_get_eq_presets(self) -> EqPresetLibraryModel:
+        """Return the own and hidden equalizer presets."""
+        try:
+            return self.__m_eq_presets
+        except Exception:
+            return EqPresetLibraryModel()
+        finally:
+            pass
+
     def m_with_updates(
         self,
         saved_at_iso: str | None = None,
@@ -160,6 +173,7 @@ class UserSettingsDocument:
         node_positions: dict[str, NodePosition2D] | None = None,
         audition: AuditionSelection | None = None,
         ui: UiWindowSettings | None = None,
+        eq_presets: EqPresetLibraryModel | None = None,
     ) -> "UserSettingsDocument":
         """Return cloned UserSettingsDocument with supplied sections replaced."""
         try:
@@ -184,6 +198,7 @@ class UserSettingsDocument:
                 ),
                 audition=audition if audition is not None else self.__m_audition,
                 ui=ui if ui is not None else self.__m_ui,
+                eq_presets=eq_presets if eq_presets is not None else self.__m_eq_presets,
             )
         except Exception:
             return self.m_clone()
@@ -213,6 +228,7 @@ class UserSettingsDocument:
                 node_positions=self.__m_node_positions,
                 audition=self.__m_audition,
                 ui=self.__m_ui,
+                eq_presets=self.__m_eq_presets,
             )
         except Exception as exc:
             raise RuntimeError("Failed to clone UserSettingsDocument") from exc
@@ -239,6 +255,7 @@ class UserSettingsDocument:
                     }
                 },
                 SettingsJsonKeys.UI: self.__m_ui.m_to_dict(),
+                SettingsJsonKeys.EQ_PRESETS: self.__m_eq_presets.m_to_dict(),
             }
         except Exception:
             return {}
@@ -335,6 +352,12 @@ class UserSettingsDocument:
                 )
             merged_positions, ui_cfg = layout_data
 
+            eq_presets = EqPresetSectionReader.s_ReadSaved(raw.get(SettingsJsonKeys.EQ_PRESETS))
+            if strict and eq_presets.m_get_problems():
+                return ServiceResult.s_Err(
+                    "; ".join(eq_presets.m_get_problems()), code=StatusCode.INVALID_PARAMETER
+                )
+
             doc = UserSettingsDocument(
                 schema_version=SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
                 app_version=app_ver,
@@ -346,6 +369,7 @@ class UserSettingsDocument:
                 node_positions=merged_positions,
                 audition=audition,
                 ui=ui_cfg,
+                eq_presets=eq_presets,
             )
             return ServiceResult.s_Ok(doc, SettingsSchemaConstants.MSG_DOCUMENT_PARSED)
         except Exception as exc:

@@ -1,6 +1,8 @@
 """Helper functions for SettingsSchemaMigrator version-by-version upgrades."""
 
+import math
 from copy import deepcopy
+from itertools import pairwise
 
 from src.common import JsonNumber, NodeIdNormalizer
 from src.config.default_settings_factory import DefaultSettingsFactory
@@ -9,12 +11,78 @@ from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import NodeIds
 from src.dsp_inference import InferenceDeviceKey
+from src.dsp_math import CurveType
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseEngineId,
     DenoiseParameterConfig,
     DenoiseParamKeys,
 )
+from src.dsp_nodes.eq import EqConstants, EqParamKeys, EqPresetCatalog
+
+
+def Config_Upgrade_V0_Flat_Keys(upgraded: dict[str, object]) -> bool:
+    """Move v0 flat keys into the global section and add the other sections."""
+    try:
+        global_sec = upgraded.get(SettingsJsonKeys.GLOBAL)
+        if not isinstance(global_sec, dict):
+            global_sec = {}
+            upgraded[SettingsJsonKeys.GLOBAL] = global_sec
+        for flat_key in (
+            SettingsJsonKeys.APP_MODE,
+            SettingsJsonKeys.ACTIVE_OVERARCHING,
+            SettingsJsonKeys.HARDWARE_TIER,
+            SettingsJsonKeys.BUFFER_SIZE,
+            SettingsJsonKeys.BUFFER_ALIAS,
+            SettingsJsonKeys.MIC_ALIAS,
+            SettingsJsonKeys.INPUT_DEVICE_NAME,
+        ):
+            if flat_key in upgraded and flat_key not in global_sec:
+                global_sec[flat_key] = upgraded.pop(flat_key)
+
+        upgraded.setdefault(SettingsJsonKeys.NODES, {})
+        upgraded.setdefault(SettingsJsonKeys.GRAPH, {})
+        upgraded.setdefault(SettingsJsonKeys.LAYOUT, {})
+        upgraded.setdefault(SettingsJsonKeys.UI, {})
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Upgrade_V7_Eq_Preset(raw_nodes: dict[str, object]) -> bool:
+    """Old preset names mean other curves now, so they become Custom.
+
+    "flat" keeps its name while the saved curve really is flat.
+    """
+    try:
+        for raw_id, entry in raw_nodes.items():
+            if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.EQ or not isinstance(entry, dict):
+                continue
+            params = entry.get(SettingsJsonKeys.PARAMS)
+            gains = None
+            legacy_name = None
+            if isinstance(params, dict):
+                gains = params.get(EqParamKeys.GAINS)
+                legacy_name = params.pop(SettingsJsonKeys.ACTIVE_PRESET_LEGACY, None)
+            name = entry.get(SettingsJsonKeys.ACTIVE_PRESET) or legacy_name
+            still_flat = (
+                name == EqPresetCatalog.FLAT_ID
+                and isinstance(gains, list)
+                and bool(gains)
+                and all(
+                    not isinstance(gain, bool) and isinstance(gain, (int, float)) and gain == 0
+                    for gain in gains
+                )
+            )
+            if name is not None:
+                entry[SettingsJsonKeys.ACTIVE_PRESET] = name if still_flat else None
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
 
 
 def Config_Matches_Topology(
@@ -262,6 +330,111 @@ def Config_Upgrade_V5_Denoise(raw_nodes: dict[str, object]) -> bool:
             device = InferenceDeviceKey.ANY_CARD.value if on_card else InferenceDeviceKey.AUTO.value
             params.setdefault(DenoiseParamKeys.DEVICE, device)
         return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Spread_Eq_Frequencies(saved: object) -> list[object] | None:
+    """Return saved bands at least the node's minimum apart; None when they need no change."""
+    try:
+        if not isinstance(saved, list) or len(saved) < 2:
+            return None
+        if any(
+            isinstance(band, bool)
+            or not isinstance(band, (int, float))
+            or not math.isfinite(float(band))
+            for band in saved
+        ):
+            return None
+        bands = [float(band) for band in saved]
+        gap = SettingsSchemaConstants.EQ_MIN_BAND_GAP_HZ
+        digits = SettingsSchemaConstants.EQ_BAND_DIGITS
+        floor_hz = EqConstants.MIN_FREQUENCY_HZ
+        if all(high - low >= gap for low, high in pairwise(bands)) and bands[0] >= floor_hz:
+            return None
+        bands[0] = round(max(bands[0], floor_hz), digits)
+        for band_index in range(1, len(bands)):
+            bands[band_index] = round(max(bands[band_index], bands[band_index - 1] + gap), digits)
+        ceiling = SettingsSchemaConstants.EQ_MAX_BAND_HZ
+        for band_index in reversed(range(len(bands))):
+            bands[band_index] = round(min(bands[band_index], ceiling), digits)
+            ceiling = bands[band_index] - gap
+        if bands[0] < floor_hz:
+            return None
+        return list(bands)
+    except Exception:
+        return None
+    finally:
+        pass
+
+
+def Config_Flatten_Old_Eq_Default(
+    raw_nodes: dict[str, object],
+    params: dict[str, object],
+    legacy_gains: tuple[float, ...],
+) -> bool:
+    """Make the old default curve flat; True when it was still the untouched default.
+
+    A chosen preset counts as a choice, even when it has the old default gains.
+    """
+    try:
+        has_chosen_preset = bool(params.get(SettingsJsonKeys.ACTIVE_PRESET_LEGACY)) or any(
+            isinstance(entry, dict)
+            and entry.get(SettingsJsonKeys.PARAMS) is params
+            and entry.get(SettingsJsonKeys.ACTIVE_PRESET)
+            for entry in raw_nodes.values()
+        )
+        gains = params.get(EqParamKeys.GAINS)
+        if has_chosen_preset or not isinstance(gains, list) or len(gains) != len(legacy_gains):
+            return False
+        if not all(
+            Config_Param_Value_Matches(value, legacy)
+            for value, legacy in zip(gains, legacy_gains, strict=True)
+        ):
+            return False
+        params[EqParamKeys.GAINS] = [0.0] * len(gains)
+        params[EqParamKeys.CURVE_TYPE] = CurveType.PCHIP.value
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Add_Eq_Slope_Lists(params: dict[str, object], band_count: int) -> bool:
+    """Give a curve without slopes one automatic slope per band; saved slopes stay."""
+    try:
+        params.setdefault(EqParamKeys.SLOPES, [0.0] * band_count)
+        params.setdefault(EqParamKeys.SLOPE_MANUAL, [0] * band_count)
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Upgrade_V6_Eq(
+    raw_nodes: dict[str, object],
+    legacy_gains: tuple[float, ...],
+) -> bool:
+    """Flatten the old default, move crowded bands apart and add the slope lists.
+
+    Settings without a list of gains stay as they are.
+    """
+    try:
+        params = Config_Find_Node_Params(raw_nodes, NodeIds.EQ)
+        if params is None:
+            return False
+        gains = params.get(EqParamKeys.GAINS)
+        if not isinstance(gains, list):
+            return False
+        Config_Flatten_Old_Eq_Default(raw_nodes, params, legacy_gains)
+        spread = Config_Spread_Eq_Frequencies(params.get(EqParamKeys.FREQUENCIES))
+        if spread is not None:
+            params[EqParamKeys.FREQUENCIES] = spread
+        return Config_Add_Eq_Slope_Lists(params, len(gains))
     except Exception:
         return False
     finally:

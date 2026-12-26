@@ -1,6 +1,8 @@
 """Stateless helpers for TolerantSettingsLoader version and skipped content handling."""
 
 from src.config.enums import ImportAction
+from src.config.eq_preset_library_model import EqPresetLibraryModel
+from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.import_report_paths import ImportReportPaths
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.report_value_formatter import ReportValueFormatter
@@ -102,5 +104,53 @@ def Config_Record_Skipped_Content(
         return True
     except Exception:
         return False
+    finally:
+        pass
+
+
+def Config_Merge_Eq_Presets(
+    section: object,
+    base: EqPresetLibraryModel,
+    report: SettingsImportReport,
+) -> EqPresetLibraryModel:
+    """Add or replace own presets by id and take over the file's list of hidden ones.
+
+    A bad entry is reported and left out; the presets already here are never deleted.
+    """
+    try:
+
+        def record_refused(path: str, value: object, reason: str) -> bool:
+            """Report one refused part of the section."""
+            try:
+                shown = ReportValueFormatter.s_DescribeShape(value)
+                return report.m_record(path, ImportAction.REJECTED, shown, None, reason)
+            except Exception:
+                return False
+            finally:
+                pass
+
+        def record_applied(path: str, old: object, new: object) -> bool:
+            """Report one part that was taken over; lists are shown by their shape."""
+            try:
+                shape_of = ReportValueFormatter.s_DescribeShape
+                return report.m_record(
+                    path,
+                    ImportAction.APPLIED,
+                    shape_of(old) if isinstance(old, list) else old,
+                    shape_of(new) if isinstance(new, list) else new,
+                    SettingsImportConstants.MSG_APPLIED,
+                )
+            except Exception:
+                return False
+            finally:
+                pass
+
+        reader = EqPresetSectionReader(record_refused, record_applied, can_replace=True)
+        return reader.m_read(section, base)
+    except Exception as exc:
+        report.m_record(
+            SettingsImportConstants.PATH_EQ_PRESETS, ImportAction.REJECTED, None, None, str(exc)
+        )
+        return base
     finally:
         pass

@@ -8,6 +8,7 @@ from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.local_json_settings_repository.utils import (
+    Config_Is_Eq_Usable,
     Config_Quarantine_Corrupt_Primary,
     Config_Try_Parse_Settings_File,
     Config_Write_Atomic_Text,
@@ -127,13 +128,14 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             data = parsed.m_get_data()
             if parsed.m_is_ok() and data is not None:
                 doc, migrated, raw = data
+                self.__m_keep_refused_content(doc, raw, warnings)
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
                         document=doc,
                         origin=StorageOrigin.DISK_PRIMARY,
                         source_path=self.__m_settings_path,
                         migrated=migrated,
-                        warnings=(),
+                        warnings=tuple(warnings),
                         notice=self.__m_upgrade_notice(raw, migrated),
                     ),
                     StorageConstants.MSG_LOADED_PRIMARY,
@@ -182,6 +184,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 else StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING
             )
             warnings.append(recovery_msg)
+            self.__m_keep_refused_content(doc, raw, warnings)
             return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
                     document=doc,
@@ -232,6 +235,28 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
+    def __m_keep_refused_content(
+        self, document: UserSettingsDocument, raw_text: str, warnings: list[str]
+    ) -> bool:
+        """Copy the file when presets or the equalizer in it cannot be used, before a save.
+
+        Returns True when something was refused.
+        """
+        try:
+            refused = False
+            if document.m_get_eq_presets().m_get_problems():
+                warnings.append(self.__m_archive.m_keep_damaged_presets(raw_text))
+                refused = True
+            if not Config_Is_Eq_Usable(document):
+                warnings.append(self.__m_archive.m_keep_damaged_curve(raw_text))
+                refused = True
+            return refused
+        except Exception:
+            warnings.append(StorageConstants.MSG_PRESETS_NOT_KEPT)
+            return True
+        finally:
+            pass
+
     def __m_load_from_before(
         self, newer: str, warnings: list[str]
     ) -> ServiceResult[SettingsLoadOutcome]:
@@ -241,6 +266,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 parsed = Config_Try_Parse_Settings_File(path, self.__m_migrator).m_get_data()
                 if parsed is None:
                     continue
+                self.__m_keep_refused_content(parsed[0], parsed[2], warnings)
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
                         document=parsed[0],

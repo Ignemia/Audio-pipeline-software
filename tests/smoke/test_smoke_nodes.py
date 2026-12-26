@@ -6,6 +6,7 @@ import pytest
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode, CompressorTelemetryKeys
+from src.dsp_nodes.eq import EqNode, EqParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.limiter import LimiterTelemetryKeys, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
@@ -82,12 +83,31 @@ class TestSmokeNodes:
         finally:
             pass
 
+    def test_equalizer_shapes_vocal(self) -> None:
+        """Verify EqNode raises the lows and lowers the highs of a voice as its curve says."""
+        try:
+            clip = SmokeSignals.s_Vocal()
+            node = EqNode(sample_rate=SmokeConstants.RATE)
+            assert node.m_set_parameter(EqParamKeys.GAINS, SmokeConstants.EQ_GAINS).m_is_ok()
+            out = Smoke_Run_Blocks(node, clip)
+            assert np.isfinite(out).all()
+            hertz = np.fft.rfftfreq(clip.shape[0], 1.0 / SmokeConstants.RATE)
+            power_in, power_out = (np.abs(np.fft.rfft(audio)) ** 2 for audio in (clip, out))
+            for low_hz, high_hz, gain_db in SmokeConstants.EQ_REGIONS:
+                region = (hertz >= low_hz) & (hertz <= high_hz)
+                change = float(np.sum(power_out[region]) / np.sum(power_in[region]))
+                assert abs(10.0 * np.log10(change) - gain_db) <= SmokeConstants.EQ_TOL_DB
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_passthrough_is_identity_by_default(self) -> None:
         """Verify PassthroughAudioNode returns exact input when transparent."""
         try:
             clip = SmokeSignals.s_Vocal()
             out = Smoke_Run_Blocks(
-                PassthroughAudioNode("eq", "eq", sample_rate=SmokeConstants.RATE), clip
+                PassthroughAudioNode("stub", "Stub", sample_rate=SmokeConstants.RATE), clip
             )
             np.testing.assert_array_equal(out, clip)
         except Exception:

@@ -35,6 +35,21 @@ class StorageConstants:
     MSG_UPGRADED_NO_COPY: str = (
         "Your settings were updated for this version, but the old file could not be copied."
     )
+    DAMAGED_PRESETS_MARK: str = "damaged-presets"
+    MSG_PRESETS_KEPT: str = (
+        "Some equalizer presets could not be read. The file with them is kept as {name}."
+    )
+    MSG_PRESETS_NOT_KEPT: str = (
+        "Some equalizer presets could not be read, and the file with them could not be copied."
+    )
+    DAMAGED_CURVE_MARK: str = "damaged-equalizer"
+    MSG_CURVE_KEPT: str = (
+        "Some saved equalizer settings could not be read. The file with them is kept as {name}."
+    )
+    MSG_CURVE_NOT_KEPT: str = (
+        "Some saved equalizer settings could not be read, and the file with them could not be "
+        "copied."
+    )
     MSG_NEWER_OLD_USED: str = (
         "Your settings were saved by a newer version of the app and are kept as {name}. "
         "Your last settings from before that are used."

@@ -1,11 +1,12 @@
-"""Composition helper registering the settings routes and the first-start profiles."""
+"""Composition helper registering the settings, first-start profile and preset routes."""
 
 import threading
 from collections.abc import Callable
 
-from src.api import ApiRouter, ProfileController, SettingsController
+from src.api import ApiRouter, EqPresetController, ProfileController, SettingsController
 from src.app.chain_delay_reporter import ChainDelayReporter
 from src.config import (
+    EqPresetLibraryService,
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
     SettingsRuntimeHydrator,
@@ -27,7 +28,7 @@ class SettingsApiWiring:
         on_hydrated: Callable[[], bool],
         write_lock: threading.RLock,
     ) -> bool:
-        """Register both controllers."""
+        """Register the three controllers."""
         try:
             settings = SettingsController(
                 state_store=state_store,
@@ -40,8 +41,11 @@ class SettingsApiWiring:
             profiles = ProfileController(
                 UsageProfileService(state_store, settings.m_apply_built_document),
                 ChainDelayReporter(graph, state_store).m_get_delay_ms,
+                write_lock,
             )
-            return settings.m_register_routes(router) and profiles.m_register_routes(router)
+            presets = EqPresetController(EqPresetLibraryService(state_store), write_lock)
+            controllers = (settings, profiles, presets)
+            return all(controller.m_register_routes(router) for controller in controllers)
         except Exception:
             return False
         finally:

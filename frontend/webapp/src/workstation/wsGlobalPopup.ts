@@ -1,8 +1,10 @@
 // Port of the legacy global settings popup controller (mode cards, overarching preset, devices).
 import { reactive } from 'vue';
+import { PRESET_TEXT } from '../constants/eqPresetConstants';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import type { ConfigMode, NodeId } from '../types/pipeline';
-import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize } from './wsBridge';
+import { loadVoicePreset } from './eqPresetStore';
+import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize, showToast } from './wsBridge';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { outputRouting, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
 import { syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
@@ -96,7 +98,11 @@ export function setGlobalTempBuffer(bufferSamples: string): void {
   globalTemp.bufferAutoNote = '';
 }
 
+let globalApplySerial = 0;
+let pendingFullSnapshot = false;
+
 export function applyGlobalPopup(): void {
+  const serial = ++globalApplySerial;
   globalState.appMode = globalTemp.mode;
   popup.configMode = globalTemp.mode;
   for (const key of Object.keys(nodeStates) as NodeId[]) nodeStates[key].mode = globalTemp.mode;
@@ -108,8 +114,10 @@ export function applyGlobalPopup(): void {
   if (shouldApplyPreset && preset.apply) {
     globalState.activeOverarching = globalTemp.overarching;
     preset.apply(nodeStates);
-    for (const key of Object.keys(nodeStates) as NodeId[]) delete nodeStates[key]._activePreset;
+    // The equalizer keeps its preset name until its new voice preset is in.
+    for (const key of Object.keys(nodeStates) as NodeId[]) if (key !== 'eq') delete nodeStates[key]._activePreset;
   }
+  pendingFullSnapshot = pendingFullSnapshot || shouldApplyPreset;
 
   globalState.mic = globalTemp.mic;
   globalState.inputDeviceIndex = micDeviceIndex(globalTemp.mic);
@@ -117,8 +125,37 @@ export function applyGlobalPopup(): void {
   globalState.buffer = globalTemp.buffer;
   player.setEngineBufferSize(parseInt(globalState.buffer, 10));
   const choice = globalTemp.monitorChoice || monitorChoiceOf(false, globalTemp.phones);
-  void applyMonitorChoice(choice).then(() => finishGlobalApply(shouldApplyPreset));
+  const equalizer = shouldApplyPreset && preset?.eqPreset
+    ? loadChainEqualizer(preset.eqPreset, serial)
+    : Promise.resolve(true);
+  void Promise.allSettled([applyMonitorChoice(choice), equalizer]).then(() => {
+    if (serial !== globalApplySerial) return;
+    const syncFull = pendingFullSnapshot;
+    pendingFullSnapshot = false;
+    finishGlobalApply(syncFull);
+  });
   ui.globalOpen = false;
+}
+
+/** The equalizer curve of an all-filter preset; says so when it could not be loaded. */
+async function loadChainEqualizer(presetId: string, serial: number): Promise<boolean> {
+  const draft = { ...nodeStates.eq };
+  const loaded = await loadVoicePreset(draft, presetId);
+  if (serial !== globalApplySerial) return false;
+  if (loaded) {
+    Object.assign(nodeStates.eq, {
+      bandCount: draft.bandCount,
+      frequencies: draft.frequencies,
+      gains: draft.gains,
+      slopes: draft.slopes,
+      slopeManual: draft.slopeManual,
+      curveType: draft.curveType,
+      _activePreset: draft._activePreset,
+    });
+  } else {
+    showToast(PRESET_TEXT.chainLoadFailed, 'error');
+  }
+  return loaded;
 }
 
 function finishGlobalApply(shouldApplyPreset: boolean): void {

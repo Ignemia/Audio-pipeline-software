@@ -17,6 +17,7 @@ from src.api.http_server_constants import HttpServerConstants
 from src.api.i_recording_file_resolver import IRecordingFileResolver
 from src.api.i_sse_stream_service import ISseStreamService
 from src.api.mime_type_catalog import MimeTypeCatalog
+from src.api.spectrum_stream_constants import SpectrumStreamConstants
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
@@ -41,6 +42,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     telemetry_stream: ClassVar[TelemetryStreamService | None] = None
     origin_guard: ClassVar[HostOriginGuard | None] = None
     vad_hook: ClassVar[ISseStreamService | None] = None
+    spectrum_stream: ClassVar[ISseStreamService | None] = None
 
     def handle_one_request(self) -> Any:
         """Handle one HTTP/1.1 request, closing cleanly on client disconnect or idle timeout."""
@@ -220,7 +222,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             if open_res.m_is_err() or channel is None:
                 return self.__m_send_stream_error(
                     TelemetryStreamConstants.HTTP_SERVICE_UNAVAILABLE,
-                    stream.m_get_capacity_message(),
+                    open_res.m_get_message() or stream.m_get_capacity_message(),
                 )
             self.send_response(TelemetryStreamConstants.HTTP_OK)
             for header_k, header_v in stream.m_get_stream_headers().items():
@@ -312,6 +314,9 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
 
             if clean_path == VadHookConstants.ROUTE_VAD_STREAM:
                 return self.__m_stream_sse(self.vad_hook, VadHookConstants.MSG_UNAVAILABLE)
+
+            if clean_path == SpectrumStreamConstants.ROUTE_SPECTRUM_STREAM:
+                return self.__m_stream_sse(self.spectrum_stream, SpectrumStreamConstants.NAME)
 
             if clean_path == AudioStreamConstants.ROUTE_MONITOR_STREAM:
                 return self.__m_stream_browser_monitor_pcm()

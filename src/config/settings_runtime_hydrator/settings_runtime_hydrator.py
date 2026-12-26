@@ -12,6 +12,7 @@ from src.config.node_settings_model import NodeSettingsModel
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_runtime_hydrator.utils import (
     Config_Resolve_Saved_Input_Device,
+    Config_Split_Saved_Params,
     Config_Strip_Invalid_Node_Params,
 )
 from src.config.state_store_constants import StateStoreConstants
@@ -108,14 +109,7 @@ class SettingsRuntimeHydrator:
             if live_node.m_apply_parameter_batch(params, enabled=enabled, mode=mode).m_is_ok():
                 return []
             nid = live_node.m_get_node_id()
-            rejected: list[str] = []
-            valid: dict[str, object] = {}
-            for key, value in params.items():
-                res = live_node.m_validate_parameter(key, value)
-                if res.m_is_ok():
-                    valid[key] = value
-                else:
-                    rejected.append(f"{nid}.{key}: {res.m_get_message()}")
+            valid, rejected = Config_Split_Saved_Params(live_node, params)
             if rejected and (
                 live_node.m_apply_parameter_batch(valid, enabled=enabled, mode=mode).m_is_ok()
             ):

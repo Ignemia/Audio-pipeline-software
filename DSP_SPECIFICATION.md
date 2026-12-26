@@ -23,7 +23,7 @@ Every node inherits the same parameter and fault contract from `AudioNode` (`src
 - **Pre-validating nodes (all implemented nodes, Task 12-003)**: every implemented node overrides `validate_parameter()` with a side-effect-free check that shares its parser with `set_parameter()`: `CompressorNode`, `PeakLimiterNode`, `HighPassFilterNode` and `SpeechGateNode` through their parameter configs, `NoiseGateNode` and `EchoCancellationNode` through `Gate_Parse_Param` / `Aec_Parse_Param`, and `MicInputNode` / `VirtualOutputNode` through `GainStage.validate_gain_db` / `validate_smooth_ms` and `CeilingCap.validate_cap_db`. Unknown keys pass through, matching the setters. A rejected batch therefore applies nothing, bumps no version and resets nothing. `restore_parameter_snapshot()` (re-applies only keys whose value differs, never `clear_parameters()` / `reset()`) remains the HTTP rollback for batches that fail after validation. **Standing gate**: `tests/test_dsp/test_parameter_batch_atomicity_contract.py` runs over every implemented catalog node; a new node must add a row to `BatchContractConstants.CASES`.
 - **Fault containment**: `process()` is a template method around the subclass `_process_core()`. An exception costs exactly one block: the node returns `_fault_fallback(buffer)` — pass-through (fail-open) for every node except `PeakLimiterNode`, which returns a sanitized hard clamp (fail-safe, §5), and `MicInputNode` / `VirtualOutputNode`, which return the sanitized block at no more than the configured gain (`min(1, gain)`), clipped to $\pm 1.0$ (the output node also to `outputCap`) — and that block is reported as bypassed with $0$ execution time. The in-place output-control stages (`SafetyLimiter`, `GainStage`, `CeilingCap`) contain their own exceptions and return `False`; every node that uses them raises on `False`, so such a failure is contained and counted like any other instead of passing unprocessed audio (M12 review, 2026-12-13).
 - **Click-free bypass (Task 10-002, `KD-021`)**: `m_process` asks the node's `IBypassTransition` what to do with each block (`BypassAction`: `PASSTHROUGH`, `PROCESS`, `RESUME`).
-  - `BypassCrossfader` (`src/dsp_math`; used by `hpf`, `gate`, `comp`, `limiter`, `aec`, `speech_gate`, `input`, `output`): switching off keeps the node running while the output fades to the input, then skips it. Switching on first calls `m_prepare_resume()`, which clears old audio and returns a warm-up in samples; the input plays until the warm-up has passed, then the output fades to the node.
+  - `BypassCrossfader` (`src/dsp_math`; used by `hpf`, `gate`, `comp`, `limiter`, `aec`, `speech_gate`, `denoise`, `eq`, `input`, `output`): switching off keeps the node running while the output fades to the input, then skips it. Switching on first calls `m_prepare_resume()`, which clears old audio and returns a warm-up in samples; the input plays until the warm-up has passed, then the output fades to the node.
   - Fade: $y[n] = (1 - w[n])\,y_{\text{old}}[n] + w[n]\,y_{\text{new}}[n]$ with $w$ rising linearly to $1$ over $20\text{ ms}$ at any sample rate. A switch during a fade takes effect when that fade ends.
   - The first block after construction, `m_reset` or a sample-rate change takes over the switch position without a fade. A contained fault cancels a fade. Telemetry reports "bypassed" at once.
   - `HardBypassSwitch` (default; placeholder nodes) switches between two blocks. The bypassed mic input delivers the raw signal after the 20 ms fade (`KD-023`). The speech gate releases push-to-talk at once, does not press it while fading out, and comes back closed and empty. A node that returns to the chain or to the solo selection resumes like after a bypass (`m_resume_after_gap`, `KD-024`).
@@ -92,7 +92,7 @@ Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.m
 - **C-Speed `lfilter` `15 ms` RMS & Peak Detector (`GateLevelDetector`)**: Computes vectorized Peak $|x[n]|$ or one-pole exponential `15.0 ms` RMS power (`rmsWindowMs` in `[2.0, 50.0] ms`, Reiss & McPherson 2014 ripple reduction) via `scipy.signal.lfilter` with persistent `float64` filter state (`zi`).
 - **Stationarity-Gated Min-Stats Anti-Latch & 1.5 s Calibrator (`AmbientNoiseFloorTracker`)**: Tracks a `12 × 200 ms` Minimum-Statistics ring buffer (Martin 2001) gated by sub-window stationarity (`spread < 9.0 dB` AND level `<= -30 dBFS`) and a `30 ms` startup guard, holding `autoFloorMargin` safety floors (`open >= floor + 6.5 dB`, `close >= floor + 2.5 dB`) so continuous speech cannot pull up the noise estimate while steady room hum cannot latch the gate open. Supports non-blocking `POST /api/nodes/gate/calibrate` P95 room-floor sampling.
 - **Basic-Mode Auto-Hysteresis (`6.0 dB`) & Research Defaults**: Default `thresh = -48.0 dB`, `closeThresh = -54.0 dB`, `hold = 150 ms`, `release = 200 ms`, and 3 specialist Muting Style floors (`Natural Broadcast -18 dB`, `Clean Room -40 dB` default, `Hard Mute -80 dB`; `-96.0 dB` snaps bit-exact `0.0`).
-- **Canonical `input -> aec -> gate -> ... -> output` Topology (Schema V3)**: `EchoCancellationNode` now sits upstream of `NoiseGateNode` by default so PBFDAF models a strictly linear echo path and `NoiseGateNode` cleanly closes on residual echo tails without gate-modulated nonlinearity. The current settings schema is **V4**, which keeps that ordering and additionally chains the implemented dynamics nodes into the `--test-env` graph (`input -> aec -> gate -> comp -> limiter -> output`, `SettingsSchemaMigrator.V4_TEST_ENV_NODES`). **As-built 2026-12-08 (user-requested base flow):** fresh defaults are now `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (`--test-env`). This puts the gate upstream of AEC (the gate modulates the echo path PBFDAF must model, the trade-off Schema V3 avoided) and the limiter upstream of the compressor (compressor makeup can exceed the limiter ceiling; the output cap still applies). Kept deliberately: the default is a starting point that works best for the maintainer's setup, and the graph is open for every user to rewire (e.g. back to `aec -> gate` for heavy speaker echo). Saved graphs keep their chain; no schema bump.
+- **Canonical `input -> aec -> gate -> ... -> output` Topology (Schema V3)**: `EchoCancellationNode` now sits upstream of `NoiseGateNode` by default so PBFDAF models a strictly linear echo path and `NoiseGateNode` cleanly closes on residual echo tails without gate-modulated nonlinearity. Schema V4 kept that ordering and additionally chained the implemented dynamics nodes into the `--test-env` graph (`input -> aec -> gate -> comp -> limiter -> output`, `SettingsSchemaMigrator.V4_TEST_ENV_NODES`; the current settings schema is **V8**). **As-built 2026-12-08 (user-requested base flow):** fresh defaults are now `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output` (`--test-env`; `eq` joined with M14). This puts the gate upstream of AEC (the gate modulates the echo path PBFDAF must model, the trade-off Schema V3 avoided) and the limiter upstream of the compressor (compressor makeup can exceed the limiter ceiling; the output cap still applies). Kept deliberately: the default is a starting point that works best for the maintainer's setup, and the graph is open for every user to rewire (e.g. back to `aec -> gate` for heavy speaker echo). Saved graphs keep their chain; no schema bump.
 
 ---
 
@@ -321,70 +321,106 @@ Removes sub-fundamental energy (mechanical vibration, desk bumps, HVAC rumble, h
 
 ---
 
-## 8. Graphic EQ (7, 10, 15 & Custom Bands) with Dynamic RTA
+## 8. Graphic EQ (visual, 3-32 bands)
 
-### Band Configurations & Logarithmic Distribution
+The user draws a target curve with points; the node fits one filter per point to it and reports the response it
+really has. Node id `eq`. Zero added latency. Research: `docs/dsp_research/graphic_eq_and_rta.md`.
 
-1. **7-Band (Broadcast Vocal Focus)**:
-   $60\text{ Hz}, 150\text{ Hz}, 400\text{ Hz}, 1.0\text{ kHz}, 2.4\text{ kHz}, 6.0\text{ kHz}, 15.0\text{ kHz}$
-2. **10-Band (ISO Standard 1-Octave)**:
-   $31.25\text{ Hz}, 62.5\text{ Hz}, 125\text{ Hz}, 250\text{ Hz}, 500\text{ Hz}, 1\text{ kHz}, 2\text{ kHz}, 4\text{ kHz}, 8\text{ kHz}, 16\text{ kHz}$
-3. **15-Band (Precision 2/3-Octave)**:
-   $25, 40, 63, 100, 160, 250, 400, 630, 1.0k, 1.6k, 2.5k, 4.0k, 6.3k, 10.0k, 16.0k\text{ Hz}$
-4. **Custom Band Count ($B \in [3, 32]$)**:
-   Generated via ideal logarithmic frequency spacing:
-   $$f_i = f_{\min} \cdot \left(\frac{f_{\max}}{f_{\min}}\right)^{\frac{i}{B - 1}}, \quad i \in [0, B-1]$$
-   where $f_{\min} = 20\text{ Hz}$ and $f_{\max} = 20{,}000\text{ Hz}$.
+### 8.1 Points and settings
+- `bandCount` 3-32; `frequencies` (Hz, 20-20,000, rising, at least 4.9 Hz apart); `gains` (dB, -18 to +18);
+  `outGain` (dB, -18 to +18); `curveType`; `slopes` (dB per octave, -96 to +96) and `slopeManual` (0 or 1), one per point;
+  `lockHorizontal`, `lockVertical` (popup only).
+- **7 bands:** 60, 150, 400, 1000, 2400, 6000, 15000 Hz. **10 bands:** 31.25, 62.5, 125, 250, 500, 1000, 2000,
+  4000, 8000, 16000 Hz. **15 bands:** 25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000,
+  16000 Hz. **Other counts:** $f_i = 20 \cdot 1000^{i/(B-1)}$ Hz.
+- Default: every gain 0 dB, 10 bands, `curveType` `pchip`.
 
-### 8.1 Advanced Mode Frequency Customization & Neighbor Boundary Clamping
-In Advanced mode, users can drag band nodes horizontally across the logarithmic frequency spectrum or type exact frequencies:
-- **Neighbor Collision Invariant**: For every interior band $i$, its frequency is strictly clamped between its immediate neighbors:
-  $$f_{i-1} + \Delta f_{\min} \le f_i \le f_{i+1} - \Delta f_{\min}$$
-  where $\Delta f_{\min} \ge 5\text{ Hz}$. This prevents filter order inversion and mathematical singularity in biquad coefficient calculations.
-- **Axis Locking**: Independent horizontal (`Lock H`) and vertical (`Lock V`) flags allow users to freeze frequency coordinates while auditioning gain sweeps.
+### 8.2 Drawn curve
+Gain in dB over $x = \log_2 f$, through the points that are not removed, held flat beyond the first and last.
+Every type has one value per frequency. Basic mode always uses `pchip`.
 
-### 8.2 Selectable Response Curve Interpolation Models
-When rendering the interactive EQ curve in the GUI and computing inter-band response previews:
-1. **Cubic Bezier**: Piecewise cubic Bezier splines with tangent slope continuity:
-   $$B(t) = (1-t)^3 P_0 + 3(1-t)^2 t P_1 + 3(1-t) t^2 P_2 + t^3 P_3, \quad t \in [0, 1]$$
-2. **B-Spline**: Uniform cubic B-spline blending yielding $C^2$ continuity:
-   $$S_i(t) = \frac{1}{6} \begin{bmatrix} 1 & t & t^2 & t^3 \end{bmatrix} \begin{bmatrix} 1 & 4 & 1 & 0 \\ -3 & 0 & 3 & 0 \\ 3 & -6 & 3 & 0 \\ -1 & 3 & -3 & 1 \end{bmatrix} \begin{bmatrix} P_{i-1} \\ P_i \\ P_{i+1} \\ P_{i+2} \end{bmatrix}$$
-3. **Polyline**: Direct linear segments $y(x) = y_i + \frac{y_{i+1} - y_i}{x_{i+1} - x_i}(x - x_i)$ for low-overhead debugging.
-4. **Catmull-Rom**: Interpolating cubic spline passing precisely through all control points without overshoot.
+| `curveType` | Definition | Passes through points |
+|---|---|---|
+| `pchip` | Monotone piecewise cubic (Fritsch-Carlson, as SciPy PCHIP); never overshoots | yes |
+| `bezier` | Catmull-Rom: cubic Hermite, inner slope $(y_{i+1}-y_{i-1})/(x_{i+1}-x_{i-1})$, end slope = end secant | yes |
+| `bspline` | Uniform cubic B-spline over the points; each end has a mirrored phantom point of equal gain | no |
+| `polyline` | Straight segments | yes |
+| `arc` | Two circular arcs per segment joined without a corner (biarc, equal tangent lengths), point slopes as `pchip`; circles are drawn at $\max(18, 2 s)$ dB per octave, $s$ = steepest of the segment's secant and end slopes, so no arc turns back | yes |
+| `handles` | Cubic Hermite; a point's slope is `slopes[i]` where `slopeManual[i]` is 1, else the `pchip` slope | yes |
 
-- **Gain Range per Band**: $[-18.0\text{ dB}, +18.0\text{ dB}]$ (Default: $0.0\text{ dB}$).
-- **Filter Topology**: Direct Form II Transposed Biquad Peaking EQ.
+### 8.3 Removing bands
+A point at -18 dB removes its band: from the geometric mean with the lower neighbour to the geometric mean with
+the upper one. The first band reaches 0 Hz, the last reaches Nyquist. Neighbouring removed bands form one region.
+All points removed gives silence. +18 dB is a plain boost.
 
-### Peaking EQ Biquad Formula (RBJ Audio EQ Cookbook)
-For center frequency $f_0$, boost/cut gain $A = 10^{\frac{\text{Gain}_{\text{dB}}}{40}}$, and bandwidth $Q$:
+### 8.4 Requirements
+| Id | Requirement |
+|---|---|
+| EQ-R1 | All gains 0 dB and `outGain` 0: output is bit-identical to input |
+| EQ-R2 | The reported response matches the measured one within 0.1 dB wherever it is above -40 dB |
+| EQ-R3 | 7-32 bands: response within 1.2 dB of the drawn curve from 20 Hz to 20 kHz (0.75 dB for a curve within ±4 dB without sharp turns); 3-6 bands: 2 dB. Between a removed region and its nearest kept point the curve is not checked |
+| EQ-R4 | 10 bands, one point from 125 Hz to 16 kHz at +12 dB: +12 ±1 dB at its frequency |
+| EQ-R5 | Values outside the ranges in 8.1 are rejected |
+| EQ-R6 | A point at +18 dB boosts; it removes nothing |
+| EQ-R7 | Every frequency in a removed region is at least 48 dB below the input (`outGain` aside), whatever the neighbours' gains. Guaranteed for bands at least 1/6 octave apart |
+| EQ-R8 | Kept points next to a removed region stay within the EQ-R3 tolerance of their gain |
+| EQ-R9 | Neighbouring removals leave no gap; all points removed is silence |
+| EQ-R10 | Curve types behave as in 8.2 |
+| EQ-R11 | Basic mode uses `pchip` whatever is stored |
+| EQ-R12 | A change during audio: no sample step above 1.5 times the steady maximum, new level within 0.5 dB after 60 ms, no filter design on the audio thread, no added latency, never louder than 1.1 times the loudest of the input and the two curves |
+| EQ-R13 | Lists not of length `bandCount`, frequencies not rising or under 4.9 Hz apart: rejected, nothing changes |
+| EQ-R14 | Saved gains equal to the old default (-14, -8, -5, -6, -2, 1, 4, 6, 2.5, 0 dB) become flat once; edited curves are kept. Schema 8: a chosen old preset becomes Custom, the curve stays |
+| EQ-R15 | Band frequencies as in 8.1 |
+| EQ-R16 | The A/B audition copy sounds the same as the live node |
 
-$$\omega_0 = 2\pi \frac{f_0}{f_s}, \quad \alpha = \frac{\sin(\omega_0)}{2Q}$$
-$$b_0 = 1 + \alpha A, \quad b_1 = -2\cos(\omega_0), \quad b_2 = 1 - \alpha A$$
-$$a_0 = 1 + \frac{\alpha}{A}, \quad a_1 = -2\cos(\omega_0), \quad a_2 = 1 - \frac{\alpha}{A}$$
+### 8.5 Filters
+- Inner bands: matched peaking biquads (Vicanek 2016). End bands: RBJ low and high shelves, $Q = 0.707$, corner at
+  the geometric mean with the neighbour. $Q = 0.6 \cdot 2^{s/2} / (2^{s} - 1)$, $s$ = mean octave distance to the
+  neighbours.
+- Below 7 bands: shelf $Q = 0.45$, corner $f_{end}^{0.6} f_{neighbour}^{0.4}$, bell scale 0.5 instead of 0.6.
+- Fit: ridge least squares on each band's +12 dB response over 200 log-spaced points (20 Hz to
+  $\min(20\,\text{kHz}, 0.45 f_s)$) plus the kept band frequencies at 6 times the weight, 4 passes, filter gains limited to ±24 dB.
+- `handles`: one more bell halfway to each neighbour of a hand-set point (not next to a removed one). One filter per
+  point cannot bend the sound between points that keep their gain. The sound still follows a steep slope only
+  approximately; the popup shows the real response.
+- Removal: elliptic high-pass, low-pass or band-stop with 0.1 dB passband ripple; passband edges at the nearest
+  kept points. At low sample rates a kept point above $0.495 f_s$ counts as lying there; if the removed region ends
+  less than a factor 1.12 below that, it reaches the top (silence when nothing is kept below it).
+- Changes: designed off the audio thread. The new filter bank starts from zero, runs unheard for 20 ms, then fades in
+  over 20 ms. Filter state is never handed over: with other filters it rang up to 67 times above the input.
 
-Normalized coefficients: $\bar{b}_i = \frac{b_i}{a_0}, \quad \bar{a}_i = \frac{a_i}{a_0}$.
-
-### Difference Equation
-$$y[n] = \bar{b}_0 x[n] + \bar{b}_1 x[n-1] + \bar{b}_2 x[n-2] - \bar{a}_1 y[n-1] - \bar{a}_2 y[n-2]$$
+### 8.6 Reported response
+`response` in the node state: `freqs_hz`, `target_db`, `response_db` (equal-length lists) and `removed`
+(`low_hz`, `high_hz` items).
 
 ---
 
-## 9. Real-Time Analyzer (RTA) Spectrum Analyzer
+## 9. Live Spectrum
 
-The dynamic RTA provides immediate visual feedback overlaid directly on the EQ canvas:
+The live spectrum shows the user's voice behind the equalizer curve. Research: [`docs/dsp_research/realtime_spectrum.md`](./docs/dsp_research/realtime_spectrum.md).
 
-1. **Window Size**: $N_{\text{FFT}} = 2048$ samples ($\sim 42.6\text{ ms}$ window at $48\text{ kHz}$).
-2. **Window Function**: Hann window $w[n] = 0.5 \left(1 - \cos\left(\frac{2\pi n}{N_{\text{FFT}}-1}\right)\right)$ to suppress spectral leakage.
-3. **Spectral Magnitude**:
-   $$X[k] = \sum_{n=0}^{N-1} x[n] w[n] e^{-j 2\pi k n / N}$$
-   $$P_{\text{dB}}[k] = 20 \log_{10}\left(\frac{|X[k]|}{N} + 10^{-6}\right)$$
-4. **Visual Smoothing (Ballistics)**:
-   $$S[k, t] = \max\left(P_{\text{dB}}[k, t], \quad S[k, t-1] - \text{DecayRate} \cdot \Delta t\right)$$
-   where $\text{DecayRate} \approx 60\text{ dB/s}$ ensures smooth, readable decay without flutter.
-5. **Filter-Interactive Spectrum Visualization**:
-   The RTA bars actively display the **post-EQ filtered audio**:
-   $$X_{\text{post}}[k] = X_{\text{pre}}[k] \cdot \left|H_{\text{total}}\left(\frac{k \cdot f_s}{N_{\text{FFT}}}\right)\right|$$
-   This visually shows the user how boosting or cutting bands directly reshapes their live voice frequency spectrum in real time.
+- **Frames**: Hann window; 8192 and 2048 samples at 48 kHz (nearest power of two at other rates), ending at the same sample.
+- **Bands**: centres $1000 \cdot G^{k/12}$ from 20 Hz to 20 kHz, each 1/6 octave wide and at least 4 bins.
+- **Power**: $P_N = \frac{4}{N S_2} \sum_{k \in band} |X_k|^2$, $S_2 = \sum w_j^2$. A full-scale sine reads 0 dB.
+- **Join**: $u = clip(\log_2(f / 1131), 0, 1)$, $P = (1-u) P_{8192} + u P_{2048}$, $L = 10 \log_{10} P$.
+- **Fall**: $y_t = \max(L_t, y_{t-1} - 35 \Delta t)$: rises at once, falls at most 35 dB/s.
+
+| Id | Requirement |
+|---|---|
+| RTA-R1 | A full-scale sine from 40 Hz to 18 kHz reads 0 ±0.5 dB, in the band holding its frequency or the next one |
+| RTA-R2 | Harmonics 1 to 3 of a 100 Hz voice show dips of at least 20 dB between them |
+| RTA-R3 | Pink noise is flat within 1.5 dB from 200 Hz to 18 kHz (30 s average) |
+| RTA-R4 | Levels rise at once and fall 35 ±2 dB/s |
+| RTA-R5 | A +12 dB point shows after minus before = 12 ±1 dB at its band; a removed band is at least 40 dB down |
+| RTA-R6 | A bypassed equalizer shows both sides equal; an equalizer outside the chain reports inactive |
+| RTA-R7 | The audio thread only copies: no allocation, lock or FFT, and nothing at all without a viewer |
+| RTA-R8 | Works at 8 to 192 kHz; bands reaching above half the rate are absent |
+| RTA-R9 | The debug capture and the analyzer work at the same time; a failing listener harms neither the other nor the audio |
+| RTA-R10 | Silence, a stopped engine or a lost connection makes the picture fall to nothing, never freeze |
+| RTA-R11 | Before and after end at the same sample: a flat gain shows exactly, within 0.1 dB |
+| RTA-R12 | No visible join: on speech the step from 1 to 2.5 kHz is at most 1.5 dB above that of a typical band pair |
+
+Both the before and the after level are measured in the live chain around the node `eq`.
 
 ---
 

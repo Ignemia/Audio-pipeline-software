@@ -26,6 +26,7 @@ class TestPublicApi:
                     "PipelineBlockOutput",
                     "PipelineFaultSummary",
                     "AudioPipelineService",
+                    "AudioTapFanOut",
                 }
             )
             assert set(dsp_graph.__all__) == expected_names

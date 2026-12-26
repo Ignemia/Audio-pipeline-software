@@ -16,6 +16,7 @@ from src.api.enums import HttpMethod
 from src.api.settings_controller.utils import (
     Api_Apply_Checked_Document,
     Api_Keep_Omitted_Global,
+    Api_Keep_Omitted_Presets,
     Api_Validate_Document_Against_Graph,
 )
 from src.api.settings_layout_updater import SettingsLayoutUpdater
@@ -195,10 +196,9 @@ class SettingsController(BaseApiController):
                     SettingsSchemaConstants.MSG_INVALID_ROOT,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            raw_doc = Api_Keep_Omitted_Global(
-                raw_doc,
-                self.__m_state_store.m_get_document_snapshot().m_get_global_settings(),
-            )
+            saved_doc = self.__m_state_store.m_get_document_snapshot()
+            raw_doc = Api_Keep_Omitted_Global(raw_doc, saved_doc.m_get_global_settings())
+            raw_doc = Api_Keep_Omitted_Presets(raw_doc, saved_doc.m_get_eq_presets())
 
             val_res = Api_Validate_Document_Against_Graph(
                 self.__m_graph, self.__m_env_policy, raw_doc

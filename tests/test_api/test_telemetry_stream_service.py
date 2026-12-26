@@ -3,7 +3,12 @@
 import threading
 import time
 
-from src.api import SseClientRegistry, TelemetryStreamConstants, TelemetryStreamService
+from src.api import (
+    SseClientRegistry,
+    SseStreamConstants,
+    TelemetryStreamConstants,
+    TelemetryStreamService,
+)
 from src.dsp_core import ServiceResult
 from src.visualizer import PipelineTelemetryPacket
 from tests.support.fake_telemetry_source import FakeTelemetrySource
@@ -120,7 +125,7 @@ class TestTelemetryStreamService:
             assert svc.m_close_client(ch)
             assert svc.m_get_status_dict()["clients"] == 0
             headers = svc.m_get_stream_headers()
-            assert headers["Content-Type"] == TelemetryStreamConstants.CONTENT_TYPE
+            assert headers["Content-Type"] == SseStreamConstants.CONTENT_TYPE
             assert "no-cache" in headers["Cache-Control"]
         except Exception:
             raise

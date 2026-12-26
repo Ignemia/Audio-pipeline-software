@@ -102,47 +102,43 @@ When multiple pins dock to the **same edge** of a node card (for example, Graphi
 
 ---
 
-## 4. Graphic EQ & Interactive Real-Time Spectrum (RTA)
+## 4. Visual Equalizer
 
-The Graphic EQ node features a deep, studio-grade visual editing surface:
+Popup of node `eq`; layout as in the mockup. The signal behaviour is in `DSP_SPECIFICATION.md` section 8.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Graphic EQ [ 10-BAND ▼ ]  Interpolation: [ Cubic Bezier ▼ ] │
-├─────────────────────────────────────────────────────────────┤
-│  +18 dB │               ╭──╮                                │
-│         │        ╭──────╯  ╰───────╮                        │  ◄ Filter Curve
-│    0 dB ├────────●─────────────────●───────────────●────────┤
-│         │   [█]     [█]       [█]     [█]     [█]    [█]    │  ◄ Interactive RTA Bars
-│  -18 dB │   31Hz   125Hz     500Hz    2kHz    8kHz   16kHz  │
-├─────────────────────────────────────────────────────────────┤
-│  [🔒 Lock H] [🔒 Lock V]    Custom Bands: [ 10 ]  (Text)     │
-└─────────────────────────────────────────────────────────────┘
-```
+- **Bands:** quick buttons 7 / 10 / 15 and a text field for 3-32 (no spinner arrows).
+- **Points:** vertical drag sets gain (-18 to +18 dB, 0.1 dB steps); in Advanced mode horizontal drag sets the
+  frequency, never past a neighbour. Lock Freq and Lock Gain freeze an axis. One fader per point.
+- **Curve type (Advanced):** monotone spline (default), Catmull-Rom, B-spline, polyline, circular arcs, tangent
+  handles. In the last, each point shows two opposite gray handles that set its slope. A handle ends before the
+  neighbouring point and inside the plot; a press takes the closest point or handle.
+- **Faders:** thin track with a short line as the handle in the accent colour, red when the band is removed.
+- **Presets:** a preset is a complete curve of 15 bands; output gain and the locks stay. **Pitch configuration**
+  (Low / General / High, or Very deep / Very high) fits some of them to the user's own voice. Any manual change of
+  the curve selects "Custom", which can be saved under a name, renamed and deleted. Every preset except Flat can be
+  hidden; Advanced mode lists the hidden ones. Reset Defaults keeps own and hidden presets. Rules EP-R1 to EP-R7 and the curves:
+  [`m14_002_voice_presets_plan.md`](./docs/plans/m14_002_voice_presets_plan.md).
+- **Output gain:** -18 to +18 dB.
 
-### 4.1 Flexible Band Configurations
-- **Predefined Presets**: Quick-select buttons for **7 Bands**, **10 Bands** (ISO standard 1-octave), and **15 Bands** (2/3-octave).
-- **Custom Band Count**: A clean numeric text input field without cluttering up/down spinner arrows. Users type any integer from $3$ to $32$; bands are initially generated via an ideal logarithmic distribution.
-- **Custom Frequency Spacing (Advanced Mode)**: Users can customize the exact frequency of every individual band either numerically or by dragging nodes horizontally.
+| Id | Requirement |
+|---|---|
+| EQ-U1 | Range ±18 dB. A point at -18 is tagged HP (first), LP (last) or CUT (any other). No tag at +18 |
+| EQ-U2 | Band frequencies as in `DSP_SPECIFICATION.md` 8.1 |
+| EQ-U3 | While dragging, updates are sent at most every 40 ms and the final position is always sent |
+| EQ-U4 | The drawn line and the thinner actual-response line both come from the backend; removed regions are shaded; handles appear only for tangent handles; the spectrum is never simulated |
 
-### 4.2 Interactive 2D Band Manipulation & Axis Locks
-- **Gain Dragging (Vertical)**: Dragging a band node up or down adjusts peaking gain between $-18.0\text{ dB}$ and $+18.0\text{ dB}$ in $0.1\text{ dB}$ increments.
-- **Frequency Dragging (Horizontal)**: In Advanced mode, dragging horizontally repositions the band's center frequency across the logarithmic spectrum.
-- **Neighbor Collision Boundaries**: A band node cannot be dragged past its adjacent left or right neighbor, preventing phase-inversion artifacts and frequency overlap.
-- **Horizontal & Vertical Lock Toggles**: Independent lock switches (`[🔒 Lock H]`, `[🔒 Lock V]`). Once a user precisely positions a band's frequency, turning on Horizontal Lock guarantees they cannot accidentally nudge the frequency while tuning gain.
+While the equalizer popup is open, the voice moves behind the curve. Nothing is simulated, and with the popup closed nothing is computed. The popup header has two small buttons. **Spectrum** (on by default) shows or hides the spectrum. **View A/B** (on by default) shows the voice before the equalizer as a thin gray line and after it as a cyan area; off, only the cyan area stays. Both choices are remembered in the browser.
 
-### 4.3 Selectable Curve Interpolation Algorithms
-In Advanced mode, users choose how the composite frequency response curve is interpolated between band nodes:
-1. **Cubic Bezier**: Smooth, organic analog filter curve with natural gentle rounding.
-2. **B-Spline**: High-order curve continuity with minimal overshoot, ideal for wide broadcast vocal curves.
-3. **Polyline**: Direct linear piecewise interpolation for raw, unrounded filter inspection.
-4. **Catmull-Rom**: Precise spline passing exactly through every control point without slope drift.
+When the curve or the spectrum is missing, one short line inside the plot says why: "Curve needs the running app", "Curve could not be loaded", "Spectrum not available", "No live audio here" (no audio reaches the equalizer: live audio is off, or the equalizer is not in the chain) or "Waiting for voice" (audio arrives, but nothing to show). The last two appear after 2 s without a picture. A missing curve comes first.
 
-### 4.4 Live Filter-Interactive RTA Background Spectrum
-- **Subtle Visual Palette**: The background spectrum analyzer uses a subdued, semi-transparent gradient (`rgba(56, 189, 248, 0.18)` to `rgba(94, 114, 228, 0.28)`) ensuring the EQ faders and curve remain the focal point.
-- **Live Filter Interaction**: The RTA bars render audio **post-EQ filtering**, allowing users to visually see their vocal energy rise and fall in direct response to their EQ boosts and cuts in real time.
+| Id | Requirement |
+|---|---|
+| RTA-U1 | Same dB per pixel as the curve: -51 to -8 dBFS bottom to top, behind grid labels, lines and points; values outside are cut only when drawn. The level after the equalizer is drawn without the output gain, so a point below 0 dB always shows as a drop |
+| RTA-U2 | "Spectrum" button in the header; off closes the stream |
+| RTA-U3 | "View A/B" button in the header; disabled while Spectrum is off |
+| RTA-U4 | Dragging a point stays smooth: own canvas layer, at most 30 pictures a second |
 
----
+Known limit: every visible page with the popup open holds two live connections, and a browser allows six per address. More than two such pages at once can make the other controls wait.
 
 ## 5. Compressor & Limiter Uniform Vocal Leveling
 
@@ -281,7 +277,7 @@ A circular floating `+` button in the bottom-left canvas corner opens a glassmor
 
 ### 8.1 As-Built: Speech Gate (VAD) Node (M13 Task 13-001)
 
-- **Catalog entry**: `🗣️ Speech Gate (VAD)` in *Vocal Processing Chain*, directly after `Noise Gate`. Since 2026-12-08 it is **in the default chain** (user-requested base flow `input → gate → aec → hpf → speech_gate → limiter → comp → output`, default layout: top row input · gate · aec · hpf · speech gate, second row output · comp · limiter, read right to left); when removed, `+ Add` splices it back after `hpf` (canonical order `… gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`). Card `#node-speech-gate`, default position `(975, 70)`, badge `VAD` / `OBSERVE` / `BYPASS`, switched live by telemetry to `SPEECH` / `SILENT` / `FAULT`; rows show the detector (Silero / Heuristic) and lookahead.
+- **Catalog entry**: `🗣️ Speech Gate (VAD)` in *Vocal Processing Chain*, directly after `Noise Gate`. Since 2026-12-08 it is **in the default chain** (user-requested base flow `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output`, `eq` since M14, default layout: top row input · gate · aec · hpf · speech gate, second row output · comp · limiter, read right to left, `eq` below them); when removed, `+ Add` splices it back after `hpf` (canonical order `… gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`). Card `#node-speech-gate`, default position `(975, 70)`, badge `VAD` / `OBSERVE` / `BYPASS`, switched live by telemetry to `SPEECH` / `SILENT` / `FAULT`; rows show the detector (Silero / Heuristic) and lookahead.
 - **Popup (`PanelSpeechGate.vue`)**: the **"Singing Opens Gate"** toggle is the first card in both modes (Q5). Basic: live card, `Speech Sensitivity` 0–100, `Minimum Voice Level` (`minLevelDb`, −80 = Off … −10 dBFS, default −50) `Minimum Speech Time` (`onsetMs`, log-scaled 20 ms – 3 s, default 40 ms) and `Close Delay` (`hangoverMs`, 100–1500 ms; plan 13-001b, 2026-12-08). The card's Detector row shows the detector actually running (`vad_backend` telemetry), so a Silero → heuristic fallback is visible (mirrors the backend macro `on = 0.80 − 0.60·s/100`, `off = max(0.01, on − 0.15)`), `Mute Non-Speech` / `Detect Only (Pass Audio)` and `Lookahead (Pre-Roll)` as a log-scaled slider `20 ms – 4 s` applied on release (default `120 ms`, plan 13-001c). Advanced: detector backend, open/close probability (close capped at open − 0.05), the same lookahead slider (20 ms – 4 s), hangover, minimum hold, onset debounce, fade in/out, smoothing, closed floor, fail policy and push-to-talk release alignment. Editing a preset-owned value sets `preset: 'custom'`.
 - **Presets**: `Conversation`, `Noisy Desk`, `Whisper Sensitive`, `Fast Push-to-Talk`, a 1:1 mirror of `SpeechGatePresetCatalog`. `Whisper Sensitive` also sets `minLevelDb` back to `-50 dBFS`, because a raised level condition keeps whispers out (`KD-018`).
 - **Sending changes (all node popups)**: updates of one node go out in the order they were made. A refused option jumps back to the last accepted value without touching the others. OK waits for open replies; Cancel sends the state from when the popup was opened (`KD-048`, `KD-051`).
@@ -407,6 +403,8 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the
 | VAD push hook for external PTT (13-003; the panel polls only `/status` every 3 s for the client count) | `/api/hooks/vad/stream`, `/api/hooks/vad/status`, `/api/hooks/vad/test` |
 | AI Denoise status: devices with their models, recommendation, model files, Inworld, NPU and node state | `/api/denoise/status` |
 | Model status and explicit downloads | `/api/models`, `/api/models/<id>`, `/api/models/<id>/download` |
+| Equalizer presets | `/api/eq/presets`, `/api/eq/presets/<id>` |
+| Live spectrum behind equalizer curve | `/api/spectrum/stream` (Server-Sent Events, 30 Hz; one `EventSource` while the equalizer popup is open and visible) |
 | First-start question and usage profiles | `/api/profiles`, `/api/profiles/apply` |
 | Dual-track A/B recording and review page | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |
 | Persistence | `/api/settings`, `/api/settings/reset` |
@@ -418,7 +416,7 @@ Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `
 
 **Write path, latency & failure semantics**: no mutating call is applied on the HTTP thread. `PUT /api/nodes/<id>` (including non-persisting `"preview": true` slider drags), `POST /api/graph/edges`, `POST /api/audition`, `POST /api/nodes/gate/calibrate` and the node/global propagation of `PUT /api/global` are queued to the DSP worker through `INodeCommandExecutor` and applied between audio blocks, so a response returns only after the live pipeline accepted the change (submitter bound `0.25 s` by default, `2.0 s` per step while settings hydrate). A stopped engine runs the same commands inline, so GUI behaviour is identical before `Start`. A rejected parameter batch rolls the node back by value and answers HTTP `400`; an executor timeout answers HTTP `500`. `PUT /api/settings` and `POST /api/settings/reset` persist the document *first* and then hydrate, so an HTTP `500` there means "document saved, runtime not applied" (`hydration.nodes_applied = false` plus `hydration.warnings`) and the client should retry rather than discard its state. `POST /api/settings/import` takes the **stricter** order (§9.1): `hydrate_runtime()` first, `replace_document()` only if the worker accepted — so an HTTP `500` from an import means nothing was written to disk and the store revision is unchanged, and the response still carries the per-field report for the user to read.
 
-**Implemented-only environment (Settings Schema V4)**: `environment.implemented_only`, `environment.implemented_nodes` and `environment.locked_nodes` from `GET /api/state` drive the canvas locks (`applyEnvironmentState()` / `isNodeLocked()`). Under `--test-env` / `--implemented-only` the default chain is now `input -> aec -> gate -> comp -> limiter -> output` — `comp` and `limiter` joined it in **Schema V4** when M12 landed, so the dynamics popups of §5.2–§5.3 are reachable in the test environment; older V3 documents are migrated onto that chain only when their saved graph still matches the untouched V3 test-env topology.
+**Implemented-only environment (Settings Schema V8)**: `environment.implemented_only`, `environment.implemented_nodes` and `environment.locked_nodes` from `GET /api/state` drive the canvas locks (`applyEnvironmentState()` / `isNodeLocked()`). Under `--test-env` / `--implemented-only` the default chain is `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output` (`eq` joined in M14; older V3 documents are migrated onto the V4 chain only when their saved graph still matches the untouched V3 test-env topology).
 
 **Guard**: `tests/test_api/test_gui_contract.py` scans `frontend/webapp/src` TS and Vue files for `/api/...` string literals and fails if any is not served by the backend routes. After editing the webapp, run `npm run check:standards`, `npm run typecheck` and `npm run build` in `frontend/`.
 
@@ -432,7 +430,7 @@ Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `
 | **Node Cards** | `.audio-node` cards (including optional `#node-aec` + `#mon-btn-*`) synced via `PUT /api/nodes/<id>` | `egui_node_graph::NodeSpec` & custom frame painter |
 | **Pin Sockets** | `.pin-in` (Square) / `.pin-out` (Circle) synced via `POST /api/graph/edges` | `egui_node_graph::InputParam` / `OutputParam` with custom shape renderers (`Rect` vs `Circle`) |
 | **Wires & Cables** | `#wires-svg` cubic Bezier `<path>` with dynamic tangents | `egui::Painter::cubic_bezier()` with dynamic tangents |
-| **EQ & RTA Plot** | HTML5 `<canvas>` (`#eq-interactive-canvas`) fed by `GET /api/telemetry/stream` | `egui_plot::Plot` with real-time vertex buffers |
+| **EQ & Live Spectrum Plot** | HTML5 `<canvas>` (`#eq-canvas`) over a second canvas fed by `GET /api/spectrum/stream` | `egui_plot::Plot` with real-time vertex buffers |
 | **Live Monitor Playback** | `BrowserAudioMonitorPlayer` (`48 kHz` `MonitorRingProcessor` `AudioWorklet`) | Native `cpal` monitor output stream fed from `AuditionShadowPool` SPSC ring |
 | **Sliders & Knobs** | HTML range inputs & interactive canvas drag handles | `egui::Slider` with custom DAW styling |
 | **Glassmorphism** | CSS `backdrop-filter: blur(12px)` & dark DAW palette | `egui::Color32::from_rgba_premultiplied()` with background blur passes |

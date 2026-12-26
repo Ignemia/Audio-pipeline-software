@@ -18,6 +18,9 @@ class StateStoreConstants:
     MSG_SAVED_PARAMS_REJECTED: str = (
         "Saved node parameters rejected (defaults kept for these keys, the rest applied)"
     )
+    MSG_SAVED_CURVE_NOT_USED: str = (
+        "the saved equalizer curve could not be used, so the equalizer starts flat"
+    )
     MSG_RUNTIME_NOT_APPLIED: str = (
         "Settings were saved but could not be applied to the live audio runtime; retry the request"
     )

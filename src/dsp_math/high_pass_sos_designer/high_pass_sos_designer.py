@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.sos_response_evaluator import SosResponseEvaluator
 
 
 class HighPassSosDesigner:
@@ -24,8 +25,6 @@ class HighPassSosDesigner:
     SOS_COLUMNS: int = 6
     MIN_ORDER: int = 1
     MAX_ORDER: int = 4
-    MAG_FLOOR: float = 1e-300
-    DB_PER_DECADE: float = 20.0
 
     @staticmethod
     def s_ClampCutoffHz(cutoff_hz: float, sample_rate: int, min_hz: float, max_hz: float) -> float:
@@ -171,16 +170,7 @@ class HighPassSosDesigner:
     ) -> np.ndarray:
         """Return the cascade magnitude in dB at freqs_hz (configuration / telemetry use)."""
         try:
-            w = 2.0 * np.pi * np.asarray(freqs_hz, dtype=np.float64) / float(sample_rate)
-            z1 = np.exp(-1j * w)
-            z2 = z1 * z1
-            total = np.zeros(w.shape[0], dtype=np.float64)
-            for row in np.asarray(sos, dtype=np.float64):
-                num = row[0] + row[1] * z1 + row[2] * z2
-                den = row[3] + row[4] * z1 + row[5] * z2
-                mag = np.maximum(np.abs(num / den), HighPassSosDesigner.MAG_FLOOR)
-                total += HighPassSosDesigner.DB_PER_DECADE * np.log10(mag)
-            return total
+            return SosResponseEvaluator.s_MagnitudeDb(sos, freqs_hz, sample_rate)
         except Exception as exc:
             raise RuntimeError("HighPassSosDesigner.s_EvaluateMagnitudeDb failed") from exc
         finally:

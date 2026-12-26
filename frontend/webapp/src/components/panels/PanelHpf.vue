@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { drawHpfCurve } from '../../workstation/eqCanvas';
+import { drawHpfCurve } from '../../workstation/hpfCanvas';
 import { setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
 

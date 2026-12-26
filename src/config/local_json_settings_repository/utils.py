@@ -10,7 +10,8 @@ from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
+from src.dsp_nodes.eq import EqParameterConfig
 
 
 def Config_Reject_Non_Finite_Constant(raw_token: str) -> object:
@@ -74,6 +75,19 @@ def Config_Try_Parse_Settings_File(
             f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",
             code=StatusCode.ERROR,
         )
+    finally:
+        pass
+
+
+def Config_Is_Eq_Usable(document: UserSettingsDocument) -> bool:
+    """Return False when the eq node would refuse the saved equalizer values."""
+    try:
+        equalizer = document.m_get_nodes().get(NodeIds.EQ)
+        if equalizer is None:
+            return True
+        return EqParameterConfig().m_check_consistency(equalizer.m_get_params()).m_is_ok()
+    except Exception:
+        return False
     finally:
         pass
 

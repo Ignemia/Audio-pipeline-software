@@ -6,6 +6,7 @@ from src.dsp_nodes.catalog_entry import CatalogEntry
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
 from src.dsp_nodes.compressor import CompressorConstants, CompressorNode, CompressorParamKeys
 from src.dsp_nodes.denoise import DenoiseConstants, DenoiseNode, DenoiseParamKeys
+from src.dsp_nodes.eq import EqConstants, EqNode, EqParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants, HpfParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
@@ -70,8 +71,8 @@ class DefaultNodeCatalog:
                     CompressorNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.EQ, "Graphic EQ", stub, 6),
-                    PassthroughAudioNode,
+                    NodeMeta(NodeIds.EQ, EqConstants.DEFAULT_NAME, impl, 6, False, EqParamKeys),
+                    EqNode,
                 ),
                 CatalogEntry(
                     NodeMeta(

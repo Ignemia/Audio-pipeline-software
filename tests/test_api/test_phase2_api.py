@@ -149,7 +149,7 @@ class TestPhase2LiveHttpApi:
         """Verify recording start/stop lifecycle, RIFF WAV streaming, guards, and delete."""
         h = LiveApiHarness(tmp_path)
         try:
-            h.m_request_json("PUT", "/api/nodes/eq", {"params": {"trim": -6.02}})
+            h.m_request_json("PUT", "/api/nodes/eq", {"params": {"outGain": -6.02}})
             h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["eq"]})
 
             code, start = h.m_request_json("POST", "/api/recordings/start", {})

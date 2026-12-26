@@ -6,8 +6,8 @@ import { CompressorMacroUiMapper, CompressorUiConstants as CU, LimiterUiConstant
 import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
 import { enterPopupAudition, restoreGeneralMonitor, toggleGeneralMonitorNode } from './wsAudition';
 import { micDeviceIndex, showToast } from './wsBridge';
-import { generateLogFrequencies, resampleGains } from './eqMath';
-import { cancelNodePreview, scheduleNodePreview, syncGlobalSettings, syncLoopbackDevice, syncNodeParams } from './wsSync';
+import { loadEqLibrary } from './eqPresetStore';
+import { cancelNodePreview, refreshEqResponse, scheduleNodePreview, syncGlobalSettings, syncLoopbackDevice, syncNodeParams } from './wsSync';
 import { bridge, deepCopy, globalState, isNodeLocked, nodeStates, popup, ui } from './wsState';
 import { burstPlayer, player } from './wsTransport';
 
@@ -159,20 +159,7 @@ export function applyNodePreset(presetKey: string): void {
   const p = NODE_PRESETS[type][presetKey];
   if (!p) return;
   s._activePreset = presetKey;
-  const presetGains = p.values.gains as number[] | undefined;
-  if (type === 'eq' && presetGains) {
-    const curCount = Number(s.bandCount || 10);
-    const ref = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-    if (curCount === 10) {
-      s.gains = deepCopy(presetGains);
-      s.frequencies = ref;
-    } else {
-      const curFreqs = (s.frequencies as number[]) || generateLogFrequencies(curCount);
-      s.gains = resampleGains(ref, presetGains, curFreqs);
-    }
-  } else {
-    Object.assign(s, deepCopy(p.values));
-  }
+  Object.assign(s, deepCopy(p.values));
   rerender();
   scheduleNodePreview(type, s);
 }
@@ -248,6 +235,10 @@ export function openNodePopup(type: NodeId, shiftKey = false): void {
   temp.mode = popup.configMode;
   popup.tempState = temp;
   enterPopupAudition(type);
+  if (type === 'eq') {
+    void refreshEqResponse();
+    void loadEqLibrary();
+  }
   rerender();
 }
 

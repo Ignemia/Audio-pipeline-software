@@ -1,0 +1,284 @@
+"""Visual equalizer node (Task 14-001)."""
+
+import threading
+
+import numpy as np
+
+from src.dsp_core import (
+    AudioNode,
+    DspBaseConstants,
+    DspLog,
+    IAsyncWorkerNode,
+    IResponseCurveNode,
+    NodeIds,
+    NodeImplementationStatus,
+    ServiceResult,
+    StatusCode,
+)
+from src.dsp_math import BypassCrossfader, DspUnitConverter, ScratchBuffer
+from src.dsp_nodes.eq.eq_constants import EqConstants
+from src.dsp_nodes.eq.eq_design import EqDesign
+from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
+from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
+from src.dsp_nodes.eq.eq_filter_bank import EqFilterBank
+from src.dsp_nodes.eq.eq_node.utils import Eq_Publish_Telemetry
+from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
+from src.dsp_nodes.eq.eq_response_reporter import EqResponseReporter
+from src.dsp_nodes.eq.eq_settings import EqSettings
+
+
+class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
+    """Orchestrates parameters, design and filtering; DSP lives in src/dsp_math."""
+
+    def __init__(
+        self,
+        node_id: str = NodeIds.EQ,
+        name: str = EqConstants.DEFAULT_NAME,
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
+        followed_slot: EqDesignSlot | None = None,
+    ) -> None:
+        """Build the flat node and its first design; with followed_slot, read designs from there."""
+        try:
+            self.__m_config: EqParameterConfig = EqParameterConfig()
+            self.__m_slot: EqDesignSlot = followed_slot or EqDesignSlot()
+            self.__m_worker: EqDesignWorker = EqDesignWorker(self.__m_slot)
+            self.__m_reporter: EqResponseReporter = EqResponseReporter()
+            self.__m_bank: EqFilterBank = EqFilterBank(sample_rate)
+            self.__m_requested: tuple[EqSettings, int] | None = None
+            self.__m_request_lock: threading.Lock = threading.Lock()
+            self.__m_published_design: EqDesign | None = None
+            self.__m_follower: bool = followed_slot is not None
+            self.__m_in_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
+            self.__m_out_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
+            super().__init__(
+                node_id=node_id,
+                name=name,
+                sample_rate=sample_rate,
+                implementation_status=implementation_status,
+            )
+            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            self.m_parameters = self.__m_config.m_snapshot_params()
+            self.__m_request_design()
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing EqNode: {exc}") from exc
+        finally:
+            pass
+
+    def __m_request_design(self) -> bool:
+        """Have the current settings designed if they are new."""
+        try:
+            if self.__m_follower:
+                return False
+            with self.__m_request_lock:
+                if not self.__m_config.m_check_consistency({}).m_is_ok():
+                    return False
+                request = (self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate)
+                if request == self.__m_requested:
+                    return False
+                self.__m_requested = request
+                return self.__m_worker.m_submit(*request)
+        except Exception as exc:
+            raise RuntimeError(f"EQ design request failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_bump_param_version(self) -> int:
+        """A new version (single change or end of a batch) asks for a new design."""
+        try:
+            before = self.m_param_version
+            version = super().m_bump_param_version()
+            if version != before:
+                self.__m_request_design()
+            return version
+        except Exception as exc:
+            DspLog.s_Error("EQ design failed", self.m_node_id, exc=exc)
+            return self.m_param_version
+        finally:
+            pass
+
+    def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Side-effect-free check of one value."""
+        try:
+            parsed = self.__m_config.m_parse(param_name, value)
+            if parsed.m_is_err():
+                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+            return super().m_validate_parameter(param_name, value)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Validation error: {exc}", StatusCode.INVALID_PARAMETER, False
+            )
+        finally:
+            pass
+
+    def m_validate_parameter_batch(self, params: dict[str, object]) -> ServiceResult[bool]:
+        """Every value, then the rules between them."""
+        try:
+            result = super().m_validate_parameter_batch(params)
+            if result.m_is_err():
+                return result
+            consistent = self.__m_config.m_check_consistency(params)
+            return result if consistent.m_is_ok() else consistent
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Validation error: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Validate and store one value; the design follows once the lists agree."""
+        try:
+            parsed = self.__m_config.m_parse(param_name, value)
+            if parsed.m_is_err():
+                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+            canonical = parsed.m_get_data()
+            stored = list(canonical) if isinstance(canonical, list) else canonical
+            self.__m_config.m_store(param_name, canonical)
+            return super().m_set_parameter(param_name, stored)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Failed setting EQ parameter: {exc}", StatusCode.ERROR, False
+            )
+        finally:
+            pass
+
+    def m_get_response_curve(self) -> ServiceResult[dict[str, object]]:
+        """Report for the current settings, computed on the caller's thread and cached."""
+        try:
+            consistent = self.__m_config.m_check_consistency({})
+            if consistent.m_is_err():
+                return ServiceResult.s_Err(consistent.m_get_message(), consistent.m_get_code())
+            return self.__m_reporter.m_get_report(
+                self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"EQ report failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
+        """Redesign for the new rate."""
+        try:
+            result = super().m_set_sample_rate(sample_rate)
+            if result.m_is_ok():
+                self.__m_bank.m_configure(self.m_sample_rate)
+                self.__m_request_design()
+            return result
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Sample rate change failed: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_clear_parameters(self) -> bool:
+        """Restore defaults before hydration."""
+        try:
+            cleared = super().m_clear_parameters()
+            reset = self.__m_config.m_reset_defaults()
+            self.m_parameters = self.__m_config.m_snapshot_params()
+            self.__m_request_design()
+            return cleared and reset
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_reset(self) -> bool:
+        """Zero filter state and cancel a fade."""
+        try:
+            base = super().m_reset()
+            return self.__m_bank.m_reset() and base
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prepare_resume(self) -> int:
+        """Start cold after a bypass; there is no latency to fill."""
+        try:
+            self.__m_bank.m_reset()
+            return 0
+        except Exception as exc:
+            raise RuntimeError(f"EqNode resume failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_start_async_worker(self) -> ServiceResult[bool]:
+        """Start the design thread."""
+        try:
+            if self.__m_follower:
+                return ServiceResult.s_Ok(True)
+            return self.__m_worker.m_start()
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_stop_async_worker(self) -> ServiceResult[bool]:
+        """Stop the design thread and design any request it had not reached.
+
+        A thread too busy to stop in time takes this last request too, so only one designs.
+        """
+        try:
+            if self.__m_follower:
+                return ServiceResult.s_Ok(True)
+            result = self.__m_worker.m_stop()
+            with self.__m_request_lock:
+                self.__m_requested = None
+            self.__m_request_design()
+            return result
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_is_async_worker_running(self) -> bool:
+        """Return True while the thread runs."""
+        try:
+            if self.__m_follower:
+                return False
+            return self.__m_worker.m_is_running()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_create_audition_clone(self) -> AudioNode:
+        """A copy with its own filter state that reads this node's designs."""
+        try:
+            clone = EqNode(
+                node_id=self.m_node_id,
+                name=self.m_name,
+                sample_rate=self.m_sample_rate,
+                implementation_status=self.m_implementation_status,
+                followed_slot=self.__m_slot,
+            )
+            clone.m_sync_from(self)
+            return clone
+        except Exception as exc:
+            raise RuntimeError(f"Failed cloning EqNode: {exc}") from exc
+        finally:
+            pass
+
+    def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
+        """Filter one block."""
+        try:
+            count = int(audio_buffer.shape[0])
+            if count <= 0:
+                return audio_buffer
+            self.__m_in_buf = ScratchBuffer.s_Ensure(self.__m_in_buf, count)
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, count)
+            src, out = self.__m_in_buf[:count], self.__m_out_buf[:count]
+            DspUnitConverter.s_SanitizeInto(audio_buffer, src)
+            design = self.__m_slot.m_read()
+            if (
+                design is not None
+                and self.__m_bank.m_apply(design)
+                and design is not self.__m_published_design
+            ):
+                self.__m_published_design = design
+                Eq_Publish_Telemetry(self.m_telemetry, design)
+            self.__m_bank.m_process_into(src, out, count)
+            return out
+        except Exception as exc:
+            raise RuntimeError(f"EqNode processing failed: {exc}") from exc
+        finally:
+            pass

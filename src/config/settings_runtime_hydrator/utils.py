@@ -1,10 +1,12 @@
-"""Device lookup helpers for SettingsRuntimeHydrator."""
+"""Device lookup and saved parameter helpers for SettingsRuntimeHydrator."""
 
 from src.audio import AudioDeviceDirection, AudioDeviceInfo, DeviceDiscoveryService
+from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
+from src.dsp_core import AudioNode, NodeIds
 from src.dsp_graph import AudioGraphService
 
 
@@ -88,11 +90,59 @@ def Config_Resolve_Saved_Input_Device(
         pass
 
 
+def Config_Split_Saved_Params(
+    live_node: AudioNode,
+    params: dict[str, object],
+) -> tuple[dict[str, object], list[str]]:
+    """Return the saved values the node accepts and one "<node>...: <reason>" per refusal.
+
+    Equalizer values that are fine alone but do not fit together are refused as a group, so
+    the node keeps its own flat curve instead of lists it can never use.
+    """
+    try:
+        nid = live_node.m_get_node_id()
+        valid: dict[str, object] = {}
+        rejected: list[str] = []
+        rejected_keys: set[str] = set()
+        for key, value in params.items():
+            checked = live_node.m_validate_parameter(key, value)
+            if checked.m_is_ok():
+                valid[key] = value
+            else:
+                rejected_keys.add(key)
+                rejected.append(f"{nid}.{key}: {checked.m_get_message()}")
+        if nid == NodeIds.EQ:
+            band_key_rejected = bool(rejected_keys & set(EqPresetLibraryConstants.BAND_KEYS))
+            together = live_node.m_validate_parameter_batch(valid)
+            if band_key_rejected or together.m_is_err():
+                for key in EqPresetLibraryConstants.BAND_KEYS:
+                    valid.pop(key, None)
+                reason = (
+                    together.m_get_message()
+                    if together.m_is_err()
+                    else StateStoreConstants.MSG_SAVED_CURVE_NOT_USED
+                )
+                if together.m_is_err():
+                    rejected.append(
+                        f"{nid}: {reason}; {StateStoreConstants.MSG_SAVED_CURVE_NOT_USED}"
+                    )
+                else:
+                    rejected.append(f"{nid}: {reason}")
+        return valid, rejected
+    except Exception as exc:
+        raise RuntimeError(f"Failed checking saved node parameters: {exc}") from exc
+    finally:
+        pass
+
+
 def Config_Strip_Invalid_Node_Params(
     graph: AudioGraphService,
     document: UserSettingsDocument,
 ) -> tuple[UserSettingsDocument, int]:
-    """Drop saved parameters that the matching live node's validator rejects."""
+    """Drop saved parameters that the matching live node rejects, alone or together.
+
+    An equalizer that loses a part of its curve no longer shows a preset either.
+    """
     try:
         nodes = document.m_get_nodes()
         removed = 0
@@ -101,19 +151,18 @@ def Config_Strip_Invalid_Node_Params(
             if live_node is None:
                 continue
             params = cfg.m_get_params()
-            valid = {
-                key: value
-                for key, value in params.items()
-                if live_node.m_validate_parameter(key, value).m_is_ok()
-            }
+            valid = Config_Split_Saved_Params(live_node, params)[0]
             if len(valid) == len(params):
                 continue
             removed += len(params) - len(valid)
+            curve_lost = nid == NodeIds.EQ and any(
+                key in params and key not in valid for key in EqPresetLibraryConstants.BAND_KEYS
+            )
             nodes[nid] = NodeSettingsModel(
                 node_id=nid,
                 enabled=cfg.m_is_enabled(),
                 mode=cfg.m_get_mode(),
-                active_preset=cfg.m_get_active_preset(),
+                active_preset=None if curve_lost else cfg.m_get_active_preset(),
                 params=valid,
             )
         if removed == 0:

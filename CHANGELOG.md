@@ -9,6 +9,43 @@ once Phase 3 is fully implemented.
 
 ---
 
+# Unreleased
+
+## Voice Presets for the Equalizer (M14 task 14-002, implemented; listening tests open)
+
+- Flat, Radio Host, Voice Clarity, ASMR, Balanced, General Boost, Dynamic Voice, Less Nasal, For Extreme Voices and
+  Walkie Talkie replace the seven old presets. **Pitch configuration** fits four of them to low or high voices.
+- Changing the curve selects Custom. Own curves can be saved, renamed and deleted; presets can be hidden.
+- Reset Defaults keeps your own and hidden presets. If saved presets cannot be read, the file with them is copied first.
+- The spectrum behind the curve uses the curve's dB scale and leaves out the output gain.
+- Settings schema 8: a chosen old preset becomes Custom, the sound stays the same.
+
+## Live Spectrum behind the Equalizer Curve (M15, implemented; hands-on testing open)
+
+- While the equalizer popup is open, the real voice moves behind the curve: a cyan area after the equalizer and a
+  thin gray line before it. **Spectrum** and **View A/B** in the popup header switch them; the browser remembers both.
+- Levels are measured in 1/6 octave bands from two FFT lengths and streamed by `GET /api/spectrum/stream`, only
+  while somebody watches.
+
+## Visual Equalizer (M14, implemented; hands-on testing open)
+
+- The `eq` node replaces its passthrough stub: 3 to 32 bands, -18 to +18 dB (the bottom removes the band),
+  output gain, six curve types in Advanced mode and the monotone spline in Basic.
+- The popup shows the drawn curve and the actual response from the backend, shades removed bands, offers
+  tangent handles and sends drag updates every 40 ms. The simulated spectrum is gone.
+- Settings schema 7: the default curve is flat. A saved curve equal to the old default is flattened once unless
+  a preset was chosen.
+- After the code review: switching curves with removed bands no longer bangs, tangent handles are heard on a flat
+  curve, handles stay reachable and no longer cover points, crowded bands of old saves are spread to 4.9 Hz,
+  removals work at low sample rates, and the offline equalizer refuses settings that disagree with each other.
+- Bypassing the equalizer no longer clicks. A damaged saved curve starts flat and the file is kept.
+- Importing a file with an unusable equalizer curve keeps the current curve and preset and reports the refused values.
+- Importing an equalizer curve without a preset name shows it as Custom; a preset name without its curve is refused.
+- The presets that set up all filters at once now use the equalizer voice presets, in your pitch configuration.
+- The popup says when the curve or the spectrum is missing, and whether no live audio arrives or nobody speaks.
+
+---
+
 # v0.1.0-pre-alpha.1 (2026-12-21) - first release
 
 Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.

@@ -195,7 +195,7 @@ class DiagnosticsBootstrapper:
                     self.__m_capture.m_set_providers(
                         self.__m_trace.m_get_recent_packets, self.c_LogWindow
                     )
-                    pipeline.m_set_tap_sink(self.__m_capture)
+                    pipeline.m_add_tap_sink(self.__m_capture)
                     self.__m_pipeline = pipeline
                     self.__m_print_telemetry_banner()
                     RuntimeLog.s_Debug(
@@ -283,8 +283,8 @@ class DiagnosticsBootstrapper:
             self.__m_load.m_stop()
             if self.__m_capture is not None:
                 self.__m_capture.m_stop()
-            if self.__m_pipeline is not None:
-                self.__m_pipeline.m_set_tap_sink(None)
+                if self.__m_pipeline is not None:
+                    self.__m_pipeline.m_remove_tap_sink(self.__m_capture)
             if self.__m_trace is not None:
                 self.__m_trace.m_stop()
             if self.__m_probe is not None:

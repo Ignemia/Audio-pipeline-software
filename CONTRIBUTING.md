@@ -8,7 +8,7 @@ Thank you for contributing to ResonantAudio! Please follow these guidelines to e
 
 ### 1. Prerequisites
 - **Python 3.12–3.14** (64-bit; CI requires Windows 3.12–3.14; 3.15 is informational because onnxruntime/Silero has no wheel yet, `KD-012`)
-- **Node.js 22** (only for frontend changes in `frontend/webapp/` or `frontend/docs-deck/`)
+- **Node.js 22.18 or later** (only for frontend changes in `frontend/webapp/` or `frontend/docs-deck/`; the webapp tests run TypeScript directly with `node --test`)
 - **Git**
 - A working microphone and headphones (to prevent audio feedback loops during testing)
 - A virtual audio cable driver (e.g. VB-Audio Virtual Cable) installed on your system

@@ -1,5 +1,7 @@
 """Geometry, node cases and limits for the click-free bypass tests (Task 10-002, KD-021)."""
 
+from typing import ClassVar
+
 from src.dsp_core import NodeIds
 from src.dsp_nodes.denoise import DenoiseParamKeys
 
@@ -21,6 +23,10 @@ class BypassTestConstants:
     ALLOC_BLOCKS: int = 1000
     ALLOC_LIMIT_BYTES: int = 8192
 
+    # Ten default bands: all lifted by 6 dB, and one curve that removes the three lowest bands.
+    EQ_BOOST_DB: tuple[float, ...] = (6.0,) * 10
+    EQ_REMOVED_DB: tuple[float, ...] = (-18.0,) * 3 + (0.0,) * 7
+
     # (node id, advanced parameters) for every node that blends its bypass.
     NODE_CASES: tuple[tuple[str, dict[str, object]], ...] = (
         (NodeIds.HPF, {}),
@@ -36,6 +42,8 @@ class BypassTestConstants:
         (NodeIds.OUTPUT, {"gain": 1.5, "outputCap": 0.0}),
         (NodeIds.SPEECH_GATE, {}),
         (NodeIds.SPEECH_GATE, {"lookahead": 20}),
+        (NodeIds.EQ, {"gains": EQ_BOOST_DB}),
+        (NodeIds.EQ, {"gains": EQ_REMOVED_DB}),
         (NodeIds.DENOISE, {}),
         (NodeIds.DENOISE, {DenoiseParamKeys.STABILITY_MS: 20.0}),
     )
@@ -50,7 +58,14 @@ class BypassTestConstants:
         NodeIds.HPF,
         NodeIds.COMP,
         NodeIds.LIMITER,
+        NodeIds.EQ,
     )
+
+    # Parameters that make a node change the sound enough to hear a hard switch.
+    AUDIBLE_PARAMS: ClassVar[dict[str, dict[str, object]]] = {
+        NodeIds.GATE: {"lookaheadMs": 20.0},
+        NodeIds.EQ: {"gains": EQ_BOOST_DB},
+    }
 
     WARM_S: float = 0.5
     BYPASS_S: float = 0.3

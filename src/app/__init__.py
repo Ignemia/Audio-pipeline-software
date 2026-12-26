@@ -29,6 +29,7 @@ from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import MainEntryPoint
 from src.app.running_game_detector import RunningGameDetector
 from src.app.settings_api_wiring import SettingsApiWiring
+from src.app.spectrum_bootstrapper import SpectrumBootstrapper
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 
 __all__ = [
@@ -45,6 +46,7 @@ __all__ = [
     "MainEntryPoint",
     "DenoiseApiWiring",
     "SettingsApiWiring",
+    "SpectrumBootstrapper",
     "SpeechGateApiWiring",
     "AppRestartService",
     "ChainDelayReporter",

@@ -2,6 +2,7 @@
 
 from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audio_pipeline_service import AudioPipelineService
+from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.audition_selection import AuditionSelection
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
@@ -31,4 +32,5 @@ __all__ = [
     "PipelineBlockOutput",
     "PipelineFaultSummary",
     "AudioPipelineService",
+    "AudioTapFanOut",
 ]

@@ -2,8 +2,12 @@
 
 import json
 
+import numpy as np
+
 from src.api import SsePacketSerializer, TelemetryStreamConstants, TelemetryStreamPacketKeys
 from src.dsp_core import VoiceActivityEvent, VoiceActivityReason, VoiceActivityState
+from src.visualizer import SpectrumFrame
+from tests.support.fake_spectrum_source import FakeSpectrumSource
 
 
 class TestSsePacketSerializer:
@@ -146,6 +150,43 @@ class TestSsePacketSerializer:
             assert b"id:" not in frame
             data = frame.decode().split("data: ")[1].strip()
             assert len(json.loads(data)["nodes"]) == 2
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_spectrum_frame_has_every_key_and_rounded_levels(self) -> None:
+        """The spectrum message is exactly the six keys, levels to 0.1 dB."""
+        try:
+            source = FakeSpectrumSource()
+            picture = source.m_next_frame()
+            assert picture is not None
+            frame = SsePacketSerializer.s_SpectrumFrame(picture, 5)
+            assert frame.startswith(b"id: 5\nevent: spectrum\ndata: ")
+            assert frame.endswith(b"}\n\n")
+            assert json.loads(frame.decode("utf-8").split("data: ", 1)[1]) == {
+                "v": 1,
+                "seq": 5,
+                "active": False,
+                "freqs_hz": [100.0, 1000.0],
+                "before_db": [-20.0, -30.1],
+                "after_db": [-14.0, -120.0],
+            }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_spectrum_frame_stays_valid_json_with_non_finite_values(self) -> None:
+        """NaN and infinity become the level floor, so the client only ever gets numbers."""
+        try:
+            broken = np.array([np.nan, np.inf, -np.inf], dtype=np.float32)
+            picture = SpectrumFrame(True, np.array([50.0, np.nan, 200.0]), broken, broken)
+            frame = SsePacketSerializer.s_SpectrumFrame(picture, 1)
+            assert b"NaN" not in frame and b"Infinity" not in frame
+            body = json.loads(frame.decode("utf-8").split("data: ", 1)[1])
+            assert body["before_db"] == body["after_db"] == [-120.0, -120.0, -120.0]
+            assert body["freqs_hz"] == [50.0, 0.0, 200.0]
         except Exception:
             raise
         finally:

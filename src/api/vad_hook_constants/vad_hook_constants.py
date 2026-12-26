@@ -21,7 +21,6 @@ class VadHookConstants:
     TEST_HOLD_MAX_MS: int = 5000
     TEST_HOLD_DEFAULT_MS: int = 500
     DRAIN_TIMEOUT_S: float = 0.5
-    STOP_JOIN_TIMEOUT_S: float = 1.0
     THREAD_NAME: str = "ResonantVadHookBroadcaster"
     KEY_ACTIVE: str = "active"
     KEY_HOLD_MS: str = "hold_ms"

@@ -1,4 +1,4 @@
-"""Audio-thread sink receiving the output of a node (debug captures)."""
+"""Audio-thread sink receiving the output of a node (debug captures, live spectrum)."""
 
 from abc import ABC, abstractmethod
 
@@ -6,7 +6,11 @@ import numpy as np
 
 
 class IAudioTapSink(ABC):
-    """Implementations must not allocate, lock or block: they run on the audio thread."""
+    """Implementations must not allocate, lock or block: they run on the audio thread.
+
+    Within one block the raw input is offered first, then every node in processing order. A node
+    never changes its input, so the block offered before a node stays what that node received.
+    """
 
     @abstractmethod
     def m_is_armed(self) -> bool:

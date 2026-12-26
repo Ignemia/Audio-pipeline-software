@@ -1,8 +1,10 @@
 import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import { CompressorUiConstants, LimiterUiConstants } from './dspUiConstants';
+import { DEFAULT_CURVE_TYPE } from './eqCurveTypes';
+import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline';
 
-export const SETTINGS_SCHEMA_FALLBACK_VERSION = 6;
+export const SETTINGS_SCHEMA_FALLBACK_VERSION = 8;
 
 export const WIN_BOUNDS = {
   MIN_W: 720,
@@ -106,10 +108,10 @@ export function createDefaultNodeStates(): NodeStateMap {
       bypassed: false,
     },
     eq: {
-      mode: 'basic', bandCount: 10,
-      frequencies: [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
-      gains: [-14.0, -8.0, -5.0, -6.0, -2.0, 1.0, 4.0, 6.0, 2.5, 0.0],
-      curveType: 'bezier', lockHorizontal: true, lockVertical: false, outGain: 0.0, bypassed: false,
+      mode: 'basic', bandCount: DEFAULT_BANDS, frequencies: [...NAMED_BANDS[DEFAULT_BANDS]],
+      gains: new Array<number>(DEFAULT_BANDS).fill(0), slopes: new Array<number>(DEFAULT_BANDS).fill(0),
+      slopeManual: new Array<number>(DEFAULT_BANDS).fill(0),
+      curveType: DEFAULT_CURVE_TYPE, lockHorizontal: true, lockVertical: false, outGain: 0.0, bypassed: false,
     },
     limiter: {
       mode: 'basic',

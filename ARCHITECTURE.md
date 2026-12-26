@@ -19,7 +19,7 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
 
 1. **Everything Is a Class**:
    - No module-level standalone functions are permitted.
-   - Domain logic is partitioned into decoupled services (`DeviceDiscoveryService`, `VirtualCableInstallerService`, `AudioStreamService`, `GraphTopologyService`, `AuditionRouterService`, `TelemetryService`, `RtaSpectrumService`, `McpConnectorService`, etc.).
+   - Domain logic is partitioned into decoupled services (`DeviceDiscoveryService`, `VirtualCableInstallerService`, `AudioStreamService`, `GraphTopologyService`, `AuditionRouterService`, `TelemetryService`, `SpectrumAnalyzerService`, `McpConnectorService`, etc.).
    - All constants, magic numbers, UI strings, and formulas are encapsulated inside dedicated `Enum` classes, `Constants` classes, or `Formula` utility classes.
 2. **Every Method Has an Explicit Output (No `-> None`)**:
    - Every method (aside from Python's `__init__`) must return an explicit typed value.
@@ -144,9 +144,9 @@ modules, one responsibility each:
 
 | Class group | File | Responsibility (and what it deliberately does *not* do) |
 | :--- | :--- | :--- |
-| `SettingsExportService`, `SettingsExportSections`, `SettingsExportConstants` | `src/config/export_service.py` | Projects `UserSettingsDocument.to_dict()` into a stamped, **audio-only** document (`global`, `nodes`, `graph.active_nodes+edges`, `layout.node_positions`), and renders the download filename / `Content-Disposition`. Stateless, no file I/O, no HTTP. `ui`, `graph.audition` and `saved_at_iso` are **never** emitted. |
+| `SettingsExportService`, `SettingsExportSections`, `SettingsExportConstants` | `src/config/export_service.py` | Projects `UserSettingsDocument.to_dict()` into a stamped, **audio-only** document (`global`, `nodes`, `eq_presets`, `graph.active_nodes+edges`, `layout.node_positions`), and renders the download filename / `Content-Disposition`. Stateless, no file I/O, no HTTP. `ui`, `graph.audition` and `saved_at_iso` are **never** emitted. |
 | `ImportAction`, `SettingsImportEntry`, `SettingsImportReport`, `ReportValueFormatter`, `ImportReportConstants`, `ImportReportJsonKeys` | `src/config/import_report.py` | The report vocabulary the GUI renders: one entry per examined field (`path`/`action`/`from`/`to`/`reason`), per-action counts, notes, bounded to `MAX_REPORT_ENTRIES = 200` while still counting what it dropped. Performs no merge, clamp or persistence work of its own. |
-| `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver`, `ImportDomainMessages` | `src/config/import_domains.py` | Maps a settings path to the value space **already owned** by a node or model, naming the constant instead of repeating the number (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`, `LevelStageConstants.MIN_CAP_DB`). Passthrough stub nodes (`denoise`, `eq`, `anc_input`, `anc_filter`) publish no schema, so they get **type-only** domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`. Drift-guarded: all `84` `DEFAULT_NODE_PARAMS` keys must resolve. |
+| `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver`, `ImportDomainMessages` | `src/config/import_domains.py` | Maps a settings path to the value space **already owned** by a node or model, naming the constant instead of repeating the number (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`, `LevelStageConstants.MIN_CAP_DB`). Passthrough stub nodes (`anc_input`, `anc_filter`) publish no schema, so they get **type-only** domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`. Drift-guarded: all `107` `DEFAULT_NODE_PARAMS` keys must resolve. |
 | `TolerantSettingsLoader`, `SettingsImportService`, `SettingsImportConstants`, `ImportReportPaths`, `ImportClassification` | `src/config/import_service.py` | Migrate (`SettingsSchemaMigrator`) → deep-merge onto the **current** document → per-field clamp / reject → report → hand the merged document to an injected callback. The loader is side-effect-free; the service never imports the repository, the graph or the worker. |
 
 **The apply-then-persist boundary is a seam, not a dependency.** `SettingsImportService.import_payload(payload,
@@ -169,7 +169,7 @@ Turning a node off or on is a 20 ms fade instead of a cut, and a node that comes
 - **Saved values**: `AudioNode.m_restore_parameter` is called when a saved value fails to apply. The default tries again; a node may keep a choice that is not available on this machine (speech gate backend, `KD-039`).
 - **Strategy**: `AudioNode` owns an `IBypassTransition`. Each `m_process` call runs `m_begin_block(enabled)`, then, unless the answer is `PASSTHROUGH`, `m_process_core` and `m_finish_block(dry, wet)`. On `RESUME` it first calls the node's `m_prepare_resume()` and passes the returned warm-up to `m_start_warmup()`.
 - **Implementations**: `HardBypassSwitch` (`src/dsp_core`, default, stateless) and `BypassCrossfader` (`src/dsp_math`). The interface is in `dsp_core` because `AudioNode` drives it and `dsp_core` may import nothing; the blend is in `dsp_math` because it is a formula.
-- **Opting in**: one line in the node's constructor, `self.m_install_bypass_transition(BypassCrossfader(sample_rate))`. Today: `hpf`, `gate`, `comp`, `limiter`, `aec`. How to add a node: [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+- **Opting in**: one line in the node's constructor, `self.m_install_bypass_transition(BypassCrossfader(sample_rate))`. Today: `hpf`, `gate`, `comp`, `limiter`, `aec`, `denoise`, `eq`, and the three nodes named above. How to add a node: [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 - **Threading**: the transition runs only on the DSP worker. It allocates only if a block is larger than its 8192-sample buffer.
 
 Behaviour: [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) §1.1. Reasons and measurements: [`m10_002_click_free_bypass_plan.md`](./docs/plans/m10_002_click_free_bypass_plan.md).
@@ -228,8 +228,8 @@ The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 w
    - The audio graph is represented as a Directed Acyclic Graph (DAG).
    - Any link connection, disconnection, or rearrangement automatically re-computes the execution order via topological sort:
      $$\text{DAG} \rightarrow \text{Topological Order} \rightarrow [N_1, N_2, \dots, N_k]$$
-   - Default graph (Settings Schema V4, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{Echo Cancellation} \rightarrow \text{High Pass} \rightarrow \text{Speech Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{Output}$.
-   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`eq`, `anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (user-requested base flow, 2026-12-08; the full workstation chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output`, with `denoise` directly after the speech gate since 2026-12-22. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
+   - Default graph (Settings Schema V8, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{Echo Cancellation} \rightarrow \text{High Pass} \rightarrow \text{Speech Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{Output}$.
+   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output` (user-requested base flow, 2026-12-08, with `eq` since M14; the full workstation chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output`, with `denoise` directly after the speech gate since 2026-12-22. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
 
 ### 4.1 Basic vs. Advanced Mode Inheritance & Override Rules
 
@@ -292,7 +292,7 @@ Every cycle produces a `PipelineTelemetry` packet:
 
 ## 6a. Live Telemetry Stream (M04, Server-Sent Events)
 
-`GET /api/telemetry/stream` pushes the newest `PipelineTelemetryPacket` (the unchanged `/api/telemetry/snapshot` dictionary) at 30 Hz inside a versioned envelope `{"v":1,"seq","t_ns","data":{...},"rta":null}` (RTA stays `null` until M15).
+`GET /api/telemetry/stream` pushes the newest `PipelineTelemetryPacket` (the unchanged `/api/telemetry/snapshot` dictionary) at 30 Hz inside a versioned envelope `{"v":1,"seq","t_ns","data":{...},"rta":null}` (`rta` stays `null`; the live spectrum has its own stream, section 6b).
 
 - **Publisher**: `TelemetryStreamService` runs one daemon thread; it reads the collector through the read-only `ITelemetryPacketSource` (a non-consuming peek, so it coexists with the snapshot endpoint), skips duplicate `timestamp_ns`, serializes once (`SsePacketSerializer`) and broadcasts through `SseClientRegistry` into per-client `SseClientChannel` queues (capacity 2, drop-oldest, never blocking the publisher).
 - **Clients**: one handler thread per connection (max 8, the 9th gets HTTP 503), `: ping` keep-alive every 15 s, 5 s socket write timeout drops stalled clients; `HttpControlServerService.m_stop` stops the stream first, which wakes every blocked handler.
@@ -317,32 +317,55 @@ Two logging lanes, one log. Nothing in `src/` used `logging` before this task.
 
 ---
 
-## 6b. Real-Time Analyzer (RTA) Spectrum Visualization Pipeline (planned, M15)
+## 6b. Live Spectrum (M15)
 
-A core requirement is displaying the user's voice spectrum **directly over the Graphic EQ**:
+The data path of the live spectrum behind the equalizer curve:
 
 ```
-[DSP Buffer: 48kHz, mono]
-         │
-         ▼
-[Downsample / Windowing Buffer (e.g., 2048 samples)]
-         │
-         ▼ (Hann Window applied)
-[Fast Fourier Transform (np.fft.rfft)]
-         │
-         ▼
-[Magnitude to Decibels: 20 * log10(abs(fft) + 1e-7)]
-         │
-         ▼
-[Frequency Bin Grouping / Smoothing (Exponential Moving Average)]
-         │
-         ▼ (Planned: streamed to the browser canvas via /api/telemetry/stream once M04/M15 land)
-[EQ Overlay Plot: Frequencies vs dB with interactive EQ Faders]
+audio thread
+  -> AudioTapFanOut
+  -> SpectrumTap (two ring buffers)
+  -> SpectrumAnalyzerService (reads the tap through ISpectrumAudioReader)
+  -> SpectrumStreamService
+  -> GET /api/spectrum/stream
+  -> second canvas behind the equalizer curve
 ```
 
-### Visual Smoothing
-- **Attack / Decay**: Instantaneous rise on vocal transients, smooth exponential decay (~300ms release) to avoid visual jitter.
-- **Logarithmic Frequency Scale**: Ranging from $20\text{ Hz}$ to $20\text{ kHz}$ aligned with the graphic EQ center frequencies ($31\text{ Hz}, 63\text{ Hz}, 125\text{ Hz}, \dots, 16\text{ kHz}$).
+- **Before**: the block offered just before `eq` in the same pass. No lookup in the graph, always aligned, safe while rewiring.
+- **Fan-out**: the set of armed listeners is fixed at the start of a block, or a debug capture armed mid-block would start without `raw`. Each listener has its own `try`.
+- **Ring buffers**: they drop the newest data when full. The reader takes equal amounts from both, keeps its own history, and flushes both after an overrun, a rate change or a start. `m_reset` is never called while armed.
+- **Start and stop**: one lock around viewer count and thread, never taken by the thread; the old thread is joined before a new one starts.
+- **Messages**: `{"v":1,"seq":n,"active":true,"freqs_hz":[...],"before_db":[...],"after_db":[...]}`. Frequencies are in every message, since a slow or second viewer would miss a single one. Both sides are always sent. Messages continue while inactive, so a closed popup is noticed at once.
+- **Stale**: after the longer of 0.25 s and two blocks: a block can last 1 s at 8 kHz.
+- **Failure**: when the picture cannot be computed, no message is sent and the error is logged once; it is not shown as silence.
+- **Shared by all streams**: `BaseSseStreamService` and `SseStreamConstants` hold the headers, timing and queue size.
+
+---
+
+## 6d. Visual Equalizer (M14)
+
+`src/dsp_nodes/eq` designs nothing on the audio thread, and the browser computes no curve:
+
+1. `EqNode` checks a parameter batch for consistency and hands the newest settings to `EqDesignWorker`. Its thread is
+   a `WorkerThread`; when no thread is running, the caller designs.
+2. `EqDesigner` draws the chosen curve (`dsp_math` interpolators) and fits bells and shelves to it
+   (`EqGainFitter`, `EqSectionDesigner`); `EqRemovalDesigner` adds elliptic band-stops for removed bands.
+3. `EqDesignSlot` publishes the design; `EqFilterBank` crossfades to it over 20 ms. The A/B audition copy
+   reads the same slot.
+4. `IResponseCurveNode.m_get_response_curve` reports the drawn and actual lines (`EqResponseReporter` computes and
+   keeps the newest report), which the API adds to the node state as `response`.
+5. A bypass fades through `BypassCrossfader`, like in the other nodes.
+
+**Preset library (Task 14-002).** `EqPresetCatalog` holds the built-in curves. Own presets and hidden built-in ones are in the section `eq_presets` of the settings file (schema 8). `EqPresetSectionReader` reads that section for loading and for import, `EqCurveImportRules` keeps an imported equalizer curve and its preset name together, `EqPresetRules` checks names and curves, and `EqPresetLibraryService` makes and saves every change in one step. `EqPresetController` serves it:
+
+| Route | Action |
+| :--- | :--- |
+| `GET /api/eq/presets` | List the built-in and own presets |
+| `POST /api/eq/presets` | Save a curve under a name |
+| `PUT /api/eq/presets/<id>` | Rename an own preset, hide or show any preset except Flat |
+| `DELETE /api/eq/presets/<id>` | Delete an own preset |
+
+**Damaged settings.** Presets that cannot be read are left out, and the file is copied to `settings.damaged-presets.json`. A saved curve whose lists do not fit together starts flat with a warning, and the file is copied to `settings.damaged-equalizer.json`.
 
 ---
 
@@ -396,7 +419,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | `src/dsp_core` | Contracts (`AudioNode` with its guarded `process()` template + `apply_parameter_batch()`, `ServiceResult`, `StatusCode`, bypass contract `IBypassTransition` / `BypassAction` / `HardBypassSwitch`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), fault containment (`NodeFaultState`, `NodeFaultConstants`, `DspErrorText`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
 | `src/common` | General helpers without any audio in them: `WorkerThread` (one background thread that can be stopped and started without ever running twice; use it for every new background loop), `TextEnum` (options read from text), `JsonNumber` (strict numbers from requests and files), `PresetCatalog` (preset lookup), `AtomicFileWriter`, `FileDigest`, `VerifiedFileFetcher` (download with a pinned SHA-256), `VisibleCommandRunner` and `ServiceActionCli` for the tools, `NodeIdNormalizer` | `dsp_core` |
 | `src/win32` | Windows calls through ctypes: `ComMethodCaller`, `GuidStruct`, `WindowsComApartmentScope`, `ProcessHandle`, `AudioThreadPriority`. Importing it is safe on every system | `dsp_core` |
-| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` with a linear or raised-cosine curve), `SwitchableSosFilter` (base of the detector filters in the gate and compressor), click-free node bypass (`BypassCrossfader`), and parts for heavy filters: `DryWetMixer` (click-free mix when the processed signal comes late), `SilenceSleepController` (rest while only silence arrives), `LateHopMonitor` (compute times and misses) | `dsp_core` |
+| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` with a linear or raised-cosine curve), `SwitchableSosFilter` (base of the detector filters in the gate and compressor), click-free node bypass (`BypassCrossfader`), and parts for heavy filters: `DryWetMixer` (click-free mix when the processed signal comes late), `SilenceSleepController` (rest while only silence arrives), `LateHopMonitor` (compute times and misses). For the equalizer: curve interpolators (`ICurveInterpolator`, `CurveInterpolatorFactory`), `EqGainFitter`, `EqSectionDesigner`, `SosResponseEvaluator`. For the spectrum: `BandPowerAnalyzer`, `BlendedBandAnalyzer`, `DecayBallistics` | `dsp_core` |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `dsp_core`, `dsp_math` |
 | `src/dsp_inference` | Model inference shared by nodes: `OnnxSessionHost` (CPU or DirectML), pinned model files (`ModelAssetCatalog`, `ModelAssetLocator`), graphics adapter detection (`GpuAdapterProbe`), and the separate Inworld process (`SharedHopChannel`, `InworldHopHandler`, `InworldRuntimeLocator`; `DelayedHopHandler` holds what the CUDA and Mac handlers share). It must load without SciPy, because the Inworld process has none, so `dsp_math` is out of bounds | `dsp_core`, `common`, `win32` |
 | `src/dsp_nodes` | Node implementations and `DefaultNodeCatalog` (the single node list) | `dsp_core`, `dsp_math`, `dsp_output_controls`, `dsp_inference`, `common`, `win32` |
@@ -424,7 +447,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 ---
 
-> **Current default chain (2026-12-09, user decision 20261208-002/003, not re-litigated):** `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output`; the pipeline is user-rewirable. Per-milestone as-built plans: `docs/plans/m*_asbuilt.md` (deck Plan tab).
+> **Current default chain (2026-12-09, user decision 20261208-002/003, not re-litigated; `eq` joined with M14):** `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output`; the pipeline is user-rewirable. Per-milestone as-built plans: `docs/plans/m*_asbuilt.md` (deck Plan tab).
 
 ## 11. Directory Structure
 
@@ -478,17 +501,17 @@ resonant-audio/
 ├── installer/                  # Packaging placeholder (M21)
 └── src/
     ├── __init__.py
-    ├── api/                    # one class per directory (49): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (54): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants,
-    │   base_api_controller, browser_audio_stream_service, controller_constants, debug_controller,
-    │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, graph_controller,
+    │   base_api_controller, base_sse_stream_service, browser_audio_stream_service, controller_constants, debug_controller,
+    │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, eq_preset_controller, graph_controller,
     │   graph_edge_parser, graph_edge_parser_constants, health_controller, host_origin_guard,
     │   http_control_server_service, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, input_reconnect_constants, input_reconnect_pass, mime_type_catalog, model_controller,
     │   model_download_service, output_reconnect_supervisor, output_routing_constants, output_routing_controller,
     │   profile_controller, recording_controller, resonant_http_request_handler, settings_controller,
-    │   settings_layout_updater,
-    │   sse_client_channel, sse_client_registry, sse_packet_serializer, static_asset_service, telemetry_controller,
+    │   settings_layout_updater, spectrum_stream_constants, spectrum_stream_service,
+    │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
     │   vad_hook_broadcaster_service, vad_hook_constants, vad_hook_controller
     ├── audio/                  # one class per directory (52): engine, devices, ring/stream, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
@@ -508,7 +531,7 @@ resonant-audio/
     ├── dsp_core/               # Contracts: StatusCode, ServiceResult, AudioNode, NodeTelemetry, capability interfaces,
     │   │                       #   NodeRegistry, NodeIds, NodeMeta, NodeFaultState circuit breaker (no dependencies)
     │   │                       #   IAsyncWorkerNode, IFixedModelNode, IDenoiseStatusSource, ILatencyReportingNode,
-    │   │                       #   IGateStateSource, IUpstreamGateAware
+    │   │                       #   IGateStateSource, IUpstreamGateAware, IResponseCurveNode
     │   │                       #   IBypassTransition, HardBypassSwitch (node bypass)
     │   │                       #   DspLog facade, IDspLogSink, DspEventRing, DspObjectRing, DspEventCatalog,
     │   │                       #   DspComponentRegistry, IAudioTapSink (logging lanes and debug tap, section 6c)
@@ -520,6 +543,11 @@ resonant-audio/
     │   │                       #   CascadedBoxSmoother, TruePeakOversampler, KWeightingLoudnessMeter, HighPassSosDesigner,
     │   │                       #   SmoothedHighPassCascade, HighPassSlopeCrossfader, ParametricCrossfader, BypassCrossfader,
     │   │                       #   SwitchableSosFilter, DryWetMixer, SilenceSleepController, LateHopMonitor
+    │   │                       #   Equalizer: CurveKnots, ICurveInterpolator, CurveInterpolatorFactory,
+    │   │                       #   MonotoneSplineInterpolator, CatmullRomInterpolator, BSplineInterpolator,
+    │   │                       #   PolylineInterpolator, CircularArcInterpolator, HandleSplineInterpolator,
+    │   │                       #   EqGainFitter, EqSectionDesigner, SosResponseEvaluator
+    │   │                       #   Spectrum: BandPowerAnalyzer, BlendedBandAnalyzer, DecayBallistics
     │   │                       #   (depends on dsp_core)
     │   └── (one class per file)
     ├── dsp_inference/          # one class per directory (23): Model inference shared by nodes (section 10); no dsp_math, loads without SciPy
@@ -573,9 +601,14 @@ resonant-audio/
     │   │                          denoise_speed_check, denoise_status_reporter, denoise_stream_aligner,
     │   │                          denoise_telemetry_keys, dpdf_net_engine, fast_enhancer_engine,
     │   │                          i_denoise_engine_factory, inworld_engine, mlx_inworld_engine, paired_hop_engine
-    │   └── (planned: eq/, anc_input/, anc_filter/, custom_node/)
+    │   ├── eq/             # eq_band_layout, eq_constants, eq_design, eq_design_slot, eq_design_worker, eq_designer,
+    │   │                          eq_filter_bank, eq_node, eq_param_keys, eq_parameter_config, eq_preset_catalog,
+    │   │                          eq_removal_designer, eq_response_reporter, eq_settings, eq_telemetry_keys,
+    │   │                          eq_voice_preset
+    │   └── (planned: anc_input/, anc_filter/, custom_node/)
     ├── dsp_graph/              # AudioGraphService (DAG, Kahn sort), AudioPipelineService (audition, crossfade),
-    │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state)
+    │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state),
+    │   │                       #   AudioTapFanOut (one tap for several listeners)
     │   └── (one class per file)
     ├── dsp_cli/                # Offline per-node runner (arguments, settings loader, WAV I/O, block renderer, report writer)
     ├── diagnostics/            # one class per directory: RuntimeLog (static, RAM buffer, 10 s sync), RuntimeLogBuffer/Record/
@@ -584,16 +617,18 @@ resonant-audio/
     │                           #   TelemetryTraceRecorder, DebugSampleCaptureService, DebugSampleManifest, DebugRetentionPolicy
     │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     ├── (planned, not yet created) hardware/ profiler, scripting/ sandbox API, mcp/ server
-    ├── app/                    # one class per directory (29): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
+    ├── app/                    # one class per directory (30): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, default_pipeline_catalog, denoise_api_wiring, denoise_supervisor,
     │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
-    â”‚   game_warning_theme_constants,
+    │   game_warning_theme_constants,
     │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
-    │   running_game_detector, settings_api_wiring, speech_gate_api_wiring
-    ├── config/                 # one class per directory (49):
+    │   running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring
+    ├── config/                 # one class per directory (56):
     │   canvas_layout_constants, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
+    │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
+    │   eq_preset_rules, eq_preset_section_reader,
     │   global_settings_model, i_settings_repository, import_classification, import_domain_messages,
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths,
     │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,
@@ -605,7 +640,7 @@ resonant-audio/
     │   settings_value_domain_resolver, settings_version_archive, state_store_constants, state_store_json_keys,
     │   storage_constants, storage_json_keys, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,
     │   usage_profile_service, user_settings_document
-    └── visualizer/             # meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue  (RTA analyzer planned, M15)
+    └── visualizer/             # i_spectrum_audio_reader, i_spectrum_source, i_telemetry_packet_source, meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, spectrum_analyzer_service, spectrum_constants, spectrum_frame, spectrum_tap, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue, visualizer_package_info
 
 frontend/
     ├── shared/                 # @resonant/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
@@ -635,4 +670,3 @@ tools/
 - For the M09 + stabilization review handoff notes: see [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md).
 - For the Rust migration blueprint (documentation only, nothing implemented): see [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md).
 - For agent pair-programming rules: see [`AGENTS.md`](./AGENTS.md).
-

@@ -1,7 +1,10 @@
 // Port of the bridge persistence calls: global/layout/full-snapshot sync, graph edges, node params,
 // debounced live preview, loopback switching and gate room calibration.
+import { ref } from 'vue';
 import { TOAST_BRIEF_MS } from '../constants/toastConstants';
 import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
+import { createThrottle } from './eqThrottle';
+import { parseResponse, type EqResponse } from './eqView';
 import { onGraphTopologyChanged } from './wsAudition';
 import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
 import { openGlobalPopup } from './wsGlobalPopup';
@@ -25,6 +28,38 @@ import { player, updateTransportAfterStateLoad } from './wsTransport';
 export const PREVIEW_DEBOUNCE_MS = 50;
 let previewTimerId: number | null = null;
 const previewSerials = new Map<NodeId, number>(); // a newer slider preview replaces a waiting one
+
+/** The backend's drawn and actual equalizer lines for the settings last sent. */
+export const eqResponse = ref<EqResponse | null>(null);
+/** True while there are no lines because the backend did not send them. */
+export const eqResponseFailed = ref(false);
+export const EQ_DRAG_INTERVAL_MS = 40;
+
+/** Take the lines of a reply; the last good ones stay when it has none. */
+function takeEqResponse(data: Record<string, unknown> | null): void {
+  const parsed = parseResponse(data?.response);
+  if (parsed) eqResponse.value = parsed;
+  eqResponseFailed.value = eqResponse.value === null;
+}
+
+let eqResponseSerial = 0;
+
+/** Fetch the lines for a newly opened equalizer popup. */
+export async function refreshEqResponse(): Promise<void> {
+  const serial = ++eqResponseSerial;
+  eqResponse.value = null;
+  eqResponseFailed.value = false;
+  if (!bridge.online) return;
+  let data: Record<string, unknown> | null = null;
+  try {
+    const res = await apiCall('GET', '/api/nodes/eq');
+    if (res.ok) data = dataOf(res);
+  } catch {
+    data = null; // the plot then shows the points and says that the curve is missing
+  }
+  if (serial !== eqResponseSerial) return;
+  if (!eqResponse.value) takeEqResponse(data);
+}
 
 export interface GlobalSyncPayload {
   buffer?: string | number;
@@ -219,6 +254,7 @@ async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Pro
       showToast(`Node error: ${messageOf(res, 'Invalid parameter')}`, 'error');
       return false;
     }
+    if (nodeId === 'eq') takeEqResponse(dataOf(res));
     return true;
   } catch {
     return false;
@@ -252,21 +288,43 @@ export function syncNodeParams(
   return send;
 }
 
+/** Send a value that is still being changed; a newer one of the same node takes its place. */
+function sendPreview(nodeId: NodeId, snapshot: NodeBaseState): void {
+  const serial = (previewSerials.get(nodeId) ?? 0) + 1;
+  previewSerials.set(nodeId, serial);
+  void syncNodeParams(nodeId, snapshot, true, () => previewSerials.get(nodeId) !== serial);
+}
+
+// The equalizer is throttled, not debounced, so the sound follows a drag (EQ-U3).
+const eqThrottle = createThrottle<NodeBaseState>(
+  (snapshot) => sendPreview('eq', snapshot),
+  EQ_DRAG_INTERVAL_MS,
+  { now: () => performance.now(), schedule: (run, delayMs) => void window.setTimeout(run, delayMs) }
+);
+
 export function cancelNodePreview(): boolean {
   if (previewTimerId) window.clearTimeout(previewTimerId);
   previewTimerId = null;
+  eqThrottle.cancel();
   return true;
+}
+
+/** Send the waiting equalizer value now, for example at the end of a drag. */
+export function flushNodePreview(): void {
+  eqThrottle.flush();
 }
 
 export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseState | null): boolean {
   if (!bridge.online || !nodeId || !stateObj) return false;
+  const snapshot = deepCopy(stateObj);
+  if (nodeId === 'eq') {
+    eqThrottle.push(snapshot);
+    return true;
+  }
   cancelNodePreview();
-  const snapshotCopy = deepCopy(stateObj);
   previewTimerId = window.setTimeout(() => {
     previewTimerId = null;
-    const serial = (previewSerials.get(nodeId) ?? 0) + 1;
-    previewSerials.set(nodeId, serial);
-    void syncNodeParams(nodeId, snapshotCopy, true, () => previewSerials.get(nodeId) !== serial);
+    sendPreview(nodeId, snapshot);
   }, PREVIEW_DEBOUNCE_MS);
   return true;
 }

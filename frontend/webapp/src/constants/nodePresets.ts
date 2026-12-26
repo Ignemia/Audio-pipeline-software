@@ -42,36 +42,6 @@ export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
   },
   // 1:1 mirror of CompressorPresetCatalog.PRESETS (src/dsp_nodes/compressor/presets.py)
   comp: CompressorPresetUiCatalog.PRESETS,
-  eq: {
-    close: {
-      label: 'Mic Closer to Face · De-Mud & Crisp Presence',
-      values: { gains: [-14.0, -8.0, -5.0, -6.0, -2.0, 1.0, 4.0, 6.0, 2.5, 0.0] }
-    },
-    far: {
-      label: 'Mic Further Away (30–50 cm) · Body Restoration',
-      values: { gains: [-6.0, 0.0, 5.5, 4.0, -5.0, -2.0, 3.0, 6.0, 2.0, -3.0] }
-    },
-    broadcast: {
-      label: 'Pro Broadcast Radio · Chest Warmth & Sheen',
-      values: { gains: [-12.0, -6.0, 4.5, -4.5, -2.5, 0.0, 3.5, 6.0, 3.0, -1.0] }
-    },
-    clarity: {
-      label: 'Podcast Vocal Clarity · De-Ess & Anti-Boxiness',
-      values: { gains: [-12.0, -6.0, -3.0, -5.0, -2.5, 1.5, 4.5, 6.0, -3.5, 2.0] }
-    },
-    bright: {
-      label: 'Bright Speech · Intelligibility & Consonants',
-      values: { gains: [-12.0, -6.0, -2.0, -4.0, -1.5, 2.0, 5.0, 6.5, 4.0, 1.0] }
-    },
-    warm: {
-      label: 'Warm & Rich Vocal · Intimate Podcast Host',
-      values: { gains: [-10.0, -3.0, 5.0, -2.0, -3.0, 0.0, 2.5, 4.0, 1.5, -2.0] }
-    },
-    flat: {
-      label: 'Reset Flat (0.0 dB all bands)',
-      values: { gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    }
-  },
   // 1:1 mirror of LimiterPresetCatalog.PRESETS (src/dsp_nodes/limiter/presets.py)
   limiter: LimiterPresetUiCatalog.PRESETS,
   input: {

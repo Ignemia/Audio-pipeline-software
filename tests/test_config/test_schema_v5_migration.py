@@ -22,7 +22,8 @@ class TestSchemaV4ToV5Migration:
             result = SettingsSchemaMigrator.s_Migrate(document)
             assert result.m_is_ok()
             data = result.m_get_data()
-            assert data is not None and data["schema_version"] == 6
+            assert data is not None
+            assert data["schema_version"] == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             nodes = data["nodes"]
             assert isinstance(nodes, dict)
             return nodes

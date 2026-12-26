@@ -22,18 +22,21 @@ from src.api import (
     OutputReconnectSupervisor,
     OutputRoutingController,
     RecordingController,
+    SpectrumStreamService,
     TelemetryController,
     TelemetryStreamService,
     VadHealthReporter,
     VadHookBroadcasterService,
 )
 from src.app.app_launch_options import AppLaunchOptions
+from src.app.application_launcher.utils import App_Read_Device_Facts
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
 from src.app.settings_api_wiring import SettingsApiWiring
+from src.app.spectrum_bootstrapper import SpectrumBootstrapper
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.audio import (
     AudioEngineConfig,
@@ -94,6 +97,9 @@ class ApplicationLauncher:
             self.__m_telemetry_stream: TelemetryStreamService = TelemetryStreamService(
                 source=self.m_telemetry
             )
+            self.__m_spectrum_stream: SpectrumStreamService = SpectrumBootstrapper.s_Build(
+                self.__m_pipeline
+            )
             self.__m_origin_guard: HostOriginGuard = HostOriginGuard.s_Build(
                 options.m_get_http_host()
             )
@@ -117,7 +123,7 @@ class ApplicationLauncher:
             self.__m_diagnostics.m_attach_engine(
                 self.__m_engine,
                 self.__m_engine.m_output_bus.m_get_status_dict,
-                self.__m_device_facts,
+                lambda: App_Read_Device_Facts(self.__m_state_store),
             )
             self.__m_settings_repo: ISettingsRepository = storage.m_create_settings_repository()
             self.__m_state_store: PipelineStateStoreService = PipelineStateStoreService(
@@ -182,26 +188,6 @@ class ApplicationLauncher:
             ApplicationLauncher.ACTIVE_INSTANCE = self
         except Exception:
             raise
-        finally:
-            pass
-
-    def __m_device_facts(self) -> dict[str, object]:
-        """Return the audio device facts of the stored global settings (for the debug log)."""
-        try:
-            raw = self.__m_state_store.m_get_state_dict().get("global", {})
-            keys = (
-                "input_device_name",
-                "input_device_host_api",
-                "master_output_device",
-                "monitor_output_target",
-                "monitor_device_name",
-                "user_virtual_outputs",
-                "sample_rate",
-                "buffer_size",
-            )
-            return {k: raw.get(k) for k in keys} if isinstance(raw, dict) else {}
-        except Exception:
-            return {}
         finally:
             pass
 
@@ -396,6 +382,7 @@ class ApplicationLauncher:
                     telemetry_stream=self.__m_telemetry_stream,
                     origin_guard=self.__m_origin_guard,
                     vad_hook=self.__m_vad_hook,
+                    spectrum_stream=self.__m_spectrum_stream,
                 )
                 start_res = self.__m_http_server.m_start()
                 if start_res.m_is_err():
