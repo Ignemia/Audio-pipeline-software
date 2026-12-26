@@ -1,4 +1,4 @@
-"""The first page of the specialists' application: programs, runners, stages, steps and goals."""
+"""The page "Settings" of the specialists' application: programs, runners, stages and goals."""
 
 from collections.abc import Callable
 from typing import Any

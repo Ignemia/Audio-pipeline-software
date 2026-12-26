@@ -1,4 +1,4 @@
-"""The third page of the specialists' application: what holds for every program."""
+"""The page "General and data" of the specialists' application: what holds for every program."""
 
 import threading
 from collections.abc import Callable

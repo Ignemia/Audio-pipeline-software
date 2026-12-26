@@ -119,7 +119,7 @@ class SpecialistStudio:
                 row=0, column=0, padx=(2, 26)
             )
             self.__m_tabs: Any = ui.CTkSegmentedButton(
-                head, values=[self.STAGES, self.MODELS, self.GENERAL], command=self.m_show_tab,
+                head, values=[self.MODELS, self.STAGES, self.GENERAL], command=self.m_show_tab,
                 height=34, font=T.s_Font(13), fg_color=T.PANEL, selected_color=T.ACCENT,
                 corner_radius=8, selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.PANEL,
                 unselected_hover_color=T.RAISED, text_color=T.TEXT,
