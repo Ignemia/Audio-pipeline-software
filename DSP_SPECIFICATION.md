@@ -328,7 +328,7 @@ really has. Node id `eq`. Zero added latency. Research: `docs/dsp_research/graph
 
 ### 8.1 Points and settings
 - `bandCount` 3-32; `frequencies` (Hz, 20-20,000, rising, at least 4.9 Hz apart); `gains` (dB, -18 to +18);
-  `outGain` (dB, -18 to +18); `curveType`; `slopes` (dB per octave) and `slopeManual` (0 or 1), one per point;
+  `outGain` (dB, -18 to +18); `curveType`; `slopes` (dB per octave, -96 to +96) and `slopeManual` (0 or 1), one per point;
   `lockHorizontal`, `lockVertical` (popup only).
 - **7 bands:** 60, 150, 400, 1000, 2400, 6000, 15000 Hz. **10 bands:** 31.25, 62.5, 125, 250, 500, 1000, 2000,
   4000, 8000, 16000 Hz. **15 bands:** 25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000,
