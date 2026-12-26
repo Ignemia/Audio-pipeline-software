@@ -18,7 +18,7 @@ export function snapGain(db: number): number {
 
 /** Label of a point that removes its band, or null. */
 export function gainTag(gains: number[], index: number): GainTag | null {
-  if (gains[index] > -EQ_MAX_DB) return null;
+  if (index < 0 || index >= gains.length || !(gains[index] <= -EQ_MAX_DB)) return null;
   if (index === 0) return 'HP';
   return index === gains.length - 1 ? 'LP' : 'CUT';
 }

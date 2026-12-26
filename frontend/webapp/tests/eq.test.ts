@@ -49,6 +49,8 @@ test('EQ-U1: a tag explains itself', () => {
 test('EQ-U1: no tag at the top or just above the bottom', () => {
   const gains = [18, -17.9, 18];
   assert.deepEqual(gains.map((_, i) => gainTag(gains, i)), [null, null, null]);
+  assert.equal(gainTag([], 0), null);
+  assert.equal(gainTag([NaN], 0), null);
 });
 
 test('EQ-U2: named band lists', () => {

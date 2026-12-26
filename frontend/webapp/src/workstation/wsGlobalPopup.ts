@@ -99,6 +99,7 @@ export function setGlobalTempBuffer(bufferSamples: string): void {
 }
 
 let globalApplySerial = 0;
+let pendingFullSnapshot = false;
 
 export function applyGlobalPopup(): void {
   const serial = ++globalApplySerial;
@@ -116,6 +117,7 @@ export function applyGlobalPopup(): void {
     // The equalizer keeps its preset name until its new voice preset is in.
     for (const key of Object.keys(nodeStates) as NodeId[]) if (key !== 'eq') delete nodeStates[key]._activePreset;
   }
+  pendingFullSnapshot = pendingFullSnapshot || shouldApplyPreset;
 
   globalState.mic = globalTemp.mic;
   globalState.inputDeviceIndex = micDeviceIndex(globalTemp.mic);
@@ -127,7 +129,10 @@ export function applyGlobalPopup(): void {
     ? loadChainEqualizer(preset.eqPreset, serial)
     : Promise.resolve(true);
   void Promise.allSettled([applyMonitorChoice(choice), equalizer]).then(() => {
-    if (serial === globalApplySerial) finishGlobalApply(shouldApplyPreset);
+    if (serial !== globalApplySerial) return;
+    const syncFull = pendingFullSnapshot;
+    pendingFullSnapshot = false;
+    finishGlobalApply(syncFull);
   });
   ui.globalOpen = false;
 }
