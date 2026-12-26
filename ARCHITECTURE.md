@@ -146,7 +146,7 @@ modules, one responsibility each:
 | :--- | :--- | :--- |
 | `SettingsExportService`, `SettingsExportSections`, `SettingsExportConstants` | `src/config/export_service.py` | Projects `UserSettingsDocument.to_dict()` into a stamped, **audio-only** document (`global`, `nodes`, `graph.active_nodes+edges`, `layout.node_positions`), and renders the download filename / `Content-Disposition`. Stateless, no file I/O, no HTTP. `ui`, `graph.audition` and `saved_at_iso` are **never** emitted. |
 | `ImportAction`, `SettingsImportEntry`, `SettingsImportReport`, `ReportValueFormatter`, `ImportReportConstants`, `ImportReportJsonKeys` | `src/config/import_report.py` | The report vocabulary the GUI renders: one entry per examined field (`path`/`action`/`from`/`to`/`reason`), per-action counts, notes, bounded to `MAX_REPORT_ENTRIES = 200` while still counting what it dropped. Performs no merge, clamp or persistence work of its own. |
-| `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver`, `ImportDomainMessages` | `src/config/import_domains.py` | Maps a settings path to the value space **already owned** by a node or model, naming the constant instead of repeating the number (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`, `LevelStageConstants.MIN_CAP_DB`). Passthrough stub nodes (`anc_input`, `anc_filter`) publish no schema, so they get **type-only** domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`. Drift-guarded: all `84` `DEFAULT_NODE_PARAMS` keys must resolve. |
+| `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver`, `ImportDomainMessages` | `src/config/import_domains.py` | Maps a settings path to the value space **already owned** by a node or model, naming the constant instead of repeating the number (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`, `LevelStageConstants.MIN_CAP_DB`). Passthrough stub nodes (`anc_input`, `anc_filter`) publish no schema, so they get **type-only** domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`. Drift-guarded: all `107` `DEFAULT_NODE_PARAMS` keys must resolve. |
 | `TolerantSettingsLoader`, `SettingsImportService`, `SettingsImportConstants`, `ImportReportPaths`, `ImportClassification` | `src/config/import_service.py` | Migrate (`SettingsSchemaMigrator`) → deep-merge onto the **current** document → per-field clamp / reject → report → hand the merged document to an injected callback. The loader is side-effect-free; the service never imports the repository, the graph or the worker. |
 
 **The apply-then-persist boundary is a seam, not a dependency.** `SettingsImportService.import_payload(payload,
@@ -228,7 +228,7 @@ The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 w
    - The audio graph is represented as a Directed Acyclic Graph (DAG).
    - Any link connection, disconnection, or rearrangement automatically re-computes the execution order via topological sort:
      $$\text{DAG} \rightarrow \text{Topological Order} \rightarrow [N_1, N_2, \dots, N_k]$$
-   - Default graph (Settings Schema V4, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{Echo Cancellation} \rightarrow \text{High Pass} \rightarrow \text{Speech Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{Output}$.
+   - Default graph (Settings Schema V8, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{Echo Cancellation} \rightarrow \text{High Pass} \rightarrow \text{Speech Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{Output}$.
    - Under `--test-env` / `--implemented-only`, the passthrough stubs (`anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output` (user-requested base flow, 2026-12-08, with `eq` since M14; the full workstation chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output`, with `denoise` directly after the speech gate since 2026-12-22. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
 
 ### 4.1 Basic vs. Advanced Mode Inheritance & Override Rules
@@ -622,7 +622,7 @@ resonant-audio/
     │   cli_argument_parser_service, default_pipeline_catalog, denoise_api_wiring, denoise_supervisor,
     │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
-    â”‚   game_warning_theme_constants,
+    │   game_warning_theme_constants,
     │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring
     ├── config/                 # one class per directory (56):
@@ -640,7 +640,7 @@ resonant-audio/
     │   settings_value_domain_resolver, settings_version_archive, state_store_constants, state_store_json_keys,
     │   storage_constants, storage_json_keys, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,
     │   usage_profile_service, user_settings_document
-    └── visualizer/             # meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue, spectrum_tap, spectrum_analyzer_service, spectrum_frame, spectrum_constants, i_spectrum_audio_reader, i_spectrum_source
+    └── visualizer/             # i_spectrum_audio_reader, i_spectrum_source, i_telemetry_packet_source, meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, spectrum_analyzer_service, spectrum_constants, spectrum_frame, spectrum_tap, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue, visualizer_package_info
 
 frontend/
     ├── shared/                 # @resonant/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs

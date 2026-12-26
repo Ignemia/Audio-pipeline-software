@@ -37,8 +37,7 @@ Equations and constants: `DSP_SPECIFICATION.md` section 8.
 - Bands closer than 1/6 octave: removal depth is not guaranteed.
 
 ## 4. Defaults
-Flat in every environment. The former close-mic curve remains a preset. Vocal ranges from vendor guides, not peer
-reviewed: mud 200-500 Hz, presence 1.5-5 kHz, sibilance 5-10 kHz.
+Flat in every environment. Task 14-002 replaced the old presets (including the former close-mic curve) with the ten voice presets in [`eq_voice_presets.md`](./eq_voice_presets.md). Vocal ranges from vendor guides, not peer reviewed: mud 200-500 Hz, presence 1.5-5 kHz, sibilance 5-10 kHz.
 
 ## 5. Mapping to classes
 `src/dsp_math`: section designer, response evaluator, elliptic design, curve interpolators, gain fitter.
