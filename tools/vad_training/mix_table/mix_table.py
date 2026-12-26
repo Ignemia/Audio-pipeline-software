@@ -23,7 +23,7 @@ class MixTable:
         ("Singing", "#f0a030"),
     )
     WHOLE: float = 100.0
-    WIDE: int = 98  # of a slider
+    WIDE: int = 225  # of a slider
     ALL: str = "all"  # scenes
     PREPARED: str = "As prepared"
     NEXT: str = "The next round of this network trains with it."

@@ -25,10 +25,22 @@ from tools.vad_training.training_settings import TrainingSettings
 
 
 class GeneralPage:
-    """Left the graphics card, what is kept and the priorities, then the numbers of every
-    method; right the scenes that each network trains with and how it gets its points. All but
-    the priorities counts from the next round on.
+    """Four tabs, so that nothing has to scroll: how networks get their points, the scenes they
+    train with, the numbers of every method, and the graphics card with the runners. Numbers of
+    the methods and scenes count from the next round on.
     """
+
+    EVALUATION: str = "Evaluation"
+    DATA: str = "Training data"
+    METHODS: str = "Methods"
+    RUNNERS: str = "Card and runners"
+    TABS: tuple[str, ...] = (EVALUATION, DATA, METHODS, RUNNERS)
+    PARTS: tuple[str, ...] = ("Breeding and training", "Growth and size")
+    GROWTH: tuple[str, ...] = (  # what the names of the second part begin with
+        "grow_", "stall_", "rise_", "layer", "add_", "new_", "gate_", "remove_", "cut_", "prune_",
+        "change_", "high_",
+    )
+    COLUMNS: int = 3  # of the numbers of a method
 
     CARD: tuple[tuple[str, str], ...] = (
         (RoundClock.CARD, "Uses at most, % of the graphics card"),
@@ -54,7 +66,6 @@ class GeneralPage:
         "Twice the priority: twice as many rounds when networks wait for a runner, and more of "
         "the graphics card while it is busy. At 0 % a sound waits until the others are done."
     )
-    RATING: str = "Points of a network"
     CHILDREN: tuple[tuple[str, str, str], ...] = (  # of a HYBRID generation
         ("simpler", "Get simpler", T.SUCCESS), ("larger", "Grow", T.WARNING),
         ("same", "Only change values", T.ACCENT),
@@ -81,32 +92,62 @@ class GeneralPage:
             self.m_settings: StudioSettings = StudioSettings(root)
             self.__m_clock: RoundClock = RoundClock(EvolutionRunStore(root))
             self.__m_kind: str = next(iter(self.KINDS))
+            self.__m_part: str = self.PARTS[0]
             self.__m_found: dict[str, Any] = {}
             self.__m_looking: threading.Thread | None = None
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
-            self.m_frame.grid_rowconfigure(0, weight=1)
-            for place, weight in enumerate((3, 3, 5)):
-                self.m_frame.grid_columnconfigure(place, weight=weight, uniform="card")
+            self.m_frame.grid_rowconfigure(1, weight=1)
+            self.m_frame.grid_columnconfigure(0, weight=1)
+            self.__m_tabs: Any = self.__m_choose(self.m_frame, self.TABS, self.m_show_tab)
+            self.__m_tabs.grid(row=0, column=0, sticky="w", pady=(0, 8))
+            self.m_tabs: dict[str, Any] = {name: self.__m_panel() for name in self.TABS}
             self.__m_build_card()
             self.__m_build_methods()
-            self.__m_build_scenes(scale)
+            self.__m_build_scenes()
+            self.__m_build_rating(scale)
+            self.m_show_tab(self.EVALUATION)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize GeneralPage: {exc}") from exc
         finally:
             pass
 
-    def __m_panel(self, place: int) -> Any:
-        """Return one of the three cards."""
+    def __m_choose(self, parent: Any, values: tuple[str, ...], command: Callable[..., Any]) -> Any:
+        """Return a row of buttons of which one is picked."""
         try:
-            panel = self.__m_ui.CTkScrollableFrame(
-                self.m_frame, fg_color=T.PANEL, corner_radius=12, border_width=1,
-                border_color=T.BORDER, scrollbar_button_color=T.BORDER,
+            return self.__m_ui.CTkSegmentedButton(
+                parent, values=list(values), command=command, font=T.s_Font(12),
+                fg_color=T.RAISED, selected_color=T.ACCENT, unselected_color=T.RAISED,
+                selected_hover_color=T.ACCENT_LIGHT,
             )
-            panel.grid(row=0, column=place, sticky="nsew", padx=(0 if not place else 10, 0))
-            panel.grid_columnconfigure(0, weight=1)
-            return panel
         except Exception:
             raise
+        finally:
+            pass
+
+    def __m_panel(self) -> Any:
+        """Return the card of a tab."""
+        try:
+            return self.__m_ui.CTkFrame(
+                self.m_frame, fg_color=T.PANEL, corner_radius=12, border_width=1,
+                border_color=T.BORDER,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_show_tab(self, name: str) -> bool:
+        """Show one tab."""
+        try:
+            for title, panel in self.m_tabs.items():
+                if title == name:
+                    panel.grid(row=1, column=0, sticky="nsew")
+                else:
+                    panel.grid_remove()
+            self.__m_tabs.set(name)
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -125,9 +166,16 @@ class GeneralPage:
             pass
 
     def __m_build_card(self) -> bool:
-        """Graphics card, what is kept, and copies of GRUs."""
+        """Beside each other: card and networks, priorities, and copies of GRUs."""
         try:
-            panel = self.__m_panel(0)
+            whole, columns = self.m_tabs[self.RUNNERS], []
+            for place in range(3):
+                whole.grid_columnconfigure(place, weight=1, uniform="part")
+                column = self.__m_ui.CTkFrame(whole, fg_color="transparent")
+                column.grid(row=0, column=place, sticky="new", padx=10, pady=10)
+                column.grid_columnconfigure(0, weight=1)
+                columns.append(column)
+            panel, runners, copies = columns
             self.__m_words(panel, 0, "Graphics card", True)
             self.m_card: FieldSheet = FieldSheet(panel, self.__m_set_clock)
             self.m_card.m_frame.grid(row=1, column=0, sticky="ew", padx=10)
@@ -142,16 +190,16 @@ class GeneralPage:
             self.__m_disk: Any = self.__m_words(panel, 4, "")
             self.m_start: FieldSheet = FieldSheet(panel, self.__m_set_start)
             self.m_start.m_frame.grid(row=5, column=0, sticky="ew", padx=10)
-            self.__m_words(panel, 6, "Priority of the runners", True)
-            self.__m_words(panel, 7, self.PRIORITY_HINT)
+            self.__m_words(runners, 0, "Priority of the runners", True)
+            self.__m_words(runners, 1, self.PRIORITY_HINT)
             self.m_priority: SplitSliders = SplitSliders(
-                panel, tuple((*part, 0.0, StepGoals.MOST) for part in self.PRIORITY),
+                runners, tuple((*part, 0.0, StepGoals.MOST) for part in self.PRIORITY),
                 StepGoals.MOST, 1.0, self.__m_set_priority, " %",
             )
-            self.m_priority.m_frame.grid(row=8, column=0, sticky="ew", padx=10)
-            self.__m_words(panel, 10, "The small copy of every GRU", True)
-            self.m_copy: FieldSheet = FieldSheet(panel, self.__m_set_clock)
-            self.m_copy.m_frame.grid(row=11, column=0, sticky="ew", padx=10)
+            self.m_priority.m_frame.grid(row=2, column=0, sticky="ew", padx=10)
+            self.__m_words(copies, 0, "The small copy of every GRU", True)
+            self.m_copy: FieldSheet = FieldSheet(copies, self.__m_set_clock)
+            self.m_copy.m_frame.grid(row=1, column=0, sticky="ew", padx=10)
             return True
         except Exception:
             raise
@@ -159,50 +207,64 @@ class GeneralPage:
             pass
 
     def __m_build_methods(self) -> bool:
-        """Every number of the picked method."""
+        """Every number of the picked method, in two parts."""
         try:
-            panel = self.__m_panel(1)
-            self.__m_words(panel, 0, "Training methods", True)
-            self.__m_words(panel, 1, "For all sounds. Minutes and goals are set per stage; "
-                                     "the other window has its own numbers.")
-            self.__m_choice: Any = self.__m_ui.CTkSegmentedButton(
-                panel, values=list(self.KINDS), command=self.m_method, font=T.s_Font(12),
-                fg_color=T.RAISED, selected_color=T.ACCENT, unselected_color=T.RAISED,
-                selected_hover_color=T.ACCENT_LIGHT,
-            )
+            panel = self.m_tabs[self.METHODS]
+            panel.grid_columnconfigure(1, weight=1)
+            self.__m_choice: Any = self.__m_choose(panel, tuple(self.KINDS), self.m_method)
             self.__m_choice.set(self.__m_kind)
-            self.__m_choice.grid(row=2, column=0, sticky="w", padx=10, pady=(2, 8))
-            self.m_methods: FieldSheet = FieldSheet(panel, self.__m_set_method)
+            self.__m_choice.grid(row=0, column=0, sticky="w", padx=14, pady=(12, 4))
+            self.__m_parts: Any = self.__m_choose(panel, self.PARTS, self.m_part)
+            self.__m_parts.set(self.__m_part)
+            self.__m_parts.grid(row=0, column=1, sticky="w", padx=14, pady=(12, 4))
+            self.__m_ui.CTkLabel(
+                panel, text="For all sounds. Minutes and goals are set per stage; the other window "
+                "has its own numbers.", font=T.s_Font(11), text_color=T.MUTED, anchor="w",
+            ).grid(row=1, column=0, columnspan=2, sticky="ew", padx=14, pady=(0, 6))
             self.m_split_card: Any = self.__m_ui.CTkFrame(panel, fg_color="transparent")
             self.m_split_card.grid_columnconfigure(0, weight=1)
-            self.m_split_card.grid(row=3, column=0, sticky="ew")
+            self.m_split_card.grid(row=2, column=0, columnspan=2, sticky="ew", padx=4)
             self.__m_words(self.m_split_card, 0, "Children of a generation", True)
             self.m_children: SplitSliders = SplitSliders(
                 self.m_split_card, tuple((*part, 0.0, StepGoals.MOST) for part in self.CHILDREN),
                 StepGoals.MOST, 1.0, self.__m_set_children, " %",
             )
-            self.m_children.m_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 8))
-            self.m_methods.m_frame.grid(row=4, column=0, sticky="ew", padx=10)
+            self.m_children.m_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 6))
+            self.m_methods: FieldSheet = FieldSheet(
+                panel, self.__m_set_method, columns=self.COLUMNS)
+            self.m_methods.m_frame.grid(row=3, column=0, columnspan=2, sticky="ew", padx=14)
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_build_scenes(self, scale: float) -> bool:
-        """The composition of the training data, and how networks get their points."""
+    def __m_build_scenes(self) -> bool:
+        """The composition of the training data."""
         try:
-            panel = self.__m_panel(2)
-            self.__m_words(panel, 0, "Training data", True)
-            self.__m_words(panel, 1, self.MIX_HINT).configure(wraplength=560)
-            self.__m_prepared: Any = self.__m_words(panel, 2, "Counting the prepared scenes ...")
-            self.__m_prepared.configure(wraplength=560)
+            panel = self.m_tabs[self.DATA]
+            words = self.__m_words(panel, 0, self.MIX_HINT)
+            words.configure(wraplength=1100)
+            words.grid(pady=(12, 4))
+            self.__m_prepared: Any = self.__m_words(panel, 1, "Counting the prepared scenes ...")
+            self.__m_prepared.configure(wraplength=1000)
             self.m_mixes: MixTable = MixTable(panel, self.m_settings, self.__m_on_message)
-            self.m_mixes.m_frame.grid(row=3, column=0, sticky="w", padx=10, pady=(4, 10))
-            self.__m_words(panel, 4, self.RATING, True)
+            self.m_mixes.m_frame.grid(row=2, column=0, sticky="w", padx=14, pady=(4, 10))
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_build_rating(self, scale: float) -> bool:
+        """How networks get their points."""
+        try:
+            panel = self.m_tabs[self.EVALUATION]
+            panel.grid_columnconfigure(0, weight=1)
+            panel.grid_rowconfigure(0, weight=1)
             self.m_rating: RatingPanel = RatingPanel(
                 panel, self.m_settings, self.__m_round.m_is_active, self.__m_on_change, scale)
-            self.m_rating.m_frame.grid(row=5, column=0, sticky="ew", padx=10, pady=(0, 10))
+            self.m_rating.m_frame.grid(row=0, column=0, sticky="nsew", padx=14, pady=12)
             return True
         except Exception:
             raise
@@ -248,7 +310,7 @@ class GeneralPage:
         try:
             self.m_priority.m_show(GpuPriority(self.__m_root).m_shares())
             self.m_rating.m_refresh()
-            if kind != "hybrid":
+            if kind != "hybrid" or self.__m_part != self.PARTS[0]:
                 self.m_split_card.grid_remove()
                 return False
             self.m_split_card.grid()
@@ -294,6 +356,26 @@ class GeneralPage:
             return self.m_refresh()
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_part(self, name: str) -> bool:
+        """Show the other part of a method's numbers."""
+        try:
+            self.__m_part = name
+            self.__m_parts.set(name)
+            return self.m_refresh()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_is_here(self, name: str) -> bool:
+        """Return whether a number of a method belongs to the part that is shown."""
+        try:
+            return name.startswith(self.GROWTH) == (self.__m_part == self.PARTS[1])
+        except Exception:
+            raise
         finally:
             pass
 
@@ -371,7 +453,7 @@ class GeneralPage:
             return self.m_methods.m_show([
                 (name, title, np.format_float_positional(plan.m_get(name), trim="-"), (), plain)
                 for name, title, *_ in TrainingSettings.SPECS[kind] if name not in self.NOT_SHOWN
-                and name not in self.m_children.m_cells
+                and name not in self.m_children.m_cells and self.__m_is_here(name)
                 and not (name == "generations" and kind != "gru")
             ])
         except Exception:

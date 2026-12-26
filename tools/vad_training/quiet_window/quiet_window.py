@@ -4,6 +4,9 @@ import ctypes
 import importlib
 import subprocess
 import sys
+import time
+import tkinter as tk
+from collections.abc import Callable
 from typing import Any
 
 
@@ -21,11 +24,32 @@ class QuietWindow:
     BACKGROUND: int = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
         subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0
     )
+    TRIES: int = 4
+    WAIT_SECONDS: float = 0.5
     LIBRARIES: tuple[str, ...] = ("tk86t.dll", "tk86.dll")
     CALL: str = "SetActiveWindow"
     HARMLESS: str = "GetParent"  # takes and returns the same as CALL, and changes nothing
     WRITABLE: int = 4  # Windows: memory that may be read and written
     HELD: list[tuple[int, int]] = []  # the changed place in tkinter's list of calls, its old value
+
+    @staticmethod
+    def s_Open(make: Callable[[], Any]) -> Any:
+        """Return a new window. Windows sometimes cannot read Tk's own start files at that moment,
+        so it is tried again.
+        """
+        try:
+            for left in reversed(range(QuietWindow.TRIES)):
+                try:
+                    return make()
+                except tk.TclError:
+                    if not left:
+                        raise
+                    time.sleep(QuietWindow.WAIT_SECONDS)
+            raise RuntimeError("no window was tried")
+        except (RuntimeError, tk.TclError):
+            raise
+        finally:
+            pass
 
     @staticmethod
     def s_Hold() -> bool:

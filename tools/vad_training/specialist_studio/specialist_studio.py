@@ -79,7 +79,7 @@ class SpecialistStudio:
             StudioSettings(root).m_take_methods(runs)
             self.__m_memory = WindowMemory(root)
             QuietWindow.s_Hold()
-            window = ui.CTk(fg_color=T.APP)
+            window = QuietWindow.s_Open(lambda: ui.CTk(fg_color=T.APP))
             QuietWindow.s_Calm(window)
             window.title(self.TITLE)
             window.geometry("{}x{}".format(*self.SIZE))

@@ -39,13 +39,13 @@ class StagesPage:
             self.__m_program: TrainingProgram = self.__m_first()
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure(0, weight=1)
-            self.m_frame.grid_rowconfigure(3, weight=1)
+            self.m_frame.grid_rowconfigure(1, weight=1)
             self.__m_build_bar()
             self.__m_table: ProgramTable = ProgramTable(self.m_frame, self.m_pick)
-            self.__m_table.m_frame.grid(row=1, column=0, sticky="ew")
+            self.__m_table.m_frame.grid(row=1, column=0, sticky="nsew")
             self.__m_build_stages()
             self.__m_editor: StepEditor = StepEditor(self.m_frame, self.m_change, self.m_remove)
-            self.__m_editor.m_frame.grid(row=3, column=0, sticky="nsew")
+            self.__m_editor.m_frame.grid(row=3, column=0, sticky="ew")
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize StagesPage: {exc}") from exc
         finally:

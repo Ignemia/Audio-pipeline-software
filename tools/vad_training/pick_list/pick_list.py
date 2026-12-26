@@ -43,9 +43,17 @@ class PickList:
             for tone, colour in self.TONES.items():
                 self.m_table.tag_configure(tone, foreground=colour)
             bar = ui.CTkScrollbar(self.m_frame, command=self.m_table.yview)
-            self.m_table.configure(yscrollcommand=bar.set)
-            self.m_table.grid(row=0, column=0, sticky="nsew")
             bar.grid(row=0, column=1, sticky="ns")
+            bar.grid_remove()
+            table: Any = self.m_table
+
+            def Moved(first: str, last: str) -> None:
+                """Show the bar only while the list is longer than its place."""
+                (bar.grid_remove if float(last) - float(first) >= 1.0 else bar.grid)()
+                bar.set(first, last)  # last: drawing can call this again with newer numbers
+
+            table.configure(yscrollcommand=Moved)
+            self.m_table.grid(row=0, column=0, sticky="nsew")
             self.m_table.bind("<<TreeviewSelect>>", self.__m_clicked)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize PickList: {exc}") from exc

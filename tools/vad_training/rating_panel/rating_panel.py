@@ -60,7 +60,9 @@ class RatingPanel:
             self.m_draft: dict[str, Any] = {}  # by kind a scheme, or None: like the stage
             self.m_kind: str = StudioSettings.WHOLE
             self.m_frame: Any = ui.CTkFrame(parent, fg_color="transparent")
-            self.m_frame.grid_columnconfigure(0, weight=1)
+            self.m_frame.grid_columnconfigure(0, weight=2, uniform="half")
+            self.m_frame.grid_columnconfigure(1, weight=3, uniform="half")
+            self.m_frame.grid_rowconfigure(2, weight=1)
             self.__m_choice: Any = ui.CTkSegmentedButton(
                 self.m_frame, values=list(self.KINDS), command=self.m_pick, font=T.s_Font(12),
                 fg_color=T.RAISED, selected_color=T.ACCENT, unselected_color=T.RAISED,
@@ -74,21 +76,21 @@ class RatingPanel:
             self.m_like.grid(row=0, column=1, sticky="e")
             self.__m_hint: Any = ui.CTkLabel(
                 self.m_frame, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w",
-                justify="left", wraplength=560,
+                justify="left", wraplength=1000,
             )
             self.__m_hint.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 6))
             left = ui.CTkFrame(self.m_frame, fg_color="transparent")
-            left.grid(row=2, column=0, columnspan=2, sticky="ew")
+            left.grid(row=2, column=0, sticky="new", padx=(0, 30))
             left.grid_columnconfigure(0, weight=1)
             self.m_split: SplitSliders = SplitSliders(
                 left, tuple((*part, 0.0, GoalPoints.TOTAL) for part in self.PARTS),
                 GoalPoints.TOTAL, self.STEP, self.__m_set_split,
             )
             self.m_split.m_frame.grid(row=0, column=0, sticky="ew")
-            self.m_numbers: FieldSheet = FieldSheet(left, self.__m_set_number, 180)
+            self.m_numbers: FieldSheet = FieldSheet(left, self.__m_set_number, 300)
             self.m_numbers.m_frame.grid(row=1, column=0, sticky="ew")
             self.m_curve: CurveEditor = CurveEditor(self.m_frame, self.__m_set_curve, scale)
-            self.m_curve.m_frame.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+            self.m_curve.m_frame.grid(row=2, column=1, sticky="nsew")
             self.m_pick(next(iter(self.KINDS)))
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize RatingPanel: {exc}") from exc

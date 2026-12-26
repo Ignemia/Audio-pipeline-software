@@ -16,7 +16,13 @@ from tools.vad_training.training_program import TrainingProgram
 
 
 class StepEditor:
-    """Three cards beside each other: how it trains, until when, and what its sound needs."""
+    """Two tabs: how the picked step trains and until when; and what its sound needs in every
+    stage. Nothing has to scroll.
+    """
+
+    STEP: str = "Step and goals"
+    ALWAYS: str = "In every stage"
+    GOAL_COLUMNS: int = 2
 
     BEST: str = "best so far"
     FRESH: str = "new networks"
@@ -58,14 +64,19 @@ class StepEditor:
             self.__m_program: TrainingProgram = TrainingProgram()
             self.__m_picked: tuple[int, str] = (0, TrainingProgram.COLUMNS[0])
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
-            self.m_frame.grid_rowconfigure(0, weight=1)
-            self.__m_cards: list[tuple[Any, Any, Any, FieldSheet]] = []
-            for place in range(3):
-                self.m_frame.grid_columnconfigure(place, weight=1, uniform="card")
-                self.__m_cards.append(self.__m_card(place))
+            self.__m_tabs: Any = self.__m_ui.CTkSegmentedButton(
+                self.m_frame, values=[self.STEP, self.ALWAYS], command=self.m_show_tab,
+                font=T.s_Font(12), fg_color=T.PANEL, selected_color=T.ACCENT,
+                unselected_color=T.PANEL, selected_hover_color=T.ACCENT_LIGHT,
+            )
+            self.__m_tabs.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 6))
+            for place, weight in enumerate((1, 2)):
+                self.m_frame.grid_columnconfigure(place, weight=weight, uniform="card")
+            self.__m_cards: list[tuple[Any, Any, Any, FieldSheet]] = [
+                self.__m_card(place) for place in range(3)]
             self.m_sheets: tuple[FieldSheet, ...] = tuple(card[3] for card in self.__m_cards)
             self.__m_weigh: Any = self.__m_ui.CTkFrame(self.__m_cards[2][0], fg_color="transparent")
-            self.__m_weigh.grid(row=3, column=0, sticky="ew", padx=10, pady=(6, 0))
+            self.__m_weigh.grid(row=0, column=1, rowspan=4, sticky="new", padx=(30, 14), pady=10)
             self.__m_weigh.grid_columnconfigure(0, weight=1)
             self.__m_ui.CTkLabel(
                 self.__m_weigh, text="What counts how much", font=T.s_Font(13, True),
@@ -76,31 +87,49 @@ class StepEditor:
             self.m_counts.m_frame.grid(row=1, column=0, sticky="ew")
             self.__m_remove: Any = self.__m_button(0, "Remove this step", on_remove)
             self.__m_same: Any = self.__m_button(1, "Same goals for all four sounds", self.m_same)
+            self.m_show_tab(self.STEP)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize StepEditor: {exc}") from exc
+        finally:
+            pass
+
+    def m_show_tab(self, name: str) -> bool:
+        """Show the cards of one tab."""
+        try:
+            self.__m_tabs.set(name)
+            for place, card in enumerate(self.__m_cards):
+                always = place == len(self.__m_cards) - 1
+                if always == (name == self.ALWAYS):
+                    card[0].grid(row=1, column=0 if always else place, sticky="nsew",
+                                 columnspan=2 if always else 1, padx=(10 * (place == 1), 0))
+                else:
+                    card[0].grid_remove()
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
     def __m_card(self, place: int) -> tuple[Any, Any, Any, FieldSheet]:
         """Return a card's frame, title, hint and fields."""
         try:
-            frame = self.__m_ui.CTkScrollableFrame(
+            frame = self.__m_ui.CTkFrame(
                 self.m_frame, fg_color=T.PANEL, corner_radius=12, border_width=1,
-                border_color=T.BORDER, scrollbar_button_color=T.BORDER,
+                border_color=T.BORDER,
             )
-            frame.grid(row=0, column=place, sticky="nsew", padx=(0 if not place else 10, 0))
-            frame.grid_columnconfigure(0, weight=1)
+            frame.grid_columnconfigure((0, 1) if place > 1 else 0, weight=1, uniform="half")
             title = self.__m_ui.CTkLabel(
                 frame, text="", font=T.s_Font(15, True), text_color=T.TEXT, anchor="w"
             )
-            title.grid(row=0, column=0, sticky="ew", padx=10, pady=(4, 0))
+            title.grid(row=0, column=0, sticky="ew", padx=14, pady=(8, 0))
             hint = self.__m_ui.CTkLabel(
                 frame, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w",
-                justify="left", wraplength=330,
+                justify="left", wraplength=330 if place != 1 else 720,
             )
-            hint.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 6))
-            sheet = FieldSheet(frame, self.__m_typed)
-            sheet.m_frame.grid(row=2, column=0, sticky="ew", padx=10)
+            hint.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 6))
+            sheet = FieldSheet(
+                frame, self.__m_typed, columns=self.GOAL_COLUMNS if place == 1 else 1)
+            sheet.m_frame.grid(row=2, column=0, sticky="ew", padx=14)
             return frame, title, hint, sheet
         except Exception:
             raise
@@ -114,7 +143,7 @@ class StepEditor:
                 self.__m_cards[place][0], text=text, command=command, height=28, width=130,
                 fg_color=T.RAISED, hover_color=T.BORDER, font=T.s_Font(12), text_color=T.TEXT,
             )
-            button.grid(row=3, column=0, sticky="w", padx=10, pady=(8, 6))
+            button.grid(row=3, column=0, sticky="w", padx=14, pady=(4, 10))
             return button
         except Exception:
             raise

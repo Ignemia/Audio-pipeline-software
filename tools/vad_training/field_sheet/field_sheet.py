@@ -12,24 +12,29 @@ class FieldSheet:
     below the fields and put back.
 
     A field is (name, label, text, choices, note); without choices it is typed. A note is
-    (words, colour) beside the value.
+    (words, colour) beside the value. With several columns the fields run down one after another.
     """
 
     GAP: int = 2
+    APART: int = 32  # between columns
+    CELLS: int = 3  # name, note and value
 
-    def __init__(self, parent: Any, on_change: Callable[[str, str], str], wide: int = 230) -> None:
+    def __init__(self, parent: Any, on_change: Callable[[str, str], str], wide: int = 230,
+                 columns: int = 1) -> None:
         """Build an empty sheet; on_change returns why a value is refused, or an empty text."""
         try:
             self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_on_change: Callable[[str, str], str] = on_change
             self.__m_wide: int = wide
+            self.__m_columns: int = columns
             self.__m_plan: list[tuple[Any, ...]] = []
             self.__m_shown: dict[str, str] = {}
             self.__m_widgets: list[Any] = []
             self.__m_notes: dict[str, Any] = {}
             self.m_fields: dict[str, Any] = {}
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
-            self.m_frame.grid_columnconfigure(0, weight=1)
+            for column in range(columns):
+                self.m_frame.grid_columnconfigure(self.CELLS * column, weight=1, uniform="field")
             self.m_problem: Any = self.__m_ui.CTkLabel(
                 self.m_frame, text="", font=T.s_Font(11), text_color=T.WARNING, anchor="w",
                 justify="left", wraplength=wide + 80, height=16,
@@ -45,19 +50,23 @@ class FieldSheet:
             for widget in self.__m_widgets:
                 widget.destroy()
             self.__m_widgets, self.__m_notes, self.m_fields = [], {}, {}
-            for line, (name, label, _, choices, _) in enumerate(fields):
+            rows = -(-len(fields) // self.__m_columns)
+            for place, (name, label, _, choices, _) in enumerate(fields):
+                side, line = divmod(place, rows)
+                first, away = self.CELLS * side, self.APART if side else 0
                 words = self.__m_ui.CTkLabel(
                     self.m_frame, text=label, font=T.s_Font(12), text_color=T.TEXT, anchor="w",
                     justify="left", wraplength=self.__m_wide,
                 )
-                words.grid(row=line, column=0, sticky="w", padx=(0, 8), pady=self.GAP)
+                words.grid(row=line, column=first, sticky="w", padx=(away, 8), pady=self.GAP)
                 note = self.__m_ui.CTkLabel(self.m_frame, text="", font=T.s_Font(11), height=16)
-                note.grid(row=line, column=1, sticky="e", padx=(0, 8))
+                note.grid(row=line, column=first + 1, sticky="e", padx=(0, 8))
                 field = self.__m_make(name, choices)
-                field.grid(row=line, column=2, sticky="e", pady=self.GAP)
+                field.grid(row=line, column=first + 2, sticky="e", pady=self.GAP)
                 self.m_fields[name], self.__m_notes[name] = field, note
                 self.__m_widgets += [words, note, field]
-            self.m_problem.grid(row=len(fields), column=0, columnspan=3, sticky="ew")
+            self.m_problem.grid(row=rows, column=0, columnspan=self.CELLS * self.__m_columns,
+                                sticky="ew")
             return True
         except Exception:
             raise

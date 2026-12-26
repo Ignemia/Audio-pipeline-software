@@ -15,10 +15,10 @@ class CurveEditor:
 
     A point is dragged sideways to say when, and up or down to say how much. Its neighbours keep
     it in order. The change is reported when the mouse is released. Below, every point can be
-    typed. The drawing is as wide as its place.
+    typed. The drawing fills its place.
     """
 
-    SIZE: tuple[int, int] = (480, 330)  # the width only until it has a place
+    SIZE: tuple[int, int] = (480, 240)  # until it has a place
     EDGES: tuple[int, int, int, int] = (48, 14, 18, 26)  # left, top, right, bottom
     LINES: tuple[int, ...] = (0, 25, 50, 75, 100, 125, 150)  # percent
     DOT: int = 8
@@ -37,22 +37,24 @@ class CurveEditor:
             self.__m_held: int = 0  # the start never moves, so 0 is none
             self.__m_before: GoalCurve = GoalCurve()
             self.m_curve: GoalCurve = GoalCurve()
-            self.__m_wide: float = self.SIZE[0]
+            self.__m_size: tuple[float, float] = self.SIZE
             self.m_frame: Any = ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure(0, weight=1)
+            self.m_frame.grid_rowconfigure(0, weight=1)
             wide, high = (round(size * scale) for size in self.SIZE)
             self.m_canvas: Any = tk.Canvas(
                 self.m_frame, width=wide, height=high, bg=T.PANEL, highlightthickness=0,
                 cursor="hand2",
             )
-            self.m_canvas.grid(row=0, column=0, columnspan=2, sticky="ew")
-            self.m_canvas.bind("<Configure>", lambda event: self.m_widen(event.width))
+            self.m_canvas.grid(row=0, column=0, columnspan=2, sticky="nsew")
+            self.m_canvas.bind(
+                "<Configure>", lambda event: self.m_resize(event.width, event.height))
             self.m_canvas.bind("<Button-1>", lambda event: self.m_press(event.x, event.y))
             self.m_canvas.bind("<B1-Motion>", lambda event: self.m_drag(event.x, event.y))
             self.m_canvas.bind("<ButtonRelease-1>", lambda _: self.m_release())
             self.m_words: Any = ui.CTkLabel(
                 self.m_frame, text=self.HINT, font=T.s_Font(11), text_color=T.MUTED, anchor="w",
-                justify="left", wraplength=self.SIZE[0], height=30,
+                justify="left", wraplength=560, height=20,
             )
             self.m_words.grid(row=1, column=0, columnspan=2, sticky="w")
             self.m_table: CurveTable = CurveTable(self.m_frame, self.m_type)
@@ -69,13 +71,13 @@ class CurveEditor:
         finally:
             pass
 
-    def m_widen(self, pixels: int) -> bool:
-        """Use all the width there is."""
+    def m_resize(self, wide: int, high: int) -> bool:
+        """Use all the room there is, in pixels."""
         try:
-            wide = pixels / self.__m_scale
-            if abs(wide - self.__m_wide) < 1.0:
+            size = wide / self.__m_scale, high / self.__m_scale
+            if size == self.__m_size:
                 return False
-            self.__m_wide = wide
+            self.__m_size = size
             return self.__m_draw()
         except Exception:
             return False
@@ -99,7 +101,7 @@ class CurveEditor:
         """Return where a point of the curve lies on the canvas."""
         try:
             left, top, right, bottom = self.EDGES
-            wide, high = self.__m_wide - left - right, self.SIZE[1] - top - bottom
+            wide, high = self.__m_size[0] - left - right, self.__m_size[1] - top - bottom
             return ((left + wide * way / GoalCurve.PERFECT) * self.__m_scale,
                     (top + high * (1.0 - worth / GoalCurve.MOST)) * self.__m_scale)
         except Exception:
@@ -111,7 +113,7 @@ class CurveEditor:
         """Return the point of the curve at a place on the canvas, in whole steps."""
         try:
             left, top, right, bottom = self.EDGES
-            wide, high = self.__m_wide - left - right, self.SIZE[1] - top - bottom
+            wide, high = self.__m_size[0] - left - right, self.__m_size[1] - top - bottom
             way = GoalCurve.PERFECT * (x / self.__m_scale - left) / wide
             worth = GoalCurve.MOST * (1.0 - (y / self.__m_scale - top) / high)
             return self.WAY_STEP * round(way / self.WAY_STEP), float(round(worth))

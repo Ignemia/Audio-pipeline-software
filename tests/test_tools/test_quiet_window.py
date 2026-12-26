@@ -3,6 +3,7 @@
 import ctypes
 import subprocess
 import sys
+import tkinter as tk
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,30 @@ class TestQuietWindow:
                 assert Queue_Spawn([sys.executable, "-c", code], tmp_path, log).wait(30) == 0
             assert int(path.read_text()) == self.BELOW_NORMAL
             assert QuietWindow.BACKGROUND & subprocess.CREATE_NO_WINDOW
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_opens_at_a_later_try(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Tk's start files cannot be read twice; then they can; never means an error."""
+        try:
+            monkeypatch.setattr(QuietWindow, "WAIT_SECONDS", 0.0)
+            tried: list[int] = []
+
+            def Make() -> str:
+                """Fail at first."""
+                tried.append(1)
+                if len(tried) < 3:
+                    raise tk.TclError("Can't find a usable tk.tcl")
+                return "window"
+
+            assert QuietWindow.s_Open(Make) == "window" and len(tried) == 3
+            tried.clear()
+            with monkeypatch.context() as patch:
+                patch.setattr(QuietWindow, "TRIES", 2)
+                with pytest.raises(tk.TclError):
+                    QuietWindow.s_Open(Make)
         except Exception:
             raise
         finally:

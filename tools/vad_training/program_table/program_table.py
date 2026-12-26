@@ -11,7 +11,9 @@ from tools.vad_training.training_program import TrainingProgram
 
 
 class ProgramTable:
-    """Clicking a cell picks its step, clicking a + adds one."""
+    """Clicking a cell picks its step, clicking a + adds one. It scrolls only when a program has
+    more stages than the window has room for.
+    """
 
     HEIGHT: int = 232
     GAP: int = 6
@@ -36,6 +38,7 @@ class ProgramTable:
                 note = self.__m_text("", 11, T.CYAN)
                 note.grid(row=1, column=place, sticky="w", padx=8, pady=(0, 4))
                 self.__m_notes[TrainingProgram.COLUMNS[place - 1]] = note
+            self.m_frame.grid_columnconfigure(len(TrainingProgram.TITLES) + 1, minsize=self.GAP)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize ProgramTable: {exc}") from exc
         finally:
@@ -104,6 +107,8 @@ class ProgramTable:
         """Show a program; rows are the steps of SpecialistRound when it is the one played."""
         try:
             self.__m_fit(len(program.m_rows))
+            bar, view = self.m_frame._scrollbar, self.m_frame._parent_canvas
+            (bar.grid_remove if view.yview() == (0.0, 1.0) else bar.grid)()
             for column, note in self.__m_notes.items():
                 plan = program.m_sounds.get(column)
                 far = f"looks back {plan.m_lookback:g} ms" if plan and plan.m_lookback else (
