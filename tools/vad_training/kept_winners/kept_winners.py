@@ -14,7 +14,7 @@ from tools.vad_training.formant_gradient_trainer.utils import (
     Formant_Losses,
     Formant_Store_Evolved,
 )
-from tools.vad_training.formant_neat_trainer.utils import Formant_Checkpoint, Formant_Restore
+from tools.vad_training.formant_neat_trainer.utils import Formant_Restore
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.hybrid_breeder.utils import Hybrid_Gap
@@ -22,6 +22,7 @@ from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.population_save import PopulationSave
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -133,8 +134,7 @@ class KeptWinners:
             for species in population.species.species.values():
                 species.fitness_history = []
                 species.last_improved = population.generation
-            prefix = Path(newest).name.rpartition("-")[0] + "-"
-            return Formant_Checkpoint(population, self.__m_folder / prefix)
+            return PopulationSave.s_Keep(population, self.__m_folder) >= 0
         except Exception:
             raise
         finally:

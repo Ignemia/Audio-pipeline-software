@@ -384,20 +384,6 @@ def Formant_Look_Back(
         pass
 
 
-def Formant_Checkpoint(population: Any, prefix: Path) -> bool:
-    """Save the population, so a resumed run loses nothing."""
-    try:
-        neat = TorchModuleHost().m_require("neat")
-        neat.Checkpointer(1, filename_prefix=str(prefix)).save_checkpoint(
-            population.config, population.population, population.species, population.generation
-        )
-        return True
-    except Exception:
-        raise
-    finally:
-        pass
-
-
 def Formant_Guided_Type() -> Any:
     """Return GuidedReproduction; loaded late because it needs neat-python."""
     try:

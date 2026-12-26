@@ -13,6 +13,7 @@ from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gpu_priority import GpuPriority
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_assembler import NetworkAssembler
+from tools.vad_training.process_end import ProcessEnd
 from tools.vad_training.program_change import ProgramChange
 from tools.vad_training.program_progress import ProgramProgress
 from tools.vad_training.program_step import ProgramStep
@@ -278,14 +279,14 @@ class SpecialistRound:
             pass
 
     def m_stop(self) -> bool:
-        """Let every step save itself and end the round's process."""
+        """End every training at once; it goes on from its last complete generation."""
         try:
             (self.m_root / TrainingRunQueue.STOP_FILE).write_text("stop", encoding="utf-8")
-            for steps in self.m_rows():
-                for row in steps.values():
-                    path = row["home"].m_path
-                    if row["state"] in self.AT_WORK or str(path) in self.__m_active:
-                        self.s_Tell(path, EvolutionRunFolder.STOP, "you stopped the specialists")
+            for row in (row for steps in self.m_rows() for row in steps.values()):
+                if row["state"] in self.AT_WORK:
+                    ProcessEnd.s_End(row["home"].m_path, "you stopped the specialists")
+            for run in self.__m_active.values():  # also one that has not written anything yet
+                run.kill()
             return True
         except OSError:
             return False

@@ -406,7 +406,7 @@ class SpecialistStudio:
             if self.__m_special is None:
                 return False
             if self.__m_special.m_is_active():
-                self.m_say("Every training saves itself, then stops. 'Go on' continues.")
+                self.m_say("Stopped. 'Go on' continues from the last complete generation.")
                 return self.__m_special.m_stop()
             if self.__m_is_open():
                 return False

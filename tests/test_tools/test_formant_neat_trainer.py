@@ -13,7 +13,6 @@ from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
-from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.population_evaluator import PopulationEvaluator
 
@@ -50,12 +49,9 @@ class TestFormantNeatTrainer:
         finally:
             pass
 
-    def test_smoke_evolution_improves(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_smoke_evolution_improves(self, tmp_path: Path) -> None:
         """The loss falls, the model file is valid and a checkpoint continues the count."""
         try:
-            monkeypatch.setattr(K, "CHECKPOINT_EVERY", 1)
             store, run = self.c_Cache(tmp_path), tmp_path / "run"
             trainer = FormantNeatTrainer(store, run, population=80, generations=8)
             result = trainer.m_evolve(seed=0)
@@ -67,6 +63,7 @@ class TestFormantNeatTrainer:
             raw = document[N.KEY_NETWORKS][N.MAIN_NETWORK]
             assert SpeechNetworkWeights.s_FromDict(raw).m_is_ok()
             saved = sorted(run.glob("checkpoint-*"), key=lambda path: int(path.name[11:]))
+            assert [path.name for path in saved] == ["checkpoint-7", "checkpoint-8"], "the newest"
             resumed = FormantNeatTrainer(
                 store, run, population=80, generations=2, checkpoint=str(saved[-1])
             )

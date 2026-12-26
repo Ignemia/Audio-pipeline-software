@@ -16,7 +16,6 @@ from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Apply_Settings,
     Formant_Band_Targets,
-    Formant_Checkpoint,
     Formant_Deal,
     Formant_Errors,
     Formant_Found,
@@ -41,6 +40,7 @@ from tools.vad_training.population_evaluator.utils import (
     Population_Size,
 )
 from tools.vad_training.population_log import PopulationLog
+from tools.vad_training.population_save import PopulationSave
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
@@ -54,7 +54,6 @@ class FormantNeatTrainer:
     BEST_MODEL: str = "best_model.json"
     FRONT_RUNNER: str = "front_runner.pkl"
     HISTORY: str = "history.jsonl"
-    CHECKPOINT_PREFIX: str = "checkpoint-"
 
     def __init__(
         self,
@@ -315,12 +314,6 @@ class FormantNeatTrainer:
                     str(settings),
                 )
                 population = neat.Population(config)
-            prefix = str(self.__m_folder / self.CHECKPOINT_PREFIX)
-            population.add_reporter(
-                neat.Checkpointer(
-                    generation_interval=K.CHECKPOINT_EVERY, filename_prefix=prefix
-                )
-            )
             self.__m_living = population
             Formant_Apply_Settings(population.config, self.__m_settings)
             self.__m_rescore()
@@ -390,11 +383,11 @@ class FormantNeatTrainer:
                     return self.__m_end
                 began = time.time()
                 population.run(self.__m_evaluate, 1)
+                PopulationSave.s_Keep(population, self.__m_folder)  # it may be ended at any time
                 self.__m_trained += time.time() - began
                 self.__m_tell("running")
                 done += 1
                 if self.__m_is_over(done, self.__m_trained - earlier):
-                    Formant_Checkpoint(population, self.__m_folder / self.CHECKPOINT_PREFIX)
                     return "finished"
         except Exception:
             self.__m_tell("failed")
@@ -431,7 +424,7 @@ class FormantNeatTrainer:
                     if command in (link.STOP, link.FINISH):
                         self.__m_end = "stopped" if command == link.STOP else "finished"
                         link.m_write_status(stopped_by=payload or "")
-                        Formant_Checkpoint(population, self.__m_folder / self.CHECKPOINT_PREFIX)
+                        PopulationSave.s_Keep(population, self.__m_folder)
                         return False
                     if command == link.SETTINGS:
                         self.__m_settings.m_change(payload)
