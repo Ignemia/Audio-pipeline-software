@@ -5,7 +5,7 @@ Status: **ordered by the user and built** (2026-12-25). It replaces the tab "Spe
 ## Goal (user, 2026-12-25)
 
 - No fixed number of repeats. A network trains again and again until a condition is met, for example "recognises its own sound in 75 %". When every network of a stage has met its condition, the next stage begins with higher ones. Conditions are set per stage and network.
-- A new application, because the networks could not be browsed. Three tabs: settings for rounds, stages and runners; a models viewer with progress, history, front runner and every single network; general settings with the composition of the training data.
+- A new application, because the networks could not be browsed. Three tabs (since 2026-12-26 the models viewer stands first): settings for rounds, stages and runners; a models viewer with progress, history, front runner and every single network; general settings with the composition of the training data.
 - The training window loses its specialist page.
 
 ## Stages
