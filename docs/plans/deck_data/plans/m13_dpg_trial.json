@@ -2,8 +2,8 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "DPG-TRIAL",
-  "version": "1.0",
-  "status": "plan_review",
+  "version": "1.1",
+  "status": "implementing",
   "title": "Trial Application with Dear PyGui",
   "summary": "The hardest parts of the training viewer in Dear PyGui: it decides whether the framework is good enough for all desktop applications.",
   "source_md": "docs/plans/dpg_trial_app_plan.md",
@@ -26,18 +26,18 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/desktop_ui/graphics_card/graphics_card.py",
-      "doc": "Chooses the graphics card that draws; never the one that Windows emulates with the processor.",
+      "doc": "Never the card that Windows emulates with the processor: GpuAdapterProbe leaves it out.",
       "attributes": [],
       "methods": [
         {
-          "name": "s_Names",
-          "signature": "() -> tuple[str, ...]",
-          "doc": "Return the graphics cards in the order that Dear PyGui counts them."
+          "name": "s_Cards",
+          "signature": "() -> tuple[GpuAdapterInfo, ...]",
+          "doc": "Return the cards; m_index is the number that Dear PyGui wants."
         },
         {
           "name": "s_Choose",
-          "signature": "(wanted: str = \"\") -> int",
-          "doc": "Return the number of the wanted card, else of the one Windows prefers; an error if only the emulated one is left."
+          "signature": "(wanted: str='') -> GpuAdapterInfo",
+          "doc": "Return the card with this in its name, else an NVIDIA card, else the first one."
         }
       ]
     },
@@ -47,18 +47,43 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/desktop_ui/quiet_start/quiet_start.py",
-      "doc": "Shows a window without taking the focus, with a Windows hook for its own thread.",
+      "doc": "Dear PyGui activates its window when it shows it, and has no option against that.",
       "attributes": [],
       "methods": [
         {
+          "name": "s_User",
+          "signature": "() -> Any",
+          "doc": "Return the Windows calls for windows, with the types that 64 bits need."
+        },
+        {
+          "name": "s_Find",
+          "signature": "(title: str) -> int",
+          "doc": "Return Dear PyGui's window in this thread, 0 without one; also one that is hidden."
+        },
+        {
           "name": "s_Show",
-          "signature": "(show: Callable[[], Any]) -> int",
-          "doc": "Call show under the hook, put the window behind the others, return how many activations were refused."
+          "signature": "(show: Callable[[], int], place: tuple[int, int]) -> int",
+          "doc": "Call show, which makes a window OUTSIDE and returns its handle, then put it in place."
         },
         {
           "name": "s_SetAware",
           "signature": "() -> float",
-          "doc": "Declare the program DPI aware and return the scale of the screen."
+          "doc": "Declare the program sharp on scaled screens; returns the scale of the main screen."
+        },
+        {
+          "name": "s_Scale",
+          "signature": "(handle: int) -> float",
+          "doc": "Return the scale of the screen that a window is on."
+        },
+        {
+          "name": "s_Resize",
+          "signature": "(handle: int, size: tuple[int, int]) -> bool",
+          "doc": "Give a window another size; Dear PyGui's own call for it would bring it to the front."
+        },
+        {
+          "name": "s_Close",
+          "signature": "(handle: int) -> bool",
+          "doc": "Close a window whose Dear PyGui context is gone."
         }
       ]
     },
@@ -68,12 +93,12 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/desktop_ui/desktop_loop/desktop_loop.py",
-      "doc": "Owns the window and its thread; draws when there is something new.",
+      "doc": "Draws up to MOST_PICTURES a second while somebody uses the window, a few pictures when there is news, and CALM_PICTURES otherwise: the card belongs to trainings and games.",
       "attributes": [],
       "methods": [
         {
           "name": "m_run",
-          "signature": "(title: str, size: tuple[int, int], build: Callable[[], Any]) -> int",
+          "signature": "(title: str, size: tuple[int, int], build: Callable[[], Any], card: str='') -> int",
           "doc": "Open the window quietly and draw until it is closed; returns the exit code."
         },
         {
@@ -84,7 +109,7 @@
         {
           "name": "m_stop",
           "signature": "() -> bool",
-          "doc": "Close the window."
+          "doc": "Close the window, from any thread."
         }
       ]
     },
@@ -94,23 +119,28 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/desktop_ui/background_reader/background_reader.py",
-      "doc": "Reads in a second thread and hands over only the newest result.",
+      "doc": "Only the newest result is handed over: a slow window skips the ones before.",
       "attributes": [],
       "methods": [
         {
           "name": "m_start",
           "signature": "(read: Callable[[], Any]) -> bool",
-          "doc": "Begin to read again and again."
+          "doc": "Begin to read again and again; False when it already does."
         },
         {
           "name": "m_newest",
           "signature": "() -> Any | None",
-          "doc": "Return a result that was not handed over yet."
+          "doc": "Return a result that was not handed over yet, or None."
+        },
+        {
+          "name": "m_hurry",
+          "signature": "() -> bool",
+          "doc": "Read now: something else was picked."
         },
         {
           "name": "m_stop",
           "signature": "() -> bool",
-          "doc": "End the thread."
+          "doc": "End the thread; False when it still reads."
         }
       ]
     },
@@ -120,18 +150,23 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/desktop_ui/desktop_theme/desktop_theme.py",
-      "doc": "The colours, sizes and fonts of today, as a Dear PyGui theme.",
+      "doc": "The colours of today's windows. Sizes are for 100 % and grow with the screen's scale.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_bind",
-          "signature": "(scale: float) -> bool",
-          "doc": "Load the fonts for a scale and use the theme everywhere."
+          "name": "s_Colour",
+          "signature": "(name: str, alpha: int=255) -> tuple[int, int, int, int]",
+          "doc": "Return a colour of MonitorTheme by its name, or one written as \"#rrggbb\"."
         },
         {
-          "name": "s_Colour",
-          "signature": "(name: str, alpha: int = 255) -> tuple[int, int, int, int]",
-          "doc": "Return a colour of MonitorTheme."
+          "name": "m_px",
+          "signature": "(size: float) -> int",
+          "doc": "Return a length at 100 % in pixels of this screen."
+        },
+        {
+          "name": "m_bind",
+          "signature": "(scale: float) -> bool",
+          "doc": "Load the fonts for a scale and use the theme everywhere; replaces an earlier one."
         }
       ]
     },
@@ -141,28 +176,64 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/desktop_ui/slider_group/slider_group.py",
-      "doc": "Sliders whose sum stays the same, each with a lock.",
+      "doc": "Follows the same rules as SplitSliders of today's window.",
       "attributes": [],
       "methods": [
         {
           "name": "m_show",
-          "signature": "(values: dict[str, float], anew: bool = False) -> bool",
-          "doc": "Show stored values."
-        },
-        {
-          "name": "m_slide",
-          "signature": "(name: str, value: float) -> bool",
-          "doc": "Move one; the others follow by Split_Move."
-        },
-        {
-          "name": "m_release",
-          "signature": "() -> bool",
-          "doc": "Hand over the values."
+          "signature": "(values: dict[str, float], anew: bool=False) -> bool",
+          "doc": "Show stored values, scaled to the sum; anew opens the locks."
         },
         {
           "name": "m_lock",
           "signature": "(name: str) -> bool",
-          "doc": "Lock a value or open it again."
+          "doc": "Lock a value or open it again; returns whether it is locked now."
+        },
+        {
+          "name": "m_slide",
+          "signature": "(name: str, value: float) -> bool",
+          "doc": "A slider is being moved: the others follow."
+        },
+        {
+          "name": "m_release",
+          "signature": "() -> bool",
+          "doc": "The slider was let go: hand over the values; refused ones are put back."
+        }
+      ]
+    },
+    {
+      "name": "RewardSliders",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/reward_sliders/reward_sliders.py",
+      "doc": "More goals never bring less, so a change moves the others when they are in its way.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(rewards: GoalRewards) -> bool",
+          "doc": "Show rewards in sliders and fields."
+        },
+        {
+          "name": "m_slide",
+          "signature": "(place: int, points: float) -> bool",
+          "doc": "A slider is being moved, in whole steps; nothing is handed over yet."
+        },
+        {
+          "name": "m_release",
+          "signature": "() -> bool",
+          "doc": "The slider was let go."
+        },
+        {
+          "name": "m_type",
+          "signature": "(place: int, text: str) -> bool",
+          "doc": "Take a typed reward; one that cannot be used is put back."
+        },
+        {
+          "name": "m_take",
+          "signature": "(rewards: GoalRewards) -> bool",
+          "doc": "Hand over other rewards; refused ones are put back."
         }
       ]
     },
@@ -172,18 +243,33 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/desktop_ui/curve_plot/curve_plot.py",
-      "doc": "A GoalCurve whose points can be dragged, added, removed and typed.",
+      "doc": "GoalCurve decides what is allowed, as in CurveEditor of today's window.",
       "attributes": [],
       "methods": [
         {
           "name": "m_show",
           "signature": "(curve: GoalCurve) -> bool",
-          "doc": "Show a stored curve."
+          "doc": "Show a stored curve, unless a point is held."
         },
         {
           "name": "m_drag",
           "signature": "(place: int, way: float, worth: float) -> bool",
           "doc": "Move a point as far as GoalCurve allows."
+        },
+        {
+          "name": "m_release",
+          "signature": "() -> bool",
+          "doc": "The point was let go."
+        },
+        {
+          "name": "m_nearest",
+          "signature": "(way: float, worth: float) -> int",
+          "doc": "Return the point that can be moved at a place of the plot; 0 without one."
+        },
+        {
+          "name": "m_click",
+          "signature": "(button: int, way: float, worth: float) -> bool",
+          "doc": "Left on the line adds a point, right on a point removes it."
         },
         {
           "name": "m_add",
@@ -193,12 +279,33 @@
         {
           "name": "m_remove",
           "signature": "(place: int) -> bool",
-          "doc": "Remove a point."
+          "doc": "Remove a point; its neighbours are joined by a straight line."
         },
         {
           "name": "m_type",
           "signature": "(place: int, way: float, worth: float) -> str",
-          "doc": "Take a typed point; returns why not."
+          "doc": "Take a typed point; returns why not, or an empty text."
+        }
+      ]
+    },
+    {
+      "name": "CurveFields",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/curve_fields/curve_fields.py",
+      "doc": "Says the same as CurveTable: left the points before the goal, right those beyond it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(curve: GoalCurve) -> bool",
+          "doc": "Show a curve; fields are made anew only when points came or went."
+        },
+        {
+          "name": "m_set",
+          "signature": "(place: int, part: int, text: str) -> bool",
+          "doc": "Take over a typed value; one that cannot be used is put back."
         }
       ]
     },
@@ -208,18 +315,18 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/desktop_ui/line_table/line_table.py",
-      "doc": "A long list of which one line is picked.",
+      "doc": "Takes the lines of PickList: (key, texts, tone); a key that begins with HEAD is a heading.",
       "attributes": [],
       "methods": [
         {
           "name": "m_show",
-          "signature": "(lines: list[tuple[str, tuple[str, ...], str]], picked: str = \"\") -> bool",
-          "doc": "Show lines in the form that PickList uses."
+          "signature": "(lines: list[Line], picked: str='') -> bool",
+          "doc": "Show the lines and mark the picked one; returns whether anything changed."
         },
         {
           "name": "m_pick",
           "signature": "(key: str) -> bool",
-          "doc": "Pick a line."
+          "doc": "Pick a line; headings and the picked line itself change nothing."
         }
       ]
     },
@@ -229,23 +336,38 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/desktop_ui/network_drawing/network_drawing.py",
-      "doc": "A network as neurons and connections, with zoom and picking.",
+      "doc": "Blue connections push up, orange ones push down, dashed ones hear the step before.",
       "attributes": [],
       "methods": [
         {
           "name": "m_show",
-          "signature": "(view: dict[str, Any] | None, message: str = \"\") -> bool",
-          "doc": "Draw a network in the form that NetworkCanvas uses."
+          "signature": "(view: dict[str, Any] | None, message: str='') -> bool",
+          "doc": "Draw a network in the form that NetworkCanvas uses, or a message."
+        },
+        {
+          "name": "m_fit",
+          "signature": "() -> bool",
+          "doc": "Use all the room of the parent, and place labels after a move; True for a change."
         },
         {
           "name": "m_find",
           "signature": "(x: float, y: float) -> tuple[int, ...] | None",
-          "doc": "Return the neuron or connection at a place."
+          "doc": "Return the neuron or the connection at a place of the drawing."
         },
         {
           "name": "m_select",
           "signature": "(item: tuple[int, ...] | None) -> bool",
-          "doc": "Show the weights of a neuron or a connection."
+          "doc": "Show the weights of a neuron (id,) or a connection (source, target); None: of none."
+        },
+        {
+          "name": "m_zoom_at",
+          "signature": "(steps: float, x: float, y: float) -> bool",
+          "doc": "Zoom while the place under the mouse stays where it is."
+        },
+        {
+          "name": "m_move",
+          "signature": "(x: float, y: float) -> bool",
+          "doc": "Put the drawing somewhere else; it always fills the whole area."
         }
       ]
     },
@@ -255,13 +377,13 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/viewer_trial/trial_practice/trial_practice.py",
-      "doc": "The settings that the trial may change: a copy, never the real ones.",
+      "doc": "The copy lies beside the runs folder and is made anew whenever the trial opens.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_begin",
-          "signature": "(root: Path) -> StudioSettings",
-          "doc": "Copy the evaluation into a folder of its own and return it."
+          "name": "s_Begin",
+          "signature": "(runs: Path) -> StudioSettings",
+          "doc": "Copy the settings of the specialists into a folder of its own and return the copy."
         }
       ]
     },
@@ -271,13 +393,13 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/viewer_trial/trial_source/trial_source.py",
-      "doc": "Reads the real trainings; it writes nothing.",
+      "doc": "Used by one thread only. A network is worked out once and kept while it is the same.",
       "attributes": [],
       "methods": [
         {
           "name": "m_read",
           "signature": "(column: str, picked: str) -> TrialNews",
-          "doc": "Return trainings, progress and the picked network."
+          "doc": "Return the trainings of a network, how far it is, and the picked training's best."
         }
       ]
     },
@@ -287,7 +409,7 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/viewer_trial/trial_news/trial_news.py",
-      "doc": "What one reading found, finished for drawing.",
+      "doc": "Finished for drawing: nothing is worked out in the window's thread.",
       "attributes": [],
       "methods": []
     },
@@ -297,13 +419,23 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/viewer_trial/models_trial/models_trial.py",
-      "doc": "Page: the trainings of a sound, the network, the progress.",
+      "doc": "Left the list, right the network. What is picked is read by another thread.",
       "attributes": [],
       "methods": [
         {
+          "name": "m_open",
+          "signature": "(column: str) -> bool",
+          "doc": "Show another of the six networks."
+        },
+        {
+          "name": "m_pick",
+          "signature": "(key: str) -> bool",
+          "doc": "Show another training."
+        },
+        {
           "name": "m_refresh",
           "signature": "(news: TrialNews) -> bool",
-          "doc": "Show what was read."
+          "doc": "Show what was read; news of what is not picked any more is left out."
         }
       ]
     },
@@ -313,13 +445,28 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/viewer_trial/evaluation_trial/evaluation_trial.py",
-      "doc": "Page: split of the points, curve and rewards of the practice copy.",
+      "doc": "The two ratings, one at a time. Nothing here reaches a training.",
       "attributes": [],
       "methods": [
         {
+          "name": "s_State",
+          "signature": "(settings: StudioSettings) -> dict[str, Any]",
+          "doc": "Return what undo and redo can change."
+        },
+        {
+          "name": "m_pick",
+          "signature": "(kind: str) -> bool",
+          "doc": "Show the other rating."
+        },
+        {
+          "name": "m_undo",
+          "signature": "(back: bool) -> bool",
+          "doc": "Take the last change back, or do it again."
+        },
+        {
           "name": "m_refresh",
-          "signature": "() -> bool",
-          "doc": "Show the stored values."
+          "signature": "(anew: bool=False) -> bool",
+          "doc": "Show the stored values; anew: of another rating."
         }
       ]
     },
@@ -329,18 +476,23 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/viewer_trial/trial_meter/trial_meter.py",
-      "doc": "Measures the trial while it runs.",
+      "doc": "What the line at the bottom shows: pictures, their time, processor and memory.",
       "attributes": [],
       "methods": [
         {
           "name": "m_add",
           "signature": "(picture_ms: float) -> bool",
-          "doc": "Count a picture."
+          "doc": "Count a picture; True once a second, when there are new numbers."
         },
         {
           "name": "m_report",
           "signature": "() -> dict[str, float]",
-          "doc": "Return pictures a second, slowest picture, processor share and memory."
+          "doc": "Return pictures a second, the slowest picture, the share of one core, and memory."
+        },
+        {
+          "name": "s_Memory",
+          "signature": "() -> float",
+          "doc": "Return the main memory in use by this program, in MB; 0 when it is not known."
         }
       ]
     },
@@ -350,13 +502,23 @@
       "change": "new",
       "layer": "tools",
       "module": "tools/viewer_trial/viewer_trial/viewer_trial.py",
-      "doc": "The trial application: both pages, undo, and the measured numbers at the bottom.",
+      "doc": "Shows real trainings without changing them. It can neither start nor stop one.",
       "attributes": [],
       "methods": [
         {
           "name": "m_run",
-          "signature": "(run_folder: str, close_after_ms: int = 0) -> int",
-          "doc": "Open it; returns the exit code."
+          "signature": "(run_folder: str, close_after_ms: int=0) -> int",
+          "doc": "Open it until it is closed; returns the exit code."
+        },
+        {
+          "name": "m_keys",
+          "signature": "(back: bool) -> bool",
+          "doc": "Ctrl+Z and Ctrl+Y on the page with settings."
+        },
+        {
+          "name": "m_words",
+          "signature": "() -> str",
+          "doc": "Return the line at the bottom."
         }
       ]
     }
@@ -451,6 +613,18 @@
       "dst": "TrialPractice",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "EvaluationTrial",
+      "dst": "RewardSliders",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "CurvePlot",
+      "dst": "CurveFields",
+      "kind": "uses",
+      "label": ""
     }
   ],
   "sequences": [
@@ -530,6 +704,8 @@
       "files": [
         "tools/desktop_ui/slider_group/slider_group.py",
         "tools/desktop_ui/curve_plot/curve_plot.py",
+        "tools/desktop_ui/reward_sliders/reward_sliders.py",
+        "tools/desktop_ui/curve_fields/curve_fields.py",
         "tools/viewer_trial/trial_practice/trial_practice.py",
         "tools/viewer_trial/evaluation_trial/evaluation_trial.py"
       ],
@@ -560,17 +736,17 @@
       "id": "DT-T-01",
       "file": "tests/test_desktop_ui/test_quiet_start.py",
       "name": "test_does_not_activate",
-      "verifies": "The window is shown and another one stays active.",
+      "verifies": "The window is shown behind the others, another one stays active; later it can be used and closed like any other.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-02",
       "file": "tests/test_desktop_ui/test_quiet_start.py",
-      "name": "test_can_be_activated_later",
-      "verifies": "A click works as usual after the start.",
+      "name": "test_nothing_without_a_window",
+      "verifies": "Without a window nothing stays behind that could disturb.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-03",
@@ -578,23 +754,23 @@
       "name": "test_never_software",
       "verifies": "The emulated card is never chosen, also if it is asked for.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-04",
       "file": "tests/test_desktop_ui/test_desktop_loop.py",
-      "name": "test_rests",
-      "verifies": "Without news and input at most 5 pictures a second are drawn.",
+      "name": "test_rests_and_wakes",
+      "verifies": "Without news and input it rests; news from another thread is drawn at once.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-05",
       "file": "tests/test_desktop_ui/test_desktop_loop.py",
-      "name": "test_wakes",
-      "verifies": "News from another thread is on the screen with the next picture.",
+      "name": "test_another_scale",
+      "verifies": "On a screen with another scale everything is made in that size.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-06",
@@ -602,55 +778,55 @@
       "name": "test_newest_only",
       "verifies": "A slow window gets the newest result, not all of them.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-07",
-      "file": "tests/test_desktop_ui/test_slider_group.py",
-      "name": "test_like_today",
+      "file": "tests/test_desktop_ui/test_controls.py",
+      "name": "test_sliders_like_today",
       "verifies": "The same moves give the same values as SplitSliders.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-08",
-      "file": "tests/test_desktop_ui/test_curve_plot.py",
-      "name": "test_like_today",
+      "file": "tests/test_desktop_ui/test_controls.py",
+      "name": "test_curve_like_today",
       "verifies": "Dragging, adding, removing and typing give the same curves as CurveEditor.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-09",
       "file": "tests/test_desktop_ui/test_network_drawing.py",
       "name": "test_finds",
-      "verifies": "Clicks find neurons and connections; the largest network is drawn whole.",
+      "verifies": "Clicks find neurons and connections; zoom and drag work.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-10",
       "file": "tests/test_desktop_ui/test_viewer_trial.py",
-      "name": "test_writes_nothing_real",
-      "verifies": "No file outside the practice folder changes.",
+      "name": "test_the_copy_is_made_anew",
+      "verifies": "Settings of the trial are a copy.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-11",
       "file": "tests/test_desktop_ui/test_viewer_trial.py",
-      "name": "test_nothing_scrolls",
-      "verifies": "At 1240 x 760 no page has to scroll.",
+      "name": "test_reads_without_trainings",
+      "verifies": "It opens when there is no training yet.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "DT-T-12",
       "file": "tests/test_desktop_ui/test_viewer_trial.py",
       "name": "test_mouse_and_keys",
-      "verifies": "A script uses every control with real window messages.",
+      "verifies": "A script uses the controls with real window messages; no real file changes and no page scrolls.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     }
   ],
   "decisions": [
@@ -663,5 +839,5 @@
       "text": "The trial reads the real trainings and changes only a copy of the settings."
     }
   ],
-  "progress": "Waits for approval."
+  "progress": "T1 to T3 are built. T4 needs the real screen, a training started by the user, and the judgement of the user."
 }
