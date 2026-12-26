@@ -404,6 +404,43 @@
       ]
     },
     {
+      "name": "ProcessEnd",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/process_end/process_end.py",
+      "doc": "Ends the process that writes the status of a run. What the run has saved stays.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_End",
+          "signature": "(folder: Path, reason: str) -> bool",
+          "doc": "End the training in a folder or in a part of it, and mark it as stopped."
+        },
+        {
+          "name": "s_Kill",
+          "signature": "(number: int, seen: float) -> bool",
+          "doc": "End a Python process that was there at a time; False when there is none."
+        }
+      ]
+    },
+    {
+      "name": "PopulationSave",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/population_save/population_save.py",
+      "doc": "Saves after every generation and keeps the newest ones.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Keep",
+          "signature": "(population: Any, folder: Path) -> int",
+          "doc": "Save the population as it is now; returns how many earlier ones were deleted."
+        }
+      ]
+    },
+    {
       "name": "SizePanel",
       "stereotype": "class",
       "change": "new",
@@ -1021,7 +1058,7 @@
         {
           "name": "m_stop",
           "signature": "() -> bool",
-          "doc": "Let every step save itself and end the round's process."
+          "doc": "End every training at once; it goes on from its last complete generation."
         },
         {
           "name": "m_run",
@@ -1179,6 +1216,12 @@
     {
       "src": "SizePanel",
       "dst": "SizeRule",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpecialistRound",
+      "dst": "ProcessEnd",
       "kind": "uses",
       "label": ""
     },
@@ -1384,7 +1427,9 @@
         "VS-T-54",
         "VS-T-55",
         "VS-T-56",
-        "VS-T-57"
+        "VS-T-57",
+        "VS-T-58",
+        "VS-T-59"
       ],
       "gate": "tests pass"
     }
@@ -1784,6 +1829,22 @@
     },
     {
       "id": "VS-T-50",
+      "file": "tests/test_tools/test_process_end.py",
+      "name": "test_ends_only_its_own",
+      "verifies": "A step and its part are one process; other programs and this one are left alone.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-51",
+      "file": "tests/test_tools/test_process_end.py",
+      "name": "test_the_button_ends_the_round",
+      "verifies": "All trainings are gone when the button returns, and the round's process soon after.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-52",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -1791,7 +1852,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-51",
+      "id": "VS-T-53",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -1799,7 +1860,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-52",
+      "id": "VS-T-54",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -1807,7 +1868,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-53",
+      "id": "VS-T-55",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -1815,7 +1876,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-54",
+      "id": "VS-T-56",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -1823,7 +1884,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-55",
+      "id": "VS-T-57",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -1831,7 +1892,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-56",
+      "id": "VS-T-58",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -1839,7 +1900,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-57",
+      "id": "VS-T-59",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
@@ -1867,6 +1928,10 @@
     {
       "id": "D103",
       "text": "Networks are judged by points for the goals of their stage: much for getting closer, little beyond a goal (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D118",
+      "text": "The stop button ends all trainings at once; at most the generation in progress is lost (your decision, 2026-12-26)."
     },
     {
       "id": "D117",
