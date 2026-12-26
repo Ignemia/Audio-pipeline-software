@@ -156,6 +156,10 @@
     {
       "milestone_id": "m13",
       "file": "plans/m13_fp1_studio.json"
+    },
+    {
+      "milestone_id": "m13",
+      "file": "plans/m13_dpg_trial.json"
     }
   ]
 }
