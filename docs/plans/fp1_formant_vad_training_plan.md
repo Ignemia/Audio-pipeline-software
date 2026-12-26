@@ -279,6 +279,7 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D108**: A value beyond its goal earns up to 200 points, 20 % of the goal, instead of 50: 5 % after 30 % of the way from the goal to 100 %, 10 % after half, 15 % after 80 % (your decision, 2026-12-26). This replaces the "little beyond a goal" of D103.
 - **D109**: A network that is perfect in everything has exactly 5,000 points. The goals share them, by default 1,430 each and 710 for "Right overall"; the split is a setting. A goal that is just reached brings five sixths of its points (your decision, 2026-12-26).
 - **D110**: Values that share a sum are set with sliders that adjust each other, each with a lock (your decision, 2026-12-26). It holds for the points, the scene mix, the weights of a sound and the children of HYBRID in the specialists' application.
+- **D111**: "Start over" puts all specialists into legacy models that nothing shows or breeds from, and trains from new networks (your decision, 2026-12-26). Nothing is deleted.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
