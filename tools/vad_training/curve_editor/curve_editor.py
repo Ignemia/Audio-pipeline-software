@@ -1,9 +1,10 @@
-"""A curve whose points can be dragged."""
+"""A curve whose points can be dragged or typed."""
 
 import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
+from tools.vad_training.curve_table import CurveTable
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -13,17 +14,19 @@ class CurveEditor:
     """Left of the middle the way to the goal, right of it the way from the goal to 100 %.
 
     A point is dragged sideways to say when, and up or down to say how much. Its neighbours keep
-    it in order. The change is reported when the mouse is released.
+    it in order. The change is reported when the mouse is released. Below, every point can be
+    typed. The drawing is as wide as its place.
     """
 
-    SIZE: tuple[int, int] = (300, 170)
-    EDGES: tuple[int, int, int, int] = (34, 10, 10, 20)  # left, top, right, bottom
-    LINES: tuple[int, ...] = (0, 50, 100, 150)  # percent
-    DOT: int = 5
-    REACH: int = 16  # pixels around a point that take it
+    SIZE: tuple[int, int] = (480, 330)  # the width only until it has a place
+    EDGES: tuple[int, int, int, int] = (48, 14, 18, 26)  # left, top, right, bottom
+    LINES: tuple[int, ...] = (0, 25, 50, 75, 100, 125, 150)  # percent
+    DOT: int = 8
+    REACH: int = 24  # pixels around a point that take it
     WAY_STEP: float = 0.01
     EXAMPLE: float = 80.0  # goal that the words use
-    HINT: str = "Drag a point: sideways for when, up or down for how much."
+    HINT: str = ("Drag a point: sideways for when, up or down for how much. Or type below; "
+                 "points in the way move along.")
 
     def __init__(self, parent: Any, on_change: Callable[[GoalCurve], str], scale: float) -> None:
         """Build canvas, words and button; on_change returns why it is refused, or ""."""
@@ -34,13 +37,16 @@ class CurveEditor:
             self.__m_held: int = 0  # the start never moves, so 0 is none
             self.__m_before: GoalCurve = GoalCurve()
             self.m_curve: GoalCurve = GoalCurve()
+            self.__m_wide: float = self.SIZE[0]
             self.m_frame: Any = ui.CTkFrame(parent, fg_color="transparent")
+            self.m_frame.grid_columnconfigure(0, weight=1)
             wide, high = (round(size * scale) for size in self.SIZE)
             self.m_canvas: Any = tk.Canvas(
                 self.m_frame, width=wide, height=high, bg=T.PANEL, highlightthickness=0,
                 cursor="hand2",
             )
-            self.m_canvas.grid(row=0, column=0, columnspan=2, sticky="w")
+            self.m_canvas.grid(row=0, column=0, columnspan=2, sticky="ew")
+            self.m_canvas.bind("<Configure>", lambda event: self.m_widen(event.width))
             self.m_canvas.bind("<Button-1>", lambda event: self.m_press(event.x, event.y))
             self.m_canvas.bind("<B1-Motion>", lambda event: self.m_drag(event.x, event.y))
             self.m_canvas.bind("<ButtonRelease-1>", lambda _: self.m_release())
@@ -49,15 +55,43 @@ class CurveEditor:
                 justify="left", wraplength=self.SIZE[0], height=30,
             )
             self.m_words.grid(row=1, column=0, columnspan=2, sticky="w")
+            self.m_table: CurveTable = CurveTable(self.m_frame, self.m_type)
+            self.m_table.m_frame.grid(row=2, column=0, sticky="w", pady=(4, 0))
             self.m_reset: Any = ui.CTkButton(
                 self.m_frame, text="Standard curve", command=self.m_standard, width=110,
                 height=22, font=T.s_Font(11), fg_color=T.RAISED, hover_color=T.BORDER,
                 text_color=T.TEXT,
             )
-            self.m_reset.grid(row=2, column=0, sticky="w", pady=(4, 0))
+            self.m_reset.grid(row=2, column=1, sticky="se", pady=(4, 2))
             self.__m_draw()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize CurveEditor: {exc}") from exc
+        finally:
+            pass
+
+    def m_widen(self, pixels: int) -> bool:
+        """Use all the width there is."""
+        try:
+            wide = pixels / self.__m_scale
+            if abs(wide - self.__m_wide) < 1.0:
+                return False
+            self.__m_wide = wide
+            return self.__m_draw()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_type(self, place: int, way: float, worth: float) -> str:
+        """Take a typed point; returns why not, or an empty text."""
+        try:
+            before, self.m_curve = self.m_curve, self.m_curve.m_typed(place, way, worth)
+            self.m_words.configure(text=self.HINT, text_color=T.MUTED)
+            self.__m_report(before)
+            return "" if self.m_curve != before else self.m_words.cget("text")
+        except ValueError as exc:
+            self.m_words.configure(text=str(exc), text_color=T.WARNING)
+            return str(exc)
         finally:
             pass
 
@@ -65,7 +99,7 @@ class CurveEditor:
         """Return where a point of the curve lies on the canvas."""
         try:
             left, top, right, bottom = self.EDGES
-            wide, high = self.SIZE[0] - left - right, self.SIZE[1] - top - bottom
+            wide, high = self.__m_wide - left - right, self.SIZE[1] - top - bottom
             return ((left + wide * way / GoalCurve.PERFECT) * self.__m_scale,
                     (top + high * (1.0 - worth / GoalCurve.MOST)) * self.__m_scale)
         except Exception:
@@ -77,7 +111,7 @@ class CurveEditor:
         """Return the point of the curve at a place on the canvas, in whole steps."""
         try:
             left, top, right, bottom = self.EDGES
-            wide, high = self.SIZE[0] - left - right, self.SIZE[1] - top - bottom
+            wide, high = self.__m_wide - left - right, self.SIZE[1] - top - bottom
             way = GoalCurve.PERFECT * (x / self.__m_scale - left) / wide
             worth = GoalCurve.MOST * (1.0 - (y / self.__m_scale - top) / high)
             return self.WAY_STEP * round(way / self.WAY_STEP), float(round(worth))
@@ -90,7 +124,8 @@ class CurveEditor:
         """Draw grid, curve and points."""
         try:
             canvas, scale = self.m_canvas, self.__m_scale
-            font = (T.FONT, -round(10 * scale))
+            self.m_table.m_show(self.m_curve)
+            font = (T.FONT, -round(12 * scale))
             canvas.delete("all")
             for worth in self.LINES:
                 x, y = self.m_place(0.0, worth)

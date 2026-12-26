@@ -78,7 +78,7 @@ class RatingPanel:
             )
             self.__m_hint.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 6))
             left = ui.CTkFrame(self.m_frame, fg_color="transparent")
-            left.grid(row=2, column=0, sticky="new", padx=(0, 16))
+            left.grid(row=2, column=0, columnspan=2, sticky="ew")
             left.grid_columnconfigure(0, weight=1)
             self.m_split: SplitSliders = SplitSliders(
                 left, tuple((*part, 0.0, GoalPoints.TOTAL) for part in self.PARTS),
@@ -88,7 +88,7 @@ class RatingPanel:
             self.m_numbers: FieldSheet = FieldSheet(left, self.__m_set_number, 180)
             self.m_numbers.m_frame.grid(row=1, column=0, sticky="ew")
             self.m_curve: CurveEditor = CurveEditor(self.m_frame, self.__m_set_curve, scale)
-            self.m_curve.m_frame.grid(row=2, column=1, sticky="ne")
+            self.m_curve.m_frame.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(10, 0))
             self.m_pick(next(iter(self.KINDS)))
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize RatingPanel: {exc}") from exc

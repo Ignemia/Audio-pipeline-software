@@ -1,5 +1,6 @@
 """What a value is worth on its way to a goal, and from there to 100 %."""
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -93,6 +94,43 @@ class GoalCurve:
                 )
             return GoalCurve(tuple(points))
         except Exception as exc:
+            raise ValueError(f"the point cannot be moved: {exc}") from exc
+        finally:
+            pass
+
+    def m_typed(self, place: int, way: float, worth: float) -> "GoalCurve":
+        """Return the curve with a point exactly there; points in its way are pushed along.
+
+        Nothing crosses the goal: what is asked beyond that is refused.
+        """
+        try:
+            goal = self.m_points.index(self.GOAL)
+            beyond, last = place > goal, len(self.m_points) - 1
+            low, high = (self.GOAL[0], self.PERFECT) if beyond else (0.0, self.GOAL[0])
+            least, most = (self.GOAL[1], self.MOST) if beyond else (0.0, self.GOAL[1])
+            first, end = (goal, last) if beyond else (0, goal)
+            if self.m_is_fixed(place) or not math.isfinite(way) or not math.isfinite(worth):
+                raise ValueError("Type a number.")
+            if not least <= worth <= most:
+                raise ValueError(f"It must be from 0 to {most - least:g} %.")
+            nearest, farthest = low + self.GAP * (place - first), high - self.GAP * (end - place)
+            if place != last and not nearest - self.LEAST <= way <= farthest + self.LEAST:
+                raise ValueError(f"It must be from {self.FULL * (nearest - low):g} to "
+                                 f"{self.FULL * (farthest - low):g} %.")
+            points = list(self.m_points)
+            points[place] = (self.PERFECT if place == last else round(way, 3), float(worth))
+            for other in range(place + 1, end):
+                points[other] = (round(max(points[other][0], points[other - 1][0] + self.GAP), 3),
+                                 points[other][1])
+            for other in range(place - 1, first, -1):
+                points[other] = (round(min(points[other][0], points[other + 1][0] - self.GAP), 3),
+                                 points[other][1])
+            for other in range(first + 1, end + 1 if beyond else end):
+                known = points[other]
+                push = max if other > place else min
+                points[other] = known[0], push(known[1], float(worth))
+            return GoalCurve(tuple(points))
+        except (IndexError, TypeError) as exc:
             raise ValueError(f"the point cannot be moved: {exc}") from exc
         finally:
             pass

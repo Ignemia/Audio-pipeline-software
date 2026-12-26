@@ -58,6 +58,28 @@ class TestRatingPanel:
         finally:
             pass
 
+    def test_typed_points(self) -> None:
+        """A typed value is exact; points in its way are pushed, but never across the goal."""
+        try:
+            curve = GoalCurve()
+            made = curve.m_typed(4, 1.6, 118.0)
+            assert made.m_points[4:] == ((1.6, 118.0), (1.62, 118.0), (1.8, 118.0), (2.0, 120.0))
+            back = made.m_typed(6, 1.1, 101.0)
+            assert back.m_points[3:] == (
+                (1.0, 100.0), (1.06, 101.0), (1.08, 101.0), (1.1, 101.0), (2.0, 120.0))
+            assert curve.m_typed(1, 0.9, 90.0).m_points[:4] == (
+                (0.0, 0.0), (0.9, 90.0), (0.92, 90.0), (1.0, 100.0))
+            assert curve.m_typed(7, 1.2, 100.0).m_points[4:] == (
+                (1.3, 100.0), (1.5, 100.0), (1.8, 100.0), (2.0, 100.0)), "nothing on top"
+            for place, way, worth in ((4, 1.3, 99.0), (4, 0.9, 105.0), (7, 2.0, 151.0),
+                                      (2, 0.99, 85.0), (3, 1.1, 100.0), (4, float("nan"), 105.0)):
+                with pytest.raises(ValueError):
+                    curve.m_typed(place, way, worth)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_whole_network(self) -> None:
         """The same in every stage; a combined network shares the points among its voices."""
         try:
@@ -138,6 +160,14 @@ class TestRatingPanel:
                 assert not panel.m_curve.m_press(0.0, 0.0) and not panel.m_curve.m_release()
                 assert Drag(panel.m_curve, 7, 2.0, 140.0)
                 assert self.GOALS.m_points(self.VALUES) != stage
+                table = panel.m_curve.m_table
+                assert table.m_fields[7, 1].get() == "40", "dragging fills the field"
+                assert table.m_set(4, 0, "40 %") and table.m_set(4, 1, "7,5")
+                assert panel.m_curve.m_curve.m_points[4] == (1.4, 107.5)
+                assert StudioSettings(root).m_scheme("stage").m_curve == panel.m_curve.m_curve
+                for wrong in ("", "abc", "99", "-1"):
+                    assert not table.m_set(4, 0, wrong) and table.m_fields[4, 0].get() == "40"
+                assert table.m_set(1, 0, "50") and table.m_fields[1, 0].get() == "50"
                 assert panel.m_pick("GRU in its stage") and not panel.m_like.winfo_manager()
                 assert panel.m_curve.m_curve.m_points[7] == (2.0, 140.0), "like the stage"
                 assert panel.m_split.m_slide("own", 3000.0) and panel.m_split.m_release()
