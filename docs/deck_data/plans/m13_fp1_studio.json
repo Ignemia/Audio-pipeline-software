@@ -404,6 +404,95 @@
       ]
     },
     {
+      "name": "BatchLog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/batch_log/batch_log.py",
+      "doc": "One file per generation in the run's folder \"batches\", replaced after every batch.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_add",
+          "signature": "(networks: list[Any], errors: Any) -> bool",
+          "doc": "Keep the best network of the next batch."
+        },
+        {
+          "name": "s_Read",
+          "signature": "(folder: Path, generation: int) -> list[dict[str, Any]]",
+          "doc": "Return the tested batches of a generation; empty when they were not kept."
+        },
+        {
+          "name": "s_Sizes",
+          "signature": "(folder: Path, generation: int) -> list[list[int]]",
+          "doc": "Return neurons and connections of every batch's best network."
+        }
+      ]
+    },
+    {
+      "name": "BatchView",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/batch_view/batch_view.py",
+      "doc": "Above all batches, below the generations of the picked one. A click draws the network.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(folder: Path, records: list[dict[str, Any]], status: dict[str, Any], works: bool) -> bool",
+          "doc": "Show the batches of a training as they stand."
+        },
+        {
+          "name": "m_clear",
+          "signature": "() -> bool",
+          "doc": "Another network is drawn: nothing here is picked any more, the batch stays open."
+        }
+      ]
+    },
+    {
+      "name": "RunLists",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/run_lists/run_lists.py",
+      "doc": "One of two tabs; the owner places m_frame.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_turn",
+          "signature": "(name: str) -> bool",
+          "doc": "Show a tab."
+        },
+        {
+          "name": "m_show",
+          "signature": "(entry: dict[str, Any] | None, records: list[dict[str, Any]], row: dict[str, Any] | None=None) -> bool",
+          "doc": "Show a training as it stands; None: there is none."
+        }
+      ]
+    },
+    {
+      "name": "GruList",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/gru_list/gru_list.py",
+      "doc": "The networks that a GRU training kept; on_pick gets title, facts and the network.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(folder: Path, anew: bool) -> bool",
+          "doc": "List the networks of a training; they are read again when there are more."
+        },
+        {
+          "name": "m_pick",
+          "signature": "(key: str) -> bool",
+          "doc": "Draw one of them."
+        }
+      ]
+    },
+    {
       "name": "ProcessEnd",
       "stereotype": "class",
       "change": "new",
@@ -1226,6 +1315,36 @@
       "label": ""
     },
     {
+      "src": "ModelsPage",
+      "dst": "RunLists",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelsPage",
+      "dst": "GruList",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "RunLists",
+      "dst": "BatchView",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "BatchView",
+      "dst": "BatchLog",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GruList",
+      "dst": "CandidateLog",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "StageRule",
       "dst": "SizeRule",
       "kind": "uses",
@@ -1429,7 +1548,10 @@
         "VS-T-56",
         "VS-T-57",
         "VS-T-58",
-        "VS-T-59"
+        "VS-T-59",
+        "VS-T-60",
+        "VS-T-61",
+        "VS-T-62"
       ],
       "gate": "tests pass"
     }
@@ -1845,6 +1967,30 @@
     },
     {
       "id": "VS-T-52",
+      "file": "tests/test_tools/test_batch_view.py",
+      "name": "test_lines",
+      "verifies": "What a batch does now, its best so far, and all its generations on the same sounds.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-53",
+      "file": "tests/test_tools/test_batch_view.py",
+      "name": "test_a_training_keeps_them",
+      "verifies": "The best network of every batch is on disk, with the error that the history tells.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-54",
+      "file": "tests/test_tools/test_batch_view.py",
+      "name": "test_in_the_window",
+      "verifies": "A click on a batch draws its best network, one below that of a generation.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-55",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -1852,7 +1998,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-53",
+      "id": "VS-T-56",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -1860,7 +2006,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-54",
+      "id": "VS-T-57",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -1868,7 +2014,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-55",
+      "id": "VS-T-58",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -1876,7 +2022,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-56",
+      "id": "VS-T-59",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -1884,7 +2030,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-57",
+      "id": "VS-T-60",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -1892,7 +2038,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-58",
+      "id": "VS-T-61",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -1900,7 +2046,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-59",
+      "id": "VS-T-62",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
