@@ -219,7 +219,7 @@ Open it with a double click on `tools/vad_training/voice_specialists.cmd` or wit
 | Gives up after rounds | step | 0: never |
 | Looks back | sound | The network also hears the average and the movement of every band within that time (0 = off, at most 2000 ms) |
 | Tells voices apart after | sound | Until then, taking one voice for another costs nothing |
-| Own sound, other voices | sound | What counts how much. Refusing noise counts the rest |
+| Own sound, other voices | sound | Sliders for what counts how much: own sound, other voices, noise |
 | Sure voice | all | From this certainty on, a voice opens the gate whatever the noise network says |
 
 **Tab "Models".** The cards show the most points within the current program for the goals of the present stage, the stage and the goal of each network. A network that has reached its goals keeps showing that stage until the next one begins. On the left are all its trainings, on top "Newest, followed" and "Front runner". Below the drawing: "Progress" (all rounds of the program, dashed the goal), "Generations" (the winner of each) and "Population" (every network). A click draws the network. In the drawing a click on a neuron writes the weight on each of its connections, and "20 ms late" on those that hear the value of the step before (dashed). "hold" and "reset" are the weights of a connection to the gates of the neuron: hold decides how long it keeps its value, reset how much of its past it uses. Many connections reach only a gate. A click on a connection does so for that one, a click beside them removes it. Until the first generation of a training is complete, the network it starts from is drawn, with how much of that generation is done. The switch above the drawing says whose best network is drawn. "Best of runner" is the best one of the whole training. "Best of generation" is the best one tested so far in the newest generation, whether that has ended or not.
@@ -232,7 +232,7 @@ Trainings can be favoured in `studio.json`: `"favoured": ["round5/*/stage1-5*"]`
 
 Noise also gets networks cut from the best ones of the normal rounds. Its own networks all have a single layer: the earlier score gave 80 % to a network that always says "noise", so the start network with several layers was lost in the first generation.
 
-**Points.** A network is judged by how close it comes to the goals of its stage. A network with 100 % in everything has exactly 5,000 points. The goals share them: by default a perfect value brings 1,430 each for own sound, other voices and noise, and 710 for "Right overall". Set the split in "General and data" under "Points for the goals"; it counts from the next round on, the display changes at once. Only the ratio matters: any other sum is scaled to 5,000, and a goal that is not set leaves its points to the others.
+**Points.** A network is judged by how close it comes to the goals of its stage. A network with 100 % in everything has exactly 5,000 points. The goals share them: by default a perfect value brings 1,430 each for own sound, other voices and noise, and 710 for "Right overall". Set the split with the sliders in "General and data" under "Points for the goals"; it counts from the next round on, the display changes at once. A goal that is not set leaves its points to the others.
 
 A goal that is just reached brings five sixths of its points, so all goals just reached are 4,167. Below the goal every step closer earns much. Beyond it, the last sixth is earned on the way to 100 %. In percent of what the reached goal brings:
 
@@ -247,7 +247,9 @@ The same points are the fitness of all three methods: they decide who breeds, wh
 
 **Priority.** While a network trains, its card has the button "Prioritize". That training then gets most of the graphics card. The others go on slowly, and have the card for themselves whenever the prioritized one does not use it. The limit of the card stays. A network with priority is also the next one to start when a runner is free. It keeps the priority from round to round until you press the button again or choose another network.
 
-**Tab "General and data".** Card limit, what is kept, the numbers of the methods, and which scenes each network trains with: shares by the first voice of a scene, and how many. A line counts once it adds up to 100 %. The scenes that judge a network never change.
+**Values that share a sum** have sliders: the points for the goals, the scenes a network trains with, what counts how much for a sound, and the children of a HYBRID generation. Move one and the others make room in their ratio, so the sum stays. "Lock" keeps a value where it is. The change is stored when you release the mouse. Locks are open again when the window is reopened or another network is picked.
+
+**Tab "General and data".** Card limit, what is kept, the numbers of the methods, and which scenes each network trains with: shares by the first voice of a scene, and how many. "As prepared" brings a line back to the scenes as they are. The scenes that judge a network never change.
 
 - **Programs**: "NEAT, then HYBRID, then GRU", "HYBRID only" and "Short test" come with it. "Save" keeps your own under a name in `<runs>/specialists/programs/`.
 - **Start**: only by the button. It is refused while the normal rounds train, and the other way round. "Go on" continues where it was stopped, inside a round too. The switch "Pause after this stage" is there while a program trains: when every network is done with the present stage, nothing new begins and the program stops by itself. "Go on" then begins the next stage. "From the beginning" starts the program anew and keeps the old networks. Goals, minutes and stages that are not over can be changed while it trains; the lookback cannot.
