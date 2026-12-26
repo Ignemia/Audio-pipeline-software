@@ -232,9 +232,18 @@ Trainings can be favoured in `studio.json`: `"favoured": ["round5/*/stage1-5*"]`
 
 Noise also gets networks cut from the best ones of the normal rounds. Its own networks all have a single layer: the earlier score gave 80 % to a network that always says "noise", so the start network with several layers was lost in the first generation.
 
-**Points.** A network is judged by how close it comes to the goals of its stage. A reached goal is worth 1000 points. Below the goal every step closer earns much, beyond it little (50 at most). For a goal of 80 %, 50 % is worth 300 points, 70 % 850, 80 % 1000 and 88 % 1020. The points of all goals are added up, so a network that is close everywhere beats one that is far better in one goal and misses another. "2,540 / 3,000" means: 2,540 points, and 3,000 is every goal exactly reached. A network can pass that sum and still miss a goal. The stage ends only when each goal is reached.
+**Points.** A network is judged by how close it comes to the goals of its stage. A network with 100 % in everything has exactly 5,000 points. The goals share them: by default a perfect value brings 1,430 each for own sound, other voices and noise, and 710 for "Right overall". Set the split in "General and data" under "Points for the goals"; it counts from the next round on, the display changes at once. Only the ratio matters: any other sum is scaled to 5,000, and a goal that is not set leaves its points to the others.
 
-The same points are the fitness of all three methods: they decide who breeds, which network leads a training, and which one goes on to the next round. Too many neurons or connections still cost. The goal "Right overall" gives no points when others are set, because it only sums them up, but the stage still waits for it. In HYBRID and GRU the training of the weights needs a smooth error and keeps it. In that error noise now counts at least as much as other voices when there is a goal for refusing noise. The points hold only for a network with goals for its own sound and for something to refuse. Otherwise the earlier rating holds.
+A goal that is just reached brings five sixths of its points, so all goals just reached are 4,167. Below the goal every step closer earns much. Beyond it, the last sixth is earned on the way to 100 %. In percent of what the reached goal brings:
+
+| Value for a goal of 80 % | 50 % | 70 % | 80 % | 86 % | 90 % | 96 % | 100 % |
+|---|---|---|---|---|---|---|---|
+| Way from the goal to 100 % | | | 0 % | 30 % | 50 % | 80 % | 100 % |
+| Worth | 30 % | 85 % | 100 % | 105 % | 110 % | 115 % | 120 % |
+
+So a network that is close everywhere beats one that is far better in one goal and clearly misses another. A network can have more than 4,167 points and still miss a goal. The stage ends only when each goal is reached.
+
+The same points are the fitness of all three methods: they decide who breeds, which network leads a training, and which one goes on to the next round. Too many neurons or connections still cost. "Right overall" is the share of right answers with own sound, other voices and noise weighted as set for that network. The stage waits for it, so it earns points too, by default half as many as the others, because it only sums them up. In HYBRID and GRU the training of the weights needs a smooth error and keeps it. In that error noise now counts at least as much as other voices when there is a goal for refusing noise. The points hold only for a network with goals for its own sound and for something to refuse. Otherwise the earlier rating holds.
 
 **Priority.** While a network trains, its card has the button "Prioritize". That training then gets most of the graphics card. The others go on slowly, and have the card for themselves whenever the prioritized one does not use it. The limit of the card stays. A network with priority is also the next one to start when a runner is free. It keeps the priority from round to round until you press the button again or choose another network.
 
