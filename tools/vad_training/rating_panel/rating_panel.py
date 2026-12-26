@@ -8,8 +8,10 @@ from tools.vad_training.curve_editor import CurveEditor
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.goal_points import GoalPoints
+from tools.vad_training.goal_rewards import GoalRewards
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.point_scheme import PointScheme
+from tools.vad_training.reward_sheet import RewardSheet
 from tools.vad_training.shown_schemes import ShownSchemes
 from tools.vad_training.size_panel import SizePanel
 from tools.vad_training.size_rule import SizeRule
@@ -20,7 +22,8 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 
 
 class RatingPanel:
-    """One of three ratings at a time: the split of the points, numbers of its own, the curve.
+    """One of three ratings at a time: the split of the points, numbers of its own, the curve,
+    and in place of the split the rewards for goals reached at the same time.
 
     While a program trains, a change that concerns training is a draft until the user applies it.
     """
@@ -44,6 +47,8 @@ class RatingPanel:
         ("noise", "Refuses noise", T.WARNING), ("right", "Right overall", T.ACCENT),
     )
     STEP: float = 10.0  # points
+    SPLIT: str = "Points of the goals"
+    REWARDS: str = "Rewards for goals reached"
     TEACHER: tuple[tuple[str, str], ...] = (
         ("gru_noise_most", "Joined GRU: lets through at most, % of the noise"),
         ("gru_noise_cost", "Joined GRU: noise costs up to, % of its rating"),
@@ -89,13 +94,23 @@ class RatingPanel:
             self.__m_left: Any = left
             left.grid(row=2, column=0, sticky="new", padx=(0, 30))
             left.grid_columnconfigure(0, weight=1)
+            self.m_side: str = self.SPLIT
+            self.__m_sides: Any = ui.CTkSegmentedButton(
+                left, values=[self.SPLIT, self.REWARDS], command=self.m_turn, font=T.s_Font(12),
+                fg_color=T.RAISED, selected_color=T.ACCENT, unselected_color=T.RAISED,
+                selected_hover_color=T.ACCENT_LIGHT,
+            )
+            self.__m_sides.grid(row=0, column=0, sticky="w", pady=(0, 8))
             self.m_split: SplitSliders = SplitSliders(
                 left, tuple((*part, 0.0, GoalPoints.TOTAL) for part in self.PARTS),
                 GoalPoints.TOTAL, self.STEP, self.__m_set_split,
             )
-            self.m_split.m_frame.grid(row=0, column=0, sticky="ew")
+            self.m_split.m_frame.grid(row=1, column=0, sticky="ew")
             self.m_numbers: FieldSheet = FieldSheet(left, self.__m_set_number, 300)
-            self.m_numbers.m_frame.grid(row=1, column=0, sticky="ew")
+            self.m_numbers.m_frame.grid(row=2, column=0, sticky="ew")
+            self.m_rewards: RewardSheet = RewardSheet(left, self.__m_set_rewards)
+            self.m_rewards.m_frame.grid(row=1, column=0, rowspan=2, sticky="new")
+            self.m_turn(self.SPLIT)
             self.m_curve: CurveEditor = CurveEditor(self.m_frame, self.__m_set_curve, scale)
             self.m_curve.m_frame.grid(row=2, column=1, sticky="nsew")
             self.m_size: SizePanel = SizePanel(self.m_frame, self.__m_set_size, best)
@@ -113,6 +128,21 @@ class RatingPanel:
             self.__m_choice.set(title)
             self.__m_hint.configure(text=self.HINTS[self.m_kind])
             return self.m_refresh(True)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_turn(self, side: str) -> bool:
+        """Show the split of the points or the rewards."""
+        try:
+            self.m_side = side
+            self.__m_sides.set(side)
+            rewards = side == self.REWARDS
+            for frame in (self.m_split.m_frame, self.m_numbers.m_frame):
+                (frame.grid_remove if rewards else frame.grid)()
+            (self.m_rewards.m_frame.grid if rewards else self.m_rewards.m_frame.grid_remove)()
+            return True
         except Exception:
             return False
         finally:
@@ -236,6 +266,7 @@ class RatingPanel:
             scheme = self.m_scheme(self.m_kind)
             self.m_split.m_show(scheme.m_split, anew)
             self.m_numbers.m_show(self.__m_fields(scheme), anew)
+            self.m_rewards.m_show(scheme.m_rewards, anew)
             self.m_curve.m_show(scheme.m_curve)
             known = {**settings.m_get(StudioSettings.SCHEMES), **self.m_draft}
             own = self.m_kind == StudioSettings.GRU and known.get(self.m_kind) is not None
@@ -277,6 +308,15 @@ class RatingPanel:
         """Store the curve of a goal."""
         try:
             return self.__m_store(m_curve=curve)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_set_rewards(self, rewards: GoalRewards) -> str:
+        """Store what goals reached at the same time bring."""
+        try:
+            return self.__m_store(m_rewards=rewards)
         except Exception:
             raise
         finally:

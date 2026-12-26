@@ -4,7 +4,6 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.shown_schemes import ShownSchemes
 from tools.vad_training.training_rating import TrainingRating
 
@@ -141,7 +140,7 @@ class StepGoals:
             if not parts:
                 return None
             left = 1.0 - self.s_Cost(values) / self.MOST
-            return scheme.m_points(parts) * left, GoalPoints.TOTAL
+            return scheme.m_points(parts) * left, scheme.m_most()
         except Exception:
             raise
         finally:

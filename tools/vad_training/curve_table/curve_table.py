@@ -11,7 +11,8 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 class CurveTable:
     """Left the points before the goal, right those beyond it; each says when and how much.
 
-    A value counts after Return or when its field is left. Before the goal "how much" is what a
+    A value counts after Return or when its field is left. "+" adds a point in the middle of the
+    longest line of its side, "\u00d7" removes one. Before the goal "how much" is what a
     value is worth of the goal's points, beyond it what comes on top.
     """
 
@@ -22,18 +23,28 @@ class CurveTable:
     WHEN: int = 0
     MUCH: int = 1
     WIDE: int = 64
+    HIGH: int = 24
     APART: int = 28  # between the two groups
+    CELLS: int = 3  # when, how much, remove
 
-    def __init__(self, parent: Any, on_change: Callable[[int, float, float], str]) -> None:
-        """Build the fields; on_change gets a point and its two values, returns why not or ""."""
+    def __init__(
+        self, parent: Any, on_change: Callable[[int, float, float], str],
+        on_add: Callable[[float], Any], on_remove: Callable[[int], Any],
+    ) -> None:
+        """Build the fields; on_change gets a point and its two values, returns why not or "".
+
+        on_add gets the way of a new point, on_remove the place of an old one.
+        """
         try:
             self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_on_change: Callable[[int, float, float], str] = on_change
+            self.__m_on_add: Callable[[float], Any] = on_add
+            self.__m_on_remove: Callable[[int], Any] = on_remove
             self.__m_curve: GoalCurve = GoalCurve()
+            self.__m_plan: tuple[bool, ...] = ()  # which points lie beyond the goal
             self.__m_shown: dict[tuple[int, int], str] = {}
             self.m_fields: dict[tuple[int, int], Any] = {}
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
-            self.__m_build()
             self.m_show(self.__m_curve)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize CurveTable: {exc}") from exc
@@ -53,14 +64,33 @@ class CurveTable:
         finally:
             pass
 
+    def __m_button(self, line: int, column: int, text: str, command: Callable[[], Any]) -> bool:
+        """Put a small button beside the fields."""
+        try:
+            self.__m_ui.CTkButton(
+                self.m_frame, text=text, command=command, width=22, height=22, font=T.s_Font(12),
+                fg_color=T.RAISED, hover_color=T.BORDER, text_color=T.TEXT,
+            ).grid(row=line, column=column, sticky="w", padx=(0, self.APART))
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     def __m_build(self) -> bool:
         """Two fields for every point that can be moved, one for the last point."""
         try:
+            for old in self.m_frame.winfo_children():
+                old.destroy()
+            self.m_fields, self.__m_shown = {}, {}
             lines = [2, 2]
             for side, (title, when, much) in enumerate(self.HEADS):
-                self.__m_words(0, 2 * side, title, True)
-                self.__m_words(1, 2 * side, when)
-                self.__m_words(1, 2 * side + 1, much)
+                first = self.CELLS * side
+                self.__m_words(0, first, title, True)
+                self.__m_words(1, first, when)
+                self.__m_words(1, first + 1, much)
+                self.__m_button(0, first + 2, "+", lambda side=side: self.__m_on_add(
+                    self.__m_curve.m_widest(bool(side))))
             points = self.__m_curve.m_points
             for place, (way, _) in enumerate(points):
                 if self.__m_curve.m_is_fixed(place):
@@ -69,17 +99,20 @@ class CurveTable:
                 for part in (self.WHEN, self.MUCH):
                     key = (place, part)
                     entry = self.__m_ui.CTkEntry(
-                        self.m_frame, width=self.WIDE, height=28, font=T.s_Font(12),
+                        self.m_frame, width=self.WIDE, height=self.HIGH, font=T.s_Font(12),
                         fg_color=T.RAISED, border_color=T.BORDER, justify="center",
                     )
-                    entry.grid(row=lines[side], column=2 * side + part, sticky="w", pady=2,
-                               padx=(0, self.APART if part == self.MUCH else 0))
+                    entry.grid(row=lines[side], column=self.CELLS * side + part, sticky="w",
+                               pady=1, padx=(0, 8))
                     self.m_fields[key] = entry
                     if part == self.WHEN and place == len(points) - 1:
                         continue  # perfect is always 100 %
                     for event in ("<Return>", "<FocusOut>"):
                         entry.bind(event, lambda _, key=key: self.m_set(
                             *key, self.m_fields[key].get()))
+                if self.__m_curve.m_can_go(place):
+                    self.__m_button(lines[side], self.CELLS * side + 2, "\u00d7",
+                                    lambda place=place: self.__m_on_remove(place))
                 lines[side] += 1
             return True
         except Exception:
@@ -101,6 +134,10 @@ class CurveTable:
         """Show a curve; what is typed and not finished stays."""
         try:
             self.__m_curve = curve
+            plan = tuple(way > GoalCurve.GOAL[0] for way, _ in curve.m_points)
+            if plan != self.__m_plan:
+                self.__m_plan = plan
+                self.__m_build()
             last = len(curve.m_points) - 1
             for (place, part), field in self.m_fields.items():
                 way, worth = curve.m_points[place]

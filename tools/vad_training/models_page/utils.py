@@ -113,7 +113,7 @@ def Models_Card(
         known: list[Any] = [one for one in scores if one[0] is not None]
         best = max(known, key=lambda one: one[0], default=None)
         best = best or (None, 0.0, {})
-        value = Models_Words(StepGoals.s_Whole(best[2]), GoalPoints.TOTAL)
+        value = Models_Words(StepGoals.s_Whole(best[2]), ShownSchemes.c_Whole.m_most())
         small = Models_Words(best[0], best[1])
         small = f"in its stage {small}" if small else ""
         if not row:
@@ -176,7 +176,7 @@ def Models_Work(
 def Models_Line(entry: dict[str, Any]) -> tuple[str, tuple[str, ...], str]:
     """Return a training as a line of the list."""
     try:
-        text = Models_Words(entry["whole"], GoalPoints.TOTAL, False)
+        text = Models_Words(entry["whole"], ShownSchemes.c_Whole.m_most(), False)
         tone = "good" if entry["kept"] else ""
         if entry["failed"]:
             text, tone = "failed", "bad"
@@ -209,7 +209,7 @@ def Models_Curve(store: EvolutionRunStore, entries: list[dict[str, Any]]) -> lis
     """
     try:
         methods = dict(T.METHODS.values())
-        steps = []
+        steps, scheme = [], ShownSchemes.c_Stage
         for entry in entries:
             home, records = entry["home"], store.m_read_history(Path(entry["folder"]))
             known = [Models_Reached(record, entry["goals"]) for record in records]
@@ -222,7 +222,7 @@ def Models_Curve(store: EvolutionRunStore, entries: list[dict[str, Any]]) -> lis
                 "key": entry["key"], "colour": methods[entry["method"]], "values": values,
                 "name": place + entry["method"], "used": 1.0,
                 "minutes": max(1.0, step.m_time() if step else 1.0),
-                "goal": ShownSchemes.c_Stage.m_curve.m_met() if entry["goals"].m_asked() else 0.0,
+                "goal": scheme.m_met() / scheme.m_most() if entry["goals"].m_asked() else 0.0,
             })
         return steps
     except Exception as exc:
@@ -247,7 +247,8 @@ def Models_Facts(
             return "\n".join(lines)
         goals = entry["goals"]
         if entry["whole"] is not None:
-            lines.append(f"Whole network {Models_Words(entry['whole'], GoalPoints.TOTAL)}")
+            whole = Models_Words(entry["whole"], ShownSchemes.c_Whole.m_most())
+            lines.append(f"Whole network {whole}")
         if entry["most"] and entry["score"] is not None:
             lines.append(f"In its stage {Models_Words(entry['score'], entry['most'])}, "
                          f"{ShownSchemes.c_Stage.m_met():,.0f} is every goal just reached")

@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from tests.test_tools.test_specialist_studio import TestSpecialistStudio as Studio
+from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.pick_list import PickList
 from tools.vad_training.specialist_studio import SpecialistStudio
 from tools.vad_training.training_program import TrainingProgram
@@ -13,6 +14,8 @@ from tools.vad_training.training_program import TrainingProgram
 
 class TestNoScrolling:
     """At the smallest size that the window can have."""
+
+    LEAST_CURVE: int = 200  # pixels, with every point there can be
 
     def __m_cut(self, app: Any, top: Any) -> list[str]:
         """Return the widgets that are partly outside the window, or smaller than they need."""
@@ -63,6 +66,14 @@ class TestNoScrolling:
                 for rating in page.m_rating.KINDS:
                     assert page.m_rating.m_pick(rating)
                     assert not self.__m_cut(app, page.m_frame), rating
+                panel = page.m_rating
+                assert panel.m_pick("GRU in its stage") and panel.m_turn(panel.REWARDS)
+                for beyond in (False, True):
+                    while panel.m_curve.m_add(panel.m_curve.m_curve.m_widest(beyond)):
+                        pass
+                assert len(panel.m_curve.m_curve.m_points) == 2 * GoalCurve.SIDE + 2
+                assert not self.__m_cut(app, page.m_frame), "all points that there can be"
+                assert panel.m_curve.m_canvas.winfo_height() > self.LEAST_CURVE
 
             assert Studio().m_visit(
                 Studio.c_Runs(tmp_path), monkeypatch, Visit, SpecialistStudio.GENERAL)

@@ -14,8 +14,9 @@ class CurveEditor:
     """Left of the middle the way to the goal, right of it the way from the goal to 100 %.
 
     A point is dragged sideways to say when, and up or down to say how much. Its neighbours keep
-    it in order. The change is reported when the mouse is released. Below, every point can be
-    typed. The drawing fills its place.
+    it in order. The change is reported when the mouse is released. A press on the line between
+    two points adds one there, the right button removes one. Below, every point can be typed. The
+    drawing fills its place.
     """
 
     SIZE: tuple[int, int] = (480, 240)  # until it has a place
@@ -25,8 +26,8 @@ class CurveEditor:
     REACH: int = 24  # pixels around a point that take it
     WAY_STEP: float = 0.01
     EXAMPLE: float = 80.0  # goal that the words use
-    HINT: str = ("Drag a point: sideways for when, up or down for how much. Or type below; "
-                 "points in the way move along.")
+    HINT: str = ("Drag a point: sideways for when, up or down for how much. Click the line to add "
+                 "a point, right-click one to remove it. Or type below.")
 
     def __init__(self, parent: Any, on_change: Callable[[GoalCurve], str], scale: float) -> None:
         """Build canvas, words and button; on_change returns why it is refused, or ""."""
@@ -52,12 +53,14 @@ class CurveEditor:
             self.m_canvas.bind("<Button-1>", lambda event: self.m_press(event.x, event.y))
             self.m_canvas.bind("<B1-Motion>", lambda event: self.m_drag(event.x, event.y))
             self.m_canvas.bind("<ButtonRelease-1>", lambda _: self.m_release())
+            self.m_canvas.bind("<Button-3>", lambda event: self.m_press_right(event.x, event.y))
             self.m_words: Any = ui.CTkLabel(
                 self.m_frame, text=self.HINT, font=T.s_Font(11), text_color=T.MUTED, anchor="w",
                 justify="left", wraplength=560, height=20,
             )
             self.m_words.grid(row=1, column=0, columnspan=2, sticky="w")
-            self.m_table: CurveTable = CurveTable(self.m_frame, self.m_type)
+            self.m_table: CurveTable = CurveTable(
+                self.m_frame, self.m_type, self.m_add, self.m_remove)
             self.m_table.m_frame.grid(row=2, column=0, sticky="w", pady=(4, 0))
             self.m_reset: Any = ui.CTkButton(
                 self.m_frame, text="Standard curve", command=self.m_standard, width=110,
@@ -188,8 +191,8 @@ class CurveEditor:
         finally:
             pass
 
-    def m_press(self, x: float, y: float) -> bool:
-        """Take the nearest point that can be moved."""
+    def __m_nearest(self, x: float, y: float) -> int:
+        """Return the point that can be moved at a place on the canvas; 0 without one."""
         try:
             def Away(number: int) -> float:
                 """Return how far a point is from the mouse."""
@@ -199,11 +202,70 @@ class CurveEditor:
             free = [number for number in range(len(self.m_curve.m_points))
                     if not self.m_curve.m_is_fixed(number)]
             nearest = min(free, key=Away)
-            if Away(nearest) > self.REACH * self.__m_scale:
-                return False
-            self.__m_held, self.__m_before = nearest, self.m_curve
+            return nearest if Away(nearest) <= self.REACH * self.__m_scale else 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_press(self, x: float, y: float) -> bool:
+        """Take the nearest point that can be moved, or a new one on the line."""
+        try:
+            before, held = self.m_curve, self.__m_nearest(x, y)
+            if not held:
+                way, _ = self.__m_value(x, y)
+                line = self.m_place(way, self.m_curve.m_worth(way))[1]
+                if abs(line - y) > self.REACH * self.__m_scale:
+                    return False
+                try:
+                    self.m_curve, held = self.m_curve.m_added(way)
+                except ValueError as exc:
+                    self.m_words.configure(text=str(exc), text_color=T.WARNING)
+                    return False
+            self.__m_held, self.__m_before = held, before
             self.m_words.configure(text=self.__m_describe(), text_color=T.TEXT)
             return self.__m_draw()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_press_right(self, x: float, y: float) -> bool:
+        """Remove the point under the mouse."""
+        try:
+            place = 0 if self.__m_held else self.__m_nearest(x, y)
+            return bool(place) and self.m_remove(place)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_add(self, way: float) -> bool:
+        """Add a point on the line; it can be moved then."""
+        try:
+            return self.__m_change(self.m_curve.m_added(way)[0])
+        except ValueError as exc:
+            self.m_words.configure(text=str(exc), text_color=T.WARNING)
+            return False
+        finally:
+            pass
+
+    def m_remove(self, place: int) -> bool:
+        """Remove a point; its neighbours are joined by a straight line."""
+        try:
+            return self.__m_change(self.m_curve.m_without(place))
+        except ValueError as exc:
+            self.m_words.configure(text=str(exc), text_color=T.WARNING)
+            return False
+        finally:
+            pass
+
+    def __m_change(self, curve: GoalCurve) -> bool:
+        """Take another curve and report it."""
+        try:
+            before, self.m_curve = self.m_curve, curve
+            self.m_words.configure(text=self.HINT, text_color=T.MUTED)
+            return self.__m_report(before)
         except Exception:
             return False
         finally:
@@ -249,9 +311,7 @@ class CurveEditor:
     def m_standard(self) -> bool:
         """Take the standard curve again."""
         try:
-            before, self.m_curve = self.m_curve, GoalCurve()
-            self.m_words.configure(text=self.HINT, text_color=T.MUTED)
-            return self.__m_report(before)
+            return self.__m_change(GoalCurve())
         except Exception:
             return False
         finally:

@@ -55,6 +55,7 @@ class SpecialistRule:
                 values[f"links_{edge}"] = max(1.0, (links - SpecialistReadout.NEW_LINKS) // parts)
             if points is not None:
                 values["points_curve"] = points.m_curve.m_to_list()
+                values["points_rewards"] = points.m_rewards.m_to_list()
             made = TrainingRating()
             made.m_from_dict(values)
             return made

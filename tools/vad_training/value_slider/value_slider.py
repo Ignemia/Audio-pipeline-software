@@ -10,18 +10,21 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 class ValueSlider:
     """The change is reported when the mouse is released or Enter is pressed, not in between.
 
-    A live slider also reports every possible number while it is typed.
+    A live slider also reports every possible number while it is typed. One with a step slides
+    in such steps and shows whole numbers; there a typed number also counts when its field is left.
     """
 
     def __init__(
         self, parent: Any, title: str, low: float, high: float, on_change: Callable[[float], Any],
-        live: bool = False,
+        live: bool = False, step: float = 0.0,
     ) -> None:
         """Build title, number field and slider."""
         try:
             ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_low: float = low
             self.__m_high: float = high
+            self.__m_form: str = ".0f" if step else ".2f"
+            self.__m_text: str = ""
             self.__m_on_change: Callable[[float], Any] = on_change
             self.m_frame: Any = ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure(0, weight=1)
@@ -37,10 +40,13 @@ class ValueSlider:
                 self.m_frame, from_=low, to=high, command=self.__m_sliding, height=16,
                 button_color=T.ACCENT, button_hover_color=T.ACCENT_LIGHT,
                 progress_color=T.ACCENT, fg_color=T.RAISED,
+                number_of_steps=round((high - low) / step) if step else None,
             )
             self.__m_slider.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(2, 8))
             self.__m_slider.bind("<ButtonRelease-1>", lambda _: self.__m_report(False))
             self.__m_field.bind("<Return>", lambda _: self.__m_report(True))
+            if step:
+                self.__m_field.bind("<FocusOut>", lambda _: self.m_leave())
             if live:
                 self.__m_field.bind("<KeyRelease>", lambda _: self.__m_typing())
         except Exception as exc:
@@ -53,6 +59,30 @@ class ValueSlider:
         try:
             self.__m_slider.set(value)
             return self.__m_sliding(value)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_shown(self) -> str:
+        """Return the number in the field."""
+        try:
+            return str(self.__m_field.get())
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def m_leave(self) -> bool:
+        """Take over a typed number when its field is left; nonsense is put back."""
+        try:
+            if self.__m_field.get() == self.__m_text:
+                return False
+            if self.__m_report(True):
+                return True
+            self.__m_field.delete(0, "end")
+            self.__m_field.insert(0, self.__m_text)
+            return False
         except Exception:
             return False
         finally:
@@ -71,7 +101,8 @@ class ValueSlider:
         """Keep the number next to the slider up to date."""
         try:
             self.__m_field.delete(0, "end")
-            self.__m_field.insert(0, f"{float(value):.2f}")
+            self.__m_text = f"{float(value):{self.__m_form}}"
+            self.__m_field.insert(0, self.__m_text)
             self.__m_field.configure(border_color=T.BORDER)
             return True
         except Exception:

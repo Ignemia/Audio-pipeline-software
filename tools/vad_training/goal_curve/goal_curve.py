@@ -27,6 +27,7 @@ class GoalCurve:
     PERFECT = 2.0  # way of the last point
     MOST = 150.0  # worth that a perfect value can have
     GAP = 0.02  # of the way, between two points
+    SIDE = 6  # points that can be moved, before the goal and beyond it
     FULL = 100.0  # percent
     LEAST = 1e-9  # a goal of 100 % leaves no way beyond it
 
@@ -74,6 +75,68 @@ class GoalCurve:
             return place == 0 or self.m_points[place] == self.GOAL
         except IndexError:
             return True
+        finally:
+            pass
+
+    def m_worth(self, way: float) -> float:
+        """Return what the curve is worth at a way, in percent of the reached goal."""
+        try:
+            ways, worths = zip(*self.m_points, strict=True)
+            return float(np.interp(way, ways, worths))
+        except Exception as exc:
+            raise ValueError(f"no worth at {way}: {exc}") from exc
+        finally:
+            pass
+
+    def m_added(self, way: float) -> tuple["GoalCurve", int]:
+        """Return the curve with one more point on its line, and the place of that point."""
+        try:
+            way = round(way, 3)
+            place = sum(known < way for known, _ in self.m_points)
+            if not 0 < place < len(self.m_points) or min(
+                abs(way - known) for known, _ in self.m_points
+            ) < self.GAP - self.LEAST:
+                raise ValueError("There is no room for another point here.")
+            goal = self.m_points.index(self.GOAL)
+            if (len(self.m_points) - 1 - goal if place > goal else goal - 1) >= self.SIDE:
+                raise ValueError(f"There can be {self.SIDE} points on each side of the goal.")
+            point = (way, round(self.m_worth(way), 1))
+            return GoalCurve((*self.m_points[:place], point, *self.m_points[place:])), place
+        except TypeError as exc:
+            raise ValueError(f"no point can be added: {exc}") from exc
+        finally:
+            pass
+
+    def m_widest(self, beyond: bool) -> float:
+        """Return the middle of the longest line before or beyond the goal."""
+        try:
+            goal = self.m_points.index(self.GOAL)
+            points = self.m_points[goal:] if beyond else self.m_points[: goal + 1]
+            first, last = max(zip(points, points[1:], strict=False),
+                              key=lambda pair: pair[1][0] - pair[0][0])
+            return (first[0] + last[0]) / 2.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_can_go(self, place: int) -> bool:
+        """True for a point that can be removed: not the start, the goal or the last one."""
+        try:
+            return not self.m_is_fixed(place) and place != len(self.m_points) - 1
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_without(self, place: int) -> "GoalCurve":
+        """Return the curve without a point."""
+        try:
+            if not self.m_can_go(place):
+                raise ValueError("This point always stays.")
+            return GoalCurve((*self.m_points[:place], *self.m_points[place + 1 :]))
+        except Exception:
+            raise
         finally:
             pass
 
