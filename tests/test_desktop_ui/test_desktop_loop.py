@@ -100,14 +100,16 @@ class TestDesktopLoop:
             def Steps(script: DesktopScript) -> Iterator[Any]:
                 """Move to a screen with 150 %."""
                 yield
+                wide = script.m_ui.get_viewport_client_width()
                 scales[0] = 1.5
                 for _ in range(4):
                     yield
-                assert script.m_ui.get_viewport_width() == 450
+                assert script.m_ui.get_viewport_client_width() == round(1.5 * wide)
                 assert loop.m_theme.m_px(10) == 15
 
             script = DesktopScript(loop, Steps)
-            assert loop.m_run("scale", (300, 260), Build) == 0 and script.m_check()
+            assert loop.m_run("scale", (300, 260), Build, least=(200, 200)) == 0
+            assert script.m_check()
             assert built == [1.0, 1.5]
         except Exception:
             raise

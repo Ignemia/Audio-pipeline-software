@@ -57,11 +57,12 @@ class DesktopLoop:
 
     def m_run(
         self, title: str, size: tuple[int, int], build: Callable[[], Any], card: str = "",
-        icon: str = "",
+        icon: str = "", least: tuple[int, int] | None = None,
     ) -> int:
         """Open the window quietly and draw until it is closed; returns the exit code.
 
         build makes the contents for the scale of m_theme, and is called again for another one.
+        Without a least size the window cannot get smaller than it is at first.
         """
         ui = self.__m_ui
         try:
@@ -72,15 +73,16 @@ class DesktopLoop:
             self.m_theme.m_bind(scale)
             build()
             wide, high = (round(side * scale) for side in size)
+            low = [round(side * scale) for side in least or size]
             ui.create_viewport(
-                title=title, width=wide, height=high, min_width=wide, min_height=high,
+                title=title, width=wide, height=high, min_width=low[0], min_height=low[1],
                 x_pos=QuietStart.OUTSIDE, y_pos=QuietStart.OUTSIDE, vsync=False,
                 clear_color=DesktopTheme.s_Colour("APP"), small_icon=icon, large_icon=icon,
             )
             ui.setup_dearpygui()
             self.m_refused = QuietStart.s_Show(lambda: self.__m_open(title), self.PLACE)
             while ui.is_dearpygui_running() and not self.__m_end.is_set():
-                self.__m_rescale(size, build)
+                self.__m_rescale(least or size, build)
                 self.__m_picture()
                 self.__m_rest()
             return 0
@@ -104,20 +106,36 @@ class DesktopLoop:
         finally:
             pass
 
-    def __m_rescale(self, size: tuple[int, int], build: Callable[[], Any]) -> bool:
+    def __m_rescale(self, least: tuple[int, int], build: Callable[[], Any]) -> bool:
         """The window came to a screen with another scale: make everything in that size."""
         try:
-            scale = QuietStart.s_Scale(self.m_handle)
-            if scale == self.m_theme.m_scale:
+            ui, scale, before = (
+                self.__m_ui, QuietStart.s_Scale(self.m_handle), self.m_theme.m_scale)
+            if scale == before:
                 return False
+            wide, high = (side / before for side in (
+                ui.get_viewport_client_width(), ui.get_viewport_client_height()))
             self.m_theme.m_bind(scale)
-            wide, high = (round(side * scale) for side in size)
-            self.__m_ui.set_viewport_min_width(wide)
-            self.__m_ui.set_viewport_min_height(high)
-            QuietStart.s_Resize(self.m_handle, (wide, high))
+            self.m_fit((wide, high), least)
             build()
             self.__m_left = self.AFTER_NEWS
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_fit(self, size: tuple[float, float], least: tuple[int, int]) -> bool:
+        """Give the contents of the open window a size, at 100 %; the frame comes on top."""
+        try:
+            ui, scale = self.__m_ui, self.m_theme.m_scale
+            edges = (ui.get_viewport_width() - ui.get_viewport_client_width(),
+                     ui.get_viewport_height() - ui.get_viewport_client_height())
+            whole, low = ([round(side * scale) + edge for side, edge in zip(
+                sides, edges, strict=True)] for sides in (size, least))
+            ui.set_viewport_min_width(low[0])
+            ui.set_viewport_min_height(low[1])
+            return QuietStart.s_Resize(self.m_handle, (whole[0], whole[1]))
         except Exception:
             raise
         finally:
