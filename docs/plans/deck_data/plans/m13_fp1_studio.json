@@ -455,6 +455,11 @@
           "doc": "Return the curve with a point as near to another place as its neighbours allow."
         },
         {
+          "name": "m_typed",
+          "signature": "(place: int, way: float, worth: float) -> 'GoalCurve'",
+          "doc": "Return the curve with a point exactly there; points in its way are pushed along."
+        },
+        {
           "name": "s_FromList",
           "signature": "(raw: Any) -> 'GoalCurve'",
           "doc": "Return the curve of a file; without a usable one the standard."
@@ -538,9 +543,35 @@
           "doc": "Let the point go; True when the curve was changed."
         },
         {
+          "name": "m_type",
+          "signature": "(place: int, way: float, worth: float) -> str",
+          "doc": "Take a typed point; returns why not, or an empty text."
+        },
+        {
           "name": "m_standard",
           "signature": "() -> bool",
           "doc": "Take the standard curve again."
+        }
+      ]
+    },
+    {
+      "name": "CurveTable",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/curve_table/curve_table.py",
+      "doc": "Left the points before the goal, right those beyond it; each says when and how much.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(curve: GoalCurve) -> bool",
+          "doc": "Show a curve; what is typed and not finished stays."
+        },
+        {
+          "name": "m_set",
+          "signature": "(place: int, part: int, value: str) -> bool",
+          "doc": "Take over a typed value; one that cannot be used is put back."
         }
       ]
     },
@@ -1073,6 +1104,12 @@
       "label": ""
     },
     {
+      "src": "CurveEditor",
+      "dst": "CurveTable",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "RatingPanel",
       "dst": "SplitSliders",
       "kind": "uses",
@@ -1248,7 +1285,8 @@
         "VS-T-46",
         "VS-T-47",
         "VS-T-48",
-        "VS-T-49"
+        "VS-T-49",
+        "VS-T-50"
       ],
       "gate": "tests pass"
     }
@@ -1513,13 +1551,21 @@
     {
       "id": "VS-T-33",
       "file": "tests/test_tools/test_rating_panel.py",
+      "name": "test_typed_points",
+      "verifies": "A typed value is exact; points in its way are pushed, but never across the goal.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-34",
+      "file": "tests/test_tools/test_rating_panel.py",
       "name": "test_whole_network",
       "verifies": "The same in every stage; a combined network shares the points among its voices.",
       "threshold": "",
       "status": "written"
     },
     {
-      "id": "VS-T-34",
+      "id": "VS-T-35",
       "file": "tests/test_tools/test_rating_panel.py",
       "name": "test_goals_of_combined_networks",
       "verifies": "Each of them can hold the stage open, also in rounds that only stored their status.",
@@ -1527,7 +1573,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-35",
+      "id": "VS-T-36",
       "file": "tests/test_tools/test_rating_panel.py",
       "name": "test_noise_of_a_gru",
       "verifies": "A higher limit lets a louder GRU live; its cost is a part of the rating.",
@@ -1535,7 +1581,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-36",
+      "id": "VS-T-37",
       "file": "tests/test_tools/test_rating_panel.py",
       "name": "test_set_in_the_window",
       "verifies": "Three ratings that do not disturb each other; GRUs follow the stage until changed.",
@@ -1543,7 +1589,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-37",
+      "id": "VS-T-38",
       "file": "tests/test_tools/test_rating_panel.py",
       "name": "test_every_method_gets_its_rule",
       "verifies": "A GRU is trained by its own scheme, its small copy and all others by the stage's.",
@@ -1551,7 +1597,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-38",
+      "id": "VS-T-39",
       "file": "tests/test_tools/test_evaluation_change.py",
       "name": "test_only_who_is_concerned_stops",
       "verifies": "A change for GRUs stops the GRU, which then goes on in the same round.",
@@ -1559,7 +1605,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-39",
+      "id": "VS-T-40",
       "file": "tests/test_tools/test_evaluation_change.py",
       "name": "test_best_network_is_chosen_again",
       "verifies": "Of two complete rounds the other one is the best when noise counts instead.",
@@ -1567,7 +1613,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-40",
+      "id": "VS-T-41",
       "file": "tests/test_tools/test_evaluation_change.py",
       "name": "test_a_stopped_training_judges_what_it_kept",
       "verifies": "A real one goes on with its population; its best network is found among the winners.",
@@ -1575,7 +1621,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-41",
+      "id": "VS-T-42",
       "file": "tests/test_tools/test_evaluation_change.py",
       "name": "test_confirmed_in_the_window",
       "verifies": "While it trains a change is a draft; Apply asks for it, Discard forgets it.",
@@ -1583,7 +1629,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-42",
+      "id": "VS-T-43",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -1591,7 +1637,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-43",
+      "id": "VS-T-44",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -1599,7 +1645,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-44",
+      "id": "VS-T-45",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -1607,7 +1653,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-45",
+      "id": "VS-T-46",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -1615,7 +1661,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-46",
+      "id": "VS-T-47",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -1623,7 +1669,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-47",
+      "id": "VS-T-48",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -1631,7 +1677,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-48",
+      "id": "VS-T-49",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -1639,7 +1685,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-49",
+      "id": "VS-T-50",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
