@@ -21,6 +21,27 @@
   ],
   "classes": [
     {
+      "name": "GraphicsCard",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/desktop_ui/graphics_card/graphics_card.py",
+      "doc": "Chooses the graphics card that draws; never the one that Windows emulates with the processor.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Names",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return the graphics cards in the order that Dear PyGui counts them."
+        },
+        {
+          "name": "s_Choose",
+          "signature": "(wanted: str = \"\") -> int",
+          "doc": "Return the number of the wanted card, else of the one Windows prefers; an error if only the emulated one is left."
+        }
+      ]
+    },
+    {
       "name": "QuietStart",
       "stereotype": "class",
       "change": "new",
@@ -384,6 +405,12 @@
       "label": ""
     },
     {
+      "src": "DesktopLoop",
+      "dst": "GraphicsCard",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "BackgroundReader",
       "dst": "TrialSource",
       "kind": "uses",
@@ -464,6 +491,7 @@
       "title": "A window that never disturbs",
       "layer": "tools",
       "files": [
+        "tools/desktop_ui/graphics_card/graphics_card.py",
         "tools/desktop_ui/quiet_start/quiet_start.py",
         "tools/desktop_ui/desktop_loop/desktop_loop.py",
         "tools/desktop_ui/desktop_theme/desktop_theme.py"
@@ -472,7 +500,8 @@
         "DT-T-01",
         "DT-T-02",
         "DT-T-03",
-        "DT-T-04"
+        "DT-T-04",
+        "DT-T-05"
       ],
       "gate": "no focus taken in 20 starts"
     },
@@ -489,8 +518,8 @@
         "tools/viewer_trial/models_trial/models_trial.py"
       ],
       "tests": [
-        "DT-T-05",
-        "DT-T-08"
+        "DT-T-06",
+        "DT-T-09"
       ],
       "gate": "tests pass"
     },
@@ -505,8 +534,8 @@
         "tools/viewer_trial/evaluation_trial/evaluation_trial.py"
       ],
       "tests": [
-        "DT-T-06",
-        "DT-T-07"
+        "DT-T-07",
+        "DT-T-08"
       ],
       "gate": "the same values as today"
     },
@@ -519,9 +548,9 @@
         "tools/viewer_trial/viewer_trial/viewer_trial.py"
       ],
       "tests": [
-        "DT-T-09",
         "DT-T-10",
-        "DT-T-11"
+        "DT-T-11",
+        "DT-T-12"
       ],
       "gate": "limits of section 3, and the user"
     }
@@ -545,6 +574,14 @@
     },
     {
       "id": "DT-T-03",
+      "file": "tests/test_desktop_ui/test_graphics_card.py",
+      "name": "test_never_software",
+      "verifies": "The emulated card is never chosen, also if it is asked for.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "DT-T-04",
       "file": "tests/test_desktop_ui/test_desktop_loop.py",
       "name": "test_rests",
       "verifies": "Without news and input at most 5 pictures a second are drawn.",
@@ -552,7 +589,7 @@
       "status": "pending"
     },
     {
-      "id": "DT-T-04",
+      "id": "DT-T-05",
       "file": "tests/test_desktop_ui/test_desktop_loop.py",
       "name": "test_wakes",
       "verifies": "News from another thread is on the screen with the next picture.",
@@ -560,7 +597,7 @@
       "status": "pending"
     },
     {
-      "id": "DT-T-05",
+      "id": "DT-T-06",
       "file": "tests/test_desktop_ui/test_background_reader.py",
       "name": "test_newest_only",
       "verifies": "A slow window gets the newest result, not all of them.",
@@ -568,7 +605,7 @@
       "status": "pending"
     },
     {
-      "id": "DT-T-06",
+      "id": "DT-T-07",
       "file": "tests/test_desktop_ui/test_slider_group.py",
       "name": "test_like_today",
       "verifies": "The same moves give the same values as SplitSliders.",
@@ -576,7 +613,7 @@
       "status": "pending"
     },
     {
-      "id": "DT-T-07",
+      "id": "DT-T-08",
       "file": "tests/test_desktop_ui/test_curve_plot.py",
       "name": "test_like_today",
       "verifies": "Dragging, adding, removing and typing give the same curves as CurveEditor.",
@@ -584,7 +621,7 @@
       "status": "pending"
     },
     {
-      "id": "DT-T-08",
+      "id": "DT-T-09",
       "file": "tests/test_desktop_ui/test_network_drawing.py",
       "name": "test_finds",
       "verifies": "Clicks find neurons and connections; the largest network is drawn whole.",
@@ -592,7 +629,7 @@
       "status": "pending"
     },
     {
-      "id": "DT-T-09",
+      "id": "DT-T-10",
       "file": "tests/test_desktop_ui/test_viewer_trial.py",
       "name": "test_writes_nothing_real",
       "verifies": "No file outside the practice folder changes.",
@@ -600,7 +637,7 @@
       "status": "pending"
     },
     {
-      "id": "DT-T-10",
+      "id": "DT-T-11",
       "file": "tests/test_desktop_ui/test_viewer_trial.py",
       "name": "test_nothing_scrolls",
       "verifies": "At 1240 x 760 no page has to scroll.",
@@ -608,7 +645,7 @@
       "status": "pending"
     },
     {
-      "id": "DT-T-11",
+      "id": "DT-T-12",
       "file": "tests/test_desktop_ui/test_viewer_trial.py",
       "name": "test_mouse_and_keys",
       "verifies": "A script uses every control with real window messages.",
