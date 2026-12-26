@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from src.common import WorkerThread
 from src.dsp_core import ServiceResult
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
@@ -84,13 +85,25 @@ class TestEqTransitions:
                 finally:
                     pass
 
+            orig_stop = WorkerThread.m_stop
+
+            def release_and_stop(thread: WorkerThread, timeout_s: float) -> ServiceResult[bool]:
+                """Release the running design only after EqDesignWorker.m_stop cleared the queue."""
+                try:
+                    release.set()
+                    return orig_stop(thread, timeout_s)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
             monkeypatch.setattr(EqDesigner, "s_Design", staticmethod(slow_design))
+            monkeypatch.setattr(WorkerThread, "m_stop", release_and_stop)
             settings: list[Any] = ["running", "queued"]
             assert worker.m_start().m_is_ok()
             assert worker.m_submit(settings[0], EqProbe.RATE)
             assert busy.wait(2.0)
             assert worker.m_submit(settings[1], EqProbe.RATE)
-            release.set()
             assert worker.m_stop().m_is_ok()
             assert worker.m_start().m_is_ok()
             assert worker.m_stop().m_is_ok()

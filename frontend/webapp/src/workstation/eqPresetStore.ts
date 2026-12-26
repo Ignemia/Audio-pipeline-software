@@ -108,6 +108,7 @@ async function change(
       refreshAfter = Boolean(openState());
       return { outcome: 'done' };
     }
+    loadSerial += 1;
     eqPresetState.library = reply.library;
     done(reply.savedId);
     return { outcome: 'done' };

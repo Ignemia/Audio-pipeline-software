@@ -180,3 +180,22 @@ test('saveAsPreset does not overwrite _activePreset if the curve changed while s
   assert.deepEqual(await saving, { outcome: 'done' });
   assert.equal(popup.tempState?._activePreset, 'flat');
 });
+
+test('an earlier loadEqLibrary resolving after a mutation does not overwrite the newer library', async () => {
+  let finishLoad = (): void => {};
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    if (init?.method === 'GET') {
+      await new Promise<void>((resolve) => { finishLoad = resolve; });
+      return envelope(libraryWith(['p-old']));
+    }
+    return envelope(libraryWith(['p-old', 'p-new']));
+  }) as typeof fetch;
+  popup.nodeType = 'eq';
+  popup.tempState = equalizer() as never;
+  const loading = loadEqLibrary();
+  assert.deepEqual(await renamePreset('p-old', 'Renamed'), { outcome: 'done' });
+  assert.deepEqual(eqPresetState.library?.own.map((own) => own.id), ['p-old', 'p-new']);
+  finishLoad();
+  assert.equal(await loading, false);
+  assert.deepEqual(eqPresetState.library?.own.map((own) => own.id), ['p-old', 'p-new']);
+});

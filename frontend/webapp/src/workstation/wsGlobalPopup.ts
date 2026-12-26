@@ -137,8 +137,19 @@ async function loadChainEqualizer(presetId: string, serial: number): Promise<boo
   const draft = { ...nodeStates.eq };
   const loaded = await loadVoicePreset(draft, presetId);
   if (serial !== globalApplySerial) return false;
-  if (loaded) Object.assign(nodeStates.eq, draft);
-  else showToast(PRESET_TEXT.chainLoadFailed, 'error');
+  if (loaded) {
+    Object.assign(nodeStates.eq, {
+      bandCount: draft.bandCount,
+      frequencies: draft.frequencies,
+      gains: draft.gains,
+      slopes: draft.slopes,
+      slopeManual: draft.slopeManual,
+      curveType: draft.curveType,
+      _activePreset: draft._activePreset,
+    });
+  } else {
+    showToast(PRESET_TEXT.chainLoadFailed, 'error');
+  }
   return loaded;
 }
 
