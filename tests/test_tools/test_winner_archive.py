@@ -268,11 +268,11 @@ class TestWinnerArchive:
             rows = [first, {"speech": Row(hard, 0, ""), "noise": Row(hard, 0, "")}]
             made = [{"values": values}]
             value, (words, _), _ = Models_Card("speech", rows, made)
-            assert value.startswith("2,0") and value.endswith("/ 2,000"), value
+            assert value.startswith("4,2") and value.endswith("/ 5,000"), "all reached"
             assert words == "Stage 1 \u00b7 reached in round 1"
             rows[1]["noise"] = Row(hard, 1, "")
             value, (words, _), _ = Models_Card("speech", rows, made)
-            assert value.startswith("1,") and words.startswith("Stage 2"), "now it counts"
+            assert value.startswith("3,") and words.startswith("Stage 2"), "now it counts"
         except Exception:
             raise
         finally:

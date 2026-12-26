@@ -10,6 +10,7 @@ import numpy as np
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.formant_feature_store import FormantFeatureStore
+from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.mix_table import MixTable
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.round_clock import RoundClock
@@ -40,6 +41,14 @@ class GeneralPage:
     KINDS: dict[str, str] = {"NEAT": "neat", "HYBRID": "hybrid", "GRU": "gru"}
     NOT_SHOWN: tuple[str, ...] = ("minutes", "seeds", "networks", "units_2", "units_3", "layers")
     START: str = "New random networks at the start of a NEAT round, %"
+    POINTS: tuple[tuple[str, str], ...] = (
+        ("own", "Own sound"), ("others", "Refuses voices"), ("noise", "Refuses noise"),
+        ("right", "Right overall"),
+    )
+    POINTS_HINT: str = (
+        "What 100 % brings in each goal. A perfect network always has 5,000: any other sum is "
+        "scaled to that, and a goal that is not set leaves its points to the others."
+    )
     MIX_HINT: str = (
         "What a network trains with, by the voice a scene has first. More scenes of a kind than "
         "were prepared: those are used several times. The scenes that judge the networks never "
@@ -68,6 +77,7 @@ class GeneralPage:
             self.__m_build_card()
             self.__m_build_methods()
             self.__m_build_scenes(scale)
+            self.__m_show_points()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize GeneralPage: {exc}") from exc
         finally:
@@ -120,9 +130,14 @@ class GeneralPage:
             self.__m_disk: Any = self.__m_words(panel, 4, "")
             self.m_start: FieldSheet = FieldSheet(panel, self.__m_set_start)
             self.m_start.m_frame.grid(row=5, column=0, sticky="ew", padx=10)
-            self.__m_words(panel, 6, "The small copy of every GRU", True)
+            self.__m_words(panel, 6, "Points for the goals", True)
+            self.__m_words(panel, 7, self.POINTS_HINT)
+            self.m_points: FieldSheet = FieldSheet(panel, self.__m_set_points)
+            self.m_points.m_frame.grid(row=8, column=0, sticky="ew", padx=10)
+            self.__m_sum: Any = self.__m_words(panel, 9, "")
+            self.__m_words(panel, 10, "The small copy of every GRU", True)
             self.m_copy: FieldSheet = FieldSheet(panel, self.__m_set_clock)
-            self.m_copy.m_frame.grid(row=7, column=0, sticky="ew", padx=10)
+            self.m_copy.m_frame.grid(row=11, column=0, sticky="ew", padx=10)
             return True
         except Exception:
             raise
@@ -177,6 +192,30 @@ class GeneralPage:
             return ""
         except (ValueError, OSError):
             return f"'{value}' is not a number that can be stored."
+        finally:
+            pass
+
+    def __m_set_points(self, name: str, value: str) -> str:
+        """Store what a goal brings."""
+        try:
+            self.m_settings.m_set_points(name, float(value.strip().replace(",", ".")))
+            self.m_refresh()
+            return ""
+        except (ValueError, OSError) as exc:
+            return str(exc)
+        finally:
+            pass
+
+    def __m_show_points(self) -> bool:
+        """Show how the goals share the points, here and on the other pages."""
+        try:
+            split = self.m_settings.m_points()
+            GoalPoints.s_Use(split)
+            self.__m_sum.configure(text=f"Sum {sum(split.values()):,.0f}")
+            return self.m_points.m_show([
+                (name, label, f"{split[name]:g}", (), ("", "")) for name, label in self.POINTS])
+        except Exception:
+            raise
         finally:
             pass
 
@@ -279,6 +318,7 @@ class GeneralPage:
                 self.__m_looking = threading.Thread(target=self.__m_look, daemon=True)
                 self.__m_looking.start()
             self.__m_tell()
+            self.__m_show_points()
             plain, clock = ("", ""), self.__m_clock.m_get()
             for sheet, names in ((self.m_card, self.CARD), (self.m_copy, self.COPY)):
                 sheet.m_show([(name, label, f"{clock[name]:.10g}", (), plain)

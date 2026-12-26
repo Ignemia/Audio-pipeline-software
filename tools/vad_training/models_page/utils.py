@@ -67,7 +67,7 @@ def Models_Scored(
 def Models_Score(
     values: dict[str, float | None], goals: StepGoals
 ) -> tuple[float | None, float]:
-    """Return points and the points of all goals; without goals a value in percent and 0."""
+    """Return points and those of a perfect network; without goals a value in percent and 0."""
     try:
         if all(value is None for value in values.values()):
             return None, 0.0
@@ -80,7 +80,7 @@ def Models_Score(
 
 
 def Models_Words(score: float | None, most: float, whole: bool = True) -> str:
-    """Return a score as text; whole says the points of all goals as well."""
+    """Return a score as text; whole says those of a perfect network as well."""
     try:
         if score is None:
             return ""
@@ -214,7 +214,7 @@ def Models_Curve(store: EvolutionRunStore, entries: list[dict[str, Any]]) -> lis
                 "key": entry["key"], "colour": methods[entry["method"]], "values": values,
                 "name": place + entry["method"], "used": 1.0,
                 "minutes": max(1.0, step.m_time() if step else 1.0),
-                "goal": 1.0 if entry["goals"].m_asked() else 0.0,
+                "goal": GoalPoints.MET if entry["goals"].m_asked() else 0.0,
             })
         return steps
     except Exception as exc:
@@ -239,7 +239,8 @@ def Models_Facts(
             return "\n".join(lines)
         goals = entry["goals"]
         if entry["most"] and entry["score"] is not None:
-            lines.append(Models_Words(entry["score"], entry["most"]))
+            lines.append(f"{Models_Words(entry['score'], entry['most'])}, every goal just reached "
+                         f"is {GoalPoints.MET * entry['most']:,.0f}")
         order = list(StepGoals.NAMES)
         order.append(order.pop(order.index("right")))  # the sum of the others comes last
         asked, missing = goals.m_asked(), goals.m_missing(entry["values"])

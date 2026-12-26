@@ -1,5 +1,6 @@
 """What a network must reach before its stage is over."""
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -106,23 +107,21 @@ class StepGoals:
         finally:
             pass
 
-    def m_points(self, values: dict[str, float | None]) -> tuple[float, float] | None:
-        """Return a network's points and those for reaching every goal; None: none are asked.
+    def m_points(self, values: Mapping[str, float | None]) -> tuple[float, float] | None:
+        """Return a network's points and those of a perfect one; None: no goals are asked.
 
-        The share of right answers only counts when nothing else is asked: it is the sum of the
-        others. What was not measured has no points.
+        The goals that are asked share the points. What was not measured has none.
         """
         try:
-            asked = self.m_asked()
-            if len(asked) > 1:
-                asked.pop("right", None)
-            points = 0.0
-            for name, wanted in asked.items():
+            parts = []
+            for name, wanted in self.m_asked().items():
                 value = values.get(name)
                 if value is not None and name == self.LESS_IS_BETTER:
                     value = wanted * wanted / max(value, 1e-9)  # half the size is twice as good
-                points += 0.0 if value is None else float(GoalPoints.s_Points(value, wanted))
-            return (points, GoalPoints.REACHED * len(asked)) if asked else None
+                parts.append((value or 0.0, wanted, GoalPoints.s_Count(name)))
+            if not parts:
+                return None
+            return GoalPoints.TOTAL * float(GoalPoints.s_Share(parts)), GoalPoints.TOTAL
         except Exception:
             raise
         finally:

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.scene_mix import SceneMix
@@ -26,7 +27,10 @@ class StudioSettings:
     MOST_RANDOM: float = 95.0
     FAVOURED: str = "favoured"  # trainings whose networks come first, "round5/*/stage1-5"
     FAVOUR: str = "favour"  # percent of the parents of a NEAT round that come from them
-    STANDARD: dict[str, Any] = {KEEP: True, RANDOM: 50.0, FAVOURED: [], FAVOUR: 75.0, MIXES: {}}
+    POINTS: str = "points"  # what a perfect value of each goal brings
+    STANDARD: dict[str, Any] = {
+        KEEP: True, RANDOM: 50.0, FAVOURED: [], FAVOUR: 75.0, MIXES: {}, POINTS: {},
+    }
     WHOLE: str = "whole"  # the mix of the joined and of the smaller network
 
     def __init__(self, root: Path) -> None:
@@ -80,6 +84,28 @@ class StudioSettings:
         """Store a mix; it counts from the next training on."""
         try:
             return self.m_set(self.MIXES, {**self.__m_values[self.MIXES], name: mix.m_to_dict()})
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_points(self) -> dict[str, float]:
+        """Return how the goals share the points; what is missing or damaged is standard."""
+        try:
+            stored = self.__m_values[self.POINTS]
+            return {name: float(stored[name]) if isinstance(stored.get(name), int | float)
+                    else standard for name, standard in GoalPoints.STANDARD.items()}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_set_points(self, name: str, points: float) -> bool:
+        """Store what a goal brings; a training takes it when it begins."""
+        try:
+            if name not in GoalPoints.STANDARD or not 0.0 <= points <= GoalPoints.TOTAL:
+                raise ValueError(f"It must be from 0 to {GoalPoints.TOTAL:,.0f} points.")
+            return self.m_set(self.POINTS, {**self.m_points(), name: points})
         except Exception:
             raise
         finally:

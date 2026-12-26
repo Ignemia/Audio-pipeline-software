@@ -68,9 +68,14 @@ class TrainingRating:
         "accept_kinds": (0.5, 1.0),
         "own_share": (0.0, 0.9),
         "others_share": (0.0, 0.9),
+        "goal_right": (0.0, 1.0),
         "goal_own": (0.0, 1.0),
         "goal_others": (0.0, 1.0),
         "goal_noise": (0.0, 1.0),
+        "points_right": (0.0, GoalPoints.TOTAL),
+        "points_own": (0.0, GoalPoints.TOTAL),
+        "points_others": (0.0, GoalPoints.TOTAL),
+        "points_noise": (0.0, GoalPoints.TOTAL),
     }
 
     # the edges of each measure, from the smallest to the largest
@@ -111,9 +116,15 @@ class TrainingRating:
             self.m_own_share: float = 0.0
             self.m_others_share: float = 0.0
             # only for a specialist: the goals of its stage; 0 is not asked
+            self.m_goal_right: float = 0.0  # by the shares above
             self.m_goal_own: float = 0.0
             self.m_goal_others: float = 0.0
             self.m_goal_noise: float = 0.0
+            # only for a specialist: how its goals share the points
+            self.m_points_right: float = GoalPoints.STANDARD["right"]
+            self.m_points_own: float = GoalPoints.STANDARD["own"]
+            self.m_points_others: float = GoalPoints.STANDARD["others"]
+            self.m_points_noise: float = GoalPoints.STANDARD["noise"]
             self.m_floor: dict[str, Any] = self.AVERAGE_VOICE
         except Exception as exc:
             raise RuntimeError("Failed to initialize TrainingRating") from exc
@@ -381,11 +392,14 @@ class TrainingRating:
         The values are what the gate lets through, 0 to 1. None was not tested and is left out.
         """
         try:
-            parts = [(own, self.m_goal_own, False), (others, self.m_goal_others, True),
-                     (noise, self.m_goal_noise, True)]
+            refused = [None if share is None else 1.0 - share for share in (others, noise)]
             return GoalPoints.s_Share([
-                (100.0 * (1.0 - share if turned else share), 100.0 * goal)
-                for share, goal, turned in parts if goal > 0.0 and share is not None
+                (100.0 * share, 100.0 * goal, count) for share, goal, count in (
+                    (own, self.m_goal_own, self.m_points_own),
+                    (refused[0], self.m_goal_others, self.m_points_others),
+                    (refused[1], self.m_goal_noise, self.m_points_noise),
+                    (self.m_right(own, *refused), self.m_goal_right, self.m_points_right),
+                ) if goal > 0.0 and share is not None
             ])
         except Exception as exc:
             raise ValueError(f"no points for the goals: {exc}") from exc
@@ -410,8 +424,11 @@ class TrainingRating:
         finally:
             pass
 
-    def m_right(self, own: float | None, others: float | None, noise: float | None) -> float:
-        """Return a specialist's share of right answers from its three; None was not tested."""
+    def m_right(self, own: Any, others: Any, noise: Any) -> Any:
+        """Return a specialist's share of right answers from its three, for one or an array.
+
+        None was not tested.
+        """
         try:
             left = max(0.0, 1.0 - self.m_own_share - self.m_others_share)
             parts = [(own, self.m_own_share), (others, self.m_others_share), (noise, left)]

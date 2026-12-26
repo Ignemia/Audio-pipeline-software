@@ -30,18 +30,21 @@ class SpecialistRule:
     @staticmethod
     def s_Make(
         rule: TrainingRating, own: float = OWN, others: float = OTHERS,
-        goals: StepGoals | None = None,
+        goals: StepGoals | None = None, points: dict[str, float] | None = None,
     ) -> TrainingRating:
         """Return the rule for a specialist, made from the user's rule and what counts for it.
 
-        With the goals of its stage it is judged by the points for them.
+        With the goals of its stage it is judged by the points for them; points says how the
+        goals share them.
         """
         try:
             values = rule.m_to_dict()
             values.update(dict.fromkeys(SpecialistRule.OFF, 0.0))
             values.update(own_share=own, others_share=min(others, 1.0 - own))
-            for name in ("own", "others", "noise"):
+            for name in StepGoals.SPECIALIST:
                 values[f"goal_{name}"] = getattr(goals, f"m_{name}", 0.0) / StepGoals.MOST
+                if points and name in points:
+                    values[f"points_{name}"] = points[name]
             parts = len(VoiceKind)
             for edge in ("goldilocks_max", "acceptable_max"):
                 neurons, links = values[f"neurons_{edge}"], values[f"links_{edge}"]
