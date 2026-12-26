@@ -56,6 +56,7 @@ Our windows must never take the focus, the mouse or the front.
 
 - The window activates itself when it is shown, also when the program is started with "show without activating" [M]. Dear PyGui has no option for it [C].
 - **Solution, tested:** a Windows hook (`WH_CBT`, refusing `HCBT_ACTIVATE`) for our own thread while the window is being shown. The window appeared and did not become active; 4 attempts were refused. After the hook is released it can be activated as usual [M]. This is an official Windows function and simpler than the change of tkinter's call list that `QuietWindow` needs today.
+- Showing the window with `ShowWindow` still lifts it to the front, even with "show without activating". `SetWindowPos` with `SWP_SHOWWINDOW | SWP_NOACTIVATE` and the place "bottom" does not [M].
 - `set_viewport_pos`, `set_viewport_width` and `set_viewport_height` also bring the window to the front [C]. They may only be called before it is shown, or under the hook.
 - Still open: the same test on the real desktop, with another program in use.
 
@@ -88,7 +89,12 @@ Our windows must never take the focus, the mouse or the front.
 | No system tray (#316) [S5] | Main application may want it | Decide when that is planned, with a small helper of its own |
 | No screen reader support found | Blind people cannot use the application | Relevant before a public release of the main application. Nothing in Dear PyGui to build on |
 | No tool for tests of its own | We must bring one | Messages to the window on an invisible desktop work [M] |
+| `destroy_context` leaves the window open; the next message for it calls into memory that is free by then [M, C] | The program crashes if it goes on afterwards | `QuietStart.s_Close` detaches the window and closes it |
+| tkinter and Dear PyGui in one thread [M] | Crash | Never both at the same time in one program |
+| A hidden or covered window draws at most about 40 pictures a second, because it rests 20 ms [M] | Speed measured there looks too low | Judge by processor time per picture |
 | While the window is moved or resized the drawing call does not return [S3] | Our own loop waits | Read data in another thread |
+
+Measured with the trial (5,000 connections): preparing the picture 475 ms in the reading thread, first drawing 164 ms, then 5.4 ms of processor time per picture. All results: `docs/plans/dpg_trial_app_plan.md`, section 9.
 
 ## 7. Rules for our code
 

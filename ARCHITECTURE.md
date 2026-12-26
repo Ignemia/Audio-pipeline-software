@@ -493,6 +493,8 @@ resonant-audio/
 │   ├── model_fetcher/          # Explicit model downloads with pinned SHA-256 (PinnedModelFetcher, SileroModelFetcher)
 │   ├── inworld_runtime/        # Installs the optional Inworld runtime (CUDA on Windows, MLX on a Mac)
 │   ├── npu_runtime/            # Installs the optional Windows ML runtime for an Intel NPU
+│   ├── desktop_ui/             # Shared parts of desktop windows with Dear PyGui: quiet start, loop, theme, controls
+│   ├── viewer_trial/           # Trial of the training viewer with Dear PyGui; only reads the trainings
 │   └── vad_training/           # 13-002 ResonantVAD-CNN toolchain (manifest, augmenter, teacher, dataset, model, trainer, ONNX exporter, benchmark, CLI; torch only in the training venv)
 ├── assets/models/              # Downloaded models (Silero VAD, denoise models; not committed)
 ├── tests/                      # unit, golden vectors, smoke, integration, architecture, API tests
@@ -663,6 +665,8 @@ tools/
     ├── model_fetcher/          # PinnedModelFetcher, SileroModelFetcher
     ├── inworld_runtime/        # IRuntimeInstaller, InworldRuntimeCli and the CUDA and Mac installers
     ├── npu_runtime/            # NpuRuntimeInstaller
+    ├── desktop_ui/             # QuietStart, GraphicsCard, DesktopLoop, DesktopTheme and controls (Dear PyGui)
+    ├── viewer_trial/           # ViewerTrial: decides whether Dear PyGui is good enough
     └── vad_training/           # ResonantVAD-CNN training toolchain
 ```
 
