@@ -274,6 +274,19 @@ class TestEchoCancellationNode:
         finally:
             pass
 
+    def test_empty_batch_without_mode_preserves_default_parameters(self) -> None:
+        """Verify an empty enabled-only batch does not rewrite constructor defaults."""
+        try:
+            aec = EchoCancellationNode(sample_rate=48000)
+            before = aec.m_get_all_parameters()
+            res = aec.m_apply_parameter_batch({}, enabled=True, mode=None)
+            assert res.m_is_ok()
+            assert aec.m_get_all_parameters() == before
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_upstream_gated_silence_preserves_converged_weights_without_washout(self) -> None:
         """Verify 50 blocks of gated silence do not wash out converged adaptive filter weights."""
         try:

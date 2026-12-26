@@ -262,7 +262,8 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         """Atomically apply batch updates, letting Basic aecStrength derive Advanced keys."""
         try:
             res = super().m_apply_parameter_batch(params, enabled=enabled, mode=mode)
-            if res.m_is_ok() and self.m_config_mode == NodeConfigMode.BASIC:
+            should_derive = bool(params) or mode is not None
+            if res.m_is_ok() and self.m_config_mode == NodeConfigMode.BASIC and should_derive:
                 self.m_apply_basic_macros()
             return res
         except Exception as exc:
