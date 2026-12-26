@@ -112,6 +112,15 @@ class MixTable:
         finally:
             pass
 
+    def m_show(self) -> bool:
+        """Show the stored values of every network."""
+        try:
+            return all(map(self.__m_fill, self.m_shares))
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_describe(self, name: str) -> bool:
         """Show the shares and say where they come from."""
         try:

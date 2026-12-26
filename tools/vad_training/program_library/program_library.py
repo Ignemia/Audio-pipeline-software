@@ -95,6 +95,32 @@ class ProgramLibrary:
         finally:
             pass
 
+    def m_files(self) -> dict[str, bytes]:
+        """Return every saved program as it is stored, by the name of its file."""
+        try:
+            return {path.name: EvolutionRunFolder.s_Read(path)
+                    for path in sorted(self.__m_folder.glob("*.json"))}
+        except OSError:
+            raise
+        finally:
+            pass
+
+    def m_put(self, files: dict[str, bytes]) -> bool:
+        """Have exactly these files, as m_files returned them."""
+        try:
+            known = self.m_files()
+            for name in known.keys() - files.keys():
+                EvolutionRunFolder.s_Delete(self.__m_folder / name)
+            for name, content in files.items():
+                if known.get(name) != content:
+                    self.__m_folder.mkdir(parents=True, exist_ok=True)
+                    EvolutionRunFolder.s_Write(self.__m_folder / name, content)
+            return files != known
+        except OSError:
+            raise
+        finally:
+            pass
+
     def m_load(self, name: str) -> TrainingProgram:
         """Return a program; raises ValueError when there is none or it is damaged."""
         try:

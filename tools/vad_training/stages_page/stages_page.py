@@ -183,6 +183,47 @@ class StagesPage:
         finally:
             pass
 
+    def m_choice(self) -> tuple[dict[str, Any], str]:
+        """Return the program as it is shown, and the number of runners."""
+        try:
+            return self.__m_program.m_to_dict(), str(self.__m_runners.get())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_set_runners(self, count: str) -> bool:
+        """Show another number of runners; it counts from the next start on."""
+        try:
+            self.__m_runners.set(count)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_put(self, raw: dict[str, Any]) -> str:
+        """Show an earlier program again; returns why not, or an empty text.
+
+        One of the same name replaces the one that is played, any other is only shown.
+        """
+        try:
+            program, (place, column) = TrainingProgram.s_FromDict(raw), self.__m_picked
+            if program.m_name == self.__m_program.m_name:
+                problem = self.m_change(program)
+                if problem:
+                    return problem
+            self.__m_program = program
+            self.__m_picked = (max(0, min(place, len(program.m_rows) - 1)), column)
+            self.__m_name.delete(0, "end")
+            self.__m_name.insert(0, program.m_name)
+            self.__m_memory.m_set(self.PROGRAM, program.m_name)
+            return ""
+        except ValueError as exc:
+            return str(exc)
+        finally:
+            pass
+
     def m_pick(self, place: int, column: str) -> bool:
         """Click on a cell: show its step; an empty one gets a step like the one above it."""
         try:
@@ -349,6 +390,10 @@ class StagesPage:
         """Show the newest state of every step."""
         try:
             rows = self.__m_round.m_rows() if self.__m_is_played() else []
+            names = self.__m_library.m_names()
+            if names != self.__m_names.cget("values"):
+                self.__m_names.configure(values=names)
+            self.__m_names.set(self.__m_program.m_name)
             self.__m_say_time(rows)
             place, column = self.__m_picked
             self.__m_table.m_show(self.__m_program, rows, self.__m_picked)

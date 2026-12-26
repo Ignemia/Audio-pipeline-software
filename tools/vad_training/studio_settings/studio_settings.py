@@ -49,13 +49,23 @@ class StudioSettings:
         try:
             self.m_root: Path = Path(root)
             self.__m_values: dict[str, Any] = dict(self.STANDARD)
+            self.__m_load()
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize StudioSettings") from exc
+        finally:
+            pass
+
+    def __m_load(self) -> bool:
+        """Take over what the file holds now."""
+        try:
             path = self.m_root / self.FILE
             if path.is_file():
                 stored = json.loads(EvolutionRunFolder.s_Read(path))
                 self.__m_values.update({name: stored[name] for name in self.STANDARD
                                         if isinstance(stored.get(name), type(self.STANDARD[name]))})
+            return path.is_file()
         except (OSError, ValueError, AttributeError):
-            self.__m_values = dict(self.STANDARD)
+            return False
         finally:
             pass
 
@@ -69,10 +79,11 @@ class StudioSettings:
             pass
 
     def m_set(self, name: str, value: Any) -> bool:
-        """Store a value."""
+        """Store a value; the others stay as they are in the file, whoever wrote them."""
         try:
             if name not in self.STANDARD:
                 raise ValueError(f"there is no setting '{name}'")
+            self.__m_load()
             self.__m_values[name] = value
             self.m_root.mkdir(parents=True, exist_ok=True)
             content = json.dumps(self.__m_values, indent=1).encode("utf-8")

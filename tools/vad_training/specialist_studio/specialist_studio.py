@@ -13,11 +13,13 @@ from tools.vad_training.models_page import ModelsPage
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.quiet_window import QuietWindow
 from tools.vad_training.rating_panel import RatingPanel
+from tools.vad_training.settings_state import SettingsState
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.stage_pause import StagePause
 from tools.vad_training.stages_page import StagesPage
 from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.undo_bar import UndoBar
 from tools.vad_training.window_memory import WindowMemory
 
 
@@ -41,8 +43,8 @@ class SpecialistStudio:
     DISCARD: str = "Discard"
     DRAFT: str = ("The changed evaluation is not in use yet. Apply: the trainings it concerns save "
                   "themselves and stop, all kept networks are judged again, then they go on.")
-    OLD: str = ("Trainings that run still use the goals they began with. Apply: they save "
-                "themselves and stop, all kept networks are judged again, then they go on.")
+    OLD: str = ("Trainings that run still use the goals and points they began with. Apply: they "
+                "save themselves and stop, all kept networks are judged again, then they go on.")
     JUDGING: str = ("The evaluation is changed: trainings save themselves and stop, then the kept "
                     "networks are judged again.")
     FIRST: str = "Press Apply or Discard first: the changed evaluation is not in use yet."
@@ -115,7 +117,7 @@ class SpecialistStudio:
                 raise RuntimeError("no runs folder")
             head = ui.CTkFrame(window, fg_color="transparent")
             head.grid(row=0, column=0, sticky="ew", padx=20, pady=(14, 12))
-            head.grid_columnconfigure(2, weight=1)
+            head.grid_columnconfigure(3, weight=1)
             ui.CTkLabel(head, text=self.TITLE, font=T.s_Font(20, True), text_color=T.TEXT).grid(
                 row=0, column=0, padx=(2, 26)
             )
@@ -129,28 +131,28 @@ class SpecialistStudio:
             self.__m_state: Any = ui.CTkLabel(
                 head, text="", font=T.s_Font(12), text_color=T.MUTED, anchor="e"
             )
-            self.__m_state.grid(row=0, column=2, sticky="ew", padx=14)
+            self.__m_state.grid(row=0, column=3, sticky="ew", padx=14)
             self.m_anew: Any = ui.CTkButton(
                 head, text=self.AGAIN, command=self.m_begin, height=34, width=140,
                 corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
             )
-            self.m_anew.grid(row=0, column=3, padx=(0, 10))
+            self.m_anew.grid(row=0, column=4, padx=(0, 10))
             self.m_pause: Any = ui.CTkSwitch(
                 head, text=self.PAUSE, command=self.m_change_pause, font=T.s_Font(12),
                 progress_color=T.ACCENT, text_color=T.TEXT,
             )
-            self.m_pause.grid(row=0, column=3, padx=(0, 14))
+            self.m_pause.grid(row=0, column=4, padx=(0, 14))
             self.m_over: Any = ui.CTkButton(
                 head, text=self.OVER, command=self.m_start_over, height=34, width=100,
                 corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
             )
-            self.m_over.grid(row=0, column=4, padx=(0, 10))
+            self.m_over.grid(row=0, column=5, padx=(0, 10))
             self.m_go: Any = ui.CTkButton(
                 head, text=self.START, command=self.m_press, height=34, width=130,
                 corner_radius=8, font=T.s_Font(13, True), fg_color=T.ACCENT,
                 hover_color=T.ACCENT_LIGHT,
             )
-            self.m_go.grid(row=0, column=5)
+            self.m_go.grid(row=0, column=6)
             self.__m_build_bar()
             body = ui.CTkFrame(window, fg_color="transparent")
             body.grid(row=2, column=0, sticky="nsew", padx=20)
@@ -162,6 +164,11 @@ class SpecialistStudio:
                 self.GENERAL: GeneralPage(
                     body, special, data_dir, scale, self.m_say, self.m_judge_again),
             }
+            self.m_undo: UndoBar = UndoBar(
+                head, window,
+                SettingsState(special, self.m_pages[self.STAGES], self.m_pages[self.GENERAL]),
+                self.m_say, self.m_judge_again)
+            self.m_undo.m_frame.grid(row=0, column=2, padx=(14, 0))
             self.m_status: Any = ui.CTkLabel(
                 window, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w"
             )
@@ -354,6 +361,7 @@ class SpecialistStudio:
             rows = self.__m_special.m_rows()
             self.__m_tell(busy, rows)
             self.__m_show_bar(busy, rows)
+            self.m_undo.m_look()
             return bool(self.m_pages[self.__m_shown].m_refresh())
         except Exception as exc:
             self.m_say(f"Could not read the trainings: {exc}")
@@ -427,7 +435,8 @@ class SpecialistStudio:
             wanted = bool(self.m_pause.get())
             self.m_say("The program stops when every network is done with this stage. 'Go on' "
                        "begins the next one." if wanted else "The next stage begins by itself.")
-            return StagePause(self.__m_special.m_root).m_ask(progress.m_stage if wanted else 0)
+            StagePause(self.__m_special.m_root).m_ask(progress.m_stage if wanted else 0)
+            return self.m_undo.m_look(True)
         except Exception as exc:
             self.m_say(f"This cannot be stored: {exc}")
             return False

@@ -407,6 +407,18 @@ class GeneralPage:
         finally:
             pass
 
+    def m_restore(self) -> bool:
+        """Show values that were not set on this page but put back."""
+        try:
+            (self.m_keep.select if self.m_settings.m_get(StudioSettings.KEEP)
+             else self.m_keep.deselect)()
+            self.m_rating.m_refresh(True)
+            return self.m_mixes.m_show() and self.m_refresh()
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_look(self) -> bool:
         """Count scenes and disk use; takes seconds, so it works in the background."""
         try:
