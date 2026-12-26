@@ -15,6 +15,8 @@ from tools.vad_training.mix_table import MixTable
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.scene_mix import SceneMix
+from tools.vad_training.split_sliders import SplitSliders
+from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_settings import TrainingSettings
@@ -41,13 +43,18 @@ class GeneralPage:
     KINDS: dict[str, str] = {"NEAT": "neat", "HYBRID": "hybrid", "GRU": "gru"}
     NOT_SHOWN: tuple[str, ...] = ("minutes", "seeds", "networks", "units_2", "units_3", "layers")
     START: str = "New random networks at the start of a NEAT round, %"
-    POINTS: tuple[tuple[str, str], ...] = (
-        ("own", "Own sound"), ("others", "Refuses voices"), ("noise", "Refuses noise"),
-        ("right", "Right overall"),
+    POINTS: tuple[tuple[str, str, str], ...] = (
+        ("own", "Own sound", T.SUCCESS), ("others", "Refuses voices", T.CYAN),
+        ("noise", "Refuses noise", T.WARNING), ("right", "Right overall", T.ACCENT),
     )
     POINTS_HINT: str = (
-        "What 100 % brings in each goal. A perfect network always has 5,000: any other sum is "
-        "scaled to that, and a goal that is not set leaves its points to the others."
+        "What 100 % brings in each goal; a perfect network has 5,000. A goal that is not set "
+        "leaves its points to the others."
+    )
+    POINTS_STEP: float = 10.0
+    CHILDREN: tuple[tuple[str, str, str], ...] = (  # of a HYBRID generation
+        ("simpler", "Get simpler", T.SUCCESS), ("larger", "Grow", T.WARNING),
+        ("same", "Only change values", T.ACCENT),
     )
     MIX_HINT: str = (
         "What a network trains with, by the voice a scene has first. More scenes of a kind than "
@@ -56,8 +63,7 @@ class GeneralPage:
     )
 
     def __init__(
-        self, parent: Any, root: Path, data_dir: Path, scale: float,
-        on_message: Callable[[str], Any],
+        self, parent: Any, root: Path, data_dir: Path, on_message: Callable[[str], Any]
     ) -> None:
         """Build the page; root is the specialists' folder."""
         try:
@@ -76,8 +82,8 @@ class GeneralPage:
                 self.m_frame.grid_columnconfigure(place, weight=weight, uniform="card")
             self.__m_build_card()
             self.__m_build_methods()
-            self.__m_build_scenes(scale)
-            self.__m_show_points()
+            self.__m_build_scenes()
+            GoalPoints.s_Use(self.m_settings.m_points())
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize GeneralPage: {exc}") from exc
         finally:
@@ -132,9 +138,11 @@ class GeneralPage:
             self.m_start.m_frame.grid(row=5, column=0, sticky="ew", padx=10)
             self.__m_words(panel, 6, "Points for the goals", True)
             self.__m_words(panel, 7, self.POINTS_HINT)
-            self.m_points: FieldSheet = FieldSheet(panel, self.__m_set_points)
+            self.m_points: SplitSliders = SplitSliders(
+                panel, tuple((*part, 0.0, GoalPoints.TOTAL) for part in self.POINTS),
+                GoalPoints.TOTAL, self.POINTS_STEP, self.__m_set_points,
+            )
             self.m_points.m_frame.grid(row=8, column=0, sticky="ew", padx=10)
-            self.__m_sum: Any = self.__m_words(panel, 9, "")
             self.__m_words(panel, 10, "The small copy of every GRU", True)
             self.m_copy: FieldSheet = FieldSheet(panel, self.__m_set_clock)
             self.m_copy.m_frame.grid(row=11, column=0, sticky="ew", padx=10)
@@ -159,14 +167,23 @@ class GeneralPage:
             self.__m_choice.set(self.__m_kind)
             self.__m_choice.grid(row=2, column=0, sticky="w", padx=10, pady=(2, 8))
             self.m_methods: FieldSheet = FieldSheet(panel, self.__m_set_method)
-            self.m_methods.m_frame.grid(row=3, column=0, sticky="ew", padx=10)
+            self.m_split_card: Any = self.__m_ui.CTkFrame(panel, fg_color="transparent")
+            self.m_split_card.grid_columnconfigure(0, weight=1)
+            self.m_split_card.grid(row=3, column=0, sticky="ew")
+            self.__m_words(self.m_split_card, 0, "Children of a generation", True)
+            self.m_children: SplitSliders = SplitSliders(
+                self.m_split_card, tuple((*part, 0.0, StepGoals.MOST) for part in self.CHILDREN),
+                StepGoals.MOST, 1.0, self.__m_set_children, " %",
+            )
+            self.m_children.m_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 8))
+            self.m_methods.m_frame.grid(row=4, column=0, sticky="ew", padx=10)
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_build_scenes(self, scale: float) -> bool:
+    def __m_build_scenes(self) -> bool:
         """The composition of the training data."""
         try:
             panel = self.__m_panel(2)
@@ -174,7 +191,7 @@ class GeneralPage:
             self.__m_words(panel, 1, self.MIX_HINT).configure(wraplength=560)
             self.__m_prepared: Any = self.__m_words(panel, 2, "Counting the prepared scenes ...")
             self.__m_prepared.configure(wraplength=560)
-            self.m_mixes: MixTable = MixTable(panel, self.m_settings, self.__m_on_message, scale)
+            self.m_mixes: MixTable = MixTable(panel, self.m_settings, self.__m_on_message)
             self.m_mixes.m_frame.grid(row=3, column=0, sticky="w", padx=10, pady=(4, 10))
             return True
         except Exception:
@@ -195,25 +212,41 @@ class GeneralPage:
         finally:
             pass
 
-    def __m_set_points(self, name: str, value: str) -> str:
-        """Store what a goal brings."""
+    def __m_set_points(self, points: dict[str, float]) -> str:
+        """Store what the goals bring."""
         try:
-            self.m_settings.m_set_points(name, float(value.strip().replace(",", ".")))
-            self.m_refresh()
+            self.m_settings.m_set_points(points)
+            GoalPoints.s_Use(points)
             return ""
         except (ValueError, OSError) as exc:
             return str(exc)
         finally:
             pass
 
-    def __m_show_points(self) -> bool:
-        """Show how the goals share the points, here and on the other pages."""
+    def __m_set_children(self, shares: dict[str, float]) -> str:
+        """Store what the children of a HYBRID generation do."""
         try:
-            split = self.m_settings.m_points()
-            GoalPoints.s_Use(split)
-            self.__m_sum.configure(text=f"Sum {sum(split.values()):,.0f}")
-            return self.m_points.m_show([
-                (name, label, f"{split[name]:g}", (), ("", "")) for name, label in self.POINTS])
+            plan = TrainingSettings.s_Load(self.__m_root, "hybrid")
+            plan.m_change({name: shares[name] for name in ("simpler", "larger")})
+            return "" if plan.m_save(self.__m_root) else "The settings file cannot be written."
+        except (KeyError, ValueError) as exc:
+            return str(exc)
+        finally:
+            pass
+
+    def __m_show_splits(self, kind: str, plan: TrainingSettings) -> bool:
+        """Show how the goals share the points, and the children of HYBRID."""
+        try:
+            points = self.m_settings.m_points()
+            GoalPoints.s_Use(points)  # for the other pages as well
+            self.m_points.m_show(points)
+            if kind != "hybrid":
+                self.m_split_card.grid_remove()
+                return False
+            self.m_split_card.grid()
+            shares = {name: float(plan.m_get(name)) for name in ("simpler", "larger")}
+            return self.m_children.m_show(
+                {**shares, "same": max(0.0, StepGoals.MOST - sum(shares.values()))})
         except Exception:
             raise
         finally:
@@ -318,7 +351,6 @@ class GeneralPage:
                 self.__m_looking = threading.Thread(target=self.__m_look, daemon=True)
                 self.__m_looking.start()
             self.__m_tell()
-            self.__m_show_points()
             plain, clock = ("", ""), self.__m_clock.m_get()
             for sheet, names in ((self.m_card, self.CARD), (self.m_copy, self.COPY)):
                 sheet.m_show([(name, label, f"{clock[name]:.10g}", (), plain)
@@ -327,9 +359,11 @@ class GeneralPage:
             self.m_start.m_show([(name, self.START, f"{self.m_settings.m_get(name):g}", (), plain)])
             kind = self.KINDS[self.__m_kind]
             plan = TrainingSettings.s_Load(self.__m_root, kind)
+            self.__m_show_splits(kind, plan)
             return self.m_methods.m_show([
                 (name, title, np.format_float_positional(plan.m_get(name), trim="-"), (), plain)
                 for name, title, *_ in TrainingSettings.SPECS[kind] if name not in self.NOT_SHOWN
+                and name not in self.m_children.m_cells
                 and not (name == "generations" and kind != "gru")
             ])
         except Exception:

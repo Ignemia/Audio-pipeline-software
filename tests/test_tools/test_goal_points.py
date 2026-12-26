@@ -114,17 +114,17 @@ class TestGoalPoints:
             only_own = {"own": 80.0, "right": 0.0, "others": 0.0, "noise": 0.0}
 
             def Visit(_: Any, page: Any) -> None:
-                """Type three values and two that cannot be."""
+                """Lock one value and move two."""
                 before = self.GOALS.m_points(only_own)
-                assert page.m_points.m_set("own", "4000") and page.m_points.m_set("right", "0")
-                assert not page.m_points.m_set("noise", "-1")
-                assert not page.m_points.m_set("noise", "x")
+                assert page.m_points.m_slide("right", 0.0) and page.m_points.m_release()
+                assert page.m_points.m_lock("right")
+                assert page.m_points.m_slide("own", 4000.0) and page.m_points.m_release()
                 after = self.GOALS.m_points(only_own)
                 assert before is not None and after is not None and after[0] > before[0]
 
             Studio().m_visit(runs, monkeypatch, Visit, SpecialistStudio.GENERAL)
             split = StudioSettings(runs / "specialists").m_points()
-            assert split == {"own": 4000.0, "others": 1430.0, "noise": 1430.0, "right": 0.0}
+            assert split == {"own": 4000.0, "others": 500.0, "noise": 500.0, "right": 0.0}
             rule = SpecialistRule.s_Make(TrainingRating(), 0.7, 0.3, self.GOALS, split)
             shown = self.GOALS.m_points(only_own)
             assert shown is not None

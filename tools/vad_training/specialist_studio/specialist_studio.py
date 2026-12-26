@@ -135,7 +135,7 @@ class SpecialistStudio:
             self.m_pages = {
                 self.STAGES: StagesPage(body, special, self.m_say, self.__m_memory),
                 self.MODELS: ModelsPage(body, store, special, scale),
-                self.GENERAL: GeneralPage(body, special.m_root, data_dir, scale, self.m_say),
+                self.GENERAL: GeneralPage(body, special.m_root, data_dir, self.m_say),
             }
             self.m_status: Any = ui.CTkLabel(
                 window, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w"

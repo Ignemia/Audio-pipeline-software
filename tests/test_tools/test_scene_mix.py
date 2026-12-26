@@ -55,10 +55,9 @@ class TestSceneMix:
             for wrong in ({"noise": 50.0}, {"noise": 120.0}, {"scenes": 5}):
                 with pytest.raises(ValueError):
                     SceneMix.s_FromDict(wrong)
-            assert MixTable.s_Read(["25", "25", "25", "25,0", "all"]) == (
-                SceneMix(25.0, 25.0, 25.0, 25.0))
-            with pytest.raises(ValueError, match="not 75 %"):
-                MixTable.s_Read(["25", "25", "25", "", ""])
+            assert [MixTable.s_Scenes(text) for text in ("all", "", " 500 ")] == [0, 0, 500]
+            with pytest.raises(ValueError, match="'many'"):
+                MixTable.s_Scenes("many")
         except Exception:
             raise
         finally:

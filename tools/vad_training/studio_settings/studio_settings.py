@@ -100,12 +100,12 @@ class StudioSettings:
         finally:
             pass
 
-    def m_set_points(self, name: str, points: float) -> bool:
-        """Store what a goal brings; a training takes it when it begins."""
+    def m_set_points(self, points: dict[str, float]) -> bool:
+        """Store what the goals bring; a training takes it when it begins."""
         try:
-            if name not in GoalPoints.STANDARD or not 0.0 <= points <= GoalPoints.TOTAL:
-                raise ValueError(f"It must be from 0 to {GoalPoints.TOTAL:,.0f} points.")
-            return self.m_set(self.POINTS, {**self.m_points(), name: points})
+            if set(points) != set(GoalPoints.STANDARD) or min(points.values()) < 0.0:
+                raise ValueError("every goal needs points, 0 or more")
+            return self.m_set(self.POINTS, dict(points))
         except Exception:
             raise
         finally:

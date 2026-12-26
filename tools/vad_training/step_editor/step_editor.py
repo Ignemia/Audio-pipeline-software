@@ -8,6 +8,8 @@ from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.program_step import ProgramStep
+from tools.vad_training.sound_plan import SoundPlan
+from tools.vad_training.split_sliders import SplitSliders
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_program import TrainingProgram
@@ -30,8 +32,12 @@ class StepEditor:
     SOUND: tuple[tuple[str, str], ...] = (
         ("lookback", "Looks back, ms (0: off)"),
         ("apart", "Tells voices apart after, ms"),
-        ("own", "Recognising its sound counts, %"),
-        ("others", "Refusing other voices counts, %"),
+    )
+    COUNTS: tuple[tuple[str, str, str, float, float], ...] = (
+        ("own", "Recognising its sound", T.SUCCESS,
+         StepGoals.MOST * SoundPlan.OWN_LIMITS[0], StepGoals.MOST * SoundPlan.OWN_LIMITS[1]),
+        ("others", "Refusing other voices", T.CYAN, 0.0, StepGoals.MOST),
+        ("noise", "Refusing noise", T.WARNING, 0.0, StepGoals.MOST),
     )
     REPEATS: str = "Trains round after round until all goals are reached. 0: not asked."
     ONCE: str = "No goal: it trains one round. Enter one, and it trains until that is reached."
@@ -54,6 +60,16 @@ class StepEditor:
                 self.m_frame.grid_columnconfigure(place, weight=1, uniform="card")
                 self.__m_cards.append(self.__m_card(place))
             self.m_sheets: tuple[FieldSheet, ...] = tuple(card[3] for card in self.__m_cards)
+            self.__m_weigh: Any = self.__m_ui.CTkFrame(self.__m_cards[2][0], fg_color="transparent")
+            self.__m_weigh.grid(row=3, column=0, sticky="ew", padx=10, pady=(6, 0))
+            self.__m_weigh.grid_columnconfigure(0, weight=1)
+            self.__m_ui.CTkLabel(
+                self.__m_weigh, text="What counts how much", font=T.s_Font(13, True),
+                text_color=T.TEXT, anchor="w",
+            ).grid(row=0, column=0, sticky="ew")
+            self.m_counts: SplitSliders = SplitSliders(
+                self.__m_weigh, self.COUNTS, StepGoals.MOST, 1.0, self.__m_weighed, " %")
+            self.m_counts.m_frame.grid(row=1, column=0, sticky="ew")
             self.__m_remove: Any = self.__m_button(0, "Remove this step", on_remove)
             self.__m_same: Any = self.__m_button(1, "Same goals for all four sounds", self.m_same)
         except Exception as exc:
@@ -146,15 +162,22 @@ class StepEditor:
             self.__m_show_goals(step, column, values or {}, moved)
             plan, fields = program.m_sounds.get(column), []
             if plan is not None:
-                shown = {"lookback": plan.m_lookback, "apart": plan.m_apart,
-                         "own": 100.0 * plan.m_own, "others": 100.0 * plan.m_others}
+                shown = {"lookback": plan.m_lookback, "apart": plan.m_apart}
                 fields = [(name, label, f"{shown[name]:g}", none, plain)
                           for name, label in self.SOUND]
+                counts = {"own": StepGoals.MOST * plan.m_own,
+                          "others": StepGoals.MOST * plan.m_others}
+                if "noise" in StepGoals.s_Names(column):
+                    counts["noise"] = max(0.0, StepGoals.MOST - sum(counts.values()))
+                self.__m_weigh.grid()
+                self.m_counts.m_show(counts, moved)
+            else:
+                self.__m_weigh.grid_remove()
             fields += [("sure", "A sure voice opens in spite of noise from, %",
                         f"{100.0 * program.m_sure:g}", none, plain)]
             self.__m_say(
                 2, f"{title} in every stage" if sound else self.WHOLE,
-                "Refusing noise counts the rest: the noise network helps there." if sound else "",
+                "Refusing noise can count little: the noise network helps there." if sound else "",
             )
             self.m_sheets[2].m_show(fields, moved)
             if step is None:
@@ -227,12 +250,8 @@ class StepEditor:
                 return made
             if name in dict(self.SOUND):
                 number = self.s_Number(name, value)
-                share = number / 100.0 if name in ("own", "others") else number
-                change: dict[str, Any] = {f"m_{name}": share}
-                plan = made.m_sounds[column]
-                if name == "own":  # noise keeps its part when it can
-                    change["m_others"] = min(plan.m_others, round(1.0 - share, 6))
-                made.m_sounds[column] = replace(plan, **change)
+                change: dict[str, Any] = {f"m_{name}": number}
+                made.m_sounds[column] = replace(made.m_sounds[column], **change)
                 return made
             step = made.m_rows[place][column]
             if name == "method":
@@ -264,6 +283,20 @@ class StepEditor:
         try:
             return self.__m_on_change(self.m_changed(name, value))
         except ValueError as exc:
+            return str(exc)
+        finally:
+            pass
+
+    def __m_weighed(self, counts: dict[str, float]) -> str:
+        """Use what counts how much; refusing noise is what the other two leave."""
+        try:
+            made = TrainingProgram.s_FromDict(self.__m_program.m_to_dict())
+            column = self.__m_picked[1]
+            made.m_sounds[column] = replace(
+                made.m_sounds[column], m_own=round(counts["own"] / StepGoals.MOST, 6),
+                m_others=round(counts["others"] / StepGoals.MOST, 6))
+            return self.__m_on_change(made)
+        except (KeyError, ValueError) as exc:
             return str(exc)
         finally:
             pass

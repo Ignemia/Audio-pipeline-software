@@ -209,17 +209,17 @@ class TestSpecialistStudio:
 
                 for name, value in (("minutes", "7,5"), ("goal_right", "92.5"), ("goal_own", "80"),
                                     ("most", "6"), ("place", "2"), ("lookback", "200"),
-                                    ("own", "70"), ("sure", "85"), ("method", "GRU"),
-                                    ("fresh", StepEditor.FRESH)):
+                                    ("sure", "85"), ("method", "GRU"), ("fresh", StepEditor.FRESH)):
                     assert Set(name, value) == "", name
+                assert editor.m_counts.m_slide("own", 70.4) and editor.m_counts.m_release()
                 program = self.c_Part(tab, "program")
                 step, plan = program.m_rows[0]["singing"], program.m_sounds["singing"]
                 assert (step.m_minutes, step.m_place, step.m_most) == (7.5, 2, 6)
                 assert step.m_goals.m_asked() == {"right": 92.5, "own": 80.0}
                 assert step.m_fresh and step.m_method == M.GRU
                 assert plan.m_lookback == 200.0 and plan.m_own == 0.7 and program.m_sure == 0.85
-                assert abs(plan.m_others - 0.3) < 1e-9
-                for name, value, word in (("minutes", "soon", "'soon'"), ("own", "95", "must be"),
+                assert 0.0 < plan.m_others < 0.3
+                for name, value, word in (("minutes", "soon", "'soon'"),
                                           ("lookback", "9999", "2000"), ("place", "1.5", "whole"),
                                           ("goal_own", "140", "100")):
                     sheet = next(one for one in editor.m_sheets if name in one.m_fields)
@@ -444,14 +444,14 @@ class TestSpecialistStudio:
                 assert page.m_card.m_set("card", "70") and not page.m_card.m_set("card", "700")
                 page.m_keep.deselect()
                 assert page.m_change_keep() and page.m_start.m_set(StudioSettings.RANDOM, "40")
-                fields = page.m_mixes.m_fields["whisper"]
-                for field, text in zip(fields, ("20", "20", "50", "", "500"), strict=True):
+                field, shares = page.m_mixes.m_scenes["whisper"], page.m_mixes.m_shares["whisper"]
+                for text in ("5", "500"):
                     field.delete(0, "end")
                     field.insert(0, text)
-                assert not page.m_mixes.m_take("whisper")
-                assert "not 90 %" in page.m_mixes.m_notes["whisper"].cget("text")
-                fields[3].insert(0, "10")
-                assert page.m_mixes.m_take("whisper")
+                    assert page.m_mixes.m_count("whisper") == (text == "500")
+                for name, share in (("noise", 20.0), ("speech", 20.0), ("singing", 10.0)):
+                    assert shares.m_slide(name, share) and shares.m_lock(name)
+                    shares.m_release()
                 ends = time.monotonic() + 10.0
                 while "are" not in self.c_Part(page, "prepared").cget("text") and (
                     time.monotonic() < ends
