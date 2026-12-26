@@ -14,7 +14,7 @@ It runs beside today's window and does not replace it. It only reads the trainin
 |---|---|---|
 | Models | Sounds, list of all trainings, progress bar, the network with zoom, weights after a click | Large drawings, long lists, data that changes while a training runs |
 | Evaluation (practice) | Split of the points with locks, curve with points to drag, add and type, rewards, undo and redo | Our most demanding controls and forms |
-| Line at the bottom | Pictures a second, slowest picture, processor, memory | The measured limits below, visible all the time |
+| Line at the bottom | Graphics card, pictures a second, slowest picture, processor, memory | The measured limits below, visible all the time |
 
 Not in it: starting and stopping, stages and goals, methods, card and runners, charts of the population.
 
@@ -25,6 +25,7 @@ All of these must hold:
 | Question | Limit |
 |---|---|
 | Does it take the focus, the mouse or the front? | Never, in 20 starts on the real desktop while another program is used |
+| Does the graphics card draw? | Always. The name of the card stands in the line at the bottom; the application refuses to start if only the processor could draw |
 | Does it move smoothly? | At least 55 pictures a second while a network of 5,000 connections is zoomed, slowest picture under 50 ms |
 | Does it rest? | Under 1 % of the processor and under 2 % of the graphics card when nothing happens |
 | Does it slow a training down? | A NEAT generation takes at most 2 % longer than with today's window. Measured only during a training that you started |
@@ -35,13 +36,23 @@ All of these must hold:
 | Can it be tested by itself? | Every control is used by a script on an invisible desktop |
 | Is it pleasant? | Your judgement after using it |
 
-If one of the first four fails and cannot be repaired, the trial has failed, and I report what it was before anything else is built. The others can be repaired later, but are named.
+If one of the first five fails and cannot be repaired, the trial has failed, and I report what it was before anything else is built. The others can be repaired later, but are named.
 
 ## 4. Classes
 
 What later applications need too goes to `tools/desktop_ui/`, the trial itself to `tools/viewer_trial/`. Nothing goes to `src/` before the trial has passed. Every class has its own directory, as `AGENTS.md` asks.
 
 ### Shared: `tools/desktop_ui/`
+
+**`GraphicsCard`** (`tools/desktop_ui/graphics_card/`): Chooses the graphics card that draws; never the one that Windows emulates with the processor.
+
+```python
+SOFTWARE: str = "Microsoft Basic Render Driver"
+s_Names() -> tuple[str, ...]
+s_Choose(wanted: str = "") -> int
+```
+- `s_Names`: Return the graphics cards in the order that Dear PyGui counts them.
+- `s_Choose`: Return the number of the wanted card, else of the one Windows prefers; an error if only the emulated one is left.
 
 **`QuietStart`** (`tools/desktop_ui/quiet_start/`): Shows a window without taking the focus, with a Windows hook for its own thread.
 
@@ -200,16 +211,17 @@ No new enum. Used as they are: `GoalCurve`, `GoalRewards`, `PointScheme`, `Split
 
 ## 5. How it works
 
-1. `QuietStart` declares the program DPI aware and shows the window under the hook.
-2. `BackgroundReader` calls `TrialSource.m_read` every 1.5 s in a second thread. That thread never touches a widget.
-3. `DesktopLoop` takes the newest result, lets the page show it, and draws. With input or news it draws up to 60 pictures a second. After 2 s without either it falls to 5, later it only waits for input or news.
-4. Controls report what is wanted to a method (`m_slide`, `m_drag`), never do work in the callback. Tests call the same methods.
+1. `GraphicsCard` chooses the card: the NVIDIA card at first. In step T4 the AMD card in the processor is measured as well, because it would leave the NVIDIA card entirely to the training. The numbers decide.
+2. `QuietStart` declares the program DPI aware and shows the window under the hook.
+3. `BackgroundReader` calls `TrialSource.m_read` every 1.5 s in a second thread. That thread never touches a widget.
+4. `DesktopLoop` takes the newest result, lets the page show it, and draws. With input or news it draws up to 60 pictures a second. After 2 s without either it falls to 5, later it only waits for input or news.
+5. Controls report what is wanted to a method (`m_slide`, `m_drag`), never do work in the callback. Tests call the same methods.
 
 ## 6. Steps
 
 | Step | Contents | Result |
 |---|---|---|
-| T1 | Dependency `dearpygui==2.3.1` for the training environment; `QuietStart`, `DesktopLoop`, `DesktopTheme` | An empty window that never disturbs. **Focus is tested first**: if this fails, nothing else is built |
+| T1 | Dependency `dearpygui==2.3.1` for the training environment; `GraphicsCard`, `QuietStart`, `DesktopLoop`, `DesktopTheme` | An empty window that never disturbs. **Focus is tested first**: if this fails, nothing else is built |
 | T2 | `BackgroundReader`, `TrialSource`, `LineTable`, `NetworkDrawing`, page Models | Real networks, while a training runs |
 | T3 | `SliderGroup`, `CurvePlot`, page Evaluation, undo | The controls |
 | T4 | `TrialMeter`, all measurements, you try it | Decision |
@@ -220,6 +232,7 @@ The code, the docs and the deck are committed separately after every step.
 
 - `tests/test_desktop_ui/test_quiet_start.py`, `test_does_not_activate`: The window is shown and another one stays active.
 - `tests/test_desktop_ui/test_quiet_start.py`, `test_can_be_activated_later`: A click works as usual after the start.
+- `tests/test_desktop_ui/test_graphics_card.py`, `test_never_software`: The emulated card is never chosen, also if it is asked for.
 - `tests/test_desktop_ui/test_desktop_loop.py`, `test_rests`: Without news and input at most 5 pictures a second are drawn.
 - `tests/test_desktop_ui/test_desktop_loop.py`, `test_wakes`: News from another thread is on the screen with the next picture.
 - `tests/test_desktop_ui/test_background_reader.py`, `test_newest_only`: A slow window gets the newest result, not all of them.

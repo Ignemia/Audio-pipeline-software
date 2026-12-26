@@ -37,6 +37,19 @@ Windows 11, Python 3.12, on an invisible desktop. The program therefore drew not
 
 The times per picture are uncertain by about 0.25 ms. For comparison: 60 pictures a second leave 16.7 ms each.
 
+### Which graphics card draws
+
+Hardware acceleration is required (user, 2026-12-26). Dear PyGui has no drawing by the processor of its own: it always asks for a DirectX 11 device [C]. Read from the drivers that the program had loaded, on the computer with an NVIDIA RTX 4070 Ti and the AMD graphics in the processor [M]:
+
+| Setting (`configure_app`) | Drawn by |
+|---|---|
+| nothing set, or `auto_device=True` | NVIDIA |
+| `device=0` | NVIDIA |
+| `device=1` | AMD |
+| `device=3` | No card: the emulation of Windows, on the processor |
+
+The numbers depend on the computer, so a card must be chosen by its name. The emulated one must be ruled out. `d3d10warp.dll` is loaded in every case and proves nothing.
+
 ## 4. Focus: our strictest rule
 
 Our windows must never take the focus, the mouse or the front.
