@@ -92,6 +92,21 @@ class TestGpuGovernor:
             assert shares["singing"] > 3.0 * max(shares["speech"], shares["noise"])
             assert min(shares.values()) > 0.05, "the others go on"
             assert sum(shares.values()) < GpuGovernor.LIMIT + 0.05, "the limit holds"
+            assert window.m_toggle("singing") == ""
+            assert window.m_set_shares(
+                {"speech": 50.0, "whisper": 0.0, "singing": 25.0, "noise": 25.0})
+            by_share = Shares()
+            assert by_share["speech"] > 1.3 * by_share["singing"], "it has more"
+            assert min(by_share.values()) > 0.05, "the others go on"
+            order = sorted(((name, turn) for name in ("noise", "speech", "whisper")
+                            for turn in (1, 2, 3)), key=lambda one: window.m_order(*one))
+            assert order[0] == ("speech", 1)
+            assert order.index(("speech", 2)) < order.index(("noise", 2)), "twice as many rounds"
+            assert order[-3:] == [("whisper", turn) for turn in (1, 2, 3)]
+            with pytest.raises(ValueError):
+                window.m_set_shares({"speech": 100.0})
+            assert window.m_set_shares(GpuPriority.EQUAL)
+            assert window.m_toggle("singing") == "singing"
             monkeypatch.setattr(GpuPriority, "FRESH", -1.0)
             assert Shares("singing")["speech"] > 0.3, "it does not train: nobody steps back"
             assert window.m_toggle("singing") == "" == window.m_get()

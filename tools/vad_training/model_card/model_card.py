@@ -8,12 +8,13 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 
 
 class ModelCard:
-    """Name and best result above, what it does now and its goal below; a click opens it.
+    """Name and points as a whole, small below them those in its stage, then what it does now and
+    its goal; a click opens it.
 
     The button gives its training priority over the others; it is there while that makes sense.
     """
 
-    HEIGHT: int = 94
+    HEIGHT: int = 108
     FIRST: str = "Prioritize"
     IS_FIRST: str = "Prioritized"
 
@@ -38,11 +39,13 @@ class ModelCard:
                 return ui.CTkLabel(place or self.m_frame, text="", font=T.s_Font(size, bold),
                                    text_color=colour, height=16, anchor="w")
 
-            name, self.__m_value = (Label(size, T.TEXT, True, head) for size in (13, 15))
+            name, self.__m_value = (Label(size, T.TEXT, True, head) for size in (13, 18))
             name.configure(text=title)
+            self.__m_stage: Any = Label(10, T.MUTED, False, head)
             self.__m_now, self.__m_goal = Label(11, T.MUTED), Label(11, T.MUTED)
             name.grid(row=0, column=0, sticky="w")
             self.__m_value.grid(row=0, column=1, sticky="e", padx=(4, 0))
+            self.__m_stage.grid(row=1, column=0, columnspan=2, sticky="e")
             self.__m_now.grid(row=1, column=0, columnspan=2, sticky="w", padx=12)
             self.__m_goal.grid(row=2, column=0, sticky="w", padx=(12, 2))
             self.m_first: Any = ui.CTkButton(
@@ -57,8 +60,8 @@ class ModelCard:
             self.__m_bar.grid(row=0, column=0, sticky="ew", padx=(0, 8))
             self.__m_count: Any = Label(10, T.MUTED, False, self.__m_tested)
             self.__m_count.grid(row=0, column=1, sticky="e")
-            for widget in (self.m_frame, head, self.__m_count, name, self.__m_value, self.__m_now,
-                           self.__m_goal):
+            for widget in (self.m_frame, head, self.__m_count, name, self.__m_value, self.__m_stage,
+                           self.__m_now, self.__m_goal):
                 widget.bind("<Button-1>", lambda _: on_click())
                 widget.configure(cursor="hand2")
             self.__m_shown: Any = None
@@ -67,17 +70,17 @@ class ModelCard:
         finally:
             pass
 
-    def m_show(self, value: str, now: tuple[str, str], goal: str, picked: bool,
+    def m_show(self, value: str, stage: str, now: tuple[str, str], goal: str, picked: bool,
                first: bool | None = None, tested: tuple[int, int] | None = None) -> bool:
-        """Show the best result, (words, colour) for what it does, and its goal.
+        """Show both ratings of its best network, (words, colour) for what it does, and its goal.
 
         first says whether it has priority; None: there is nothing to give priority to. tested is
         how many networks of the present generation are tested, and how many it has.
         """
         try:
-            if (value, now, goal, picked, first, tested) == self.__m_shown:
+            if (value, stage, now, goal, picked, first, tested) == self.__m_shown:
                 return True
-            self.__m_shown = (value, now, goal, picked, first, tested)
+            self.__m_shown = (value, stage, now, goal, picked, first, tested)
             if tested is None:
                 self.__m_tested.grid_remove()
             else:
@@ -96,6 +99,7 @@ class ModelCard:
                     text_color=T.TEXT if first else T.MUTED,
                 )
             self.__m_value.configure(text=value)
+            self.__m_stage.configure(text=stage)
             self.__m_now.configure(text=now[0], text_color=now[1])
             self.__m_goal.configure(text=goal)
             self.m_frame.configure(border_color=T.ACCENT if picked else T.BORDER,

@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from tools.vad_training.goal_points import GoalPoints
+from tools.vad_training.shown_schemes import ShownSchemes
 from tools.vad_training.training_rating import TrainingRating
 
 
@@ -18,11 +19,23 @@ class StepGoals:
     m_noise: float = 0.0
     m_rating: float = 0.0  # of the whole network
     m_size: float = 0.0  # at most, of the joined network
+    m_speech: float = 0.0  # of a combined network: each voice let through
+    m_whisper: float = 0.0
+    m_singing: float = 0.0
+    m_kinds: float = 0.0  # of a combined network: the voice it tells worst from the others
 
     SPECIALIST = ("right", "own", "others", "noise")
+    TOGETHER = ("rating", "right", "speech", "whisper", "singing", "noise", "kinds")
+    # what the whole rating looks at: like which goal it is counted, and with which share
+    ALONE = {name: (name, 1.0) for name in ("own", "others", "noise", "right")}
+    COMBINED = {
+        "speech": ("own", 1 / 3), "whisper": ("own", 1 / 3), "singing": ("own", 1 / 3),
+        "kinds": ("others", 1.0), "noise": ("noise", 1.0), "right": ("right", 1.0),
+    }
     NAMES = {
         "right": "right", "own": "own sound", "others": "refuses voices",
-        "noise": "refuses noise", "rating": "rating", "size": "size",
+        "noise": "refuses noise", "rating": "rating", "size": "size", "speech": "speech",
+        "whisper": "whisper", "singing": "singing", "kinds": "tells voices apart",
     }
     LESS_IS_BETTER = "size"
     MOST = 100.0
@@ -44,8 +57,8 @@ class StepGoals:
         """Return what can be asked of a column's network."""
         try:
             return {
-                "noise": ("right", "own", "others"), "joined": ("rating",),
-                "small": ("size", "rating"),
+                "noise": ("right", "own", "others"), "joined": StepGoals.TOGETHER,
+                "small": (StepGoals.LESS_IS_BETTER, *StepGoals.TOGETHER),
             }.get(column, StepGoals.SPECIALIST)
         except Exception:
             raise
@@ -67,12 +80,16 @@ class StepGoals:
                     return None
                 return round(100.0 * (1.0 - float(value) if turned else float(value)), 2)
 
+            told = [share for share in facts.get("kinds") or () if share is not None]
             return {
                 "right": Share(TrainingRating.s_Opening(facts)) if facts else None,
                 "own": Share(facts.get("open_speech")),
                 "others": Share(facts.get("open_others"), True),
                 "noise": Share(facts.get("open_noise"), True),
                 "rating": Share(rating), "size": Share(size),
+                **{name: Share(facts.get(f"open_{name}"))
+                   for name in ("speech", "whisper", "singing")},
+                "kinds": Share(min(told)) if told else None,
             }
         except (TypeError, ValueError) as exc:
             raise ValueError(f"no values: {exc}") from exc
@@ -108,20 +125,39 @@ class StepGoals:
             pass
 
     def m_points(self, values: Mapping[str, float | None]) -> tuple[float, float] | None:
-        """Return a network's points and those of a perfect one; None: no goals are asked.
+        """Return a network's points in this stage and those of a perfect one; None: no goals.
 
         The goals that are asked share the points. What was not measured has none.
         """
         try:
-            parts = []
+            scheme, parts = ShownSchemes.c_Stage, []
             for name, wanted in self.m_asked().items():
                 value = values.get(name)
                 if value is not None and name == self.LESS_IS_BETTER:
                     value = wanted * wanted / max(value, 1e-9)  # half the size is twice as good
-                parts.append((value or 0.0, wanted, GoalPoints.s_Count(name)))
-            if not parts:
-                return None
-            return GoalPoints.TOTAL * float(GoalPoints.s_Share(parts)), GoalPoints.TOTAL
+                parts.append((value or 0.0, wanted, scheme.m_count(name)))
+            return (scheme.m_points(parts), GoalPoints.TOTAL) if parts else None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Whole(values: Mapping[str, float | None]) -> float | None:
+        """Return a network's points as a whole: the same rating in every stage and program.
+
+        A combined network has no own sound and no other voices. There the three voices share the
+        points of the first, and telling them apart has those of the second.
+        """
+        try:
+            scheme, parts = ShownSchemes.c_Whole, []
+            alone = values.get("others") is not None
+            use = StepGoals.ALONE if alone else StepGoals.COMBINED
+            for name, (like, share) in use.items():
+                value = values.get(name)
+                if value is not None:
+                    parts.append((value, scheme.m_goals[like], share * scheme.m_split[like]))
+            return scheme.m_points(parts) if parts else None
         except Exception:
             raise
         finally:

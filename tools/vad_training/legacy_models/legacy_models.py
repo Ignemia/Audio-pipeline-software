@@ -28,10 +28,11 @@ class LegacyModels:
             pass
 
     def m_shown(self) -> list[Path]:
-        """Return the folders with networks that are in use now."""
+        """Return the folders with networks that are in use now, not programs that never began."""
         try:
             rounds = [path for path in self.__m_root.glob(f"{self.ROUND}*")
-                      if path.is_dir() and path.name.removeprefix(self.ROUND).isdigit()]
+                      if path.is_dir() and path.name.removeprefix(self.ROUND).isdigit()
+                      and any(part.is_dir() for part in path.iterdir())]
             archive = self.__m_root / self.ARCHIVE
             return [*sorted(rounds), *([archive] if archive.is_dir() else [])]
         except OSError:

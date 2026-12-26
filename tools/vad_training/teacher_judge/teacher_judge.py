@@ -21,7 +21,7 @@ class TeacherJudge:
     """A network that takes another one's place is compared with it on the same dev scenes."""
 
     LOUD: float = 1000.0  # added to the error of a GRU that is too loud: it loses to any other
-    CALM: float = 0.34  # most noise when the opening point is chosen; the rule's limit is 0.4
+    CALM: float = 0.85  # of the rule's limit: most noise when the opening point is chosen
     COARSE: tuple[float, ...] = tuple(float(step) for step in np.arange(-3.0, 3.01, 0.25))
     FINE: tuple[float, ...] = (-0.125, 0.0, 0.125)
     SCENES: int = 256  # training scenes on which the opening point is chosen
@@ -91,7 +91,8 @@ class TeacherJudge:
             )[0])
             if self.m_rule.m_is_specialist():
                 return error
-            loud = float(Teacher_Open_Noise(answers[None], scenes[1])[0]) >= TeacherRating.LOUDEST
+            noise = float(Teacher_Open_Noise(answers[None], scenes[1])[0])
+            loud = noise >= self.m_rule.m_gru_noise_most
             return error + self.LOUD * loud
         except Exception as exc:
             raise ValueError(f"answers cannot be judged: {exc}") from exc
@@ -127,7 +128,7 @@ class TeacherJudge:
                 for answers in self.__m_run(family, (scenes[0], scenes[1], scenes[2])):
                     facts = self.m_measure(answers, (scenes[0], scenes[1], scenes[2]))
                     calm = self.m_rule.m_is_specialist() or (
-                        float(facts["open_noise"]) <= self.CALM
+                        float(facts["open_noise"]) <= self.CALM * self.m_rule.m_gru_noise_most
                     )
                     marks.append((calm, self.m_rule.m_rate(facts)))
                 best = family[max(range(len(family)), key=marks.__getitem__)]

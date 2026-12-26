@@ -6,13 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.enums import TrainingMethod
+from tools.vad_training.evaluation_change import EvaluationChange
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gpu_priority import GpuPriority
-from tools.vad_training.legacy_models import LegacyModels
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_assembler import NetworkAssembler
+from tools.vad_training.program_change import ProgramChange
 from tools.vad_training.program_progress import ProgramProgress
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.round_clock import RoundClock
@@ -66,6 +67,7 @@ class SpecialistRound:
             self.__m_tries: dict[str, int] = {}
             self.__m_pause: StagePause = StagePause(self.m_root)
             self.__m_ending: set[str] = set()
+            self.__m_change: EvaluationChange = EvaluationChange(self.m_root)
         except Exception as exc:
             raise RuntimeError("Failed to initialize SpecialistRound") from exc
         finally:
@@ -230,36 +232,17 @@ class SpecialistRound:
             folder, now = self.m_folder(), self.m_program()
             if folder is None or now is None:
                 return "No program was started yet."
-            problem = program.m_problem(self.m_known())
-            if problem:
-                return problem
-            if any(folder.glob(f"*/{StepFolder.PREFIX}*")) and program.m_sounds != now.m_sounds:
-                return ("What holds for a sound in every stage cannot be changed after the start: "
-                        "the networks would hear something else.")
-            progress = ProgramProgress(folder, now)
-            over = progress.m_stage - 1
-            for stage in range(1, over + 1):
-                if program.m_rows[stage - 1 : stage] != now.m_rows[stage - 1 : stage]:
-                    return (f"Stage {stage} is over and stays as it was. To change it, save the "
-                            "program under another name.")
-            here = program.m_rows[over] if over < len(program.m_rows) else {}
-            for column in () if progress.m_is_complete() else now.m_rows[over]:
-                homes = progress.m_homes(over + 1, column)
-                if homes and progress.m_facts(homes[-1]) is None and column not in here:
-                    return f"Stage {over + 1}, {column}: it has begun already."
-            StepFolder.s_Store(folder / StepFolder.PROGRAM, program.m_to_dict())
-            return ""
+            return ProgramChange.s_Try(folder, now, program, self.m_known())
         except Exception as exc:
             return f"The program was not changed: {exc}"
         finally:
             pass
 
-    def m_start(self, runners: int, program: TrainingProgram, again: bool = False,
-                over: bool = False) -> str:
+    def m_start(self, runners: int, program: TrainingProgram, again: bool = False) -> str:
         """Window: go on with the newest program, or begin the given one; returns why not, or "".
 
         It goes on when that program has the same name and something left to do, unless again is
-        set. over puts all networks away first and starts without any.
+        set.
         """
         try:
             if self.m_is_active():
@@ -269,12 +252,9 @@ class SpecialistRound:
                 row["state"] in self.AT_WORK for row in rows
             ):
                 return self.BUSY
-            problem = program.m_problem(set() if over else self.m_known())
+            problem = program.m_problem(self.m_known())
             if problem:
                 return problem
-            if over:
-                LegacyModels(self.m_root).m_put_away()
-                StudioSettings(self.m_root).m_set(StudioSettings.NORMAL, False)
             now = self.m_program()
             same = not again and now is not None and now.m_name == program.m_name
             if same:
@@ -361,6 +341,9 @@ class SpecialistRound:
                         return 0
                     time.sleep(TrainingRunQueue.CHECK_SECONDS)
                     continue
+                if self.__m_change.m_asked() and self.__m_make_way():
+                    time.sleep(TrainingRunQueue.CHECK_SECONDS)
+                    continue
                 self.__m_end_early()
                 due = self.__m_due(runners)
                 now = self.m_progress()
@@ -408,6 +391,22 @@ class SpecialistRound:
         finally:
             pass
 
+    def __m_make_way(self) -> bool:
+        """After a change of the evaluation: True while trainings that it concerns still stop."""
+        try:
+            old = self.__m_change.m_old(self.__m_active)
+            for name in old:
+                self.s_Tell(Path(name), EvolutionRunFolder.STOP, "the evaluation was changed")
+                self.__m_tries[name] = 0  # it did not fail
+                self.__m_ending.discard(name)
+            if not old:
+                self.__m_change.m_finish(self.m_folder())
+            return bool(old)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def __m_end_early(self) -> bool:
         """End trainings of specialists whose network reaches all goals of its step."""
         try:
@@ -434,9 +433,9 @@ class SpecialistRound:
             progress = self.m_progress()
             if progress is None or len(self.__m_active) >= max(1, runners):
                 return None
-            favourite = GpuPriority(self.m_root).m_get()
+            first = GpuPriority(self.m_root)
             for home, step, after in sorted(
-                progress.m_due(), key=lambda due: due[0].m_column != favourite
+                progress.m_due(), key=lambda due: first.m_order(due[0].m_column, due[0].m_turn)
             ):
                 if self.__m_may_start(home):
                     return {**self.m_read(home, step), "after": after}

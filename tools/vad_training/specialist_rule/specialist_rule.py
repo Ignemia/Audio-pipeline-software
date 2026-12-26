@@ -1,6 +1,7 @@
 """The rating of a network that answers one question."""
 
 from src.dsp_core import VoiceKind
+from tools.vad_training.point_scheme import PointScheme
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.specialist_readout import SpecialistReadout
 from tools.vad_training.step_goals import StepGoals
@@ -30,12 +31,12 @@ class SpecialistRule:
     @staticmethod
     def s_Make(
         rule: TrainingRating, own: float = OWN, others: float = OTHERS,
-        goals: StepGoals | None = None, points: dict[str, float] | None = None,
+        goals: StepGoals | None = None, points: PointScheme | None = None,
     ) -> TrainingRating:
         """Return the rule for a specialist, made from the user's rule and what counts for it.
 
-        With the goals of its stage it is judged by the points for them; points says how the
-        goals share them.
+        With the goals of its stage it is judged by the points for them; points says how
+        the goals share them, and the curve of a goal.
         """
         try:
             values = rule.m_to_dict()
@@ -43,8 +44,8 @@ class SpecialistRule:
             values.update(own_share=own, others_share=min(others, 1.0 - own))
             for name in StepGoals.SPECIALIST:
                 values[f"goal_{name}"] = getattr(goals, f"m_{name}", 0.0) / StepGoals.MOST
-                if points and name in points:
-                    values[f"points_{name}"] = points[name]
+                if points is not None:
+                    values[f"points_{name}"] = points.m_split[name]
             parts = len(VoiceKind)
             for edge in ("goldilocks_max", "acceptable_max"):
                 neurons, links = values[f"neurons_{edge}"], values[f"links_{edge}"]
@@ -52,6 +53,8 @@ class SpecialistRule:
                 left = (neurons - SpecialistReadout.NEW_NEURONS) // parts - 1
                 values[f"neurons_{edge}"] = max(1.0, left)
                 values[f"links_{edge}"] = max(1.0, (links - SpecialistReadout.NEW_LINKS) // parts)
+            if points is not None:
+                values["points_curve"] = points.m_curve.m_to_list()
             made = TrainingRating()
             made.m_from_dict(values)
             return made

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
-from tools.vad_training.goal_points import GoalPoints
+from tools.vad_training.point_scheme import PointScheme
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.scene_mix import SceneMix
@@ -28,12 +28,19 @@ class StudioSettings:
     FAVOURED: str = "favoured"  # trainings whose networks come first, "round5/*/stage1-5"
     FAVOUR: str = "favour"  # percent of the parents of a NEAT round that come from them
     NORMAL: str = "normal_rounds"  # NEAT may begin from networks of the normal rounds
-    POINTS: str = "points"  # what a perfect value of each goal brings
+    POINTS: str = "points"  # the split of STAGE, before there were schemes
+    SCHEMES: str = "schemes"
+    STAGE: str = "stage"
+    GRU: str = "gru"
+    TEACHER: str = "teacher"  # how a GRU with all answers is rated, see TrainingRating
+    NOISE: dict[str, float] = {
+        "gru_noise_most": 0.4, "gru_noise_cost": 0.1, "gru_noise_error": 0.125,
+    }
     STANDARD: dict[str, Any] = {
         KEEP: True, RANDOM: 50.0, FAVOURED: [], FAVOUR: 75.0, MIXES: {}, POINTS: {},
-        NORMAL: True,
+        NORMAL: True, SCHEMES: {}, TEACHER: {},
     }
-    WHOLE: str = "whole"  # the mix of the joined and of the smaller network
+    WHOLE: str = "whole"  # the mix of the combined networks; the rating of a whole network
 
     def __init__(self, root: Path) -> None:
         """Read the file; what is missing or damaged has its standard value."""
@@ -91,23 +98,43 @@ class StudioSettings:
         finally:
             pass
 
-    def m_points(self) -> dict[str, float]:
-        """Return how the goals share the points; what is missing or damaged is standard."""
+    def m_scheme(self, name: str) -> PointScheme:
+        """Return how one of the ratings (WHOLE, STAGE, GRU) gives points.
+
+        GRUs are rated like the others in their stage until they have a scheme of their own.
+        """
         try:
-            stored = self.__m_values[self.POINTS]
-            return {name: float(stored[name]) if isinstance(stored.get(name), int | float)
-                    else standard for name, standard in GoalPoints.STANDARD.items()}
+            known = self.__m_values[self.SCHEMES]
+            if name == self.GRU and name not in known:
+                name = self.STAGE
+            if name == self.STAGE and name not in known:  # stored before there were schemes
+                return PointScheme.s_FromDict({"split": self.__m_values[self.POINTS]})
+            return PointScheme.s_FromDict(known.get(name))
         except Exception:
             raise
         finally:
             pass
 
-    def m_set_points(self, points: dict[str, float]) -> bool:
-        """Store what the goals bring; a training takes it when it begins."""
+    def m_set_scheme(self, name: str, scheme: PointScheme | None) -> bool:
+        """Store how a rating gives points; None: like the others again. Trainings take it when
+        they begin.
+        """
         try:
-            if set(points) != set(GoalPoints.STANDARD) or min(points.values()) < 0.0:
-                raise ValueError("every goal needs points, 0 or more")
-            return self.m_set(self.POINTS, dict(points))
+            known = {one: raw for one, raw in self.__m_values[self.SCHEMES].items() if one != name}
+            if scheme is not None:
+                known[name] = scheme.m_to_dict()
+            return self.m_set(self.SCHEMES, known)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_teacher(self) -> dict[str, float]:
+        """Return the noise limits of a GRU with all answers, standard where none is stored."""
+        try:
+            stored = self.__m_values[self.TEACHER]
+            return {one: float(stored[one]) if isinstance(stored.get(one), int | float) else value
+                    for one, value in self.NOISE.items()}
         except Exception:
             raise
         finally:

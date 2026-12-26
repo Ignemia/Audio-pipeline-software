@@ -2,23 +2,20 @@
 
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pytest
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_population_evaluator import TestPopulationEvaluator as Problem
-from tests.test_tools.test_specialist_studio import TestSpecialistStudio as Studio
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.hybrid_breeder.utils import Hybrid_Gap
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.specialist_rule import SpecialistRule
-from tools.vad_training.specialist_studio import SpecialistStudio
 from tools.vad_training.step_goals import StepGoals
-from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Measure
@@ -34,9 +31,9 @@ class TestGoalPoints:
         try:
             for value, points in ((50.0, 300), (70.0, 850), (80.0, 1000), (86.0, 1050),
                                   (90.0, 1100), (96.0, 1150), (100.0, 1200)):
-                assert GoalPoints.s_Points(value, 80.0) == pytest.approx(points, abs=1.0)
-            line = GoalPoints.s_Points(np.linspace(0.0, 100.0, 401), 80.0)
-            assert (np.diff(line) > 0.0).all() and GoalPoints.s_Points(100.0, 100.0) == 1200.0
+                assert 1200.0 * GoalCurve().m_share(value, 80.0) == pytest.approx(points)
+            line = GoalCurve().m_share(np.linspace(0.0, 100.0, 401), 80.0)
+            assert (np.diff(line) > 0.0).all() and GoalCurve().m_share(100.0, 100.0) == 1.0
             uneven = self.GOALS.m_points({"own": 88.0, "others": 53.0, "noise": 45.0})
             even = self.GOALS.m_points({"own": 79.0, "others": 50.0, "noise": 55.0})
             assert uneven is not None and even is not None and even[0] > uneven[0] + 50.0
@@ -60,7 +57,7 @@ class TestGoalPoints:
             size = StepGoals(m_size=40.0)
             large, small = (size.m_points({"size": value}) for value in (60.0, 30.0))
             assert large is not None and small is not None
-            assert large[0] < 5000.0 * GoalPoints.MET < small[0]
+            assert large[0] < 5000.0 * GoalCurve().m_met() < small[0]
             assert self.GOALS.m_points({}) == (0.0, 5000.0)
         except Exception:
             raise
@@ -99,38 +96,6 @@ class TestGoalPoints:
             assert min(gains) > 0.0 and gains[0] != pytest.approx(gains[1]), "right is rewarded"
             only = SpecialistRule.s_Make(TrainingRating(), 0.7, 0.3, StepGoals(m_noise=60.0))
             assert not only.m_has_goals(), "always closed would be perfect"
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_the_split_can_be_set(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The page stores it, every page shows it and the next training is judged by it."""
-        try:
-            monkeypatch.setattr(GoalPoints, "c_Split", dict(GoalPoints.STANDARD))
-            runs = Studio.c_Runs(tmp_path)
-            only_own = {"own": 80.0, "right": 0.0, "others": 0.0, "noise": 0.0}
-
-            def Visit(_: Any, page: Any) -> None:
-                """Lock one value and move two."""
-                before = self.GOALS.m_points(only_own)
-                assert page.m_points.m_slide("right", 0.0) and page.m_points.m_release()
-                assert page.m_points.m_lock("right")
-                assert page.m_points.m_slide("own", 4000.0) and page.m_points.m_release()
-                after = self.GOALS.m_points(only_own)
-                assert before is not None and after is not None and after[0] > before[0]
-
-            Studio().m_visit(runs, monkeypatch, Visit, SpecialistStudio.GENERAL)
-            split = StudioSettings(runs / "specialists").m_points()
-            assert split == {"own": 4000.0, "others": 500.0, "noise": 500.0, "right": 0.0}
-            rule = SpecialistRule.s_Make(TrainingRating(), 0.7, 0.3, self.GOALS, split)
-            shown = self.GOALS.m_points(only_own)
-            assert shown is not None
-            assert float(rule.m_goal_share(0.8, 1.0, 1.0)) == pytest.approx(shown[0] / 5000.0)
-            stored = TrainingRating()
-            assert stored.m_from_dict(rule.m_to_dict()) and stored.m_points_own == 4000.0
         except Exception:
             raise
         finally:

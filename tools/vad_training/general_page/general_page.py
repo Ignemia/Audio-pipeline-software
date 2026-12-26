@@ -10,11 +10,13 @@ import numpy as np
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.formant_feature_store import FormantFeatureStore
-from tools.vad_training.goal_points import GoalPoints
+from tools.vad_training.gpu_priority import GpuPriority
 from tools.vad_training.mix_table import MixTable
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.rating_panel import RatingPanel
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.scene_mix import SceneMix
+from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.split_sliders import SplitSliders
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.studio_settings import StudioSettings
@@ -23,8 +25,9 @@ from tools.vad_training.training_settings import TrainingSettings
 
 
 class GeneralPage:
-    """Left the graphics card and what is kept, then the numbers of every method; right the
-    scenes that each network trains with. All of it counts from the next round on.
+    """Left the graphics card, what is kept and the priorities, then the numbers of every
+    method; right the scenes that each network trains with and how it gets its points. All but
+    the priorities counts from the next round on.
     """
 
     CARD: tuple[tuple[str, str], ...] = (
@@ -43,15 +46,15 @@ class GeneralPage:
     KINDS: dict[str, str] = {"NEAT": "neat", "HYBRID": "hybrid", "GRU": "gru"}
     NOT_SHOWN: tuple[str, ...] = ("minutes", "seeds", "networks", "units_2", "units_3", "layers")
     START: str = "New random networks at the start of a NEAT round, %"
-    POINTS: tuple[tuple[str, str, str], ...] = (
-        ("own", "Own sound", T.SUCCESS), ("others", "Refuses voices", T.CYAN),
-        ("noise", "Refuses noise", T.WARNING), ("right", "Right overall", T.ACCENT),
+    PRIORITY: tuple[tuple[str, str, str], ...] = (
+        ("speech", "Speech", T.CYAN), ("whisper", "Whisper", T.ACCENT),
+        ("singing", "Singing", T.WARNING), ("noise", "Noise", T.SUCCESS),
     )
-    POINTS_HINT: str = (
-        "What 100 % brings in each goal; a perfect network has 5,000. A goal that is not set "
-        "leaves its points to the others."
+    PRIORITY_HINT: str = (
+        "Twice the priority: twice as many rounds when networks wait for a runner, and more of "
+        "the graphics card while it is busy. At 0 % a sound waits until the others are done."
     )
-    POINTS_STEP: float = 10.0
+    RATING: str = "Points of a network"
     CHILDREN: tuple[tuple[str, str, str], ...] = (  # of a HYBRID generation
         ("simpler", "Get simpler", T.SUCCESS), ("larger", "Grow", T.WARNING),
         ("same", "Only change values", T.ACCENT),
@@ -63,11 +66,15 @@ class GeneralPage:
     )
 
     def __init__(
-        self, parent: Any, root: Path, data_dir: Path, on_message: Callable[[str], Any]
+        self, parent: Any, special: SpecialistRound, data_dir: Path, scale: float,
+        on_message: Callable[[str], Any], on_change: Callable[[], Any],
     ) -> None:
-        """Build the page; root is the specialists' folder."""
+        """Build the page; on_change is called when training has another evaluation now."""
         try:
             self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
+            root = special.m_root
+            self.__m_round: SpecialistRound = special
+            self.__m_on_change: Callable[[], Any] = on_change
             self.__m_root: Path = root
             self.__m_scenes: Path = Path(data_dir) / "features"
             self.__m_on_message: Callable[[str], Any] = on_message
@@ -82,8 +89,7 @@ class GeneralPage:
                 self.m_frame.grid_columnconfigure(place, weight=weight, uniform="card")
             self.__m_build_card()
             self.__m_build_methods()
-            self.__m_build_scenes()
-            GoalPoints.s_Use(self.m_settings.m_points())
+            self.__m_build_scenes(scale)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize GeneralPage: {exc}") from exc
         finally:
@@ -136,13 +142,13 @@ class GeneralPage:
             self.__m_disk: Any = self.__m_words(panel, 4, "")
             self.m_start: FieldSheet = FieldSheet(panel, self.__m_set_start)
             self.m_start.m_frame.grid(row=5, column=0, sticky="ew", padx=10)
-            self.__m_words(panel, 6, "Points for the goals", True)
-            self.__m_words(panel, 7, self.POINTS_HINT)
-            self.m_points: SplitSliders = SplitSliders(
-                panel, tuple((*part, 0.0, GoalPoints.TOTAL) for part in self.POINTS),
-                GoalPoints.TOTAL, self.POINTS_STEP, self.__m_set_points,
+            self.__m_words(panel, 6, "Priority of the runners", True)
+            self.__m_words(panel, 7, self.PRIORITY_HINT)
+            self.m_priority: SplitSliders = SplitSliders(
+                panel, tuple((*part, 0.0, StepGoals.MOST) for part in self.PRIORITY),
+                StepGoals.MOST, 1.0, self.__m_set_priority, " %",
             )
-            self.m_points.m_frame.grid(row=8, column=0, sticky="ew", padx=10)
+            self.m_priority.m_frame.grid(row=8, column=0, sticky="ew", padx=10)
             self.__m_words(panel, 10, "The small copy of every GRU", True)
             self.m_copy: FieldSheet = FieldSheet(panel, self.__m_set_clock)
             self.m_copy.m_frame.grid(row=11, column=0, sticky="ew", padx=10)
@@ -183,8 +189,8 @@ class GeneralPage:
         finally:
             pass
 
-    def __m_build_scenes(self) -> bool:
-        """The composition of the training data."""
+    def __m_build_scenes(self, scale: float) -> bool:
+        """The composition of the training data, and how networks get their points."""
         try:
             panel = self.__m_panel(2)
             self.__m_words(panel, 0, "Training data", True)
@@ -193,6 +199,10 @@ class GeneralPage:
             self.__m_prepared.configure(wraplength=560)
             self.m_mixes: MixTable = MixTable(panel, self.m_settings, self.__m_on_message)
             self.m_mixes.m_frame.grid(row=3, column=0, sticky="w", padx=10, pady=(4, 10))
+            self.__m_words(panel, 4, self.RATING, True)
+            self.m_rating: RatingPanel = RatingPanel(
+                panel, self.m_settings, self.__m_round.m_is_active, self.__m_on_change, scale)
+            self.m_rating.m_frame.grid(row=5, column=0, sticky="ew", padx=10, pady=(0, 10))
             return True
         except Exception:
             raise
@@ -212,11 +222,10 @@ class GeneralPage:
         finally:
             pass
 
-    def __m_set_points(self, points: dict[str, float]) -> str:
-        """Store what the goals bring."""
+    def __m_set_priority(self, shares: dict[str, float]) -> str:
+        """Store who goes before whom; it counts at once."""
         try:
-            self.m_settings.m_set_points(points)
-            GoalPoints.s_Use(points)
+            GpuPriority(self.__m_root).m_set_shares(shares)
             return ""
         except (ValueError, OSError) as exc:
             return str(exc)
@@ -235,11 +244,10 @@ class GeneralPage:
             pass
 
     def __m_show_splits(self, kind: str, plan: TrainingSettings) -> bool:
-        """Show how the goals share the points, and the children of HYBRID."""
+        """Show the priorities, the points, and the children of HYBRID."""
         try:
-            points = self.m_settings.m_points()
-            GoalPoints.s_Use(points)  # for the other pages as well
-            self.m_points.m_show(points)
+            self.m_priority.m_show(GpuPriority(self.__m_root).m_shares())
+            self.m_rating.m_refresh()
             if kind != "hybrid":
                 self.m_split_card.grid_remove()
                 return False

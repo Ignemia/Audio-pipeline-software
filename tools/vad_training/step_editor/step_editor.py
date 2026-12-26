@@ -28,6 +28,10 @@ class StepEditor:
         "noise": "Refuses noise, at least %",
         "rating": "Rating, at least %",
         "size": "Size, at most % of the joined network",
+        "speech": "Lets speech through, at least %",
+        "whisper": "Lets whispers through, at least %",
+        "singing": "Lets singing through, at least %",
+        "kinds": "Tells voices apart, at least %",
     }
     SOUND: tuple[tuple[str, str], ...] = (
         ("lookback", "Looks back, ms (0: off)"),

@@ -4,12 +4,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.evaluation_change import EvaluationChange
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.fresh_start import FreshStart
 from tools.vad_training.general_page import GeneralPage
-from tools.vad_training.legacy_models import LegacyModels
 from tools.vad_training.models_page import ModelsPage
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.quiet_window import QuietWindow
+from tools.vad_training.rating_panel import RatingPanel
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.stage_pause import StagePause
 from tools.vad_training.stages_page import StagesPage
@@ -34,6 +36,15 @@ class SpecialistStudio:
     OVER: str = "Start over"
     SURE: str = "Really start over?"
     SURE_MS: int = 8000  # to press again
+    APPLY: str = "Apply"
+    DISCARD: str = "Discard"
+    DRAFT: str = ("The changed evaluation is not in use yet. Apply: the trainings it concerns save "
+                  "themselves and stop, all kept networks are judged again, then they go on.")
+    OLD: str = ("Trainings that run still use the goals they began with. Apply: they save "
+                "themselves and stop, all kept networks are judged again, then they go on.")
+    JUDGING: str = ("The evaluation is changed: trainings save themselves and stop, then the kept "
+                    "networks are judged again.")
+    FIRST: str = "Press Apply or Discard first: the changed evaluation is not in use yet."
     PAUSE: str = "Pause after this stage"
     TAB: str = "tab"  # name in the window's memory
     SIZE: tuple[int, int] = (1440, 900)
@@ -77,7 +88,7 @@ class SpecialistStudio:
             if icon.is_file() and sys.platform == "win32":
                 window.iconbitmap(str(icon))
             window.grid_columnconfigure(0, weight=1)
-            window.grid_rowconfigure(1, weight=1)
+            window.grid_rowconfigure(2, weight=1)
             self.m_window = window
             scale = float(ui.ScalingTracker.get_window_scaling(window))
             T.s_StyleTables(window, scale)
@@ -139,20 +150,142 @@ class SpecialistStudio:
                 hover_color=T.ACCENT_LIGHT,
             )
             self.m_go.grid(row=0, column=5)
+            self.__m_build_bar()
             body = ui.CTkFrame(window, fg_color="transparent")
-            body.grid(row=1, column=0, sticky="nsew", padx=20)
+            body.grid(row=2, column=0, sticky="nsew", padx=20)
             body.grid_columnconfigure(0, weight=1)
             body.grid_rowconfigure(0, weight=1)
             self.m_pages = {
                 self.STAGES: StagesPage(body, special, self.m_say, self.__m_memory),
                 self.MODELS: ModelsPage(body, store, special, scale),
-                self.GENERAL: GeneralPage(body, special.m_root, data_dir, self.m_say),
+                self.GENERAL: GeneralPage(
+                    body, special, data_dir, scale, self.m_say, self.m_judge_again),
             }
             self.m_status: Any = ui.CTkLabel(
                 window, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w"
             )
-            self.m_status.grid(row=2, column=0, sticky="ew", padx=24, pady=(6, 8))
+            self.m_status.grid(row=3, column=0, sticky="ew", padx=24, pady=(6, 8))
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_build_bar(self) -> bool:
+        """The line above the pages that asks to confirm a changed evaluation."""
+        try:
+            ui = self.__m_ui
+            self.m_bar: Any = ui.CTkFrame(
+                self.m_window, fg_color=T.PANEL, corner_radius=8, border_width=1,
+                border_color=T.WARNING,
+            )
+            self.m_bar.grid(row=1, column=0, sticky="ew", padx=20, pady=(0, 10))
+            self.m_bar.grid_columnconfigure(0, weight=1)
+            self.m_bar_text: Any = ui.CTkLabel(
+                self.m_bar, text="", font=T.s_Font(12), text_color=T.TEXT, anchor="w",
+                justify="left",
+            )
+            self.m_bar_text.grid(row=0, column=0, sticky="ew", padx=14, pady=8)
+            self.m_discard: Any = ui.CTkButton(
+                self.m_bar, text=self.DISCARD, command=self.m_forget, height=28, width=90,
+                corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
+            )
+            self.m_discard.grid(row=0, column=1, padx=(0, 8))
+            self.m_apply_button: Any = ui.CTkButton(
+                self.m_bar, text=self.APPLY, command=self.m_apply, height=28, width=90,
+                corner_radius=8, font=T.s_Font(12, True), fg_color=T.ACCENT,
+                hover_color=T.ACCENT_LIGHT,
+            )
+            self.m_apply_button.grid(row=0, column=2, padx=(0, 10))
+            self.m_bar.grid_remove()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_show_bar(self, busy: bool, rows: list[dict[str, dict[str, Any]]]) -> bool:
+        """Show whether the trainings use the evaluation that is set."""
+        try:
+            special = self.__m_special
+            if special is None:
+                return False
+            change, draft = EvaluationChange(special.m_root), bool(self.__m_panel().m_draft)
+            asked = busy and change.m_asked()
+            old = busy and not asked and not draft and any(
+                change.m_is_old(row["home"]) for steps in rows for row in steps.values()
+                if row["state"] in SpecialistRound.AT_WORK
+            )
+            if not (asked or draft or old):
+                self.m_bar.grid_remove()
+                return False
+            self.m_bar_text.configure(
+                text=self.JUDGING if asked else self.DRAFT if draft else self.OLD)
+            for button, wanted in ((self.m_discard, draft and not asked),
+                                   (self.m_apply_button, not asked)):
+                (button.grid if wanted else button.grid_remove)()
+            self.m_bar.grid()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_panel(self) -> RatingPanel:
+        """Return the panel in which the evaluation is set."""
+        try:
+            return self.m_pages[self.GENERAL].m_rating
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_judge_again(self) -> bool:
+        """Use the stored evaluation for the trainings that run and the kept networks."""
+        try:
+            if self.__m_special is None:
+                return False
+            special, busy = self.__m_special, self.__m_special.m_is_active()
+            count = EvaluationChange(special.m_root).m_apply(special.m_folder(), busy)
+            if not busy:
+                self.m_say("The kept networks were judged again"
+                           + (f": {count} sounds have another best one." if count else "."))
+            return True
+        except Exception as exc:
+            self.m_say(str(exc))
+            return False
+        finally:
+            pass
+
+    def m_apply(self) -> bool:
+        """The button: confirm the changed evaluation."""
+        try:
+            done = self.__m_panel().m_apply()
+            self.m_refresh()
+            return done
+        except Exception as exc:
+            self.m_say(f"This cannot be stored: {exc}")
+            return False
+        finally:
+            pass
+
+    def m_forget(self) -> bool:
+        """The button: take the changes of the evaluation back."""
+        try:
+            done = self.__m_panel().m_discard()
+            self.m_refresh()
+            return done
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_is_open(self) -> bool:
+        """Before a start: True, and a message, while a changed evaluation is not confirmed."""
+        try:
+            if not self.__m_panel().m_draft:
+                return False
+            return self.m_say(self.FIRST)
         except Exception:
             raise
         finally:
@@ -200,7 +333,7 @@ class SpecialistStudio:
                 self.m_anew.grid()
             else:
                 self.m_anew.grid_remove()
-            if not busy and LegacyModels(self.__m_special.m_root).m_shown():
+            if FreshStart(self.__m_special).m_is_possible():
                 self.m_over.grid()
             else:
                 self.m_over.grid_remove()
@@ -210,7 +343,9 @@ class SpecialistStudio:
                  else self.m_pause.deselect)()
             else:
                 self.m_pause.grid_remove()
-            self.__m_tell(busy)
+            rows = self.__m_special.m_rows()
+            self.__m_tell(busy, rows)
+            self.__m_show_bar(busy, rows)
             return bool(self.m_pages[self.__m_shown].m_refresh())
         except Exception as exc:
             self.m_say(f"Could not read the trainings: {exc}")
@@ -218,12 +353,11 @@ class SpecialistStudio:
         finally:
             pass
 
-    def __m_tell(self, busy: bool) -> bool:
+    def __m_tell(self, busy: bool, rows: list[dict[str, dict[str, Any]]]) -> bool:
         """Say in the header what trains."""
         try:
             if self.__m_special is None:
                 return False
-            rows = self.__m_special.m_rows()
             paused = StagePause(self.__m_special.m_root).m_paused()
             at_work = [
                 (stage, row) for stage, steps in enumerate(rows, 1) for row in steps.values()
@@ -266,6 +400,8 @@ class SpecialistStudio:
             if self.__m_special.m_is_active():
                 self.m_say("Every training saves itself, then stops. 'Go on' continues.")
                 return self.__m_special.m_stop()
+            if self.__m_is_open():
+                return False
             done = self.m_pages[self.STAGES].m_start()
             self.m_refresh()
             return bool(done)
@@ -293,6 +429,8 @@ class SpecialistStudio:
     def m_begin(self) -> bool:
         """Play the program from its first stage; its networks so far are kept."""
         try:
+            if self.__m_is_open():
+                return False
             done = self.m_pages[self.STAGES].m_start(True)
             self.m_refresh()
             return bool(done)
@@ -315,19 +453,22 @@ class SpecialistStudio:
             pass
 
     def m_start_over(self) -> bool:
-        """Put all models away and train the program shown from nothing; it asks once more."""
+        """Put all models away, after asking once more. Nothing begins to train."""
         try:
             if not self.__m_doubt:
                 self.m_over.configure(text=self.SURE, fg_color=T.DANGER, hover_color=T.WARNING)
                 self.m_say("Press again: all models so far go to the legacy models. They are not "
-                           "shown any more, nothing breeds from them, and training begins with "
-                           "new networks. Your settings stay.")
+                           "shown any more and nothing breeds from them. Your settings stay, "
+                           "and nothing trains until you press Start training.")
                 self.__m_doubt = self.m_window.after(self.SURE_MS, self.__m_calm)
                 return False
             self.__m_calm()
-            done = self.m_pages[self.STAGES].m_start(True, True)
+            problem = "no runs" if self.__m_special is None else (
+                FreshStart(self.__m_special).m_reset())
+            self.m_say(problem or "All models are put away. Set what you like, then press Start "
+                                  "training: it begins with new networks.")
             self.m_refresh()
-            return bool(done)
+            return not problem
         except Exception:
             return False
         finally:

@@ -11,15 +11,13 @@ class TeacherRating(TrainingRating):
 
     heard is the geometric mean of the speech, whispers and singing let through at the app's own
     setting. A GRU need not tell a whisper from noise: HYBRID learns that. So noise costs little,
-    but a GRU that lets through 40 % of it or more has stopped trying: such a version is never
-    kept as the best one. The rule's other values are those of the Rating tab.
+    but a GRU that lets through more than the limit has stopped trying: such a version is never
+    kept as the best one. Limit and cost are values of the rule (gru_noise_...), the others are
+    those of the Rating tab.
     """
 
     KIND: str = "gru"
-    LOUDEST: float = 0.4  # share of all noise let through
-    CALM: float = 0.32  # training already steers back from here, so it stays below the limit
-    NOISE_COST: float = 0.1  # of the score, for a GRU just below that
-    NOISE_SHARE: float = 0.125  # of the training error; every kind of voice counts 1
+    CALM: float = 0.8  # of the limit: training steers back from here, so it stays below it
     HELPER: str = "a GRU only teaches HYBRID"
 
     @staticmethod
@@ -50,7 +48,8 @@ class TeacherRating(TrainingRating):
     def m_is_loud(self, facts: dict[str, Any]) -> bool:
         """True when too much noise is let through for this version to go on."""
         try:
-            return not self.m_is_specialist() and float(facts["open_noise"]) >= self.LOUDEST
+            loud = float(facts["open_noise"]) >= self.m_gru_noise_most
+            return loud and not self.m_is_specialist()
         except (KeyError, TypeError, ValueError):
             return True
         finally:
@@ -59,8 +58,8 @@ class TeacherRating(TrainingRating):
     def m_noise_cut(self, share: float) -> float:
         """Return the share of the score lost: little up to the limit, then the full penalty."""
         try:
-            over = self.m_open_time_penalty * max(0.0, share - self.LOUDEST)
-            return self.NOISE_COST * min(1.0, share / self.LOUDEST) + over
+            over = self.m_open_time_penalty * max(0.0, share - self.m_gru_noise_most)
+            return self.m_gru_noise_cost * min(1.0, share / self.m_gru_noise_most) + over
         except Exception as exc:
             raise ValueError(f"noise cannot be weighed: {exc}") from exc
         finally:
@@ -86,7 +85,8 @@ class TeacherRating(TrainingRating):
         """A GRU is never accepted as the final network."""
         try:
             if self.m_is_loud(facts) and "open_noise" in facts:
-                share = f"noise {facts['open_noise']:.0%}, must stay below {self.LOUDEST:.0%}"
+                share = f"noise {facts['open_noise']:.0%}, must stay below "
+                share += f"{self.m_gru_noise_most:.0%}"
                 return [self.HELPER, share]
             return [self.HELPER]
         except Exception:

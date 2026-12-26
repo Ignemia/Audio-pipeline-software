@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.goal_points import GoalPoints
 
 
@@ -76,6 +77,9 @@ class TrainingRating:
         "points_own": (0.0, GoalPoints.TOTAL),
         "points_others": (0.0, GoalPoints.TOTAL),
         "points_noise": (0.0, GoalPoints.TOTAL),
+        "gru_noise_most": (0.05, 1.0),
+        "gru_noise_cost": (0.0, 1.0),
+        "gru_noise_error": (0.0, 1.0),
     }
 
     # the edges of each measure, from the smallest to the largest
@@ -125,6 +129,11 @@ class TrainingRating:
             self.m_points_own: float = GoalPoints.STANDARD["own"]
             self.m_points_others: float = GoalPoints.STANDARD["others"]
             self.m_points_noise: float = GoalPoints.STANDARD["noise"]
+            self.m_points_curve: GoalCurve = GoalCurve()
+            # only for a GRU with all answers, see TeacherRating
+            self.m_gru_noise_most: float = 0.4  # share of all noise; a louder GRU is never kept
+            self.m_gru_noise_cost: float = 0.1  # of the score, for a GRU just below that
+            self.m_gru_noise_error: float = 0.125  # of the training error; a voice counts 1
             self.m_floor: dict[str, Any] = self.AVERAGE_VOICE
         except Exception as exc:
             raise RuntimeError("Failed to initialize TrainingRating") from exc
@@ -162,6 +171,7 @@ class TrainingRating:
         try:
             values: dict[str, Any] = {name: getattr(self, f"m_{name}") for name in self.LIMITS}
             values["formant_weights"] = list(self.m_formant_weights)
+            values["points_curve"] = self.m_points_curve.m_to_list()
             return values
         except Exception:
             return {}
@@ -185,6 +195,8 @@ class TrainingRating:
             weights = [min(2.0, max(0.0, float(w))) for w in raw.get("formant_weights", [])]
             if len(weights) == self.FORMANTS and sum(weights) > 0.0:
                 self.m_formant_weights = weights
+            if "points_curve" in raw:
+                self.m_points_curve = GoalCurve.s_FromList(raw["points_curve"])
             return True
         except (TypeError, ValueError):
             raise
@@ -400,7 +412,7 @@ class TrainingRating:
                     (refused[1], self.m_goal_noise, self.m_points_noise),
                     (self.m_right(own, *refused), self.m_goal_right, self.m_points_right),
                 ) if goal > 0.0 and share is not None
-            ])
+            ], self.m_points_curve)
         except Exception as exc:
             raise ValueError(f"no points for the goals: {exc}") from exc
         finally:

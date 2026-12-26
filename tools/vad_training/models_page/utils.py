@@ -14,6 +14,7 @@ from tools.vad_training.model_card import ModelCard
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.program_cell import ProgramCell
+from tools.vad_training.shown_schemes import ShownSchemes
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.training_program import TrainingProgram
@@ -42,7 +43,8 @@ def Models_Open(column: str, rows: list[dict[str, dict[str, Any]]]) -> tuple[int
 def Models_Scored(
     entry: dict[str, Any], column: str, rows: list[dict[str, dict[str, Any]]], now: int
 ) -> dict[str, Any]:
-    """Return a training with goals and score: how close it is to the goals of its stage.
+    """Return a training with goals, score, how close it is to the goals of its stage, and
+    whole, its points in any stage.
 
     Goals may change while the current program, now, runs. A training without goals is held
     against those of the stage that its network is in; when there are none either, the score is
@@ -57,9 +59,10 @@ def Models_Scored(
         if not goals.m_asked() and row:
             goals = row["step"].m_goals
         score, most = Models_Score(entry["values"], goals)
-        return {**entry, "goals": goals, "score": score, "most": most}
+        return {**entry, "goals": goals, "score": score, "most": most,
+                "whole": StepGoals.s_Whole(entry["values"])}
     except (KeyError, TypeError, AttributeError):
-        return {**entry, "goals": StepGoals(), "score": None, "most": 0.0}
+        return {**entry, "goals": StepGoals(), "score": None, "most": 0.0, "whole": None}
     finally:
         pass
 
@@ -95,8 +98,9 @@ def Models_Words(score: float | None, most: float, whole: bool = True) -> str:
 
 def Models_Card(
     column: str, rows: list[dict[str, dict[str, Any]]], made: list[dict[str, Any]]
-) -> tuple[str, tuple[str, str], str]:
-    """Return the best score, what it does now with a colour, and the goal of its stage.
+) -> tuple[str, str, tuple[str, str], str]:
+    """Return the best network's points as a whole and in its stage, what is done now with a
+    colour, and the goal of the stage.
 
     made are the trainings of the current program: older programs do not count for the score. All
     are held against the goals of the stage that the network is in now.
@@ -104,21 +108,24 @@ def Models_Card(
     try:
         stage, row = Models_Open(column, rows)
         goals = row["step"].m_goals if row else StepGoals()
-        scores = [Models_Score(one["values"], goals) for one in made]
-        best = max(((score, most) for score, most in scores if score is not None),
-                   default=(None, 0.0))
-        value = Models_Words(*best)
+        scores: list[Any] = [(*Models_Score(one["values"], goals), one["values"]) for one in made]
+        known: list[Any] = [one for one in scores if one[0] is not None]
+        best = max(known, key=lambda one: one[0], default=None)
+        best = best or (None, 0.0, {})
+        value = Models_Words(StepGoals.s_Whole(best[2]), GoalPoints.TOTAL)
+        small = Models_Words(best[0], best[1])
+        small = f"in its stage {small}" if small else ""
         if not row:
             words = "not in the program" if rows else "no program was started yet"
-            return value, (words, T.MUTED), ""
+            return value, small, (words, T.MUTED), ""
         words, tone = ProgramCell.s_Words(row["step"], row)
         goal = goals.m_words(row["values"])
         words = words.removesuffix(goal).rstrip(" \u00b7") if goal else words
         if row["state"] in SpecialistRound.AT_WORK:
             words = f"{words} \u00b7 training"
-        return value, (f"Stage {stage} \u00b7 {words or 'waits'}", tone), goal
+        return value, small, (f"Stage {stage} \u00b7 {words or 'waits'}", tone), goal
     except (KeyError, IndexError, TypeError):
-        return "", ("", T.MUTED), ""
+        return "", "", ("", T.MUTED), ""
     finally:
         pass
 
@@ -168,7 +175,7 @@ def Models_Work(
 def Models_Line(entry: dict[str, Any]) -> tuple[str, tuple[str, ...], str]:
     """Return a training as a line of the list."""
     try:
-        text = Models_Words(entry["score"], entry["most"], False)
+        text = Models_Words(entry["whole"], GoalPoints.TOTAL, False)
         tone = "good" if entry["kept"] else ""
         if entry["failed"]:
             text, tone = "failed", "bad"
@@ -214,7 +221,7 @@ def Models_Curve(store: EvolutionRunStore, entries: list[dict[str, Any]]) -> lis
                 "key": entry["key"], "colour": methods[entry["method"]], "values": values,
                 "name": place + entry["method"], "used": 1.0,
                 "minutes": max(1.0, step.m_time() if step else 1.0),
-                "goal": GoalPoints.MET if entry["goals"].m_asked() else 0.0,
+                "goal": ShownSchemes.c_Stage.m_curve.m_met() if entry["goals"].m_asked() else 0.0,
             })
         return steps
     except Exception as exc:
@@ -238,15 +245,17 @@ def Models_Facts(
                 lines.append(f"Best so far: {best}")
             return "\n".join(lines)
         goals = entry["goals"]
+        if entry["whole"] is not None:
+            lines.append(f"Whole network {Models_Words(entry['whole'], GoalPoints.TOTAL)}")
         if entry["most"] and entry["score"] is not None:
-            lines.append(f"{Models_Words(entry['score'], entry['most'])}, every goal just reached "
-                         f"is {GoalPoints.MET * entry['most']:,.0f}")
+            lines.append(f"In its stage {Models_Words(entry['score'], entry['most'])}, "
+                         f"{ShownSchemes.c_Stage.m_met():,.0f} is every goal just reached")
         order = list(StepGoals.NAMES)
         order.append(order.pop(order.index("right")))  # the sum of the others comes last
         asked, missing = goals.m_asked(), goals.m_missing(entry["values"])
         for name in sorted({"right", *StepGoals.s_Names(column)}, key=order.index):
             value = entry["values"].get(name)
-            if value is None or (name == "right" and column not in TrainingProgram.SOUNDS):
+            if value is None:
                 continue
             goal = ""
             if name in asked:

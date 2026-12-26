@@ -180,7 +180,9 @@ class MethodHandover:
                 shutil.copyfile(made / name, partial)
                 link.s_Swap(partial, self.__m_sound / name)
             EvolutionRunFolder(self.__m_sound).m_write_status(
-                state="finished", kind="hybrid", facts=facts, step=self.__m_folder.m_path.name
+                state="finished", kind="hybrid", facts=facts,
+                step=next((path.name for path in (made, *made.parents)
+                           if path.parent == self.__m_sound), self.__m_folder.m_path.name),
             )
             return True
         except Exception as exc:

@@ -15,6 +15,7 @@ from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.gru_generation_trainer import GruGenerationTrainer
 from tools.vad_training.gru_stack import GruStack
 from tools.vad_training.hybrid_trainer import HybridTrainer
+from tools.vad_training.kept_winners import KeptWinners
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.program_step import ProgramStep
@@ -22,6 +23,7 @@ from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.specialist_feature_store import SpecialistFeatureStore
 from tools.vad_training.specialist_rule import SpecialistRule
+from tools.vad_training.stage_rule import StageRule
 from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -66,10 +68,8 @@ class SoundTrainer:
                 sound.m_times(), sound.m_apart,
                 StudioSettings(folder.m_root).m_mix(folder.m_column),
             )
-            self.__m_rule: TrainingRating = SpecialistRule.s_Make(
-                TrainingRating.s_Load(store.m_root), sound.m_own, sound.m_others,
-                folder.m_planned().m_goals, StudioSettings(folder.m_root).m_points(),
-            )
+            self.__m_rule: TrainingRating = StageRule.s_Of(folder)
+            self.__m_gru_rule: TrainingRating = StageRule.s_Of(folder, StudioSettings.GRU)
             NetworkShape.s_Use(sound.m_times(), single=True)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize SoundTrainer: {exc}") from exc
@@ -79,6 +79,7 @@ class SoundTrainer:
     def m_work(self) -> ServiceResult[str]:
         """Train; the result is an empty path when the step was stopped before its end."""
         try:
+            self.__m_judge_again()
             self.__m_rule.m_save(self.__m_path)
             StudioSettings(self.__m_folder.m_root).m_mark(self.__m_path)
             work = {
@@ -98,6 +99,20 @@ class SoundTrainer:
             self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"{self.__m_folder.m_column} failed: {exc}",
                                        StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_judge_again(self) -> bool:
+        """When a step goes on under another rule, find the best of what it has kept."""
+        try:
+            if (self.__m_step.m_method == TrainingMethod.GRU  # it begins anew from its best one
+                    or not (self.__m_path / TrainingRating.FILE).is_file()
+                    or TrainingRating.s_Load(self.__m_path).m_to_dict()
+                    == self.__m_rule.m_to_dict()):
+                return False
+            return KeptWinners(self.__m_scenes, self.__m_path).m_judge(self.__m_rule) > 0
+        except Exception:
+            raise
         finally:
             pass
 
@@ -193,6 +208,7 @@ class SoundTrainer:
             small = self.__m_path / self.SMALL
             if self.__m_link.m_read_status().get("state") != "finished" or not own.is_file():
                 used = self.__m_put_aside()
+                self.__m_gru_rule.m_save(self.__m_path)  # its small copy has the stage's
                 left = max(self.LEAST_MINUTES, minutes - copying - used / 60.0)
                 values = self.__m_gru_start(torch)
                 units = 0 if values is None else max(GruStack.s_Widths(values))
@@ -208,6 +224,7 @@ class SoundTrainer:
                 if not self.__m_settle(trainer.m_train()):
                     return None
             small.mkdir(exist_ok=True)
+            self.__m_rule = StageRule.s_Of(self.__m_folder)  # changed while the GRU trained?
             self.__m_rule.m_save(small)
             sizes = SpecialistRule.s_Sizes(self.__m_rule, RoundClock(
                 EvolutionRunStore(self.__m_folder.m_root)

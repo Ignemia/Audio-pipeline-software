@@ -12,6 +12,7 @@ from tests.test_tools.test_specialist_studio import TestSpecialistStudio as Stud
 from tools.vad_training.enums import TrainingMethod as M
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.fresh_start import FreshStart
 from tools.vad_training.legacy_models import LegacyModels
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.model_history import ModelHistory
@@ -36,7 +37,7 @@ class TestLegacyModels:
         """Every file is still there, settings stay, and one that cannot move keeps the rest."""
         try:
             for name in ("round1", "round12", "archive", "programs"):
-                (tmp_path / name).mkdir()
+                (tmp_path / name / "speech").mkdir(parents=True)
                 (tmp_path / name / "file").write_text(name, encoding="utf-8")
             (tmp_path / "round.json").write_text("{}", encoding="utf-8")
             legacy, real = LegacyModels(tmp_path), Path.rename
@@ -66,9 +67,10 @@ class TestLegacyModels:
     def test_nothing_starts_from_them(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A refused start moves nothing; afterwards NEAT finds no network, old or normal."""
+        """A refused reset moves nothing; afterwards NEAT finds no network, old or normal."""
         try:
-            monkeypatch.setattr(self.SPAWN, lambda *_: None)
+            begun: list[Any] = []
+            monkeypatch.setattr(self.SPAWN, lambda *part: begun.append(part))
             special, store = Rounds.c_Round(tmp_path)
             special.m_plan(Rounds.c_Program())
             speech = Joined.c_Parts(tmp_path)[VoiceKind.SPEECH]
@@ -82,10 +84,17 @@ class TestLegacyModels:
             assert special.m_known() == {"speech"} and history.m_front("speech") is not None
             state = special.m_root / TrainingRunQueue.STATE_FILE
             Queue_Beat(state)
-            assert special.m_start(1, Rounds.c_Program(), over=True)
+            fresh = FreshStart(special)
+            assert fresh.m_reset() and not fresh.m_is_possible()
             assert special.m_known() == {"speech"}, "it trains: nothing was moved"
             state.unlink()
-            assert special.m_start(1, Rounds.c_Program(), over=True) == ""
+            assert fresh.m_is_possible() and fresh.m_reset() == ""
+            assert not special.m_is_active() and not begun, "nothing trains by itself"
+            assert not fresh.m_is_possible(), "there is nothing left to put away"
+            changed = Rounds.c_Program()
+            changed.m_rows[0]["speech"] = ProgramStep(M.NEAT, 7.0)
+            assert special.m_change(changed) == "", "all can be set before the start"
+            assert special.m_start(1, changed) == "" and len(begun) == 1
             folder = special.m_folder()
             assert folder is not None and folder.name == "round2", "numbers go on"
             assert not special.m_known() and history.m_front("speech") is None
@@ -119,7 +128,7 @@ class TestLegacyModels:
     def test_button_asks_once_more(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """One press does nothing; the second one starts; it is not there while it trains."""
+        """One press does nothing, the second one resets; nothing trains until Start is pressed."""
         try:
             runs, started = Studio.c_Runs(tmp_path), []
             monkeypatch.setattr(self.SPAWN, lambda *part: started.append(part))
@@ -137,10 +146,11 @@ class TestLegacyModels:
                     app.m_window.after(10)
                 assert app.m_over.cget("text") == SpecialistStudio.OVER
                 monkeypatch.setattr(SpecialistStudio, "SURE_MS", 60_000)
-                assert not app.m_start_over() and not started
+                assert not app.m_start_over()
                 assert (runs / "specialists/round1").is_dir()
-                assert app.m_start_over() and len(started) == 1
-                assert not app.m_over.grid_info()
+                assert app.m_start_over() and not started and not app.m_over.grid_info()
+                assert app.m_go.cget("text") == SpecialistStudio.START
+                assert app.m_press() and len(started) == 1
                 app.m_show_tab(SpecialistStudio.MODELS)
 
             assert Studio().m_visit(runs, monkeypatch, Visit)

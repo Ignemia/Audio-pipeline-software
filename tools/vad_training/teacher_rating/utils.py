@@ -52,8 +52,8 @@ def Teacher_Losses(
         else:
             opened = torch.sigmoid(logit[..., N.OPEN]) * marks[0]
             share = opened.sum(dim=(1, 2)) / held[0].clamp(min=1.0)
-        over = (share - (rating.LOUDEST if hard else rating.CALM)).clamp(min=0.0)
-        voice = missed + rating.NOISE_SHARE * leaked + rating.m_open_time_penalty * over
+        over = (share - rating.m_gru_noise_most * (1.0 if hard else rating.CALM)).clamp(min=0.0)
+        voice = missed + rating.m_gru_noise_error * leaked + rating.m_open_time_penalty * over
         power, named = rating.m_speech_power, rating.m_kinds_power
         error = power * voice + named * Rating_Kinds_Error(torch, sums, held)
         return error / (power + named)

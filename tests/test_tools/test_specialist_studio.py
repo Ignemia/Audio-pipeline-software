@@ -335,7 +335,7 @@ class TestSpecialistStudio:
                 assert [step["name"] for step in steps] == ["NEAT"], "has a curve too"
                 assert page.m_open("small") and title.cget("text") == ""
                 card = self.c_Part(page, "cards")["speech"]
-                assert self.c_Part(card, "value").cget("text") == "4,212 / 5,000"
+                assert self.c_Part(card, "value").cget("text") == "3,187 / 5,000"
                 assert page.m_first("speech") and card.m_first.cget("text") == card.IS_FIRST
                 assert page.m_first("speech") and not card.m_first.grid_info(), "it is idle"
                 special = SpecialistRound(EvolutionRunStore(runs), tmp_path)

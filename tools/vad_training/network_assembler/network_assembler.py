@@ -79,7 +79,8 @@ class NetworkAssembler:
             if not done:
                 return ServiceResult.s_Ok("", "stopped")
             status = EvolutionRunFolder(folder.m_path).m_read_status()
-            folder.m_finish(rating=self.__m_rule.m_rate(status.get("facts") or {}),
+            folder.m_finish(facts=status.get("facts") or {},
+                            rating=self.__m_rule.m_rate(status.get("facts") or {}),
                             size=status.get("share"), joined=status.get("joined"))
             return ServiceResult.s_Ok(str(folder.m_path), "joined" if joining else "made smaller")
         except Exception as exc:
@@ -130,7 +131,7 @@ class NetworkAssembler:
         try:
             step, folder = self.__m_folder.m_planned(), self.__m_folder
             facts = EvolutionRunFolder(folder.m_path).m_read_status().get("facts") or {}
-            values = StepGoals.s_Values({}, self.__m_rule.m_rate(facts))
+            values = StepGoals.s_Values(facts, self.__m_rule.m_rate(facts))
             if not step.m_goals.m_missing(values) or 0 < step.m_most <= folder.m_turn:
                 return False
             print(f"not there yet: {step.m_goals.m_words(values)}", flush=True)
@@ -254,8 +255,12 @@ class NetworkAssembler:
                 values = None
             values = values or GruConverter.s_FromEvolved(self.__m_torch, joined)
             path.mkdir(parents=True, exist_ok=True)
-            self.__m_rule.m_save(path)
-            StudioSettings(self.__m_folder.m_root).m_mark(path)
+            settings = StudioSettings(self.__m_folder.m_root)
+            rule = TrainingRating()
+            rule.m_from_dict({**self.__m_rule.m_to_dict(),
+                              **settings.m_teacher()})
+            rule.m_save(path)
+            settings.m_mark(path)
             plan, minutes = TrainingSettings.s_Load(self.__m_folder.m_root, "gru"), (
                 self.__m_step.m_minutes
             )

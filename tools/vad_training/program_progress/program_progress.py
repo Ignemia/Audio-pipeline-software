@@ -85,7 +85,9 @@ class ProgramProgress:
             if not ended:
                 return StepGoals.s_Values({})
             done = self.m_facts(ended[-1]) or {}
-            return StepGoals.s_Values({}, done.get("rating"), done.get("size"))
+            return StepGoals.s_Values(done.get("facts") or EvolutionRunFolder(
+                ended[-1].m_path).m_read_status().get("facts") or {},
+                done.get("rating"), done.get("size"))
         except Exception:
             raise
         finally:
