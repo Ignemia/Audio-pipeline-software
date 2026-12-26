@@ -85,7 +85,10 @@ Our windows must never take the focus, the mouse or the front.
 | File dialog of its own (#1351, #2057, #1903 report crashes with folders without access or with letters like æ) [S5] | Crash in ordinary folders | Never use it. Open the Windows dialog instead |
 | Empty lists as chart data can crash later (#2557), numpy arrays in scatter charts (#2577) [S5] | Crash without a Python error | One place of ours hands over data: never empty, always lists |
 | Mistakes in C++ end the program without a message | Hard to find | A log line before every larger change; trainings stay in their own processes, so they survive |
-| Its controls look coarse beside ours: thick sliders, left-aligned numbers, one font size (user, 2026-12-26) | The first trial was refused for its look | Classes of our own in `tools/desktop_ui/`; of two controls at the same place the first one gets the mouse [M] |
+| Its controls look coarse beside ours: thick sliders, left-aligned numbers, one font size (user, 2026-12-26) | The first trial was refused for its look | Everything but text fields is drawn by classes of our own in `tools/page_ui/` [M] |
+| Deleting a font that the last picture used [M] | The program crashes in the next picture | Fonts stay loaded, one set for each scale |
+| Text in fractional sizes [M] | Blurry letters | Whole sizes only |
+| `add_drawlist` ignores `pos` [M] | Drawings appear one below the other | One child window for each drawing area |
 | Layout: no "fill the rest, in a ratio" | Forms need work | Tables as grids, one layout helper of ours |
 | No system tray (#316) [S5] | Main application may want it | Decide when that is planned, with a small helper of its own |
 | No screen reader support found | Blind people cannot use the application | Relevant before a public release of the main application. Nothing in Dear PyGui to build on |
@@ -95,7 +98,7 @@ Our windows must never take the focus, the mouse or the front.
 | A hidden or covered window draws at most about 40 pictures a second, because it rests 20 ms [M] | Speed measured there looks too low | Judge by processor time per picture |
 | While the window is moved or resized the drawing call does not return [S3] | Our own loop waits | Read data in another thread |
 
-Measured with the trial (5,000 connections): preparing the picture 475 ms in the reading thread, first drawing 164 ms, then 5.4 ms of processor time per picture. All results: `docs/plans/dpg_trial_app_plan.md`, section 9.
+Measured with a trial application (5,000 connections): preparing the picture 475 ms in the reading thread, first drawing 164 ms, then 5.4 ms of processor time per picture. It was replaced by the whole window: `docs/plans/dpg_viewer_translation_plan.md`.
 
 ## 7. Rules for our code
 
@@ -112,7 +115,7 @@ Measured with the trial (5,000 connections): preparing the picture 475 ms in the
 
 ## 9. Not examined
 
-Cost on the graphics card, scaled screens, the start on the real desktop, packing into an installer, Linux and macOS, weeks of continuous running. The first three are decided by the trial application: `docs/plans/dpg_trial_app_plan.md`.
+Cost on the graphics card, scaled screens, the start on the real desktop, packing into an installer, Linux and macOS, weeks of continuous running. Results for the window: `docs/plans/dpg_viewer_translation_plan.md`, section 4.
 
 ## Sources (read 2026-12-26)
 

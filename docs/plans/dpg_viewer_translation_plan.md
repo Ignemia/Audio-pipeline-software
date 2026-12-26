@@ -1,75 +1,123 @@
-# Plan: the training viewer in Dear PyGui
+# Plan: "Voice specialists" in Dear PyGui
 
-Status: **outline, waits for the trial**, 2026-12-26. It covers "Voice specialists". Classes and methods of each step are planned in detail, and approved, when that step begins. Research: `docs/gui_research/dear_pygui.md`. Trial: `docs/plans/dpg_trial_app_plan.md`.
+Status: **built, waits for your judgement**, 2026-12-26. Start it with `tools/voice_specialists/voice_specialists.cmd`. Research: `docs/gui_research/dear_pygui.md`.
 
-## 1. Where we stand
+## 1. The way chosen
 
-| Part | Packages | Lines | What happens |
-|---|---|---|---|
-| Draws the window (customtkinter, tkinter) | 29 | 7,606 | Written anew |
-| Everything else: programs, trainings, ratings, settings | 123 | 23,466 | Stays as it is |
+Two versions of a trial application were refused: they looked different, left out pages, and did not react to the mouse as the window does. Your condition is a one-to-one copy.
 
-The window is already separate from the trainings: they are processes of their own and go on when it closes. So both windows can exist side by side and use the same files. The old one is removed only when the new one can do everything.
+So the pages in `tools/vad_training/` are not written again. They run as they are. What is new is the layer below them: classes that offer what the pages use of customtkinter, tkinter and PIL, and draw it with Dear PyGui on the graphics card.
 
-The older training window (evolution monitor) is not part of this plan. It has its own pages, and is worth translating only if you still use it.
+- Every page, button, rule, text and reaction to the mouse is the same code in both windows.
+- A change of a page appears in both.
+- Trainings are processes of their own. They never load the new layer.
+- The old window stays and still opens with its own start file.
 
-## 2. What becomes what
+## 2. Classes
 
-| Today | New | Remark |
-|---|---|---|
-| `QuietWindow` | `QuietStart` | From the trial |
-| `MonitorTheme` | `DesktopTheme` | The colours move to a class without tkinter, because `ModelHistory` uses them too |
-| `SpecialistStudio` | Application frame on `DesktopLoop` | Header, tabs, line for messages, Apply bar |
-| `NetworkCanvas` | `NetworkDrawing` | New: zoom and moving |
-| `PickList`, `GenerationTable`, `ProgramTable`, `ProgramCell` | `LineTable`, and a table of cells | |
-| `ScoreChart`, `ProgressChart`, `PopulationChart`, `PopulationView` | Charts of Dear PyGui | New: zoom, values at the mouse |
-| `CurveEditor`, `CurveTable` | `CurvePlot` | From the trial |
-| `SplitSliders`, `ValueSlider`, `MixTable` | `SliderGroup`, one slider with a number | From the trial |
-| `FieldSheet`, `StepEditor`, `SizePanel`, `RewardSheet` | One form class | Same rule: a value counts after Return or when the field is left |
-| `RunLists`, `BatchView`, `ModelCard` | The same parts on the page Models | |
-| `UndoBar` | The same, with key handlers | `ChangeHistory` and `SettingsState` stay; `SettingsState` gets an interface instead of the pages |
-| `StagesPage`, `ModelsPage`, `GeneralPage`, `RatingPanel` | One class per page, without rules of their own | Rules that are still in the pages move to classes without a window first |
+Signatures are in the plan tab of the deck (`docs/deck_data/plans/m13_dpg_viewer.json`), made from the code.
 
-## 3. Order
+### The window without its contents: `tools/desktop_ui/`
 
-Every step ends with a window you can use, and with the same tests passing for the old and the new one.
-
-| Step | Contents | Why here |
-|---|---|---|
-| 0 | The trial, and your decision | Nothing below begins before that |
-| 1 | Take the rules out of the pages: what `StagesPage`, `GeneralPage`, `RatingPanel` and `ModelsPage` decide goes to classes without a window. The old window uses them at once | The largest risk is losing behaviour. This step can be tested with the window we have |
-| 2 | Frame: header, tabs, messages, Start, Stop, Start over, Pause, undo | Needed by all pages |
-| 3 | Page Models, with cards, network, lists, batches, charts | Used most, and only reads |
-| 4 | Page General and data, with all four tabs and the Apply bar | Most controls |
-| 5 | Page Settings: programs, stages, goals | The last one that changes trainings |
-| 6 | Both windows side by side for at least one complete program of yours | You compare them |
-| 7 | The start file opens the new window. The old one stays for one more week, then it is removed together with customtkinter | Only after your word |
-
-## 4. What must not get lost
-
-A list is made in step 1 from the README and the tests, and every line is ticked in step 6. The most important ones:
-
-- Training starts only by the button. "Start over" asks twice and starts nothing.
-- "Stop training" ends everything at once.
-- A change of the evaluation is a draft while a program trains, until "Apply".
-- The window never takes the focus, the mouse or the front, and has low priority.
-- Nothing scrolls except lists, also at 1240 x 760.
-- Values that share a sum have sliders with locks. Drawn editors are large, and their values can be typed.
-- Undo and redo of the last 5 changes, also for saved programs and drafts.
-- Closing the window does not stop a training.
-
-## 5. Risks
-
-| Risk | What we do |
+| Class | What it does |
 |---|---|
-| Behaviour gets lost because it was only in a page | Step 1 before any new page; the list in section 4 |
-| Two windows open at the same time overwrite each other's settings | A setting is read again before it is written (done for `studio.json` on 2026-12-26); the same is checked for the other files |
-| The new window costs the training speed | Limit from the trial, measured again after step 3 |
-| New features are wanted meanwhile | They are built in the old window until step 3, after that for a finished page only in the new one |
-| Dear PyGui is no longer maintained | The rules do not know it. Only `tools/desktop_ui/` and the pages would be written again |
+| `GraphicsCard` | Never the card that Windows emulates with the processor: GpuAdapterProbe leaves it out. |
+| `QuietStart` | Dear PyGui activates its window when it shows it, and has no option against that. |
+| `DesktopLoop` | Draws up to MOST_PICTURES a second while somebody uses the window, a few pictures when there is news, and CALM_PICTURES otherwise: the card belongs to trainings and games. |
+| `DesktopTheme` | What holds for a whole window. Sizes are for 100 % and grow with the screen's scale. |
 
-## 6. Afterwards: the main application
+### What the pages ask for: `tools/page_ui/`
 
-What this work leaves behind for it: a frame that does not disturb, the theme, form, sliders, tables, charts, and the way to test them. Its own hard part, the graph of the audio pipeline with live levels, needs a trial of its own with the node editor. It gets a separate plan.
+| Class | What it does |
+|---|---|
+| `PageModules` | Stands in for customtkinter, tkinter and the drawing of PIL in this process. |
+| `PageWindow` | Between two pictures it deals with the mouse, the keys and the time, gives every part its place again when something changed, and draws only what looks different. |
+| `PageFrame` | Can have a colour, an edge and round corners. |
+| `PageLabel` | Lines break at wraplength and where the text says so. |
+| `PageButton` | Calls its command when the mouse is released over it. It has another colour under the mouse, and shows its own again for a moment when it was pressed. |
+| `PageSegments` | Every choice has its own colour under the mouse. |
+| `PageSwitch` | A press anywhere on it turns it on or off. |
+| `PageSlider` | The knob goes where the mouse is while it is held. The wheel does not move it: a page learns of a new value when the mouse is released, and a turned wheel has no such end. |
+| `PageBar` | A thin bar that fills from the left. |
+| `PageEntry` | The frame is drawn here; the text is a field of Dear PyGui, which knows how to type. |
+| `PageMenu` | The list lies above everything else until something is picked or pressed elsewhere. |
+| `PageScrollBar` | Calls its command with ("moveto", share), as tkinter's lists expect it. |
+| `PageScrollFrame` | What is put into it lies in a part that moves. The bar and that part are known to the pages under the names that customtkinter has for them. |
+| `PageList` | Lines have a name (iid), texts and tags; one of them can be selected. |
+| `PageStyle` | One table for all windows, by the name of a style. |
+| `PageCanvas` | Unlike the parts of customtkinter its sizes are in pixels. |
 
-Open: a new web interface ("Simply Voice") is being built at the same time in the branch `feature/IMPLEMENT-new_gui`. Whether the desktop application replaces it or stands beside it decides how much of that work is still worth doing.
+### How it is done: `tools/page_ui/`
+
+| Class | What it does |
+|---|---|
+| `PagePart` | Options, events, and calls for later, used like a widget of customtkinter. |
+| `PageWidget` | A box in the tree of a page. It has a grid for those inside, as in tkinter; places and sizes of boxes are in pixels of the window. |
+| `PageGrid` | A rule of a row or column has weight, minsize and uniform. Sizes are in pixels. |
+| `PageSurface` | One Dear PyGui drawing; the parts of the pages get a node in it each. |
+| `PageBrush` | All places are in pixels from a corner that is given at the start. |
+| `PageFonts` | Sizes are those of the letters in pixels, as tkinter counts them. |
+| `PageColours` | Understands what the pages write: "#rrggbb", "gray41", "transparent" and tuples. |
+| `PageEvent` | The same names as in tkinter's events, which the pages read. |
+| `PageMouse` | While a button is held, everything goes to the part that it was pressed on. |
+| `PagePointer` | Dear PyGui always answers with an arrow when Windows asks for the pointer. So the question is answered here; every other message goes on to Dear PyGui. |
+| `PageClock` | Those without a time are done as soon as all that happened is dealt with. |
+
+### Drawings made with PIL: `tools/page_ui/`
+
+| Class | What it does |
+|---|---|
+| `DrawnPicture` | Used by the pages like an image of PIL. Only when somebody asks for its pixels is it really painted, by PIL and as it always was. |
+| `DrawnBrush` | Used by the pages like PIL.ImageDraw.Draw: line, text, ellipse and all others. |
+| `DrawnFont` | Used by the pages like a font of PIL. |
+| `PicturePlayer` | Has a method for every step that the pages use, with the arguments of PIL. |
+
+### The start: `tools/voice_specialists/`
+
+| Class | What it does |
+|---|---|
+| `VoiceSpecialists` | Shows the pages of tools/vad_training as they are; only what draws them is another. |
+
+## 3. How it works
+
+1. `VoiceSpecialists` calls `PageModules.s_Install` before the first page is imported. From then on `import customtkinter` gives the new classes, in this process only.
+2. A page places its parts in rows and columns as before. `PageGrid` calculates their sizes by the rules of tkinter.
+3. Before every picture the window looks at the mouse, runs what is due, places what changed and draws only those parts again.
+4. The pages paint networks and charts with PIL. `DrawnPicture` keeps the steps (line, circle, text) and does not paint them; `PicturePlayer` repeats them on the graphics card. Only when a page asks for the pixels is it painted.
+5. Fields for text are those of Dear PyGui. Everything else is drawn by us.
+6. When nothing happens, the window draws 5 pictures a second.
+
+## 4. Results
+
+Measured 2026-12-26 on an invisible desktop with a copy of real trainings.
+
+| Question | Result |
+|---|---|
+| Same look | All pages compared with pictures of the old window at 1240 x 760. Places and sizes agree to about 1 pixel |
+| Same behaviour | 11 test files of the old window pass on the new one |
+| Mouse | Hover, hand, clicks, dragging of neurons, sliders and curve points tested with real mouse messages |
+| Opening a page | 13 to 105 ms |
+| Network with 397 connections under the mouse | 18 ms, at most 53 ms |
+| At rest | 3 % of one core |
+| Another screen (100 to 150 %) and back | Sizes grow by one and a half and return exactly |
+| Files that change by opening it | Only `window.json`, where it keeps the open tab |
+
+## 5. Known differences
+
+- The mouse wheel does not move sliders. In the old window it changed the number that is shown, but not the setting.
+- Long grey texts (size 11) are about 1 % longer, because Dear PyGui spaces these letters a little wider.
+- Letters are smoothed in grey, those of the old window by Windows.
+- The older training window (evolution monitor) is not covered. It uses another way of placing its parts.
+
+## 6. Rules
+
+- Both windows may be open at the same time. They use the same settings, so change them in one only.
+- Opening a window starts no training. Only the button does.
+- A page that needs something new of customtkinter needs it in `tools/page_ui/` too; `tests/test_page_ui/` shows it.
+- customtkinter stays installed until the old window is removed. That needs your word.
+
+## 7. Open
+
+1. Your judgement.
+2. 8 hours open beside a training, and whether it slows one down.
+3. Which start file you use from now on, and when the old window goes.

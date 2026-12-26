@@ -67,6 +67,7 @@ CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift chec
 - Never let a test write into the real `assets/models/` (the Silero model): give `ModelDownloadService` / `SpeechGateApiWiring` a `tmp_path` model path. The session fixture `Guard_Real_Model_Assets` in `tests/conftest.py` fails the run when the real file changes.
 - ResonantVAD-CNN tooling tests (`tests/test_tools/`) skip the torch cases in the normal venv. Run them in the training venv: `py -m venv .venv-train; .venv-train\Scripts\pip install -r requirements-training.txt pytest; .venv-train\Scripts\python -m pytest tests/test_tools` (details in `tools/vad_training/README.md`).
 - Tests of the Dear PyGui windows (`tests/test_desktop_ui/`) need the training venv too. They open real windows, so run them on a desktop of their own, one file per process.
+- `tests/test_page_ui/` runs the tests of the pages again on Dear PyGui. Each file gets a process and an invisible desktop of its own (`tests/support/page_layer/`), so nothing appears on the screen. A page that uses a new part of customtkinter needs it in `tools/page_ui/` too.
 - Respect the architecture tests in `tests/architecture/` (library import rules, one class per file, no node-to-node imports).
 - Ensure tests verify edge cases:
   - Feeding completely silent input (`np.zeros`).
