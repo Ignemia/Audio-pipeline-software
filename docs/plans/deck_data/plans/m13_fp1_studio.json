@@ -36,8 +36,8 @@
         },
         {
           "name": "m_points",
-          "signature": "(values: dict[str, float | None]) -> tuple[float, float] | None",
-          "doc": "Return a network's points and those for reaching every goal; None: none are asked."
+          "signature": "(values: Mapping[str, float | None]) -> tuple[float, float] | None",
+          "doc": "Return a network's points and those of a perfect one; None: no goals are asked."
         },
         {
           "name": "m_is_met",
@@ -126,6 +126,16 @@
           "name": "m_set_mix",
           "signature": "(name: str, mix: SceneMix) -> bool",
           "doc": "Store a mix; it counts from the next training on."
+        },
+        {
+          "name": "m_points",
+          "signature": "() -> dict[str, float]",
+          "doc": "Return how the goals share the points; what is missing or damaged is standard."
+        },
+        {
+          "name": "m_set_points",
+          "signature": "(name: str, points: float) -> bool",
+          "doc": "Store what a goal brings; a training takes it when it begins."
         },
         {
           "name": "m_mark",
@@ -264,18 +274,28 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/goal_points/goal_points.py",
-      "doc": "A reached goal is worth 1000 points. Below it every step closer earns much, above it little.",
+      "doc": "A network that is perfect in every goal has 5000 points, which the goals share.",
       "attributes": [],
       "methods": [
         {
+          "name": "s_Use",
+          "signature": "(split: dict[str, float]) -> bool",
+          "doc": "Show points by another split in this process; trainings have theirs in their rule."
+        },
+        {
+          "name": "s_Count",
+          "signature": "(name: str) -> float",
+          "doc": "Return what a perfect value of a goal brings before the sum is made 5000."
+        },
+        {
           "name": "s_Points",
           "signature": "(value: Any, goal: float) -> Any",
-          "doc": "Return the points for values in percent, a number or an array."
+          "doc": "Return the parts for values in percent, a number or an array."
         },
         {
           "name": "s_Share",
-          "signature": "(parts: list[tuple[Any, float]]) -> Any",
-          "doc": "Return the points of (value, goal) pairs as a share of the most there can be."
+          "signature": "(parts: list[tuple[Any, float, float]]) -> Any",
+          "doc": "Return the points of (value, goal, count) as a share of the most there can be."
         },
         {
           "name": "s_Words",
@@ -754,9 +774,10 @@
         "VS-T-10",
         "VS-T-11",
         "VS-T-12",
-        "VS-T-21",
-        "VS-T-22",
-        "VS-T-23"
+        "VS-T-13",
+        "VS-T-23",
+        "VS-T-24",
+        "VS-T-25"
       ],
       "gate": "tests pass"
     },
@@ -776,14 +797,15 @@
         "VS-T-06",
         "VS-T-07",
         "VS-T-08",
-        "VS-T-13",
         "VS-T-14",
         "VS-T-15",
         "VS-T-16",
         "VS-T-17",
         "VS-T-18",
         "VS-T-19",
-        "VS-T-20"
+        "VS-T-20",
+        "VS-T-21",
+        "VS-T-22"
       ],
       "gate": "tests pass"
     },
@@ -798,14 +820,14 @@
         "tools/vad_training/general_page/general_page.py"
       ],
       "tests": [
-        "VS-T-24",
-        "VS-T-25",
         "VS-T-26",
         "VS-T-27",
         "VS-T-28",
         "VS-T-29",
         "VS-T-30",
-        "VS-T-31"
+        "VS-T-31",
+        "VS-T-32",
+        "VS-T-33"
       ],
       "gate": "tests pass"
     }
@@ -879,7 +901,7 @@
       "id": "VS-T-09",
       "file": "tests/test_tools/test_goal_points.py",
       "name": "test_values_of_the_user",
-      "verifies": "Four values for a goal of 80 %, and the network that is close everywhere wins.",
+      "verifies": "The values for a goal of 80 %, and the network that is close everywhere wins.",
       "threshold": "",
       "status": "written"
     },
@@ -902,13 +924,21 @@
     {
       "id": "VS-T-12",
       "file": "tests/test_tools/test_goal_points.py",
+      "name": "test_the_split_can_be_set",
+      "verifies": "The page stores it, every page shows it and the next training is judged by it.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-13",
+      "file": "tests/test_tools/test_goal_points.py",
       "name": "test_population_is_scored_by_points",
       "verifies": "The error of a whole generation is what its networks miss when measured singly.",
       "threshold": "",
       "status": "written"
     },
     {
-      "id": "VS-T-13",
+      "id": "VS-T-14",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_collected_and_ranked",
       "verifies": "Each network of the sound once, best first; a second time only new ones are read.",
@@ -916,7 +946,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-14",
+      "id": "VS-T-15",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_answer_is_adjusted",
       "verifies": "One that tells sounds apart but always says yes gets another bias, and reaches all.",
@@ -924,7 +954,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-15",
+      "id": "VS-T-16",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_noise_gets_layers",
       "verifies": "The best networks of normal rounds are cut for Noise, once; specialists are not.",
@@ -932,7 +962,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-16",
+      "id": "VS-T-17",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_share_stays_random",
       "verifies": "Kept networks first, then children of the better ones; the rest is left free.",
@@ -940,7 +970,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-17",
+      "id": "VS-T-18",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_favoured_come_first",
       "verifies": "Networks of a favoured training stand first, are protected, and are most parents.",
@@ -948,7 +978,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-18",
+      "id": "VS-T-19",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_top_of_last_generations",
       "verifies": "Of a favoured training the five best networks of each late generation come too.",
@@ -956,7 +986,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-19",
+      "id": "VS-T-20",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_first_generation",
       "verifies": "Half of a real population comes from the archive and can be trained; half is new.",
@@ -964,7 +994,15 @@
       "status": "written"
     },
     {
-      "id": "VS-T-20",
+      "id": "VS-T-21",
+      "file": "tests/test_tools/test_winner_archive.py",
+      "name": "test_card_stays_in_its_stage",
+      "verifies": "Done with stage 1 means its goals, until some network begins stage 2.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-22",
       "file": "tests/test_tools/test_winner_archive.py",
       "name": "test_tested_networks_are_counted",
       "verifies": "From the count itself, before it existed from the parts, and never for a GRU.",
@@ -972,7 +1010,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-21",
+      "id": "VS-T-23",
       "file": "tests/test_tools/test_stage_pause.py",
       "name": "test_pauses_and_goes_on",
       "verifies": "All of stage 1 trains, nothing of stage 2; after going on the rest does.",
@@ -980,7 +1018,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-22",
+      "id": "VS-T-24",
       "file": "tests/test_tools/test_stage_pause.py",
       "name": "test_what_takes_it_away",
       "verifies": "Going on keeps a pause still to come; a new program does not.",
@@ -988,7 +1026,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-23",
+      "id": "VS-T-25",
       "file": "tests/test_tools/test_stage_pause.py",
       "name": "test_switch_in_the_window",
       "verifies": "There while a program trains; afterwards the header says that it paused.",
@@ -996,7 +1034,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-24",
+      "id": "VS-T-26",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -1004,7 +1042,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-25",
+      "id": "VS-T-27",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -1012,7 +1050,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-26",
+      "id": "VS-T-28",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -1020,7 +1058,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-27",
+      "id": "VS-T-29",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -1028,7 +1066,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-28",
+      "id": "VS-T-30",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -1036,7 +1074,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-29",
+      "id": "VS-T-31",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -1044,7 +1082,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-30",
+      "id": "VS-T-32",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -1052,7 +1090,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-31",
+      "id": "VS-T-33",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
@@ -1080,6 +1118,18 @@
     {
       "id": "D103",
       "text": "Networks are judged by points for the goals of their stage: much for getting closer, little beyond a goal (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D109",
+      "text": "A perfect network has 5,000 points; how the goals share them is a setting (your decision, 2026-12-26)."
+    },
+    {
+      "id": "D108",
+      "text": "A value beyond its goal earns up to 200 points on the way to 100 % (your decision, 2026-12-26)."
+    },
+    {
+      "id": "D107",
+      "text": "The share of right answers earns half as many points as the other goals (your decision, 2026-12-26)."
     },
     {
       "id": "D104",
