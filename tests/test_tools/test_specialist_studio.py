@@ -414,7 +414,7 @@ class TestSpecialistStudio:
                 assert page.m_open("singing", str(home.m_path)) and page.m_turn(page.POPULATION)
                 table = self.c_Part(page, "grus").m_table
                 assert len(table.get_children()) == count
-                assert page._ModelsPage__m_pick_gru(str(count - 1))
+                assert self.c_Part(page, "grus").m_pick(str(count - 1))
                 assert self.c_Part(page, "title").cget("text").startswith("GRU of generation")
                 assert page.m_refresh(), "it stays drawn"
                 assert page.m_pick(str(home.m_path / SoundTrainer.SMALL))

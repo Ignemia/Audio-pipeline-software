@@ -3,24 +3,26 @@
 from pathlib import Path
 from typing import Any
 
-from tools.vad_training.candidate_log import CandidateLog
+from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
-from tools.vad_training.generation_table import GenerationTable
 from tools.vad_training.gpu_priority import GpuPriority
+from tools.vad_training.gru_list import GruList
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.model_card import ModelCard
 from tools.vad_training.model_history import ModelHistory
 from tools.vad_training.models_page.utils import (
+    Models_Batch,
     Models_Card,
     Models_Cards,
     Models_Curve,
     Models_Facts,
     Models_Leader,
-    Models_Line,
     Models_Newest,
+    Models_Panel,
     Models_Scored,
     Models_Switch,
+    Models_Trainings,
     Models_Waiting,
     Models_Work,
 )
@@ -30,6 +32,7 @@ from tools.vad_training.network_canvas.utils import Network_From_Genome, Network
 from tools.vad_training.pick_list import PickList
 from tools.vad_training.population_view import PopulationView
 from tools.vad_training.progress_chart import ProgressChart
+from tools.vad_training.run_lists import RunLists
 from tools.vad_training.score_chart import ScoreChart
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -52,6 +55,7 @@ class ModelsPage:
     NOTHING: str = "No network yet"
     RUNNER: str = "Best of runner"
     GENERATION: str = "Best of generation"
+    LOST: str = "This network was not kept: its training began with an earlier version"
 
     def __init__(
         self, parent: Any, store: EvolutionRunStore, special: SpecialistRound, scale: float
@@ -69,7 +73,7 @@ class ModelsPage:
             self.__m_entry: dict[str, Any] | None = None
             self.__m_records: list[dict[str, Any]] = []
             self.__m_steps: list[dict[str, Any]] = []
-            self.__m_candidates: list[dict[str, Any]] = []
+            self.__m_batch: tuple[int, int] | None = None
             self.__m_drawn: Any = None
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure(1, weight=1)
@@ -77,41 +81,20 @@ class ModelsPage:
             self.__m_cards: dict[str, ModelCard] = Models_Cards(
                 self.__m_ui, self.m_frame, self.m_open, self.m_first
             )
-            left = self.__m_panel(0, (0, 10), 290)
+            left = Models_Panel(self.__m_ui, self.m_frame, 0, (0, 10), 290)
             self.__m_trainings: PickList = PickList(
                 left, (("Training", 126), ("Method", 58), ("Points", 58)), self.m_pick
             )
             self.__m_trainings.m_frame.grid(row=0, column=0, sticky="nsew", padx=(10, 4), pady=10)
             left.grid_rowconfigure(0, weight=1)
             self.__m_build_middle(scale)
-            right = self.__m_panel(2, (10, 0), 300)
-            right.grid_rowconfigure(1, weight=1)
-            self.__m_facts: Any = self.__m_ui.CTkLabel(
-                right, text="", font=T.s_Font(12), text_color=T.TEXT, justify="left", anchor="nw",
-                wraplength=270,
-            )
-            self.__m_facts.grid(row=0, column=0, sticky="ew", padx=14, pady=(12, 8))
-            self.__m_table: GenerationTable = GenerationTable(right, self.m_generation)
-            self.__m_table.m_frame.grid(row=1, column=0, sticky="nsew", padx=(12, 4), pady=(0, 10))
+            right = Models_Panel(self.__m_ui, self.m_frame, 2, (10, 0), 300)
+            right.grid_rowconfigure(0, weight=1)
+            self.__m_lists: RunLists = RunLists(right, self.m_generation, self.m_batch)
+            self.__m_lists.m_frame.grid(row=0, column=0, sticky="nsew", padx=(12, 4), pady=10)
+            self.__m_facts: Any = self.__m_lists.m_facts
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize ModelsPage: {exc}") from exc
-        finally:
-            pass
-
-    def __m_panel(self, column: int, pad: tuple[int, int], width: int = 0) -> Any:
-        """Return a rounded panel in the lower part."""
-        try:
-            panel = self.__m_ui.CTkFrame(
-                self.m_frame, fg_color=T.PANEL, corner_radius=12, border_width=1,
-                border_color=T.BORDER, width=width or 200,
-            )
-            panel.grid(row=1, column=column, sticky="nsew", padx=pad)
-            panel.grid_columnconfigure(0, weight=1)
-            if width:
-                panel.grid_propagate(False)
-            return panel
-        except Exception:
-            raise
         finally:
             pass
 
@@ -128,7 +111,7 @@ class ModelsPage:
     def __m_build_middle(self, scale: float) -> bool:
         """The network above, the three charts in one place below."""
         try:
-            panel = self.__m_panel(1, (0, 0))
+            panel = Models_Panel(self.__m_ui, self.m_frame, 1, (0, 0))
             panel.grid_rowconfigure(1, weight=1)
             head = self.__m_ui.CTkFrame(panel, fg_color="transparent")
             head.grid(row=0, column=0, sticky="ew", padx=(16, 14), pady=(10, 6))
@@ -152,11 +135,7 @@ class ModelsPage:
             self.__m_scores: ScoreChart = ScoreChart(panel, scale)
             self.__m_scores.m_on_pick = self.m_generation
             self.__m_crowd: PopulationView = PopulationView(panel, scale, self.__m_met)
-            self.__m_grus: PickList = PickList(
-                panel, (("Every GRU of this training", 200), ("Error", 70), ("Came from", 160)),
-                self.__m_pick_gru,
-            )
-            self.__m_grus.m_table.configure(height=7)
+            self.__m_grus: GruList = GruList(panel, self.__m_pick_gru)
             self.__m_views: dict[str, Any] = {
                 self.PROGRESS: self.__m_progress.m_widget, self.WINNERS: self.__m_scores.m_widget,
                 self.POPULATION: self.__m_crowd.m_frame,
@@ -172,7 +151,8 @@ class ModelsPage:
     def m_whose(self, name: str) -> bool:
         """Draw the best network of the training or of its newest generation from now on."""
         try:
-            self.__m_whose, self.__m_generation, self.__m_drawn = name, -1, None
+            self.__m_whose = name
+            self.__m_forget()
             if self.__m_view.get() == self.POPULATION:
                 self.__m_view.set(self.PROGRESS)
             return self.m_refresh()
@@ -185,7 +165,7 @@ class ModelsPage:
         """Show the chart that is picked."""
         try:
             name, gru = self.__m_view.get(), self.__m_is_gru()
-            picked = self.__m_generation >= 0 or name == self.POPULATION
+            picked = self.__m_generation >= 0 or self.__m_batch or name == self.POPULATION
             whose = "" if picked else self.__m_whose  # another network is drawn: neither is on
             if self.__m_switch.get() != whose:
                 self.__m_switch.set(whose)
@@ -215,7 +195,7 @@ class ModelsPage:
         """Show another of the six networks, and one of its trainings or the newest."""
         try:
             self.__m_column, self.__m_picked = column, key or self.NEWEST
-            self.__m_generation, self.__m_drawn = -1, None
+            self.__m_forget()
             return self.m_refresh()
         except Exception:
             return False
@@ -225,7 +205,8 @@ class ModelsPage:
     def m_pick(self, key: str) -> bool:
         """Show a training."""
         try:
-            self.__m_picked, self.__m_generation, self.__m_drawn = key, -1, None
+            self.__m_picked = key
+            self.__m_forget()
             return self.m_refresh()
         except Exception:
             return False
@@ -247,7 +228,7 @@ class ModelsPage:
             self.__m_view.set(name)
             self.__m_drawn = None
             if name == self.POPULATION:
-                self.__m_generation = -1
+                self.__m_forget()
             return self.m_refresh()
         except Exception:
             return False
@@ -259,12 +240,13 @@ class ModelsPage:
         try:
             if self.__m_entry is None or index == self.__m_generation:
                 return False
+            self.__m_forget()
             if self.__m_picked == self.NEWEST:  # stay here when the next training begins
                 self.__m_picked = self.__m_entry["key"]
             self.__m_generation, self.__m_drawn = index, None
             if self.__m_view.get() == self.POPULATION:
                 self.__m_view.set(self.WINNERS)
-            self.__m_table.m_select(index)
+            self.__m_lists.m_table.m_select(index)
             return self.m_refresh()
         except Exception:
             return False
@@ -300,19 +282,20 @@ class ModelsPage:
                        for one in self.__m_history.m_entries(column)]
             found = self.__m_choose(entries)
             self.__m_entry = entry = found and Models_Scored(found, column, rows, now)
-            self.__m_show_trainings(entries)
+            self.__m_trainings.m_show(
+                Models_Trainings(entries, self.NEWEST, self.FRONT), self.__m_picked)
             self.__m_place()
             if entry is None:
                 self.__m_title.configure(text="")
                 self.__m_facts.configure(text="Its trainings appear here once they begin.")
-                self.__m_table.m_show("", [])
+                self.__m_lists.m_show(None, [])
                 self.__m_progress.m_show([])
                 self.__m_scores.m_show([])
                 self.__m_network.m_show(None, self.NOTHING)
                 return True
             row = self.__m_history.m_row(entry, self.__m_column)
             self.__m_records = self.__m_store.m_read_history(Path(entry["folder"]))
-            self.__m_table.m_show(entry["key"], self.__m_records)
+            self.__m_lists.m_show(entry, self.__m_records, row)
             name = self.__m_view.get()
             if name == self.PROGRESS:
                 same = [one for one in entries if one["program"] == entry["program"]
@@ -325,37 +308,18 @@ class ModelsPage:
                 again, self.__m_drawn = self.__m_drawn != name, name
                 return self.__m_crowd.m_show(row, self.__m_records, again)
             else:
-                self.__m_show_grus()
+                self.__m_grus.m_show(Path(entry["folder"]), self.__m_drawn is None)
             return self.__m_draw(entry, row)
         except Exception:
             return False
         finally:
             pass
 
-    def __m_show_trainings(self, entries: list[dict[str, Any]]) -> bool:
-        """Fill the list on the left, program by program."""
-        try:
-            lines: list[tuple[str, tuple[str, ...], str]] = [
-                (self.NEWEST, ("Newest, followed", "", ""), "quiet"),
-                (self.FRONT, ("Front runner", "", ""), "good"),
-            ]
-            before = 0
-            for entry in entries:
-                number = entry["program"]
-                if number != before:
-                    head = f"Program {number}"
-                    lines.append((f"{PickList.HEAD}{number}", (head, "", ""), "head"))
-                    before = number
-                lines.append(Models_Line(entry))
-            return self.__m_trainings.m_show(lines, self.__m_picked)
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_draw(self, entry: dict[str, Any], row: dict[str, Any]) -> bool:
         """Draw the front runner of the training, or the winner of the picked generation."""
         try:
+            if self.__m_batch is not None:
+                return self.__m_draw_batch(entry, row, *self.__m_batch)
             index = self.__m_generation
             winner = 0 <= index < len(self.__m_records) and "step" not in self.__m_records[index]
             newest = not winner and self.__m_whose == self.GENERATION
@@ -465,35 +429,60 @@ class ModelsPage:
         finally:
             pass
 
-    def __m_show_grus(self) -> bool:
-        """List every GRU of the shown training."""
+    def __m_pick_gru(self, title: str, facts: str, network: dict[str, Any]) -> bool:
+        """Draw one of the GRUs."""
         try:
-            folder = Path(self.__m_entry["folder"]) if self.__m_entry else Path()
-            count = len(list((folder / CandidateLog.FOLDER).glob("*.json")))
-            if self.__m_drawn is None or count != len(self.__m_candidates):
-                self.__m_candidates = CandidateLog(folder).m_read()
-            best = min((one["error"] for one in self.__m_candidates), default=0.0)
-            return self.__m_grus.m_show([
-                (str(place), (f"Generation {one['generation']}, network {one['place']}",
-                              f"{one['error']:.3f}", str(one["origin"])),
-                 "good" if one["error"] == best else "")
-                for place, one in enumerate(self.__m_candidates)
-            ])
+            self.__m_title.configure(text=title)
+            self.__m_facts.configure(text=facts)
+            self.__m_network.m_show(Network_From_Model(network))
+            return True
         except Exception:
             return False
         finally:
             pass
 
-    def __m_pick_gru(self, key: str) -> bool:
-        """Draw one of the GRUs."""
+    def m_batch(self, batch: int, generation: int) -> bool:
+        """Draw the best network that a batch, from 0, had in a generation."""
         try:
-            one = self.__m_candidates[int(key)]
+            if self.__m_entry is None:
+                return False
+            if self.__m_picked == self.NEWEST:  # stay here when the next training begins
+                self.__m_picked = self.__m_entry["key"]
+            self.__m_batch, self.__m_generation, self.__m_drawn = (batch, generation), -1, None
+            if self.__m_view.get() == self.POPULATION:
+                self.__m_view.set(self.PROGRESS)
+            return self.m_refresh()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_draw_batch(
+        self, entry: dict[str, Any], row: dict[str, Any], batch: int, generation: int
+    ) -> bool:
+        """Draw the network that was picked in the list of batches."""
+        try:
+            mark = ("batch", entry["key"], batch, generation)
+            if mark == self.__m_drawn:
+                return True
+            self.__m_drawn, folder = mark, Path(entry["folder"])
+            pages = BatchLog.s_Read(folder, generation)[batch : batch + 1]
             self.__m_title.configure(
-                text=f"GRU of generation {one['generation']}, network {one['place']}"
-            )
-            self.__m_facts.configure(text=f"Error {one['error']:.3f}\nCame from {one['origin']}")
-            self.__m_network.m_show(Network_From_Model(one))
+                text=f"{row['name']} \u00b7 batch {batch + 1}, generation {generation:,}")
+            self.__m_facts.configure(text=Models_Batch(entry, pages))
+            self.__m_network.m_show(Network_From_Genome(
+                pages[0]["network"], MethodHandover.s_Times(folder)) if pages else None, self.LOST)
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_forget(self) -> bool:
+        """Follow the training again instead of a network that was picked."""
+        try:
+            self.__m_generation, self.__m_batch, self.__m_drawn = -1, None, None
+            return self.__m_lists.m_batches.m_clear()
         except Exception:
             return False
         finally:

@@ -14,6 +14,7 @@ import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
+from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -251,10 +252,11 @@ def Formant_Errors(
     """
     try:
         errors, large = np.zeros(len(members)), Population_Outliers(members)
-        began, leader = time.perf_counter(), None
+        began, leader, log = time.perf_counter(), None, None
         if link is not None:
             number = int(link.m_read_status().get("generation", 0))
-            leader = GenerationLeader(link, number, len(members))
+            leader, log = GenerationLeader(link, number, len(members)), BatchLog(
+                link.m_path, number)
         for done, (group, batch) in enumerate(zip(groups, batches, strict=True)):
             if link is not None:
                 pace = (time.perf_counter() - began) / max(1, done)
@@ -269,8 +271,10 @@ def Formant_Errors(
             if lost.any() and not lost.all():
                 worst = errors[group[~lost]].max()
                 errors[group[lost]] = worst + evaluator.INVALID_MARGIN
-            if leader is not None:
-                leader.m_add([members[index] for index in group], errors[group], True)
+            if leader is not None and log is not None:
+                part = [members[index] for index in group]
+                log.m_add(part, errors[group])
+                leader.m_add(part, errors[group], True)
         return errors
     except Exception:
         raise

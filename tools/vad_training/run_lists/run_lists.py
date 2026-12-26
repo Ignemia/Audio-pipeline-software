@@ -1,0 +1,84 @@
+"""What stands next to a network: its facts and generations, or the batches of its training."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from tools.vad_training.batch_view import BatchView
+from tools.vad_training.generation_table import GenerationTable
+from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.torch_module_host import TorchModuleHost
+
+
+class RunLists:
+    """One of two tabs; the owner places m_frame."""
+
+    NETWORK: str = "Network"
+    BATCHES: str = "Batches"
+    HIDDEN: tuple[str, ...] = ("batch",)  # which sounds: the other tab tells that better
+
+    def __init__(
+        self, parent: Any, on_generation: Callable[[int], Any],
+        on_batch: Callable[[int, int], Any],
+    ) -> None:
+        """Build both tabs."""
+        try:
+            ui: Any = TorchModuleHost().m_require("customtkinter")
+            self.m_frame: Any = ui.CTkFrame(parent, fg_color="transparent")
+            self.m_frame.grid_columnconfigure(0, weight=1)
+            self.m_frame.grid_rowconfigure(2, weight=1)
+            self.__m_tabs: Any = ui.CTkSegmentedButton(
+                self.m_frame, values=[self.NETWORK, self.BATCHES], command=self.m_turn,
+                font=T.s_Font(12), fg_color=T.RAISED, selected_color=T.ACCENT,
+                selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.RAISED,
+            )
+            self.__m_tabs.grid(row=0, column=0, sticky="w", pady=(0, 8))
+            self.m_facts: Any = ui.CTkLabel(
+                self.m_frame, text="", font=T.s_Font(12), text_color=T.TEXT, justify="left",
+                anchor="nw", wraplength=270,
+            )
+            self.m_table: GenerationTable = GenerationTable(
+                self.m_frame, on_generation, self.HIDDEN)
+            self.m_batches: BatchView = BatchView(self.m_frame, on_batch)
+            self.__m_shown: tuple[Any, ...] = ()
+            self.m_turn(self.NETWORK)
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize RunLists: {exc}") from exc
+        finally:
+            pass
+
+    def m_turn(self, name: str) -> bool:
+        """Show a tab."""
+        try:
+            self.__m_tabs.set(name)
+            batches = name == self.BATCHES
+            for widget in (self.m_facts, self.m_table.m_frame, self.m_batches.m_frame):
+                widget.grid_remove()
+            if batches:  # it needs the room, and tells error and size itself
+                self.m_batches.m_frame.grid(row=1, column=0, rowspan=2, sticky="nsew")
+            else:
+                self.m_facts.grid(row=1, column=0, sticky="ew", pady=(0, 8))
+                self.m_table.m_frame.grid(row=2, column=0, sticky="nsew")
+            return self.m_batches.m_show(*self.__m_shown) if batches and self.__m_shown else True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_show(
+        self, entry: dict[str, Any] | None, records: list[dict[str, Any]],
+        row: dict[str, Any] | None = None,
+    ) -> bool:
+        """Show a training as it stands; None: there is none."""
+        try:
+            self.m_table.m_show(entry["key"] if entry else "", records)
+            self.__m_shown = (
+                Path(entry["folder"]) if entry else Path(), records,
+                (row or {}).get("status") or {}, (row or {}).get("state") in ("running", "paused"))
+            if self.__m_tabs.get() != self.BATCHES:
+                return True
+            return self.m_batches.m_show(*self.__m_shown)
+        except Exception:
+            return False
+        finally:
+            pass

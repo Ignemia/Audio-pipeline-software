@@ -11,6 +11,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
@@ -246,6 +247,7 @@ class FormantNeatTrainer:
                 "improved": improved,
                 "batch": self.__m_batch_number,
                 "batches": self.__m_group_best,
+                "batch_sizes": BatchLog.s_Sizes(self.__m_folder, self.__m_generation),
                 "hand_made": self.__m_living.reproduction.m_is_descendant(members[order[0]].key),
                 "liked": self.__m_living.reproduction.m_likes.m_is_family(members[order[0]].key),
             }

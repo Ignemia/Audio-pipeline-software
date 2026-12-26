@@ -18,8 +18,10 @@ class GenerationTable:
     )
     MINE: str = "#fbbf24"
 
-    def __init__(self, parent: Any, on_pick: Callable[[int], Any]) -> None:
-        """Build the list with its scrollbar; the owner places m_frame."""
+    def __init__(
+        self, parent: Any, on_pick: Callable[[int], Any], hidden: tuple[str, ...] = ()
+    ) -> None:
+        """Build the list with its scrollbar, without the hidden columns; the owner places it."""
         try:
             ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_on_pick: Callable[[int], Any] = on_pick
@@ -30,6 +32,7 @@ class GenerationTable:
             self.__m_table: Any = ttk.Treeview(
                 self.m_frame, columns=[name for name, _, _ in self.COLUMNS], show="headings",
                 style="Monitor.Treeview", selectmode="browse",
+                displaycolumns=[name for name, _, _ in self.COLUMNS if name not in hidden],
             )
             for name, title, width in self.COLUMNS:
                 self.__m_table.heading(name, text=title, anchor="w")

@@ -12,6 +12,7 @@ from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.model_card import ModelCard
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.pick_list import PickList
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.program_cell import ProgramCell
 from tools.vad_training.shown_schemes import ShownSchemes
@@ -366,6 +367,21 @@ def Models_Leader(entry: dict[str, Any], page: dict[str, Any]) -> str:
         pass
 
 
+def Models_Batch(entry: dict[str, Any], pages: list[dict[str, Any]]) -> str:
+    """Return what is known about the best network of a batch; pages holds it, if it was kept."""
+    try:
+        lines = [part for page in pages for part in (
+            f"Error {page['error']:.3f} on the sounds of this batch",
+            f"{page['neurons']:,} neurons, {page['links']:,} connections",
+            f"Best of {page['tested']:,} networks")]
+        return "\n".join([*lines, entry["method"], "", "The points here are measured only for "
+                          "the best of the runner."])
+    except (KeyError, TypeError):
+        return ""
+    finally:
+        pass
+
+
 def Models_Switch(ui: Any, parent: Any, names: list[str], command: Any) -> Any:
     """Return a row of buttons of which one is on."""
     try:
@@ -374,6 +390,47 @@ def Models_Switch(ui: Any, parent: Any, names: list[str], command: Any) -> Any:
             selected_color=T.ACCENT, selected_hover_color=T.ACCENT_LIGHT,
             unselected_color=T.RAISED,
         )
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Models_Panel(ui: Any, parent: Any, column: int, pad: tuple[int, int], width: int = 0) -> Any:
+    """Return a rounded panel in the lower part of the page."""
+    try:
+        panel = ui.CTkFrame(
+            parent, fg_color=T.PANEL, corner_radius=12, border_width=1, border_color=T.BORDER,
+            width=width or 200,
+        )
+        panel.grid(row=1, column=column, sticky="nsew", padx=pad)
+        panel.grid_columnconfigure(0, weight=1)
+        if width:
+            panel.grid_propagate(False)
+        return panel
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Models_Trainings(
+    entries: list[dict[str, Any]], newest: str, front: str
+) -> list[tuple[str, tuple[str, ...], str]]:
+    """Return the lines of the list on the left, program by program."""
+    try:
+        lines: list[tuple[str, tuple[str, ...], str]] = [
+            (newest, ("Newest, followed", "", ""), "quiet"),
+            (front, ("Front runner", "", ""), "good"),
+        ]
+        before = 0
+        for entry in entries:
+            number = entry["program"]
+            if number != before:
+                lines.append((f"{PickList.HEAD}{number}", (f"Program {number}", "", ""), "head"))
+                before = number
+            lines.append(Models_Line(entry))
+        return lines
     except Exception:
         raise
     finally:
