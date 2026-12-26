@@ -1,1 +1,1 @@
-{"class_id":301,"class_name":"InputPortRole","file":"src/dsp_graph/enums.py","methods":{}}
+{"class_id":301,"class_name":"NodeRegistryConstants","file":"src/dsp_core/node_registry_constants/node_registry_constants.py","methods":{}}

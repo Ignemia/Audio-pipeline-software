@@ -1,21 +1,7 @@
 // Port of the legacy EQ band helpers (log frequency grid, Hz formatting/parsing, gain resampling).
-export function generateLogFrequencies(count: number): number[] {
-  const minF = 31.25;
-  const maxF = 16000;
-  const freqs: number[] = [];
-  for (let i = 0; i < count; i++) {
-    const ratio = count <= 1 ? 0 : i / (count - 1);
-    const rawF = minF * Math.pow(maxF / minF, ratio);
-    let rounded: number;
-    if (rawF < 100) rounded = Math.round(rawF);
-    else if (rawF < 1000) rounded = Math.round(rawF / 5) * 5;
-    else if (rawF < 10000) rounded = Math.round(rawF / 50) * 50;
-    else rounded = Math.round(rawF / 100) * 100;
-    freqs.push(rounded);
-  }
-  return freqs;
-}
+import { EQ_MAX_HZ, EQ_MIN_HZ, EQ_SPACING_HZ, MAX_BANDS, MIN_BANDS, NAMED_BANDS } from '../constants/eqLimits.ts';
 
+/** A frequency in Hz, from 1000 on in k. */
 export function formatHz(hz: number): string {
   if (hz >= 1000) {
     const k = hz / 1000;
@@ -24,25 +10,40 @@ export function formatHz(hz: number): string {
   return Math.round(hz).toString();
 }
 
+/** A frequency with its unit, for screen readers. */
+export function spokenHz(hz: number): string {
+  const text = formatHz(hz);
+  return text.endsWith('k') ? `${text.slice(0, -1)} kHz` : `${text} Hz`;
+}
+
+/** Reads typed text such as "80", "80 Hz" or "1.2k" and keeps it inside the range. */
 export function parseHz(input: string | number): number {
-  if (typeof input === 'number') return Math.max(20, Math.min(20000, Math.round(input)));
+  if (typeof input === 'number') return Math.max(EQ_MIN_HZ, Math.min(EQ_MAX_HZ, Math.round(input)));
   const str = String(input).trim().toLowerCase();
   const mult = str.includes('k') ? 1000 : 1;
   let val = parseFloat(str.replace(/[^\d.]/g, '')) * mult;
   if (isNaN(val) || val <= 0) val = 1000;
-  return Math.max(20, Math.min(20000, Math.round(val)));
+  return Math.max(EQ_MIN_HZ, Math.min(EQ_MAX_HZ, Math.round(val)));
 }
 
+/** The frequency meant by the text of a band box; unchanged text keeps the unrounded value. */
+export function typedFrequency(current: number, text: string): number {
+  return text.trim() === formatHz(current) ? current : parseHz(text);
+}
+
+/** The gains of a curve at other frequencies, straight between its points on the log axis. */
 export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: number[]): number[] {
+  if (oldFreqs.length === 0 || oldGains.length === 0) return new Array<number>(newFreqs.length).fill(0);
   const out: number[] = [];
   for (const f of newFreqs) {
     let g = 0;
     if (f <= oldFreqs[0]) g = oldGains[0];
-    else if (f >= oldFreqs[oldFreqs.length - 1]) g = oldGains[oldFreqs.length - 1];
+    else if (f >= oldFreqs[oldFreqs.length - 1]) g = oldGains[oldGains.length - 1];
     else {
       for (let j = 0; j < oldFreqs.length - 1; j++) {
         if (f >= oldFreqs[j] && f <= oldFreqs[j + 1]) {
-          const t = (Math.log10(f) - Math.log10(oldFreqs[j])) / (Math.log10(oldFreqs[j + 1]) - Math.log10(oldFreqs[j]));
+          const denom = Math.log10(oldFreqs[j + 1]) - Math.log10(oldFreqs[j]);
+          const t = Number.isFinite(denom) && denom !== 0 ? (Math.log10(f) - Math.log10(oldFreqs[j])) / denom : 0;
           g = oldGains[j] + t * (oldGains[j + 1] - oldGains[j]);
           break;
         }
@@ -53,14 +54,40 @@ export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: 
   return out;
 }
 
-export function clampBandFrequency(freqs: number[], index: number, parsed: number): number {
-  const n = freqs.length;
-  let fMin = index > 0 ? Math.round(freqs[index - 1] * 1.05 + 1) : 20;
-  let fMax = index < n - 1 ? Math.round(freqs[index + 1] * 0.95 - 1) : 20000;
-  if (fMin >= fMax) {
-    fMin = index > 0 ? freqs[index - 1] + 1 : 20;
-    fMax = index < n - 1 ? freqs[index + 1] - 1 : 20000;
-    if (fMin >= fMax) fMin = fMax;
-  }
-  return Math.max(fMin, Math.min(fMax, parsed));
+/** Band frequencies for a band count (DSP_SPECIFICATION 8.1). */
+export function bandFrequencies(count: number): number[] {
+  const clamped = Math.max(MIN_BANDS, Math.min(MAX_BANDS, Math.round(count)));
+  const named = NAMED_BANDS[clamped];
+  if (named) return [...named];
+  return Array.from({ length: clamped }, (_, i) =>
+    Math.round(EQ_MIN_HZ * Math.pow(EQ_MAX_HZ / EQ_MIN_HZ, i / (clamped - 1)) * 100) / 100);
+}
+
+/** The per-band parameters, which the backend only accepts with one common length. */
+export interface EqBandLists {
+  bandCount: number;
+  frequencies: number[];
+  gains: number[];
+  slopes: number[];
+  slopeManual: number[];
+}
+
+/** Band lists without any slope set by hand. */
+function listsFor(frequencies: number[], gains: number[]): EqBandLists {
+  const none = new Array<number>(frequencies.length).fill(0);
+  return { bandCount: frequencies.length, frequencies, gains, slopes: none, slopeManual: [...none] };
+}
+
+/** The current curve resampled to a new band count. */
+export function bandLists(oldFreqs: number[], oldGains: number[], count: number): EqBandLists {
+  const next = bandFrequencies(Math.max(MIN_BANDS, Math.min(MAX_BANDS, count)));
+  return listsFor(next, resampleGains(oldFreqs, oldGains, next));
+}
+
+/** A typed or dragged frequency kept inside the range and between its neighbours. */
+export function clampBandFrequency(freqs: number[], index: number, wanted: number): number {
+  const low = index > 0 ? Math.ceil((freqs[index - 1] + EQ_SPACING_HZ) * 100) / 100 : EQ_MIN_HZ;
+  const high = index < freqs.length - 1 ? Math.floor((freqs[index + 1] - EQ_SPACING_HZ) * 100) / 100 : EQ_MAX_HZ;
+  if (low > high) return freqs[index];
+  return Math.max(low, Math.min(high, wanted));
 }

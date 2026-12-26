@@ -1,0 +1,25 @@
+"""Curve points: x = log2 Hz, y = dB, slopes and manual flags."""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class CurveKnots:
+    """Curve points: x = log2 Hz, y = dB, slopes and manual flags."""
+
+    m_x: np.ndarray
+    m_y: np.ndarray
+    m_slopes: np.ndarray
+    m_manual: np.ndarray
+
+    def m_flat(self, query_x: np.ndarray) -> np.ndarray:
+        """Level for fewer than two points: the single gain, or 0 dB without any."""
+        try:
+            level = float(self.m_y[0]) if len(self.m_y) else 0.0
+            return np.full(np.shape(query_x), level)
+        except Exception as exc:
+            raise RuntimeError("CurveKnots.m_flat failed") from exc
+        finally:
+            pass

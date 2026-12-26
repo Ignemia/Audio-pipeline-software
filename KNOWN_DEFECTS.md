@@ -68,7 +68,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 #### Technical Root-Cause Hypotheses
 1. **Self-Monitoring Round-Trip Latency & Closed-Loop Vocal Recirculation**:
    Browser Web Audio monitoring (`BrowserAudioStreamService` + `MonitorRingProcessor` buffering + OS/WASAPI output) introduces ~60–110 ms of round-trip latency. While speaking continuously, the delayed cleaned voice from the speakers overlaps with ongoing near-end speech (continuous double-talk), limiting PBFDAF convergence rate and allowing residual vocal energy to re-enter the mic.
-2. **Non-Linear Noise Gate Upstream of AEC (`input -> gate -> aec -> output`)** *(note 2026-12-09: the current default chain is again `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output`, a user decision (entries 20261208-002/003) that is not re-litigated; this hypothesis stays open for the live re-test)*:
+2. **Non-Linear Noise Gate Upstream of AEC (`input -> gate -> aec -> output`)** *(note 2026-12-09: the current default chain is again `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output`, a user decision (entries 20261208-002/003) that is not re-litigated; this hypothesis stays open for the live re-test)*:
    Because `NoiseGateNode` currently sits upstream of `EchoCancellationNode`, gate `ATTACK`/`RELEASE` gain envelopes non-linearly modulate speaker echo before AEC sees it, and speaker echo above threshold can hold or re-trigger the gate open.
 3. **Click-to-Audition Solo Bypass**:
    Opening a node settings popup (`Mic Input` or `Noise Gate`) while Monitor is ON switches live monitoring to Solo Audition (`input` or `input -> gate`), bypassing `EchoCancellationNode` until the popup is closed.
@@ -464,7 +464,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 #### Observed Behavior
 - Quiet speech and whispers are not detected as speech, so the speech gate does not open.
-- The intended use (whisper into the mic and let the compressor make it louder) does not work: the compressor sits after the speech gate (`input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output`) and never receives the whisper.
+- The intended use (whisper into the mic and let the compressor make it louder) does not work: the compressor sits after the speech gate (`input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output`) and never receives the whisper.
 - The opposite also happens (user report, same day): now and then the gate opens on a quiet non-speech noise, although it is not speech and should fail the Minimum Speech Time (`onsetMs`). The limiter and compressor then make that quiet noise loud.
 
 #### Expected Behavior (reference setup: streamer in a room that is not silent)

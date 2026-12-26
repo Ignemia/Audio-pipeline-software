@@ -88,6 +88,7 @@ class SettingsExportSections(TextEnum):
     NODES = "nodes"
     EDGES = "edges"
     POSITIONS = "positions"
+    EQ_PRESETS = "eq_presets"
 
     def m_get_selector(self) -> str:
         """Return the selector name a caller uses to request this section."""
@@ -107,6 +108,8 @@ class SettingsExportSections(TextEnum):
                 return SettingsJsonKeys.NODES
             if self == SettingsExportSections.EDGES:
                 return SettingsJsonKeys.GRAPH
+            if self == SettingsExportSections.EQ_PRESETS:
+                return SettingsJsonKeys.EQ_PRESETS
             return SettingsJsonKeys.LAYOUT
         except Exception:
             return SettingsJsonKeys.LAYOUT
@@ -117,7 +120,7 @@ class SettingsExportSections(TextEnum):
     def s_GetOrdered(cls) -> tuple["SettingsExportSections", ...]:
         """Return sections in canonical document emission order."""
         try:
-            return (cls.GLOBAL, cls.NODES, cls.EDGES, cls.POSITIONS)
+            return (cls.GLOBAL, cls.NODES, cls.EDGES, cls.POSITIONS, cls.EQ_PRESETS)
         except Exception:
             return ()
         finally:

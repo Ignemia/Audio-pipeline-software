@@ -9,10 +9,12 @@ from src.dsp_math.dsp_constants import DspConstants
 class BiquadSosCascade:
     """Float64 Direct Form II Transposed second-order section IIR cascade."""
 
+    SOS_COLUMNS: int = 6  # b0, b1, b2, a0, a1, a2
+
     def __init__(self) -> None:
         """Initialize empty SOS coefficient and state arrays."""
         try:
-            self.__m_sos: np.ndarray = np.empty((0, 6), dtype=np.float64)
+            self.__m_sos: np.ndarray = np.empty((0, self.SOS_COLUMNS), dtype=np.float64)
             self.__m_zi: np.ndarray = np.empty((0, 2), dtype=np.float64)
             self.__m_sections: int = 0
         except Exception as exc:
@@ -26,7 +28,7 @@ class BiquadSosCascade:
             if sos is None:
                 return False
             arr = np.asarray(sos, dtype=np.float64)
-            if arr.ndim != 2 or arr.shape[1] != 6:
+            if arr.ndim != 2 or arr.shape[1] != self.SOS_COLUMNS:
                 return False
             sec = int(arr.shape[0])
             if sec == self.__m_sections:

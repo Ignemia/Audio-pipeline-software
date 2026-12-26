@@ -14,6 +14,13 @@ from src.config.enums import (
 )
 from src.config.environment_constants import EnvironmentConstants
 from src.config.environment_json_keys import EnvironmentJsonKeys
+from src.config.eq_curve_import_rules import EqCurveImportRules
+from src.config.eq_own_preset import EqOwnPreset
+from src.config.eq_preset_library_constants import EqPresetLibraryConstants
+from src.config.eq_preset_library_model import EqPresetLibraryModel
+from src.config.eq_preset_library_service import EqPresetLibraryService
+from src.config.eq_preset_rules import EqPresetRules
+from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.import_classification import ImportClassification
@@ -69,6 +76,13 @@ __all__ = [
     "UsageProfile",
     "UsageProfileCatalog",
     "UsageProfileService",
+    "EqCurveImportRules",
+    "EqOwnPreset",
+    "EqPresetLibraryConstants",
+    "EqPresetLibraryModel",
+    "EqPresetLibraryService",
+    "EqPresetRules",
+    "EqPresetSectionReader",
     "StorageOrigin",
     "SettingsExportSections",
     "ImportAction",

@@ -7,6 +7,7 @@ from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.audio_stream_constants import AudioStreamConstants
 from src.api.base_api_controller import BaseApiController
+from src.api.base_sse_stream_service import BaseSseStreamService
 from src.api.browser_audio_stream_service import BrowserAudioStreamService
 from src.api.controller_constants import ControllerConstants
 from src.api.debug_controller import DebugController
@@ -15,6 +16,7 @@ from src.api.denoise_controller import DenoiseController
 from src.api.device_controller import DeviceController
 from src.api.engine_control_controller import EngineControlController
 from src.api.enums import HttpMethod, HttpServerStatus
+from src.api.eq_preset_controller import EqPresetController
 from src.api.graph_controller import GraphController
 from src.api.graph_edge_parser import GraphEdgeParser
 from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
@@ -37,9 +39,12 @@ from src.api.profile_controller import ProfileController
 from src.api.recording_controller import RecordingController
 from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
 from src.api.settings_controller import SettingsController
+from src.api.spectrum_stream_constants import SpectrumStreamConstants
+from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
+from src.api.sse_stream_constants import SseStreamConstants
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_controller import TelemetryController
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
@@ -60,12 +65,14 @@ __all__ = [
     "ApiRouter",
     "AudioStreamConstants",
     "BaseApiController",
+    "BaseSseStreamService",
     "BrowserAudioStreamService",
     "ControllerConstants",
     "DebugController",
     "DebugRouteConstants",
     "DeviceController",
     "EngineControlController",
+    "EqPresetController",
     "GraphController",
     "GraphEdgeParser",
     "GraphEdgeParserConstants",
@@ -93,11 +100,14 @@ __all__ = [
     "ResonantHttpRequestHandler",
     "ProfileController",
     "SettingsController",
+    "SpectrumStreamConstants",
+    "SpectrumStreamService",
     "SseClientChannel",
     "SseClientRegistry",
     "SsePacketSerializer",
     "StaticAssetService",
     "TelemetryController",
+    "SseStreamConstants",
     "TelemetryStreamConstants",
     "TelemetryStreamPacketKeys",
     "TelemetryStreamService",

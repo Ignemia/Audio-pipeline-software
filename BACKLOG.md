@@ -8,6 +8,36 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Finish testing the visual equalizer (M14)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented, code reviewed; unit, API, integration and smoke tests pass (2026-12-24).
+- **Manual tests:** Test Case 29
+- **Issues:** none
+
+## Listen to the equalizer voice presets (M14 Task 14-002)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented, code reviewed and automatically tested on 2026-12-24. The High curves were never heard on a real high voice.
+- **Manual tests:** Test Case 31
+- **Issues:** none
+
+## Finish testing the live spectrum (M15)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented, code reviewed; unit, API, integration and smoke tests pass (2026-12-24).
+- **Covers:** the live spectrum behind the equalizer curve, the **Spectrum** and **View A/B** buttons
+- **Manual tests:** Test Case 30
+- **Issues:** none
+
+## Compare the load of the live spectrum on an idle computer (M15)
+
+- **Tag:** `Manual testing pending`
+- **State:** measured on 2026-12-24 with the real audio load and the spectrum viewer open, but not on an idle computer: median +0.2 ms per 10.7 ms block, deadline misses 45 against 29 in 16 runs of 9 s, no under- or overruns.
+- **Covers:** the same comparison, with and without the viewer, while nothing else runs. If audio suffers, the rate drops to 20 Hz.
+- **Manual tests:** [`m15_live_spectrum_plan.md`](./docs/plans/m15_live_spectrum_plan.md), section "Risks"
+- **Issues:** none
+
 ## Check the AI Denoise panel and the Inworld install (M16 Tasks 16-001, 16-002)
 
 - **Tag:** `Manual testing pending`

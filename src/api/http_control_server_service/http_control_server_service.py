@@ -12,6 +12,7 @@ from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_server_constants import HttpServerConstants
 from src.api.i_recording_file_resolver import IRecordingFileResolver
 from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
+from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_service import TelemetryStreamService
 from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
@@ -33,6 +34,7 @@ class HttpControlServerService:
         telemetry_stream: TelemetryStreamService | None = None,
         origin_guard: HostOriginGuard | None = None,
         vad_hook: VadHookBroadcasterService | None = None,
+        spectrum_stream: SpectrumStreamService | None = None,
     ) -> None:
         """Configure bind address, static root, router, PCM and telemetry streams, and guard."""
         try:
@@ -56,6 +58,7 @@ class HttpControlServerService:
             self.__m_telemetry_stream: TelemetryStreamService | None = telemetry_stream
             self.__m_origin_guard: HostOriginGuard | None = origin_guard
             self.__m_vad_hook: VadHookBroadcasterService | None = vad_hook
+            self.__m_spectrum_stream: SpectrumStreamService | None = spectrum_stream
             self.__m_shutdown_flag: threading.Event = threading.Event()
             self.__m_server: http.server.ThreadingHTTPServer | None = None
             self.__m_thread: threading.Thread | None = None
@@ -133,6 +136,7 @@ class HttpControlServerService:
                     "telemetry_stream": self.__m_telemetry_stream,
                     "origin_guard": self.__m_origin_guard,
                     "vad_hook": self.__m_vad_hook,
+                    "spectrum_stream": self.__m_spectrum_stream,
                     "timeout": self.__m_keep_alive_timeout_s,
                 },
             )
@@ -157,6 +161,9 @@ class HttpControlServerService:
                 handler_cls,
             )
             self.__m_server.daemon_threads = True
+            # Only opens the door; allowed before serving, so no early viewer gets a 503.
+            if self.__m_spectrum_stream is not None:
+                self.__m_spectrum_stream.m_start()
 
             self.__m_thread = threading.Thread(
                 target=self.__m_server.serve_forever,
@@ -176,6 +183,11 @@ class HttpControlServerService:
                 f"serving {self.__m_mockup_dir}",
             )
         except OSError as exc:
+            if self.__m_spectrum_stream is not None:
+                self.__m_spectrum_stream.m_stop()
+            if self.__m_server is not None:
+                self.__m_server.server_close()
+                self.__m_server = None
             self.__m_status = HttpServerStatus.ERROR
             return ServiceResult.s_Err(
                 f"Failed to start HTTP server on {self.__m_host}:{self.__m_port}: {exc}",
@@ -198,6 +210,8 @@ class HttpControlServerService:
             self.__m_shutdown_flag.set()
             if self.__m_telemetry_stream is not None:
                 self.__m_telemetry_stream.m_stop()
+            if self.__m_spectrum_stream is not None:
+                self.__m_spectrum_stream.m_stop()
 
             self.__m_server.shutdown()
             self.__m_server.server_close()

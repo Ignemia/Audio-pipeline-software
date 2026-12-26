@@ -125,9 +125,7 @@ class TestBypassClickContract:
     def test_t_byp_22_the_meter_hears_a_hard_switch(self, node_id: str) -> None:
         """T-BYP-22: control: the same node with HardBypassSwitch fails the T-BYP-14 limit."""
         try:
-            node = BypassProbe.s_Node(
-                node_id, {"lookaheadMs": 20.0} if node_id == NodeIds.GATE else {}
-            )
+            node = BypassProbe.s_Node(node_id, B.AUDIBLE_PARAMS.get(node_id, {}))
             assert node.m_install_bypass_transition(HardBypassSwitch())
             assert max(BypassProbe.s_SwitchClicks(node, B.BLOCK, 1)) > B.MAX_CLICK_DBFS
             assert node.m_install_bypass_transition(BypassCrossfader(B.FS))

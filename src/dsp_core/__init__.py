@@ -32,6 +32,7 @@ from src.dsp_core.i_latency_reporting_node import ILatencyReportingNode
 from src.dsp_core.i_loopback_consumer import ILoopbackConsumer
 from src.dsp_core.i_node_factory import INodeFactory
 from src.dsp_core.i_reference_aware_node import IReferenceAwareNode
+from src.dsp_core.i_response_curve_node import IResponseCurveNode
 from src.dsp_core.i_upstream_gate_aware import IUpstreamGateAware
 from src.dsp_core.i_voice_activity_source import IVoiceActivitySource
 from src.dsp_core.node_fault_constants import NodeFaultConstants
@@ -79,6 +80,7 @@ __all__ = [
     "HardBypassSwitch",
     "IBypassTransition",
     "IReferenceAwareNode",
+    "IResponseCurveNode",
     "IAsyncWorkerNode",
     "IDenoiseStatusSource",
     "IFixedModelNode",

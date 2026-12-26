@@ -37,7 +37,7 @@ class TestPipelineTap:
             plain = self.__m_pipeline().m_process_block(signal).m_get_master_buffer().copy()
             pipe = self.__m_pipeline()
             sink = RecordingAudioTapSink(armed=True)
-            assert pipe.m_set_tap_sink(sink)
+            assert pipe.m_add_tap_sink(sink)
             tapped = pipe.m_process_block(signal).m_get_master_buffer()
             assert np.array_equal(plain, tapped)
             assert [t for t, _ in sink.m_offers] == ["raw", "input", "gain", "output"]
@@ -50,15 +50,15 @@ class TestPipelineTap:
             pass
 
     def test_disarmed_tap_receives_nothing_and_can_be_removed(self) -> None:
-        """A disarmed sink is never offered audio; None removes the sink."""
+        """A disarmed sink is never offered audio; m_remove_tap_sink removes it."""
         try:
             pipe = self.__m_pipeline()
             sink = RecordingAudioTapSink(armed=False)
-            pipe.m_set_tap_sink(sink)
+            pipe.m_add_tap_sink(sink)
             pipe.m_process_block(np.zeros(64, dtype=np.float32))
             assert sink.m_offers == []
             sink.m_armed = True
-            assert pipe.m_set_tap_sink(None)
+            assert pipe.m_remove_tap_sink(sink)
             pipe.m_process_block(np.zeros(64, dtype=np.float32))
             assert sink.m_offers == []
         except Exception:
@@ -71,7 +71,7 @@ class TestPipelineTap:
         try:
             pipe = self.__m_pipeline()
             sink = RecordingAudioTapSink(armed=True)
-            pipe.m_set_tap_sink(sink)
+            pipe.m_add_tap_sink(sink)
             pipe.m_set_audition_selection(AuditionSelection(AuditionMode.SOLO_NODE, ("gain",)))
             pipe.m_process_block(np.full(64, 0.25, dtype=np.float32))
             assert [t for t, _ in sink.m_offers] == ["raw", "input", "gain", "output"]

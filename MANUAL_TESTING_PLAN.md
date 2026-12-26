@@ -241,7 +241,7 @@ Run the DSP contract test suite:
 ### Steps:
 1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
 2. Open `http://127.0.0.1:8765/` and inspect the top bar and canvas.
-3. Click **`+` Add Node** (bottom-left) and try clicking any node that is still locked (as of 2026-12-09 `Noise Gate`, `High-Pass Filter` and `Speech Gate` are implemented and unlocked, `AI Denoise` since 2026-12-22; `Graphic EQ` and `ANC` stay locked).
+3. Click **`+` Add Node** (bottom-left) and try clicking any node that is still locked (as of 2026-12-09 `Noise Gate`, `High-Pass Filter` and `Speech Gate` are implemented and unlocked, `AI Denoise` since 2026-12-22, `Graphic EQ` since M14; `ANC` stays locked).
 4. Open **`Mic Input`** (`input`), verify the **5 Hz DC Offset Blocker** and **Polarity (180° Phase Invert)** controls appear, drag the Gain slider, then click **Cancel**.
 5. Re-open **`Virtual Cable`** (`output`) or **`Mic Input`** (`input`), enable monitoring or adjust Gain, click **⏺ Rec Solo A/B** *inside the popup header*, speak for 3 seconds, click **⏹ Stop** inside the popup, then click **📊 Review ↗**.
 
@@ -303,11 +303,11 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 14: Milestone 11 — 5-State Noise Gate & Default Chain (`input → gate → aec → …`)
 
-**Objective**: Verify `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) in live hardware operation, its default placement in the current default chain `input → gate → aec → hpf → speech_gate → limiter → comp → output` (user decision 20261208-003), dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
+**Objective**: Verify `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) in live hardware operation, its default placement in the current default chain `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output` (user decision 20261208-003), dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
 
 ### Steps:
 1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
-2. Confirm the canvas boots with **at least 4 active nodes** (the current default chain also contains `hpf`, `speech_gate`, `limiter`, `comp`; only the first four are checked here) in exact order: **`Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`**.
+2. Confirm the canvas boots with **at least 4 active nodes** (the current default chain also contains `hpf`, `speech_gate`, `eq`, `limiter`, `comp`; only the first four are checked here) in exact order: **`Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`**.
 3. Enable **🎧 Monitor: ON** in the top bar and click **`Noise Gate`** (`#node-gate`) to open its modal (auto-soloing `input → gate`).
 4. **Basic Mode & Dual-Threshold Live Meter**:
    - Stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`-80.0 dB`**.
@@ -406,9 +406,9 @@ Run the DSP contract test suite:
    { "nodes": { "gate": { "params": { "thresh": -121.5, "bass": 3 } },
                 "eq":   { "params": { "gain": 2 } } } }
    ```
-   and import again. Expect `nodes.gate.params.thresh` → **clamped** to `-80.0` with the bound quoted in the reason, `nodes.gate.params.bass` → **rejected** (unrecognised key), `nodes.eq` → **rejected** (unrecognised node id for this build), and the gate's *other* parameters untouched.
+   and import again. Expect `nodes.gate.params.thresh` → **clamped** to `-80.0` with the bound quoted in the reason, `nodes.gate.params.bass` → **rejected** (unrecognised key), `nodes.eq.params.gain` → **rejected** (unrecognised key), and the gate's *other* parameters untouched.
 8. **Out-of-scope content is skipped, not applied**: import a copy of the raw `settings.json` (or re-add `"ui": { "window_width": 3000 }` and `"graph": { "audition": { "selected_ids": ["gate"] } }` to the file). Expect **skipped** rows for `ui` and `graph.audition` — and verify the browser window is *not* resized and your monitor/audition selection did **not** change.
-9. **Future schema refusal**: set `"schema_version": 5` in a file and import it. Expect an error toast (`↑ Import refused: this file was written by a newer settings version.`), HTTP `400`, the report showing a single `rejected` `schema_version` row, and — critically — **nothing else changed**: re-read `GET /api/settings` and confirm the document and the store revision (`revision` / `save_count`) are exactly what they were before the attempt.
+9. **Future schema refusal**: set `"schema_version": 99` in a file and import it. Expect an error toast (`↑ Import refused: this file was written by a newer settings version.`), HTTP `400`, the report showing a single `rejected` `schema_version` row, and — critically — **nothing else changed**: re-read `GET /api/settings` and confirm the document and the store revision (`revision` / `save_count`) are exactly what they were before the attempt.
 10. **Offline state**: close the server (or open `frontend/webapp/dist/index.html` directly via `file://`) and reload ⚙. Both new buttons are **disabled** with the tooltip `Start the Python backend (python main.py) to export or import settings files.`; clicking does nothing, no exception, no fake download.
 
 ### Expected Results:
@@ -432,7 +432,7 @@ Run the DSP contract test suite:
 ### Steps:
 **A. Controls and sound**
 1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser (`Ctrl+Shift+R`). Use headphones.
-2. Confirm the canvas boots with **8 active nodes** in this order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate → Peak Limiter → Compressor → Virtual Cable`**, and that `High-Pass Filter` shows no lock badge. A chain saved earlier in `settings.json` is kept as it was; if `hpf` is missing from it: add the node with **+ Add Filter → High-Pass Filter**, or start from a fresh config, and continue.
+2. Confirm the canvas boots with **9 active nodes** in this order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate → Graphic EQ → Peak Limiter → Compressor → Virtual Cable`**, and that `High-Pass Filter` shows no lock badge. A chain saved earlier in `settings.json` is kept as it was; if `hpf` is missing from it: add the node with **+ Add Filter → High-Pass Filter**, or start from a fresh config, and continue.
 3. **Presets**: open the `High-Pass Filter` popup. The preset bar lists **`Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)`**, **`Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)`** and **`Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)`**. Apply each one and confirm Cutoff and Slope update to the listed values.
 4. **Rumble test**: with **🎧 Monitor: ON** and the node solo-auditioned, knock lightly on the desk or play a low hum (a phone tone generator at 40 Hz works). Toggle the node's bypass: the thump/hum must drop clearly when the filter is active, and normal speech must sound the same apart from slightly less boom.
 5. **Cutoff sweep**: while speaking continuously, drag **Cutoff** slowly from 20 Hz to 300 Hz and back, then flick it fast end to end. Listen for clicks, zipper noise or pops. A gradual thinning of the voice above roughly 150 Hz is expected; clicks are not.
@@ -453,7 +453,7 @@ Run the DSP contract test suite:
 13. Select only the High-Pass node for audition, click **⏺ Rec A/B**, speak and knock on the desk for 10 seconds, stop, and compare both tracks in **📊 Review A/B**.
 
 ### Expected Results:
-- `hpf` is in `implemented_nodes`, absent from `locked_nodes`, and the compiled order matches `input → gate → aec → hpf → speech_gate → limiter → comp → output`.
+- `hpf` is in `implemented_nodes`, absent from `locked_nodes`, and the compiled order matches `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output`.
 - Presets apply exactly the backend `HpfPresetCatalog` values; the default is 85 Hz / 18 dB/oct.
 - Rumble below the cutoff is audibly reduced; speech above ~150 Hz is unchanged at the 65 / 85 Hz presets.
 - No audible clicks during cutoff sweeps, Q drags or slope changes (automated bounds: ≤ −45 dBFS HF click energy for sweeps, ≤ −50 dBFS for slope changes).
@@ -704,3 +704,50 @@ Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plan
 ### Observed Verification Notes
 - **Live Result**: not run yet (see `BACKLOG.md`).
 
+---
+
+## 🧪 Test Case 29 (BACKLOG.md "Finish testing the visual equalizer (M14)", Task 14-001): Visual Equalizer by Ear and Hand
+
+1. Start the app, connect headphones and open the **Graphic EQ** popup while speaking. All points start at 0 dB.
+2. Drag single points up and down. The sound follows during the drag, without clicks.
+3. Drag the first point to the bottom (tag **HP**), the last (**LP**) and a middle one (**CUT**). Those bands
+   become inaudible and are shaded.
+4. Switch **Bands** between 7, 10, 15 and a typed number from 3 to 32. The curve shape stays.
+5. In Advanced mode try all six curve types; with tangent handles, drag a handle. Unlock **Freq** and move a
+   point sideways. Focus and leave a frequency box: its value does not change.
+6. Move **Output gain**, pick each preset, then Cancel: the earlier sound returns. Apply, restart, reopen: the
+   settings are kept.
+
+### Observed Verification Notes
+- **Live Result**: pending.
+
+---
+
+## 🧪 Test Case 30 (BACKLOG.md "Finish testing the live spectrum (M15)", Task 15-001): Live Spectrum Behind the Curve
+
+1. Start the app and open the **Graphic EQ** popup while speaking. A cyan area moves with your voice behind the
+   curve; a thin gray line shows the level before the equalizer.
+2. Stop speaking. Both sink smoothly to the bottom. Judge the speed: not nervous, not sluggish.
+3. Raise a point by 12 dB where your voice is strong. The cyan area rises above the gray line there.
+4. Press **View A/B**: the gray line disappears. Press **Spectrum**: the whole picture disappears and the
+   equalizer keeps working.
+5. Close and reopen the popup, then reload the page. Both buttons keep their last state.
+6. Make the window as small as it goes. The popup header stays on one line.
+7. Listen for a minute with the popup open. The sound has no clicks or dropouts.
+
+### Observed Verification Notes
+- **Live Result**: pending.
+
+---
+
+## 🧪 Test Case 31 (BACKLOG.md "Listen to the equalizer voice presets", Task 14-002): Voice Presets
+
+1. Open the **Graphic EQ** popup, speak and choose each preset. Each sounds like its name, without clicks.
+2. Radio Host, Voice Clarity, ASMR, For Extreme Voices: switch **Pitch configuration**. Repeat with a low and a high voice.
+3. Move a point: the list shows Custom. Move Output gain: the preset stays.
+4. Save the curve as a preset, rename it, restart the app: it is still there. Delete it: the sound stays.
+5. Hide a preset. In Advanced mode, Show again brings it back. Flat cannot be hidden.
+6. Application Settings, **Reset Defaults**: your own presets are still in the list.
+
+### Observed Verification Notes
+- **Live Result**: pending.

@@ -1,0 +1,96 @@
+// Voice preset bar of the equalizer popup (M-14 task 14-002).
+// Every line of the bar keeps its height when the popup body has to scroll.
+
+.ra-eq-preset-bar
+  flex-shrink: 0
+  display: flex
+  flex-direction: column
+  gap: 6px
+  background: var(--surface)
+  border: 1px solid var(--border)
+  border-radius: 6px
+  padding: 8px 12px
+
+  &__row
+    display: flex
+    flex-wrap: wrap
+    align-items: center
+    gap: 8px
+
+  // Takes what the buttons leave; long names are cut inside the list box.
+  &__select
+    flex: 1 1 140px
+    min-width: 0
+
+  // The label and its buttons wrap to the next line together.
+  &__pitch
+    display: flex
+    align-items: center
+    gap: 8px
+
+  &__pitch .ra-mode-switch-btn
+    white-space: nowrap
+
+  &__delete.is-confirming
+    color: var(--danger)
+    border-color: var(--danger)
+
+  &__note
+    margin: 0
+    font-size: 10.5px
+    line-height: 1.4
+    color: var(--text-muted)
+
+  &__error
+    margin: 0
+    font-size: 10.5px
+    color: var(--danger)
+
+  .ra-eq-chip-btn
+    padding: 4px 8px
+    white-space: nowrap
+
+  .ra-eq-chip-btn:disabled
+    opacity: 0.4
+    cursor: default
+
+.ra-eq-preset-name
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 6px
+
+  &__input
+    flex: 1 1 160px
+    min-width: 0
+    max-width: 280px
+    background: var(--bg-input)
+    border: 1px solid var(--border-hover)
+    border-radius: 5px
+    color: #fff
+    font-size: 11.5px
+    padding: 4px 8px
+    outline: none
+
+    &:focus
+      border-color: var(--accent)
+
+  &__error
+    font-size: 10.5px
+    color: var(--danger)
+
+.ra-eq-preset-hidden
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 4px 12px
+  font-size: 10.5px
+  color: var(--text-muted)
+
+  &__label
+    font-weight: 700
+
+  &__item
+    display: inline-flex
+    align-items: center
+    gap: 5px

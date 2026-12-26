@@ -1,5 +1,8 @@
 """REST access to the first-start question "What do you mostly do?"."""
 
+from __future__ import annotations
+
+import threading
 from collections.abc import Callable
 
 from src.api.api_response_keys import ApiResponseKeys
@@ -24,11 +27,23 @@ class ProfileController(BaseApiController):
     KEY_EARBUDS: str = "earbuds"
     MSG_APPLIED: str = "Your microphone is set up"
 
-    def __init__(self, service: UsageProfileService, delay_ms: Callable[[], float]) -> None:
-        """delay_ms returns how long the nodes hold the voice back at this moment."""
+    def __init__(
+        self,
+        service: UsageProfileService,
+        delay_ms: Callable[[], float],
+        write_lock: threading.RLock | None = None,
+    ) -> None:
+        """delay_ms returns how long the nodes hold the voice back at this moment.
+
+        write_lock is shared with the other settings writers: a profile is built from the
+        saved settings, so a change made before it is applied would be lost.
+        """
         try:
             self.__m_service: UsageProfileService = service
             self.__m_delay_ms: Callable[[], float] = delay_ms
+            self.__m_write_lock: threading.RLock = (
+                write_lock if write_lock is not None else threading.RLock()
+            )
         except Exception as exc:
             raise RuntimeError("Failed to initialize ProfileController") from exc
         finally:
@@ -78,7 +93,8 @@ class ProfileController(BaseApiController):
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_PROFILE, StatusCode.INVALID_PARAMETER
                 )
-            applied = self.__m_service.m_apply(profile, earbuds)
+            with self.__m_write_lock:
+                applied = self.__m_service.m_apply(profile, earbuds)
             if applied.m_is_err():
                 return applied
             return ServiceResult.s_Ok(applied.m_get_data() or {}, self.MSG_APPLIED)

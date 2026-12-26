@@ -4,7 +4,7 @@ from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
 from src.api.graph_edge_parser import GraphEdgeParser
 from src.config import GlobalSettingsModel, SettingsJsonKeys, SettingsSchemaConstants
-from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, IResponseCurveNode, NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, GraphEdge, GraphJsonKeys
 
 
@@ -135,7 +135,7 @@ def Api_Parse_Node_Update_Inputs(
 def Api_Serialize_Node_State(node: AudioNode) -> dict[str, object]:
     """Serialize AudioNode status, mode, parameters, and telemetry dictionary."""
     try:
-        return {
+        state: dict[str, object] = {
             ApiResponseKeys.NODE_ID: node.m_get_node_id(),
             ApiResponseKeys.NAME: node.m_get_name(),
             SettingsJsonKeys.ENABLED: node.m_is_enabled(),
@@ -145,6 +145,11 @@ def Api_Serialize_Node_State(node: AudioNode) -> dict[str, object]:
             SettingsJsonKeys.PARAMS: node.m_get_all_parameters(),
             ApiResponseKeys.TELEMETRY: node.m_get_telemetry().m_to_dict(),
         }
+        if isinstance(node, IResponseCurveNode):
+            curve = node.m_get_response_curve()
+            if curve.m_is_ok():
+                state[ApiResponseKeys.RESPONSE] = curve.m_get_data()
+        return state
     except Exception:
         return {}
     finally:

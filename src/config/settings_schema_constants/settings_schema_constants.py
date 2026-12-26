@@ -1,12 +1,13 @@
 """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
 from src.dsp_core import NodeIds
+from src.dsp_nodes.eq import EqConstants
 
 
 class SettingsSchemaConstants:
     """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 6
+    CURRENT_SCHEMA_VERSION: int = 8
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
@@ -15,7 +16,16 @@ class SettingsSchemaConstants:
     SCHEMA_V4: int = 4
     SCHEMA_V5: int = 5
     SCHEMA_V6: int = 6
+    SCHEMA_V7: int = 7
+    SCHEMA_V8: int = 8
     PARAM_MATCH_TOLERANCE: float = 1e-3
+    # Moved bands keep a little more than the eq node requires (EQ-R13), as in the webapp.
+    EQ_BAND_GAP_MARGIN_HZ: float = 0.01
+    EQ_BAND_DIGITS: int = 2
+    EQ_MIN_BAND_GAP_HZ: float = round(
+        EqConstants.MIN_SPACING_HZ + EQ_BAND_GAP_MARGIN_HZ, EQ_BAND_DIGITS
+    )
+    EQ_MAX_BAND_HZ: float = EqConstants.MAX_FREQUENCY_HZ
     COMP_NODE_ID: str = NodeIds.COMP
     LIMITER_NODE_ID: str = NodeIds.LIMITER
     GATE_NODE_ID: str = NodeIds.GATE
@@ -83,5 +93,6 @@ class SettingsSchemaConstants:
     MSG_INVALID_AUDITION_SECTION: str = "Field 'audition' must be an object"
     MSG_NODE_NOT_FOUND: str = "Settings node entry not found"
     MSG_MIGRATED_OK: str = "Settings schema migrated cleanly"
+    MSG_MIGRATION_FAILED: str = "Settings schema migration failed"
     MSG_DOCUMENT_PARSED: str = "Settings document parsed cleanly"
 
