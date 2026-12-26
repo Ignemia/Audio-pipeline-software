@@ -57,7 +57,7 @@
         {
           "name": "s_Values",
           "signature": "(facts: dict[str, Any], rating: float | None=None, size: float | None=None) -> dict[str, float | None]",
-          "doc": "Return what a measured network reaches, in percent; None was not measured."
+          "doc": "Return what a measured network reaches, in percent, and its size; None: not measured."
         }
       ]
     },
@@ -354,6 +354,73 @@
           "name": "s_Of",
           "signature": "(home: StepFolder, scheme: str=StudioSettings.STAGE) -> TrainingRating",
           "doc": "Return the rule for a step of a sound; scheme is StudioSettings.STAGE or GRU."
+        },
+        {
+          "name": "s_Whole",
+          "signature": "(root: Path) -> TrainingRating",
+          "doc": "Return the rule for combined networks: the user's own, with the size set here."
+        },
+        {
+          "name": "s_Size",
+          "signature": "(root: Path, group: str) -> SizeRule",
+          "doc": "Return what the size costs, for StudioSettings.SINGLE or WHOLE."
+        }
+      ]
+    },
+    {
+      "name": "SizeRule",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/size_rule/size_rule.py",
+      "doc": "Neurons and connections each cost nothing up to the first number, then more and more up to",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_cost",
+          "signature": "(neurons: float | None, links: float | None) -> float",
+          "doc": "Return what a size costs, in percent of the points, at most all of them."
+        },
+        {
+          "name": "m_apply",
+          "signature": "(rule: TrainingRating) -> TrainingRating",
+          "doc": "Give a rule these sizes; a least size above what is free now goes down with it."
+        },
+        {
+          "name": "s_Of",
+          "signature": "(rule: TrainingRating) -> 'SizeRule'",
+          "doc": "Return what a rule of the trainings says about the size."
+        },
+        {
+          "name": "s_FromDict",
+          "signature": "(raw: Any, standard: 'SizeRule') -> 'SizeRule'",
+          "doc": "Return stored numbers; the standard when they are missing or damaged."
+        },
+        {
+          "name": "s_Limits",
+          "signature": "(name: str) -> tuple[float, float]",
+          "doc": "Return the smallest and the largest value that can be set."
+        }
+      ]
+    },
+    {
+      "name": "SizePanel",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/size_panel/size_panel.py",
+      "doc": "Two columns: networks for one voice, and the combined ones. Below, what sizes cost.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(rules: dict[str, SizeRule], anew: bool=False) -> bool",
+          "doc": "Show the numbers and what they mean."
+        },
+        {
+          "name": "m_type",
+          "signature": "(group: str, name: str, value: str) -> str",
+          "doc": "Take a typed number; returns why not, or an empty text."
         }
       ]
     },
@@ -508,7 +575,7 @@
       "methods": [
         {
           "name": "s_Use",
-          "signature": "(stage: PointScheme, whole: PointScheme) -> bool",
+          "signature": "(stage: PointScheme, whole: PointScheme, size: SizeRule | None=None) -> bool",
           "doc": "Show points by these from now on."
         }
       ]
@@ -1104,6 +1171,30 @@
       "label": ""
     },
     {
+      "src": "RatingPanel",
+      "dst": "SizePanel",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SizePanel",
+      "dst": "SizeRule",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "StageRule",
+      "dst": "SizeRule",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ShownSchemes",
+      "dst": "SizeRule",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "CurveEditor",
       "dst": "CurveTable",
       "kind": "uses",
@@ -1288,7 +1379,12 @@
         "VS-T-49",
         "VS-T-50",
         "VS-T-51",
-        "VS-T-52"
+        "VS-T-52",
+        "VS-T-53",
+        "VS-T-54",
+        "VS-T-55",
+        "VS-T-56",
+        "VS-T-57"
       ],
       "gate": "tests pass"
     }
@@ -1648,6 +1744,46 @@
     },
     {
       "id": "VS-T-45",
+      "file": "tests/test_tools/test_size_rule.py",
+      "name": "test_costs",
+      "verifies": "Nothing in the free zone, the price at the limit, and a lot beyond it.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-46",
+      "file": "tests/test_tools/test_size_rule.py",
+      "name": "test_unset_changes_nothing",
+      "verifies": "Until the user sets it, no rule is another one than before.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-47",
+      "file": "tests/test_tools/test_size_rule.py",
+      "name": "test_trainings_use_it",
+      "verifies": "A changed size makes the trainings it concerns old, and only those.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-48",
+      "file": "tests/test_tools/test_size_rule.py",
+      "name": "test_points_shown",
+      "verifies": "The points in a stage are those of the training; GRUs and combined ones pay nothing.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-49",
+      "file": "tests/test_tools/test_size_rule.py",
+      "name": "test_in_the_window",
+      "verifies": "A typed number is stored for its kind of network; a wrong one says why not.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "VS-T-50",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_shows_a_program_at_work",
       "verifies": "Every cell says which round it is in and how far its goal is away.",
@@ -1655,7 +1791,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-46",
+      "id": "VS-T-51",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_edits_a_program",
       "verifies": "Fields, goals, new steps and whole stages; nonsense is refused and put back.",
@@ -1663,7 +1799,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-47",
+      "id": "VS-T-52",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_button",
       "verifies": "Refused while the rounds train; then it starts once, and the button stops it.",
@@ -1671,7 +1807,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-48",
+      "id": "VS-T-53",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_models_can_be_browsed",
       "verifies": "Front runner, old rounds, winners of generations, and any network of a population.",
@@ -1679,7 +1815,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-49",
+      "id": "VS-T-54",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_first_generation_shows_its_start",
       "verifies": "Until a training has a network, the one it starts from is drawn, with its progress.",
@@ -1687,7 +1823,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-50",
+      "id": "VS-T-55",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_every_gru_can_be_picked",
       "verifies": "A GRU training lists its candidates; one of them is drawn; its copy is a line too.",
@@ -1695,7 +1831,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-51",
+      "id": "VS-T-56",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_general_settings",
       "verifies": "Numbers of the methods and the card, what is kept, and the mix of the scenes.",
@@ -1703,7 +1839,7 @@
       "status": "written"
     },
     {
-      "id": "VS-T-52",
+      "id": "VS-T-57",
       "file": "tests/test_tools/test_specialist_studio.py",
       "name": "test_base_window_has_no_specialists",
       "verifies": "Their page is gone there, but both never train at the same time.",
@@ -1731,6 +1867,10 @@
     {
       "id": "D103",
       "text": "Networks are judged by points for the goals of their stage: much for getting closer, little beyond a goal (your decision, 2026-12-25)."
+    },
+    {
+      "id": "D117",
+      "text": "What large networks cost is set in this application, for neurons and for connections, and for single and combined networks separately (your decision, 2026-12-26)."
     },
     {
       "id": "D116",
