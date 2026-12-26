@@ -85,6 +85,7 @@ Our windows must never take the focus, the mouse or the front.
 | File dialog of its own (#1351, #2057, #1903 report crashes with folders without access or with letters like æ) [S5] | Crash in ordinary folders | Never use it. Open the Windows dialog instead |
 | Empty lists as chart data can crash later (#2557), numpy arrays in scatter charts (#2577) [S5] | Crash without a Python error | One place of ours hands over data: never empty, always lists |
 | Mistakes in C++ end the program without a message | Hard to find | A log line before every larger change; trainings stay in their own processes, so they survive |
+| Its controls look coarse beside ours: thick sliders, left-aligned numbers, one font size (user, 2026-12-26) | The first trial was refused for its look | Classes of our own in `tools/desktop_ui/`; of two controls at the same place the first one gets the mouse [M] |
 | Layout: no "fill the rest, in a ratio" | Forms need work | Tables as grids, one layout helper of ours |
 | No system tray (#316) [S5] | Main application may want it | Decide when that is planned, with a small helper of its own |
 | No screen reader support found | Blind people cannot use the application | Relevant before a public release of the main application. Nothing in Dear PyGui to build on |

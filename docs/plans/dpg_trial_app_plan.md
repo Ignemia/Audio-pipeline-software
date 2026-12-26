@@ -40,7 +40,7 @@ If one of the first five fails and cannot be repaired, the trial has failed, and
 
 ## 4. Classes
 
-As built; the signatures are taken from the code. `RewardSliders` and `CurveFields` were not in the first plan: they keep `EvaluationTrial` and `CurvePlot` small.
+As built; the signatures are taken from the code. `RewardSliders` and `CurveFields` were not in the first plan: they keep `EvaluationTrial` and `CurvePlot` small. `SegmentChoice`, `SlimSlider`, `NumberField`, `ProgressDrawing`, `SoundCard` and `SoundNews` came with the second version (section 9).
 
 What later applications need too goes to `tools/desktop_ui/`, the trial itself to `tools/viewer_trial/`. Nothing goes to `src/` before the trial has passed. Every class has its own directory, as `AGENTS.md` asks.
 
@@ -67,6 +67,7 @@ BOTTOM: int = 1
 KEEP: int = 1 | 16 | 64
 RESIZE: int = 4 | 16
 LONGEST_NAME: int = 256
+DARK: int = 20
 ANSWERS: int = -4
 PER_SCREEN: int = -4
 POINTS: float = 96.0
@@ -76,6 +77,7 @@ s_Show(show: Callable[[], int], place: tuple[int, int]) -> int
 s_SetAware() -> float
 s_Scale(handle: int) -> float
 s_Resize(handle: int, size: tuple[int, int]) -> bool
+s_Dark(handle: int) -> bool
 s_Close(handle: int) -> bool
 ```
 - `s_User`: Return the Windows calls for windows, with the types that 64 bits need.
@@ -84,7 +86,53 @@ s_Close(handle: int) -> bool
 - `s_SetAware`: Declare the program sharp on scaled screens; returns the scale of the main screen.
 - `s_Scale`: Return the scale of the screen that a window is on.
 - `s_Resize`: Give a window another size; Dear PyGui's own call for it would bring it to the front.
+- `s_Dark`: Give a window a dark title bar, as today's window has.
 - `s_Close`: Close a window whose Dear PyGui context is gone.
+
+**`SegmentChoice`** (`tools/desktop_ui/segment_choice/`): Looks like the choices of today's window: one dark bar, the picked name on a light field.
+
+```python
+EDGE: int = 3
+ROOM: int = 7
+m_set(name: str) -> bool
+m_pick(name: str) -> bool
+```
+- `m_set`: Show another name as picked; nobody is told.
+- `m_pick`: A button was pressed; the picked one changes nothing.
+
+**`SlimSlider`** (`tools/desktop_ui/slim_slider/`): Dear PyGui's own slider does the work and cannot be seen; the look is drawn over it.
+
+```python
+HIGH: int = 50
+LINE_AT: int = 36
+LINE_HIGH: int = 4
+KNOB: int = 16
+INSIDE: int = 2
+GAP: int = 8
+m_show(value: float, text: str='', held: bool=False) -> bool
+```
+- `m_show`: Show a value, and a text for it beside the free room; held: it cannot be moved.
+
+**`NumberField`** (`tools/desktop_ui/number_field/`): A value counts after Return or when the field is left.
+
+```python
+LEAST: int = 4
+m_set(text: str) -> bool
+```
+- `m_set`: Show a text in the middle.
+
+**`ProgressDrawing`** (`tools/desktop_ui/progress_drawing/`): Takes the steps of ProgressChart and puts everything where that one does.
+
+```python
+HIGH: int = 170
+LEVELS: tuple[float, ...] = (0.75, 1.0)
+DASH: tuple[int, int] = (7, 4)
+WORDS: int = 11
+m_show(steps: list[dict[str, Any]]) -> bool
+m_fit(wide: int) -> bool
+```
+- `m_show`: Draw steps with name, colour, minutes, used and values (0 to 1).
+- `m_fit`: Take another width.
 
 **`DesktopLoop`** (`tools/desktop_ui/desktop_loop/`): Draws up to MOST_PICTURES a second while somebody uses the window, a few pictures when there is news, and CALM_PICTURES otherwise: the card belongs to trainings and games.
 
@@ -97,7 +145,7 @@ INPUT: int = 1031
 ANY: int = 1279
 AVAILABLE: int = 4
 PLACE: tuple[int, int] = (80, 60)
-m_run(title: str, size: tuple[int, int], build: Callable[[], Any], card: str='') -> int
+m_run(title: str, size: tuple[int, int], build: Callable[[], Any], card: str='', icon: str='') -> int
 m_wake() -> bool
 m_stop() -> bool
 ```
@@ -126,14 +174,32 @@ m_stop() -> bool
 LIBRARY: str = 'dearpygui.dearpygui'
 PLAIN: str = 'C:/Windows/Fonts/segoeui.ttf'
 BOLD: str = 'C:/Windows/Fonts/segoeuib.ttf'
-FONT_SIZE: int = 17
-TITLE_SIZE: int = 20
+SYMBOLS: str = 'C:/Windows/Fonts/seguisym.ttf'
+LINE: float = 1.33
+USUAL: int = 12
+FONT_SIZE: int = 16
+TITLE: tuple[int, bool] = (15, True)
+SHARP: int = 200
 s_Colour(name: str, alpha: int=255) -> tuple[int, int, int, int]
 m_px(size: float) -> int
+m_font(size: int=USUAL, bold: bool=False) -> int | str
+m_line(size: int=USUAL) -> int
+m_wide(text: str, size: int=USUAL, bold: bool=False) -> float
+m_style(colours: dict[str, str], sizes: dict[str, tuple[float, ...]] | None=None) -> int | str
+m_panel(parent: int | str, wide: int, high: int=-1, scrolls: bool=False) -> int
+m_plain(parent: int | str, wide: int, high: int=-1) -> int
+m_button(parent: int | str, text: str, on_press: Callable[[], Any], wide: int, high: int, size: int=11, pos: tuple[int, int] | None=None, colour: str='MUTED') -> int
 m_bind(scale: float) -> bool
 ```
 - `s_Colour`: Return a colour of MonitorTheme by its name, or one written as "#rrggbb".
 - `m_px`: Return a length at 100 % in pixels of this screen.
+- `m_font`: Return the font with letters of a size at 100 %; it is loaded once.
+- `m_line`: Return how high a line with letters of a size is, in pixels of this screen.
+- `m_wide`: Return how wide a text is, in pixels of this screen; needs no window.
+- `m_style`: Return a look for single items: colours by Dear PyGui's names ("" is see-through).
+- `m_panel`: Return a card with frame and room inside; wide and high in pixels, negative: up to.
+- `m_plain`: Return a part of a window without frame, background and room inside.
+- `m_button`: Return a plain button; wide and high are at 100 %, pos in pixels of its window.
 - `m_bind`: Load the fonts for a scale and use the theme everywhere; replaces an earlier one.
 
 **`SliderGroup`** (`tools/desktop_ui/slider_group/`): Follows the same rules as SplitSliders of today's window.
@@ -142,8 +208,9 @@ m_bind(scale: float) -> bool
 LOCK: str = 'Lock'
 LOCKED: str = 'Locked'
 STUCK: str = 'Unlock another value: nothing can make room for this one.'
-LOCK_WIDE: int = 74
-TITLE_WIDE: int = 130
+WIDE: int = 438
+LOCK_WIDE: int = 50
+LOCK_HIGH: int = 20
 m_show(values: dict[str, float], anew: bool=False) -> bool
 m_lock(name: str) -> bool
 m_slide(name: str, value: float) -> bool
@@ -157,8 +224,9 @@ m_release() -> bool
 **`RewardSliders`** (`tools/desktop_ui/reward_sliders/`): More goals never bring less, so a change moves the others when they are in its way.
 
 ```python
-FIELD_WIDE: int = 74
-TITLE_WIDE: int = 160
+WIDE: int = 438
+FIELD_WIDE: int = 76
+BUTTON: tuple[int, int] = (215, 26)
 m_show(rewards: GoalRewards) -> bool
 m_slide(place: int, points: float) -> bool
 m_release() -> bool
@@ -176,7 +244,12 @@ m_take(rewards: GoalRewards) -> bool
 ```python
 LEFT: int = 0
 RIGHT: int = 1
-PLOT_HIGH: int = 235
+PLOT_HIGH: int = 296
+FEW: int = 4
+DASHES: int = 30
+DOTS: tuple[int, int] = (8, 4)
+WIDE: int = 560
+SPACE: int = 6
 m_show(curve: GoalCurve) -> bool
 m_drag(place: int, way: float, worth: float) -> bool
 m_release() -> bool
@@ -198,7 +271,10 @@ m_type(place: int, way: float, worth: float) -> str
 **`CurveFields`** (`tools/desktop_ui/curve_fields/`): Says the same as CurveTable: left the points before the goal, right those beyond it.
 
 ```python
-FIELD_WIDE: int = 74
+FIELD_WIDE: int = 64
+BUTTON: int = 22
+ROW: int = 25
+STEPS: tuple[tuple[int, int, int], ...] = ((0, 84, 156), (0, 130, 202))
 m_show(curve: GoalCurve) -> bool
 m_set(place: int, part: int, text: str) -> bool
 ```
@@ -254,8 +330,10 @@ s_Begin(runs: Path) -> StudioSettings
 
 ```python
 m_read(column: str, picked: str) -> TrialNews
+s_Generations(records: list[dict[str, Any]]) -> tuple[tuple[str, tuple[str, ...], str], ...]
 ```
 - `m_read`: Return the trainings of a network, how far it is, and the picked training's best.
+- `s_Generations`: Return the generations as GenerationTable lists them, the newest first.
 
 **`TrialNews`** (`tools/viewer_trial/trial_news/`): Finished for drawing: nothing is worked out in the window's thread.
 
@@ -267,18 +345,56 @@ m_title: str = ''
 m_message: str = ''
 m_view: dict[str, Any] | None = None
 m_mark: tuple[Any, ...] = ()
-m_progress: tuple[int, int] | None = None
+m_sounds: tuple[SoundNews, ...] = ()
+m_facts: str = ''
+m_generations: tuple[tuple[str, tuple[str, ...], str], ...] = ()
+m_steps: tuple[dict[str, Any], ...] = ()
 m_read_ms: float = 0.0
 ```
 
-**`ModelsTrial`** (`tools/viewer_trial/models_trial/`): Left the list, right the network. What is picked is read by another thread.
+**`SoundNews`** (`tools/viewer_trial/sound_news/`): The texts of its card.
 
 ```python
-LIST_WIDE: int = 310
+m_points: str = ''
+m_stage: str = ''
+m_work: str = ''
+m_tone: str = 'MUTED'
+m_goal: str = ''
+m_count: tuple[int, int] | None = None
+```
+
+**`SoundCard`** (`tools/viewer_trial/sound_card/`): Says the same as ModelCard of today's window, without its button: the trial only reads.
+
+```python
+HIGH: int = 108
+EDGE: int = 12
+ROUND: int = 10
+POINTS: int = 16
+BAR_HIGH: int = 6
+LINES: tuple[int, ...] = (9, 33, 48, 64, 85)
+m_fit(wide: int) -> bool
+m_show(news: SoundNews | None, picked: bool) -> bool
+```
+- `m_fit`: Take another width.
+- `m_show`: Show points, stage, work and goal; the picked card is lighter.
+
+**`ModelsTrial`** (`tools/viewer_trial/models_trial/`): Laid out as ModelsPage: cards above; left the trainings, in the middle the network and the progress, right what is known. What is picked is read by another thread.
+
+```python
+LEFT_WIDE: int = 290
+RIGHT_WIDE: int = 300
+GAP: int = 10
+CARD_GAP: int = 6
+HEAD_HIGH: int = 42
+FACTS_WIDE: int = 272
+LISTED: tuple[tuple[str, int], ...] = (('Training', 0), ('Method', 58), ('Points', 58))
+HINT: str = 'Wheel: zoom. Drag: move. Click: weights. Double click: all.'
+m_fit() -> bool
 m_open(column: str) -> bool
 m_pick(key: str) -> bool
 m_refresh(news: TrialNews) -> bool
 ```
+- `m_fit`: Give everything that is drawn the room there is; True for a change.
 - `m_open`: Show another of the six networks.
 - `m_pick`: Show another training.
 - `m_refresh`: Show what was read; news of what is not picked any more is left out.
@@ -286,15 +402,20 @@ m_refresh(news: TrialNews) -> bool
 **`EvaluationTrial`** (`tools/viewer_trial/evaluation_trial/`): The two ratings, one at a time. Nothing here reaches a training.
 
 ```python
-PRACTICE: str = 'Practice copy: nothing here changes a training or the real settings.'
-LEFT_WIDE: int = 470
-BACK: str = 'Undo'
-AGAIN: str = 'Redo'
+LEFT_WIDE: int = 440
+APART: int = 28
+GOAL_HIGH: int = 26
+GOAL_WIDE: int = 72
+UNDO: tuple[tuple[str, bool], ...] = (('↶', True), ('↷', False))
+m_goal(name: str, text: str) -> bool
+m_turn(side: str) -> bool
 s_State(settings: StudioSettings) -> dict[str, Any]
 m_pick(kind: str) -> bool
 m_undo(back: bool) -> bool
 m_refresh(anew: bool=False) -> bool
 ```
+- `m_goal`: Take a typed goal of the whole network; one that cannot be used is put back.
+- `m_turn`: Show the split of the points or the rewards.
 - `s_State`: Return what undo and redo can change.
 - `m_pick`: Show the other rating.
 - `m_undo`: Take the last change back, or do it again.
@@ -320,13 +441,23 @@ s_Memory() -> float
 TITLE: str = 'Voice specialists - Dear PyGui trial'
 RUNS: str = 'data/vad/fp1/runs'
 CRASH: str = 'crash.log'
-FOOT_HIGH: int = 36
+FOOT_HIGH: int = 32
+HEAD_HIGH: int = 40
+EDGE: tuple[int, int] = (20, 14)
+MODELS: str = 'Models'
+EVALUATION: str = 'Evaluation'
+NOTE_RIGHT: int = 22
+NOTE: str = 'Trial: it only reads the trainings; settings in it are a practice copy'
 MAIN: str = 'trial_main'
 m_run(run_folder: str, close_after_ms: int=0) -> int
+s_Icon() -> str
+m_turn(name: str) -> bool
 m_keys(back: bool) -> bool
 m_words() -> str
 ```
 - `m_run`: Open it until it is closed; returns the exit code.
+- `s_Icon`: Return the icon of today's window; empty without it.
+- `m_turn`: Show one page; undo and redo belong to the settings only.
 - `m_keys`: Ctrl+Z and Ctrl+Y on the page with settings.
 - `m_words`: Return the line at the bottom.
 
@@ -386,10 +517,21 @@ Measured 2026-12-26 on an invisible desktop, with a copy of real trainings. A hi
 | Pictures a second with 5,000 connections | at least 55 | 5.4 ms of processor time per picture, 6.8 ms while zooming, 9.2 ms with a picked neuron; 16.7 ms are allowed. **On a visible window: open** |
 | Slowest picture | under 50 ms | **Not met at 5,000 connections:** 164 ms once when a network appears, 166 ms after a click. The largest network today has 399 connections |
 | At rest | under 1 % of the processor, 2 % of the card | About 2 % of one core, far below 1 % of the whole processor. **Graphics card: open** |
+| At rest beside a training, real desktop | as above | 1.7 % of one core, 0.4 % of the card, 169 MB (first version, 40 s) |
 | Slows a training down | at most 2 % | **Open**; needs a training that you started |
 | Sharp text | 100 to 200 % | 100, 150 and 200 % were drawn on the invisible desktop and everything fits. **125 % and a second screen: open** |
 | No scrolling at 1240 x 760 | none | Met |
 | Same values as today's controls | equal | Met |
 | 8 hours open | under 50 MB more | Rises from about 205 to 416 MB in the first 30 s and then stays there for the 20 s measured, with and without reading. **8 hours: open** |
 | Used by a script | every control | Met, with real mouse and key messages |
-| Pleasant | your judgement | **Open** |
+| Pleasant | your judgement | **First version: no** ("does not match the old one, the gui looks bad"). The second one is laid out after today's window: open |
+
+### The second version
+
+The first one used the controls of Dear PyGui as they come, and left out most of the page Models. The second one takes sizes, colours and places from today's window and was compared with pictures of it:
+
+- The same heading, choices, slim sliders with round knobs, centred numbers, curve and panels.
+- The cards of the six networks, the progress over all rounds, the facts and the generations.
+- Not yet there, because it belongs to the translation: starting and stopping, the page Settings, the other tabs of "General and data", batches, population, the chart of the generations, "Best of generation", and the button "Prioritize".
+
+A thin slider does not exist in Dear PyGui. `SlimSlider` lets its own slider work unseen and draws the look over it. The drawing has to be made after the slider, because the first of two controls at the same place gets the mouse.
