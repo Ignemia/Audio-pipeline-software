@@ -97,10 +97,12 @@ class NeuronPrice:
         the length of one step. A connection to itself adds a step.
         """
         try:
-            counts = {key: [0, 0, 0] for key in genome.nodes if key >= N.OUTPUT_COUNT}
+            free = set(getattr(genome, "answers", ()))  # answer neurons cost nothing
+            counts = {key: [0, 0, 0] for key in genome.nodes
+                      if key >= N.OUTPUT_COUNT and key not in free}
             itself = set()
             for (source, target), link in genome.connections.items():
-                if not link.enabled:
+                if not link.enabled or source in free or target in free:
                     continue
                 if source == target:
                     itself.add(source)

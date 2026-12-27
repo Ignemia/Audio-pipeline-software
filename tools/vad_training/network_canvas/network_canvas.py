@@ -316,7 +316,7 @@ class NetworkCanvas:
                     font = strong if decides else plain
                     brush.text((x + gap, y), names[key], shade, font, "lm")
                 elif node["memory"] and alive and not faded:
-                    text = f"{node['memory']:.0f} ms"
+                    text = node.get("name") or f"{node['memory']:.0f} ms"
                     brush.text((x, y + r + 9.0 * grow), text, T.MUTED, self.__m_font(10), "mm")
             if self.__m_drag is not None and self.m_editable and not self.m_moving:
                 self.__m_paint_new_link(brush, self.__m_drag, grow)

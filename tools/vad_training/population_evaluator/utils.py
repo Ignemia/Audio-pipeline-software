@@ -143,11 +143,14 @@ def Population_Size(genome: Any) -> dict[str, Any]:
     """Return the hidden neurons and the active connections of a genome, as the rating counts,
     and how every neuron is connected, for NeuronPrice.
 
-    Every weight to a gate counts as a connection too, but not in the wiring.
+    Every weight to a gate counts as a connection too, but not in the wiring. AnswerNeurons are
+    left out.
     """
     try:
-        links = sum(GeneGates.s_Count(link) for link in genome.connections.values() if link.enabled)
-        return {"neurons": len(genome.nodes) - N.OUTPUT_COUNT, "links": links,
+        free = set(getattr(genome, "answers", ()))  # they and all their links cost nothing
+        links = sum(GeneGates.s_Count(link) for ends, link in genome.connections.items()
+                    if link.enabled and not free & set(ends))
+        return {"neurons": len(genome.nodes) - N.OUTPUT_COUNT - len(free), "links": links,
                 "wiring": NeuronPrice.s_Wiring(genome)}
     except Exception as exc:
         raise ValueError(f"cannot measure genome: {exc}") from exc

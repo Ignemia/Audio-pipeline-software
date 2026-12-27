@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+from tools.vad_training.answer_experiment import AnswerExperiment
 from tools.vad_training.champion_translator import ChampionTranslator
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -58,7 +59,7 @@ class FormantTrainingCli:
                 "command",
                 choices=(
                     "prepare", "seal", "evolve", "gradient", "translate", "queue",
-                    "pretrain", "specialists", "step",
+                    "pretrain", "specialists", "step", AnswerExperiment.COMMAND,
                 ),
             )
             parser.add_argument("--data", default=K.DATA_DIR)
@@ -190,6 +191,8 @@ class FormantTrainingCli:
                 return PretrainJob(folder.parents[2], Path(args.data)).m_work(folder)
             if args.command == SpecialistRound.COMMAND:
                 return SpecialistRound.s_Work(Path(args.run), Path(args.data).resolve())
+            if args.command == AnswerExperiment.COMMAND:
+                return AnswerExperiment(Path(args.run), Path(args.data)).m_run()
             if args.command == "specialists":
                 runs = EvolutionRunStore(Path(args.run or K.DEFAULT_RUN_DIR))
                 return SpecialistRound(runs, Path(args.data)).m_run(args.runners)

@@ -29,6 +29,7 @@ class StudioSettings:
     FAVOURED: str = "favoured"  # trainings whose networks come first, "round5/*/stage1-5"
     FAVOUR: str = "favour"  # percent of the parents of a NEAT round that come from them
     FIRST: str = "first"  # what new networks of NEAT look like, see FirstPopulation
+    EXPERIMENT: str = "experiment"  # see ExperimentPlan
     NORMAL: str = "normal_rounds"  # NEAT may begin from networks of the normal rounds
     POINTS: str = "points"  # the split of STAGE, before there were schemes
     SCHEMES: str = "schemes"
@@ -43,7 +44,7 @@ class StudioSettings:
     }
     STANDARD: dict[str, Any] = {
         KEEP: True, RANDOM: 50.0, FAVOURED: [], FAVOUR: 75.0, MIXES: {}, POINTS: {},
-        NORMAL: True, SCHEMES: {}, TEACHER: {}, SIZES: {}, PRICE: {}, FIRST: {},
+        NORMAL: True, SCHEMES: {}, TEACHER: {}, SIZES: {}, PRICE: {}, FIRST: {}, EXPERIMENT: {},
     }
     WHOLE: str = "whole"  # the mix of the combined networks; the rating of a whole network
 

@@ -94,7 +94,7 @@ class UseWindow:
                     assert Hand(), name
                     yield from script.m_mouse(self.c_Middle(card.m_frame, 0.3, 0.8))
                     assert page.m_column == name
-                yield from script.m_mouse(self.c_Middle(app._SpecialistStudio__m_tabs, 0.4))
+                yield from script.m_mouse(self.c_Middle(app._SpecialistStudio__m_tabs, 0.3))
                 assert app._SpecialistStudio__m_shown == app.STAGES
 
             assert self.c_Use(tmp_path, monkeypatch, Steps)

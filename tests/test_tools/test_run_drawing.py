@@ -55,7 +55,9 @@ class TestRunDrawing:
             back.connections[(-17, ends[1])] = gene
             view = Network_From_Genome(back, (200.0,))
             assert -17 in {node["id"] for node in view["nodes"]}, "hears earlier sound"
-            assert -17 in Network_Places(view, 900.0, 600.0)
+            named = Network_Places(view, 900.0, 600.0)
+            plain = Network_Places(Network_From_Genome(genome), 900.0, 600.0)
+            assert named[-17][0] > plain[-1][0], "a long name gets more room"
             places = Network_Places(views[1], 900.0, 600.0)
             assert set(places) == {node["id"] for node in views[1]["nodes"]}
             assert all(0 < x < 900 and 0 < y < 600 for x, y in places.values())

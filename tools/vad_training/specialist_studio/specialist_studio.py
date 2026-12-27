@@ -8,6 +8,7 @@ from tools.vad_training.activity_bar import ActivityBar
 from tools.vad_training.evaluation_change import EvaluationChange
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.experiment_page import ExperimentPage
 from tools.vad_training.fresh_start import FreshStart
 from tools.vad_training.general_page import GeneralPage
 from tools.vad_training.models_page import ModelsPage
@@ -26,7 +27,7 @@ from tools.vad_training.window_memory import WindowMemory
 
 
 class SpecialistStudio:
-    """Three pages; training starts by its button only and goes on when the window is closed."""
+    """Four pages; training starts by its button only and goes on when the window is closed."""
 
     REFRESH_MS: int = 1500
     MESSAGE_MS: int = 12_000
@@ -34,6 +35,7 @@ class SpecialistStudio:
     STAGES: str = "Settings"
     MODELS: str = "Models"
     GENERAL: str = "General and data"
+    TRIAL: str = "Experiment"
     START: str = "Start training"
     GO_ON: str = "Go on"
     STOP: str = "Stop training"
@@ -124,10 +126,10 @@ class SpecialistStudio:
                 row=0, column=0, padx=(2, 26)
             )
             self.__m_tabs: Any = ui.CTkSegmentedButton(
-                head, values=[self.MODELS, self.STAGES, self.GENERAL], command=self.m_show_tab,
-                height=34, font=T.s_Font(13), fg_color=T.PANEL, selected_color=T.ACCENT,
-                corner_radius=8, selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.PANEL,
-                unselected_hover_color=T.RAISED, text_color=T.TEXT,
+                head, values=[self.MODELS, self.STAGES, self.GENERAL, self.TRIAL], height=34,
+                command=self.m_show_tab, font=T.s_Font(13), fg_color=T.PANEL, corner_radius=8,
+                selected_color=T.ACCENT, selected_hover_color=T.ACCENT_LIGHT,
+                unselected_color=T.PANEL, unselected_hover_color=T.RAISED, text_color=T.TEXT,
             )
             self.__m_tabs.grid(row=0, column=1, sticky="w")
             self.__m_state: Any = ui.CTkLabel(
@@ -165,6 +167,7 @@ class SpecialistStudio:
                 self.MODELS: ModelsPage(body, store, special, scale, data_dir),
                 self.GENERAL: GeneralPage(
                     body, special, data_dir, scale, self.m_say, self.m_judge_again),
+                self.TRIAL: ExperimentPage(body, special, data_dir, scale, self.m_say),
             }
             self.m_undo: UndoBar = UndoBar(
                 head, window,

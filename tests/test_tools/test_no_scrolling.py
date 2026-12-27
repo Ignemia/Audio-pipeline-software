@@ -115,3 +115,20 @@ class TestNoScrolling:
             raise
         finally:
             pass
+
+    def test_experiment(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The page of the experiment before its first start."""
+        try:
+            monkeypatch.setattr(SpecialistStudio, "SIZE", SpecialistStudio.LEAST)
+
+            def Visit(app: Any, page: Any) -> None:
+                """Look, also below the line that asks to confirm."""
+                app.m_bar.grid()
+                assert not self.__m_cut(app, page.m_frame)
+
+            assert Studio().m_visit(
+                Studio.c_Runs(tmp_path), monkeypatch, Visit, SpecialistStudio.TRIAL)
+        except Exception:
+            raise
+        finally:
+            pass

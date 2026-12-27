@@ -19,6 +19,8 @@ NEURON_SIZE: tuple[float, float] = (20.0, 20.0)
 GATE_NAMES: tuple[str, str] = ("hold", "reset")
 SMALL: float = 0.1  # weights below it get a third digit
 SLANT_LEAST: float = 6.0  # pixels sideways before a link inside a layer is drawn slanted
+SIDE_ROOM: float = 118.0  # pixels beside the outer columns, for the names
+NAMED_ROOM: float = 178.0  # left of the inputs when one says what it did over a time
 
 
 def Network_Names(outputs: int) -> tuple[list[str], list[str]]:
@@ -245,7 +247,8 @@ def Network_Places(
     levels is Network_Levels(view), passed in by callers that keep it between drawings.
     """
     try:
-        left, right, top, bottom = 118.0, width - 118.0, 34.0, height - 34.0
+        room = NAMED_ROOM if any(n.get("name") for n in view["nodes"] if n["id"] < 0) else SIDE_ROOM
+        left, right, top, bottom = room, width - SIDE_ROOM, 34.0, height - 34.0
         inputs = [node["id"] for node in view["nodes"] if node["id"] < 0]
         outputs = sorted(n["id"] for n in view["nodes"] if 0 <= n["id"] < N.OUTPUT_COUNT)
         hidden = [node for node in view["nodes"] if node["id"] >= N.OUTPUT_COUNT]
