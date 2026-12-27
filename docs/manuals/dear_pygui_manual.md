@@ -733,7 +733,7 @@ window.mainloop()
 | Question | Answer |
 |---|---|
 | When do I use it? | For pages that exist. New windows use section 15 |
-| How do I change a page? | In `tools/vad_training/`, as before. The change appears in the old and in the new window |
+| How do I change a page? | In `tools/vad_training/`, as before. Do not import Dear PyGui there |
 | Which parts are there? | Those that our pages use: `PageModules.PARTS` lists them. It is not all of customtkinter |
 | Something is missing | Add it to the class in `tools/page_ui/` and test it in `tests/test_page_ui/` |
 | What does it hold for? | The whole process, from `s_Install` on. Never load the real tkinter window beside it: both in one thread crash |

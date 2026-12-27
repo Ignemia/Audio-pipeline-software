@@ -1,6 +1,6 @@
 # Plan: "Voice specialists" in Dear PyGui
 
-Status: **built 2026-12-26, judged "very good" at first use 2026-12-27**. Start it with `tools/voice_specialists/voice_specialists.cmd`. Research: `docs/gui_research/dear_pygui.md`. Manual: `docs/manuals/dear_pygui_manual.md`.
+Status: **built 2026-12-26, judged "very good" at first use 2026-12-27, the only "Voice specialists" window since then**. Start it with `tools/voice_specialists/voice_specialists.cmd`. Research: `docs/gui_research/dear_pygui.md`. Manual: `docs/manuals/dear_pygui_manual.md`.
 
 ## 1. The way chosen
 
@@ -8,10 +8,9 @@ Two versions of a trial application were refused: they looked different, left ou
 
 So the pages in `tools/vad_training/` are not written again. They run as they are. What is new is the layer below them: classes that offer what the pages use of customtkinter, tkinter and PIL, and draw it with Dear PyGui on the graphics card.
 
-- Every page, button, rule, text and reaction to the mouse is the same code in both windows.
-- A change of a page appears in both.
+- Every page, button, rule, text and reaction to the mouse is the same code as in the old window.
 - Trainings are processes of their own. They never load the new layer.
-- The old window stays and still opens with its own start file.
+- The old window is gone (2026-12-27): its start file and the command `studio` were removed. The pages stay, because they are what the new window shows.
 
 ## 2. Classes
 
@@ -111,12 +110,11 @@ Measured 2026-12-26 on an invisible desktop with a copy of real trainings.
 
 ## 6. Rules
 
-- Both windows may be open at the same time. They use the same settings, so change them in one only.
 - Opening a window starts no training. Only the button does.
 - A page that needs something new of customtkinter needs it in `tools/page_ui/` too; `tests/test_page_ui/` shows it.
-- customtkinter stays installed until the old window is removed. That needs your word.
+- customtkinter stays installed: the older evolution monitor still opens with it, and tests compare with it.
 
 ## 7. Open
 
 1. 8 hours open beside a training, and whether it slows one down.
-2. Which start file you use from now on, and when the old window goes.
+2. Whether the older evolution monitor (command `monitor`) goes too, or moves to Dear PyGui.
