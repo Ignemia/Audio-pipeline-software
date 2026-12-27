@@ -111,6 +111,34 @@ class TestFirstPopulation:
         finally:
             pass
 
+    @pytest.mark.parametrize("seed", range(4))
+    def test_new_neurons_have_new_numbers(self, tmp_path: Path, seed: int) -> None:
+        """From the first child on: no number that another network has, or breeding ends."""
+        try:
+            neat = pytest.importorskip("neat")
+            from tools.vad_training.new_population import NewPopulation
+
+            random.seed(seed)
+            NetworkShape.s_Use((50.0,), single=True)
+            First(1, 6, 12, 100, (Design((3, 4, 3), 64, 20.0), Design((7, 4), 40, 20.0))).m_store(
+                tmp_path)
+            living = NewPopulation.s_Make(neat, tmp_path, 120)
+            shared = set(range(N.OUTPUT_COUNT, N.OUTPUT_COUNT + 11))
+            assert living.config.genome_config.get_new_node_key({}) == max(shared) + 1
+            for generation in range(5):
+                for member in living.population.values():
+                    member.fitness = -random.random()
+                before = {key for one in living.population.values() for key in one.nodes}
+                living.population = living.reproduction.reproduce(
+                    living.config, living.species, 120, generation)
+                living.species.speciate(living.config, living.population, generation)
+                made = {key for one in living.population.values() for key in one.nodes} - before
+                assert not made or min(made) > max(shared), "a new neuron took an old number"
+        except Exception:
+            raise
+        finally:
+            NetworkShape.s_Use()
+
     def test_a_training_begins_with_them(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

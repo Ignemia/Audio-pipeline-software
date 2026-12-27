@@ -58,7 +58,9 @@ class FormantGenome(neat.DefaultGenome):
         try:
             told = getattr(config, FirstPopulation.PLACE, None)
             if told is not None:
-                return self.__m_wired(config, told)
+                done = self.__m_wired(config, told)
+                usual = config.num_hidden, config.node_indexer  # it goes on after the shared ones
+                return done
             if not hasattr(config, self.SHARED):
                 keys = [config.get_new_node_key({}) for _ in range(K.NEAT_HIDDEN_MOST)]
                 setattr(config, self.SHARED, keys)
