@@ -1,4 +1,4 @@
-"""What the training window remembers between two openings."""
+"""What the window remembers between two openings."""
 
 import json
 from pathlib import Path

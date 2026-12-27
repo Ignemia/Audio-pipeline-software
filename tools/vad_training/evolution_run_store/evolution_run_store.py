@@ -1,4 +1,4 @@
-"""Reads what training runs write, for the training window."""
+"""Reads what training runs write, for the window."""
 
 import json
 import math

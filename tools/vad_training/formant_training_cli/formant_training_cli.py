@@ -5,7 +5,7 @@ from pathlib import Path
 
 from tools.vad_training.champion_translator import ChampionTranslator
 from tools.vad_training.enums import FormantModelKind
-from tools.vad_training.evolution_monitor_app import EvolutionMonitorApp
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
@@ -30,6 +30,25 @@ from tools.vad_training.training_settings import TrainingSettings
 class FormantTrainingCli:
     """py tools/vad_training/formant_training_cli/__init__.py <command>."""
 
+    BUSY: str = "The specialists are training. Stop them first: both together are too much."
+
+    @staticmethod
+    def c_Queue(args: argparse.Namespace) -> int:
+        """Train the normal rounds, never beside the specialists."""
+        try:
+            store = EvolutionRunStore(Path(args.run or K.DEFAULT_RUN_DIR))
+            queue = TrainingRunQueue(store, Path(args.data))
+            if queue.m_is_active(TrainingRunQueue.SPECIALISTS):
+                print(FormantTrainingCli.BUSY)
+                return 1
+            if not queue.m_is_active():  # what stopped the last training must not stop this one
+                EvolutionRunFolder.s_Delete(store.m_root / TrainingRunQueue.STOP_FILE)
+            return queue.m_run(TrainingRunQueue.s_Slots(args.slots), args.until)
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def c_Parser() -> argparse.ArgumentParser:
         """Build the argument parser."""
@@ -38,7 +57,7 @@ class FormantTrainingCli:
             parser.add_argument(
                 "command",
                 choices=(
-                    "prepare", "seal", "evolve", "gradient", "translate", "queue", "monitor",
+                    "prepare", "seal", "evolve", "gradient", "translate", "queue",
                     "pretrain", "specialists", "step",
                 ),
             )
@@ -158,12 +177,8 @@ class FormantTrainingCli:
             if args.command == "seal":
                 print(f"sealed files: {Formant_Seal(Path(args.data).resolve())}")
                 return 0
-            if args.command == "monitor":
-                return EvolutionMonitorApp().m_run(args.run or K.DEFAULT_RUN_DIR, args.data)
             if args.command == "queue":
-                store = EvolutionRunStore(Path(args.run or K.DEFAULT_RUN_DIR))
-                slots = TrainingRunQueue.s_Slots(args.slots)
-                return TrainingRunQueue(store, Path(args.data)).m_run(slots, args.until)
+                return FormantTrainingCli.c_Queue(args)
             if args.command == "translate":
                 store = FormantFeatureStore(Path(args.data).resolve() / "features")
                 translator = ChampionTranslator(store)

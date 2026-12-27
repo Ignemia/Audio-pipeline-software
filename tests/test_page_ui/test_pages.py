@@ -14,9 +14,6 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
 class TestPages:
     """Each file runs in a process of its own."""
 
-    # this one opens the older monitor window, which stays on customtkinter
-    OTHER_WINDOW: str = "test_base_window_has_no_specialists"
-
     @pytest.mark.parametrize("name", [
         "batch_view", "goal_rewards", "legacy_models", "no_scrolling", "rating_panel",
         "size_rule", "specialist_studio", "split_sliders", "stage_pause", "undo",
@@ -25,8 +22,7 @@ class TestPages:
     def test_same_tests_pass(self, name: str) -> None:
         """What today's window is checked for holds here too."""
         try:
-            last = PageLayer.s_Run(
-                f"tests/test_tools/test_{name}.py", "-k", f"not {self.OTHER_WINDOW}")
+            last = PageLayer.s_Run(f"tests/test_tools/test_{name}.py")
             assert "passed" in last and "skipped" not in last, last
         except Exception:
             raise

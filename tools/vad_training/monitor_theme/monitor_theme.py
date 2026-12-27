@@ -1,4 +1,4 @@
-"""Colours, fonts and table style of the training window: the same tokens as the web app."""
+"""Colours, fonts and table style of the window: the same tokens as the web app."""
 
 from tkinter import ttk
 from typing import Any

@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
-from tests.test_tools import test_design_board as board_tests
+from tests.support.shown_window import ShownWindow
 from tools.vad_training.network_canvas import NetworkCanvas
 from tools.vad_training.network_canvas.utils import (
     HIDDEN_ID,
@@ -140,7 +140,7 @@ class TestNetworkLayers:
 
     def test_hand_placed_neurons_stay(self) -> None:
         """A neuron put somewhere stays there; only the others are stepped."""
-        window: Any = board_tests.TestDesignBoard.c_Window()
+        window: Any = ShownWindow.c_Window()
         try:
             canvas = NetworkCanvas(window)
             first, second, third = (N.OUTPUT_COUNT + number for number in range(3))
@@ -158,7 +158,7 @@ class TestNetworkLayers:
 
     def test_click_shows_weights_and_delays(self) -> None:
         """A clicked neuron tells about each of its links; a delay only where there is one."""
-        window: Any = board_tests.TestDesignBoard.c_Window()
+        window: Any = ShownWindow.c_Window()
         try:
             canvas, host = NetworkCanvas(window), TorchModuleHost()
             view = self.c_View(3, [(0, 1), (1, 2), (1, 1)])

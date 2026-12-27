@@ -12,18 +12,16 @@ import numpy as np
 import pytest
 
 from src.dsp_core import VoiceKind
-from tests.test_tools.test_automatic_view import TestAutomaticView as Window
+from tests.support.shown_window import ShownWindow
 from tests.test_tools.test_specialist_joiner import TestSpecialistJoiner as Joined
 from tests.test_tools.test_specialist_round import TestSpecialistRound as Rounds
 from tools.vad_training.candidate_log import CandidateLog
 from tools.vad_training.enums import TrainingMethod as M
-from tools.vad_training.evolution_monitor_app import EvolutionMonitorApp
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_gradient_trainer.utils import Formant_Store_Evolved
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.generation_leader import GenerationLeader
-from tools.vad_training.monitor_pages import MonitorPages
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.program_library import ProgramLibrary
@@ -141,7 +139,7 @@ class TestSpecialistStudio:
 
             patch.setattr(subprocess, "Popen", Popen)
             whole: Any = app
-            assert Window.c_Open(runs, patch, Walk, whole, self.PATIENCE_MS)
+            assert ShownWindow.c_Open(runs, patch, Walk, whole, self.PATIENCE_MS)
             if seen != [True]:
                 raise seen[0]
             return True
@@ -470,30 +468,6 @@ class TestSpecialistStudio:
             settings = StudioSettings(root)
             assert settings.m_mix("whisper") == SceneMix(20.0, 20.0, 50.0, 10.0, 500)
             assert [settings.m_get(name) for name in ("keep_all", "random_start")] == [False, 40.0]
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_base_window_has_no_specialists(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Their page is gone there, but both never train at the same time."""
-        try:
-            runs, seen = self.c_Runs(tmp_path), []
-            app: Any = EvolutionMonitorApp()
-
-            def Visit() -> bool:
-                """Look at the tabs and press Start."""
-                Queue_Beat(runs / "specialists" / TrainingRunQueue.STATE_FILE)
-                app._EvolutionMonitorApp__m_press_go()
-                seen.append(app._EvolutionMonitorApp__m_status.cget("text"))
-                app.m_window.after(50, app.m_window.destroy)
-                return True
-
-            assert "Specialists" not in MonitorPages.s_Titles(["NEAT"])
-            assert Window.c_Open(runs, monkeypatch, Visit, app, self.PATIENCE_MS)
-            assert seen == [EvolutionMonitorApp.OTHERS]
         except Exception:
             raise
         finally:
