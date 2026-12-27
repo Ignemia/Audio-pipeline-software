@@ -22,6 +22,7 @@ class TestPopulationLog:
         """Pages are complete, parents are in the page before, networks come back unchanged."""
         try:
             from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
+            from tools.vad_training.formant_neat_trainer.utils import SCORED
 
             run = tmp_path / "run"
             assert FormantNeatTrainer(Problem.c_Cache(tmp_path), run, 60, 3).m_evolve(0).m_is_ok()
@@ -33,9 +34,9 @@ class TestPopulationLog:
             born = pages[1]["first"] >= 0
             assert born.sum() > 40 and set(pages[1]["first"][born]) <= set(pages[0]["key"])
             scored = np.isfinite(pages[1]["score"])
-            assert 2 <= scored.sum() < 60, "only those that breed are scored"
+            assert scored.sum() == min(60, SCORED), "the best ones are scored"
             assert set(pages[2]["first"][pages[2]["first"] >= 0]) <= set(
-                pages[1]["key"][scored]
+                pages[1]["key"]
             ) | set(pages[0]["key"])
             winner, pattern = link.m_read_genome(1), link.m_read_genome()
             again = log.m_network(1, winner.key, pattern)

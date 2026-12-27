@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.candidate_log import CandidateLog
+from tools.vad_training.chip_estimate import ChipEstimate
 from tools.vad_training.evolution_run_store.utils import Run_Network_Size
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.measured_networks import MeasuredNetworks
@@ -63,7 +64,8 @@ class NetworkStats:
             for line in self.__m_lines:
                 for widget in line.winfo_children():
                     widget.destroy()
-            above = {"whole": self.WHOLE, "stage": self.STAGE, **self.SIZES}
+            above = {"whole": self.WHOLE, "stage": self.STAGE, **self.SIZES,
+                     "chip": f"On {ChipEstimate.CHIP}"}
             below = {name: StepGoals.NAMES[name].capitalize() for name in names}
             for line, cells in zip(self.__m_lines, (above, below), strict=True):
                 for place, (name, words) in enumerate(cells.items()):
@@ -177,6 +179,7 @@ class NetworkStats:
                     count = price.m_price((size or {}).get("wiring"))
                 texts[name] = self.NONE if count is None else (
                     f"{count:,.1f}" if name == "price" else f"{count:,.0f}")
+            texts["chip"] = ChipEstimate.s_Words(size) or self.NONE
             asked, missing = goals.m_asked(), goals.m_missing(values)
             for name in self.__m_names:
                 value, wanted = values.get(name), asked.get(name)

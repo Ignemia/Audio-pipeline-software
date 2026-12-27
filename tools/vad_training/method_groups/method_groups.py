@@ -21,8 +21,8 @@ class MethodGroups:
         "neat": {
             TRAINING: (
                 ("Networks and sound scenes", ("population", "batches", "keep", "scenes")),
-                ("Start of a round", (START, "random_share", "seed_step")),
-                ("Parents", ("survivors", "elites", *LIKES)),
+                ("Start of a round", (START, "size_after", "random_share", "seed_step")),
+                ("Parents", ("advantage", "elites", *LIKES)),
                 ("Changes of the weights", ("weight_rate", "weight_step", "strongest")),
             ),
             BUILDING: (
@@ -37,7 +37,7 @@ class MethodGroups:
                 ("Networks and sound scenes", ("population", "scenes", "excerpt")),
                 ("Training time and memory", (
                     "train_seconds", "final_share", "group", "step_memory")),
-                ("Parents", ("survivors", "elites", "crossover", *LIKES)),
+                ("Parents", ("advantage", "elites", "crossover", *LIKES)),
                 ("Changes of the weights", ("seed_step", "strongest")),
                 ("How it learns", ("learning_rate", "imitation", "variation")),
             ),

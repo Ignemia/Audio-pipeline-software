@@ -2,7 +2,6 @@
 
 import copy
 import json
-import math
 import pickle
 import random
 import time
@@ -17,12 +16,14 @@ from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import Champion_Vary
+from tools.vad_training.chance_breeder import ChanceBreeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.growth_surge import GrowthSurge
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.network_shape import NetworkShape
+from tools.vad_training.open_start import OpenStart
 from tools.vad_training.pair_breeder import PairBreeder
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import Population_Outliers, Population_Size
@@ -35,7 +36,8 @@ from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Apart, Rating_Measure
 from tools.vad_training.training_settings import TrainingSettings
 
-SCORED_SCENES: int = 128  # for the final score of the parents
+SCORED: int = 128  # networks of a generation, the best ones, that get a final score
+SCORED_SCENES: int = 128  # for that
 SCORED_AT_ONCE: int = 64
 
 NEAT_SETTINGS: str = """
@@ -144,7 +146,7 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
     """Put a run's settings into neat-python's own configuration; works between generations."""
     try:
         config.pop_size = int(settings.m_get("population"))
-        config.reproduction_config.survival_threshold = settings.m_get("survivors") / 100.0
+        setattr(config.reproduction_config, ChanceBreeder.ADVANTAGE, settings.m_get("advantage"))
         config.reproduction_config.elitism = int(settings.m_get("elites"))
         config.reproduction_config.liked_share = settings.m_get("liked_share") / 100.0
         config.reproduction_config.liked_keep = int(settings.m_get("liked_keep"))
@@ -300,17 +302,16 @@ def Formant_Read_Best(folder: Path, runner: str, model: str) -> tuple[tuple[floa
         pass
 
 
-def Formant_Parents(population: Any) -> list[Any]:
-    """Return the networks that will breed: neat's own choice, the best share of every species."""
+def Formant_Tell(record: dict[str, Any]) -> bool:
+    """Write a line about a generation into the log."""
     try:
-        share, parents = population.config.reproduction_config.survival_threshold, []
-        for species in population.species.species.values():
-            ranked = sorted(species.members.values(), key=lambda g: (g.fitness, g.key),
-                            reverse=True)
-            parents += ranked[: max(2, math.ceil(share * len(ranked)))]
-        return parents
-    except Exception as exc:
-        raise ValueError(f"parents cannot be found: {exc}") from exc
+        print(
+            f"generation {int(record['generation']):4d}  batch loss {record['batch_loss']:.3f}  "
+            f"dev loss {record['dev_loss']:.3f}  best {record['best_dev_loss']:.3f}  "
+            f"nodes {int(record['nodes'])}  {record['seconds']:.1f} s", flush=True)
+        return True
+    except (KeyError, TypeError, ValueError):
+        return False
     finally:
         pass
 
@@ -328,7 +329,8 @@ def Formant_Scores(
             evaluator.m_compile(group)
             for genome, outputs in zip(group, evaluator.m_outputs(features), strict=True):
                 facts = Rating_Measure(outputs, labels, targets, rating)
-                scores.append(rating.m_rate({**facts, **Population_Size(genome)}))
+                scores.append(OpenStart.s_Score(
+                    rating, {**facts, **Population_Size(genome)}, evaluator.m_most_cut))
         return scores
     except Exception as exc:
         raise ValueError(f"networks cannot be scored: {exc}") from exc
@@ -336,18 +338,17 @@ def Formant_Scores(
         pass
 
 
-def Formant_Judged(losses: np.ndarray, members: list[Any], placed: list[int]) -> list[int]:
-    """Return who is judged on the dev scenes: the 8 lowest errors, then the pushed-in networks.
-
-    The best network of all runs is in the generation. It seldom has one of the lowest errors there,
-    and without this the run would never call it its own best.
-    """
+def Formant_Level(losses: np.ndarray, groups: list[np.ndarray]) -> bool:
+    """Make the errors of all batches comparable: one batch may be harder than another."""
     try:
-        order = [int(place) for place in np.argsort(losses)[:8]]
-        pushed = [place for place, member in enumerate(members) if member.key in placed]
-        return order + [place for place in pushed if place not in order]
+        if len(groups) < 2:
+            return False
+        middles = [float(np.median(losses[group])) for group in groups]
+        for group, middle in zip(groups, middles, strict=True):
+            losses[group] += float(np.mean(middles)) - middle
+        return True
     except Exception as exc:
-        raise ValueError(f"the judged networks cannot be named: {exc}") from exc
+        raise ValueError(f"batches cannot be compared: {exc}") from exc
     finally:
         pass
 

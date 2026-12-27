@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from tools.vad_training.champion_seeder.utils import Champion_Vary
+from tools.vad_training.chance_breeder import ChanceBreeder
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.growth_surge import GrowthSurge
 from tools.vad_training.leader_breeder import LeaderBreeder
@@ -21,7 +22,7 @@ neat: Any = TorchModuleHost().m_require("neat")
 
 
 class GuidedReproduction(neat.DefaultReproduction):
-    """Without a request this is exactly normal NEAT.
+    """Normal NEAT, but every network can be a parent, see ChanceBreeder.
 
     The guidance (descendants of hand-made networks, protected networks) lives on neat's
     reproduction settings, so checkpoints carry it.
@@ -132,7 +133,7 @@ class GuidedReproduction(neat.DefaultReproduction):
             }
             self.__m_skip_taken(config.genome_config, members)
             fitness = {key: member.fitness for key, member in members.items()}
-            children = super().reproduce(config, species, pop_size, generation)
+            children = ChanceBreeder.s_Breed(self, config, species, pop_size, generation)
             lineage = getattr(self.reproduction_config, self.LINEAGE)
             order = self.__m_replaceable(children, fitness)
             self.__m_insert_kept(children, order)

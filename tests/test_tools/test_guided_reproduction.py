@@ -321,18 +321,29 @@ class TestGuidedReproduction:
         finally:
             pass
 
-    def test_no_request_is_normal_neat(self, tmp_path: Path) -> None:
-        """Same seed, no request: the same networks as neat-python's own reproduction."""
+    def test_every_network_may_breed(self, tmp_path: Path) -> None:
+        """Without a request: the best ones stay, all others are children of any network, and the
+        same seed gives the same networks.
+        """
         try:
             outcomes = []
-            for normal in (True, False):
-                population = self.c_Population(tmp_path, normal)
-                population.run(self.c_Score, 3)
+            for _ in range(2):
+                population = self.c_Population(tmp_path)
+                population.run(self.c_Score, 1)
+                before = dict(population.population)
+                population.run(self.c_Score, 1)
                 outcomes.append(
                     {key: sorted((link, gene.weight) for link, gene in g.connections.items())
                      for key, g in population.population.items()}
                 )
-            assert outcomes[0] == outcomes[1]
+            assert outcomes[0] == outcomes[1] and len(outcomes[0]) == len(before)
+            ranked = sorted(before.values(), key=lambda one: -one.fitness)
+            assert ranked[0].key in population.population
+            bred = population.reproduction.ancestors
+            parents = {one for key in population.population if key not in before
+                       for one in bred[key]}
+            half = {one.key for one in ranked[len(ranked) // 2 :]}
+            assert parents <= set(before) and parents & half, "also some of the worse half"
         except Exception:
             raise
         finally:

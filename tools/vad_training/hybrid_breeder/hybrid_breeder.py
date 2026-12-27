@@ -11,6 +11,7 @@ import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.champion_seeder.utils import Champion_Vary
+from tools.vad_training.chance_breeder import ChanceBreeder
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.genome_editor import GenomeEditor
@@ -192,12 +193,10 @@ class HybridBreeder:
             dropped, fresh = self.__m_surge.m_breed(
                 ranked, count, lambda _: self.m_new_key(), self.__m_plan.m_get, self.__m_join)
             ranked = [genome for genome in ranked if all(genome is not gone for gone in dropped)]
-            share = self.__m_plan.m_get("survivors") / 100.0
-            parents = ranked[: max(2, round(share * len(ranked)))]
             for genome in family:
                 MutationDrive.s_Forget(genome)
             MutationDrive(self.__m_plan.m_get("strongest")).m_rank(
-                parents, [getattr(parent, "score", 0.0) for parent in parents])
+                ranked, [getattr(parent, "score", 0.0) for parent in ranked])
             children = ranked[: min(count, int(self.__m_plan.m_get("elites")))]
             liked = self.m_likes.m_breed(
                 ranked, round(count * self.__m_plan.m_get("liked_share") / 100.0),
@@ -206,8 +205,9 @@ class HybridBreeder:
             known = {genome.key for genome in children}
             children += [genome for genome in liked if genome.key not in known]
             children = children[: count - len(fresh)]
+            chances = ChanceBreeder.s_Edges(ranked, self.__m_plan.m_get("advantage"), True)
             while len(children) < count - len(fresh):
-                first, second = self.__m_pick(parents), self.__m_pick(parents)
+                first, second = (self.__m_pick(ranked, chances) for _ in range(2))
                 paired = first is not second and self.__m_happens("crossover")
                 child = self.m_mutated(self.m_crossed(first, second) if paired else first)
                 children.append(self.__m_name(child, first, *((second,) if paired else ())))
@@ -448,10 +448,10 @@ class HybridBreeder:
         finally:
             pass
 
-    def __m_pick(self, parents: list[Any]) -> Any:
-        """Return one of the ranked parents, better ones more often."""
+    def __m_pick(self, parents: list[Any], chances: np.ndarray) -> Any:
+        """Return one of the parents; chances are added up, so the last one is 1."""
         try:
-            return parents[min(self.__m_dice.randrange(len(parents)) for _ in range(2))]
+            return parents[min(len(parents) - 1, int(chances.searchsorted(self.__m_dice.random())))]
         except Exception:
             raise
         finally:

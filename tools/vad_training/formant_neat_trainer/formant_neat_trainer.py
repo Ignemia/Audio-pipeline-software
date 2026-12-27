@@ -15,25 +15,27 @@ from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
+    SCORED,
     Formant_Apply_Settings,
     Formant_Band_Targets,
     Formant_Deal,
     Formant_Errors,
     Formant_Found,
-    Formant_Judged,
+    Formant_Level,
     Formant_Look_Back,
     Formant_Make_Guided,
-    Formant_Parents,
     Formant_Rate_Winners,
     Formant_Read_Best,
     Formant_Restore,
     Formant_Scores,
+    Formant_Tell,
     Formant_Write_Model,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.goal_watch import GoalWatch
 from tools.vad_training.leader_watch import LeaderWatch
 from tools.vad_training.mutation_drive import MutationDrive
+from tools.vad_training.open_start import OpenStart
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
@@ -180,10 +182,9 @@ class FormantNeatTrainer:
         finally:
             pass
 
-    def __m_evaluate(self, genomes: list[tuple[int, Any]], config: Any) -> bool:
+    def __m_evaluate(self, genomes: list[tuple[int, Any]], _: Any) -> bool:
         """neat-python fitness function: score a generation and remember the front runner."""
         try:
-            del config
             started = time.perf_counter()
             settings = self.__m_settings
             stale = self.__m_generation - self.__m_batch_since >= settings.m_get("keep")
@@ -193,19 +194,21 @@ class FormantNeatTrainer:
             members = [genome for _, genome in genomes]
             breeding = self.__m_living.reproduction
             groups = Formant_Deal(self.__m_rng, len(members), len(self.__m_batches))
+            evaluator.m_most_cut = most = OpenStart.s_Most(
+                self.__m_generation, settings.m_get("size_after"))
             losses = Formant_Errors(evaluator, members, groups, self.__m_batches, self.__m_link)
             self.__m_group_best = [round(float(losses[group].min()), 4) for group in groups]
-            if len(groups) > 1:  # batches differ in difficulty: compare within, not across
-                middles = [float(np.median(losses[group])) for group in groups]
-                for group, middle in zip(groups, middles, strict=True):
-                    losses[group] += float(np.mean(middles)) - middle
+            Formant_Level(losses, groups)
             for genome, loss in zip(members, losses, strict=True):
                 genome.fitness = -float(loss)
             RunActivity.s_Say("choosing the parents")
-            parents = Formant_Parents(self.__m_living)
+            parents = sorted(members, key=lambda one: -one.fitness)[:SCORED]
             scores = Formant_Scores(evaluator, self.__m_rating, parents, self.__m_batches[0])
-            MutationDrive(settings.m_get("strongest")).m_rank(parents, scores)
-            self.__m_judge(members, losses, time.perf_counter() - started)
+            MutationDrive(settings.m_get("strongest")).m_rank(
+                members, [float(one.fitness) for one in members])
+            breeding.reproduction_config.breed_points = self.__m_rating.m_has_goals()
+            evaluator.m_most_cut = float("inf")
+            self.__m_judge(members, losses, most, time.perf_counter() - started)
             facts = Formant_Look_Back(self.__m_living, parents, scores)
             PopulationLog(self.__m_folder).m_write(self.__m_generation, members, facts)
             RunActivity.s_Say("breeding the next generation")
@@ -218,12 +221,14 @@ class FormantNeatTrainer:
         finally:
             pass
 
-    def __m_judge(self, members: list[Any], losses: np.ndarray, seconds: float) -> bool:
+    def __m_judge(
+        self, members: list[Any], losses: np.ndarray, most: float, seconds: float
+    ) -> bool:
         """Judge batch winners and pushed-in networks on dev scenes; the best rated one leads."""
         try:
             RunActivity.s_Say("judging the best networks")
             pushed = self.__m_living.reproduction.m_leaders.m_get_placed()
-            order = Formant_Judged(losses, members, pushed)
+            order = OpenStart.s_Judged(losses, members, pushed, self.__m_rating, most)
             winners = [members[index] for index in order]
             dev = self.__m_data["dev"]
             evaluator = self.__m_scorer()
@@ -261,12 +266,7 @@ class FormantNeatTrainer:
             self.__m_history.append(record)
             with open(self.__m_folder / self.HISTORY, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(record) + "\n")
-            print(
-                f"generation {self.__m_generation:4d}  batch loss {record['batch_loss']:.3f}  "
-                f"dev loss {record['dev_loss']:.3f}  best {record['best_dev_loss']:.3f}  "
-                f"nodes {int(record['nodes'])}  {seconds:.1f} s",
-                flush=True,
-            )
+            Formant_Tell(record)
             return True
         except Exception:
             raise

@@ -36,6 +36,8 @@ class TrainingSettings:
     STRONGEST: tuple[Any, ...] = (
         "strongest", "Strongest change for bad networks (1: off)", 1, 16, 4, False,
     )
+    ADVANTAGE: tuple[Any, ...] = (
+        "advantage", "One spread better breeds so many times as often", 1, 100, 4, False)
     LIKES: tuple[tuple[Any, ...], ...] = (
         ("liked_share", "Children of networks you like or insert, %", 0, 50, 12, False),
         ("liked_keep", "Generations that a like counts, in every round", 1, 100_000, 48, True),
@@ -61,7 +63,7 @@ class TrainingSettings:
             ("batches", "Batches per generation", 1, 20, 1, True),
             ("keep", "Generations per batch", 1, 100_000, 6, True),
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
-            ("survivors", "Best networks that breed, %", 1, 100, 12, False),
+            ADVANTAGE,
             ("elites", "Best kept unchanged per species", 0, 50, 6, True),
             ("weight_rate", "Chance that a weight changes, %", 0, 100, 24, False),
             ("weight_step", "Size of a weight change", 0.01, 5, 0.375, False),
@@ -78,6 +80,7 @@ class TrainingSettings:
             STRONGEST,
             ("high_formant", "Chance to switch on F4 or F5, %", 0, 100, 12, False),
             *LIKES,
+            ("size_after", "Generations in which size costs nothing", 0, 1_000, 8, True),
             ("random_share", "Best plus random neurons, first 20 generations, %", 0, 50, 6, False),
         ),
         "gru": (
@@ -116,7 +119,7 @@ class TrainingSettings:
              256, 24_576, 1024, True),
             ("train_seconds", "Training per network and generation, seconds", 0.1, 3600, 12, False),
             ("final_share", "Time for the final training of the winner, %", 0, 90, 25, False),
-            ("survivors", "Best networks that breed, %", 1, 100, 24, False),
+            ADVANTAGE,
             ("elites", "Best kept unchanged", 0, 100, 6, True),
             ("crossover", "Children with two parents, %", 0, 100, 32, False),
             ("simpler", "Children that get simpler, %", 0, 100, 64, False),

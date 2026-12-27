@@ -7,9 +7,10 @@ from types import SimpleNamespace
 import numpy as np
 
 from tests.test_tools.test_hybrid_trainer import TestHybridTrainer as Networks
-from tools.vad_training.formant_neat_trainer.utils import Formant_Judged
 from tools.vad_training.hybrid_breeder import HybridBreeder
+from tools.vad_training.open_start import OpenStart
 from tools.vad_training.round_parents import RoundParents
+from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
 
 
@@ -45,7 +46,8 @@ class TestChampionKept:
         """Also with one of the highest errors; a winner is not named twice."""
         try:
             members = [SimpleNamespace(key=key) for key in range(12)]
-            judged = Formant_Judged(np.arange(12.0), members, [11, 0])
+            judged = OpenStart.s_Judged(
+                np.arange(12.0), members, [11, 0], TrainingRating(), float("inf"))
             assert judged == [0, 1, 2, 3, 4, 5, 6, 7, 11]
         except Exception:
             raise
