@@ -91,7 +91,7 @@ class TestBatchView:
 
             def Visit(app: Any, page: Any) -> None:
                 """Turn to the batches and pick."""
-                lists, title = Studio.c_Part(page, "lists"), Studio.c_Part(page, "title")
+                lists, title = Studio.c_Part(page, "lists"), Studio.c_Part(page, "drawing").m_title
                 assert page.m_open("speech", str(folder))
                 view = lists.m_batches
                 assert not view.m_frame.winfo_manager() and lists.m_turn(lists.BATCHES)

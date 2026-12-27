@@ -76,7 +76,7 @@ class UseWindow:
                 app.m_show_tab(app.MODELS)
                 yield from [None] * 6
                 page = app.m_pages[app.MODELS]
-                network = page._ModelsPage__m_network
+                network = page._ModelsPage__m_drawing.m_canvas
                 board, places = network.m_widget, network._NetworkCanvas__m_places
                 neuron = next(name for name in places if name >= 14)
                 spot = (board.m_box[0] + round(places[neuron][0]),

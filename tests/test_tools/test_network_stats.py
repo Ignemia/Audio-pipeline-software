@@ -108,7 +108,8 @@ class TestNetworkStats:
 
             def Visit(app: Any, page: Any) -> None:
                 """Look at the best one, at one of the others, and at the small copy."""
-                stats, title = Studio.c_Part(page, "stats"), Studio.c_Part(page, "title")
+                drawing = Studio.c_Part(page, "drawing")
+                stats, title = drawing.m_stats, drawing.m_title
 
                 def Text(name: str) -> str:
                     """Return what a cell says."""
@@ -125,7 +126,7 @@ class TestNetworkStats:
                 assert page.m_open("singing", str(folder)) and "/" in Text("whole")
                 assert int(Text("neurons").replace(",", "")) > 0, "a GRU has a size too"
                 assert page.m_turn(page.POPULATION)
-                assert Studio.c_Part(page, "grus").m_pick("0")
+                assert Studio.c_Part(page, "charts").m_grus.m_pick("0")
                 assert title.cget("text").startswith("GRU of generation")
                 assert Text("whole") == stats.WAITS and Text("links") != stats.NONE
                 assert Wait(), Text("whole")
@@ -154,7 +155,7 @@ class TestNetworkStats:
 
             def Visit(app: Any, page: Any) -> None:
                 """Pick the network of a batch, then one that was not kept, then the best."""
-                stats, lists = Studio.c_Part(page, "stats"), Studio.c_Part(page, "lists")
+                stats, lists = Studio.c_Part(page, "drawing").m_stats, Studio.c_Part(page, "lists")
                 assert page.m_open("speech", str(folder)) and lists.m_turn(lists.BATCHES)
                 right = stats.m_cells["right"][1]
                 assert right.cget("text").startswith("76.0"), "of the best one"

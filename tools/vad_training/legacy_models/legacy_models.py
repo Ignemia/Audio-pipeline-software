@@ -14,6 +14,7 @@ class LegacyModels:
 
     FOLDER: str = "legacy"
     ARCHIVE: str = "archive"  # the best networks of all rounds, see WinnerArchive
+    LIKED: str = "favourites"  # what the user likes, see FavouriteNetworks
     ROUND: str = "round"
     TRIES: int = 5  # a file that is being read cannot be moved on Windows
     WAIT_SECONDS: float = 0.2
@@ -33,15 +34,17 @@ class LegacyModels:
             rounds = [path for path in self.__m_root.glob(f"{self.ROUND}*")
                       if path.is_dir() and path.name.removeprefix(self.ROUND).isdigit()
                       and any(part.is_dir() for part in path.iterdir())]
-            archive = self.__m_root / self.ARCHIVE
-            return [*sorted(rounds), *([archive] if archive.is_dir() else [])]
+            more = [self.__m_root / name for name in (self.ARCHIVE, self.LIKED)]
+            return [*sorted(rounds), *(path for path in more if path.is_dir())]
         except OSError:
             return []
         finally:
             pass
 
     def m_of(self, column: str) -> list[Path]:
-        """Return everything in use of one network: its folder in every round, and its archive."""
+        """Return everything in use of one network: its folder in every round, its favourites and
+        its archive.
+        """
         try:
             return sorted([
                 *(path / column for path in self.m_shown() if (path / column).is_dir()),

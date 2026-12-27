@@ -301,7 +301,7 @@ class TestSpecialistStudio:
 
             def Visit(app: Any, page: Any) -> None:
                 """Look at everything once."""
-                title = self.c_Part(page, "title")
+                title = self.c_Part(page, "drawing").m_title
                 assert page.m_open("whisper")
                 assert title.cget("text").startswith("Whisper, stage 2")
                 table = self.c_Part(page, "trainings").m_table
@@ -311,8 +311,8 @@ class TestSpecialistStudio:
                 facts = self.c_Part(page, "lists").m_facts.cget("text")
                 assert "Right 75.0 %" in facts and "Refuses noise 60.0 %" in facts
                 assert page.m_pick(str(home)) and "stage 1" in title.cget("text")
-                assert self.c_Part(page, "network").m_widget.winfo_exists()
-                steps = self.c_Part(self.c_Part(page, "progress"), "steps")
+                assert self.c_Part(page, "drawing").m_canvas.m_widget.winfo_exists()
+                steps = self.c_Part(self.c_Part(page, "charts").m_progress, "steps")
                 assert [len(step["values"]) for step in steps] == [30, 30, 30]
                 assert page.m_turn(page.WINNERS) and page.m_generation(3)
                 assert "generation 3" in title.cget("text")
@@ -328,7 +328,7 @@ class TestSpecialistStudio:
                 assert "5" in title.cget("text"), title.cget("text")
                 assert page.m_open("noise", str(old)) and "only round" in title.cget("text")
                 assert page.m_turn(page.PROGRESS)
-                steps = self.c_Part(self.c_Part(page, "progress"), "steps")
+                steps = self.c_Part(self.c_Part(page, "charts").m_progress, "steps")
                 assert [step["name"] for step in steps] == ["NEAT"], "has a curve too"
                 assert page.m_open("small") and title.cget("text") == ""
                 card = self.c_Part(page, "cards")["speech"]
@@ -361,13 +361,14 @@ class TestSpecialistStudio:
 
             def Visit(_: Any, page: Any) -> None:
                 """Look, then let the first generation end."""
-                facts, canvas = self.c_Part(page, "lists").m_facts, self.c_Part(page, "network")
+                facts = self.c_Part(page, "lists").m_facts
+                canvas = self.c_Part(page, "drawing").m_canvas
                 drawn: list[Any] = []
                 real = canvas.m_show
                 monkeypatch.setattr(canvas, "m_show", lambda *view: (
                     drawn.append(view[0]), real(*view))[1])
                 assert page.m_open("speech") and page.m_refresh() and page.m_refresh()
-                title = self.c_Part(page, "title").cget("text")
+                title = self.c_Part(page, "drawing").m_title.cget("text")
                 assert title.endswith("the network it starts from"), title
                 assert len(drawn) == 1 and drawn[0] is not None, "drawn once"
                 words = facts.cget("text")
@@ -375,17 +376,17 @@ class TestSpecialistStudio:
                 # Tests that ran before change the random network, and its points by one.
                 assert re.search(r"about 8 min.*program 1, 4,35\d / 5,000", words, re.S)
                 assert page.m_whose(page.GENERATION) and "starts from" in self.c_Part(
-                    page, "title").cget("text"), "nothing was tested yet"
+                    page, "drawing").m_title.cget("text"), "nothing was tested yet"
                 genome = Joined.c_Parts(tmp_path)[VoiceKind.SPEECH]
                 leader = GenerationLeader(link, 0, 4096)
                 assert leader.m_add([genome] * 4, np.array([0.5, 0.4, 0.6, 0.7]))
                 assert page.m_refresh() and page.m_refresh()
-                title = self.c_Part(page, "title").cget("text")
+                title = self.c_Part(page, "drawing").m_title.cget("text")
                 assert title.endswith("best of generation 0"), title
                 assert "Best of 4 networks tested so far, of 4,096" in facts.cget("text")
                 assert len(drawn) == 3 and link.m_read_status()["candidates"][0] == 4
                 assert page.m_whose(page.RUNNER)
-                assert "starts from" in self.c_Part(page, "title").cget("text")
+                assert "starts from" in self.c_Part(page, "drawing").m_title.cget("text")
 
             self.m_visit(runs, monkeypatch, Visit, SpecialistStudio.MODELS)
         except Exception:
@@ -410,10 +411,11 @@ class TestSpecialistStudio:
             def Visit(_: Any, page: Any) -> None:
                 """Pick the last one."""
                 assert page.m_open("singing", str(home.m_path)) and page.m_turn(page.POPULATION)
-                table = self.c_Part(page, "grus").m_table
+                table = self.c_Part(page, "charts").m_grus.m_table
                 assert len(table.get_children()) == count
-                assert self.c_Part(page, "grus").m_pick(str(count - 1))
-                assert self.c_Part(page, "title").cget("text").startswith("GRU of generation")
+                assert self.c_Part(page, "charts").m_grus.m_pick(str(count - 1))
+                title = self.c_Part(page, "drawing").m_title
+                assert title.cget("text").startswith("GRU of generation")
                 assert page.m_refresh(), "it stays drawn"
                 assert page.m_pick(str(home.m_path / SoundTrainer.SMALL))
 

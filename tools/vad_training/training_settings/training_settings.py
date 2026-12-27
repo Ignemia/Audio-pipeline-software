@@ -38,7 +38,7 @@ class TrainingSettings:
     )
     LIKES: tuple[tuple[Any, ...], ...] = (
         ("liked_share", "Children of networks you like or insert, %", 0, 50, 12, False),
-        ("liked_keep", "Generations that a like counts", 1, 100_000, 48, True),
+        ("liked_keep", "Generations that a like counts, in every round", 1, 100_000, 48, True),
     )
     GROWTH: tuple[tuple[Any, ...], ...] = (  # large networks while the rating stands still
         ("grow_neurons", "Grow: more neurons with every wave", 1, 160, 16, True),

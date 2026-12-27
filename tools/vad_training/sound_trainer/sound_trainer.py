@@ -10,6 +10,7 @@ from tools.vad_training.champion_translator import ChampionTranslator
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.favourite_networks import FavouriteNetworks
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
 from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.gru_generation_trainer import GruGenerationTrainer
@@ -87,6 +88,7 @@ class SoundTrainer:
                 TrainingMethod.NEAT: self.__m_neat, TrainingMethod.HYBRID: self.__m_hybrid,
                 TrainingMethod.GRU: self.__m_gru,
             }[self.__m_step.m_method]
+            FavouriteNetworks(self.__m_folder.m_root).m_deliver(self.__m_folder)
             made = work()
             if made is None:
                 return ServiceResult.s_Ok("", "stopped")

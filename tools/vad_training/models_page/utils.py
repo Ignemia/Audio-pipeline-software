@@ -416,14 +416,12 @@ def Models_Batch(entry: dict[str, Any], pages: list[dict[str, Any]]) -> str:
         pass
 
 
-def Models_Switch(ui: Any, parent: Any, names: list[str], command: Any) -> Any:
-    """Return a row of buttons of which one is on."""
+def Models_Favourite(network: Any) -> str:
+    """Return what is known about a favourite without its training."""
     try:
-        return ui.CTkSegmentedButton(
-            parent, values=names, command=command, font=T.s_Font(12), fg_color=T.RAISED,
-            selected_color=T.ACCENT, selected_hover_color=T.ACCENT_LIGHT,
-            unselected_color=T.RAISED,
-        )
+        size = Population_Size(network)
+        return (f"A favourite of yours\n{size['neurons']:,} neurons, {size['links']:,} connections"
+                "\nIt breeds in every NEAT and HYBRID round of its sound")
     except Exception:
         raise
     finally:
@@ -444,18 +442,6 @@ def Models_Panel(ui: Any, parent: Any, column: int, pad: tuple[int, int], width:
         return panel
     except Exception:
         raise
-    finally:
-        pass
-
-
-def Models_Say(title: Any, facts: Any, name: str, words: str) -> bool:
-    """Show the title of the drawn network and the facts about it."""
-    try:
-        title.configure(text=name)
-        facts.configure(text=words)
-        return True
-    except Exception:
-        return False
     finally:
         pass
 

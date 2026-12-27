@@ -1,34 +1,40 @@
-"""What stands next to a network: its facts and generations, or the batches of its training."""
+"""What stands next to a network: its facts and generations, the batches, or the favourites."""
 
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from tools.vad_training.batch_view import BatchView
+from tools.vad_training.favourite_list import FavouriteList
+from tools.vad_training.favourite_networks import FavouriteNetworks
 from tools.vad_training.generation_table import GenerationTable
+from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 
 class RunLists:
-    """One of two tabs; the owner places m_frame."""
+    """One of three tabs; the owner places m_frame."""
 
     NETWORK: str = "Network"
     BATCHES: str = "Batches"
+    FAVOURITES: str = "Favourites"
     HIDDEN: tuple[str, ...] = ("batch",)  # which sounds: the other tab tells that better
 
     def __init__(
-        self, parent: Any, on_generation: Callable[[int], Any],
-        on_batch: Callable[[int, int], Any],
+        self, parent: Any, special: SpecialistRound, on_generation: Callable[[int], Any],
+        on_batch: Callable[[int, int], Any], on_favourite: Callable[[LikedNetwork], Any],
     ) -> None:
-        """Build both tabs."""
+        """Build the tabs."""
         try:
             ui: Any = TorchModuleHost().m_require("customtkinter")
             self.m_frame: Any = ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure(0, weight=1)
             self.m_frame.grid_rowconfigure(2, weight=1)
             self.__m_tabs: Any = ui.CTkSegmentedButton(
-                self.m_frame, values=[self.NETWORK, self.BATCHES], command=self.m_turn,
+                self.m_frame, values=[self.NETWORK, self.BATCHES, self.FAVOURITES],
+                command=self.m_turn,
                 font=T.s_Font(12), fg_color=T.RAISED, selected_color=T.ACCENT,
                 selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.RAISED,
             )
@@ -40,6 +46,8 @@ class RunLists:
             self.m_table: GenerationTable = GenerationTable(
                 self.m_frame, on_generation, self.HIDDEN)
             self.m_batches: BatchView = BatchView(self.m_frame, on_batch)
+            self.m_favourites: FavouriteList = FavouriteList(
+                self.m_frame, FavouriteNetworks(special.m_root), on_favourite)
             self.__m_shown: tuple[Any, ...] = ()
             self.m_turn(self.NETWORK)
         except Exception as exc:
@@ -52,10 +60,12 @@ class RunLists:
         try:
             self.__m_tabs.set(name)
             batches = name == self.BATCHES
-            for widget in (self.m_facts, self.m_table.m_frame, self.m_batches.m_frame):
+            for widget in (self.m_facts, self.m_table.m_frame, self.m_batches.m_frame,
+                           self.m_favourites.m_frame):
                 widget.grid_remove()
-            if batches:  # it needs the room, and tells error and size itself
-                self.m_batches.m_frame.grid(row=1, column=0, rowspan=2, sticky="nsew")
+            if name != self.NETWORK:  # they need the room, and tell error and size themselves
+                shown = self.m_batches if batches else self.m_favourites
+                shown.m_frame.grid(row=1, column=0, rowspan=2, sticky="nsew")
             else:
                 self.m_facts.grid(row=1, column=0, sticky="ew", pady=(0, 8))
                 self.m_table.m_frame.grid(row=2, column=0, sticky="nsew")
