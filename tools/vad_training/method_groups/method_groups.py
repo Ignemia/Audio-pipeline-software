@@ -28,6 +28,7 @@ class MethodGroups:
             BUILDING: (
                 ("New neurons", ("add_neuron", "new_at_once", "new_links")),
                 ("New connections", ("add_link", "gate_links", "high_formant")),
+                ("Losing neurons and connections", ("remove_neuron", "remove_link")),
                 ("Large new networks while the points stand still", GROW),
             ),
         },
@@ -44,7 +45,8 @@ class MethodGroups:
                 ("New neurons", ("add_neuron", "new_at_once", "new_links")),
                 ("New connections", ("gate_links",)),
                 ("Layers", ("change_layers", "layer_neurons", "layers_min", "layers_max")),
-                ("Getting simpler", ("cut_most", "remove_neuron", "prune_loss")),
+                ("Getting simpler", (
+                    "lose_neuron", "lose_link", "cut_most", "remove_neuron", "prune_loss")),
                 ("When no better network comes", (
                     "stall_after", "stall_add_neuron", "stall_remove_neuron", "rise_add",
                     "rise_remove", "rise_most")),

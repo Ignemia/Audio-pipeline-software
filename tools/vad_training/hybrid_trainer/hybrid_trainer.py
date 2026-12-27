@@ -34,6 +34,7 @@ from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_parents import RoundParents
+from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -59,13 +60,15 @@ class HybridTrainer:
     FINAL_PARTS: int = 15  # the final training is judged this often
     REPORT_SECONDS: float = 5.0
 
-    def __init__(self, store: FormantFeatureStore, run_folder: Path) -> None:
-        """Bind the data and the run folder, which holds the settings and the start network."""
+    def __init__(
+        self, store: FormantFeatureStore, run_folder: Path, rule: TrainingRating | None = None
+    ) -> None:
+        """Bind the data and the run folder with settings and start network; rule replaces its."""
         try:
             self.__m_store: FormantFeatureStore = store
             self.__m_folder: Path = Path(run_folder)
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
-            self.__m_rating: TrainingRating = TrainingRating.s_Load(self.__m_folder)
+            self.__m_rating: TrainingRating = rule or TrainingRating.s_Load(self.__m_folder)
             self.__m_plan: TrainingSettings = TrainingSettings.s_Load(self.__m_folder, "hybrid")
             self.__m_torch: Any = None
             self.__m_data: FormantTensorData | None = None
@@ -102,12 +105,14 @@ class HybridTrainer:
                 family = self.__m_generate(family)
                 if self.__m_stopped:
                     return ServiceResult.s_Ok(self.__m_model(), "stopped")
+                RunActivity.s_Say("breeding the next generation")
                 self.__m_hear()
                 family = breeder.m_next(
                     family, self.__m_lowest, self.__m_rating.m_rate(self.__m_facts),
                     self.__m_best[1])
                 self.__m_keep(family)
             self.__m_finish()
+            self.__m_keep(family)  # with the winner, should it get more time
             if not self.__m_stopped:
                 self.__m_tell("finished")
             text = f"best dev loss {self.__m_best[0]:.3f} after {self.__m_generation} generations"
@@ -160,13 +165,11 @@ class HybridTrainer:
             _, dev_labels, dev_targets = self.__m_split("dev")
             train = self.__m_split("train")[2]
             self.__m_rating.m_floor = Rating_Average_Voice(
-                train.cpu().numpy(), dev_labels.cpu().numpy(), dev_targets.cpu().numpy()
-            )
+                train.cpu().numpy(), dev_labels.cpu().numpy(), dev_targets.cpu().numpy())
             path = self.__m_folder / ChampionSeeder.GRU
             if path.is_file() and self.__m_plan.m_get("imitation") > 0.0:
                 self.__m_teacher = GruPlayer(
-                    self.__m_torch, GruPlayer.s_Read(self.__m_torch, path), self.__m_device
-                )
+                    self.__m_torch, GruPlayer.s_Read(self.__m_torch, path), self.__m_device)
             return True
         except Exception:
             raise
@@ -297,8 +300,7 @@ class HybridTrainer:
             plan = self.__m_plan
             limit, start = plan.m_get("train_seconds"), plan.m_get("learning_rate")
             optimiser = self.__m_torch.optim.AdamW(
-                network.m_get_parameters(), weight_decay=self.DECAY
-            )
+                network.m_get_parameters(), weight_decay=self.DECAY)
             calm = 1.0 - 0.7 * self.__m_progress()
             done, began = 0, time.time()
             while True:
@@ -395,8 +397,7 @@ class HybridTrainer:
         version leaves no trace.
         """
         try:
-            dev = self.__m_split("dev")
-            inputs = NetworkShape.s_Inputs()
+            dev, inputs = self.__m_split("dev"), NetworkShape.s_Inputs()
             network = EvolvedTorchNetwork(self.__m_torch, finalists, inputs, dev[0].device)
             losses, answers = self.__m_judge(network, dev)
             place = Hybrid_Choose(losses, finalists)
@@ -471,13 +472,12 @@ class HybridTrainer:
     def __m_tune(self, pruner: NetworkPruner, length: float) -> int:
         """Train the pruner's next version alone for a while and let it be judged."""
         try:
+            RunActivity.s_Say("training the winner alone and cutting it")
             first, version = self.__m_trained, pruner.m_next()
-            start = 0.5 * self.__m_plan.m_get("learning_rate")
-            inputs = NetworkShape.s_Inputs()
+            start, inputs = 0.5 * self.__m_plan.m_get("learning_rate"), NetworkShape.s_Inputs()
             network = EvolvedTorchNetwork(self.__m_torch, [version], inputs, self.__m_device)
             optimiser = self.__m_torch.optim.AdamW(
-                network.m_get_parameters(), weight_decay=self.DECAY
-            )
+                network.m_get_parameters(), weight_decay=self.DECAY)
             step = 0
             while self.__m_trained - first < length:
                 began = time.time()

@@ -43,6 +43,7 @@ from tools.vad_training.population_evaluator.utils import (
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.population_save import PopulationSave
 from tools.vad_training.round_parents import RoundParents
+from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -196,12 +197,14 @@ class FormantNeatTrainer:
                     losses[group] += float(np.mean(middles)) - middle
             for genome, loss in zip(members, losses, strict=True):
                 genome.fitness = -float(loss)
+            RunActivity.s_Say("choosing the parents")
             parents = Formant_Parents(self.__m_living)
             scores = Formant_Scores(evaluator, self.__m_rating, parents, self.__m_batches[0])
             MutationDrive(settings.m_get("strongest")).m_rank(parents, scores)
             self.__m_judge(members, losses, time.perf_counter() - started)
             facts = Formant_Look_Back(self.__m_living, parents, scores)
             PopulationLog(self.__m_folder).m_write(self.__m_generation, members, facts)
+            RunActivity.s_Say("breeding the next generation")
             self.__m_generation += 1
             breeding.m_tell(self.__m_rating.m_rate(self.__m_facts))
             self.__m_follow()
@@ -214,6 +217,7 @@ class FormantNeatTrainer:
     def __m_judge(self, members: list[Any], losses: np.ndarray, seconds: float) -> bool:
         """Judge batch winners and pushed-in networks on dev scenes; the best rated one leads."""
         try:
+            RunActivity.s_Say("judging the best networks")
             pushed = self.__m_living.reproduction.m_leaders.m_get_placed()
             order = Formant_Judged(losses, members, pushed)
             winners = [members[index] for index in order]
@@ -321,6 +325,7 @@ class FormantNeatTrainer:
             self.__m_follow()
             if self.__m_generation == 0:
                 judge = (self.__m_scorer(), self.__m_rating, self.__m_data["dev"], self.__m_floor)
+                RunActivity.s_Say("building the first population")
                 Formant_Found(population, self.__m_folder, self.__m_settings, judge)
             state = self.__m_run(population)
             saved = self.__m_save(self.__m_generation)

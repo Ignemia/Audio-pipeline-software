@@ -50,6 +50,9 @@ class StepEditor:
         ("noise", "Refusing noise", T.WARNING, 0.0, StepGoals.MOST),
     )
     REPEATS: str = "Trains round after round until all goals are reached. 0: not asked."
+    SHRINKS: str = "Then one round makes it smaller"
+    YES: str = "yes"
+    NO: str = "no"
     ONCE: str = "No goal: it trains one round. Enter one, and it trains until that is reached."
     WHOLE: str = "Whole network"
 
@@ -242,6 +245,9 @@ class StepEditor:
                                    f"{asked.get(name, 0.0):g}", (), note))
                 fields.append(("most", "Gives up after rounds (0: never)", str(step.m_most), (),
                                ("", "")))
+                if column in TrainingProgram.SOUNDS and asked:
+                    fields.append(("shrinks", self.SHRINKS, self.YES if step.m_shrinks else self.NO,
+                                   (self.YES, self.NO), ("", "")))
             hint = "" if step is None else self.REPEATS if step.m_goals.m_asked() else self.ONCE
             if joining and column == TrainingProgram.JOINED:
                 hint += " When a goal is missed, the sounds of this stage train again."
@@ -292,6 +298,8 @@ class StepEditor:
                 step = replace(step, m_method=TrainingMethod(method))
             elif name == "fresh":
                 step = replace(step, m_fresh=value == self.FRESH)
+            elif name == "shrinks":
+                step = replace(step, m_shrinks=value == self.YES)
             elif name.startswith(self.GOAL):
                 goal = f"m_{name.removeprefix(self.GOAL)}"
                 goals = replace(step.m_goals, **{goal: self.s_Number(name, value)})
@@ -346,7 +354,7 @@ class StepEditor:
                     goals = {name: value for name, value in step.m_goals.m_asked().items()
                              if name in names}
                     row[sound] = replace(row[sound], m_goals=StepGoals.s_FromDict(goals),
-                                         m_most=step.m_most)
+                                         m_most=step.m_most, m_shrinks=step.m_shrinks)
             problem = self.__m_on_change(made)
             self.m_sheets[1].m_problem.configure(text=problem)
             return not problem

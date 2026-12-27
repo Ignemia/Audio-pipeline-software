@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.activity_bar import ActivityBar
 from tools.vad_training.evaluation_change import EvaluationChange
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
@@ -170,10 +171,9 @@ class SpecialistStudio:
                 SettingsState(special, self.m_pages[self.STAGES], self.m_pages[self.GENERAL]),
                 self.m_say, self.m_judge_again)
             self.m_undo.m_frame.grid(row=0, column=2, padx=(14, 0))
-            self.m_status: Any = ui.CTkLabel(
-                window, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w"
-            )
-            self.m_status.grid(row=3, column=0, sticky="ew", padx=24, pady=(6, 8))
+            self.m_activity: ActivityBar = ActivityBar(window)
+            self.m_activity.m_frame.grid(row=3, column=0, sticky="ew", padx=24, pady=(6, 8))
+            self.m_status: Any = self.m_activity.m_message
             return True
         except Exception:
             raise
@@ -361,6 +361,7 @@ class SpecialistStudio:
                 self.m_pause.grid_remove()
             rows = self.__m_special.m_rows()
             self.__m_tell(busy, rows)
+            self.m_activity.m_show(self.m_pages[self.MODELS].m_column, rows, busy)
             self.__m_show_bar(busy, rows)
             self.m_undo.m_look()
             return bool(self.m_pages[self.__m_shown].m_refresh())

@@ -25,6 +25,7 @@ from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.round_clock import RoundClock
+from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.specialist_founder import SpecialistFounder
 from tools.vad_training.teacher_judge import TeacherJudge
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -76,6 +77,7 @@ class ChampionTranslator:
             self.__m_link.m_write_status(
                 state="running", kind="hybrid", budget_seconds=60.0 * minutes, trained_seconds=0.0
             )
+            RunActivity.s_Say("copying the GRU into a small network")
             TrainingSettings("hybrid").m_save(folder)
             self.__m_torch = TorchModuleHost().m_require("torch")
             self.__m_torch.manual_seed(0)

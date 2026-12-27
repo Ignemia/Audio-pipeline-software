@@ -19,6 +19,7 @@ from tools.vad_training.program_change import ProgramChange
 from tools.vad_training.program_progress import ProgramProgress
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.round_clock import RoundClock
+from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.sound_trainer import SoundTrainer
 from tools.vad_training.stage_pause import StagePause
 from tools.vad_training.step_folder import StepFolder
@@ -155,7 +156,9 @@ class SpecialistRound:
                 row.update(state=self.FINISHED, progress=1.0)
             elif homes and row["done_facts"] is not None:  # its next round has not begun
                 row.update(state=self.AGAIN, progress=0.0)
-            row.update(step=step, over=over, homes=homes, values=values, round=len(homes))
+            order = homes[-1].m_step() if homes else None
+            row.update(step=step, over=over, homes=homes, values=values, round=len(homes),
+                       smaller=order is not None and order.m_smaller)
             return row
         except Exception as exc:
             raise ValueError(f"stage {stage}, {column} cannot be read: {exc}") from exc
@@ -404,8 +407,10 @@ class SpecialistRound:
             for name in [name for name in self.__m_active if name not in self.__m_ending]:
                 home, link = StepFolder(Path(name)), EvolutionRunFolder(Path(name))
                 status, goals = link.m_read_status(), home.m_planned().m_goals
+                order = home.m_step()
                 if home.m_column not in TrainingProgram.SOUNDS or (
                     status.get("state") not in self.AT_WORK
+                    or order is not None and order.m_smaller  # it begins with them reached
                 ):
                     continue
                 values = StepGoals.s_Values(status.get("facts") or {})
@@ -475,6 +480,8 @@ class SpecialistRound:
         try:
             home = StepFolder(Path(folder).resolve())
             GpuPriority.s_Join(home.m_root, home.m_column)
+            RunActivity.s_Begin(home.m_path)
+            RunActivity.s_Say("starting and reading the sound scenes")
             store = EvolutionRunStore(home.m_root.parent)
             worker = SoundTrainer if home.m_column in TrainingProgram.SOUNDS else NetworkAssembler
             done = worker(store, data_dir, home).m_work()
@@ -485,4 +492,5 @@ class SpecialistRound:
             EvolutionRunFolder(Path(folder)).m_write_status(state="failed")
             return 1
         finally:
+            RunActivity.s_Begin(None)
             GpuPriority.s_Join(Path(folder), "")

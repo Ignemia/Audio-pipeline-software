@@ -62,8 +62,7 @@ class HybridBreeder:
             self.__m_surge: GrowthSurge = GrowthSurge(self.__m_dice)
             self.m_likes: HybridLikes = HybridLikes(folder)
             self.__m_layers: LayerDepthBuilder = LayerDepthBuilder(
-                int(plan.m_get("layer_neurons")), seed, self.m_new_key
-            )
+                int(plan.m_get("layer_neurons")), seed, self.m_new_key)
         except Exception as exc:
             raise RuntimeError("Failed to initialize HybridBreeder") from exc
         finally:
@@ -136,8 +135,7 @@ class HybridBreeder:
         try:
             numbers = self.__m_numbers
             tracker = SimpleNamespace(
-                get_innovation_number=lambda *ends: numbers.setdefault(ends, -len(numbers) - 1)
-            )
+                get_innovation_number=lambda *ends: numbers.setdefault(ends, -len(numbers) - 1))
             child = PairBreeder.s_Cross(first, second, tracker)
             last = max(child.layer_plan.values(), default=0)
             for key in child.nodes:
@@ -192,16 +190,14 @@ class HybridBreeder:
             self.__m_surge.m_tell(rating, self.__m_plan.m_get)
             ranked = Hybrid_Ranked(family)
             dropped, fresh = self.__m_surge.m_breed(
-                ranked, count, lambda _: self.m_new_key(), self.__m_plan.m_get, self.__m_join
-            )
+                ranked, count, lambda _: self.m_new_key(), self.__m_plan.m_get, self.__m_join)
             ranked = [genome for genome in ranked if all(genome is not gone for gone in dropped)]
             share = self.__m_plan.m_get("survivors") / 100.0
             parents = ranked[: max(2, round(share * len(ranked)))]
             for genome in family:
                 MutationDrive.s_Forget(genome)
             MutationDrive(self.__m_plan.m_get("strongest")).m_rank(
-                parents, [getattr(parent, "score", 0.0) for parent in parents]
-            )
+                parents, [getattr(parent, "score", 0.0) for parent in parents])
             children = ranked[: min(count, int(self.__m_plan.m_get("elites")))]
             liked = self.m_likes.m_breed(
                 ranked, round(count * self.__m_plan.m_get("liked_share") / 100.0),
@@ -299,10 +295,14 @@ class HybridBreeder:
                 child = self.__m_fitting(child, self.__m_shake(self.s_Copy(child)))
             if self.__m_plan.m_get("gate_links") and self.__m_happens("gate_links"):
                 child = self.__m_fitting(child, self.__m_add_gates(self.s_Copy(child)))
+            if self.__m_happens("lose_neuron"):
+                self.__m_shrink(child)
+            if self.__m_happens("lose_link"):  # one, or a few of many
+                least = 1.0 / max(1, len(child.connections))
+                NetworkSimplifier.s_Cut(child, max(least, self.LINK_SHARE * self.__m_dice.random()))
             child.fitness = None
             MutationDrive.s_Forget(child)
-            step = weights * self.__m_plan.m_get("seed_step") / 100.0
-            Champion_Vary(child, step, self.__m_noise)
+            Champion_Vary(child, weights * self.__m_plan.m_get("seed_step") / 100.0, self.__m_noise)
             self.__m_number(child)
             return child
         except Exception as exc:

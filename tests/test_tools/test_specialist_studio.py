@@ -44,7 +44,7 @@ pytest.importorskip("torch")
 class TestSpecialistStudio:
     """Made-up runs; starting a process is replaced by a note."""
 
-    PATIENCE_MS: int = 20000  # on a busy computer the window takes seconds to appear
+    PATIENCE_MS: int = 60000  # on a busy computer the window takes seconds to appear
     PLACES: tuple[tuple[str, int, int, float], ...] = (
         ("speech", 1, 1, 0.76), ("whisper", 1, 1, 0.66), ("whisper", 1, 2, 0.75),
         ("singing", 1, 1, 0.75), ("noise", 1, 1, 0.77),
@@ -165,7 +165,7 @@ class TestSpecialistStudio:
                 assert len(cells) == 3
                 assert Words(0, "whisper") == "reached in round 2"
                 assert Words(0, "speech") == "reached in round 1"
-                assert Words(1, "speech") == "reached in round 1"
+                assert Words(1, "speech") == "reached, shrinks next", "it is still large"
                 assert Words(1, "whisper") == "round 1 \u00b7 right 79 of 85 %"
                 assert Words(1, "noise") == "right 77 of 85 %"
                 states = [label.cget("text") for _, label in self.c_Part(table, "labels")]

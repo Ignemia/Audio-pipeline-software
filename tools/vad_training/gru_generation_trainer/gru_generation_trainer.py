@@ -20,6 +20,7 @@ from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.gru_recombiner import GruRecombiner
 from tools.vad_training.gru_surge import GruSurge
+from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.teacher_judge import TeacherJudge
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
@@ -99,6 +100,7 @@ class GruGenerationTrainer:
                          if line.m_is_open and number <= line.m_generations()]
                 if not going:
                     break
+                RunActivity.s_Say(f"training GRUs, generation {number} of {last}")
                 if number > 1:
                     children = recombiner.m_breed(pool, len(going), joins)
                     if joins:

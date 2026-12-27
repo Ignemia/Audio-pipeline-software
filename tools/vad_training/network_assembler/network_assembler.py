@@ -25,6 +25,7 @@ from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.program_step import ProgramStep
+from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.scene_mix import SceneMix
 from tools.vad_training.specialist_exam import SpecialistExam
 from tools.vad_training.specialist_joiner import SpecialistJoiner
@@ -104,6 +105,7 @@ class NetworkAssembler:
     def __m_join(self) -> bool:
         """Join the best four, then train the GRU copy when the step asks for it."""
         try:
+            RunActivity.s_Say("joining the four networks")
             path = self.__m_folder.m_path
             homes = {}
             for sound in TrainingProgram.SOUNDS:

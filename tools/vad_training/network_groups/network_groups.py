@@ -6,6 +6,7 @@ from typing import Any
 
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.run_activity import RunActivity
 
 
 class NetworkGroups:
@@ -49,6 +50,8 @@ class NetworkGroups:
         """
         try:
             for first in range(0, len(family), size):
+                last = min(first + size, len(family))
+                RunActivity.s_Say(f"training networks {first + 1} to {last} of {len(family)}")
                 network = EvolvedTorchNetwork(
                     self.__m_torch, family[first : first + size], self.__m_inputs, self.__m_device
                 )

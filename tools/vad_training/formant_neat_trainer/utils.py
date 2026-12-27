@@ -29,6 +29,7 @@ from tools.vad_training.population_evaluator.utils import Population_Outliers, P
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_founders import RoundFounders
 from tools.vad_training.round_parents import RoundParents
+from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Apart, Rating_Measure
@@ -153,6 +154,8 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
         genes.weight_mutate_power = settings.m_get("weight_step")
         genes.conn_add_prob = settings.m_get("add_link") / 100.0
         genes.node_add_prob = settings.m_get("add_neuron") / 100.0
+        genes.conn_delete_prob = settings.m_get("remove_link") / 100.0
+        genes.node_delete_prob = settings.m_get("remove_neuron") / 100.0
         genes.gate_add_prob = settings.m_get("gate_links") / 100.0
         genes.new_neurons = int(settings.m_get("new_at_once"))
         config.reproduction_config.growth = {
@@ -258,6 +261,7 @@ def Formant_Errors(
             leader, log = GenerationLeader(link, number, len(members)), BatchLog(
                 link.m_path, number)
         for done, (group, batch) in enumerate(zip(groups, batches, strict=True)):
+            RunActivity.s_Say(f"testing batch {done + 1} of {len(groups)}")
             if link is not None:
                 pace = (time.perf_counter() - began) / max(1, done)
                 link.m_write_status(tested=done, batch_seconds=round(pace, 1))

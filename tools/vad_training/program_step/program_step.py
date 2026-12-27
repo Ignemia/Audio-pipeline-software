@@ -12,7 +12,8 @@ class ProgramStep:
     """A step never changes; the designer replaces it by another one.
 
     With goals it trains again and again, always from the best network so far, until that one
-    reaches them. Without goals it trains once.
+    reaches them. Without goals it trains once. Once a sound's network reaches its goals, one more
+    round makes it smaller.
     """
 
     m_method: TrainingMethod = TrainingMethod.HYBRID
@@ -21,6 +22,8 @@ class ProgramStep:
     m_most: int = 0  # rounds after which it gives up on the goals, 0 = never
     m_fresh: bool = False  # does not start from the best network of its sound
     m_place: int = 1  # its turn in the stage; the same number: from left to right
+    m_shrinks: bool = True  # with all goals reached, one more round makes the network smaller
+    m_smaller: bool = False  # it is that round; only in the order of a training
 
     MINUTES = (1.0, 1440.0)
     ROUNDS_MOST = 1000
@@ -56,7 +59,8 @@ class ProgramStep:
         try:
             return {"method": self.m_method.value, "minutes": self.m_minutes,
                     "goals": self.m_goals.m_to_dict(), "most": self.m_most,
-                    "fresh": self.m_fresh, "place": self.m_place}
+                    "fresh": self.m_fresh, "place": self.m_place,
+                    "shrinks": self.m_shrinks, "smaller": self.m_smaller}
         except Exception:
             raise
         finally:
@@ -70,6 +74,7 @@ class ProgramStep:
                 TrainingMethod(raw["method"]), float(raw["minutes"]),
                 StepGoals.s_FromDict(raw.get("goals", {})), int(raw.get("most", 0)),
                 bool(raw.get("fresh", False)), int(raw.get("place", 1)),
+                bool(raw.get("shrinks", True)), bool(raw.get("smaller", False)),
             )
         except (KeyError, TypeError, AttributeError) as exc:
             raise ValueError(f"not a step: {exc}") from exc

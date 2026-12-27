@@ -93,7 +93,7 @@ class UseWindow:
                     yield from script.m_hover(self.c_Middle(card.m_frame, 0.3, 0.8))
                     assert Hand(), name
                     yield from script.m_mouse(self.c_Middle(card.m_frame, 0.3, 0.8))
-                    assert page._ModelsPage__m_column == name
+                    assert page.m_column == name
                 yield from script.m_mouse(self.c_Middle(app._SpecialistStudio__m_tabs, 0.4))
                 assert app._SpecialistStudio__m_shown == app.STAGES
 

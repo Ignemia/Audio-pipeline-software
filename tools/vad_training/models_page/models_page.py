@@ -74,7 +74,7 @@ class ModelsPage:
             self.__m_store: EvolutionRunStore = store
             self.__m_special: SpecialistRound = special
             self.__m_history: ModelHistory = ModelHistory(special, store)
-            self.__m_column: str = TrainingProgram.COLUMNS[0]
+            self.m_column: str = TrainingProgram.COLUMNS[0]
             self.__m_picked: str = self.NEWEST
             self.__m_generation: int = -1
             self.__m_whose: str = self.RUNNER
@@ -96,7 +96,7 @@ class ModelsPage:
             self.__m_trainings.m_frame.grid(row=0, column=0, sticky="nsew", padx=(10, 4), pady=10)
             left.grid_rowconfigure(0, weight=1)
             self.__m_restart: RestartButton = RestartButton(
-                left, special, lambda: self.m_open(self.__m_column))
+                left, special, lambda: self.m_open(self.m_column))
             self.__m_restart.m_frame.grid(row=1, column=0, sticky="ew", padx=12, pady=(0, 12))
             self.__m_build_middle(scale, data_dir)
             right = Models_Panel(self.__m_ui, self.m_frame, 2, (10, 0), 300)
@@ -207,7 +207,7 @@ class ModelsPage:
     def m_open(self, column: str, key: str = "") -> bool:
         """Show another of the six networks, and one of its trainings or the newest."""
         try:
-            self.__m_column, self.__m_picked = column, key or self.NEWEST
+            self.m_column, self.__m_picked = column, key or self.NEWEST
             self.__m_forget()
             return self.m_refresh()
         except Exception:
@@ -269,7 +269,7 @@ class ModelsPage:
     def __m_choose(self, entries: list[dict[str, Any]]) -> dict[str, Any] | None:
         """Return the training to show."""
         try:
-            front = self.__m_history.m_front(self.__m_column)
+            front = self.__m_history.m_front(self.m_column)
             known = {entry["key"]: entry for entry in entries} | {self.FRONT: front}
             if known.get(self.__m_picked) is not None:
                 return known[self.__m_picked]
@@ -288,9 +288,9 @@ class ModelsPage:
             favourite = GpuPriority(self.__m_special.m_root).m_get()
             for column, card in self.__m_cards.items():
                 made = [one for one in self.__m_history.m_entries(column) if one["program"] == now]
-                card.m_show(*Models_Card(column, rows, made), column == self.__m_column,
+                card.m_show(*Models_Card(column, rows, made), column == self.m_column,
                             *Models_Work(column, rows, favourite))
-            column = self.__m_column
+            column = self.m_column
             self.__m_restart.m_show(column)
             entries = [Models_Scored(one, column, rows, now)
                        for one in self.__m_history.m_entries(column)]
@@ -307,7 +307,7 @@ class ModelsPage:
                 self.__m_scores.m_show([])
                 self.__m_network.m_show(None, self.NOTHING)
                 return True
-            row = self.__m_history.m_row(entry, self.__m_column)
+            row = self.__m_history.m_row(entry, self.m_column)
             self.__m_records = self.__m_store.m_read_history(Path(entry["folder"]))
             self.__m_lists.m_show(entry, self.__m_records, row)
             name = self.__m_view.get()
@@ -353,17 +353,17 @@ class ModelsPage:
                 genome = EvolutionRunFolder(Path(entry["folder"])).m_read_genome(number)
                 times = MethodHandover.s_Times(Path(entry["folder"]))
                 self.__m_say(f"{title} \u00b7 winner of generation {number:,}", Models_Facts(
-                    self.__m_column, entry, row, self.__m_records[index]))
-                self.__m_stats.m_measure(self.__m_column, entry, genome)
+                    self.m_column, entry, row, self.__m_records[index]))
+                self.__m_stats.m_measure(self.m_column, entry, genome)
                 view = Network_From_Genome(genome, times) if genome is not None else None
                 self.__m_network.m_show(view, "The winner of this generation was not kept")
                 return True
             model = self.__m_store.m_read_model(Path(entry["folder"]))
             self.__m_say(
                 title if entry["title"] == "Front runner" else f"{title} \u00b7 its best",
-                Models_Facts(self.__m_column, entry, row, None,
+                Models_Facts(self.m_column, entry, row, None,
                              self.__m_history.m_programs().get(entry["program"], "")))
-            self.__m_stats.m_show(self.__m_column, entry["goals"], entry["values"], row["size"])
+            self.__m_stats.m_show(self.m_column, entry["goals"], entry["values"], row["size"])
             view = Network_From_Model(model) if model is not None else None
             self.__m_network.m_show(view, self.NOTHING)
             return True
@@ -387,7 +387,7 @@ class ModelsPage:
                 self.__m_drawn, network = mark, page["network"]
                 times = MethodHandover.s_Times(link.m_path)
                 self.__m_stats.m_measure(
-                    self.__m_column, entry, Models_Kept(link, page))
+                    self.m_column, entry, Models_Kept(link, page))
                 self.__m_network.m_show(Network_From_Model(network) if isinstance(network, dict)
                                         else Network_From_Genome(network, times))
             return True
@@ -400,8 +400,8 @@ class ModelsPage:
         """Draw the network that a training begins with, until it has one of its own."""
         try:
             step = entry["home"].m_step() if entry["home"] is not None else None
-            known = self.__m_column in TrainingProgram.SOUNDS and not (step and step.m_fresh)
-            start = self.__m_history.m_front(self.__m_column) if known else None
+            known = self.m_column in TrainingProgram.SOUNDS and not (step and step.m_fresh)
+            start = self.__m_history.m_front(self.m_column) if known else None
             model = self.__m_store.m_read_model(Path(start["folder"])) if start else None
             self.__m_say(f"{row['name']} \u00b7 " + (
                 "the network it starts from" if model else "no network yet"),
@@ -409,7 +409,7 @@ class ModelsPage:
             mark = ("start", entry["key"], str(start and start["folder"]))
             if mark != self.__m_drawn:
                 self.__m_drawn = mark
-                self.__m_stats.m_show(self.__m_column, entry["goals"],
+                self.__m_stats.m_show(self.m_column, entry["goals"],
                                       start["values"] if start and model else {})
                 self.__m_network.m_show(Network_From_Model(model) if model else None, self.NOTHING)
             return True
@@ -425,7 +425,7 @@ class ModelsPage:
                 return False  # read in the background; meanwhile the view has changed
             self.__m_say(title, facts)
             self.__m_stats.m_measure(
-                self.__m_column, self.__m_entry, genome, self.__m_crowd.m_size())
+                self.m_column, self.__m_entry, genome, self.__m_crowd.m_size())
             times = MethodHandover.s_Times(Path(self.__m_entry["folder"])) if self.__m_entry else ()
             view = Network_From_Genome(genome, times) if genome is not None else None
             self.__m_network.m_show(view, PopulationView.GONE if facts else "")
@@ -439,7 +439,7 @@ class ModelsPage:
         """Draw one of the GRUs."""
         try:
             self.__m_say(title, facts)
-            self.__m_stats.m_measure(self.__m_column, self.__m_entry, network)
+            self.__m_stats.m_measure(self.m_column, self.__m_entry, network)
             self.__m_network.m_show(Network_From_Model(network))
             return True
         except Exception:
@@ -476,7 +476,7 @@ class ModelsPage:
             self.__m_say(f"{row['name']} \u00b7 batch {batch + 1}, generation {generation:,}",
                          Models_Batch(entry, pages))
             self.__m_stats.m_measure(
-                self.__m_column, entry, pages[0]["network"] if pages else None)
+                self.m_column, entry, pages[0]["network"] if pages else None)
             self.__m_network.m_show(Network_From_Genome(
                 pages[0]["network"], MethodHandover.s_Times(folder)) if pages else None, self.LOST)
             return True

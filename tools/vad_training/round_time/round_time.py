@@ -12,6 +12,8 @@ class RoundTime:
     """After it the next round begins, or the next stage when every goal is reached."""
 
     MINUTE: float = 60.0
+    SOONER: str = "or when all goals are reached"
+    LONGER: str = "or goes on if the network still gets better"
 
     @staticmethod
     def s_Left(row: dict[str, Any]) -> float | None:
@@ -52,14 +54,15 @@ class RoundTime:
             pass
 
     @staticmethod
-    def s_Words(seconds: float | None) -> str:
-        """Return a sentence for the facts beside the drawing."""
+    def s_Words(seconds: float | None, smaller: bool = False) -> str:
+        """Return a sentence for the facts beside the drawing; smaller: SmallerRound trains."""
         try:
             if seconds is None:
                 return ""
-            if seconds < RoundTime.MINUTE:
-                return "This round ends in under a minute"
-            return f"This round ends in about {Run_Minutes(seconds)}"
+            after = RoundTime.LONGER if smaller else RoundTime.SOONER
+            time = "under a minute" if seconds < RoundTime.MINUTE else (
+                f"about {Run_Minutes(seconds)}")
+            return f"This round ends in {time}, {after}"
         except (TypeError, ValueError):
             return ""
         finally:

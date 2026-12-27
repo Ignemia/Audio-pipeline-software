@@ -24,6 +24,7 @@ from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.population_log import PopulationLog
+from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.specialist_joiner import SpecialistJoiner
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Measure
@@ -99,6 +100,7 @@ class SpecialistSlimmer:
             )
             while self.__m_trained < budget:
                 began = self.__m_trained
+                RunActivity.s_Say(f"testing smaller versions, generation {self.__m_generation + 1}")
                 family = self.__m_family([entry["genome"] for entry in pool])
                 trained = self.__m_train(family, 1.0 - self.__m_trained / budget)
                 if not trained:

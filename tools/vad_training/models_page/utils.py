@@ -274,9 +274,7 @@ def Models_Facts(
             lines.append(f"{size['neurons']:,} neurons, {size['links']:,} connections"
                          + (f", cost {cost:.1f} % of the points" if cost else ""))
         lines.append(f"{entry['method']} \u00b7 {row['at']}")
-        left = RoundTime.s_Words(RoundTime.s_Left(row))
-        if left:
-            lines.append(left)
+        lines += Models_Left(entry, row)
         if program:
             lines.append(f"Program {entry['program']}: {program}")
         if entry["failed"]:
@@ -287,6 +285,22 @@ def Models_Facts(
         return "\n".join(lines)
     except (KeyError, TypeError):
         return ""
+    finally:
+        pass
+
+
+def Models_Left(entry: dict[str, Any], row: dict[str, Any]) -> list[str]:
+    """Return the line that says when the round of a training ends; none when nobody knows."""
+    try:
+        home = entry.get("home")
+        step = home.m_step() if home is not None else None
+        if step is None:
+            return []
+        left = RoundTime.s_Left({**row, "step": step, "home": home})
+        words = RoundTime.s_Words(left, step.m_smaller)
+        return [words] if words else []
+    except (KeyError, TypeError, AttributeError):
+        return []
     finally:
         pass
 
@@ -311,8 +325,7 @@ def Models_Waiting(entry: dict[str, Any], row: dict[str, Any], start: dict[str, 
             points = Models_Words(*Models_Score(start["values"], entry["goals"]))
             if points:
                 lines.append(f"program {start['program']}, {points} in this stage")
-        lines += ["", f"{entry['method']} \u00b7 at most {entry['home'].m_step().m_minutes:g} min, "
-                  "ends after a complete generation"]
+        lines += ["", entry["method"], *Models_Left(entry, row)]
         return "\n".join(lines)
     except (KeyError, TypeError, ValueError, AttributeError):
         return "No result yet."
