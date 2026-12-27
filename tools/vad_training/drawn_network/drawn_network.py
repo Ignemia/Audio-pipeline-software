@@ -13,6 +13,8 @@ from tools.vad_training.network_stats import NetworkStats
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.trait import Trait
+from tools.vad_training.trait_reader import TraitReader
 
 
 class DrawnNetwork:
@@ -20,13 +22,15 @@ class DrawnNetwork:
 
     def __init__(
         self, panel: Any, scale: float, data_dir: Path, like: FavouriteButton,
-        on_facts: Callable[[str], Any],
+        on_facts: Callable[[str], Any], on_network: Callable[[Any, str], Any],
     ) -> None:
         """Build it; data_dir has the scenes that judge a network."""
         try:
             ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_like: FavouriteButton = like
             self.__m_on_facts: Callable[[str], Any] = on_facts
+            self.__m_on_network: Callable[[Any, str], Any] = on_network  # and its folder
+            self.__m_now: tuple[Any, str] = (None, "")
             panel.grid_rowconfigure(2, weight=1)
             self.m_head: Any = ui.CTkFrame(panel, fg_color="transparent")  # has room at its end
             self.m_head.grid(row=0, column=0, sticky="ew", padx=(16, 14), pady=(10, 6))
@@ -55,6 +59,36 @@ class DrawnNetwork:
         finally:
             pass
 
+    def m_tell(self) -> bool:
+        """Tell the owner which network is drawn, and the folder of its training."""
+        try:
+            return bool(self.__m_on_network(*self.__m_now))
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_neurons(self, neurons: tuple[int, ...]) -> bool:
+        """Mark some neurons of the drawn network."""
+        try:
+            if not neurons:
+                return self.m_canvas.m_select(None)
+            return self.m_canvas.m_select((*neurons, *neurons[-1:] * 2))  # never read as a link
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_mark(self, trait: Trait) -> bool:
+        """Mark the neurons that carry a trait; none when the network has it not."""
+        try:
+            found = TraitReader.s_Of(self.__m_now[0], [trait])
+            return self.m_neurons(found[0][1] if found else ())
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_none(self, column: str, facts: str, words: str) -> bool:
         """There is no network; words stand in its place."""
         try:
@@ -62,6 +96,8 @@ class DrawnNetwork:
             self.m_stats.m_clear(column)
             self.m_canvas.m_show(None, words)
             self.__m_like.m_show(column, None)
+            self.__m_now = None, ""
+            self.m_tell()
             return True
         except Exception:
             raise
@@ -88,6 +124,8 @@ class DrawnNetwork:
             self.m_canvas.m_show(view, missing)
             self.__m_like.m_show(
                 column, network, self.m_title.cget("text"), str(folder) if entry else "")
+            self.__m_now = network, str(folder) if entry else ""
+            self.m_tell()
             return True
         except Exception:
             raise
@@ -103,9 +141,14 @@ class DrawnNetwork:
             if genome is not None and model:  # older trainings did not count its wiring
                 size = {**(size or {}), **Population_Size(genome)}
             self.m_stats.m_show(column, goals, values, size)
-            self.m_canvas.m_show(Network_From_Model(model) if model else None, missing)
+            view = Network_From_Model(model) if model else None
+            if view is not None and genome is not None:  # with its own neuron numbers
+                view = Network_From_Genome(genome, MethodHandover.s_Times(Path(folder)))
+            self.m_canvas.m_show(view, missing)
             self.__m_like.m_show(
                 column, genome if model else None, self.m_title.cget("text"), folder)
+            self.__m_now = genome if model else None, folder
+            self.m_tell()
             return True
         except Exception:
             raise

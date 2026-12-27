@@ -222,7 +222,7 @@ class NetworkCanvas:
             item = self.__m_hover or self.__m_picked
             if item is None:
                 return set(), None
-            return (set(item), None) if len(item) == 1 else (set(), item)
+            return (set(), item) if len(item) == 2 else (set(item), None)
         except Exception:
             return set(), None
         finally:

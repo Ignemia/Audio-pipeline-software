@@ -86,8 +86,7 @@ class ModelsPage:
             )
             left = Models_Panel(self.__m_ui, self.m_frame, 0, (0, 10), 290)
             self.__m_trainings: PickList = PickList(
-                left, (("Training", 126), ("Method", 58), ("Points", 58)), self.m_pick
-            )
+                left, (("Training", 126), ("Method", 58), ("Points", 58)), self.m_pick)
             self.__m_trainings.m_frame.grid(row=0, column=0, sticky="nsew", padx=(10, 4), pady=10)
             left.grid_rowconfigure(0, weight=1)
             self.__m_restart: RestartButton = RestartButton(
@@ -97,7 +96,8 @@ class ModelsPage:
             right = Models_Panel(self.__m_ui, self.m_frame, 2, (10, 0), 300)
             right.grid_rowconfigure(0, weight=1)
             self.__m_lists: RunLists = RunLists(
-                right, special, self.m_generation, self.m_batch, self.m_favourite)
+                right, special, self.m_generation, self.m_batch, self.m_favourite,
+                lambda neurons: self.__m_drawing.m_neurons(neurons))
             self.__m_lists.m_frame.grid(row=0, column=0, sticky="nsew", padx=(12, 4), pady=10)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize ModelsPage: {exc}") from exc
@@ -120,16 +120,17 @@ class ModelsPage:
             panel = Models_Panel(self.__m_ui, self.m_frame, 1, (0, 0))
             self.__m_charts: RunCharts = RunCharts(
                 panel, scale, 3, self.m_turn, self.__m_pick_step, self.m_generation, self.__m_met,
-                self.__m_pick_gru)
+                self.__m_pick_gru, self.__m_special.m_root,
+                lambda trait: self.__m_drawing.m_mark(trait), lambda: self.__m_drawing.m_tell())
             self.__m_like: FavouriteButton = FavouriteButton(
                 self.__m_charts.m_head, self.__m_special, self.__m_show_favourites)
             self.__m_like.m_frame.grid(row=0, column=1, sticky="e")
             self.__m_drawing: DrawnNetwork = DrawnNetwork(
                 panel, scale, data_dir, self.__m_like,
-                lambda facts: self.__m_lists.m_facts.configure(text=facts))
+                lambda facts: self.__m_lists.m_facts.configure(text=facts),
+                lambda network, folder: self.__m_lists.m_traits.m_show(network, folder))
             self.__m_switch: Any = RunCharts.s_Switch(
-                self.__m_ui, self.__m_drawing.m_head, [self.RUNNER, self.GENERATION], self.m_whose
-            )
+                self.__m_ui, self.__m_drawing.m_head, [self.RUNNER, self.GENERATION], self.m_whose)
             self.__m_switch.grid(row=0, column=1, sticky="e", padx=(10, 0))
             self.__m_place()
             return True
@@ -286,6 +287,9 @@ class ModelsPage:
                 self.__m_charts.m_progress.m_show(self.__m_steps)
             elif name == self.WINNERS:
                 self.__m_charts.m_scores.m_show(self.__m_records, self.__m_generation)
+            elif name == RunCharts.TRAITS:
+                self.__m_charts.m_traits.m_show(
+                    Path(entry["folder"]), RestartButton.s_Title(column), row["name"])
             elif not self.__m_is_gru():
                 again, self.__m_drawn = self.__m_drawn != name, name
                 return self.__m_charts.m_crowd.m_show(row, self.__m_records, again)

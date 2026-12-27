@@ -19,6 +19,7 @@ class ChanceBreeder:
     ADVANTAGE: str = "breed_advantage"  # on neat's reproduction settings
     POINTS: str = "breed_points"  # there: the error is what is missing to all points
     WORTH: str = "breed_worth"  # on a network: its score, when that does not follow from fitness
+    TRAITS: str = "traits"  # there: a TraitPool, which children go through
     STANDARD: float = 4.0
     LEAST: float = 0.01  # of the best score: also the worst network can breed
     SAME: float = 1e-9  # spread by the mean; with less all are alike
@@ -115,6 +116,8 @@ class ChanceBreeder:
             species.species = left
             if not members:
                 return {}
+            traits = getattr(rules, ChanceBreeder.TRAITS, None)
+            passing = None if traits is None else traits.m_breeder(genes)
             for first, second in ChanceBreeder.s_Pairs(
                 members, max(0, count - len(kept)),
                 float(getattr(rules, ChanceBreeder.ADVANTAGE, ChanceBreeder.STANDARD)),
@@ -123,6 +126,8 @@ class ChanceBreeder:
                 key = next(breeding.genome_indexer)
                 child = config.genome_type(key)
                 child.configure_crossover(first, second, genes)
+                if passing is not None:
+                    passing.m_pass(child, first, second)
                 child.mutate(genes)
                 kept[key] = child
                 breeding.ancestors[key] = (first.key, second.key)

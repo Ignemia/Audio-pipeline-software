@@ -25,6 +25,8 @@ class MethodGroups:
                 ("Quality at cost, for the first generations", (
                     "qac_last", "qac_quality", "qac_cost", "qac_quality_end", "qac_cost_end")),
                 ("Parents", ("advantage", "elites", *LIKES)),
+                ("Traits of a round", (
+                    "trait_chance", "trait_most", "trait_links", "trait_neurons", "trait_sure")),
                 ("Changes of the weights", ("weight_rate", "weight_step", "strongest")),
             ),
             BUILDING: (

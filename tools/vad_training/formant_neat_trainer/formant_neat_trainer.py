@@ -12,7 +12,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.batch_log import BatchLog
-from tools.vad_training.chance_breeder import ChanceBreeder
+from tools.vad_training.breeding_plan import BreedingPlan
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
@@ -34,7 +34,6 @@ from tools.vad_training.formant_neat_trainer.utils import (
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.goal_watch import GoalWatch
 from tools.vad_training.leader_watch import LeaderWatch
-from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
@@ -42,7 +41,6 @@ from tools.vad_training.population_evaluator.utils import (
 )
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.population_save import PopulationSave
-from tools.vad_training.quality_at_cost import QualityAtCost
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -204,11 +202,9 @@ class FormantNeatTrainer:
             RunActivity.s_Say("choosing the parents")
             parents = sorted(members, key=lambda one: -one.fitness)[:SCORED]
             scores = Formant_Scores(evaluator, self.__m_rating, parents, self.__m_batches[0])
-            powers = QualityAtCost.s_Powers(self.__m_generation, settings)
-            QualityAtCost.s_Mark(members, errors.m_plain, rule, powers)
-            MutationDrive(settings.m_get("strongest")).m_rank(
-                members, [getattr(one, ChanceBreeder.WORTH, one.fitness) for one in members])
-            breeding.reproduction_config.breed_points = rule.m_has_goals()
+            BreedingPlan.s_Prepare(
+                members, errors.m_plain, rule, settings, self.__m_generation,
+                breeding.reproduction_config, self.__m_folder)
             self.__m_judge(members, losses, time.perf_counter() - started)
             facts = Formant_Look_Back(self.__m_living, parents, scores)
             PopulationLog(self.__m_folder).m_write(self.__m_generation, members, facts)

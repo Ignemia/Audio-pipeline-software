@@ -43,6 +43,13 @@ class TrainingSettings:
         ("qac_quality_end", "Exponent of the quality, at the end", 0, 5, 1.0, False),
         ("qac_cost_end", "Exponent of the cost, at the end", 0, 5, 1.4, False),
     )
+    TRAITS: tuple[tuple[Any, ...], ...] = (  # see TraitPool
+        ("trait_chance", "Dominant traits that are passed on, % (0: no traits)", 0, 100, 96, False),
+        ("trait_most", "Traits known at once", 1, 200, 24, True),
+        ("trait_links", "Connections of a trait, at most", 2, 12, 6, True),
+        ("trait_neurons", "Neurons of a trait, at most", 1, 5, 3, True),
+        ("trait_sure", "How clear a trait must be, in spreads", 1, 100, 4, False),
+    )
     ADVANTAGE: tuple[Any, ...] = (
         "advantage", "One spread better breeds so many times as often", 1, 100, 4, False)
     LIKES: tuple[tuple[Any, ...], ...] = (
@@ -88,6 +95,7 @@ class TrainingSettings:
             ("high_formant", "Chance to switch on F4 or F5, %", 0, 100, 12, False),
             *LIKES,
             *QAC,
+            *TRAITS,
             ("random_share", "Best plus random neurons, first 20 generations, %", 0, 50, 6, False),
         ),
         "gru": (

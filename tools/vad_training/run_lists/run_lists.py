@@ -1,4 +1,4 @@
-"""What stands next to a network: its facts and generations, the batches, or the favourites."""
+"""What stands next to a network: its facts and generations, batches, favourites or traits."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -12,19 +12,23 @@ from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.trait_library import TraitLibrary
+from tools.vad_training.trait_list import TraitList
 
 
 class RunLists:
-    """One of three tabs; the owner places m_frame."""
+    """One of four tabs; the owner places m_frame."""
 
     NETWORK: str = "Network"
     BATCHES: str = "Batches"
     FAVOURITES: str = "Favourites"
+    TRAITS: str = "Traits"
     HIDDEN: tuple[str, ...] = ("batch",)  # which sounds: the other tab tells that better
 
     def __init__(
         self, parent: Any, special: SpecialistRound, on_generation: Callable[[int], Any],
         on_batch: Callable[[int, int], Any], on_favourite: Callable[[LikedNetwork], Any],
+        on_neurons: Callable[[tuple[int, ...]], Any],
     ) -> None:
         """Build the tabs."""
         try:
@@ -33,7 +37,7 @@ class RunLists:
             self.m_frame.grid_columnconfigure(0, weight=1)
             self.m_frame.grid_rowconfigure(2, weight=1)
             self.__m_tabs: Any = ui.CTkSegmentedButton(
-                self.m_frame, values=[self.NETWORK, self.BATCHES, self.FAVOURITES],
+                self.m_frame, values=[self.NETWORK, self.BATCHES, self.FAVOURITES, self.TRAITS],
                 command=self.m_turn,
                 font=T.s_Font(12), fg_color=T.RAISED, selected_color=T.ACCENT,
                 selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.RAISED,
@@ -48,6 +52,8 @@ class RunLists:
             self.m_batches: BatchView = BatchView(self.m_frame, on_batch)
             self.m_favourites: FavouriteList = FavouriteList(
                 self.m_frame, FavouriteNetworks(special.m_root), on_favourite)
+            self.m_traits: TraitList = TraitList(
+                self.m_frame, TraitLibrary(special.m_root), on_neurons)
             self.__m_shown: tuple[Any, ...] = ()
             self.m_turn(self.NETWORK)
         except Exception as exc:
@@ -61,10 +67,11 @@ class RunLists:
             self.__m_tabs.set(name)
             batches = name == self.BATCHES
             for widget in (self.m_facts, self.m_table.m_frame, self.m_batches.m_frame,
-                           self.m_favourites.m_frame):
+                           self.m_favourites.m_frame, self.m_traits.m_frame):
                 widget.grid_remove()
             if name != self.NETWORK:  # they need the room, and tell error and size themselves
-                shown = self.m_batches if batches else self.m_favourites
+                shown: Any = {self.BATCHES: self.m_batches, self.FAVOURITES: self.m_favourites,
+                              self.TRAITS: self.m_traits}[name]
                 shown.m_frame.grid(row=1, column=0, rowspan=2, sticky="nsew")
             else:
                 self.m_facts.grid(row=1, column=0, sticky="ew", pady=(0, 8))
