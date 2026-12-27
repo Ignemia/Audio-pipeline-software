@@ -38,13 +38,11 @@ class FavouriteNetworks:
 
     @staticmethod
     def s_Breeds(home: StepFolder) -> bool:
-        """Return whether favourites take part in a training. A round that makes the best network
-        smaller has only that one as its aim.
-        """
+        """Return whether favourites take part in a training."""
         try:
             step = home.m_step()
             return (step is not None and step.m_method in FavouriteNetworks.METHODS
-                    and not step.m_smaller and home.m_column in TrainingProgram.SOUNDS)
+                    and home.m_column in TrainingProgram.SOUNDS)
         except Exception:
             raise
         finally:

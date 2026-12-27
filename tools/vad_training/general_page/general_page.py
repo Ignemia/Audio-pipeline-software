@@ -9,6 +9,7 @@ import numpy as np
 
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.field_sheet import FieldSheet
+from tools.vad_training.first_networks_panel import FirstNetworksPanel
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.gpu_priority import GpuPriority
 from tools.vad_training.method_groups import MethodGroups
@@ -36,7 +37,8 @@ class GeneralPage:
     DATA: str = "Training data"
     METHODS: str = "Methods"
     RUNNERS: str = "Card and runners"
-    TABS: tuple[str, ...] = (EVALUATION, DATA, METHODS, RUNNERS)
+    FIRST: str = "New networks"
+    TABS: tuple[str, ...] = (EVALUATION, DATA, METHODS, FIRST, RUNNERS)
     PARTS: tuple[str, ...] = MethodGroups.PAGES
     COLUMNS: int = 3  # of the numbers of a method
 
@@ -103,6 +105,11 @@ class GeneralPage:
             self.__m_build_methods()
             self.__m_build_scenes()
             self.__m_build_rating(scale)
+            self.m_first: FirstNetworksPanel = FirstNetworksPanel(
+                self.m_tabs[self.FIRST], self.m_settings.m_first,
+                lambda first: self.m_settings.m_set(StudioSettings.FIRST, first.m_to_dict()))
+            self.m_tabs[self.FIRST].grid_columnconfigure(0, weight=1)
+            self.m_first.m_frame.grid(row=0, column=0, sticky="new", padx=14, pady=12)
             self.m_show_tab(self.EVALUATION)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize GeneralPage: {exc}") from exc
@@ -401,6 +408,7 @@ class GeneralPage:
             (self.m_keep.select if self.m_settings.m_get(StudioSettings.KEEP)
              else self.m_keep.deselect)()
             self.m_rating.m_refresh(True)
+            self.m_first.m_show()
             return self.m_mixes.m_show() and self.m_refresh()
         except Exception:
             return False

@@ -4,6 +4,7 @@ import random
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.first_population import FirstPopulation
 from tools.vad_training.formant_connection_gene import FormantConnectionGene
 from tools.vad_training.formant_node_gene import FormantNodeGene
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
@@ -50,9 +51,14 @@ class FormantGenome(neat.DefaultGenome):
 
         All random networks use the same neuron numbers. With numbers of their own they would
         differ so much that nearly each became a species, too many for the population.
+
+        A training of a specialist was told what they look like, see FirstPopulation.
         """
         usual = config.num_hidden, config.node_indexer
         try:
+            told = getattr(config, FirstPopulation.PLACE, None)
+            if told is not None:
+                return self.__m_wired(config, told)
             if not hasattr(config, self.SHARED):
                 keys = [config.get_new_node_key({}) for _ in range(K.NEAT_HIDDEN_MOST)]
                 setattr(config, self.SHARED, keys)
@@ -67,6 +73,28 @@ class FormantGenome(neat.DefaultGenome):
             raise
         finally:
             config.num_hidden, config.node_indexer = usual
+
+    def __m_wired(self, config: Any, told: FirstPopulation) -> bool:
+        """Become a random network of a wanted design or size."""
+        try:
+            if not hasattr(config, self.SHARED):
+                setattr(config, self.SHARED,
+                        [config.get_new_node_key({}) for _ in range(told.m_most())])
+            if not hasattr(config, FirstPopulation.MADE):
+                setattr(config, FirstPopulation.MADE, [])
+            neurons, links = told.m_wire(list(config.input_keys), getattr(config, self.SHARED),
+                                         getattr(config, FirstPopulation.MADE))
+            for key in (*config.output_keys, *neurons):
+                self.nodes[key] = self.create_node(config, key)
+            for ends in links:
+                number = config.innovation_tracker.get_innovation_number(
+                    *ends, "initial_connection")
+                self.connections[ends] = self.create_connection(config, *ends, number)
+            return True
+        except Exception as exc:
+            raise ValueError(f"no first network: {exc}") from exc
+        finally:
+            pass
 
     def __getstate__(self) -> dict[str, Any]:
         """Leave out what only counts within one generation, in files and in copies."""

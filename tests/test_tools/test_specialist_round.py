@@ -229,10 +229,12 @@ class TestSpecialistRound:
             pass
 
     def test_ends_early(self, tmp_path: Path) -> None:
-        """At all goals that were asked for, a step at work is told to finish, once."""
+        """At all goals that were asked for, a GRU at work is told to finish, once. The other
+        methods look at that themselves.
+        """
         try:
             special, _ = self.c_Round(tmp_path)
-            step = ProgramStep(M.HYBRID, 20.0, StepGoals(m_right=90.0, m_own=70.0))
+            step = ProgramStep(M.GRU, 20.0, StepGoals(m_right=90.0, m_own=70.0))
             made = TrainingProgram("mine").m_add({"speech": step})
             folder = StepFolder.s_Of(special.m_plan(made), "speech", 1)
             folder.m_order(step)

@@ -178,7 +178,8 @@ class MethodHandover:
 
             def Worth(known: dict[str, Any]) -> tuple[float, float]:
                 """Return a pair that is larger for a better network."""
-                missing = goals.m_missing(StepGoals.s_Values(known))
+                missing = goals.m_missing(
+                    StepGoals.s_Values(known, price=rule.m_extras.m_price))
                 away = float(bool(missing)) if rule.m_has_goals() else sum(missing.values())
                 return -away, rule.m_rate(known)
 

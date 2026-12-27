@@ -10,6 +10,7 @@ from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas import NetworkCanvas
 from tools.vad_training.network_canvas.utils import Network_From_Genome, Network_From_Model
 from tools.vad_training.network_stats import NetworkStats
+from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -69,7 +70,7 @@ class DrawnNetwork:
 
     def m_measure(
         self, column: str, entry: dict[str, Any] | None, network: Any, missing: str = "",
-        size: dict[str, int] | None = None, judged: Any = None,
+        size: dict[str, Any] | None = None, judged: Any = None,
     ) -> bool:
         """Show a network of a training, which is measured now; None: missing says why.
 
@@ -95,10 +96,12 @@ class DrawnNetwork:
 
     def m_known(
         self, column: str, goals: StepGoals, values: dict[str, Any], model: Any, genome: Any,
-        folder: str, missing: str, size: dict[str, int] | None = None,
+        folder: str, missing: str, size: dict[str, Any] | None = None,
     ) -> bool:
         """Show the best network of a training: its model file, and values measured before."""
         try:
+            if genome is not None and model:  # older trainings did not count its wiring
+                size = {**(size or {}), **Population_Size(genome)}
             self.m_stats.m_show(column, goals, values, size)
             self.m_canvas.m_show(Network_From_Model(model) if model else None, missing)
             self.__m_like.m_show(

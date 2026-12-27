@@ -5,11 +5,9 @@ from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.program_step import ProgramStep
-from tools.vad_training.smaller_round import SmallerRound
 from tools.vad_training.stage_rule import StageRule
 from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.step_goals import StepGoals
-from tools.vad_training.studio_settings import StudioSettings
 from tools.vad_training.training_program import TrainingProgram
 
 
@@ -20,8 +18,8 @@ class ProgramProgress:
     over when all of its networks are. A joined network that misses its goals sends every sound of
     the stage into another round, because only they can make it better.
 
-    When a sound's network reaches its goals, one more round makes it smaller, unless its size
-    costs nothing. A better network that comes later gets such a round of its own.
+    A network that reaches the goals of a stage already when that begins is done with it, unless
+    its round is to train on after the goals.
 
     A network that was started over trains its earlier stages again, beside the others.
     """
@@ -32,7 +30,6 @@ class ProgramProgress:
     FAILED: str = "failed"
     PASSED: str = "passed"  # a later stage has begun
     GIVEN_UP: tuple[str, ...] = (LIMIT, FAILED)
-    LEAST_COST: float = 0.1  # percent of the points; a size that costs less is small enough
     FAILS: int = 3  # rounds in a row that failed; then it is left as it is
 
     def __init__(self, round_folder: Path, program: TrainingProgram) -> None:
@@ -47,14 +44,12 @@ class ProgramProgress:
                 str(home.m_path): home.m_done()
                 for homes in self.__m_homes.values() for home in homes
             }
-            told = {sound: EvolutionRunFolder(self.__m_folder / sound).m_read_status()
-                    for sound in program.SOUNDS}
+            price = StageRule.s_Price(self.__m_folder.parent)
             self.__m_best: dict[str, dict[str, float | None]] = {
-                sound: StepGoals.s_Values(status.get("facts") or {})
-                for sound, status in told.items()
+                sound: StepGoals.s_Values(EvolutionRunFolder(
+                    self.__m_folder / sound).m_read_status().get("facts") or {}, price=price)
+                for sound in program.SOUNDS
             }
-            self.__m_from: dict[str, str] = {
-                sound: str(status.get("step", "")) for sound, status in told.items()}
             self.__m_anew: dict[str, int] = StepFolder.s_Anew(self.__m_folder)
             self.m_stage: int = self.__m_find_stage()
         except Exception as exc:
@@ -131,7 +126,8 @@ class ProgramProgress:
             sound = column in TrainingProgram.SOUNDS
             met = step.m_goals.m_is_met(self.m_values(stage, column))
             if not homes:  # an earlier stage may have reached it already
-                return self.MET if met and sound and not step.m_fresh else ""
+                done = met and sound and not step.m_fresh and not step.m_stays()
+                return self.MET if done else ""
             if len(ended) < len(homes):
                 return ""
             failed = [bool((self.m_facts(home) or {}).get("failed")) for home in ended]
@@ -150,42 +146,8 @@ class ProgramProgress:
             if sound and demand and not any(home.m_after() >= demand for home in ended):
                 return ""
             if step.m_goals.m_asked():
-                return self.MET if met and not self.m_is_large(stage, column) else ""
+                return self.MET if met else ""
             return self.ONCE
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_is_large(self, stage: int, column: str) -> bool:
-        """Return whether a network that reaches its goals still has its smaller round ahead."""
-        try:
-            step = self.__m_program.m_rows[stage - 1][column]
-            if column not in TrainingProgram.SOUNDS or not step.m_shrinks:
-                return False
-            values = self.m_values(stage, column)
-            size = StageRule.s_Size(self.__m_folder.parent, StudioSettings.SINGLE)
-            if size.m_cost(values.get("neurons"), values.get("links")) < self.LEAST_COST:
-                return False
-            ended = self.__m_ended(stage, column)
-            since = next((home.m_turn for home in ended
-                          if home.m_path.name == self.__m_from[column]), 0)
-            return not any(home.m_turn >= since and (home.m_step() or step).m_smaller
-                           for home in ended)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_order(self, stage: int, column: str, step: ProgramStep) -> ProgramStep:
-        """Return what the next round of a network has to do."""
-        try:
-            met = step.m_goals.m_is_met(self.m_values(stage, column))
-            called = self.__m_demand(stage)  # the joined network needs another round first
-            if called and not any(home.m_after() >= called
-                                  for home in self.__m_ended(stage, column)):
-                return step
-            return SmallerRound.s_Step(step) if met and self.m_is_large(stage, column) else step
         except Exception:
             raise
         finally:
@@ -285,7 +247,7 @@ class ProgramProgress:
                      if stage == self.m_own(column) and not self.m_over(stage, column)]
             sounds = [cell for cell in steps if cell[1] in TrainingProgram.SOUNDS]
             sounds.sort(key=lambda cell: len(self.__m_ended(cell[0], cell[1])))
-            return [(self.m_next(stage, column), self.__m_order(stage, column, step),
+            return [(self.m_next(stage, column), step,
                      len(self.__m_ended(stage, TrainingProgram.JOINED)))
                     for stage, column, step in (sounds or steps[:1])]
         except Exception:

@@ -118,7 +118,7 @@ class EvolvedTorchNetwork:
         finally:
             pass
 
-    def m_get_sizes(self) -> list[dict[str, int]]:
+    def m_get_sizes(self) -> list[dict[str, Any]]:
         """Return the neurons and connections of every network."""
         try:
             return [Population_Size(genome) for genome in self.__m_genomes]

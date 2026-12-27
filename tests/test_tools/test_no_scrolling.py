@@ -51,6 +51,9 @@ class TestNoScrolling:
             def Visit(app: Any, page: Any) -> None:
                 """Open one after the other."""
                 app.m_bar.grid()
+                for _ in range(page.m_first.PER_PAGE + 1):  # a full page and one more
+                    assert page.m_first.m_new()
+                assert page.m_first.m_turn(-1)
                 for tab in page.TABS:
                     assert page.m_show_tab(tab) and not self.__m_cut(app, page.m_frame), tab
                 assert page.m_show_tab(page.METHODS)
@@ -66,6 +69,9 @@ class TestNoScrolling:
                 for rating in page.m_rating.KINDS:
                     assert page.m_rating.m_pick(rating)
                     assert not self.__m_cut(app, page.m_frame), rating
+                assert page.m_rating.m_pick("Size")
+                assert page.m_rating.m_show_part(page.m_rating.PRICE)
+                assert not self.__m_cut(app, page.m_frame), "the price of the neurons"
                 panel = page.m_rating
                 assert panel.m_pick("GRU in its stage") and panel.m_turn(panel.REWARDS)
                 for beyond in (False, True):
@@ -92,7 +98,7 @@ class TestNoScrolling:
                 editor = page._StagesPage__m_editor
                 for column in TrainingProgram.COLUMNS:
                     page.m_pick(0, column)
-                    for tab in (editor.STEP, editor.ALWAYS):
+                    for tab in editor.CARDS:
                         assert editor.m_show_tab(tab)
                         assert not self.__m_cut(app, editor.m_frame), (column, tab)
                 bars = [PickList(app.m_window, (("Name", 80),), print) for _ in range(2)]

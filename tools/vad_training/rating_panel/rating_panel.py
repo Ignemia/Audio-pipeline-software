@@ -10,7 +10,9 @@ from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.goal_rewards import GoalRewards
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.neuron_price import NeuronPrice
 from tools.vad_training.point_scheme import PointScheme
+from tools.vad_training.price_panel import PricePanel
 from tools.vad_training.reward_sheet import RewardSheet
 from tools.vad_training.shown_schemes import ShownSchemes
 from tools.vad_training.size_panel import SizePanel
@@ -40,7 +42,8 @@ class RatingPanel:
         StudioSettings.GRU: "GRUs count like the others in their stage until you change something "
         "here. The noise limits are for the GRU of the joined network.",
         StudioSettings.SIZES: "Taken off the points in the stage, for neurons and for connections. "
-        "Training breeds and keeps networks by what is left. GRUs pay nothing.",
+        "Training breeds and keeps networks by what is left. GRUs pay nothing. The price of the "
+        "neurons is for networks for one voice and Noise, and is taken off the large number too.",
     }
     PARTS: tuple[tuple[str, str, str], ...] = (
         ("own", "Own sound", T.SUCCESS), ("others", "Refuses voices", T.CYAN),
@@ -56,6 +59,8 @@ class RatingPanel:
     )
     LEAST_NOISE: float = 5.0  # percent; a limit of 0 could not be kept
     LIKE: str = "Same as the stage"
+    SIZE: str = "Neurons and connections"
+    PRICE: str = "Price of the neurons"
 
     def __init__(
         self, parent: Any, settings: StudioSettings, is_busy: Callable[[], bool],
@@ -115,6 +120,16 @@ class RatingPanel:
             self.m_curve.m_frame.grid(row=2, column=1, sticky="nsew")
             self.m_size: SizePanel = SizePanel(self.m_frame, self.__m_set_size, best)
             self.m_size.m_frame.grid(row=2, column=0, columnspan=2, sticky="new")
+            self.m_price: PricePanel = PricePanel(self.m_frame, self.__m_set_price, scale)
+            self.m_price.m_frame.grid(row=2, column=0, columnspan=2, sticky="new")
+            self.m_part: str = self.SIZE
+            self.m_parts: Any = ui.CTkSegmentedButton(
+                self.m_frame, values=[self.SIZE, self.PRICE], command=self.m_show_part,
+                font=T.s_Font(12), fg_color=T.RAISED, selected_color=T.ACCENT,
+                unselected_color=T.RAISED, selected_hover_color=T.ACCENT_LIGHT,
+            )
+            self.m_parts.set(self.SIZE)
+            self.m_parts.grid(row=0, column=1, sticky="e")
             self.m_pick(next(iter(self.KINDS)))
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize RatingPanel: {exc}") from exc
@@ -145,6 +160,38 @@ class RatingPanel:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_show_part(self, part: str) -> bool:
+        """Show what sizes cost, or what the neurons cost."""
+        try:
+            self.m_part = part
+            self.m_parts.set(part)
+            return self.m_refresh(True)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prices(self) -> NeuronPrice:
+        """Return what the neurons cost as it would be with the draft."""
+        try:
+            drawn = self.m_draft.get(StudioSettings.PRICE)
+            return NeuronPrice.s_FromDict(
+                self.__m_settings.m_get(StudioSettings.PRICE) if drawn is None else drawn)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_set_price(self, price: NeuronPrice) -> str:
+        """Store what the neurons cost."""
+        try:
+            return "" if self.__m_take(StudioSettings.PRICE, price.m_to_dict()) else (
+                "It cannot be shown.")
+        except (ValueError, OSError) as exc:
+            return str(exc)
         finally:
             pass
 
@@ -210,7 +257,9 @@ class RatingPanel:
         """Store the draft; the trainings are told by on_change."""
         try:
             for name, value in list(self.m_draft.items()):
-                if name in (StudioSettings.TEACHER, StudioSettings.SIZES):
+                if name in (
+                    StudioSettings.TEACHER, StudioSettings.SIZES, StudioSettings.PRICE
+                ):
                     self.__m_settings.m_set(name, value)
                 else:
                     self.__m_settings.m_set_scheme(name, value)
@@ -255,13 +304,19 @@ class RatingPanel:
             settings = self.__m_settings
             ShownSchemes.s_Use(settings.m_scheme(StudioSettings.STAGE),
                                settings.m_scheme(StudioSettings.WHOLE),
-                               StageRule.s_Size(settings.m_root, StudioSettings.SINGLE))
+                               StageRule.s_Size(settings.m_root, StudioSettings.SINGLE),
+                               StageRule.s_Price(settings.m_root))
             sizes = self.m_kind == StudioSettings.SIZES
             for frame in (self.__m_left, self.m_curve.m_frame):
                 (frame.grid_remove if sizes else frame.grid)()
-            (self.m_size.m_frame.grid if sizes else self.m_size.m_frame.grid_remove)()
+            for frame, shown in ((self.m_parts, sizes),
+                                 (self.m_size.m_frame, sizes and self.m_part == self.SIZE),
+                                 (self.m_price.m_frame, sizes and self.m_part == self.PRICE)):
+                (frame.grid if shown else frame.grid_remove)()
             if sizes:
                 self.m_like.grid_remove()
+                if self.m_part == self.PRICE:
+                    return self.m_price.m_show(self.m_prices(), anew)
                 return self.m_size.m_show(self.m_sizes(), anew)
             scheme = self.m_scheme(self.m_kind)
             self.m_split.m_show(scheme.m_split, anew)

@@ -356,13 +356,13 @@ def Formant_Rate_Winners(
     evaluator: PopulationEvaluator, rating: TrainingRating, genomes: list[Any],
     scenes: tuple[np.ndarray, np.ndarray, np.ndarray], floor: dict[str, Any],
 ) -> list[float]:
-    """Return the rating of networks the evaluator already holds, on the dev scenes."""
+    """Return what networks the evaluator already holds are worth, on the dev scenes."""
     try:
         features, labels, targets = scenes
         rated: list[float] = []
         for genome, outputs in zip(genomes, evaluator.m_outputs(features), strict=True):
             facts = Rating_Measure(outputs, labels, targets, rating)
-            rated.append(rating.m_rate({**facts, **Population_Size(genome), "floor": floor}))
+            rated.append(rating.m_worth({**facts, **Population_Size(genome), "floor": floor}))
         return rated
     except Exception as exc:
         raise ValueError(f"winners cannot be rated: {exc}") from exc

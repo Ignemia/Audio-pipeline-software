@@ -1,6 +1,5 @@
 """HYBRID: evolution of networks that are all trained a little in every generation."""
 
-import json
 import pickle
 import time
 from pathlib import Path
@@ -17,16 +16,22 @@ from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_gradient_trainer.utils import (
     Formant_Losses,
     Formant_Pace,
-    Formant_Store_Evolved,
 )
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.generation_leader import GenerationLeader
+from tools.vad_training.goal_watch import GoalWatch
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.hybrid_breeder import HybridBreeder
 from tools.vad_training.hybrid_breeder.utils import NEARLY, Hybrid_Choose, Hybrid_Gap, Hybrid_Scores
 from tools.vad_training.hybrid_likes import HybridLikes
+from tools.vad_training.hybrid_trainer.utils import (
+    Hybrid_Model,
+    Hybrid_Progress,
+    Hybrid_Store,
+    Hybrid_Write,
+)
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.network_groups import NetworkGroups
 from tools.vad_training.network_pruner import NetworkPruner
@@ -61,14 +66,15 @@ class HybridTrainer:
     REPORT_SECONDS: float = 5.0
 
     def __init__(
-        self, store: FormantFeatureStore, run_folder: Path, rule: TrainingRating | None = None
+        self, store: FormantFeatureStore, run_folder: Path, watch: GoalWatch | None = None
     ) -> None:
-        """Bind the data and the run folder with settings and start network; rule replaces its."""
+        """Bind the data and the run folder; watch says when a specialist's goals are reached."""
         try:
             self.__m_store: FormantFeatureStore = store
             self.__m_folder: Path = Path(run_folder)
             self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
-            self.__m_rating: TrainingRating = rule or TrainingRating.s_Load(self.__m_folder)
+            self.__m_rating: TrainingRating = TrainingRating.s_Load(self.__m_folder)
+            self.__m_watch: GoalWatch | None = watch
             self.__m_plan: TrainingSettings = TrainingSettings.s_Load(self.__m_folder, "hybrid")
             self.__m_torch: Any = None
             self.__m_data: FormantTensorData | None = None
@@ -104,19 +110,22 @@ class HybridTrainer:
             while not self.__m_is_evolved():
                 family = self.__m_generate(family)
                 if self.__m_stopped:
-                    return ServiceResult.s_Ok(self.__m_model(), "stopped")
+                    return ServiceResult.s_Ok(Hybrid_Model(self.__m_folder), "stopped")
+                if self.__m_is_enough(self.__m_generation):
+                    break
                 RunActivity.s_Say("breeding the next generation")
                 self.__m_hear()
                 family = breeder.m_next(
                     family, self.__m_lowest, self.__m_rating.m_rate(self.__m_facts),
                     self.__m_best[1])
                 self.__m_keep(family)
-            self.__m_finish()
-            self.__m_keep(family)  # with the winner, should it get more time
+            else:
+                self.__m_finish()
+            self.__m_keep(family)
             if not self.__m_stopped:
                 self.__m_tell("finished")
             text = f"best dev loss {self.__m_best[0]:.3f} after {self.__m_generation} generations"
-            return ServiceResult.s_Ok(self.__m_model(), text)
+            return ServiceResult.s_Ok(Hybrid_Model(self.__m_folder), text)
         except Exception as exc:
             self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"HYBRID failed: {exc}", StatusCode.ERROR)
@@ -135,16 +144,6 @@ class HybridTrainer:
         except ValueError as exc:
             print(f"a like was not taken over: {exc}", flush=True)
             return False
-        finally:
-            pass
-
-    def __m_model(self) -> str:
-        """Return the path of the best model so far, or ""."""
-        try:
-            path = self.__m_folder / "best_model.json"
-            return str(path) if path.is_file() else ""
-        except Exception:
-            return ""
         finally:
             pass
 
@@ -215,22 +214,28 @@ class HybridTrainer:
     def __m_progress(self) -> float:
         """Return how much of the time for evolution is used, 0 to 1."""
         try:
-            share = 1.0 - self.__m_plan.m_get("final_share") / 100.0
-            minutes, most = self.__m_plan.m_get("minutes"), 1.0
-            if minutes >= K.NO_LIMIT_MINUTES:  # it learns at the usual pace and never ends itself
-                minutes, share, most = K.ENDLESS_PACE_MINUTES, 1.0, 0.999
-            used = min(most, self.__m_trained / (60.0 * minutes * share))
-            wanted = self.__m_plan.m_get("generations")
-            return min(1.0, max(used, self.__m_generation / wanted if wanted else 0.0))
+            return Hybrid_Progress(self.__m_plan, self.__m_generation, self.__m_trained)
         except Exception:
             raise
         finally:
             pass
 
     def __m_is_evolved(self) -> bool:
-        """True when it is time for the final training."""
+        """True when it is time for the final training, unless the goals ask for more breeding."""
         try:
-            return self.__m_progress() >= 1.0
+            left = 60.0 * self.__m_plan.m_get("minutes") - self.__m_trained
+            holds = self.__m_watch is not None and self.__m_watch.m_holds()
+            return self.__m_progress() >= 1.0 and (left > 0.0 or not holds)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_is_enough(self, generation: int) -> bool:
+        """True when its goals are reached and nothing more is asked."""
+        try:
+            return self.__m_watch is not None and bool(self.__m_facts) and self.__m_watch.m_look(
+                self.__m_facts, generation, self.__m_trained)
         except Exception:
             raise
         finally:
@@ -415,15 +420,13 @@ class HybridTrainer:
                 self.__m_generation += 1
             self.__m_lowest = min(self.__m_lowest, loss)
             # the front runner is the best rated network, never one that only has a lower error
-            known = self.__m_rating.m_rate(self.__m_facts) if self.__m_facts else -1.0
-            if (self.__m_rating.m_rate(facts), -loss) > (known, -self.__m_best[0]):
+            known = self.__m_rating.m_worth(self.__m_facts) if self.__m_facts else -1.0
+            if (self.__m_rating.m_worth(facts), -loss) > (known, -self.__m_best[0]):
                 self.__m_best, self.__m_facts = (loss, winner), facts
-                note = {"seed": self.__m_seed, "generations": self.__m_generation,
-                        "dev_loss": round(loss, 4), "dev_auc": TrainingRating.s_Opening(facts),
-                        "hidden_layers": LayerDepthBuilder.s_Depth(winner), "kind": "hybrid"}
                 if self.__m_data is None:
                     raise RuntimeError("no scenes were loaded")
-                Formant_Store_Evolved(self.__m_folder, winner, self.__m_data.m_scale, loss, note)
+                Hybrid_Store(self.__m_folder, winner, self.__m_data.m_scale, loss, {
+                    "seed": self.__m_seed, "generations": self.__m_generation}, facts)
                 self.__m_link.m_write_status(facts=facts)
             self.__m_link.m_save_winner(self.__m_generation - 1, winner)
             record = {
@@ -434,13 +437,7 @@ class HybridTrainer:
                 "steps": steps, "seconds": round(self.__m_trained - began, 1),
                 "liked": self.__m_likes.m_is_family(winner.key),
             }
-            with open(self.__m_folder / self.HISTORY, "a", encoding="utf-8") as handle:
-                handle.write(json.dumps(record) + "\n")
-            print(
-                f"generation {self.__m_generation:4d}  dev loss {loss:.4f}  "
-                f"best {self.__m_best[0]:.4f}  {size}, {record['layers']} layers  "
-                f"steps {steps}  {record['seconds']} s", flush=True,
-            )
+            Hybrid_Write(self.__m_folder / self.HISTORY, record, self.__m_generation, size)
             return self.__m_tell("running")
         except Exception:
             raise
@@ -458,11 +455,14 @@ class HybridTrainer:
             pruner = NetworkPruner(self.__m_best[1], self.__m_plan.m_get("prune_loss"))
             pruner.m_start_from(self.__m_rating.m_quality(self.__m_facts))
             self.__m_lowest = self.__m_best[0]  # versions keep to the champion's own error
-            end = self.__m_trained + length
-            while self.__m_trained < end:
-                self.__m_tune(pruner, min(end - self.__m_trained, length / self.FINAL_PARTS))
-                if self.__m_stopped:
-                    return False
+            end, part, made = self.__m_trained + length, length / self.FINAL_PARTS, 0
+            watch, before = self.__m_watch, self.__m_generation
+            while self.__m_trained < end or (watch is not None and watch.m_holds()):
+                left = end - self.__m_trained
+                self.__m_tune(pruner, min(left, part) if left > 0.0 else part)
+                made += 1  # every part counts like a generation
+                if self.__m_stopped or self.__m_is_enough(before + made):
+                    return not self.__m_stopped
             return True
         except Exception:
             raise

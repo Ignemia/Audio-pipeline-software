@@ -57,6 +57,7 @@ class TrainingProgram:
                 if step.m_method not in self.METHODS[column]:
                     raise ValueError(f"{column} cannot be trained with {step.m_method.value}")
                 asked = set(step.m_goals.m_asked()) - set(StepGoals.s_Names(column))
+                asked -= set(StepGoals.LIMITS if column in self.SOUNDS else ())
                 if asked:
                     raise ValueError(f"{column} has no {', '.join(sorted(asked))}")
             self.m_rows.append(dict(steps))

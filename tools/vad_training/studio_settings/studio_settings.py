@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.first_population import FirstPopulation
 from tools.vad_training.point_scheme import PointScheme
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.round_clock import RoundClock
@@ -27,12 +28,14 @@ class StudioSettings:
     MOST_RANDOM: float = 95.0
     FAVOURED: str = "favoured"  # trainings whose networks come first, "round5/*/stage1-5"
     FAVOUR: str = "favour"  # percent of the parents of a NEAT round that come from them
+    FIRST: str = "first"  # what new networks of NEAT look like, see FirstPopulation
     NORMAL: str = "normal_rounds"  # NEAT may begin from networks of the normal rounds
     POINTS: str = "points"  # the split of STAGE, before there were schemes
     SCHEMES: str = "schemes"
     STAGE: str = "stage"
     GRU: str = "gru"
     SIZES: str = "sizes"  # what the size costs, for SINGLE and WHOLE, see SizeRule
+    PRICE: str = "price"  # what the neurons cost, see NeuronPrice
     SINGLE: str = "single"  # networks for one voice, and the noise network
     TEACHER: str = "teacher"  # how a GRU with all answers is rated, see TrainingRating
     NOISE: dict[str, float] = {
@@ -40,7 +43,7 @@ class StudioSettings:
     }
     STANDARD: dict[str, Any] = {
         KEEP: True, RANDOM: 50.0, FAVOURED: [], FAVOUR: 75.0, MIXES: {}, POINTS: {},
-        NORMAL: True, SCHEMES: {}, TEACHER: {}, SIZES: {},
+        NORMAL: True, SCHEMES: {}, TEACHER: {}, SIZES: {}, PRICE: {}, FIRST: {},
     }
     WHOLE: str = "whole"  # the mix of the combined networks; the rating of a whole network
 
@@ -137,6 +140,15 @@ class StudioSettings:
             if scheme is not None:
                 known[name] = scheme.m_to_dict()
             return self.m_set(self.SCHEMES, known)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_first(self) -> FirstPopulation:
+        """Return what the new networks of a NEAT training look like."""
+        try:
+            return FirstPopulation.s_FromDict(self.m_get(self.FIRST))
         except Exception:
             raise
         finally:

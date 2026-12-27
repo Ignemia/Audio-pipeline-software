@@ -47,7 +47,7 @@ def Hybrid_Choose(losses: list[float], networks: list[Any]) -> int:
 
 
 def Hybrid_Scores(
-    rating: TrainingRating, sizes: list[dict[str, int]], answers: Any, scenes: tuple[Any, ...]
+    rating: TrainingRating, sizes: list[dict[str, Any]], answers: Any, scenes: tuple[Any, ...]
 ) -> list[float]:
     """Return each network's final score: with its error it decides how its children change."""
     try:
@@ -64,7 +64,7 @@ def Hybrid_Scores(
 
 
 def Hybrid_Gap(
-    rating: TrainingRating, sizes: list[dict[str, int]], answers: Any, scenes: tuple[Any, ...],
+    rating: TrainingRating, sizes: list[dict[str, Any]], answers: Any, scenes: tuple[Any, ...],
     errors: list[float],
 ) -> list[float]:
     """Return what networks are compared by: with goals what is missing to the most points."""

@@ -12,6 +12,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.favourite_networks import FavouriteNetworks
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
+from tools.vad_training.goal_watch import GoalWatch
 from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.gru_generation_trainer import GruGenerationTrainer
 from tools.vad_training.gru_stack import GruStack
@@ -22,7 +23,6 @@ from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.round_parents import RoundParents
-from tools.vad_training.smaller_round import SmallerRound
 from tools.vad_training.specialist_feature_store import SpecialistFeatureStore
 from tools.vad_training.specialist_rule import SpecialistRule
 from tools.vad_training.stage_rule import StageRule
@@ -171,7 +171,10 @@ class SoundTrainer:
                         count += archive.m_cut(self.__m_store.m_root)
                     parents.m_archive = archive if count else None
                 parents.m_save(self.__m_path)
-            trainer = FormantNeatTrainer(self.__m_scenes, self.__m_path, checkpoint=checkpoint)
+                StudioSettings(self.__m_folder.m_root).m_first().m_store(self.__m_path)
+            trainer = FormantNeatTrainer(
+                self.__m_scenes, self.__m_path, checkpoint=checkpoint,
+                watch=GoalWatch(self.__m_folder))
             done = trainer.m_evolve(self.__m_folder.m_seed())
             return self.__m_path if self.__m_settle(done) else None
         except Exception:
@@ -186,7 +189,6 @@ class SoundTrainer:
             if not founder.is_file():
                 teacher = self.__m_handover.m_teacher()
                 more = {} if teacher else {"imitation": 0.0}
-                more.update(SmallerRound.CHANGES if self.__m_step.m_smaller else {})
                 self.__m_plan("hybrid", generations=0, **more).m_save(self.__m_path)
                 if teacher is not None:
                     source = teacher / MethodHandover.GRU_MODEL
@@ -196,16 +198,9 @@ class SoundTrainer:
                 if genome is None:
                     raise ValueError("HYBRID needs a network to start from: train NEAT first")
                 EvolutionRunFolder.s_Write(founder, pickle.dumps(genome))
-            smaller = SmallerRound(
-                self.__m_folder, self.__m_rule, self.__m_handover.m_best()
-            ) if self.__m_step.m_smaller else None
-            while True:
-                rule = None if smaller is None else smaller.m_rule
-                trainer = HybridTrainer(self.__m_scenes, self.__m_path, rule)
-                if not self.__m_settle(trainer.m_evolve(self.__m_folder.m_seed(), str(founder))):
-                    return None
-                if smaller is None or not smaller.m_goes_on():
-                    return self.__m_path
+            trainer = HybridTrainer(self.__m_scenes, self.__m_path, GoalWatch(self.__m_folder))
+            done = trainer.m_evolve(self.__m_folder.m_seed(), str(founder))
+            return self.__m_path if self.__m_settle(done) else None
         except Exception:
             raise
         finally:

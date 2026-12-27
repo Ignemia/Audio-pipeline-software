@@ -16,12 +16,15 @@ from tools.vad_training.training_program import TrainingProgram
 
 
 class StepEditor:
-    """Two tabs: how the picked step trains and until when; and what its sound needs in every
-    stage. Nothing has to scroll.
+    """Three tabs: how the picked step trains and until when; how long after its goals, how large
+    its network may be and what comes first; and what its sound needs in every stage. Nothing has
+    to scroll.
     """
 
     STEP: str = "Step and goals"
+    MORE: str = "After the goals, size and priority"
     ALWAYS: str = "In every stage"
+    CARDS: dict[str, tuple[int, ...]] = {STEP: (0, 1), MORE: (3, 4), ALWAYS: (2,)}
     GOAL_COLUMNS: int = 2
 
     BEST: str = "best so far"
@@ -50,9 +53,27 @@ class StepEditor:
         ("noise", "Refusing noise", T.WARNING, 0.0, StepGoals.MOST),
     )
     REPEATS: str = "Trains round after round until all goals are reached. 0: not asked."
-    SHRINKS: str = "Then one round makes it smaller"
-    YES: str = "yes"
-    NO: str = "no"
+    AFTER: tuple[tuple[str, str], ...] = (
+        ("least", "Trains at least, minutes (0: off)"),
+        ("more", "Generations after the goals (0: none)"),
+        ("both", "With both it ends"),
+    )
+    ENDS: tuple[str, str] = ("at the first", "after both")
+    AFTER_HINT: str = ("When all goals are reached, the round ends at once, or trains on for this. "
+                       "The network then becomes smaller or better, and no goal is lost.")
+    LIMITS: dict[str, str] = {
+        "neurons": "Neurons at most (0: any)", "links": "Connections at most (0: any)",
+        "price": "Price of the neurons at most (0: any)",
+    }
+    PRIORITY: dict[str, str] = {
+        "": "none", "right": "right overall", "own": "own sound", "others": "refuses voices",
+        "noise": "refuses noise", "score": "whole points", "neurons": "neurons",
+        "links": "connections", "price": "price",
+    }
+    WAYS: tuple[str, str] = ("higher", "lower")
+    LIMITS_HINT: str = ("A larger network is not accepted, whatever it reaches. The priority "
+                        "metric brings points of its own when it gets better.")
+    FOUR: str = "Only for the four sounds."
     ONCE: str = "No goal: it trains one round. Enter one, and it trains until that is reached."
     WHOLE: str = "Whole network"
 
@@ -68,7 +89,7 @@ class StepEditor:
             self.__m_picked: tuple[int, str] = (0, TrainingProgram.COLUMNS[0])
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
             self.__m_tabs: Any = self.__m_ui.CTkSegmentedButton(
-                self.m_frame, values=[self.STEP, self.ALWAYS], command=self.m_show_tab,
+                self.m_frame, values=list(self.CARDS), command=self.m_show_tab,
                 font=T.s_Font(12), fg_color=T.PANEL, selected_color=T.ACCENT,
                 unselected_color=T.PANEL, selected_hover_color=T.ACCENT_LIGHT,
             )
@@ -76,7 +97,7 @@ class StepEditor:
             for place, weight in enumerate((1, 2)):
                 self.m_frame.grid_columnconfigure(place, weight=weight, uniform="card")
             self.__m_cards: list[tuple[Any, Any, Any, FieldSheet]] = [
-                self.__m_card(place) for place in range(3)]
+                self.__m_card(place) for place in range(5)]
             self.m_sheets: tuple[FieldSheet, ...] = tuple(card[3] for card in self.__m_cards)
             self.__m_weigh: Any = self.__m_ui.CTkFrame(self.__m_cards[2][0], fg_color="transparent")
             self.__m_weigh.grid(row=0, column=1, rowspan=4, sticky="new", padx=(30, 14), pady=10)
@@ -101,10 +122,10 @@ class StepEditor:
         try:
             self.__m_tabs.set(name)
             for place, card in enumerate(self.__m_cards):
-                always = place == len(self.__m_cards) - 1
-                if always == (name == self.ALWAYS):
-                    card[0].grid(row=1, column=0 if always else place, sticky="nsew",
-                                 columnspan=2 if always else 1, padx=(10 * (place == 1), 0))
+                if place in self.CARDS[name]:
+                    side, alone = self.CARDS[name].index(place), len(self.CARDS[name]) == 1
+                    card[0].grid(row=1, column=side, sticky="nsew",
+                                 columnspan=2 if alone else 1, padx=(10 * side, 0))
                 else:
                     card[0].grid_remove()
             return True
@@ -120,18 +141,18 @@ class StepEditor:
                 self.m_frame, fg_color=T.PANEL, corner_radius=12, border_width=1,
                 border_color=T.BORDER,
             )
-            frame.grid_columnconfigure((0, 1) if place > 1 else 0, weight=1, uniform="half")
+            frame.grid_columnconfigure((0, 1) if place == 2 else 0, weight=1, uniform="half")
             title = self.__m_ui.CTkLabel(
                 frame, text="", font=T.s_Font(15, True), text_color=T.TEXT, anchor="w"
             )
             title.grid(row=0, column=0, sticky="ew", padx=14, pady=(8, 0))
             hint = self.__m_ui.CTkLabel(
                 frame, text="", font=T.s_Font(11), text_color=T.MUTED, anchor="w",
-                justify="left", wraplength=330 if place != 1 else 720,
+                justify="left", wraplength=720 if place in (1, 4) else 330,
             )
             hint.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 6))
             sheet = FieldSheet(
-                frame, self.__m_typed, columns=self.GOAL_COLUMNS if place == 1 else 1)
+                frame, self.__m_typed, columns=self.GOAL_COLUMNS if place in (1, 4) else 1)
             sheet.m_frame.grid(row=2, column=0, sticky="ew", padx=14)
             return frame, title, hint, sheet
         except Exception:
@@ -196,6 +217,7 @@ class StepEditor:
                     fields += [("place", "Order in the stage", str(step.m_place), none, plain)]
             self.m_sheets[0].m_show(fields, moved)
             self.__m_show_goals(step, column, values or {}, moved)
+            self.__m_show_more(step if sound else None, values or {}, moved)
             plan, fields = program.m_sounds.get(column), []
             if plan is not None:
                 shown = {"lookback": plan.m_lookback, "apart": plan.m_apart}
@@ -245,9 +267,6 @@ class StepEditor:
                                    f"{asked.get(name, 0.0):g}", (), note))
                 fields.append(("most", "Gives up after rounds (0: never)", str(step.m_most), (),
                                ("", "")))
-                if column in TrainingProgram.SOUNDS and asked:
-                    fields.append(("shrinks", self.SHRINKS, self.YES if step.m_shrinks else self.NO,
-                                   (self.YES, self.NO), ("", "")))
             hint = "" if step is None else self.REPEATS if step.m_goals.m_asked() else self.ONCE
             if joining and column == TrainingProgram.JOINED:
                 hint += " When a goal is missed, the sounds of this stage train again."
@@ -262,6 +281,43 @@ class StepEditor:
         finally:
             pass
 
+    def __m_show_more(
+        self, step: ProgramStep | None, values: dict[str, float | None], moved: bool
+    ) -> bool:
+        """What happens after the goals, the size limits and the metric that comes first."""
+        try:
+            after: list[tuple[Any, ...]] = []
+            limits: list[tuple[Any, ...]] = []
+            if step is not None:
+                goals, plain = step.m_goals, ("", "")
+                texts = {"least": f"{step.m_least:g}", "more": str(step.m_more),
+                         "both": self.ENDS[step.m_both]}
+                after = [(name, label, texts[name], self.ENDS if name == "both" else (), plain)
+                         for name, label in self.AFTER
+                         if name != "both" or (step.m_least and step.m_more)]
+                asked, away = goals.m_asked(), goals.m_missing(values)
+                for name, label in self.LIMITS.items():
+                    now = values.get(name)
+                    colour = T.MUTED if name not in asked else (
+                        T.WARNING if name in away else T.SUCCESS)
+                    note = ("" if now is None else f"now {now:,.0f}", colour)
+                    limits.append((self.GOAL + name, label, f"{asked.get(name, 0.0):g}", (), note))
+                limits.append(("priority", "Priority metric", self.PRIORITY[goals.m_priority],
+                               tuple(self.PRIORITY.values()), plain))
+                if goals.m_priority:
+                    limits += [
+                        ("lower", "Make it", self.WAYS[goals.m_lower], self.WAYS, plain),
+                        ("weight", "Counts beside the points, %", f"{goals.m_weight:g}", (),
+                         plain)]
+            self.__m_say(3, "After the goals", self.AFTER_HINT if step else self.FOUR)
+            self.__m_say(4, "Size limits and priority", self.LIMITS_HINT if step else self.FOUR)
+            self.m_sheets[3].m_show(after, moved)
+            return self.m_sheets[4].m_show(limits, moved)
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def s_Number(name: str, value: str) -> float:
         """Return a typed number; raises ValueError saying what is wrong."""
@@ -270,7 +326,7 @@ class StepEditor:
         except ValueError as exc:
             raise ValueError(f"'{value}' is not a number") from exc
         else:
-            if name in ("place", "most") and number != int(number):
+            if name in ("place", "most", "more") and number != int(number):
                 raise ValueError(f"'{value}' is not a whole number")
             return number
         finally:
@@ -298,24 +354,40 @@ class StepEditor:
                 step = replace(step, m_method=TrainingMethod(method))
             elif name == "fresh":
                 step = replace(step, m_fresh=value == self.FRESH)
-            elif name == "shrinks":
-                step = replace(step, m_shrinks=value == self.YES)
+            elif name == "both":
+                step = replace(step, m_both=value == self.ENDS[1])
+            elif name in ("priority", "lower", "weight"):
+                step = replace(step, m_goals=self.__m_first(step.m_goals, name, value))
             elif name.startswith(self.GOAL):
                 goal = f"m_{name.removeprefix(self.GOAL)}"
-                goals = replace(step.m_goals, **{goal: self.s_Number(name, value)})
-                step = replace(step, m_goals=goals)
-            elif name in ("minutes", "place", "most"):
+                asked: dict[str, Any] = {goal: self.s_Number(name, value)}
+                step = replace(step, m_goals=replace(step.m_goals, **asked))
+            elif name in ("minutes", "least", "place", "most", "more"):
                 number = self.s_Number(name, value)
-                if name == "minutes":
-                    step = replace(step, m_minutes=number)
-                elif name == "place":
-                    step = replace(step, m_place=int(number))
-                else:
-                    step = replace(step, m_most=int(number))
+                whole = name in ("place", "most", "more")
+                change = {f"m_{name}": int(number) if whole else number}
+                step = replace(step, **change)
             made.m_rows[place][column] = step
             return made
         except (KeyError, IndexError, StopIteration) as exc:
             raise ValueError(f"this cannot be changed here: {exc}") from exc
+        finally:
+            pass
+
+    def __m_first(self, goals: StepGoals, name: str, value: str) -> StepGoals:
+        """Return goals with another metric that comes first, its direction or its weight.
+
+        A new metric begins with the direction that is usual for it.
+        """
+        try:
+            if name == "lower":
+                return replace(goals, m_lower=value == self.WAYS[1])
+            if name == "weight":
+                return replace(goals, m_weight=self.s_Number(name, value))
+            metric = next(key for key, shown in self.PRIORITY.items() if shown == value)
+            return replace(goals, m_priority=metric, m_lower=metric in StepGoals.LIMITS)
+        except Exception:
+            raise
         finally:
             pass
 
@@ -348,13 +420,18 @@ class StepEditor:
             made = TrainingProgram.s_FromDict(self.__m_program.m_to_dict())
             place, column = self.__m_picked
             row, step = made.m_rows[place], made.m_rows[place][column]
+            wanted = step.m_goals.m_to_dict()
             for sound in TrainingProgram.SOUNDS:
                 if sound in row:
                     names = StepGoals.s_Names(sound)
-                    goals = {name: value for name, value in step.m_goals.m_asked().items()
-                             if name in names}
-                    row[sound] = replace(row[sound], m_goals=StepGoals.s_FromDict(goals),
-                                         m_most=step.m_most, m_shrinks=step.m_shrinks)
+                    goals = {name: value for name, value in wanted.items()
+                             if name in names or name not in StepGoals.SPECIALIST}
+                    if goals.get("priority") == "noise" and "noise" not in names:
+                        del goals["priority"]
+                    row[sound] = replace(
+                        row[sound], m_goals=StepGoals.s_FromDict(goals), m_most=step.m_most,
+                        m_least=min(step.m_least, row[sound].m_minutes), m_more=step.m_more,
+                        m_both=step.m_both)
             problem = self.__m_on_change(made)
             self.m_sheets[1].m_problem.configure(text=problem)
             return not problem

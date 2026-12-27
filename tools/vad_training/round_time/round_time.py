@@ -5,6 +5,7 @@ from typing import Any
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store.utils import Run_Minutes, Run_Seconds_Left
+from tools.vad_training.goal_watch import GoalWatch
 from tools.vad_training.sound_trainer import SoundTrainer
 
 
@@ -13,7 +14,8 @@ class RoundTime:
 
     MINUTE: float = 60.0
     SOONER: str = "or when all goals are reached"
-    LONGER: str = "or goes on if the network still gets better"
+    LONGER: str = "or some time after all goals are reached"
+    AFTER: str = "All goals are reached. This round goes on for {}"
 
     @staticmethod
     def s_Left(row: dict[str, Any]) -> float | None:
@@ -22,7 +24,13 @@ class RoundTime:
         A GRU is copied into a small network after its training, which belongs to its round.
         """
         try:
-            step, rest = row["step"], row["rest"]
+            step, rest, note = row["step"], row["rest"], row.get("reached")
+            if note and step.m_method != TrainingMethod.GRU and row["state"] in (
+                "running", "paused"
+            ):
+                status = row["status"]
+                return GoalWatch.s_Left(step, note, float(status.get("generation") or 0),
+                                        float(status.get("trained_seconds") or 0.0))
             if step.m_method != TrainingMethod.GRU or row["state"] not in ("running", "paused"):
                 return rest
             whole = RoundTime.MINUTE * step.m_minutes * SoundTrainer.COPY_SHARE
@@ -54,15 +62,19 @@ class RoundTime:
             pass
 
     @staticmethod
-    def s_Words(seconds: float | None, smaller: bool = False) -> str:
-        """Return a sentence for the facts beside the drawing; smaller: SmallerRound trains."""
+    def s_Words(seconds: float | None, stays: bool = False, reached: bool = False) -> str:
+        """Return a sentence for the facts beside the drawing.
+
+        stays: the round goes on after the goals; reached: it does so now.
+        """
         try:
             if seconds is None:
                 return ""
-            after = RoundTime.LONGER if smaller else RoundTime.SOONER
             time = "under a minute" if seconds < RoundTime.MINUTE else (
                 f"about {Run_Minutes(seconds)}")
-            return f"This round ends in {time}, {after}"
+            if reached:
+                return RoundTime.AFTER.format(time)
+            return f"This round ends in {time}, {RoundTime.LONGER if stays else RoundTime.SOONER}"
         except (TypeError, ValueError):
             return ""
         finally:

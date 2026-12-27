@@ -93,7 +93,9 @@ class SpecialistSlimmer:
         """
         try:
             budget = 60.0 * minutes
-            self.__m_whole, self.__m_size = joined, Population_Size(joined)
+            size = Population_Size(joined)
+            self.__m_whole, self.__m_size = joined, {
+                name: int(size[name]) for name in ("neurons", "links")}
             pool = self.__m_start()
             self.__m_link.m_write_status(
                 state="running", kind="hybrid", budget_seconds=budget, population=self.VERSIONS

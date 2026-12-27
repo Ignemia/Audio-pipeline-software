@@ -165,7 +165,7 @@ class TestSpecialistStudio:
                 assert len(cells) == 3
                 assert Words(0, "whisper") == "reached in round 2"
                 assert Words(0, "speech") == "reached in round 1"
-                assert Words(1, "speech") == "reached, shrinks next", "it is still large"
+                assert Words(1, "speech") == "reached in round 1"
                 assert Words(1, "whisper") == "round 1 \u00b7 right 79 of 85 %"
                 assert Words(1, "noise") == "right 77 of 85 %"
                 states = [label.cget("text") for _, label in self.c_Part(table, "labels")]

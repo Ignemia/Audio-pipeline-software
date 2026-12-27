@@ -253,8 +253,9 @@ class WinnerArchive:
             self.__m_path.parent.mkdir(parents=True, exist_ok=True)
             page = {"seen": self.__m_seen, "networks": self.m_networks}
             EvolutionRunFolder.s_Write(self.__m_path, pickle.dumps(page))
-            table = [{"rating": round(rating, 4), "from": origin, **Population_Size(genome)}
-                     for rating, genome, origin in self.m_networks]
+            table = [{"rating": round(rating, 4), "from": origin, **{
+                name: count for name, count in Population_Size(genome).items() if name != "wiring"}}
+                for rating, genome, origin in self.m_networks]
             text = json.dumps(table, indent=1).encode("utf-8")
             EvolutionRunFolder.s_Write(self.__m_path.with_suffix(".json"), text)
             return True

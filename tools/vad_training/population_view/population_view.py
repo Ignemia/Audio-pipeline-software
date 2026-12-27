@@ -138,7 +138,7 @@ class PopulationView:
         finally:
             pass
 
-    def m_size(self) -> dict[str, int]:
+    def m_size(self) -> dict[str, Any]:
         """Return the size of the picked network, also of one that was not kept."""
         try:
             if self.__m_history is None or self.__m_row < 0:

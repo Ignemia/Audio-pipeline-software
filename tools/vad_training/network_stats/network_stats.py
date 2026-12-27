@@ -8,6 +8,7 @@ from tools.vad_training.evolution_run_store.utils import Run_Network_Size
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.measured_networks import MeasuredNetworks
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.neuron_price import NeuronPrice
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.shown_schemes import ShownSchemes
 from tools.vad_training.step_goals import StepGoals
@@ -28,7 +29,7 @@ class NetworkStats:
     STAGE: str = "In its stage"
     ORDER: tuple[str, ...] = (
         "right", "own", "speech", "whisper", "singing", "others", "kinds", "noise")
-    SIZES: dict[str, str] = {"neurons": "Neurons", "links": "Connections"}
+    SIZES: dict[str, str] = {"neurons": "Neurons", "links": "Connections", "price": "Price"}
 
     def __init__(self, parent: Any, data_dir: Path) -> None:
         """Build it empty; the owner places m_frame. data_dir has the scenes."""
@@ -93,7 +94,7 @@ class NetworkStats:
 
     def m_show(
         self, column: str, goals: StepGoals, values: dict[str, float | None],
-        size: dict[str, int] | None = None, words: str = NONE,
+        size: dict[str, Any] | None = None, words: str = NONE,
     ) -> bool:
         """Show values as StepGoals.s_Values makes them; words stands for all that is missing."""
         try:
@@ -106,7 +107,7 @@ class NetworkStats:
 
     def m_measure(
         self, column: str, entry: dict[str, Any] | None, network: Any,
-        size: dict[str, int] | None = None,
+        size: dict[str, Any] | None = None,
     ) -> bool:
         """Show any network of a training, an entry of ModelHistory with its goals: a genome, or
         a GRU as CandidateLog reads it. None: it was not kept, size is all that is known;
@@ -156,7 +157,7 @@ class NetworkStats:
 
     def __m_write(
         self, column: str, goals: StepGoals, values: dict[str, float | None],
-        size: dict[str, int] | None, words: str = NONE,
+        size: dict[str, Any] | None, words: str = NONE,
     ) -> bool:
         """Fill the cells."""
         try:
@@ -171,7 +172,11 @@ class NetworkStats:
                     words if whole is None else self.NONE)}
             for name in self.SIZES:
                 count = (size or {}).get(name) or values.get(name)
-                texts[name] = self.NONE if count is None else f"{count:,.0f}"
+                if name == "price" and count is None:
+                    price = ShownSchemes.c_Price or NeuronPrice()
+                    count = price.m_price((size or {}).get("wiring"))
+                texts[name] = self.NONE if count is None else (
+                    f"{count:,.1f}" if name == "price" else f"{count:,.0f}")
             asked, missing = goals.m_asked(), goals.m_missing(values)
             for name in self.__m_names:
                 value, wanted = values.get(name), asked.get(name)

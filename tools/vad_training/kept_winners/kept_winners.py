@@ -93,15 +93,16 @@ class KeptWinners:
                 for genome, loss, outputs in zip(group, losses, answers, strict=True):
                     facts = Rating_Measure(outputs.cpu().numpy(), labels, targets, rule)
                     facts.update(Population_Size(genome), floor=rule.m_floor)
-                    judged.append((rule.m_rate(facts), -loss, genome, facts))
+                    judged.append((rule.m_worth(facts), -loss, genome, facts))
                 if dev[0].device.type == "cuda":
                     governor.m_rest(time.perf_counter() - began)
-            rating, loss, genome, facts = max(judged, key=lambda one: one[:2])
+            _, loss, genome, facts = max(judged, key=lambda one: one[:2])
             note = {"dev_loss": round(-loss, 4), "dev_auc": TrainingRating.s_Opening(facts),
                     "hidden_layers": LayerDepthBuilder.s_Depth(genome), "kind": "hybrid"}
             Formant_Store_Evolved(self.__m_folder, genome, data.m_scale, -loss, note)
             self.__m_link.m_write_status(facts=facts)
-            print(f"{len(judged)} kept networks judged again, the best has {rating:.4f}",
+            print(f"{len(judged)} kept networks judged again, the best has "
+                  f"{rule.m_rate(facts):.4f}",
                   flush=True)
             return self.__m_hand_over(-loss, genome)
         except Exception:

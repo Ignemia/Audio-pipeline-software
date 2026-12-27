@@ -93,7 +93,7 @@ class ChampionTranslator:
                 size = Population_Size(genome)
                 facts = {**facts, **size}
                 rating = judge.m_rule.m_rate(facts)
-                judged.append((TrainingRating.s_Load(folder).m_rate(facts), genome, facts, rating))
+                judged.append((TrainingRating.s_Load(folder).m_worth(facts), genome, facts, rating))
                 print(f"{size['neurons']} neurons, {size['links']} links: rating {own:.3f} -> "
                       f"{rating:.3f}", flush=True)
             _, genome, facts, rating = max(judged, key=lambda entry: entry[0])

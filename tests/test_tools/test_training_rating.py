@@ -68,7 +68,6 @@ class TestTrainingRating:
             facts = self.c_Facts(0.024, (0.8, 0.81, 0.95), 0.1, noise=0.9, whisper=1.0,
                                  singing=1.0, neurons=500, links=9000)
             assert rating.m_problems(facts) == [], "nothing else can prevent it"
-            assert rating.s_DescribeKinds(facts) == "speech 80%, whisper 81%, singing 95%"
             facts.update(opening_error=0.025, kinds=[0.9, 0.79, None])
             assert rating.m_problems(facts) == [
                 "opening error 2.5 %, must be below 2.5 %", "whisper recognised 79%, must be 80%",

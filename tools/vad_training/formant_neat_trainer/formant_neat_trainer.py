@@ -20,7 +20,6 @@ from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Deal,
     Formant_Errors,
     Formant_Found,
-    Formant_Guided_Type,
     Formant_Judged,
     Formant_Look_Back,
     Formant_Make_Guided,
@@ -30,9 +29,9 @@ from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Restore,
     Formant_Scores,
     Formant_Write_Model,
-    Formant_Write_Settings,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.goal_watch import GoalWatch
 from tools.vad_training.leader_watch import LeaderWatch
 from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.population_evaluator import PopulationEvaluator
@@ -66,8 +65,12 @@ class FormantNeatTrainer:
         minutes: float = K.MINUTES_PER_SEED,
         batch_scenes: int = K.BATCH_SCENES,
         checkpoint: str = "",
+        watch: GoalWatch | None = None,
     ) -> None:
-        """Bind the data cache and the limits; generations 0 means until the time cap."""
+        """Bind the data cache and the limits; generations 0 means until the time cap.
+
+        watch says when the goals of a specialist are reached and its training may end.
+        """
         try:
             self.__m_store: FormantFeatureStore = store
             self.__m_folder: Path = Path(run_folder)
@@ -76,6 +79,7 @@ class FormantNeatTrainer:
             self.__m_minutes: float = minutes
             self.__m_batch_scenes: int = batch_scenes
             self.__m_checkpoint: str = checkpoint
+            self.__m_watch: GoalWatch | None = watch
             self.__m_data: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
             self.__m_rng: np.random.Generator = np.random.default_rng(0)
             self.__m_batches: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
@@ -228,7 +232,7 @@ class FormantNeatTrainer:
             rated = Formant_Rate_Winners(evaluator, self.__m_rating, winners, dev, self.__m_floor)
             pick = max(range(len(winners)), key=lambda place: (rated[place], -dev_losses[place]))
             score = float(dev_losses[pick])
-            known = self.__m_rating.m_rate(self.__m_facts) if self.__m_facts else -1.0
+            known = self.__m_rating.m_worth(self.__m_facts) if self.__m_facts else -1.0
             improved = (rated[pick], -score) > (known, -self.__m_best[0])
             improved = improved and score < PopulationEvaluator.INVALID_LOSS
             if improved:
@@ -306,18 +310,9 @@ class FormantNeatTrainer:
                 Formant_Make_Guided(population)
                 self.__m_trained = float(self.__m_link.m_read_status().get("trained_seconds", 0))
             else:
-                settings = Formant_Write_Settings(
-                    self.__m_folder / "neat.cfg", int(self.__m_settings.m_get("population"))
-                )
-                genomes = TorchModuleHost().m_require("tools.vad_training.formant_genome")
-                config = neat.Config(
-                    genomes.FormantGenome,
-                    Formant_Guided_Type(),
-                    neat.DefaultSpeciesSet,
-                    neat.DefaultStagnation,
-                    str(settings),
-                )
-                population = neat.Population(config)
+                maker = TorchModuleHost().m_require("tools.vad_training.new_population")
+                population = maker.NewPopulation.s_Make(
+                    neat, self.__m_folder, int(self.__m_settings.m_get("population")))
             self.__m_living = population
             Formant_Apply_Settings(population.config, self.__m_settings)
             self.__m_rescore()
@@ -366,9 +361,17 @@ class FormantNeatTrainer:
             pass
 
     def __m_is_over(self, done: int, seconds: float) -> bool:
-        """True at the generation or time limit; a run with its own settings counts in total."""
+        """True at the generation or time limit, or once its goals allow it.
+
+        A run with its own settings counts in total.
+        """
         try:
-            wanted = int(self.__m_settings.m_get("generations"))
+            watch, wanted = self.__m_watch, int(self.__m_settings.m_get("generations"))
+            if watch is not None and self.__m_facts:
+                if watch.m_look(self.__m_facts, self.__m_generation, self.__m_trained):
+                    return True
+                if watch.m_holds():
+                    return False
             budget = self.__m_settings.m_seconds()
             if self.__m_total:
                 return self.__m_trained >= budget or bool(wanted and self.__m_generation >= wanted)

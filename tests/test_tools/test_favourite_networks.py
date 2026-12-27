@@ -20,7 +20,6 @@ from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.population_history import PopulationHistory
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.program_step import ProgramStep
-from tools.vad_training.smaller_round import SmallerRound
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.specialist_studio import SpecialistStudio
 from tools.vad_training.step_folder import StepFolder
@@ -68,8 +67,7 @@ class TestFavouriteNetworks:
             home.m_finish()
             assert not store.m_like("speech", liked, root), "nothing trains"
             for step, count in ((ProgramStep(M.HYBRID, 1.0), 1), (ProgramStep(M.GRU, 1.0), 0),
-                                (ProgramStep(M.NEAT, 1.0, m_fresh=True), 0),
-                                (SmallerRound.s_Step(ProgramStep(M.NEAT, 1.0)), 0)):
+                                (ProgramStep(M.NEAT, 1.0, m_fresh=True), 0)):
                 turn = len(StepFolder.s_All(root, "speech")) + 1
                 later = self.c_Home(tmp_path, step, turn)
                 assert store.m_deliver(later) == count, step
@@ -157,11 +155,13 @@ class TestFavouriteNetworks:
             FavouriteNetworks(special.m_root).m_like("speech", liked, None)
             assert SpecialistRound.s_Work(home.m_path, tmp_path) == 0
             status = Link(home.m_path).m_read_status()
-            assert status["liked"]["networks"] == 1 and status["liked"]["family"] > 1, status
+            assert status["liked"]["networks"] == 1, status
             history = PopulationHistory(home.m_path)
             history.m_update()
             marks = history.m_rows["mark"].astype(int)
-            assert ((marks & PopulationLog.LIKED) > 0).sum() > 1
+            own = history.m_rows["generation"][(marks & PopulationLog.LIKED) > 0]
+            assert len(set(own.tolist())) > 1 and len(own) > len(set(own.tolist())), (
+                "in several generations, and not alone")
         except Exception:
             raise
         finally:

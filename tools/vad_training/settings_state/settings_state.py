@@ -33,9 +33,10 @@ class SettingsState:
     PAUSE: str = "pause"  # the round's process ends it too
     FILES: dict[str, str] = {"methods": TrainingSettings.FILE, "clock": RoundClock.FILE}
     EVALUATION: tuple[str, ...] = (
-        StudioSettings.SCHEMES, StudioSettings.SIZES, StudioSettings.TEACHER)
+        StudioSettings.SCHEMES, StudioSettings.SIZES, StudioSettings.PRICE, StudioSettings.TEACHER)
     STORED: tuple[str, ...] = (
-        *EVALUATION, StudioSettings.MIXES, StudioSettings.KEEP, StudioSettings.RANDOM)
+        *EVALUATION, StudioSettings.MIXES, StudioSettings.KEEP, StudioSettings.RANDOM,
+        StudioSettings.FIRST)
     TITLES: dict[str, str] = {
         PROGRAM: "the program", RUNNERS: "the number of runners", LIBRARY: "the saved programs",
         DRAFT: "the evaluation", SHARES: "the priorities", FAVOURITE: "the prioritized network",
@@ -43,6 +44,7 @@ class SettingsState:
         "clock": "the card and the copies of GRUs", StudioSettings.MIXES: "the training data",
         StudioSettings.KEEP: "keeping every network",
         StudioSettings.RANDOM: "the random networks at the start",
+        StudioSettings.FIRST: "the new networks",
         **dict.fromkeys(EVALUATION, "the evaluation"),
     }
 

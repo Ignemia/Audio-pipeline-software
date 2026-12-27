@@ -9,6 +9,7 @@ from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evaluation_change import EvaluationChange
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.goal_watch import GoalWatch
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gpu_priority import GpuPriority
 from tools.vad_training.method_handover import MethodHandover
@@ -156,9 +157,8 @@ class SpecialistRound:
                 row.update(state=self.FINISHED, progress=1.0)
             elif homes and row["done_facts"] is not None:  # its next round has not begun
                 row.update(state=self.AGAIN, progress=0.0)
-            order = homes[-1].m_step() if homes else None
             row.update(step=step, over=over, homes=homes, values=values, round=len(homes),
-                       smaller=order is not None and order.m_smaller)
+                       reached=GoalWatch.s_Note(home.m_path) if working else {})
             return row
         except Exception as exc:
             raise ValueError(f"stage {stage}, {column} cannot be read: {exc}") from exc
@@ -402,21 +402,23 @@ class SpecialistRound:
             pass
 
     def __m_end_early(self) -> bool:
-        """End trainings of specialists whose network reaches all goals of its step."""
+        """End the GRUs of specialists that reach all goals of their step, as GoalWatch says;
+        the other methods look at that themselves.
+        """
         try:
             for name in [name for name in self.__m_active if name not in self.__m_ending]:
                 home, link = StepFolder(Path(name)), EvolutionRunFolder(Path(name))
-                status, goals = link.m_read_status(), home.m_planned().m_goals
-                order = home.m_step()
+                status, order = link.m_read_status(), home.m_step()
                 if home.m_column not in TrainingProgram.SOUNDS or (
                     status.get("state") not in self.AT_WORK
-                    or order is not None and order.m_smaller  # it begins with them reached
+                    or order is None or order.m_method != TrainingMethod.GRU
                 ):
                     continue
-                values = StepGoals.s_Values(status.get("facts") or {})
-                if goals.m_is_met(values):
+                watch = GoalWatch(home, sized=False)
+                if watch.m_look(status.get("facts") or {}, int(status.get("generation") or 0),
+                                float(status.get("trained_seconds") or 0.0)):
                     self.__m_ending.add(name)
-                    link.m_send_command(link.FINISH, f"goals reached: {goals.m_words(values)}")
+                    link.m_send_command(link.FINISH, f"goals reached: {watch.m_words}")
             return True
         except Exception:
             raise

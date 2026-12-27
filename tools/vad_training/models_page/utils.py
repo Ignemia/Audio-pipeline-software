@@ -10,6 +10,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.goal_points import GoalPoints
+from tools.vad_training.goal_watch import GoalWatch
 from tools.vad_training.model_card import ModelCard
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.pick_list import PickList
@@ -264,14 +265,16 @@ def Models_Facts(
                 continue
             goal = ""
             if name in asked:
-                sign = "at most " if name == StepGoals.LESS_IS_BETTER else ""
+                sign = "at most " if name == StepGoals.SIZE else ""
                 there = "" if name in missing else ", reached"
                 goal = f"  (goal {sign}{asked[name]:g} %{there})"
             lines.append(f"{StepGoals.NAMES[name].capitalize()} {value:.1f} %{goal}")
         size = row.get("size")
         if size:
             cost = StepGoals.s_Cost(entry["values"])
+            price = entry["values"].get("price")
             lines.append(f"{size['neurons']:,} neurons, {size['links']:,} connections"
+                         + ("" if price is None else f", price {price:,.1f}")
                          + (f", cost {cost:.1f} % of the points" if cost else ""))
         lines.append(f"{entry['method']} \u00b7 {row['at']}")
         lines += Models_Left(entry, row)
@@ -294,10 +297,11 @@ def Models_Left(entry: dict[str, Any], row: dict[str, Any]) -> list[str]:
     try:
         home = entry.get("home")
         step = home.m_step() if home is not None else None
-        if step is None:
+        if home is None or step is None:
             return []
-        left = RoundTime.s_Left({**row, "step": step, "home": home})
-        words = RoundTime.s_Words(left, step.m_smaller)
+        note = GoalWatch.s_Note(home.m_path)
+        left = RoundTime.s_Left({**row, "step": step, "home": home, "reached": note})
+        words = RoundTime.s_Words(left, step.m_stays(), bool(note))
         return [words] if words else []
     except (KeyError, TypeError, AttributeError):
         return []

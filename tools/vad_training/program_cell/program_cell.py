@@ -75,10 +75,8 @@ class ProgramCell:
                 if points is not None:
                     number = "" if over == "met" else GoalPoints.s_Words(*points)
                 return " \u00b7 ".join(part for part in (words or "done", number) if part), colour
-            if row.get("smaller"):
-                rounds = "shrinking"
-            if row["state"] == SpecialistRound.AGAIN and step.m_goals.m_is_met(values):
-                return "reached, shrinks next", colour
+            if row.get("reached"):
+                rounds = "goals reached, goes on"
             word = rounds if row["state"] in ("running", SpecialistRound.AGAIN) else (
                 title.lower()
             )

@@ -9,6 +9,7 @@ from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.network_shape import NetworkShape
+from tools.vad_training.neuron_price import NeuronPrice
 
 SMALL_NEURONS: int = 48  # networks up to this size never need a run of their own
 
@@ -138,14 +139,16 @@ def Population_Gates(
         pass
 
 
-def Population_Size(genome: Any) -> dict[str, int]:
-    """Return the hidden neurons and the active connections of a genome, as the rating counts.
+def Population_Size(genome: Any) -> dict[str, Any]:
+    """Return the hidden neurons and the active connections of a genome, as the rating counts,
+    and how every neuron is connected, for NeuronPrice.
 
-    Every weight to a gate counts as a connection too.
+    Every weight to a gate counts as a connection too, but not in the wiring.
     """
     try:
         links = sum(GeneGates.s_Count(link) for link in genome.connections.values() if link.enabled)
-        return {"neurons": len(genome.nodes) - N.OUTPUT_COUNT, "links": links}
+        return {"neurons": len(genome.nodes) - N.OUTPUT_COUNT, "links": links,
+                "wiring": NeuronPrice.s_Wiring(genome)}
     except Exception as exc:
         raise ValueError(f"cannot measure genome: {exc}") from exc
     finally:

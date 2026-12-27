@@ -76,15 +76,15 @@ class LeaderWatch:
         try:
             if not facts or mark == self.__m_mark:
                 return False
-            score = self.__m_rating.m_rate(facts)
-            known = self.__m_rating.m_rate(self.__m_facts) if self.__m_facts else -1.0
+            score = self.__m_rating.m_worth(facts)
+            known = self.__m_rating.m_worth(self.__m_facts) if self.__m_facts else -1.0
             again = mark.split("|")[0] == self.__m_mark.split("|")[0] != "before"
             genome = read() if score > known + (-self.BETTER if again else self.BETTER) else None
             if genome is None:
                 return False
             self.__m_mark, self.__m_genome, self.__m_facts = mark, genome, facts
             print(f"the best network of all is from {mark.split('|')[0]}, rating "
-                  f"{100.0 * score:.1f}", flush=True)
+                  f"{100.0 * self.__m_rating.m_rate(facts):.1f}", flush=True)
             return True
         except Exception:
             raise

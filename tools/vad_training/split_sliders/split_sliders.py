@@ -28,13 +28,18 @@ class SplitSliders:
     def __init__(
         self, parent: Any, parts: tuple[tuple[str, str, str, float, float], ...], total: float,
         step: float, on_change: Callable[[dict[str, float]], str], unit: str = "", wide: int = 0,
+        rest: str = "",
     ) -> None:
-        """Build the sliders; on_change returns why the values are refused, or an empty text."""
+        """Build the sliders; on_change returns why the values are refused, or an empty text.
+
+        rest names a value that gives and takes alone when another one moves, unless it is locked.
+        """
         try:
             self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_total: float = total
             self.__m_step: float = step
             self.__m_unit: str = unit
+            self.__m_rest: str = rest
             self.__m_on_change: Callable[[dict[str, float]], str] = on_change
             self.__m_limits: dict[str, tuple[float, float]] = {
                 name: (least, most) for name, _, _, least, most in parts}
@@ -185,10 +190,12 @@ class SplitSliders:
         try:
             if self.__m_start is None:
                 self.__m_start = dict(self.m_values)
-            free = set(self.m_values) - self.m_locked - {name}
+            held, free = self.m_locked, set(self.m_values) - self.m_locked - {name}
+            if self.__m_rest in free:
+                held = set(self.m_values) - {name, self.__m_rest}
             self.__m_say("" if free else self.STUCK)
             return self.__m_draw(Split_Move(
-                self.__m_start, name, float(value), self.m_locked, self.__m_step, self.__m_limits))
+                self.__m_start, name, float(value), held, self.__m_step, self.__m_limits))
         except Exception:
             return False
         finally:

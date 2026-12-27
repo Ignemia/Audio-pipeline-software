@@ -11,6 +11,8 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.goal_rewards import GoalRewards
+from tools.vad_training.rating_limits import RatingLimits
+from tools.vad_training.rule_extras import RuleExtras
 
 
 class TrainingRating:
@@ -43,41 +45,7 @@ class TrainingRating:
         "placement": [0.836, 0.892, 0.852, 0.699, 0.702],
         "width": [0.829, 0.901, 0.872, 0.878, 0.893],
     }
-    LIMITS: dict[str, tuple[float, float]] = {
-        "speech_power": (1.0, 10.0),
-        "placement_share": (0.0, 1.0),
-        "opening_penalty": (0.0, 1.0),
-        "open_time_penalty": (0.0, 10.0),
-        "whisper_power": (0.0, 10.0),
-        "free_whisper": (0.0, 1.0),
-        "survive_whisper": (0.1, 1.0),
-        "singing_power": (0.0, 10.0),
-        "free_singing": (0.0, 1.0),
-        "survive_singing": (0.1, 1.0),
-        "kinds_power": (0.0, 10.0),
-        "resonance_bonus": (0.0, 0.2),
-        "neurons_acceptable_min": (0.0, 200.0),
-        "neurons_goldilocks_min": (0.0, 200.0),
-        "neurons_goldilocks_max": (0.0, 200.0),
-        "neurons_acceptable_max": (0.0, 200.0),
-        "links_acceptable_min": (0.0, 8000.0),
-        "links_goldilocks_min": (0.0, 8000.0),
-        "links_goldilocks_max": (0.0, 8000.0),
-        "links_acceptable_max": (0.0, 8000.0),
-        "small_penalty": (0.0, 0.5),
-        "steep_penalty": (0.1, 10.0),  # never 0: a larger excess must always cost more
-        "links_small_penalty": (0.0, 0.5),
-        "links_steep_penalty": (0.1, 10.0),
-        "accept_error": (0.0, 0.5),
-        "accept_kinds": (0.5, 1.0),
-        "own_share": (0.0, 0.9),
-        "others_share": (0.0, 0.9),
-        **{f"goal_{name}": (0.0, 1.0) for name in GoalPoints.STANDARD},
-        **{f"points_{name}": (0.0, GoalPoints.TOTAL) for name in GoalPoints.STANDARD},
-        "gru_noise_most": (0.05, 1.0),
-        "gru_noise_cost": (0.0, 1.0),
-        "gru_noise_error": (0.0, 1.0),
-    }
+    LIMITS: dict[str, tuple[float, float]] = RatingLimits.VALUES
 
     # each measure has its own; stored before that, connections cost the same as neurons
     PENALTIES: dict[str, tuple[str, str]] = {
@@ -85,6 +53,7 @@ class TrainingRating:
         "links": ("links_small_penalty", "links_steep_penalty"),
     }
     # the edges of each measure, from the smallest to the largest
+    SIZE: tuple[str, ...] = ("neurons", "links", "wiring")  # facts that m_size_cut asks for
     ZONE_EDGES: tuple[str, ...] = (
         "acceptable_min", "goldilocks_min", "goldilocks_max", "acceptable_max",
     )
@@ -135,6 +104,8 @@ class TrainingRating:
             self.m_points_noise: float = GoalPoints.STANDARD["noise"]
             self.m_points_curve: GoalCurve = GoalCurve()
             self.m_points_rewards: GoalRewards = GoalRewards()
+            # only for a specialist: price of its neurons, size limits, and what comes first
+            self.m_extras: RuleExtras = RuleExtras()
             # only for a GRU with all answers, see TeacherRating
             self.m_gru_noise_most: float = 0.4  # share of all noise; a louder GRU is never kept
             self.m_gru_noise_cost: float = 0.1  # of the score, for a GRU just below that
@@ -178,6 +149,7 @@ class TrainingRating:
             values["formant_weights"] = list(self.m_formant_weights)
             values["points_curve"] = self.m_points_curve.m_to_list()
             values["points_rewards"] = self.m_points_rewards.m_to_list()
+            values["extras"] = self.m_extras.m_to_dict()
             return values
         except Exception:
             return {}
@@ -208,6 +180,8 @@ class TrainingRating:
                 self.m_points_curve = GoalCurve.s_FromList(raw["points_curve"])
             if "points_rewards" in raw:
                 self.m_points_rewards = GoalRewards.s_FromList(raw["points_rewards"])
+            if "extras" in raw:
+                self.m_extras = RuleExtras.s_FromDict(raw["extras"])
             return True
         except (TypeError, ValueError):
             raise
@@ -292,8 +266,11 @@ class TrainingRating:
         finally:
             pass
 
-    def m_size_cut(self, neurons: float | None, links: float | None) -> float:
-        """Return the share of the rating lost for the size: hidden neurons and connections.
+    def m_size_cut(
+        self, neurons: float | None, links: float | None, wiring: list[int] | None = None
+    ) -> float:
+        """Return the share of the rating lost for the size: hidden neurons and connections, and
+        for the price of the neurons, whose wiring is that of NeuronPrice.
 
         None (a GRU, whose size is a setting and not evolved) costs nothing. Each measure costs
         nothing in its goldilocks zone, rises in a straight line to the small penalty at the edge
@@ -301,7 +278,8 @@ class TrainingRating:
         share of the edge. It is not capped: a size further out always costs more.
         """
         try:
-            cut = 0.0
+            cut = self.m_extras.m_cut(self.__m_sizes(
+                {"neurons": neurons, "links": links, "wiring": wiring}))
             for measure, count in (("neurons", neurons), ("links", links)):
                 if count is None:
                     continue
@@ -343,17 +321,6 @@ class TrainingRating:
             pass
 
     @staticmethod
-    def s_DescribeKinds(facts: dict[str, Any]) -> str:
-        """Return in words how often each kind of voice is recognised; empty when not measured."""
-        try:
-            pairs = zip(TrainingRating.KINDS, facts["kinds"], strict=True)
-            return ", ".join(f"{name} {share:.0%}" for name, share in pairs if share is not None)
-        except (KeyError, TypeError, ValueError):
-            return ""
-        finally:
-            pass
-
-    @staticmethod
     def s_Mean(parts: list[tuple[float | None, float]]) -> float:
         """Return the geometric mean of (value, importance); None was not tested and is left out."""
         try:
@@ -370,7 +337,7 @@ class TrainingRating:
         """Return the overall rating, 0 to 1: with goals the points for them."""
         try:
             if self.m_has_goals():
-                cut = self.m_size_cut(facts.get("neurons"), facts.get("links"))
+                cut = self.m_size_cut(*map(facts.get, self.SIZE))
                 passed = [facts[f"open_{name}"] for name in ("speech", "others", "noise")]
                 return float(self.m_goal_share(*passed)) * max(self.LEAST_LEFT, 1.0 - cut)
             rating = self.s_Mean([
@@ -381,10 +348,35 @@ class TrainingRating:
             ])
             left = max(0.0, 1.0 - self.m_whisper_cut(facts.get("whisper") or 0.0))
             left *= max(0.0, 1.0 - self.m_singing_cut(facts.get("singing") or 0.0))
-            left *= max(0.0, 1.0 - self.m_size_cut(facts.get("neurons"), facts.get("links")))
+            left *= max(0.0, 1.0 - self.m_size_cut(*map(facts.get, self.SIZE)))
             return min(1.0, float(rating * max(self.LEAST_LEFT, left) * self.m_bonus(facts)))
         except KeyError:
             return 0.0
+        finally:
+            pass
+
+    def __m_sizes(self, facts: dict[str, Any]) -> dict[str, float | None]:
+        """Return neurons, links and price of a network; what is not known is None."""
+        try:
+            price = self.m_extras.m_price
+            return {"neurons": facts.get("neurons"), "links": facts.get("links"),
+                    "price": None if price is None else price.m_price(facts.get("wiring"))}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_worth(self, facts: dict[str, Any]) -> float:
+        """Return what decides which network is the best: the rating, and 1 more for a specialist
+        that reaches every goal and keeps every limit, so it comes before all others.
+        """
+        try:
+            accepted = self.m_has_goals() and self.m_extras.m_accepts(
+                facts, self.s_Opening(facts), self.__m_sizes(facts),
+                {name: getattr(self, f"m_goal_{name}") for name in GoalPoints.STANDARD})
+            return self.m_rate(facts) + float(accepted)
+        except Exception:
+            raise
         finally:
             pass
 
@@ -417,14 +409,17 @@ class TrainingRating:
         """
         try:
             refused = [None if share is None else 1.0 - share for share in (others, noise)]
-            return GoalPoints.s_Share([
+            right = self.m_right(own, *refused)
+            share = GoalPoints.s_Share([
                 (100.0 * share, 100.0 * goal, count) for share, goal, count in (
                     (own, self.m_goal_own, self.m_points_own),
                     (refused[0], self.m_goal_others, self.m_points_others),
                     (refused[1], self.m_goal_noise, self.m_points_noise),
-                    (self.m_right(own, *refused), self.m_goal_right, self.m_points_right),
+                    (right, self.m_goal_right, self.m_points_right),
                 ) if goal > 0.0 and share is not None
             ], self.m_points_curve, self.m_points_rewards)
+            return self.m_extras.m_share(
+                share, {"own": own, "others": refused[0], "noise": refused[1], "right": right})
         except Exception as exc:
             raise ValueError(f"no points for the goals: {exc}") from exc
         finally:
@@ -467,7 +462,7 @@ class TrainingRating:
     def m_quality(self, facts: dict[str, Any]) -> float:
         """Return the rating a network would have if its size cost nothing."""
         try:
-            return self.m_rate({**facts, "neurons": None, "links": None})
+            return self.m_rate({**facts, "neurons": None, "links": None, "wiring": None})
         except Exception:
             return 0.0
         finally:
