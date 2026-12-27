@@ -106,15 +106,13 @@ Measured 2026-12-26 on an invisible desktop with a copy of real trainings.
 - The mouse wheel does not move sliders. In the old window it changed the number that is shown, but not the setting.
 - Long grey texts (size 11) are about 1 % longer, because Dear PyGui spaces these letters a little wider.
 - Letters are smoothed in grey, those of the old window by Windows.
-- The older training window (evolution monitor) is not covered. It uses another way of placing its parts.
 
 ## 6. Rules
 
 - Opening a window starts no training. Only the button does.
 - A page that needs something new of customtkinter needs it in `tools/page_ui/` too; `tests/test_page_ui/` shows it.
-- customtkinter stays installed: the older evolution monitor still opens with it, and tests compare with it.
+- The older training window (evolution monitor, command `monitor`) is gone as well (your decision, 2026-12-27). No window opens with customtkinter any more. It stays installed for the tests: they run the pages on it and on Dear PyGui and expect the same.
 
 ## 7. Open
 
 1. 8 hours open beside a training, and whether it slows one down.
-2. Whether the older evolution monitor (command `monitor`) goes too, or moves to Dear PyGui.

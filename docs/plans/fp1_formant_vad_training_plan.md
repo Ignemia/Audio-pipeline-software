@@ -41,6 +41,8 @@ Data lives in `data/vad/fp1` (git-ignored, currently 24 GB). Do not delete it if
 
 ## Evolution monitor (step T3b)
 
+**Removed on 2026-12-27 (your decision).** What follows is how it was planned. The training window is "Voice specialists" (`tools/voice_specialists/voice_specialists.cmd`); normal rounds train with the command `queue`.
+
 A simple Python window to follow and steer the evolution. Start it with the command `monitor`; it opens running and finished runs.
 
 **Overview tab**
