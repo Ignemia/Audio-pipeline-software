@@ -65,13 +65,16 @@ class TestChanceBreeder:
     def test_pairs_follow_the_chances(self) -> None:
         """Parents come from everywhere; the drawn shares are those of the chances."""
         try:
-            members: list[Any] = [SimpleNamespace(fitness=-error, key=place)
+            members: list[Any] = [SimpleNamespace(fitness=-error, key=place, connections={1: 1})
                                   for place, error in enumerate((0.4, 0.5, 0.6, 0.9))]
             pairs = Chance.s_Pairs(members, 20_000, 4.0, True)
             drawn = np.bincount([one.key for pair in pairs for one in pair], minlength=4) / 40_000
             wanted = Chance.s_Chances(np.array([0.6, 0.5, 0.4, 0.1]), 4.0)
             assert drawn == pytest.approx(wanted, abs=0.01) and drawn.min() > 0.0
             assert {(one.key, two.key) for one, two in pairs} >= {(0, 2), (2, 0), (1, 3)}
+            members[0].connections = {}
+            pairs = Chance.s_Pairs(members, 500, 4.0, True)
+            assert members[0] not in [one for pair in pairs for one in pair], "it is empty"
         except Exception:
             raise
         finally:

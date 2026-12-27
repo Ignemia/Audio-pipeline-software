@@ -81,3 +81,26 @@ class TestFormantGenome:
             raise
         finally:
             pass
+
+    def test_the_last_links_and_neurons_stay(self, tmp_path: Path) -> None:
+        """An empty network has no link to copy: breeding it ended the whole training."""
+        try:
+            genomes, settings = self.c_Population(tmp_path, 60)
+            genome = genomes[0]
+            hidden = [key for key in genome.nodes if key >= N.OUTPUT_COUNT]
+            for ends in [ends for ends in genome.connections if hidden[0] not in ends]:
+                del genome.connections[ends]
+            for _ in range(200):  # one neuron has all links: only the others may go
+                genome.mutate_delete_node(settings)
+            assert [key for key in genome.nodes if key >= N.OUTPUT_COUNT] == [hidden[0]]
+            assert genome.connections
+            for _ in range(200):
+                genome.mutate_delete_connection()
+            assert len(genome.connections) == 1
+            assert genome.mutate_delete_node(settings) == -1
+            next(iter(genome.connections.values())).enabled = False
+            assert not genome.m_change_gates(1.0)  # all links off: no gate to reach
+        except Exception:
+            raise
+        finally:
+            pass

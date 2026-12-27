@@ -355,7 +355,7 @@ class TestTraits:
             plan = TrainingSettings.s_Load(special.m_root.parent, "neat")
             plan.m_change({"population": 150, "trait_sure": 3})
             plan.m_save(special.m_root.parent)
-            step = ProgramStep(M.NEAT, 0.15)
+            step = ProgramStep(M.NEAT, 0.3)
             root = special.m_plan(TrainingProgram("real").m_add({"singing": step}))
             for turn in (1, 2):
                 home = StepFolder.s_Of(root, "singing", 1, turn)

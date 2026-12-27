@@ -139,6 +139,32 @@ class TestFirstPopulation:
         finally:
             NetworkShape.s_Use()
 
+    def test_no_network_loses_everything(self, tmp_path: Path) -> None:
+        """Networks of one neuron, and mutations that remove as often as they can."""
+        try:
+            neat = pytest.importorskip("neat")
+            from tools.vad_training.new_population import NewPopulation
+
+            random.seed(3)
+            NetworkShape.s_Use((), single=True)
+            First(1, 2, 4, 12).m_store(tmp_path)
+            living = NewPopulation.s_Make(neat, tmp_path, 80)
+            genes = living.config.genome_config
+            genes.node_delete_prob = genes.conn_delete_prob = 1.0
+            genes.node_add_prob = genes.conn_add_prob = 0.0
+            for generation in range(8):
+                for member in living.population.values():
+                    member.fitness = -random.random()
+                living.population = living.reproduction.reproduce(
+                    living.config, living.species, 80, generation)
+                living.species.speciate(living.config, living.population, generation)
+                assert all(one.connections and len(one.nodes) > N.OUTPUT_COUNT
+                           for one in living.population.values())
+        except Exception:
+            raise
+        finally:
+            NetworkShape.s_Use()
+
     def test_a_training_begins_with_them(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

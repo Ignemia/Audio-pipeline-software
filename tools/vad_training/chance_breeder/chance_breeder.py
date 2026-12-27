@@ -80,6 +80,7 @@ class ChanceBreeder:
     def s_Pairs(members: list[Any], count: int, advantage: float, points: bool) -> list[Any]:
         """Return so many pairs of parents, both from the whole population."""
         try:
+            members = [one for one in members if one.connections] or members  # an empty one cannot
             edges = ChanceBreeder.s_Edges(members, advantage, points)
             drawn = np.searchsorted(edges, [random.random() * edges[-1] for _ in range(2 * count)])
             drawn = np.minimum(drawn, len(members) - 1)

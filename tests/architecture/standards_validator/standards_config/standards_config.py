@@ -50,6 +50,8 @@ class StandardsConfig:
             "distance",
             "mutate",
             "mutate_add_connection",
+            "mutate_delete_node",
+            "mutate_delete_connection",
             "mutate_add_node",
             "parse_config",
             "reproduce",

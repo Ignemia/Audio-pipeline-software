@@ -193,6 +193,8 @@ class FormantGenome(neat.DefaultGenome):
             if chance <= 0.0 or random.random() >= chance:
                 return False
             links = [link for _, link in sorted(self.connections.items()) if link.enabled]
+            if not links:  # child mutation can switch every link off
+                return False
             gated = [link for link in links if any(GeneGates.s_Of(link))]
             if gated and random.random() < self.GATE_LOSS:
                 link = random.choice(gated)
@@ -208,6 +210,36 @@ class FormantGenome(neat.DefaultGenome):
             if kind == GeneGates.RESET and GeneGates.s_Bias(node) == GeneGates.OPEN:
                 node.reset_bias = GeneGates.OPEN + random.gauss(0.0, self.WEIGHT_STDEV)
             return bool(free)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def mutate_delete_node(self, config: Any) -> int:
+        """Normal loss of a neuron, but the last one stays, and one with all the links: an empty
+        network cannot breed. Returns the number of the neuron, -1 for none, as neat does.
+        """
+        try:
+            if sum(key not in config.output_keys for key in self.nodes) < 2:
+                return -1
+            nodes, links = dict(self.nodes), dict(self.connections)
+            gone = int(super().mutate_delete_node(config))
+            if not self.connections:
+                self.nodes, self.connections = nodes, links
+                return -1
+            return gone
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def mutate_delete_connection(self) -> bool:
+        """Normal loss of a link, but the last one stays."""
+        try:
+            if len(self.connections) < 2:
+                return False
+            super().mutate_delete_connection()
+            return True
         except Exception:
             raise
         finally:
