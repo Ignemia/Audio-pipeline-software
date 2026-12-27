@@ -43,7 +43,9 @@ class TrainingSettings:
         ("qac_quality_end", "Exponent of the quality, at the end", 0, 5, 1.0, False),
         ("qac_cost_end", "Exponent of the cost, at the end", 0, 5, 1.4, False),
     )
-    TRAITS: tuple[tuple[Any, ...], ...] = (  # see TraitPool
+    TRAITS: tuple[tuple[Any, ...], ...] = (  # see TraitPool and AnswerWiring
+        ("trait_jobs", "Trait neurons: their jobs count, % of the points (0: none)",
+         0, 100, 48, False),
         ("trait_chance", "Dominant traits that are passed on, % (0: no traits)", 0, 100, 96, False),
         ("trait_most", "Traits known at once", 1, 200, 24, True),
         ("trait_links", "Connections of a trait, at most", 2, 12, 6, True),

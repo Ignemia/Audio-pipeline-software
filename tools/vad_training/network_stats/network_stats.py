@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.candidate_log import CandidateLog
 from tools.vad_training.chip_estimate import ChipEstimate
 from tools.vad_training.evolution_run_store.utils import Run_Network_Size
@@ -48,6 +49,9 @@ class NetworkStats:
                 self.__m_lines.append(line)
             self.m_cells: dict[str, tuple[Any, Any]] = {}  # caption and value
             self.__m_names: tuple[str, ...] = ()
+            self.m_jobs: Any = self.__m_ui.CTkLabel(  # only for networks with trait neurons
+                self.m_frame, text="", font=T.s_Font(10), text_color=T.MUTED, height=16,
+                anchor="w")
             self.__m_asked: tuple[Any, ...] | None = None
             self.__m_later: str = ""
             self.m_clear()
@@ -160,6 +164,24 @@ class NetworkStats:
         finally:
             pass
 
+    def __m_tell_jobs(self, values: dict[str, float | None]) -> bool:
+        """Say how well the trait neurons do their jobs; nothing without them."""
+        try:
+            parts = [f"{AnswerNeurons.TITLES[role]} {values[key]:.0f} %"
+                     for role in AnswerNeurons.ROLES
+                     if values.get(key := f"job_{role}") is not None]
+            if not parts:
+                self.m_jobs.grid_remove()
+                return False
+            self.m_jobs.configure(text="Trait neurons (50 % is guessing):  "
+                                  + "  \u00b7  ".join(parts))
+            self.m_jobs.grid(row=len(self.__m_lines), column=0, sticky="ew")
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     def __m_write(
         self, column: str, goals: StepGoals, values: dict[str, float | None],
         size: dict[str, Any] | None, words: str = NONE,
@@ -187,6 +209,7 @@ class NetworkStats:
                 plain[0] if plain and whole is not None else None, price)
             texts["qac"] = self.NONE if value is None else f"{value:,.1f}"
             texts["chip"] = ChipEstimate.s_Words(size) or self.NONE
+            self.__m_tell_jobs(values)
             asked, missing = goals.m_asked(), goals.m_missing(values)
             for name in self.__m_names:
                 value, wanted = values.get(name), asked.get(name)

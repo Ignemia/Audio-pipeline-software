@@ -7,11 +7,14 @@ import numpy as np
 
 from src.dsp_core import VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.population_evaluator.utils import (
+    Population_Answer_Rows,
     Population_Gates,
     Population_Genome_Weights,
+    Population_Job_Values,
     Population_Size,
     Population_Trained_Values,
 )
@@ -62,6 +65,8 @@ class PopulationEvaluator:
             self.__m_depth: int = 1
             self.__m_size_cuts: np.ndarray = np.zeros(0)
             self.m_sized: bool = True  # whether the size is a part of the error
+            self.m_jobs: float = 0.0  # what the trait neurons' jobs count, 1: as the points
+            self.__m_answers: Any = None  # (genomes, 3) rows of the trait neurons
             self.__m_governor: GpuGovernor = GpuGovernor()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize PopulationEvaluator: {exc}") from exc
@@ -125,6 +130,9 @@ class PopulationEvaluator:
                 for array in Population_Gates(networks, inputs, size, outputs)
             )
             self.__m_valid = valid
+            found = Population_Answer_Rows(genomes, valid, outputs)
+            self.__m_answers = None if found is None else torch.from_numpy(found).to(
+                self.__m_device)
             rule = self.__m_rating
             self.__m_size_cuts = np.array(
                 [rule.m_size_cut(**Population_Size(genome)) for genome in genomes]
@@ -162,7 +170,7 @@ class PopulationEvaluator:
                     values[:, inputs:, :] = torch.where(
                         mask, state + taken * (target - state), state
                     )
-                yield values[:, inputs : inputs + N.OUTPUT_COUNT, :]
+                yield values[:, inputs:, :]  # outputs first, then the hidden neurons
                 if card and ((hop + 1) % self.REST_HOPS == 0 or hop + 1 == hops):
                     torch.cuda.synchronize()  # CUDA calls only queue the work
                     self.__m_governor.m_rest(time.perf_counter() - began)
@@ -196,10 +204,44 @@ class PopulationEvaluator:
         try:
             torch = self.__m_torch
             with torch.no_grad():
-                hops = [step.permute(0, 2, 1).clone() for step in self.__m_walk(features)]
+                hops = [step[:, : N.OUTPUT_COUNT].permute(0, 2, 1).clone()
+                        for step in self.__m_walk(features)]
                 return torch.stack(hops, dim=2).cpu().numpy()
         except Exception as exc:
             raise RuntimeError(f"population run failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_on(self, step: Any) -> Any:
+        """Return which trait neurons are on: (genomes, 3, scenes) ones and zeros."""
+        try:
+            rows = self.__m_answers.unsqueeze(2).expand(-1, -1, step.shape[2])
+            return (step.gather(1, rows) > 0.0).float()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_job_facts(self, features: np.ndarray, labels: np.ndarray) -> dict[str, float]:
+        """Return how well the trait neurons of the first compiled network do their jobs;
+        empty when it has none.
+        """
+        try:
+            if self.__m_answers is None:
+                return {}
+            torch = self.__m_torch
+            with torch.no_grad():
+                kinds = torch.from_numpy(labels.astype(np.int8)).to(self.__m_device)
+                groups = Rating_Groups(torch, kinds)
+                shape = (self.__m_valid.shape[0], 3, len(groups))
+                jobs = torch.zeros(shape, device=self.__m_device)
+                for hop, step in enumerate(self.__m_walk(features)):
+                    if hop >= K.BURN_IN_HOPS:
+                        jobs += self.__m_on(step) @ groups[:, :, hop].T
+                done = Population_Job_Values(jobs, groups[:, :, K.BURN_IN_HOPS :])
+                return AnswerNeurons.s_Facts(done[0])
+        except Exception as exc:
+            raise RuntimeError(f"the jobs cannot be measured: {exc}") from exc
         finally:
             pass
 
@@ -229,6 +271,8 @@ class PopulationEvaluator:
                 opened = torch.zeros((genomes, labels.shape[0]), device=card)
                 above, groups = opened.clone(), Rating_Groups(torch, kinds)
                 passed = torch.zeros((genomes, len(groups)), device=card)
+                jobs = torch.zeros((genomes, 3, len(groups)), device=card)
+                asked = self.m_jobs > 0.0 and self.__m_answers is not None
                 for hop, step in enumerate(self.__m_walk(features)):
                     if hop < K.BURN_IN_HOPS:
                         continue
@@ -242,9 +286,11 @@ class PopulationEvaluator:
                     dropped += (1.0 - now) @ here[1:].T
                     leaked += now @ here[0]
                     passed += now @ groups[:, :, hop].T
+                    if asked:
+                        jobs += self.__m_on(step) @ groups[:, :, hop].T
                     if hop % BAND_STRIDE == 0:
                         use = known * here[int(VoiceKind.SPEECH)][:, None]
-                        values = step[:, N.BAND_FIRST :, :].permute(0, 2, 1)
+                        values = step[:, N.BAND_FIRST : N.OUTPUT_COUNT, :].permute(0, 2, 1)
                         error = Rating_Band_Loss(torch, rule, values, targets)
                         band_sum += (error * use).sum(dim=(1, 2))
                         band_count += float((use * shares).sum())
@@ -263,6 +309,10 @@ class PopulationEvaluator:
                 result = loss.cpu().numpy().astype(np.float64)
                 if rule.m_has_goals():
                     points = Rating_Goal_Share(rule, passed, groups[:, :, K.BURN_IN_HOPS :])
+                    if asked:  # the trait neurons' jobs bring points on top, in breeding
+                        done = Population_Job_Values(jobs, groups[:, :, K.BURN_IN_HOPS :])
+                        extra = np.maximum(0.0, 2.0 * done - 1.0).mean(axis=1)
+                        points = (points + self.m_jobs * extra) / (1.0 + self.m_jobs)
                     result = 1.0 - points + self.GUIDE * result
                 result += self.__m_size_cuts * self.m_sized
             if self.__m_valid.any():

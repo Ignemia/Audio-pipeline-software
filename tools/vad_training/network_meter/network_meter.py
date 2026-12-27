@@ -17,6 +17,7 @@ from tools.vad_training.formant_neat_trainer.utils import Formant_Band_Targets
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_shape import NetworkShape
+from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.sound_plan import SoundPlan
 from tools.vad_training.specialist_feature_store import SpecialistFeatureStore
@@ -72,15 +73,18 @@ class NetworkMeter:
             scenes = NetworkMeter.s_Scenes(
                 Path(task["data"]), column if alone else "", times, plan.m_apart)
             rule = NetworkMeter.s_Rule(folder, home, alone)
+            jobs: dict[str, float] = {}
             if task.get("gru"):
                 answers, size = NetworkMeter.s_AskGru(folder, Path(task["gru"]), scenes[0])
             else:
                 genome = pickle.loads(task["network"])  # made by the window from our own files
                 answers = NetworkMeter.s_AskEvolved(folder, genome, scenes[0])
                 size = dict(Population_Size(genome))
+                jobs = NetworkMeter.s_Jobs(folder, genome, scenes)
             facts = {**Rating_Measure(answers, *scenes[1:], rule), **size}
             status = EvolutionRunFolder(folder).m_read_status()
             floor = (status.get("facts") or {}).get("floor")  # of the average voice
+            facts.update(jobs)
             facts["floor"] = floor
             return {"facts": facts,
                     "rating": None if alone or floor is None else rule.m_rate(facts),
@@ -176,6 +180,23 @@ class NetworkMeter:
             network = EvolvedTorchNetwork(torch, [genome], features.shape[-1], "cpu")
             with torch.no_grad():
                 return np.asarray(network.m_forward(sound)[0].numpy())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Jobs(
+        folder: Path, genome: Any, scenes: tuple[np.ndarray, np.ndarray, np.ndarray]
+    ) -> dict[str, float]:
+        """Return how well the trait neurons do their jobs; empty for a network without."""
+        try:
+            if not getattr(genome, "answers", ()):
+                return {}
+            mean, std = NetworkMeter.s_Scale(folder, scenes[0].shape[-1])
+            evaluator = PopulationEvaluator(mean, std, "cpu")
+            evaluator.m_compile([genome])
+            return evaluator.m_job_facts(scenes[0], scenes[1])
         except Exception:
             raise
         finally:

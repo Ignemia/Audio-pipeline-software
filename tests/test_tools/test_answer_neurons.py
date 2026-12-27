@@ -10,6 +10,7 @@ import pytest
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.answer_neurons import AnswerNeurons as Answers
+from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.chip_population import ChipPopulation
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.neuron_price import NeuronPrice
@@ -23,7 +24,7 @@ pytest.importorskip("torch")
 class TestAnswerNeurons:
     """The networks are random; nothing trains."""
 
-    KEYS: tuple[int, ...] = (14, 15, 16)
+    KEYS: tuple[int, ...] = Answers.KEYS
 
     @staticmethod
     def c_Config() -> Any:
@@ -34,7 +35,7 @@ class TestAnswerNeurons:
 
             tracker, numbers = itertools.count(1), itertools.count(40)
             return SimpleNamespace(
-                answer_neurons=TestAnswerNeurons.KEYS, input_keys=[-key for key in range(1, 17)],
+                input_keys=[-key for key in range(1, 17)],
                 innovation_tracker=SimpleNamespace(
                     get_innovation_number=lambda *_: next(tracker)),
                 numbers=numbers, node_gene_type=FormantNodeGene,
@@ -67,7 +68,7 @@ class TestAnswerNeurons:
                 key=pair, weight=dice.gauss(0.0, 1.0), enabled=dice.random() < 0.95, innovation=1)
                 for pair in ends | {(hidden[0], N.OPEN), (-1, hidden[0])}}
             if answers:
-                assert genome._AnswerGenome__m_order(TestAnswerNeurons.c_Config())
+                assert AnswerWiring.s_Order(genome, TestAnswerNeurons.c_Config())
             return genome
         except Exception:
             raise
@@ -96,7 +97,8 @@ class TestAnswerNeurons:
                 into = {source: link.weight for (source, target), link in
                         genome.connections.items() if target == N.OPEN and link.enabled}
                 assert tuple(into) and set(into) == set(self.KEYS)
-                assert into[14] > 0.0 > max(into[15], into[16])
+                own, others, noise = self.KEYS
+                assert into[own] > 0.0 > max(into[others], into[noise])
                 assert all(target == N.OPEN for source, target in genome.connections
                            if source in self.KEYS)
                 assert {target for _, target in genome.connections} >= set(self.KEYS)

@@ -224,7 +224,7 @@ class FormantGenome(neat.DefaultGenome):
                 return -1
             nodes, links = dict(self.nodes), dict(self.connections)
             gone = int(super().mutate_delete_node(config))
-            if not self.connections:
+            if not self.connections or gone in getattr(self, "answers", ()):
                 self.nodes, self.connections = nodes, links
                 return -1
             return gone

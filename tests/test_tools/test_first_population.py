@@ -10,6 +10,7 @@ import pytest
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_specialist_round import TestSpecialistRound as Rounds
 from tests.test_tools.test_specialist_studio import TestSpecialistStudio as Studio
+from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.enums import TrainingMethod as M
 from tools.vad_training.first_population import FirstPopulation as First
 from tools.vad_training.network_shape import NetworkShape
@@ -176,6 +177,8 @@ class TestFirstPopulation:
             first = First(5, 5, 70, 70, (Design((3, 4, 7, 2), 128, 25.0),))
             assert settings.m_set(StudioSettings.FIRST, first.m_to_dict())
             assert settings.m_set(StudioSettings.NORMAL, False)
+            monkeypatch.setattr(  # trait neurons would change the counted links
+                AnswerWiring, "s_Prepare", staticmethod(lambda *_: 0.0))
             step = ProgramStep(M.NEAT, 0.1)
             root = special.m_plan(TrainingProgram("real").m_add({"singing": step}))
             for turn in (1, 2):

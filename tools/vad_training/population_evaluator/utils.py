@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
+from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.network_shape import NetworkShape
@@ -147,7 +148,7 @@ def Population_Size(genome: Any) -> dict[str, Any]:
     left out.
     """
     try:
-        free = set(getattr(genome, "answers", ()))  # they and all their links cost nothing
+        free = set(getattr(genome, "answers", ())) & set(genome.nodes)  # cost nothing
         links = sum(GeneGates.s_Count(link) for ends, link in genome.connections.items()
                     if link.enabled and not free & set(ends))
         return {"neurons": len(genome.nodes) - N.OUTPUT_COUNT - len(free), "links": links,
@@ -180,5 +181,49 @@ def Population_Trained_Values(genome: Any) -> int:
         return links + 2 * len(genome.nodes)
     except Exception:
         return N.MAX_NODES * N.MAX_NODES
+    finally:
+        pass
+
+
+def Population_Answer_Rows(
+    genomes: list[Any], valid: np.ndarray, outputs: int
+) -> np.ndarray | None:
+    """Return in which rows the trait neurons of every network are, (genomes, 3); None when no
+    network has them. A row counts the outputs first, then the hidden neurons.
+    """
+    try:
+        rows = np.zeros((len(genomes), len(AnswerNeurons.KEYS)), dtype=np.int64)
+        found = False
+        for place, genome in enumerate(genomes):
+            keys = getattr(genome, "answers", ())
+            if not keys or not valid[place] or any(key not in genome.nodes for key in keys):
+                continue
+            order = Population_Node_Order(genome, outputs)
+            hidden = len(order) - outputs
+            at = [order.index(key) for key in keys]
+            found_rows = [outputs + one if one < hidden else one - hidden for one in at]
+            missing = rows.shape[1] - len(found_rows)  # noise: its third is never weighed
+            rows[place] = found_rows + found_rows[:1] * missing
+            found = True
+        return rows if found else None
+    except Exception as exc:
+        raise ValueError(f"the trait neurons cannot be found: {exc}") from exc
+    finally:
+        pass
+
+
+def Population_Job_Values(on: Any, groups: Any) -> np.ndarray:
+    """Return how well every trait neuron does its job, (networks, 3) from 0 to 1.
+
+    on is (networks, 3, groups) moments in which the neuron is on, groups as Rating_Groups.
+    """
+    try:
+        held = groups.sum(dim=(1, 2)).cpu().numpy()
+        counts = on.cpu().numpy().astype(np.float64)
+        roles = AnswerNeurons.ROLES[: None if held[0] > 0 else 2]  # noise sound: no third
+        return np.stack([AnswerNeurons.s_Job(role, counts[:, place], held)
+                         for place, role in enumerate(roles)], axis=1)
+    except Exception as exc:
+        raise ValueError(f"the jobs cannot be weighed: {exc}") from exc
     finally:
         pass

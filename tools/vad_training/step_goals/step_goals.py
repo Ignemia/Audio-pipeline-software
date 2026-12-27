@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.neuron_price import NeuronPrice
 from tools.vad_training.point_scheme import PointScheme
 from tools.vad_training.rule_extras import RuleExtras
@@ -115,6 +116,8 @@ class StepGoals:
                 "kinds": Share(min(told)) if told else None,
                 "neurons": facts.get("neurons"), "links": facts.get("links"),
                 "price": price.m_price(facts.get("wiring")),
+                **{f"job_{role}": Share(facts.get(f"job_{role}"))
+                   for role in AnswerNeurons.ROLES},
             }
         except (TypeError, ValueError) as exc:
             raise ValueError(f"no values: {exc}") from exc

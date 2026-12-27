@@ -11,6 +11,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.breeding_plan import BreedingPlan
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -195,7 +196,11 @@ class FormantNeatTrainer:
             rule = self.__m_rating
             maker = TorchModuleHost().m_require("tools.vad_training.generation_errors")
             errors = maker.GenerationErrors(rule, evaluator)
+            evaluator.m_jobs = AnswerWiring.s_Prepare(
+                members, self.__m_living.config.genome_config, settings, self.__m_folder,
+                self.__m_generation)
             errors.m_test(members, groups, self.__m_batches, self.__m_link)
+            evaluator.m_jobs = 0.0  # networks are compared by their points alone
             self.__m_group_best, losses = errors.m_best, errors.m_whole
             for genome, loss in zip(members, losses, strict=True):
                 genome.fitness = -float(loss)
@@ -334,6 +339,7 @@ class FormantNeatTrainer:
             evaluator = self.__m_scorer()
             evaluator.m_compile([genome])
             facts = Rating_Measure(evaluator.m_outputs(features)[0], labels, bands, self.__m_rating)
+            facts.update(evaluator.m_job_facts(features, labels))
             return {**facts, **Population_Size(genome), "floor": self.__m_floor}
         except Exception:
             raise

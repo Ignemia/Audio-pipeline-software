@@ -1,5 +1,7 @@
 """Three neurons in front of the output, each with one job."""
 
+from typing import Any
+
 import numpy as np
 
 
@@ -11,6 +13,7 @@ class AnswerNeurons:
     Counts are those of ChipPopulation: noise, the own sound, then the other voices.
     """
 
+    KEYS: tuple[int, ...] = (900_001, 900_002, 900_003)  # their numbers in every genome
     OWN: str = "own"
     OTHERS: str = "others"
     NOISE: str = "noise"
@@ -18,6 +21,17 @@ class AnswerNeurons:
     SIGNS: dict[str, int] = {OWN: 1, OTHERS: -1, NOISE: -1}
     TITLES: dict[str, str] = {
         OWN: "own sound", OTHERS: "refuses voices", NOISE: "refuses noise"}
+
+    @staticmethod
+    def s_Facts(jobs: Any) -> dict[str, float]:
+        """Return the three job values of one network as facts about it."""
+        try:
+            return {f"job_{role}": float(job)
+                    for role, job in zip(AnswerNeurons.ROLES, jobs, strict=False)}
+        except Exception as exc:
+            raise ValueError(f"no job facts: {exc}") from exc
+        finally:
+            pass
 
     @staticmethod
     def s_Shares(on: np.ndarray, held: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -45,8 +59,9 @@ class AnswerNeurons:
         """
         try:
             own, others, noise = AnswerNeurons.s_Shares(on, held)
+            rest = 0.5 * (others + noise) if held[0] > 0 else others  # noise: no third group
             wanted, unwanted = {
-                AnswerNeurons.OWN: (own, 0.5 * (others + noise)),
+                AnswerNeurons.OWN: (own, rest),
                 AnswerNeurons.OTHERS: (others, own), AnswerNeurons.NOISE: (noise, own),
             }[role]
             return np.asarray(0.5 * (wanted + 1.0 - unwanted))

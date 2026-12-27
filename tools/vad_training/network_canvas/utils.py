@@ -5,6 +5,7 @@ from typing import Any
 
 from src.dsp_math import FormantBandConstants
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import Population_Node_Layers
 
@@ -91,9 +92,11 @@ def Network_From_Genome(genome: Any, times: tuple[float, ...] = ()) -> dict[str,
         heard = {-source - 1 for source, _ in genome.connections if source < 0}
         nodes = [Network_Input(index, list(times))
                  for index in sorted(heard | set(range(N.INPUT_COUNT)))]
+        titles = dict(zip(getattr(genome, "answers", ()), AnswerNeurons.TITLES.values(),
+                          strict=False))
         nodes += [
             {"id": key, "layer": layers[key], "memory": HOP_MS * max(1.0, gene.time_constant),
-             "bias": gene.bias, "gated": key in gated}
+             "bias": gene.bias, "gated": key in gated, "name": titles.get(key, "")}
             for key, gene in sorted(genome.nodes.items())
         ]
         links = [
