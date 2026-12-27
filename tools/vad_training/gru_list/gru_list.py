@@ -15,6 +15,7 @@ class GruList:
         ("Every GRU of this training", 200), ("Error", 70), ("Came from", 160),
     )
     LINES: int = 7
+    DRAWING: str = "Only its drawing was kept, so its points cannot be measured."
 
     def __init__(self, parent: Any, on_pick: Callable[[str, str, dict[str, Any]], Any]) -> None:
         """Build the list; the owner places m_frame."""
@@ -52,9 +53,10 @@ class GruList:
         """Draw one of them."""
         try:
             one = self.__m_known[int(key)]
+            told = "" if one[CandidateLog.HOME] else f"\n\n{self.DRAWING}"
             return bool(self.__m_on_pick(
                 f"GRU of generation {one['generation']}, network {one['place']}",
-                f"Error {one['error']:.3f}\nCame from {one['origin']}", one))
+                f"Error {one['error']:.3f}\nCame from {one['origin']}{told}", one))
         except (IndexError, ValueError):
             return False
         finally:

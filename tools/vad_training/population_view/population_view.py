@@ -20,10 +20,12 @@ class PopulationView:
         "\u00b7 click one: blue leads to its ancestors, orange to its descendants"
     )
     OLD: str = "This run kept only its winners and, for NEAT, the survivors every 10 generations."
+    HEIGHT: int = 260
     GONE: str = "This network was not kept: it had no children\nand was not among the best."
 
     def __init__(
-        self, parent: Any, scale: float, on_pick: Callable[[Any, str, str], Any]
+        self, parent: Any, scale: float, on_pick: Callable[[Any, str, str], Any],
+        height: int = HEIGHT,
     ) -> None:
         """Build the chart with its switch; the owner places m_frame."""
         try:
@@ -38,7 +40,7 @@ class PopulationView:
             self.m_frame.grid_columnconfigure(0, weight=1)
             self.__m_note: Any = ui.CTkLabel(
                 self.m_frame, text=self.HELP, font=T.s_Font(11), text_color=T.MUTED, anchor="w",
-                justify="left", wraplength=560,
+                justify="left", wraplength=440,
             )
             self.__m_note.grid(row=0, column=0, sticky="ew", padx=(16, 8), pady=(6, 0))
             self.m_only_mine: Any = ui.CTkSwitch(
@@ -46,7 +48,7 @@ class PopulationView:
                 progress_color=T.ACCENT, switch_height=16, switch_width=32, command=self.m_draw,
             )
             self.m_only_mine.grid(row=0, column=1, sticky="e", padx=(0, 14), pady=(6, 0))
-            self.m_chart: PopulationChart = PopulationChart(self.m_frame, scale)
+            self.m_chart: PopulationChart = PopulationChart(self.m_frame, scale, height)
             self.m_chart.m_widget.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8)
             self.m_chart.m_on_pick = self.m_pick
         except Exception as exc:
@@ -133,6 +135,18 @@ class PopulationView:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_size(self) -> dict[str, int]:
+        """Return the size of the picked network, also of one that was not kept."""
+        try:
+            if self.__m_history is None or self.__m_row < 0:
+                return {}
+            return {name: int(self.__m_history.m_rows[name][self.__m_row])
+                    for name in ("neurons", "links")}
+        except (IndexError, KeyError):
+            return {}
         finally:
             pass
 

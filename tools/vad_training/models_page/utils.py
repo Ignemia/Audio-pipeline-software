@@ -20,6 +20,8 @@ from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.training_program import TrainingProgram
 
+SAME_ERROR = 1e-3  # the kept errors are rounded
+
 
 def Models_Open(column: str, rows: list[dict[str, dict[str, Any]]]) -> tuple[int, dict[str, Any]]:
     """Return the stage a network is in and its row there; 0 without one.
@@ -346,6 +348,25 @@ def Models_Newest(link: EvolutionRunFolder, records: list[dict[str, Any]]) -> di
         pass
 
 
+def Models_Kept(link: EvolutionRunFolder, page: dict[str, Any]) -> Any:
+    """Return the network of Models_Newest; for a GRU with the place of its values, which are
+    kept when its generation is complete.
+    """
+    try:
+        network = page["network"]
+        if not isinstance(network, dict) or network.get(CandidateLog.HOME):
+            return network
+        same = [one for one in CandidateLog(link.m_path).m_read()
+                if one["generation"] == page["generation"]]
+        best = min(same, key=lambda one: abs(one["error"] - page["error"]), default=None)
+        close = best is not None and abs(best["error"] - page["error"]) < SAME_ERROR
+        return best if close else network
+    except (KeyError, TypeError):
+        return page.get("network")
+    finally:
+        pass
+
+
 def Models_Leader(entry: dict[str, Any], page: dict[str, Any]) -> str:
     """Return what is known about the best network of the newest generation."""
     try:
@@ -359,9 +380,7 @@ def Models_Leader(entry: dict[str, Any], page: dict[str, Any]) -> str:
                          f"Best of {tested:,} networks tested so far, of {total:,}")
         elif not total:
             lines.append("The last complete generation")
-        lines += [entry["method"], "", "The points here are measured only for the "
-                  "best of the runner."]
-        return "\n".join(lines)
+        return "\n".join([*lines, entry["method"]])
     except (KeyError, TypeError, ValueError):
         return ""
     finally:
@@ -375,8 +394,7 @@ def Models_Batch(entry: dict[str, Any], pages: list[dict[str, Any]]) -> str:
             f"Error {page['error']:.3f} on the sounds of this batch",
             f"{page['neurons']:,} neurons, {page['links']:,} connections",
             f"Best of {page['tested']:,} networks")]
-        return "\n".join([*lines, entry["method"], "", "The points here are measured only for "
-                          "the best of the runner."])
+        return "\n".join([*lines, entry["method"]])
     except (KeyError, TypeError):
         return ""
     finally:

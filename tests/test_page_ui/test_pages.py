@@ -20,7 +20,7 @@ class TestPages:
     @pytest.mark.parametrize("name", [
         "batch_view", "goal_rewards", "legacy_models", "no_scrolling", "rating_panel",
         "size_rule", "specialist_studio", "split_sliders", "stage_pause", "undo",
-        "evaluation_change",
+        "evaluation_change", "network_stats",
     ])
     def test_same_tests_pass(self, name: str) -> None:
         """What today's window is checked for holds here too."""

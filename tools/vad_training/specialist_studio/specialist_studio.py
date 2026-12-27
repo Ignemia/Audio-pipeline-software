@@ -160,7 +160,7 @@ class SpecialistStudio:
             body.grid_rowconfigure(0, weight=1)
             self.m_pages = {
                 self.STAGES: StagesPage(body, special, self.m_say, self.__m_memory),
-                self.MODELS: ModelsPage(body, store, special, scale),
+                self.MODELS: ModelsPage(body, store, special, scale, data_dir),
                 self.GENERAL: GeneralPage(
                     body, special, data_dir, scale, self.m_say, self.m_judge_again),
             }
