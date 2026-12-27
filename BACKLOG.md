@@ -138,6 +138,14 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Manual tests:** Test Case 14, Test Case 5 at the buffer sizes above, `.\setup.ps1` on the workbench PC
 - **Issues:** none
 
+## Test the trait neurons in HYBRID and GRU trainings properly
+
+- **Tag:** `Testing pending`
+- **Finished:** implemented 2026-12-27; NEAT was tested, HYBRID and GRU had only a very short test run (about 5 minutes of GRU, a few short HYBRID generations)
+- **Covers:** trait neurons in HYBRID and GRU, the GRU steps that combine networks (they keep the trait units), and the copy of a GRU into a small network
+- **Tests to do:** full rounds of both on speech and on noise; compare the points with and without "Trait neurons: their jobs count" at the same settings; check the job line under the statistics and the drawing
+- **Issues:** none known
+
 ## Collect voice and sound samples from people (issue #1)
 
 - **Tag:** `Idea, not started`
