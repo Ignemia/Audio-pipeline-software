@@ -129,6 +129,7 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 | [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) | Algorithms, equations and parameters of every node |
 | [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md) | Workstation UI, node canvas, popups, REST routes used by the webapp |
 | [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) | Research grounding (DOIs/URLs) required before any DSP stage is planned |
+| [`docs/manuals/dear_pygui_manual.md`](./docs/manuals/dear_pygui_manual.md) | How to use Dear PyGui for the desktop windows |
 | [`docs/plans/`](./docs/plans/) | Plan documents per milestone/task (as-built and in-review); deck data in `docs/deck_data/plans/` |
 | [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC28) and the `--test-env` guide |
 | [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-066`) and deferred improvements |

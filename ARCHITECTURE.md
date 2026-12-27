@@ -486,6 +486,8 @@ resonant-audio/
 │   ├── plans/                  # Plan documents (*.md), built docs deck (index.html, assets/), _legacy/ HTML decks
 │   ├── deck_data/              # Generated UML/module bundles, per-method CFGs, phases/milestones JSON, plans/<id>.json
 │   ├── dsp_research/           # Research grounding (DOIs/URLs) required before a DSP plan
+│   ├── gui_research/           # Dossier on Dear PyGui: what was found and measured
+│   ├── manuals/                # Manuals: how to use Dear PyGui
 │   └── reviews/                # Code/plan review briefings
 ├── tools/
 │   ├── docs_extractor/         # AST/CFG + roadmap extractor for the docs deck (--verify drift gate)

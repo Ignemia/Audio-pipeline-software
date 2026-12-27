@@ -1,6 +1,6 @@
 # Plan: "Voice specialists" in Dear PyGui
 
-Status: **built, waits for your judgement**, 2026-12-26. Start it with `tools/voice_specialists/voice_specialists.cmd`. Research: `docs/gui_research/dear_pygui.md`.
+Status: **built 2026-12-26, judged "very good" at first use 2026-12-27**. Start it with `tools/voice_specialists/voice_specialists.cmd`. Research: `docs/gui_research/dear_pygui.md`. Manual: `docs/manuals/dear_pygui_manual.md`.
 
 ## 1. The way chosen
 
@@ -118,6 +118,5 @@ Measured 2026-12-26 on an invisible desktop with a copy of real trainings.
 
 ## 7. Open
 
-1. Your judgement.
-2. 8 hours open beside a training, and whether it slows one down.
-3. Which start file you use from now on, and when the old window goes.
+1. 8 hours open beside a training, and whether it slows one down.
+2. Which start file you use from now on, and when the old window goes.
