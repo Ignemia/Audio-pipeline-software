@@ -61,7 +61,7 @@ class PopulationEvaluator:
             self.__m_valid: np.ndarray = np.zeros(0, dtype=bool)
             self.__m_depth: int = 1
             self.__m_size_cuts: np.ndarray = np.zeros(0)
-            self.m_most_cut: float = float("inf")  # that a size may cost, see OpenStart
+            self.m_sized: bool = True  # whether the size is a part of the error
             self.__m_governor: GpuGovernor = GpuGovernor()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize PopulationEvaluator: {exc}") from exc
@@ -264,7 +264,7 @@ class PopulationEvaluator:
                 if rule.m_has_goals():
                     points = Rating_Goal_Share(rule, passed, groups[:, :, K.BURN_IN_HOPS :])
                     result = 1.0 - points + self.GUIDE * result
-                result += np.minimum(self.__m_size_cuts, self.m_most_cut)
+                result += self.__m_size_cuts * self.m_sized
             if self.__m_valid.any():
                 # Just worse than the worst: a huge value would flatten species selection.
                 result[~self.__m_valid] = result[self.__m_valid].max() + self.INVALID_MARGIN

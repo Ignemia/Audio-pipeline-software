@@ -11,6 +11,7 @@ from tools.vad_training.measured_networks import MeasuredNetworks
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.neuron_price import NeuronPrice
 from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.quality_at_cost import QualityAtCost
 from tools.vad_training.shown_schemes import ShownSchemes
 from tools.vad_training.step_goals import StepGoals
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -28,6 +29,7 @@ class NetworkStats:
     LOOK_MS: int = 150  # until the next look whether it is measured
     WHOLE: str = "Whole network"
     STAGE: str = "In its stage"
+    QAC: str = "Quality at cost"  # points in the stage before any costs, by the price
     ORDER: tuple[str, ...] = (
         "right", "own", "speech", "whisper", "singing", "others", "kinds", "noise")
     SIZES: dict[str, str] = {"neurons": "Neurons", "links": "Connections", "price": "Price"}
@@ -67,6 +69,7 @@ class NetworkStats:
             above = {"whole": self.WHOLE, "stage": self.STAGE, **self.SIZES,
                      "chip": f"On {ChipEstimate.CHIP}"}
             below = {name: StepGoals.NAMES[name].capitalize() for name in names}
+            below["qac"] = self.QAC
             for line, cells in zip(self.__m_lines, (above, below), strict=True):
                 for place, (name, words) in enumerate(cells.items()):
                     line.grid_columnconfigure(place, weight=1, uniform="cell")
@@ -172,13 +175,17 @@ class NetworkStats:
                     whole, ShownSchemes.c_Whole.m_most()),
                 "stage": GoalPoints.s_Words(*points) if points else (
                     words if whole is None else self.NONE)}
+            rule, price = ShownSchemes.c_Price or NeuronPrice(), values.get("price")
+            if price is None:  # its training did not count it
+                price = rule.m_price((size or {}).get("wiring"))
             for name in self.SIZES:
-                count = (size or {}).get(name) or values.get(name)
-                if name == "price" and count is None:
-                    price = ShownSchemes.c_Price or NeuronPrice()
-                    count = price.m_price((size or {}).get("wiring"))
+                count = price if name == "price" else (size or {}).get(name) or values.get(name)
                 texts[name] = self.NONE if count is None else (
                     f"{count:,.1f}" if name == "price" else f"{count:,.0f}")
+            plain = goals.m_points({**values, **dict.fromkeys(self.SIZES)})
+            value = QualityAtCost.s_Value(
+                plain[0] if plain and whole is not None else None, price)
+            texts["qac"] = self.NONE if value is None else f"{value:,.1f}"
             texts["chip"] = ChipEstimate.s_Words(size) or self.NONE
             asked, missing = goals.m_asked(), goals.m_missing(values)
             for name in self.__m_names:

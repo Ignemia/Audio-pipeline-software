@@ -12,6 +12,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.batch_log import BatchLog
+from tools.vad_training.chance_breeder import ChanceBreeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
@@ -19,9 +20,8 @@ from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Apply_Settings,
     Formant_Band_Targets,
     Formant_Deal,
-    Formant_Errors,
     Formant_Found,
-    Formant_Level,
+    Formant_Judged,
     Formant_Look_Back,
     Formant_Make_Guided,
     Formant_Rate_Winners,
@@ -35,7 +35,6 @@ from tools.vad_training.formant_training_constants import FormantTrainingConstan
 from tools.vad_training.goal_watch import GoalWatch
 from tools.vad_training.leader_watch import LeaderWatch
 from tools.vad_training.mutation_drive import MutationDrive
-from tools.vad_training.open_start import OpenStart
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
@@ -43,6 +42,7 @@ from tools.vad_training.population_evaluator.utils import (
 )
 from tools.vad_training.population_log import PopulationLog
 from tools.vad_training.population_save import PopulationSave
+from tools.vad_training.quality_at_cost import QualityAtCost
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -194,21 +194,22 @@ class FormantNeatTrainer:
             members = [genome for _, genome in genomes]
             breeding = self.__m_living.reproduction
             groups = Formant_Deal(self.__m_rng, len(members), len(self.__m_batches))
-            evaluator.m_most_cut = most = OpenStart.s_Most(
-                self.__m_generation, settings.m_get("size_after"))
-            losses = Formant_Errors(evaluator, members, groups, self.__m_batches, self.__m_link)
-            self.__m_group_best = [round(float(losses[group].min()), 4) for group in groups]
-            Formant_Level(losses, groups)
+            rule = self.__m_rating
+            maker = TorchModuleHost().m_require("tools.vad_training.generation_errors")
+            errors = maker.GenerationErrors(rule, evaluator)
+            errors.m_test(members, groups, self.__m_batches, self.__m_link)
+            self.__m_group_best, losses = errors.m_best, errors.m_whole
             for genome, loss in zip(members, losses, strict=True):
                 genome.fitness = -float(loss)
             RunActivity.s_Say("choosing the parents")
             parents = sorted(members, key=lambda one: -one.fitness)[:SCORED]
             scores = Formant_Scores(evaluator, self.__m_rating, parents, self.__m_batches[0])
+            powers = QualityAtCost.s_Powers(self.__m_generation, settings)
+            QualityAtCost.s_Mark(members, errors.m_plain, rule, powers)
             MutationDrive(settings.m_get("strongest")).m_rank(
-                members, [float(one.fitness) for one in members])
-            breeding.reproduction_config.breed_points = self.__m_rating.m_has_goals()
-            evaluator.m_most_cut = float("inf")
-            self.__m_judge(members, losses, most, time.perf_counter() - started)
+                members, [getattr(one, ChanceBreeder.WORTH, one.fitness) for one in members])
+            breeding.reproduction_config.breed_points = rule.m_has_goals()
+            self.__m_judge(members, losses, time.perf_counter() - started)
             facts = Formant_Look_Back(self.__m_living, parents, scores)
             PopulationLog(self.__m_folder).m_write(self.__m_generation, members, facts)
             RunActivity.s_Say("breeding the next generation")
@@ -221,14 +222,12 @@ class FormantNeatTrainer:
         finally:
             pass
 
-    def __m_judge(
-        self, members: list[Any], losses: np.ndarray, most: float, seconds: float
-    ) -> bool:
+    def __m_judge(self, members: list[Any], losses: np.ndarray, seconds: float) -> bool:
         """Judge batch winners and pushed-in networks on dev scenes; the best rated one leads."""
         try:
             RunActivity.s_Say("judging the best networks")
             pushed = self.__m_living.reproduction.m_leaders.m_get_placed()
-            order = OpenStart.s_Judged(losses, members, pushed, self.__m_rating, most)
+            order = Formant_Judged(losses, members, pushed)
             winners = [members[index] for index in order]
             dev = self.__m_data["dev"]
             evaluator = self.__m_scorer()

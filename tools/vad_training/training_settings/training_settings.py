@@ -36,6 +36,13 @@ class TrainingSettings:
     STRONGEST: tuple[Any, ...] = (
         "strongest", "Strongest change for bad networks (1: off)", 1, 16, 4, False,
     )
+    QAC: tuple[tuple[Any, ...], ...] = (  # see QualityAtCost
+        ("qac_last", "Last generation that breeds by it (0: never)", 0, 1_000, 8, True),
+        ("qac_quality", "Exponent of the quality, at the start", 0, 5, 1.2, False),
+        ("qac_cost", "Exponent of the cost, at the start", 0, 5, 0.8, False),
+        ("qac_quality_end", "Exponent of the quality, at the end", 0, 5, 1.0, False),
+        ("qac_cost_end", "Exponent of the cost, at the end", 0, 5, 1.4, False),
+    )
     ADVANTAGE: tuple[Any, ...] = (
         "advantage", "One spread better breeds so many times as often", 1, 100, 4, False)
     LIKES: tuple[tuple[Any, ...], ...] = (
@@ -80,7 +87,7 @@ class TrainingSettings:
             STRONGEST,
             ("high_formant", "Chance to switch on F4 or F5, %", 0, 100, 12, False),
             *LIKES,
-            ("size_after", "Generations in which size costs nothing", 0, 1_000, 8, True),
+            *QAC,
             ("random_share", "Best plus random neurons, first 20 generations, %", 0, 50, 6, False),
         ),
         "gru": (

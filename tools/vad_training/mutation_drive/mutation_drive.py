@@ -5,6 +5,8 @@ from typing import Any
 
 import numpy as np
 
+from tools.vad_training.chance_breeder import ChanceBreeder
+
 
 class MutationDrive:
     """Error decides about the structure, the final score about the weights.
@@ -41,7 +43,8 @@ class MutationDrive:
     def m_rank(self, parents: list[Any], scores: list[float]) -> bool:
         """Give every parent its two factors; needs their fitness (minus the error) and scores."""
         try:
-            errors = np.array([-float(parent.fitness) for parent in parents])
+            errors = np.array([-float(getattr(parent, ChanceBreeder.WORTH, parent.fitness))
+                               for parent in parents])
             marks = -np.array(scores, dtype=np.float64)
             for parent, structure, weights in zip(
                 parents, self.__m_factors(errors), self.__m_factors(marks), strict=True

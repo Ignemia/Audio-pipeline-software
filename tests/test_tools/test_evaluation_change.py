@@ -136,6 +136,8 @@ class TestEvaluationChange:
         try:
             special = Rounds.c_Quick(tmp_path, monkeypatch)
             root = special.m_root
+            monkeypatch.setattr(type(self), "GOALS", StepGoals(  # or it may end by itself
+                m_own=100.0, m_others=100.0, m_noise=100.0))
             StudioSettings(root).m_set_scheme("stage", self.OWN)
             home = StepFolder.s_Of(special.m_plan(self.__m_program(method)), "speech", 1)
             home.m_order(ProgramStep(method, 0.4))

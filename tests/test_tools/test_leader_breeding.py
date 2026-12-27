@@ -164,7 +164,8 @@ class TestLeaderBreeding:
 
             place = "tools.vad_training.formant_neat_trainer.formant_neat_trainer"
             monkeypatch.setattr(f"{place}.Formant_Deal", Deal)
-            monkeypatch.setattr(f"{place}.Formant_Errors", Errors)
+            monkeypatch.setattr(
+                "tools.vad_training.generation_errors.generation_errors.Formant_Errors", Errors)
             store, run = Problem.c_Cache(tmp_path), tmp_path / "runs/neat_seed0"
             settings = TrainingSettings("neat")
             settings.m_change({"generations": 4, "minutes": 0, "population": 90, "batches": 3,

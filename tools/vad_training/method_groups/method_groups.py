@@ -21,7 +21,9 @@ class MethodGroups:
         "neat": {
             TRAINING: (
                 ("Networks and sound scenes", ("population", "batches", "keep", "scenes")),
-                ("Start of a round", (START, "size_after", "random_share", "seed_step")),
+                ("Start of a round", (START, "random_share", "seed_step")),
+                ("Quality at cost, for the first generations", (
+                    "qac_last", "qac_quality", "qac_cost", "qac_quality_end", "qac_cost_end")),
                 ("Parents", ("advantage", "elites", *LIKES)),
                 ("Changes of the weights", ("weight_rate", "weight_step", "strongest")),
             ),

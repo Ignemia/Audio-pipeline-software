@@ -23,7 +23,6 @@ from tools.vad_training.generation_leader import GenerationLeader
 from tools.vad_training.growth_surge import GrowthSurge
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.network_shape import NetworkShape
-from tools.vad_training.open_start import OpenStart
 from tools.vad_training.pair_breeder import PairBreeder
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import Population_Outliers, Population_Size
@@ -249,13 +248,15 @@ def Formant_Deal(dice: np.random.Generator, members: int, count: int) -> list[np
 def Formant_Errors(
     evaluator: PopulationEvaluator, members: list[Any], groups: list[np.ndarray],
     batches: list[tuple[np.ndarray, np.ndarray, np.ndarray]],
-    link: EvolutionRunFolder | None = None,
+    link: EvolutionRunFolder | None = None, cuts: np.ndarray | None = None,
 ) -> np.ndarray:
     """Return the error of every candidate on the scenes of its batch.
 
-    With the run's folder the window learns how far it is and which network leads.
+    With the run's folder the window learns how far it is and which network leads. cuts are what
+    the sizes cost: with them the errors come without, and only the window gets both together.
     """
     try:
+        evaluator.m_sized = cuts is None
         errors, large = np.zeros(len(members)), Population_Outliers(members)
         began, leader, log = time.perf_counter(), None, None
         if link is not None:
@@ -279,13 +280,14 @@ def Formant_Errors(
                 errors[group[lost]] = worst + evaluator.INVALID_MARGIN
             if leader is not None and log is not None:
                 part = [members[index] for index in group]
-                log.m_add(part, errors[group])
-                leader.m_add(part, errors[group], True)
+                told = errors[group] if cuts is None else errors[group] + cuts[group]
+                log.m_add(part, told)
+                leader.m_add(part, told, True)
         return errors
     except Exception:
         raise
     finally:
-        pass
+        evaluator.m_sized = True
 
 
 def Formant_Read_Best(folder: Path, runner: str, model: str) -> tuple[tuple[float, Any], float]:
@@ -329,8 +331,7 @@ def Formant_Scores(
             evaluator.m_compile(group)
             for genome, outputs in zip(group, evaluator.m_outputs(features), strict=True):
                 facts = Rating_Measure(outputs, labels, targets, rating)
-                scores.append(OpenStart.s_Score(
-                    rating, {**facts, **Population_Size(genome)}, evaluator.m_most_cut))
+                scores.append(rating.m_rate({**facts, **Population_Size(genome)}))
         return scores
     except Exception as exc:
         raise ValueError(f"networks cannot be scored: {exc}") from exc
@@ -338,17 +339,17 @@ def Formant_Scores(
         pass
 
 
-def Formant_Level(losses: np.ndarray, groups: list[np.ndarray]) -> bool:
-    """Make the errors of all batches comparable: one batch may be harder than another."""
+def Formant_Judged(losses: np.ndarray, members: list[Any], placed: list[int]) -> list[int]:
+    """Return who is judged on the dev scenes: the 8 lowest errors, then the pushed-in networks.
+
+    The best network of all runs seldom has one of the lowest errors of a generation.
+    """
     try:
-        if len(groups) < 2:
-            return False
-        middles = [float(np.median(losses[group])) for group in groups]
-        for group, middle in zip(groups, middles, strict=True):
-            losses[group] += float(np.mean(middles)) - middle
-        return True
+        order = [int(place) for place in np.argsort(losses)[:8]]
+        pushed = [place for place, member in enumerate(members) if member.key in placed]
+        return order + [place for place in pushed if place not in order]
     except Exception as exc:
-        raise ValueError(f"batches cannot be compared: {exc}") from exc
+        raise ValueError(f"the judged networks cannot be named: {exc}") from exc
     finally:
         pass
 

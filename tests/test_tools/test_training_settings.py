@@ -118,6 +118,7 @@ class TestTrainingSettings:
         try:
             times = {"minutes", "train_seconds", "final_share", "excerpt"}
             times |= {"steps", "generations", "stall_after", "rise_add", "new_at_once"}
+            times |= {spec[0] for spec in TrainingSettings.QAC}  # exponents that the user chose
             for kind, specs in TrainingSettings.SPECS.items():
                 for name, _, low, high, standard, whole in specs:
                     assert low <= standard <= high, (kind, name)

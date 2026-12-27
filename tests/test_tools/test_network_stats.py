@@ -169,6 +169,9 @@ class TestNetworkStats:
                 assert whole.cget("text") == stats.NOT and right.cget("text") == stats.NONE
                 assert page.m_batch(3, 0) and whole.cget("text") == stats.NOT, "not kept"
                 assert page.m_whose(page.RUNNER) and "/" in whole.cget("text")
+                price, value = (float(stats.m_cells[name][1].cget("text").replace(",", ""))
+                                for name in ("price", "qac"))
+                assert price > 0.0 < value and "ms" in stats.m_cells["chip"][1].cget("text")
                 assert page.m_open("joined")
                 assert stats.m_cells["whole"][1].cget("text") == stats.NONE
                 assert "kinds" in stats.m_cells and stats.m_measured.m_close()

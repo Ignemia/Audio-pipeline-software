@@ -18,6 +18,7 @@ class ChanceBreeder:
 
     ADVANTAGE: str = "breed_advantage"  # on neat's reproduction settings
     POINTS: str = "breed_points"  # there: the error is what is missing to all points
+    WORTH: str = "breed_worth"  # on a network: its score, when that does not follow from fitness
     STANDARD: float = 4.0
     LEAST: float = 0.01  # of the best score: also the worst network can breed
     SAME: float = 1e-9  # spread by the mean; with less all are alike
@@ -64,7 +65,10 @@ class ChanceBreeder:
     def s_Edges(members: list[Any], advantage: float, points: bool) -> np.ndarray:
         """Return the chances of networks added up, so a random number from 0 to 1 finds one."""
         try:
-            scores = ChanceBreeder.s_Scores([one.fitness for one in members], points)
+            known = [getattr(one, ChanceBreeder.WORTH, None) for one in members]
+            fitness = [one.fitness for one in members]
+            scores = ChanceBreeder.s_Scores(fitness, points) if None in known else (
+                ChanceBreeder.s_Scores(np.array(known) - 1.0, True))
             return np.cumsum(ChanceBreeder.s_Chances(scores, advantage))
         except Exception:
             raise
@@ -103,8 +107,8 @@ class ChanceBreeder:
                 if stagnant:
                     breeding.reporters.species_stagnant(key, group)
                     continue
-                ranked = sorted(group.members.values(), key=lambda one: (one.fitness, one.key),
-                                reverse=True)
+                ranked = sorted(group.members.values(), key=lambda one: (
+                    getattr(one, ChanceBreeder.WORTH, one.fitness), one.key), reverse=True)
                 members += ranked
                 kept.update({one.key: one for one in ranked[: rules.elitism]})
                 group.members, left[key] = {}, group
