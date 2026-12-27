@@ -153,7 +153,7 @@ class TestTrainingSettings:
             assert all(len(record["batches"]) == 3 for record in history)
             assert link.m_read_status()["generation"] == 5
             design = link.m_read_genome()
-            link.m_send_command(link.CHILD, ManualChildRequest(design, 1, copies=2, per_batch=True))
+            link.m_send_command(link.CHILD, ManualChildRequest(design, 1, copies=6))
             link.m_send_command(link.LIKE, LikedNetwork(design, "front runner"))
             link.m_send_command(
                 link.SETTINGS, {"generations": 7, "population": 120, "batches": 2}

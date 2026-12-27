@@ -274,6 +274,11 @@ class TestWinnerArchive:
             same, value, (words, _), _ = Models_Card("speech", rows, made)
             assert same == whole and whole.endswith("/ 5,000"), "the same in every stage"
             assert value.startswith("in its stage 3,") and words.startswith("Stage 2"), value
+            rows[1]["speech"] = {**Row(hard, 2, ""), "state": "running", "rest": 1440.0}
+            words, _ = Models_Card("speech", rows, made)[2]
+            assert words == "Stage 2 \u00b7 round 2 \u00b7 24 min left"
+            rows[1]["speech"]["rest"] = None
+            assert Models_Card("speech", rows, made)[2][0].endswith("training"), "without a limit"
         except Exception:
             raise
         finally:

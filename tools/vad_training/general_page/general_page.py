@@ -11,6 +11,7 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.gpu_priority import GpuPriority
+from tools.vad_training.method_groups import MethodGroups
 from tools.vad_training.mix_table import MixTable
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.rating_panel import RatingPanel
@@ -36,11 +37,7 @@ class GeneralPage:
     METHODS: str = "Methods"
     RUNNERS: str = "Card and runners"
     TABS: tuple[str, ...] = (EVALUATION, DATA, METHODS, RUNNERS)
-    PARTS: tuple[str, ...] = ("Breeding and training", "Growth and size")
-    GROWTH: tuple[str, ...] = (  # what the names of the second part begin with
-        "grow_", "stall_", "rise_", "layer", "add_", "new_", "gate_", "remove_", "cut_", "prune_",
-        "change_", "high_",
-    )
+    PARTS: tuple[str, ...] = MethodGroups.PAGES
     COLUMNS: int = 3  # of the numbers of a method
 
     CARD: tuple[tuple[str, str], ...] = (
@@ -58,7 +55,7 @@ class GeneralPage:
     )
     KINDS: dict[str, str] = {"NEAT": "neat", "HYBRID": "hybrid", "GRU": "gru"}
     NOT_SHOWN: tuple[str, ...] = ("minutes", "seeds", "networks", "units_2", "units_3", "layers")
-    START: str = "New random networks at the start of a NEAT round, %"
+    START: str = "New random networks, %"
     PRIORITY: tuple[tuple[str, str, str], ...] = (
         ("speech", "Speech", T.CYAN), ("whisper", "Whisper", T.ACCENT),
         ("singing", "Singing", T.WARNING), ("noise", "Noise", T.SUCCESS),
@@ -189,8 +186,6 @@ class GeneralPage:
                 self.m_keep.select()
             self.m_keep.grid(row=3, column=0, sticky="w", padx=10)
             self.__m_disk: Any = self.__m_words(panel, 4, "")
-            self.m_start: FieldSheet = FieldSheet(panel, self.__m_set_start)
-            self.m_start.m_frame.grid(row=5, column=0, sticky="ew", padx=10)
             self.__m_words(runners, 0, "Priority of the runners", True)
             self.__m_words(runners, 1, self.PRIORITY_HINT)
             self.m_priority: SplitSliders = SplitSliders(
@@ -208,7 +203,7 @@ class GeneralPage:
             pass
 
     def __m_build_methods(self) -> bool:
-        """Every number of the picked method, in two parts."""
+        """Every number of the picked method, in two parts, sorted into groups."""
         try:
             panel = self.m_tabs[self.METHODS]
             panel.grid_columnconfigure(1, weight=1)
@@ -354,6 +349,8 @@ class GeneralPage:
     def __m_set_method(self, name: str, value: str) -> str:
         """Store a number of a method."""
         try:
+            if name == StudioSettings.RANDOM:
+                return self.__m_set_start(name, value)
             kind = self.KINDS[self.__m_kind]
             plan = TrainingSettings.s_Load(self.__m_root, kind)
             plan.m_change({name: value.strip().replace(",", ".")})
@@ -385,15 +382,6 @@ class GeneralPage:
             return self.m_refresh()
         except Exception:
             return False
-        finally:
-            pass
-
-    def __m_is_here(self, name: str) -> bool:
-        """Return whether a number of a method belongs to the part that is shown."""
-        try:
-            return name.startswith(self.GROWTH) == (self.__m_part == self.PARTS[1])
-        except Exception:
-            raise
         finally:
             pass
 
@@ -475,17 +463,24 @@ class GeneralPage:
             for sheet, names in ((self.m_card, self.CARD), (self.m_copy, self.COPY)):
                 sheet.m_show([(name, label, f"{clock[name]:.10g}", (), plain)
                               for name, label in names])
-            name = StudioSettings.RANDOM
-            self.m_start.m_show([(name, self.START, f"{self.m_settings.m_get(name):g}", (), plain)])
             kind = self.KINDS[self.__m_kind]
             plan = TrainingSettings.s_Load(self.__m_root, kind)
             self.__m_show_splits(kind, plan)
-            return self.m_methods.m_show([
-                (name, title, np.format_float_positional(plan.m_get(name), trim="-"), (), plain)
+            lines = {
+                name: (name, MethodGroups.s_Short(title),
+                       np.format_float_positional(plan.m_get(name), trim="-"), (), plain)
                 for name, title, *_ in TrainingSettings.SPECS[kind] if name not in self.NOT_SHOWN
-                and name not in self.m_children.m_cells and self.__m_is_here(name)
+                and name not in self.m_children.m_cells
                 and not (name == "generations" and kind != "gru")
-            ])
+            }
+            if kind == "neat":
+                name = StudioSettings.RANDOM
+                lines[name] = (name, self.START, f"{self.m_settings.m_get(name):g}", (), plain)
+            fields: list[tuple[Any, ...]] = []
+            for title, names in MethodGroups.s_Sort(kind, self.__m_part, list(lines)):
+                fields += [(f"{FieldSheet.HEAD}{title}", title, "", (), plain),
+                           *(lines[name] for name in names)]
+            return self.m_methods.m_show(fields)
         except Exception:
             return False
         finally:

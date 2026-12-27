@@ -78,7 +78,7 @@ class TestUndo:
                     Keep, lambda: page.m_methods.m_set("population", "888"), Mix,
                     lambda: page.m_priority.m_slide("speech", 40.0) and page.m_priority.m_release(),
                     lambda: panel.m_curve.m_add(0.3),
-                    lambda: page.m_start.m_set(StudioSettings.RANDOM, "40"),
+                    lambda: page.m_methods.m_set(StudioSettings.RANDOM, "40"),
                 ):
                     assert change()
                     app.m_window.event_generate("<ButtonRelease-1>")
@@ -93,7 +93,7 @@ class TestUndo:
                 assert settings.m_scheme("stage") == PointScheme() == panel.m_scheme("stage")
                 assert len(panel.m_curve.m_curve.m_points) == 8 and scenes.get() == "all"
                 assert GpuPriority(root).m_shares() == shares
-                assert page.m_start.m_fields[StudioSettings.RANDOM].get() == "50"
+                assert page.m_methods.m_fields[StudioSettings.RANDOM].get() == "50"
                 for _ in range(5):
                     assert undo.m_go(False)
                 assert not undo.m_go(False)

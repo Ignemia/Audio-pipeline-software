@@ -100,6 +100,17 @@ class MethodHandover:
         finally:
             pass
 
+    def m_is_alone(self) -> bool:
+        """Return whether nothing of the normal rounds may come in: after a start from nothing."""
+        try:
+            home = self.__m_folder
+            return home.m_column in StepFolder.s_Anew(home.m_round) or (
+                not StudioSettings(home.m_root).m_get(StudioSettings.NORMAL))
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_start(self, step: ProgramStep, store: EvolutionRunStore) -> tuple[Any, str]:
         """Return the network to start from and where it comes from; None: from nothing.
 
@@ -114,8 +125,7 @@ class MethodHandover:
                 genome = EvolutionRunFolder(found).m_read_genome()
                 if genome is not None:
                     return self.s_Fit(genome), found.parent.name
-            alone = not StudioSettings(self.__m_folder.m_root).m_get(StudioSettings.NORMAL)
-            if alone and step.m_method == TrainingMethod.NEAT:
+            if self.m_is_alone() and step.m_method == TrainingMethod.NEAT:
                 return None, "random networks"
             leader = ChampionSeeder(store).m_find("evolved")
             if leader is None:

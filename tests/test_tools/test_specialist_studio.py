@@ -308,7 +308,7 @@ class TestSpecialistStudio:
                 keys = table.get_children()
                 assert len(keys) == 2 + 1 + 3, "newest, front runner, program, three trainings"
                 assert page.m_pick(page.FRONT) and "front runner" in title.cget("text")
-                facts = self.c_Part(page, "facts").cget("text")
+                facts = self.c_Part(page, "lists").m_facts.cget("text")
                 assert "Right 75.0 %" in facts and "Refuses noise 60.0 %" in facts
                 assert page.m_pick(str(home)) and "stage 1" in title.cget("text")
                 assert self.c_Part(page, "network").m_widget.winfo_exists()
@@ -361,7 +361,7 @@ class TestSpecialistStudio:
 
             def Visit(_: Any, page: Any) -> None:
                 """Look, then let the first generation end."""
-                facts, canvas = self.c_Part(page, "facts"), self.c_Part(page, "network")
+                facts, canvas = self.c_Part(page, "lists").m_facts, self.c_Part(page, "network")
                 drawn: list[Any] = []
                 real = canvas.m_show
                 monkeypatch.setattr(canvas, "m_show", lambda *view: (
@@ -441,7 +441,8 @@ class TestSpecialistStudio:
                 assert page.m_method("GRU") and page.m_methods.m_set("generations", "7")
                 assert page.m_card.m_set("card", "70") and not page.m_card.m_set("card", "700")
                 page.m_keep.deselect()
-                assert page.m_change_keep() and page.m_start.m_set(StudioSettings.RANDOM, "40")
+                assert page.m_change_keep() and page.m_method("NEAT")
+                assert page.m_methods.m_set(StudioSettings.RANDOM, "40")
                 field, shares = page.m_mixes.m_scenes["whisper"], page.m_mixes.m_shares["whisper"]
                 for text in ("5", "500"):
                     field.delete(0, "end")

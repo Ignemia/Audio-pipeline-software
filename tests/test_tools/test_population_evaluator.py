@@ -267,8 +267,8 @@ class TestPopulationEvaluator:
             labels = np.zeros((2, 60), dtype=np.int8)
             labels[0, 30:] = 1
             batches = [(part, labels, np.full((2, 10), np.nan)) for part in sound]
-            groups = Formant_Deal(np.random.default_rng(1), genomes, [genomes[5].key], 2)
-            assert groups[0][0] == 5 and sorted(np.concatenate(groups)) == list(range(6))
+            groups = Formant_Deal(np.random.default_rng(1), len(genomes), 2)
+            assert sorted(np.concatenate(groups)) == list(range(6))
             link = EvolutionRunFolder(tmp_path / "run")
             errors = Formant_Errors(judge, genomes, groups, batches, link)
             told = link.m_read_status()

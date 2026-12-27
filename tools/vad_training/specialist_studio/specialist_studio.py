@@ -11,6 +11,7 @@ from tools.vad_training.fresh_start import FreshStart
 from tools.vad_training.general_page import GeneralPage
 from tools.vad_training.models_page import ModelsPage
 from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.process_end import ProcessEnd
 from tools.vad_training.quiet_window import QuietWindow
 from tools.vad_training.rating_panel import RatingPanel
 from tools.vad_training.settings_state import SettingsState
@@ -260,7 +261,7 @@ class SpecialistStudio:
                 rows = [row for steps in special.m_rows() for row in steps.values()]
                 for name in change.m_old(str(row["home"].m_path) for row in rows
                                          if row["state"] in special.AT_WORK):
-                    special.s_Tell(
+                    ProcessEnd.s_Tell(
                         Path(name), EvolutionRunFolder.STOP, "the evaluation was changed")
             if not busy:
                 self.m_say("The kept networks were judged again"

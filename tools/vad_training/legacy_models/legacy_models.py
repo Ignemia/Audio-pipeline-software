@@ -40,11 +40,30 @@ class LegacyModels:
         finally:
             pass
 
+    def m_of(self, column: str) -> list[Path]:
+        """Return everything in use of one network: its folder in every round, and its archive."""
+        try:
+            return sorted([
+                *(path / column for path in self.m_shown() if (path / column).is_dir()),
+                *(self.__m_root / self.ARCHIVE).glob(f"{column}.*")])
+        except OSError:
+            return []
+        finally:
+            pass
+
     def m_put_away(self) -> int:
-        """Move all of them; returns how many. When one cannot be moved, all stay."""
+        """Move all of them; returns how many."""
+        try:
+            return self.m_move(self.m_shown())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_move(self, shown: list[Path]) -> int:
+        """Move these files and folders; returns how many. When one cannot be moved, all stay."""
         moved: list[tuple[Path, Path]] = []
         try:
-            shown = self.m_shown()
             if not shown:
                 return 0
             home = self.__m_root / self.FOLDER
@@ -52,8 +71,10 @@ class LegacyModels:
             target = home / str(max(numbers, default=0) + 1)
             target.mkdir(parents=True)
             for path in shown:
-                self.__m_move(path, target / path.name)
-                moved.append((path, target / path.name))
+                there = target / path.relative_to(self.__m_root)
+                there.parent.mkdir(parents=True, exist_ok=True)
+                self.__m_move(path, there)
+                moved.append((path, there))
             return len(moved)
         except OSError as exc:
             for path, there in reversed(moved):

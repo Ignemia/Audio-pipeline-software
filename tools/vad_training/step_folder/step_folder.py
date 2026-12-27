@@ -17,6 +17,8 @@ class StepFolder:
     DONE: str = "done.json"
     PREFIX: str = "stage"
     SEEDS: int = 1000  # more than a stage has rounds
+    ANEW: str = "anew.json"  # in the round's folder: how often a network began from nothing
+    ANEW_SEEDS: int = 1_000_000  # more than any program has stages times SEEDS
 
     def __init__(self, folder: Path) -> None:
         """Bind the folder, which need not exist yet."""
@@ -69,11 +71,23 @@ class StepFolder:
             pass
 
     def m_seed(self) -> int:
-        """Return a number that no other training of this sound has."""
+        """Return a number that no other training of this sound has, also not a put away one."""
         try:
-            return self.SEEDS * self.m_stage + self.m_turn
+            again = self.s_Anew(self.m_round).get(self.m_column, 0)
+            return self.ANEW_SEEDS * again + self.SEEDS * self.m_stage + self.m_turn
         except Exception:
             raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Anew(round_folder: Path) -> dict[str, int]:
+        """Return the networks that were started over in a round, and how often."""
+        try:
+            raw = StepFolder.s_Json(Path(round_folder) / StepFolder.ANEW) or {}
+            return {column: int(count) for column, count in raw.items()}
+        except (TypeError, ValueError):
+            return {}
         finally:
             pass
 

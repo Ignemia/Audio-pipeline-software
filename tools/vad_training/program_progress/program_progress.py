@@ -16,6 +16,8 @@ class ProgramProgress:
     A network repeats its step until the best one of its sound reaches the goals. The stage is
     over when all of its networks are. A joined network that misses its goals sends every sound of
     the stage into another round, because only they can make it better.
+
+    A network that was started over trains its earlier stages again, beside the others.
     """
 
     MET: str = "met"
@@ -43,6 +45,7 @@ class ProgramProgress:
                     self.__m_folder / sound).m_read_status().get("facts") or {})
                 for sound in program.SOUNDS
             }
+            self.__m_anew: dict[str, int] = StepFolder.s_Anew(self.__m_folder)
             self.m_stage: int = self.__m_find_stage()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize ProgramProgress: {exc}") from exc
@@ -153,9 +156,36 @@ class ProgramProgress:
             stage = max(begun, default=1)
             while stage <= count and all(
                 self.m_over(stage, column) for column in self.__m_program.m_rows[stage - 1]
-            ):
+            ) and not any(self.__m_behind(column, stage) for column in self.__m_anew):
                 stage += 1
             return stage
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_behind(self, column: str, now: int) -> int:
+        """Return the stage before now that a network that was started over is in, 0 for none.
+
+        A joined network trains only once there: its sounds have gone on to a later stage.
+        """
+        try:
+            if column not in self.__m_anew:
+                return 0
+            first = max((home.m_stage for home in self.__m_homes[column]), default=1)
+            return next((
+                stage for stage in range(first, now)
+                if column in self.__m_program.m_rows[stage - 1] and not self.m_over(stage, column)
+                and (column in TrainingProgram.SOUNDS or not self.__m_ended(stage, column))), 0)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_own(self, column: str) -> int:
+        """Return the stage that a network is in."""
+        try:
+            return self.__m_behind(column, self.m_stage) or self.m_stage
         except Exception:
             raise
         finally:
@@ -174,7 +204,7 @@ class ProgramProgress:
         """Return why a network is done with a stage, as m_over; earlier stages always are."""
         try:
             over = self.m_over(stage, column)
-            return over or (self.PASSED if stage < self.m_stage else "")
+            return over or (self.PASSED if stage < self.m_own(column) else "")
         except Exception:
             raise
         finally:
@@ -201,14 +231,15 @@ class ProgramProgress:
         try:
             if self.m_is_complete():
                 return []
-            stage = self.m_stage
-            steps = [(column, step) for column, step in self.__m_program.m_stages()[stage - 1]
-                     if not self.m_over(stage, column)]
-            sounds = [cell for cell in steps if cell[0] in TrainingProgram.SOUNDS]
-            sounds.sort(key=lambda cell: len(self.__m_ended(stage, cell[0])))
-            after = len(self.__m_ended(stage, TrainingProgram.JOINED))
-            return [(self.m_next(stage, column), step, after)
-                    for column, step in (sounds or steps[:1])]
+            steps = [(stage, column, step)
+                     for stage, cells in enumerate(self.__m_program.m_stages(), 1)
+                     for column, step in cells
+                     if stage == self.m_own(column) and not self.m_over(stage, column)]
+            sounds = [cell for cell in steps if cell[1] in TrainingProgram.SOUNDS]
+            sounds.sort(key=lambda cell: len(self.__m_ended(cell[0], cell[1])))
+            return [(self.m_next(stage, column), step,
+                     len(self.__m_ended(stage, TrainingProgram.JOINED)))
+                    for stage, column, step in (sounds or steps[:1])]
         except Exception:
             raise
         finally:

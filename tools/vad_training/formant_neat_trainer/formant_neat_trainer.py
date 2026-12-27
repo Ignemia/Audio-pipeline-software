@@ -166,11 +166,10 @@ class FormantNeatTrainer:
             pass
 
     def __m_follow(self) -> bool:
-        """Name the best network of all runs, which joins every batch of the next generation."""
+        """Name the best network of all runs, which joins the next generation."""
         try:
-            count = int(self.__m_settings.m_get("batches"))
             leaders = self.__m_living.reproduction.m_leaders
-            return leaders.m_follow(*self.__m_leader.m_find(), count)
+            return leaders.m_follow(*self.__m_leader.m_find())
         except Exception:
             raise
         finally:
@@ -188,8 +187,7 @@ class FormantNeatTrainer:
             evaluator = self.__m_scorer()
             members = [genome for _, genome in genomes]
             breeding = self.__m_living.reproduction
-            first = [*breeding.m_leaders.m_get_placed(), *breeding.m_get_newest()]
-            groups = Formant_Deal(self.__m_rng, members, first, len(self.__m_batches))
+            groups = Formant_Deal(self.__m_rng, len(members), len(self.__m_batches))
             losses = Formant_Errors(evaluator, members, groups, self.__m_batches, self.__m_link)
             self.__m_group_best = [round(float(losses[group].min()), 4) for group in groups]
             if len(groups) > 1:  # batches differ in difficulty: compare within, not across
@@ -440,8 +438,6 @@ class FormantNeatTrainer:
                         self.__m_rating.m_save(self.__m_folder)
                         self.__m_rescore()
                     elif command == link.CHILD:
-                        if payload.m_per_batch:
-                            payload.m_copies *= int(self.__m_settings.m_get("batches"))
                         population.reproduction.m_queue(payload)
                         text = "a hand-made network" if payload.m_hand_made else "the best model"
                         print(f"{text} joins the next generation", flush=True)

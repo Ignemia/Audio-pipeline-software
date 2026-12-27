@@ -38,14 +38,25 @@ class ModelHistory:
         finally:
             pass
 
+    @staticmethod
+    def s_When(home: StepFolder) -> int:
+        """Return when a training ended, 0 before that."""
+        try:
+            return (home.m_path / StepFolder.DONE).stat().st_mtime_ns
+        except OSError:
+            return 0
+        finally:
+            pass
+
     def __m_entry(
         self, number: int, folder: Path, title: str, home: StepFolder | None
     ) -> dict[str, Any]:
         """Return what the list says about a folder."""
         try:
             known = self.__m_ended.get(str(folder))
-            if known is not None:
-                return known
+            if known is not None and home is not None and known["read"] == self.s_When(home):
+                return known  # not when another training has taken its place
+            read = None if home is None else self.s_When(home)
             status = EvolutionRunFolder(folder).m_read_status()
             done = home.m_done() if home is not None else None
             step = home.m_step() if home is not None else None
@@ -64,7 +75,7 @@ class ModelHistory:
                                              (done or {}).get("size")),
                 "state": str(status.get("state", SpecialistRound.WAITING)),
                 "failed": bool((done or {}).get("failed")),
-                "kept": bool((done or {}).get("better")),
+                "kept": bool((done or {}).get("better")), "read": read,
             }
             if done is not None:
                 self.__m_ended[str(folder)] = entry

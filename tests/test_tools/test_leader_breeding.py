@@ -1,9 +1,8 @@
-"""The best network of all runs is in every NEAT batch, once unchanged and once changed."""
+"""The best network of all runs is in every NEAT generation, once unchanged and once changed."""
 
 import copy
 import pickle
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -14,7 +13,7 @@ from tests.test_tools.test_guided_reproduction import TestGuidedReproduction as 
 from tests.test_tools.test_unattended_training import FACTS
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
-from tools.vad_training.formant_neat_trainer.utils import Formant_Deal
+from tools.vad_training.formant_neat_trainer.utils import Formant_Deal, Formant_Errors
 from tools.vad_training.leader_watch import LeaderWatch
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.round_parents import RoundParents
@@ -54,24 +53,24 @@ class TestLeaderBreeding:
         finally:
             pass
 
-    def test_every_batch_of_every_generation(self, tmp_path: Path) -> None:
-        """One exact and one changed copy per batch; the size stays; a better one takes over."""
+    def test_in_every_generation(self, tmp_path: Path) -> None:
+        """One exact and one changed copy; the size stays; a better one takes over."""
         try:
             population = Breeding.c_Population(tmp_path)
-            breeding, batches = population.reproduction, 3
+            breeding, exact = population.reproduction, 1
             first = self.c_Leader(tmp_path / "one")
             second = copy.deepcopy(first)
             for link in second.connections.values():
                 link.weight += 0.5
             for leader, name in ((first, "a"), (second, "b")):
-                assert breeding.m_leaders.m_follow(name, leader, batches)
-                assert not breeding.m_leaders.m_follow(name, leader, batches), "nothing new"
+                assert breeding.m_leaders.m_follow(name, leader)
+                assert not breeding.m_leaders.m_follow(name, leader), "nothing new"
                 for _ in range(3):
                     for genome in population.population.values():
                         genome.fitness = None
                     population.run(Breeding.c_Score, 1)
                     placed = breeding.m_leaders.m_get_placed()
-                    assert len(set(placed)) == 2 * batches
+                    assert len(set(placed)) == 2
                     assert len(population.population) == 60
                     weights = sorted(link.weight for link in leader.connections.values())
                     marks = []
@@ -80,27 +79,35 @@ class TestLeaderBreeding:
                         assert genome.key == key
                         marks.append(LikedNetwork.s_Mark(genome))
                         same = sorted(link.weight for link in genome.connections.values())
-                        if len(marks) <= batches:
+                        if len(marks) <= exact:
                             assert same == weights and len(genome.nodes) == len(leader.nodes)
-                    assert len(set(marks[:batches])) == 1, "exact copies"
-                    assert marks[0] not in marks[batches:], "changed copies"
-            assert not breeding.m_leaders.m_follow("c", None, batches), "no network, no change"
+                    assert marks[0] != marks[1], "the changed copy"
+            assert not breeding.m_leaders.m_follow("c", None), "no network, no change"
         except Exception:
             raise
         finally:
             pass
 
-    def test_dealing(self) -> None:
-        """The first ones named are dealt one per batch; everybody is dealt exactly once."""
+    def test_dealing_is_only_chance(self) -> None:
+        """Everybody is dealt once, and every network lands in every batch equally often."""
         try:
-            members = [SimpleNamespace(key=key) for key in range(100, 121)]
-            first = [119, 103, 111, 104, 105, 106, 119, 999]
-            groups = Formant_Deal(np.random.default_rng(0), members, first, 3)
-            keys = [[members[place].key for place in group] for group in groups]
-            assert [group[0] for group in keys] == [119, 103, 111]
-            assert [group[1] for group in keys] == [104, 105, 106]
-            assert sorted(sum(keys, [])) == list(range(100, 121))
-            assert [len(group) for group in keys] == [7, 7, 7]
+            dice, members, count, times = np.random.default_rng(0), 21, 3, 3000
+            seen = np.zeros((members, count))
+            together = 0
+            for _ in range(times):
+                groups = Formant_Deal(dice, members, count)
+                assert sorted(np.concatenate(groups)) == list(range(members))
+                assert [len(group) for group in groups] == [7, 7, 7]
+                for place, group in enumerate(groups):
+                    seen[group, place] += 1
+                    together += {0, 1} <= set(group.tolist())
+            spread = np.sqrt(times * (1 / count) * (1 - 1 / count))
+            assert np.abs(seen - times / count).max() < 5.0 * spread, "no place of its own"
+            assert together / times == pytest.approx(6 / 20, abs=0.05), "neighbours neither"
+            assert sorted(len(group) for group in Formant_Deal(dice, 10, 4)) == [2, 2, 3, 3]
+            assert sorted(Formant_Deal(dice, 5, 1)[0]) == list(range(5))
+            with pytest.raises(ValueError, match="cannot be dealt"):
+                Formant_Deal(dice, 2, 3)
         except Exception:
             raise
         finally:
@@ -132,41 +139,44 @@ class TestLeaderBreeding:
         finally:
             pass
 
-    def test_trainer_puts_it_into_each_batch(
+    def test_trainer_deals_a_complete_generation(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """From the first generation on, also in a run that goes on from a checkpoint."""
         try:
-            seen: list[tuple[int, int, int]] = []
+            seen: list[tuple[int, int]] = []
+            tested: list[int] = []
             leader = self.c_Leader(tmp_path / "one")
             monkeypatch.setattr(LeaderWatch, "m_find", lambda _: ("hybrid_seed9|1", leader))
             shape = (len(leader.nodes), sorted(x.weight for x in leader.connections.values()))
 
-            def Deal(dice: Any, members: list[Any], first: list[int], count: int) -> Any:
-                """Look at the batches before they are scored."""
-                groups = Formant_Deal(dice, members, first, count)
-                for group in groups:
-                    chosen = [members[place] for place in group]
-                    same = [len(one.nodes) == shape[0] and shape[1] == sorted(
-                        link.weight for link in one.connections.values()) for one in chosen]
-                    seen.append((len(members), sum(same), len(groups)))
-                return groups
+            def Deal(dice: Any, members: int, count: int) -> Any:
+                """Look at how many are dealt."""
+                seen.append((members, count))
+                return Formant_Deal(dice, members, count)
 
-            place = "tools.vad_training.formant_neat_trainer.formant_neat_trainer.Formant_Deal"
-            monkeypatch.setattr(place, Deal)
+            def Errors(evaluator: Any, members: list[Any], *more: Any) -> Any:
+                """Look for the leading network before the batches are tested."""
+                tested.append(sum(
+                    len(one.nodes) == shape[0] and shape[1] == sorted(
+                        link.weight for link in one.connections.values()) for one in members))
+                return Formant_Errors(evaluator, members, *more)
+
+            place = "tools.vad_training.formant_neat_trainer.formant_neat_trainer"
+            monkeypatch.setattr(f"{place}.Formant_Deal", Deal)
+            monkeypatch.setattr(f"{place}.Formant_Errors", Errors)
             store, run = Problem.c_Cache(tmp_path), tmp_path / "runs/neat_seed0"
             settings = TrainingSettings("neat")
             settings.m_change({"generations": 4, "minutes": 0, "population": 90, "batches": 3,
                                "scenes": 8})
             settings.m_save(run)
             assert FormantNeatTrainer(store, run).m_evolve(0).m_is_ok()
-            assert len(seen) == 4 * 3
+            assert seen == [(90, 3)] * 4, "the whole population, only its size is known"
             link = EvolutionRunFolder(run)
             link.m_send_command(link.SETTINGS, {"generations": 6})
             again = FormantNeatTrainer(store, run, checkpoint=link.m_find_checkpoint())
             assert again.m_evolve(0).m_is_ok()
-            assert len(seen) >= 6 * 3
-            assert all(same >= 1 and count == 3 for _, same, count in seen)
+            assert len(seen) == len(tested) >= 6 and min(tested) >= 1
         except Exception:
             raise
         finally:

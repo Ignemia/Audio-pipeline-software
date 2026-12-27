@@ -104,7 +104,7 @@ class TestPretraining:
             Tiny.c_Cache(tmp_path / "features")
             design, root = Problem.c_Population(tmp_path).population[1], tmp_path / "runs"
             request = ManualChildRequest(
-                design, 1, copies=6, per_batch=True, mutation=ChildMutation(), keep_generations=4
+                design, 1, copies=6, mutation=ChildMutation(), keep_generations=4
             )
             draft = {"genome": design, "original": design, "origin": "NEAT 3", "folder": "x"}
             job = PretrainJob(root, tmp_path)
@@ -129,9 +129,7 @@ class TestPretraining:
             assert store.m_deliver("NEAT 3", target) == 5
             sent = [order for _, order in EvolutionRunFolder(target).m_take_commands()]
             assert len({LikedNetwork.s_Mark(order.m_genome) for order in sent}) == 5
-            assert {(o.m_copies, o.m_per_batch, o.m_keep_generations) for o in sent} == {
-                (6, True, 4)
-            }
+            assert {(o.m_copies, o.m_keep_generations) for o in sent} == {(6, 4)}
 
             assert job.m_start(draft, orders, 3) and job.m_cancel()
             assert job.m_work(Path(started[1][-1])) == 0 and job.m_read()["state"] == "stopped"

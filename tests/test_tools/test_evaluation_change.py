@@ -18,6 +18,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.kept_winners import KeptWinners
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.point_scheme import PointScheme
+from tools.vad_training.process_end import ProcessEnd
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.specialist_studio import SpecialistStudio
@@ -184,7 +185,7 @@ class TestEvaluationChange:
             state, change = root / TrainingRunQueue.STATE_FILE, EvaluationChange(root)
 
             told: list[Path] = []
-            monkeypatch.setattr(SpecialistRound, "s_Tell",
+            monkeypatch.setattr(ProcessEnd, "s_Tell",
                                 staticmethod(lambda path, *_: told.append(path) is None))
 
             def Visit(app: Any, page: Any) -> None:

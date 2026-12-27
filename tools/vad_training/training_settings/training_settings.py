@@ -50,7 +50,7 @@ class TrainingSettings:
     GROW_AFTER: str = "Grow after generations without a better rating (0: never)"
     NEW_AT_ONCE: tuple[Any, ...] = ("new_at_once", "New neurons at once, 1 up to", 1, 64, 15, True)
     NEW_LINKS: tuple[Any, ...] = (
-        "new_links", "Links a new neuron gets, % of possible", 5, 100, 48, False,
+        "new_links", "Connections of a new neuron, % of all possible", 5, 100, 48, False,
     )
     SPECS: dict[str, tuple[tuple[Any, ...], ...]] = {
         "neat": (
@@ -65,14 +65,14 @@ class TrainingSettings:
             ("elites", "Best kept unchanged per species", 0, 50, 6, True),
             ("weight_rate", "Chance that a weight changes, %", 0, 100, 24, False),
             ("weight_step", "Size of a weight change", 0.01, 5, 0.375, False),
-            ("add_link", "Chance of a new link, %", 0, 100, 32, False),
+            ("add_link", "Chance of a new connection, %", 0, 100, 32, False),
             ("add_neuron", "Chance of a new neuron, %", 0, 100, 16, False),
             ("grow_after", GROW_AFTER, 0, 1000, 3, True),
             NEW_AT_ONCE,
             NEW_LINKS,
             *GROWTH,
-            ("grow_strength", "Grow: strength of the new links out", 0, 1, 0.09375, False),
-            ("gate_links", "Links to the gates, %", 0, 100, 12, False),
+            ("grow_strength", "Grow: strength of the new connections out", 0, 1, 0.09375, False),
+            ("gate_links", "Connections to the gates, %", 0, 100, 12, False),
             STRONGEST,
             ("high_formant", "Chance to switch on F4 or F5, %", 0, 100, 12, False),
             *LIKES,
@@ -119,13 +119,13 @@ class TrainingSettings:
             ("crossover", "Children with two parents, %", 0, 100, 32, False),
             ("simpler", "Children that get simpler, %", 0, 100, 64, False),
             ("larger", "Children that grow, %", 0, 100, 16, False),
-            ("cut_most", "Most links cut from a simpler child, %", 1, 90, 48, False),
+            ("cut_most", "Most connections cut from a simpler child, %", 1, 90, 48, False),
             ("remove_neuron", "Simpler: chance to lose neurons too, %", 0, 100, 32, False),
-            ("add_neuron", "Growing: chance of new neurons (else links), %", 0, 100, 48, False),
+            ("add_neuron", "Growing: chance of new neurons, %", 0, 100, 48, False),
             NEW_LINKS,
             ("grow_after", GROW_AFTER, 0, 1000, 2, True),
             *GROWTH,
-            ("grow_strength", "Grow: strength of the new links out", 0, 1, 0.01171875, False),
+            ("grow_strength", "Grow: strength of the new connections out", 0, 1, 0.01171875, False),
             ("stall_after", "Stuck after generations without a new best (0: never)",
              0, 1000, 5, True),
             ("stall_add_neuron", "Stuck: chance of a new neuron, %", 0, 100, 32, False),
@@ -134,7 +134,7 @@ class TrainingSettings:
             ("rise_remove", "Stuck: losing chance rises per generation", 0, 100, 2, False),
             ("rise_most", "Stuck: chances rise to at most this many times", 1, 10, 2, False),
             NEW_AT_ONCE,
-            ("gate_links", "Links to the gates, %", 0, 100, 12, False),
+            ("gate_links", "Connections to the gates, %", 0, 100, 12, False),
             ("change_layers", "Simpler or growing: chance of a layer, %", 0, 100, 16, False),
             ("prune_loss", "Rating points the final cutting may cost", 0, 50, 2, False),
             ("layers_min", "Fewest hidden layers", 1, 20, 1, True),

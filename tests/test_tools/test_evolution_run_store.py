@@ -14,6 +14,7 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.evolution_run_store.utils import (
     Run_End_Reason,
     Run_Network_Size,
+    Run_Seconds_Left,
     Run_Time_Left,
 )
 from tools.vad_training.training_run_queue import TrainingRunQueue
@@ -69,7 +70,7 @@ class TestEvolutionRunStore:
                 """The text for a run whose status was written age seconds ago."""
                 status = {"budget_seconds": 1800.0, "trained_seconds": 1080.0,
                           "updated": 10_000.0 - age, **told}
-                return Run_Time_Left({"state": state, "status": status}, planned, 10_000.0)
+                return Run_Time_Left({"state": state, "status": status}, planned, now=10_000.0)
 
             assert Left("running") == "12 min left"
             assert Left("running", age=90.0) == "10 min left"
@@ -82,11 +83,42 @@ class TestEvolutionRunStore:
             assert Left("running", **long) == "1 h 05 min left"
             assert Left("running", budget_seconds=0.0) == ""
             assert Left("running", budget_seconds=0.0, left_seconds=300.0) == "5 min left"
-            assert Run_Time_Left({"state": "running", "status": {}}, 1800.0, 10_000.0) == ""
+            assert Run_Time_Left({"state": "running", "status": {}}, 1800.0, now=10_000.0) == ""
             assert Left("waiting") == "at most 30 min"
             assert Left("waiting", planned=0.0) == ""
             for state in ("finished", "stopped", "failed", "interrupted", "again"):
                 assert Left(state) == ""
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_time_left_inside_a_generation(self, tmp_path: Path) -> None:
+        """A NEAT run tells its time once per generation, and ends after a complete one."""
+        try:
+            now = 1_000_000.0
+
+            def Left(pace: float = 500.0, **status: Any) -> float | None:
+                """Return the seconds left of a run with 30 minutes, 300 s of them used."""
+                known = {"kind": "neat", "budget_seconds": 1800.0, "trained_seconds": 300.0,
+                         "updated": now - 10.0, "counted_at": now - 200.0, **status}
+                return Run_Seconds_Left({"state": "running", "status": known}, pace, now)
+
+            assert Left() == 3 * 500.0 - 200.0, "1,500 s are three generations"
+            assert Left(pace=400.0) == 4 * 400.0 - 200.0, "the fourth is completed too"
+            assert Left(trained_seconds=1799.0) == 300.0, "the last one still goes on"
+            assert Left(pace=0.0) == 1300.0, "the first one: nothing known"
+            assert Left(pace=0.0, batches=12, batch_seconds=50.0) == 3 * 600.0 - 200.0
+            assert Left(trained_seconds=1799.0, counted_at=now - 600.0) == 0.0, "slower than ever"
+            assert Left(kind="hybrid", trained_seconds=1700.0) == 0.0, "it stops at its time"
+            old = {"counted_at": None, "batches": 12, "batch_seconds": 40.0}
+            assert Left(tested=5, **old) == 3 * 500.0 - 210.0, "from before it told the moment"
+            assert Left(tested=11, **old) == 3 * 500.0 - 10.0, "maybe the last generation's"
+            link = EvolutionRunFolder(tmp_path)
+            link.m_write_status(trained_seconds=1.0)
+            told = link.m_read_status()["counted_at"]
+            link.m_write_status(tested=1)
+            assert link.m_read_status()["counted_at"] == told <= link.m_read_status()["updated"]
         except Exception:
             raise
         finally:

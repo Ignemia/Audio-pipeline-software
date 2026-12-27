@@ -172,7 +172,7 @@ def Formant_Found(
     """Put the networks of the last round into a new population; returns how many.
 
     They replace random small networks, which fill all other places. The best network of all
-    runs, if any is known yet, takes its places in every batch. judge is for WinnerArchive.m_rank.
+    runs, if any is known yet, joins them. judge is for WinnerArchive.m_rank.
     """
     try:
         parents, breeding = RoundParents.s_Load(folder), population.reproduction
@@ -225,16 +225,16 @@ def Formant_Found(
         pass
 
 
-def Formant_Deal(
-    dice: np.random.Generator, members: list[Any], first: list[int], count: int
-) -> list[np.ndarray]:
-    """Deal the candidates into batches at random; those named in first evenly, in that order."""
+def Formant_Deal(dice: np.random.Generator, members: int, count: int) -> list[np.ndarray]:
+    """Split a complete generation into batches, only by chance: no network has a place of its own.
+
+    Returns the places of the members of every batch; the sizes differ by one at most.
+    """
     try:
-        places = {genome.key: index for index, genome in enumerate(members)}
-        chosen = [places[key] for key in dict.fromkeys(first) if key in places]
-        rest = [index for index in range(len(members)) if index not in set(chosen)]
-        order = chosen + (list(dice.permutation(rest)) if count > 1 else rest)
-        return [np.array(order[start::count], dtype=np.int64) for start in range(count)]
+        if not 1 <= count <= members:
+            raise ValueError(f"{members} networks in {count} batches")
+        order = dice.permutation(members)
+        return [order[start::count] for start in range(count)]
     except Exception as exc:
         raise ValueError(f"candidates cannot be dealt: {exc}") from exc
     finally:
@@ -335,7 +335,7 @@ def Formant_Scores(
 def Formant_Judged(losses: np.ndarray, members: list[Any], placed: list[int]) -> list[int]:
     """Return who is judged on the dev scenes: the 8 lowest errors, then the pushed-in networks.
 
-    The best network of all runs sits in the batches. It seldom has one of the lowest errors there,
+    The best network of all runs is in the generation. It seldom has one of the lowest errors there,
     and without this the run would never call it its own best.
     """
     try:

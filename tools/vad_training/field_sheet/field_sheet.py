@@ -13,9 +13,12 @@ class FieldSheet:
 
     A field is (name, label, text, choices, note); without choices it is typed. A note is
     (words, colour) beside the value. With several columns the fields run down one after another.
+    A field whose name begins with HEAD is a title; what stands below it stays in its column.
     """
 
+    HEAD: str = "#"
     GAP: int = 2
+    ABOVE: int = 10  # a title that is not the first in its column
     APART: int = 32  # between columns
     CELLS: int = 3  # name, note and value
 
@@ -44,16 +47,49 @@ class FieldSheet:
         finally:
             pass
 
+    def __m_place(self, fields: list[tuple[Any, ...]]) -> list[tuple[int, int]]:
+        """Return the column and the line of every field, in as few lines as possible."""
+        try:
+            blocks: list[int] = []  # how many lines stay together
+            titled = any(field[0].startswith(self.HEAD) for field in fields)
+            for field in fields:
+                if titled and blocks and not field[0].startswith(self.HEAD):
+                    blocks[-1] += 1
+                else:
+                    blocks.append(1)
+            for rows in range(max(blocks, default=1), len(fields) + 1):
+                places, side, line = [], 0, 0
+                for block in blocks:
+                    if line + block > rows:
+                        side, line = side + 1, 0
+                    places += [(side, line + step) for step in range(block)]
+                    line += block
+                if side < self.__m_columns:
+                    return places
+            return [(0, line) for line in range(len(fields))]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def __m_build(self, fields: list[tuple[Any, ...]]) -> bool:
         """Make one line per field."""
         try:
             for widget in self.__m_widgets:
                 widget.destroy()
             self.__m_widgets, self.__m_notes, self.m_fields = [], {}, {}
-            rows = -(-len(fields) // self.__m_columns)
-            for place, (name, label, _, choices, _) in enumerate(fields):
-                side, line = divmod(place, rows)
+            places = self.__m_place(fields)
+            rows = max((line for _, line in places), default=0) + 1
+            for (side, line), (name, label, _, choices, _) in zip(places, fields, strict=True):
                 first, away = self.CELLS * side, self.APART if side else 0
+                if name.startswith(self.HEAD):
+                    title = self.__m_ui.CTkLabel(
+                        self.m_frame, text=label, font=T.s_Font(13, True), anchor="w",
+                        text_color=T.ACCENT_LIGHT)
+                    title.grid(row=line, column=first, columnspan=self.CELLS, sticky="w",
+                               padx=(away, 0), pady=(self.ABOVE if line else 0, self.GAP))
+                    self.__m_widgets.append(title)
+                    continue
                 words = self.__m_ui.CTkLabel(
                     self.m_frame, text=label, font=T.s_Font(12), text_color=T.TEXT, anchor="w",
                     justify="left", wraplength=self.__m_wide,
@@ -117,6 +153,8 @@ class FieldSheet:
                 self.__m_build(fields)
                 self.__m_plan, anew = plan, True
             for name, _, text, _, note in fields:
+                if name.startswith(self.HEAD):
+                    continue
                 if anew or self.__m_shown.get(name) != text:
                     self.__m_write(name, text)
                 self.__m_notes[name].configure(text=note[0], text_color=note[1] or T.MUTED)

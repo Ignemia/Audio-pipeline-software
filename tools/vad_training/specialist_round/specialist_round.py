@@ -13,6 +13,7 @@ from tools.vad_training.gpu_governor import GpuGovernor
 from tools.vad_training.gpu_priority import GpuPriority
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_assembler import NetworkAssembler
+from tools.vad_training.network_restart import NetworkRestart
 from tools.vad_training.process_end import ProcessEnd
 from tools.vad_training.program_change import ProgramChange
 from tools.vad_training.program_progress import ProgramProgress
@@ -69,6 +70,7 @@ class SpecialistRound:
             self.__m_pause: StagePause = StagePause(self.m_root)
             self.__m_ending: set[str] = set()
             self.__m_change: EvaluationChange = EvaluationChange(self.m_root)
+            self.m_restart: NetworkRestart = NetworkRestart(self.m_root)
         except Exception as exc:
             raise RuntimeError("Failed to initialize SpecialistRound") from exc
         finally:
@@ -293,23 +295,6 @@ class SpecialistRound:
         finally:
             pass
 
-    @staticmethod
-    def s_Tell(folder: Path, command: str, reason: str) -> bool:
-        """Send a command to whatever part of a step is at work."""
-        try:
-            for path in (folder, folder / SoundTrainer.SMALL, folder / NetworkAssembler.GRU):
-                link = EvolutionRunFolder(path)
-                state = link.m_read_status().get("state")
-                if state in SpecialistRound.AT_WORK or (
-                    path == folder and state != SpecialistRound.FINISHED
-                ):
-                    link.m_send_command(command, reason)
-            return True
-        except OSError:
-            return False
-        finally:
-            pass
-
     def __m_command(self, command: str, *more: str) -> list[str]:
         """Return the command line of one of this round's processes."""
         try:
@@ -340,6 +325,9 @@ class SpecialistRound:
                     self.m_stop()
                     if not self.__m_active:
                         return 0
+                    time.sleep(TrainingRunQueue.CHECK_SECONDS)
+                    continue
+                if self.m_restart.m_make_way(self.m_folder(), self.__m_active, self.__m_tries):
                     time.sleep(TrainingRunQueue.CHECK_SECONDS)
                     continue
                 if self.__m_change.m_asked() and self.__m_make_way():
@@ -399,7 +387,7 @@ class SpecialistRound:
         try:
             old = self.__m_change.m_old(self.__m_active)
             for name in old:
-                self.s_Tell(Path(name), EvolutionRunFolder.STOP, "the evaluation was changed")
+                ProcessEnd.s_Tell(Path(name), EvolutionRunFolder.STOP, "the evaluation was changed")
                 self.__m_tries[name] = 0  # it did not fail
                 self.__m_ending.discard(name)
             if not old:

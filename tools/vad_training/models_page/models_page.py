@@ -1,5 +1,6 @@
 """The models viewer: progress, history, front runner and every single network."""
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,7 @@ from tools.vad_training.models_page.utils import (
     Models_Leader,
     Models_Newest,
     Models_Panel,
+    Models_Say,
     Models_Scored,
     Models_Switch,
     Models_Trainings,
@@ -34,6 +36,7 @@ from tools.vad_training.network_stats import NetworkStats
 from tools.vad_training.pick_list import PickList
 from tools.vad_training.population_view import PopulationView
 from tools.vad_training.progress_chart import ProgressChart
+from tools.vad_training.restart_button import RestartButton
 from tools.vad_training.run_lists import RunLists
 from tools.vad_training.score_chart import ScoreChart
 from tools.vad_training.specialist_round import SpecialistRound
@@ -92,12 +95,15 @@ class ModelsPage:
             )
             self.__m_trainings.m_frame.grid(row=0, column=0, sticky="nsew", padx=(10, 4), pady=10)
             left.grid_rowconfigure(0, weight=1)
+            self.__m_restart: RestartButton = RestartButton(
+                left, special, lambda: self.m_open(self.__m_column))
+            self.__m_restart.m_frame.grid(row=1, column=0, sticky="ew", padx=12, pady=(0, 12))
             self.__m_build_middle(scale, data_dir)
             right = Models_Panel(self.__m_ui, self.m_frame, 2, (10, 0), 300)
             right.grid_rowconfigure(0, weight=1)
             self.__m_lists: RunLists = RunLists(right, self.m_generation, self.m_batch)
             self.__m_lists.m_frame.grid(row=0, column=0, sticky="nsew", padx=(12, 4), pady=10)
-            self.__m_facts: Any = self.__m_lists.m_facts
+            self.__m_say: Any = partial(Models_Say, self.__m_title, self.__m_lists.m_facts)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize ModelsPage: {exc}") from exc
         finally:
@@ -285,6 +291,7 @@ class ModelsPage:
                 card.m_show(*Models_Card(column, rows, made), column == self.__m_column,
                             *Models_Work(column, rows, favourite))
             column = self.__m_column
+            self.__m_restart.m_show(column)
             entries = [Models_Scored(one, column, rows, now)
                        for one in self.__m_history.m_entries(column)]
             found = self.__m_choose(entries)
@@ -408,17 +415,6 @@ class ModelsPage:
             return True
         except Exception:
             raise
-        finally:
-            pass
-
-    def __m_say(self, title: str, facts: str) -> bool:
-        """Show the title and the facts."""
-        try:
-            self.__m_title.configure(text=title)
-            self.__m_facts.configure(text=facts)
-            return True
-        except Exception:
-            return False
         finally:
             pass
 

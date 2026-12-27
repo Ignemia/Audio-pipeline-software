@@ -15,6 +15,7 @@ class EvolutionRunFolder:
     """
 
     STATUS: str = "status.json"
+    COUNTED: frozenset[str] = frozenset({"trained_seconds", "left_seconds"})
     FRONT_RUNNER: str = "front_runner.pkl"
     WINNERS: str = "winners"
     COMMANDS: str = "commands"
@@ -47,7 +48,10 @@ class EvolutionRunFolder:
         try:
             self.m_path.mkdir(parents=True, exist_ok=True)
             self.__m_own = self.__m_own or self.m_read_status()
-            self.__m_own.update(changes, updated=time.time(), pid=os.getpid())
+            now = time.time()
+            if self.COUNTED & changes.keys():
+                self.__m_own["counted_at"] = now  # since then its time went on
+            self.__m_own.update(changes, updated=now, pid=os.getpid())
             return self.__m_replace(self.STATUS, json.dumps(self.__m_own).encode("utf-8"))
         except OSError:
             return False

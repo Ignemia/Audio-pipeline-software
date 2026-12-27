@@ -1,11 +1,14 @@
 """What the window says about a run: where it is, its network's size and why it ended."""
 
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any
 
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+
+SILENT_SECONDS: float = 120.0
 
 
 def Run_Network_Size(model: dict[str, Any]) -> dict[str, int] | None:
@@ -66,30 +69,73 @@ def Run_Gru_At(row: dict[str, Any], last: dict[str, Any], per: int, total: int) 
         pass
 
 
-def Run_Time_Left(row: dict[str, Any], planned: float, now: float = 0.0) -> str:
-    """Return the training time a run still has, in words; "" without a limit or once ended.
+def Run_Since(status: dict[str, Any], now: float) -> float:
+    """Return the seconds that a training went on since it last told how long it trained.
 
-    planned is the set limit in seconds, shown for a waiting run, which may get less in a round;
-    now 0 reads the clock. A running or paused run tells its own limit in its status, a GRU the
-    time that all of them have left together. Between two writes of a running one
-    the time since the last is taken off, but at most two minutes: after that nobody knows
-    whether it still trained.
+    A NEAT run tells that once per generation, which may take many minutes; in between it tells
+    how many batches are tested. After its last sign of life at most two minutes count: then
+    nobody knows whether it still trains.
     """
     try:
-        state, status = row["state"], row["status"]
-        if state == "waiting":
-            return f"at most {Run_Minutes(planned)}" if planned > 0.0 else ""
+        updated = float(status.get("updated") or 0.0)
+        silent = min(SILENT_SECONDS, max(0.0, now - updated))
+        if status.get("counted_at"):
+            return max(0.0, updated - float(status["counted_at"])) + silent
+        done = int(status.get("tested") or 0)  # it began before it told the moment
+        whole = done >= int(status.get("batches") or 0) - 1  # maybe of the generation before
+        return silent + (0.0 if whole else done * float(status.get("batch_seconds") or 0.0))
+    except (TypeError, ValueError):
+        return 0.0
+    finally:
+        pass
+
+
+def Run_Seconds_Left(row: dict[str, Any], pace: float = 0.0, now: float = 0.0) -> float | None:
+    """Return the seconds until a running or paused training ends; None when it has no limit.
+
+    It tells its own limit in its status, a GRU the time that all of them have left together.
+    pace is how long its last generation took. A NEAT run ends only after a complete generation,
+    so what is left of the last one counts too. now 0 reads the clock.
+    """
+    try:
+        status = row["status"]
         limit = float(status.get("budget_seconds") or 0.0)
         shared = status.get("left_seconds")
-        if state not in ("running", "paused") or (limit <= 0.0 and shared is None):
-            return ""
+        if row["state"] not in ("running", "paused") or (limit <= 0.0 and shared is None):
+            return None
         if shared is None and limit >= 60.0 * K.NO_LIMIT_MINUTES:
-            return "until the others finish"
+            return None
         left = limit - float(status.get("trained_seconds") or 0.0)
         left = left if shared is None else float(shared)
-        if state == "running" and not status.get("waiting"):
-            silent = (now or time.time()) - float(status.get("updated") or 0.0)
-            left -= min(120.0, max(0.0, silent))
+        since = 0.0
+        if row["state"] == "running" and not status.get("waiting"):
+            since = Run_Since(status, now or time.time())
+        if shared is None and status.get("kind") in ("neat", "guided"):
+            tested = int(status.get("batches") or 0) * float(status.get("batch_seconds") or 0.0)
+            pace = max(pace, tested)
+            if pace > 0.0:
+                pace = max(pace, since)
+                left = max(1, math.ceil(left / pace)) * pace
+        return max(0.0, left - since)
+    except (KeyError, TypeError, ValueError):
+        return None
+    finally:
+        pass
+
+
+def Run_Time_Left(row: dict[str, Any], planned: float, pace: float = 0.0, now: float = 0.0) -> str:
+    """Return the training time a run still has, in words; "" without a limit or once ended.
+
+    planned is the set limit in seconds, shown for a waiting run, which may get less in a round.
+    """
+    try:
+        if row["state"] == "waiting":
+            return f"at most {Run_Minutes(planned)}" if planned > 0.0 else ""
+        left, status = Run_Seconds_Left(row, pace, now), row["status"]
+        if left is None:
+            endless = float(status.get("budget_seconds") or 0.0) >= 60.0 * K.NO_LIMIT_MINUTES
+            return "until the others finish" if endless and row["state"] in (
+                "running", "paused") else ""
         return "under a minute left" if left < 60.0 else f"{Run_Minutes(left)} left"
     except (KeyError, TypeError, ValueError):
         return ""

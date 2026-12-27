@@ -102,7 +102,7 @@ class TestBatchView:
                 rows.selection_set("1")
                 app.m_window.update()
                 assert title.cget("text").endswith("batch 2, generation 0"), title.cget("text")
-                facts = Studio.c_Part(page, "facts").cget("text")
+                facts = Studio.c_Part(page, "lists").m_facts.cget("text")
                 assert "Error 0.400" in facts and "Best of 2 networks" in facts
                 assert len(view.m_generations.m_table.get_children()) == 2
                 view.m_generations.m_table.selection_set("1")

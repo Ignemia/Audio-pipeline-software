@@ -1,4 +1,4 @@
-"""Puts the best network of all runs into every batch of a NEAT run."""
+"""Puts the best network of all runs into every generation of a NEAT run."""
 
 import copy
 import random
@@ -13,13 +13,15 @@ from tools.vad_training.pair_breeder import PairBreeder
 
 
 class LeaderBreeder:
-    """Each batch gets one copy that is exactly the leading network and one changed copy.
+    """Each generation gets one copy that is exactly the leading network and one changed copy.
 
     They compete like all others. A copy that lived on from the generation before counts. Which
     networks they are lives on neat's reproduction settings, so checkpoints carry it.
     """
 
     STATE: str = "guided_leaders"
+    UNCHANGED: int = 1  # copies in a generation
+    CHANGED: int = 1
     TRIES: int = 8
     STEP: float = 0.1  # change of all values when NEAT's own mutation changed nothing
 
@@ -30,7 +32,6 @@ class LeaderBreeder:
             self.__m_mark: str = ""
             self.__m_genome: Any = None
             self.__m_settled: bool = False
-            self.__m_batches: int = 1
             if not hasattr(config, self.STATE):
                 setattr(config, self.STATE, [])
         except Exception as exc:
@@ -38,10 +39,9 @@ class LeaderBreeder:
         finally:
             pass
 
-    def m_follow(self, mark: str, genome: Any, batches: int) -> bool:
+    def m_follow(self, mark: str, genome: Any) -> bool:
         """Name the leading network for the next generation; True when it is a new one."""
         try:
-            self.__m_batches = max(1, batches)
             if genome is None or mark == self.__m_mark:
                 return False
             self.__m_mark, self.__m_genome = mark, copy.deepcopy(genome)
@@ -53,7 +53,7 @@ class LeaderBreeder:
             pass
 
     def m_get_placed(self) -> list[int]:
-        """Return the networks to deal first: one copy for every batch, then a changed one."""
+        """Return the copies in this generation: the unchanged one, then the changed one."""
         try:
             return list(getattr(self.__m_config, self.STATE))
         except Exception:
@@ -78,17 +78,17 @@ class LeaderBreeder:
                     self.__m_genome, members, settings, breeding.innovation_tracker
                 )
                 self.__m_settled = True
-            leader, count = self.__m_genome, self.__m_batches
-            placed = self.__m_living(children, members)[:count]
+            leader = self.__m_genome
+            placed = self.__m_living(children, members)[: self.UNCHANGED]
             joined = -len(placed)
-            for number in range(len(placed), 2 * count):
+            for number in range(len(placed), self.UNCHANGED + self.CHANGED):
                 child = copy.deepcopy(leader)
-                if number >= count:
+                if number >= self.UNCHANGED:
                     child = self.__m_changed(leader, settings)
                 child.key, child.fitness = next(breeding.genome_indexer), None
                 del children[self.__m_place(children, order, placed)]
                 children[child.key] = child
-                breeding.ancestors[child.key] = (placed[0],) if number >= count else ()
+                breeding.ancestors[child.key] = (placed[0],) if number >= self.UNCHANGED else ()
                 placed.append(child.key)
             setattr(self.__m_config, self.STATE, placed)
             return joined + len(placed)
@@ -123,7 +123,7 @@ class LeaderBreeder:
                     return key
             return next(key for key in reversed(list(children)) if key not in placed)
         except StopIteration as exc:
-            raise ValueError("the population is too small for its batches") from exc
+            raise ValueError("the population is too small for the best network") from exc
         finally:
             pass
 

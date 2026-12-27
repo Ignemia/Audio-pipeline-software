@@ -15,6 +15,7 @@ from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.pick_list import PickList
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.program_cell import ProgramCell
+from tools.vad_training.round_time import RoundTime
 from tools.vad_training.shown_schemes import ShownSchemes
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.step_goals import StepGoals
@@ -125,7 +126,7 @@ def Models_Card(
         goal = goals.m_words(row["values"])
         words = words.removesuffix(goal).rstrip(" \u00b7") if goal else words
         if row["state"] in SpecialistRound.AT_WORK:
-            words = f"{words} \u00b7 training"
+            words = f"{words} \u00b7 {RoundTime.s_Short(RoundTime.s_Left(row)) or 'training'}"
         return value, small, (f"Stage {stage} \u00b7 {words or 'waits'}", tone), goal
     except (KeyError, IndexError, TypeError):
         return "", "", ("", T.MUTED), ""
@@ -273,8 +274,9 @@ def Models_Facts(
             lines.append(f"{size['neurons']:,} neurons, {size['links']:,} connections"
                          + (f", cost {cost:.1f} % of the points" if cost else ""))
         lines.append(f"{entry['method']} \u00b7 {row['at']}")
-        if row["state"] == "running" and row["left"]:
-            lines.append(row["left"])
+        left = RoundTime.s_Words(RoundTime.s_Left(row))
+        if left:
+            lines.append(left)
         if program:
             lines.append(f"Program {entry['program']}: {program}")
         if entry["failed"]:
@@ -429,6 +431,18 @@ def Models_Panel(ui: Any, parent: Any, column: int, pad: tuple[int, int], width:
         return panel
     except Exception:
         raise
+    finally:
+        pass
+
+
+def Models_Say(title: Any, facts: Any, name: str, words: str) -> bool:
+    """Show the title of the drawn network and the facts about it."""
+    try:
+        title.configure(text=name)
+        facts.configure(text=words)
+        return True
+    except Exception:
+        return False
     finally:
         pass
 

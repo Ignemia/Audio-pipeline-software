@@ -50,6 +50,23 @@ class ProcessEnd:
             pass
 
     @staticmethod
+    def s_Tell(folder: Path, command: str, reason: str) -> bool:
+        """Send a command to whatever part of a step is at work."""
+        try:
+            for path in (folder, *(file.parent for file in folder.glob(
+                f"*/{EvolutionRunFolder.STATUS}"
+            ))):
+                link = EvolutionRunFolder(path)
+                state = link.m_read_status().get("state")
+                if state in ProcessEnd.AT_WORK or (path == folder and state != "finished"):
+                    link.m_send_command(command, reason)
+            return True
+        except OSError:
+            return False
+        finally:
+            pass
+
+    @staticmethod
     def s_Kill(number: int, seen: float) -> bool:
         """End a Python process that was there at a time; False when there is none."""
         system: Any = getattr(ctypes, "windll", None)
