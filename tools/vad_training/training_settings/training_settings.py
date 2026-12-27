@@ -43,11 +43,17 @@ class TrainingSettings:
         ("qac_quality_end", "Exponent of the quality, at the end", 0, 5, 1.0, False),
         ("qac_cost_end", "Exponent of the cost, at the end", 0, 5, 1.4, False),
     )
+    TRAIT_JOBS: tuple[Any, ...] = (  # see AnswerWiring
+        "trait_jobs", "Trait neurons: their jobs count, % of the points (0: none)",
+        0, 100, 48, False)
     TRAITS: tuple[tuple[Any, ...], ...] = (  # see TraitPool and AnswerWiring
-        ("trait_jobs", "Trait neurons: their jobs count, % of the points (0: none)",
-         0, 100, 48, False),
+        TRAIT_JOBS,
         ("trait_chance", "Dominant traits that are passed on, % (0: no traits)", 0, 100, 96, False),
         ("trait_most", "Traits known at once", 1, 200, 24, True),
+        ("trait_give_up", "Generations in a row without an advantage until a trait goes",
+         1, 1000, 12, True),
+        ("trait_start", "Networks of a new round that get each known trait, %", 0, 100, 24,
+         False),
         ("trait_links", "Connections of a trait, at most", 2, 12, 6, True),
         ("trait_neurons", "Neurons of a trait, at most", 1, 5, 3, True),
         ("trait_sure", "How clear a trait must be, in spreads", 1, 100, 4, False),
@@ -113,6 +119,7 @@ class TrainingSettings:
             ("units_2", "Memory units in layer 2 (0: as the one before)", 0, 1024, 0, True),
             ("units_3", "Memory units in layer 3 (0: as the one before)", 0, 1024, 0, True),
             ("dropout", "Units switched off at random, %", 0, 90, 24, False),
+            TRAIT_JOBS,
             ("variation", "Random change of the sound colour", 0, 2, 0.09375, False),
             ("learning_rate", "Learning rate at the start", 0.00001, 0.5, 0.0029296875, False),
             ("check_every", "Steps between checks", 1, 10_000, 96, True),
@@ -168,6 +175,7 @@ class TrainingSettings:
             STRONGEST,
             *LIKES,
             ("imitation", "Learning from the best GRU (0: not at all)", 0, 100, 4, False),
+            TRAIT_JOBS,
             ("scenes", "Sound scenes per batch", 8, 2048, 64, True),
             ("excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 2, False),
             ("variation", "Random change of the sound colour", 0, 2, 0.09375, False),

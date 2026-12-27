@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import Champion_Grow_Gru, Champion_Vary_Gru
 from tools.vad_training.enums import FormantModelKind
@@ -294,9 +295,9 @@ class FormantGradientTrainer:
             if self.__m_data is None:
                 raise ValueError("there is no data")
             drop, device = self.__m_settings.m_get("dropout") / 100.0, self.__m_data.m_device
-            if values is not None:
-                return GruStack.s_Open(self.__m_torch, values, device, drop)
-            return GruStack(self.__m_torch, tuple(shape), drop, device)
+            stack = (GruStack.s_Open(self.__m_torch, values, device, drop) if values is not None
+                     else GruStack(self.__m_torch, tuple(shape), drop, device))
+            return AnswerWiring.s_Gru(stack, self.__m_settings, self.__m_folder)
         except Exception:
             raise
         finally:
@@ -381,10 +382,9 @@ class FormantGradientTrainer:
             heard = features[pick].float()
             heard = heard + plan.m_get("variation") * torch.randn_like(heard[:, :1])
             self.__m_stack.m_practise(True)
-            losses = Teacher_Losses(
-                torch, self.__m_judge.m_rule, self.__m_stack.m_forward(heard)[None],
-                labels[pick], False,
-            )
+            losses = Teacher_Losses(torch, self.__m_judge.m_rule,
+                                    self.__m_stack.m_forward(heard)[None], labels[pick], False)
+            losses += self.__m_stack.m_job_loss(labels[pick], plan.m_get("trait_jobs") / 100)
             self.__m_optimiser.zero_grad()
             self.__m_scaler.scale(losses.sum()).backward()
             self.__m_scaler.unscale_(self.__m_optimiser)

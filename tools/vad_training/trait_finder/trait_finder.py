@@ -29,12 +29,19 @@ class TraitFinder:
     COPIES: int = 2  # of a piece in one network that grow on
     PAIR: int = 2  # links; less is no structure
 
-    def __init__(self, members: list[Any], quality: np.ndarray) -> None:
-        """Read all networks; quality is without costs, more is better."""
+    def __init__(self, members: list[Any], quality: np.ndarray, job: str = "") -> None:
+        """Read all networks; quality is without costs, more is better. job: look for what
+        leads into the trait neuron of that job, not into the gate.
+        """
         try:
-            self.m_graphs: list[Graph] = [TraitReader.s_Graph(member) for member in members]
+            self.m_job: str = job
+            goals = [TraitReader.s_Goal(member, job) for member in members]
+            self.m_graphs: list[Graph] = [
+                {} if goal is None else TraitReader.s_Graph(member, goal)
+                for member, goal in zip(members, goals, strict=True)]
             values = np.asarray(quality, dtype=np.float64)
-            neurons = np.array([len(graph) for graph in self.m_graphs], dtype=np.float64)
+            neurons = np.array([len(graph) - (Trait.GATE in graph)
+                                for graph in self.m_graphs], dtype=np.float64)
             links = np.array([len(member.connections) for member in members], dtype=np.float64)
             known = np.stack([np.ones(len(members)), neurons, np.log1p(links)], axis=1)
             rest = values - known @ np.linalg.lstsq(known, values, rcond=None)[0]
@@ -67,8 +74,11 @@ class TraitFinder:
             for place, graph in enumerate(self.m_graphs):
                 for key, (heard, _) in graph.items():
                     for source, sign in heard.items():
-                        links, own = (((source, 1, sign),), (key,)) if source < 0 else (
-                            ((1, 2, sign),), (source, key))
+                        if key == Trait.GATE:  # heard by the trait neuron itself
+                            links, own = ((source, Trait.GATE, sign),), ()
+                        else:
+                            links, own = (((source, 1, sign),), (key,)) if source < 0 else (
+                                ((1, 2, sign),), (source, key))
                         found.setdefault(links, {}).setdefault(place, []).append(own)
             return found
         except Exception:
@@ -86,7 +96,8 @@ class TraitFinder:
                 for own in copies[: self.COPIES]:
                     names = {key: number for number, key in enumerate(own, 1)}
                     fresh = len(own) + 1
-                    for key, number in names.items():
+                    ends = [(Trait.GATE, Trait.GATE)] if Trait.GATE in graph else []
+                    for key, number in (*ends, *names.items()):
                         heard, told = graph[key]
                         for other, sign in heard.items():
                             source = other if other < 0 else names.get(other, fresh)
@@ -118,8 +129,9 @@ class TraitFinder:
         """Return all links of the neurons of a piece: networks with the same ones are copies."""
         try:
             graph = self.m_graphs[place]
+            keys = list(enumerate(own, 1)) or [(Trait.GATE, Trait.GATE)]
             return frozenset((number, other if other <= 0 else 1, sign)
-                             for number, key in enumerate(own, 1)
+                             for number, key in keys
                              for side in graph[key] for other, sign in side.items())
         except Exception:
             raise
@@ -197,7 +209,7 @@ class TraitFinder:
                     continue
                 found.append((Trait(
                     links, effect, certain, generation, generation,
-                    len(places) / len(self.m_graphs)),
+                    len(places) / len(self.m_graphs), self.m_job),
                     {place: copies[0] for place, copies in places.items()}))
             return found
         except Exception as exc:

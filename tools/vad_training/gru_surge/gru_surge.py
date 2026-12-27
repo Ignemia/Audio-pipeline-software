@@ -120,8 +120,9 @@ class GruSurge:
             shake = self.__m_dice.uniform(0.0, get("grow_shake")) / 100.0
             varied = Champion_Vary_Gru(torch, grown, shake)
             device = values["head"]["bias"].device
-            made = {part: {name: value.to(device) for name, value in varied[part].items()}
-                    for part in ("gru", "head")}
+            made = {**varied, **{
+                part: {name: value.to(device) for name, value in varied[part].items()}
+                for part in ("gru", "head")}}
             origin = f"{child.m_origin}, {units - kept} new units, {units} wide"
             return GruChild(made, self.__m_judge.m_error(made), origin, child.m_parents, self.WAY)
         except Exception:

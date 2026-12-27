@@ -39,7 +39,7 @@ class GruTailor:
             weight = values["head"]["weight"]
             head = {"weight": weight[:, before.to(weight.device)] if before is not None else weight,
                     "bias": values["head"]["bias"]}
-            return {"gru": gru, "head": head}
+            return {**values, "gru": gru, "head": head}
         except Exception as exc:
             raise ValueError(f"GRU cannot be cut: {exc}") from exc
         finally:
@@ -69,7 +69,7 @@ class GruTailor:
                     if place == 0 and part == "weight_ih":
                         value = value / GruTailor.PASS
                     gru[f"{part}_l{place + more}"] = value
-            return {"gru": gru, "head": values["head"]}
+            return {**values, "gru": gru, "head": values["head"]}
         except Exception as exc:
             raise ValueError(f"GRU cannot get more layers: {exc}") from exc
         finally:
@@ -104,10 +104,11 @@ class GruTailor:
     def s_Mean(first: dict[str, Any], second: dict[str, Any], share: float) -> dict[str, Any]:
         """Return the average of two GRUs of the same shape; share is the weight of the second."""
         try:
-            return {
-                part: {name: (1.0 - share) * value + share * second[part][name]
-                       for name, value in first[part].items()} for part in ("gru", "head")
-            }
+            mean: dict[str, Any] = {**first, **second}  # what else they hold stays
+            for part in ("gru", "head"):
+                mean[part] = {name: (1.0 - share) * value + share * second[part][name]
+                              for name, value in first[part].items()}
+            return mean
         except KeyError as exc:
             raise ValueError(f"GRUs of different shapes have no average: {exc}") from exc
         finally:

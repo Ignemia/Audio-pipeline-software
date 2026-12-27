@@ -70,3 +70,19 @@ def Hybrid_Write(path: Path, record: dict[str, Any], generation: int, size: str)
         raise
     finally:
         pass
+
+
+def Hybrid_Hear(link: Any, likes: Any, plan: TrainingSettings) -> bool:
+    """Take over what the user likes, or no longer likes, since the last generation."""
+    try:
+        for command, payload in link.m_take_later():
+            if command == link.LIKE:
+                likes.m_like(payload, int(plan.m_get("liked_keep")))
+            elif command == link.FORGET:
+                likes.m_forget(payload)
+        return True
+    except ValueError as exc:
+        print(f"a like was not taken over: {exc}", flush=True)
+        return False
+    finally:
+        pass

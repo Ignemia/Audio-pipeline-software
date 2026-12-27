@@ -27,7 +27,7 @@ class MethodGroups:
                 ("Parents", ("advantage", "elites", *LIKES)),
                 ("Traits of a round", (
                     "trait_jobs", "trait_chance", "trait_most", "trait_links",
-                    "trait_neurons", "trait_sure")),
+                    "trait_neurons", "trait_sure", "trait_give_up", "trait_start")),
                 ("Changes of the weights", ("weight_rate", "weight_step", "strongest")),
             ),
             BUILDING: (
@@ -44,7 +44,7 @@ class MethodGroups:
                     "train_seconds", "final_share", "group", "step_memory")),
                 ("Parents", ("advantage", "elites", "crossover", *LIKES)),
                 ("Changes of the weights", ("seed_step", "strongest")),
-                ("How it learns", ("learning_rate", "imitation", "variation")),
+                ("How it learns", ("learning_rate", "imitation", "variation", "trait_jobs")),
             ),
             BUILDING: (
                 ("New neurons", ("add_neuron", "new_at_once", "new_links")),
@@ -62,7 +62,7 @@ class MethodGroups:
             TRAINING: (
                 ("Training time and sound scenes", (
                     "generations", "steps", "scenes", "check_every", "patience")),
-                ("How it learns", ("learning_rate", "dropout", "variation")),
+                ("How it learns", ("learning_rate", "dropout", "variation", "trait_jobs")),
                 ("Start of a round", ("seeds", "seed_step")),
                 ("Going back after a setback", ("setback", "setback_checks")),
             ),

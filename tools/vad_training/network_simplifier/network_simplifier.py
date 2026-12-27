@@ -71,6 +71,9 @@ class NetworkSimplifier:
     def s_Drop(genome: Any, keys: set[int]) -> bool:
         """Remove neurons with their links; False (nothing changed) when an output would starve."""
         try:
+            keys = keys - set(getattr(genome, "answers", ()))  # trait neurons stay
+            if not keys:
+                return False
             left = {ends for ends in genome.connections if not keys & set(ends)}
             driven = {ends[1] for ends in genome.connections if ends[1] < N.OUTPUT_COUNT}
             if not driven <= {ends[1] for ends in left}:

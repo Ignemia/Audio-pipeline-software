@@ -23,6 +23,10 @@ class Trait:
     m_found: int = 0  # generation
     m_seen: int = 0  # the last generation in which a network had it
     m_share: float = 0.0  # of the networks that have it now
+    m_job: str = ""  # the trait neuron that it leads into, see AnswerNeurons; "": the gate
+    m_misses: int = 0  # generations in a row in which it gave no advantage
+    m_weights: tuple[float, ...] = ()  # strength of each link, in the best network with it
+    m_nodes: tuple[tuple[float, float, float], ...] = ()  # bias, memory, way to the end
 
     DOMINANT = "D"
     RECESSIVE = "R"
@@ -85,8 +89,9 @@ class Trait:
     def m_key(self) -> str:
         """Return a text that is the same only for the same piece."""
         try:
-            return " ".join(f"{source}>{target}{'+' if sign > 0 else '-'}"
-                            for source, target, sign in self.m_links)
+            links = " ".join(f"{source}>{target}{'+' if sign > 0 else '-'}"
+                             for source, target, sign in self.m_links)
+            return f"{self.m_job} {links}" if self.m_job else links
         except Exception:
             raise
         finally:
@@ -96,8 +101,9 @@ class Trait:
         """Return whether both want only the opposite from the same input."""
         try:
             theirs = other.m_wanted()
-            return any(place in theirs and not signs & theirs[place]
-                       for place, signs in self.m_wanted().items())
+            return self.m_job == other.m_job and any(
+                place in theirs and not signs & theirs[place]
+                for place, signs in self.m_wanted().items())
         except Exception:
             raise
         finally:
@@ -117,7 +123,9 @@ class Trait:
         try:
             return {"links": [list(one) for one in self.m_links], "effect": self.m_effect,
                     "sure": self.m_sure, "found": self.m_found, "seen": self.m_seen,
-                    "share": self.m_share, "label": self.m_label()}
+                    "share": self.m_share, "label": self.m_label(), "job": self.m_job,
+                    "misses": self.m_misses, "weights": list(self.m_weights),
+                    "nodes": [list(one) for one in self.m_nodes]}
         except Exception:
             raise
         finally:
@@ -131,7 +139,11 @@ class Trait:
                                     for source, target, sign in raw["links"]])[0]
             return Trait(links, float(raw.get("effect", 0.0)), float(raw.get("sure", 0.0)),
                          int(raw.get("found", 0)), int(raw.get("seen", 0)),
-                         float(raw.get("share", 0.0)))
+                         float(raw.get("share", 0.0)), str(raw.get("job", "")),
+                         int(raw.get("misses", 0)),
+                         tuple(float(one) for one in raw.get("weights", ())),
+                         tuple((float(bias), float(memory), float(way))
+                               for bias, memory, way in raw.get("nodes", ())))
         except (KeyError, TypeError) as exc:
             raise ValueError(f"not a trait: {exc}") from exc
         finally:

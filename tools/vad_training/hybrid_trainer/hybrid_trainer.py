@@ -9,6 +9,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
@@ -27,6 +28,7 @@ from tools.vad_training.hybrid_breeder import HybridBreeder
 from tools.vad_training.hybrid_breeder.utils import NEARLY, Hybrid_Choose, Hybrid_Gap, Hybrid_Scores
 from tools.vad_training.hybrid_likes import HybridLikes
 from tools.vad_training.hybrid_trainer.utils import (
+    Hybrid_Hear,
     Hybrid_Model,
     Hybrid_Progress,
     Hybrid_Store,
@@ -114,10 +116,11 @@ class HybridTrainer:
                 if self.__m_is_enough(self.__m_generation):
                     break
                 RunActivity.s_Say("breeding the next generation")
-                self.__m_hear()
-                family = breeder.m_next(
+                Hybrid_Hear(self.__m_link, self.__m_likes, self.__m_plan)
+                wired = any(getattr(one, "answers", ()) for one in family)
+                family = AnswerWiring.s_Family(breeder.m_next(
                     family, self.__m_lowest, self.__m_rating.m_rate(self.__m_facts),
-                    self.__m_best[1])
+                    self.__m_best[1]), self.__m_plan, self.__m_folder, wired)
                 self.__m_keep(family)
             else:
                 self.__m_finish()
@@ -129,21 +132,6 @@ class HybridTrainer:
         except Exception as exc:
             self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"HYBRID failed: {exc}", StatusCode.ERROR)
-        finally:
-            pass
-
-    def __m_hear(self) -> bool:
-        """Take over what the user likes, or no longer likes, since the last generation."""
-        try:
-            for command, payload in self.__m_link.m_take_later():
-                if command == self.__m_link.LIKE:
-                    self.__m_likes.m_like(payload, int(self.__m_plan.m_get("liked_keep")))
-                elif command == self.__m_link.FORGET:
-                    self.__m_likes.m_forget(payload)
-            return True
-        except ValueError as exc:
-            print(f"a like was not taken over: {exc}", flush=True)
-            return False
         finally:
             pass
 
@@ -192,7 +180,8 @@ class HybridTrainer:
             if parents.m_best is None and genome_path:
                 source = Path(genome_path)
                 parents.m_best = EvolutionRunFolder(source.parent).m_read_file(source.name)
-            return breeder.m_founders(parents)
+            return AnswerWiring.s_Family(
+                breeder.m_founders(parents), self.__m_plan, self.__m_folder, True)
         except Exception:
             raise
         finally:
@@ -354,6 +343,8 @@ class HybridTrainer:
                 wanted = self.__m_teacher.m_answers(scenes)[:, part]
                 away = (answers - wanted)[:, :, K.BURN_IN_HOPS :, : N.BAND_FIRST]  # no bands
                 losses = losses + weight * (away**2).mean(dim=(1, 2, 3))
+            losses = losses + network.m_job_loss(
+                labels[pick, part].to(device), plan.m_get("trait_jobs") / 100.0)
             optimiser.zero_grad()
             losses.sum().backward()
             network.m_clip_gradients()
@@ -410,6 +401,7 @@ class HybridTrainer:
             outputs, labels = answers[place].cpu().numpy(), dev[1].cpu().numpy()
             facts = Rating_Measure(outputs, labels, dev[2].cpu().numpy(), self.__m_rating)
             facts.update(Population_Size(winner), floor=self.__m_rating.m_floor)
+            facts.update(network.m_job_facts(dev[1], place))
             size = f"{facts['neurons']} neurons, {facts['links']} links"
             if pruner is not None:
                 # the rating does not see when the opening level moves or a kind gets lost

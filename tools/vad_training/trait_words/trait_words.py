@@ -1,6 +1,7 @@
 """Says in words what a trait is."""
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.network_canvas.utils import Network_Names
 from tools.vad_training.trait import Trait
 
@@ -51,15 +52,28 @@ class TraitWords:
             pass
 
     @staticmethod
+    def s_Job(trait: Trait) -> str:
+        """Return the note that says which trait neuron a trait leads into."""
+        try:
+            return AnswerNeurons.NOTES[AnswerNeurons.ROLES.index(trait.m_job)]
+        except ValueError:
+            return ""
+        finally:
+            pass
+
+    @staticmethod
     def s_Short(trait: Trait, times: tuple[float, ...]) -> str:
-        """Return the trait in one line, for a list. Only a trait of several neurons names them."""
+        """Return the trait in one line, for a list. Only a trait of several neurons names them.
+        What the trait neuron itself hears stands alone.
+        """
         try:
             parts, several = [], trait.m_neurons() > 1
-            for number in range(1, trait.m_neurons() + 1):
+            for number in range(0 if trait.m_job else 1, trait.m_neurons() + 1):
                 heard = " ".join(TraitWords.s_Heard(trait, times, number)).replace(
                     " Hz", "").replace("average", "avg").replace("movement", "mov")
                 if heard:
-                    parts.append(f"{TraitWords.s_Neuron(number)}({heard})" if several else heard)
+                    named = several and number
+                    parts.append(f"{TraitWords.s_Neuron(number)}({heard})" if named else heard)
             return " ".join(parts)
         except Exception:
             raise
@@ -71,11 +85,17 @@ class TraitWords:
         """Return what it is made of and what it does; most are the points of a perfect network."""
         try:
             better, lines = "more" if trait.m_effect > 0.0 else "fewer", []
+            job = TraitWords.s_Job(trait)
+            end = job.lower() if job else "gate"
             direct = {source for source, target, _ in trait.m_links if target == Trait.GATE}
             for number in range(1, trait.m_neurons() + 1):
                 heard = ", ".join(TraitWords.s_Heard(trait, times, number))
-                way = " \u2192 gate" if number in direct else ""
+                way = f" \u2192 {end}" if number in direct else ""
                 lines.append(f"{TraitWords.s_Neuron(number)}: {heard or 'anything'}{way}")
+            into = TraitWords.s_Heard(trait, times, Trait.GATE) if job else []
+            if any(source < 0 for source, target, _ in trait.m_links if target == Trait.GATE):
+                lines.append(f"{job}: " + ", ".join(
+                    part for part in into if len(part) > 2))
             return "\n".join([
                 *lines, f"{abs(trait.m_effect) * most:,.0f} points {better} with it, "
                 f"{abs(trait.m_sure):.1f} times clearer than chance",

@@ -20,11 +20,11 @@ class TraitView:
     ROUND: str = "This round"
     LIBRARY: str = "Library"
     COLUMNS: tuple[tuple[str, int], ...] = (
-        ("Trait", 226), ("", 24), ("Points", 54), ("Have it", 52))
+        ("Trait", 148), ("For", 82), ("", 22), ("Points", 52), ("Have it", 52))
     LINES: int = 4
     WIDE: int = 186
-    NOTHING: str = ("No traits yet. NEAT rounds look for them in every generation; a new round "
-                    "begins without any.")
+    NOTHING: str = ("No traits yet. NEAT looks for them in every generation; a network keeps "
+                    "them from round to round.")
     PICK: str = "Pick a trait to see what it does and to give it a name."
     KEPT: str = "In the library"
     UNNAMED: str = "Type a name: it is saved at once"
@@ -125,7 +125,7 @@ class TraitView:
             most = ShownSchemes.c_Stage.m_most()
             self.m_list.m_show([(own, (
                 line["name"] or TraitWords.s_Short(line["trait"], line["times"]),
-                line["trait"].m_label(),
+                TraitWords.s_Job(line["trait"]), line["trait"].m_label(),
                 f"{line['trait'].m_effect * most:+,.0f}", f"{line['trait'].m_share:.0%}"),
                 "good" if line["trait"].m_effect > 0.0 else "bad")
                 for own, line in self.__m_lines.items()], self.__m_picked)

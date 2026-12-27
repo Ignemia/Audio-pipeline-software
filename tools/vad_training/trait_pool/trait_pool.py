@@ -1,4 +1,4 @@
-"""The traits of a NEAT round: found, watched, and passed on. A new round begins without any."""
+"""The traits of a NEAT training: found, watched, and passed on."""
 
 from pathlib import Path
 from typing import Any
@@ -11,18 +11,18 @@ from tools.vad_training.training_settings import TrainingSettings
 from tools.vad_training.trait import Trait
 from tools.vad_training.trait_breeder import TraitBreeder
 from tools.vad_training.trait_finder import TraitFinder
+from tools.vad_training.trait_reader import TraitReader
+from tools.vad_training.trait_store import TraitStore
 
 
 class TraitPool:
-    """Lives on neat's reproduction settings, so checkpoints carry it, and in traits.json of the
-    training for the window.
+    """Lives on neat's reproduction settings during a training and in traits.json of it for the
+    window; what a runner keeps from round to round is in its TraitStore.
     """
 
     PLACE: str = "traits"  # on neat's settings
     FILE: str = "traits.json"
     NEWER: float = 0.5  # what a generation counts beside all earlier ones
-    WEAK: float = 0.5  # of what is asked of a new one; below that a trait is forgotten
-    GONE: int = 5  # generations without a network that has it
 
     def __init__(self) -> None:
         """Begin without traits."""
@@ -51,36 +51,66 @@ class TraitPool:
 
     def m_look(
         self, members: list[Any], quality: np.ndarray, settings: TrainingSettings,
-        generation: int,
+        generation: int, store: TraitStore | None = None,
     ) -> int:
-        """Look for traits in a generation; returns how many are known now."""
+        """Look for traits in a generation; returns how many the runner knows now.
+
+        A runner's traits are read from its store and written back. One stays until it has
+        given no advantage for too many generations in a row, however few networks have it.
+        """
         try:
             self.__m_chance = settings.m_get("trait_chance") / 100.0
             if not self.__m_chance:
                 self.m_traits, self.__m_carriers = [], {}
                 return 0
-            finder, sure = TraitFinder(members, quality), settings.m_get("trait_sure")
-            kept = [(trait, places) for trait, places in (
-                self.__m_again(finder, known, generation) for known in self.m_traits)
-                if abs(trait.m_sure) >= self.WEAK * sure and generation - trait.m_seen < self.GONE]
-            for trait, places in finder.m_find(
-                int(settings.m_get("trait_links")), int(settings.m_get("trait_neurons")), sure,
-                generation,
-            ):
-                if not any(trait.m_key() == known.m_key() or finder.s_IsAlike(places, theirs)
-                           for known, theirs in kept):
+            sure, patience = settings.m_get("trait_sure"), settings.m_get("trait_give_up")
+            finders = {job: TraitFinder(members, quality, job)
+                       for job in TraitReader.s_Jobs(members[0])}
+            kept: list[tuple[Trait, dict[int, tuple[int, ...]]]] = []
+            for known in store.m_load() if store is not None else self.m_traits:
+                if known.m_job not in finders:
+                    kept.append((known, {}))  # this training cannot judge it
+                    continue
+                trait, places = self.__m_again(finders[known.m_job], known, generation)
+                if trait.m_misses < patience:
                     kept.append((trait, places))
+            for job, finder in finders.items():
+                for trait, places in finder.m_find(
+                    int(settings.m_get("trait_links")), int(settings.m_get("trait_neurons")),
+                    sure, generation,
+                ):
+                    if not any(trait.m_key() == known.m_key() or known.m_job == job
+                               and finder.s_IsAlike(places, theirs) for known, theirs in kept):
+                        kept.append((trait, places))
             kept.sort(key=lambda one: -abs(one[0].m_sure))
             kept = kept[: int(settings.m_get("trait_most"))]
-            self.m_traits = [trait for trait, _ in kept]
+            self.m_traits = [self.__m_sampled(members, quality, trait, places)
+                             for trait, places in kept]
             self.__m_carriers = {trait.m_key(): {
                 members[place].key: neurons for place, neurons in places.items()}
                 for trait, places in kept}
+            if store is not None:
+                store.m_save(self.m_traits)
             return len(self.m_traits)
         except Exception as exc:  # breeding works without them
             print(f"no traits were found: {exc}", flush=True)
             self.m_traits, self.__m_carriers = [], {}
             return 0
+        finally:
+            pass
+
+    def __m_sampled(
+        self, members: list[Any], quality: np.ndarray, trait: Trait,
+        places: dict[int, tuple[int, ...]],
+    ) -> Trait:
+        """Return the trait with the sample of the best network that has it."""
+        try:
+            if not places:
+                return trait
+            best = max(places, key=lambda place: quality[place])
+            return TraitReader.s_Sample(members[best], trait, places[best])
+        except Exception:
+            raise
         finally:
             pass
 
@@ -90,7 +120,8 @@ class TraitPool:
         """Return a known trait with what this generation says about it, and who has it.
 
         When nearly all or nearly no networks have it, or they are all copies, there is nothing to
-        compare: it stays.
+        compare: it stays as it is. A generation in which it does not work its way counts
+        against it.
         """
         try:
             effect, sure, places = finder.m_again(trait)
@@ -98,10 +129,14 @@ class TraitPool:
             share = len(places) / max(1, len(finder.m_graphs))
             if not sure:
                 return trait.m_changed(m_seen=seen, m_share=share), places
+            if effect * trait.m_effect <= 0.0:
+                return trait.m_changed(
+                    m_misses=trait.m_misses + 1, m_seen=seen, m_share=share), places
             old = 1.0 - self.NEWER
             return trait.m_changed(
                 m_effect=old * trait.m_effect + self.NEWER * effect,
-                m_sure=old * trait.m_sure + self.NEWER * sure, m_seen=seen, m_share=share), places
+                m_sure=old * trait.m_sure + self.NEWER * sure, m_misses=0, m_seen=seen,
+                m_share=share), places
         except Exception:
             raise
         finally:

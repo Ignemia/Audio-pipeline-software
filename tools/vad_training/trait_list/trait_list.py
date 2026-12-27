@@ -16,7 +16,7 @@ from tools.vad_training.trait_words import TraitWords
 class TraitList:
     """D: dominant, R: recessive. A click marks the neurons that carry the trait."""
 
-    COLUMNS: tuple[tuple[str, int], ...] = (("Trait", 214), ("", 26))
+    COLUMNS: tuple[tuple[str, int], ...] = (("Trait", 134), ("For", 84), ("", 22))
     NONE: str = "It has none of the traits that its round knows."
     NOTHING: str = "Its training knows no traits. Only NEAT rounds look for them."
     HELP: str = "D dominant, R recessive. Click one to see the neurons that carry it."
@@ -57,7 +57,8 @@ class TraitList:
                 self.NOTHING))
             return self.m_list.m_show([(trait.m_key(), (
                 names.get(TraitLibrary.s_Id(trait, times)) or TraitWords.s_Short(trait, times),
-                trait.m_label()), "good" if trait.m_effect > 0.0 else "bad")
+                TraitWords.s_Job(trait), trait.m_label()),
+                "good" if trait.m_effect > 0.0 else "bad")
                 for trait, _ in found])
         except Exception:
             return False

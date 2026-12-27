@@ -73,6 +73,11 @@ class GruConverter:
             head, bias = (
                 stored["head"][name].detach().cpu().numpy() for name in ("weight", "bias")
             )
+            if stored.get("traits"):  # its gate is made of the trait units
+                head, bias = head.copy(), bias.copy()
+                refused = slice(2, 1 + int(stored["traits"]))
+                head[N.OPEN] = head[1] - head[refused].sum(axis=0)
+                bias[N.OPEN] = bias[1] - bias[refused].sum()
             for output in range(N.OUTPUT_COUNT):
                 genome.nodes[output].bias = GruConverter.s_Limited(bias[output])
                 for source, column in before:
@@ -166,7 +171,8 @@ class GruConverter:
                 gru[name] = torch.cat(blocks)
             weight = torch.from_numpy(shares.astype(np.float32)).to(parts[0]["head"]["weight"])
             heads = [part["head"] for part in parts]
-            return {"gru": gru, "head": {
+            extra = {name: value for part in parts for name, value in part.items()}
+            return {**extra, "gru": gru, "head": {
                 "weight": torch.cat([weight[place][:, None] * head["weight"]
                                      for place, head in enumerate(heads)], dim=1),
                 "bias": sum(weight[place] * head["bias"] for place, head in enumerate(heads)),

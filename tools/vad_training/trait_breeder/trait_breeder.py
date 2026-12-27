@@ -47,16 +47,17 @@ class TraitBreeder:
     def m_pass(self, child: Any, first: Any, second: Any) -> bool:
         """Give the child its traits, before it mutates; returns whether it was changed."""
         try:
-            changed, graph = False, TraitReader.s_Graph(child)
+            changed = False
             room = max(self.s_Count(first), self.s_Count(second))
             held: list[Trait] = []
             for trait in (*self.__m_strong, *self.__m_weak):
                 known = self.__m_carriers.get(trait.m_key(), {})
                 parents = [one for one in (first, second) if one.key in known]
                 strong = trait.m_effect > 0.0
-                if not parents:
+                goal = TraitReader.s_Goal(child, trait.m_job)
+                if not parents or goal is None:
                     continue
-                has = TraitReader.s_Match(graph, trait) is not None
+                has = TraitReader.s_Match(TraitReader.s_Graph(child, goal), trait) is not None
                 keep = strong or (len({one.key for one in parents}) > 1 or first is second) and (
                     not any(trait.m_is_against(other) for other in held))
                 if keep and not has:
@@ -75,7 +76,7 @@ class TraitBreeder:
                     continue
                 else:
                     continue
-                changed, graph = True, TraitReader.s_Graph(child)
+                changed = True
                 if strong:
                     held.append(trait)
             return changed
@@ -102,15 +103,19 @@ class TraitBreeder:
         """
         try:
             names: dict[int, int] = {}
+            goal = TraitReader.s_Goal(child, trait.m_job) or N.OPEN
             for neuron in neurons:
                 names[neuron] = neuron if neuron not in child.nodes else (
                     self.__m_new_key(child.nodes))
                 child.nodes[names[neuron]] = copy.deepcopy(parent.nodes[neuron])
                 child.nodes[names[neuron]].key = names[neuron]
             wanted = {(source if source < 0 else neurons[source - 1],
-                       neurons[target - 1] if target else N.OPEN)
+                       neurons[target - 1] if target else goal)
                       for source, target, _ in trait.m_links}
             links = {ends: link for ends, link in parent.connections.items() if link.enabled}
+            for ends in wanted:  # what the trait neuron itself hears
+                if ends[0] < 0 and ends[1] == goal and ends in links:
+                    self.__m_link(child, links[ends], ends)
             for neuron in neurons:
                 heard = sorted((ends for ends in links if ends[1] == neuron and ends[0] < 0),
                                key=lambda one: (one not in wanted, -abs(links[one].weight)))
@@ -121,12 +126,12 @@ class TraitBreeder:
                 if ends[0] in names and (ends[1] in names or ends in wanted):
                     self.__m_link(child, links[ends], (
                         names[ends[0]], names.get(ends[1], ends[1])))
-            ways, model = TraitReader.s_Influence(parent), next(iter(links.values()))
+            ways, model = TraitReader.s_Influence(parent, goal), next(iter(links.values()))
             low, high = self.WEIGHT
             for neuron, key in names.items():
                 if not any(source == key and target != key for source, target in child.connections):
                     way = ways[neuron]
-                    self.__m_link(child, model, (key, N.OPEN),
+                    self.__m_link(child, model, (key, goal),
                                   (1.0 if way > 0.0 else -1.0) * min(high, max(low, abs(way))))
             return len(names)
         except Exception as exc:
@@ -156,8 +161,12 @@ class TraitBreeder:
         """
         try:
             while self.s_Count(child) > room:
-                graph = TraitReader.s_Graph(child)
-                safe = {key for trait in held for key in TraitReader.s_Match(graph, trait) or ()}
+                safe: set[int] = set()
+                for trait in held:
+                    goal = TraitReader.s_Goal(child, trait.m_job)
+                    if goal is not None:
+                        graph = TraitReader.s_Graph(child, goal)
+                        safe.update(TraitReader.s_Match(graph, trait) or ())
                 ways = TraitReader.s_Influence(child)
                 free = sorted((key for key in ways if key not in safe),
                               key=lambda one: abs(ways[one]))
@@ -175,14 +184,17 @@ class TraitBreeder:
         """
         try:
             for _ in range(self.TRIES):
-                neurons = TraitReader.s_Match(TraitReader.s_Graph(child), trait)
+                goal = TraitReader.s_Goal(child, trait.m_job)
+                if goal is None:
+                    return True
+                neurons = TraitReader.s_Match(TraitReader.s_Graph(child, goal), trait)
                 if neurons is None:
                     return True
                 ends = min(((source if source < 0 else neurons[source - 1],
-                             neurons[target - 1] if target else N.OPEN)
+                             neurons[target - 1] if target else goal)
                             for source, target, _ in trait.m_links),
                            key=lambda one: abs(child.connections[one].weight))
-                if ends[1] == N.OPEN and sum(one[1] == N.OPEN for one in child.connections) < 2:
+                if ends[1] == goal and sum(one[1] == goal for one in child.connections) < 2:
                     return False
                 del child.connections[ends]
             return False

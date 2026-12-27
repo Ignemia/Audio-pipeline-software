@@ -14,6 +14,7 @@ import pytest
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_specialist_round import TestSpecialistRound as Rounds
 from tests.test_tools.test_specialist_studio import TestSpecialistStudio as Studio
+from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.enums import TrainingMethod as M
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.network_shape import NetworkShape
@@ -26,9 +27,11 @@ from tools.vad_training.training_settings import TrainingSettings
 from tools.vad_training.trait import Trait
 from tools.vad_training.trait_breeder import TraitBreeder
 from tools.vad_training.trait_finder import TraitFinder
+from tools.vad_training.trait_injector import TraitInjector
 from tools.vad_training.trait_library import TraitLibrary
 from tools.vad_training.trait_pool import TraitPool
 from tools.vad_training.trait_reader import TraitReader
+from tools.vad_training.trait_store import TraitStore
 from tools.vad_training.trait_words import TraitWords
 
 
@@ -263,10 +266,28 @@ class TestTraits:
             assert pool.m_look(members, quality, plan, 0) > 0
             first = max(pool.m_traits, key=lambda one: one.m_sure)
             assert first.m_label() == "D" and first.m_wanted().keys() & {2, 7}, "here it helps"
-            pool.m_look(members, 1.0 - quality, plan, 1)
-            assert first.m_key() not in {one.m_key() for one in pool.m_traits
-                                         if one.m_label() == "D" and one.m_effect > 0.02}
-            pool.m_look(members, quality, plan, 2)
+            def Known() -> dict[str, Trait]:
+                """Return what the pool knows, by key."""
+                return {one.m_key(): one for one in pool.m_traits}
+
+            plan.m_change({"trait_give_up": 3})
+            store = TraitStore(tmp_path / "round1/speech/stage1-1", (50.0,))
+            assert store.m_path == tmp_path / "traits/speech.json"
+            pool.m_look(members, quality, plan, 1, store)
+            first = Known()[max(store.m_load(), key=lambda one: one.m_sure).m_key()]
+            assert first.m_weights, "it can be built into another network"
+            pool.m_look(members, 1.0 - quality, plan, 2, store)
+            assert Known()[first.m_key()].m_misses == 1, "one bad generation is not enough"
+            other = TraitPool()  # a new round of the same runner
+            other.m_look(members[:8], quality[:8], plan, 0, store)
+            assert first.m_key() in {one.m_key() for one in other.m_traits}, "it is kept"
+            for generation in (3, 4):
+                pool.m_look(members, 1.0 - quality, plan, generation, store)
+            assert Known().get(first.m_key(), Trait((), m_effect=-1.0)).m_effect <= 0.0
+            assert first.m_key() not in {one.m_key() for one in store.m_load()
+                                         if one.m_effect > 0.0}, "given up"
+            assert TraitStore(tmp_path / "round1/speech/stage1-1", (80.0,)).m_load() == []
+            pool.m_look(members, quality, plan, 5)
             assert pool.m_save(tmp_path, 2, (50.0,))
             read = TraitPool.s_Read(tmp_path)
             assert (read["generation"], read["times"]) == (2, (50.0,))
@@ -285,6 +306,82 @@ class TestTraits:
                     library.m_save(name, self.GOOD, (50.0,), "speech", "")
             assert library.m_remove(library.s_Id(self.BAD, (50.0,))) and len(library.m_all()) == 1
             assert not library.m_remove("nothing")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Traced(key: int, **heard: dict[int, float]) -> Any:
+        """Return a network with trait neurons; own, others and noise give what each hears."""
+        try:
+            made = TestTraits.c_Network(key, {0: 0.3})
+            made.answers = AnswerNeurons.KEYS
+            del made.connections[20, N.OPEN]
+            links = {(20, made.answers[0]): 0.5}
+            for job, place in zip(AnswerNeurons.ROLES, made.answers, strict=True):
+                made.nodes[place] = SimpleNamespace(key=place, bias=0.0, time_constant=1.0)
+                links[place, N.OPEN] = 1.0 if job == "own" else -1.0
+                links.update({(-one - 1, place): weight
+                              for one, weight in heard.get(job, {}).items()})
+            made.connections.update({ends: SimpleNamespace(
+                key=ends, weight=weight, enabled=True, innovation=1)
+                for ends, weight in links.items()})
+            return made
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_traits_of_the_trait_neurons(self, tmp_path: Path) -> None:
+        """What leads into a trait neuron is found with its job, and built into others."""
+        try:
+            dice, noise = random.Random(7), np.random.default_rng(7)
+
+            def Heard() -> dict[int, float]:
+                """Return some random inputs; networks differ in size."""
+                return {one: dice.gauss(0.0, 1.0)
+                        for one in dice.sample(range(self.INPUTS), dice.randint(1, 8))}
+
+            members = [self.c_Traced(key, own=Heard(), others=Heard(), noise=Heard())
+                       for key in range(900)]
+            hidden = Trait(((-7, 0, -1), (-4, 0, 1), (-2, 0, 1)), 0.1, 9.0, m_job="noise")
+            for member in members[::9]:
+                for source, weight in ((-2, 1.5), (-4, 1.5), (-7, -1.5)):
+                    ends = (source, member.answers[2])
+                    member.connections[ends] = SimpleNamespace(
+                        key=ends, weight=weight, enabled=True, innovation=1)
+            quality = noise.normal(0.5, 0.05, len(members))
+            quality += 0.07 * np.array([self.m_has(one, hidden) for one in members])
+            plan, pool = TrainingSettings("neat"), TraitPool()
+            store = TraitStore(tmp_path, ())
+            assert pool.m_look(members, quality, plan, 4, store) > 0
+            best = max(pool.m_traits, key=lambda one: one.m_sure)
+            assert best.m_job == "noise" and best.m_key().startswith("noise ")
+            assert {source for source, _, _ in best.m_links} <= {-7, -4, -2}
+            assert TraitWords.s_Job(best) == "Refuse noise" and best.m_weights
+            assert "refuse noise" in TraitWords.s_Long(best, (), 1000.0).lower()
+            carrier = next(one for one in members if self.m_has(one, best))
+            assert TraitReader.s_Of(carrier, [best])[0][1][-1] == carrier.answers[2]
+            assert Trait.s_FromDict(best.m_to_dict()) == best
+            fresh = self.c_Traced(5000, own={0: 1.0})
+            numbers = count(100)
+            injector = TraitInjector(lambda _: next(numbers), lambda *_: next(numbers))
+            assert not self.m_has(fresh, best) and injector.m_give(fresh, best)
+            assert self.m_has(fresh, best) and not injector.m_give(fresh, best)
+            chained = Trait(Trait.s_Sorted(((-9, 1, 1), (-11, 1, 1), (1, 0, 1)))[0], 0.1, 9.0,
+                            m_job="own", m_weights=(1.0, 1.0, 1.0),
+                            m_nodes=((0.1, 2.0, 1.0),))
+            assert injector.m_give(fresh, chained) and self.m_has(fresh, chained)
+            parent, child = copy.deepcopy(fresh), self.c_Traced(5001, own={0: 1.0})
+            child.nodes.update({21: SimpleNamespace(key=21, bias=0.0, time_constant=1.0)})
+            carriers = {one.m_key(): {parent.key: TraitReader.s_Match(TraitReader.s_Graph(
+                parent, TraitReader.s_Goal(parent, one.m_job) or N.OPEN), one) or ()}
+                for one in (best, chained)}
+            breeder = TraitBreeder([best, chained], carriers, 1.0,
+                                   lambda _: next(numbers), lambda *_: next(numbers))
+            assert breeder.m_pass(child, parent, child)
+            assert self.m_has(child, best) and self.m_has(child, chained)
         except Exception:
             raise
         finally:
@@ -314,7 +411,7 @@ class TestTraits:
                 assert page.m_open("speech", str(home.m_path)) and lists.m_turn(lists.TRAITS)
                 table = lists.m_traits.m_list.m_table
                 assert list(table.get_children()) == carried and carried[0] == mine.m_key()
-                assert table.item(mine.m_key(), "values")[1] == "D"
+                assert table.item(mine.m_key(), "values")[2] == "D"
                 assert page.m_turn(charts.TRAITS)
                 view = charts.m_traits
                 rows = view.m_list.m_table
@@ -348,7 +445,9 @@ class TestTraits:
             pass
 
     def test_in_a_real_training(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Every generation writes its traits, and a new round begins with none of the old."""
+        """Every generation writes its traits, and a new round begins with those of its
+        runner.
+        """
         try:
             pytest.importorskip("neat")
             special = Rounds.c_Quick(tmp_path, monkeypatch)
@@ -357,13 +456,18 @@ class TestTraits:
             plan.m_save(special.m_root.parent)
             step = ProgramStep(M.NEAT, 0.3)
             root = special.m_plan(TrainingProgram("real").m_add({"singing": step}))
+            runner, earlier = root.parent / "traits" / "singing.json", set()
             for turn in (1, 2):
                 home = StepFolder.s_Of(root, "singing", 1, turn)
                 home.m_order(step)
                 assert SpecialistRound.s_Work(home.m_path, tmp_path) == 0
                 read = TraitPool.s_Read(home.m_path)
                 assert read["generation"] >= 1 and read["traits"]
-                assert all(one.m_found <= read["generation"] for one in read["traits"])
+                kept = TraitStore(home.m_path, NetworkShape.s_Lookback()).m_load()
+                assert runner.is_file() and {one.m_key() for one in kept} == {
+                    one.m_key() for one in read["traits"]}
+                assert turn == 1 or earlier & {one.m_key() for one in kept}, "handed over"
+                earlier = {one.m_key() for one in kept}
         except Exception:
             raise
         finally:

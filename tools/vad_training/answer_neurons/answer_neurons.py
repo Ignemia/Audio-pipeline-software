@@ -4,6 +4,9 @@ from typing import Any
 
 import numpy as np
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.training_rating.utils import Rating_Groups
+
 
 class AnswerNeurons:
     """"Own sound" is to be on while the sound of the network is heard, "refuses voices" for other
@@ -19,6 +22,7 @@ class AnswerNeurons:
     NOISE: str = "noise"
     ROLES: tuple[str, ...] = (OWN, OTHERS, NOISE)
     SIGNS: dict[str, int] = {OWN: 1, OTHERS: -1, NOISE: -1}
+    NOTES: tuple[str, str, str] = ("Own sound", "Refuse voices", "Refuse noise")
     TITLES: dict[str, str] = {
         OWN: "own sound", OTHERS: "refuses voices", NOISE: "refuses noise"}
 
@@ -30,6 +34,50 @@ class AnswerNeurons:
                     for role, job in zip(AnswerNeurons.ROLES, jobs, strict=False)}
         except Exception as exc:
             raise ValueError(f"no job facts: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Loss(torch: Any, acts: Any, kinds: Any) -> Any:
+        """Return how far the trait neurons of every network are from their jobs, for gradient
+        training: acts is (networks, scenes, hops, 2 or 3) in (-1, 1), kinds (scenes, hops) a
+        specialist's labels. A job counts when the scenes have both sides of it.
+        """
+        try:
+            logit = N.LOGIT_GAIN * acts.float()
+            own, noise, others = kinds == 1, kinds == 0, kinds < 0
+            sides = ((own, noise | others), (others, own), (noise, own))
+            found = []
+            for place, (wanted, unwanted) in enumerate(sides[: acts.shape[-1]]):
+                if not bool(wanted.any()) or not bool(unwanted.any()):
+                    continue
+                part, plus = logit[..., place], torch.nn.functional.softplus
+                hit = (plus(-part) * wanted).sum(dim=(1, 2)) / wanted.sum()
+                miss = (plus(part) * unwanted).sum(dim=(1, 2)) / unwanted.sum()
+                found.append(0.5 * (hit + miss))
+            if not found:
+                return acts.new_zeros(acts.shape[0])
+            return torch.stack(found).mean(dim=0)
+        except Exception as exc:
+            raise ValueError(f"the jobs cannot be trained: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Measured(torch: Any, acts: Any, kinds: Any) -> list[dict[str, float]]:
+        """Return the job facts of every network; acts and kinds as for s_Loss."""
+        try:
+            groups = Rating_Groups(torch, kinds)
+            on = (acts.float() > 0.0).float()
+            counts = torch.einsum("nshr,gsh->nrg", on, groups).cpu().numpy()
+            held = groups.sum(dim=(1, 2)).cpu().numpy()
+            roles = AnswerNeurons.ROLES[: acts.shape[-1] if held[0] > 0 else 2]
+            jobs = [AnswerNeurons.s_Job(role, counts[:, place], held)
+                    for place, role in enumerate(roles)]
+            return [AnswerNeurons.s_Facts([job[network] for job in jobs])
+                    for network in range(len(counts))]
+        except Exception as exc:
+            raise ValueError(f"the jobs cannot be measured: {exc}") from exc
         finally:
             pass
 

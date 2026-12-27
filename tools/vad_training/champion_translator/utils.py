@@ -20,6 +20,7 @@ from tools.vad_training.round_clock import RoundClock
 from tools.vad_training.teacher_rating import TeacherRating
 from tools.vad_training.teacher_rating.utils import Teacher_Losses
 from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_settings import TrainingSettings
 
 SCENES: int = 64
 EXCERPT_HOPS: int = 150
@@ -27,6 +28,7 @@ RATE: float = 0.0078125
 IMITATION: float = 2.0
 VARIATION: float = 0.09375
 WARM_UP_STEPS: int = 20
+JOBS: float = TrainingSettings("gru").m_get("trait_jobs") / 100.0  # of the trait neurons
 
 
 def Translator_Pattern(folder: Path) -> Any:
@@ -98,6 +100,7 @@ def Translator_Exercise(
             losses = Teacher_Losses(torch, rule, answers, labels[pick, part], False)
             away = (answers - wanted)[:, :, K.BURN_IN_HOPS :, :told]
             losses = losses + IMITATION * (away**2).mean(dim=(1, 2, 3))
+            losses = losses + network.m_job_loss(labels[pick, part], JOBS)
             optimiser.zero_grad()
             losses.sum().backward()
             network.m_clip_gradients()

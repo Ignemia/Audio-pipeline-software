@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_translator.utils import (
     Translator_Exercise,
@@ -133,6 +134,8 @@ class ChampionTranslator:
             single = NetworkShape.s_IsSingle()
             full = GruConverter.s_ToEvolved(stored, pattern, sound)
             full = SpecialistFounder.s_Single(full) if single else full
+            plan, home = TrainingSettings("gru"), self.__m_link.m_path
+            AnswerWiring.s_Family([full], plan, home, True)
             layers = LayerDepthBuilder.s_Depth(full)
             teacher = GruPlayer(self.__m_torch, stored, train[0].device)
             began, copies = time.time(), {}
@@ -156,6 +159,7 @@ class ChampionTranslator:
                     self.s_Cut(small, links)
                     family.append(small)
                     limits.append(links)
+                AnswerWiring.s_Family(family, plan, home, True)
                 trained = Translator_Exercise(
                     self.__m_torch, family, teacher, train, judge.m_rule, screen / batches,
                     False, lambda: self.__m_obey(began),

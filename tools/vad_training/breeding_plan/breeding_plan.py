@@ -9,9 +9,11 @@ from tools.vad_training.chance_breeder import ChanceBreeder
 from tools.vad_training.mutation_drive import MutationDrive
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.quality_at_cost import QualityAtCost
+from tools.vad_training.run_activity import RunActivity
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
 from tools.vad_training.trait_pool import TraitPool
+from tools.vad_training.trait_store import TraitStore
 
 
 class BreedingPlan:
@@ -34,8 +36,10 @@ class BreedingPlan:
             MutationDrive(settings.m_get("strongest")).m_rank(
                 members, [getattr(one, ChanceBreeder.WORTH, one.fitness) for one in members])
             pool = TraitPool.s_Of(rules)
+            RunActivity.s_Say("searching for traits")  # its own stage, before breeding
             count = pool.m_look(
-                members, ChanceBreeder.s_Scores(-plain, goals), settings, generation)
+                members, ChanceBreeder.s_Scores(-plain, goals), settings, generation,
+                TraitStore(folder, NetworkShape.s_Lookback()))
             pool.m_save(folder, generation, NetworkShape.s_Lookback())
             return count
         except Exception as exc:

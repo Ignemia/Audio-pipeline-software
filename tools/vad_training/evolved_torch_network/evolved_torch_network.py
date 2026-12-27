@@ -6,6 +6,10 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.answer_neurons import AnswerNeurons
+from tools.vad_training.answer_wiring import AnswerWiring
+from tools.vad_training.evolved_torch_network.utils import Trait_Places
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import Population_Node_Layers, Population_Size
 
@@ -81,12 +85,45 @@ class EvolvedTorchNetwork:
             target = np.repeat(np.arange(places), self.__m_rows)
             back = (source[:, None] >= target[None, :]).astype(np.float32)
             self.__m_back: Any = torch.from_numpy(back).to(device)
+            self.m_traits: Any = None  # trait neurons in the last run, (.., .., .., 3)
+            self.__m_has_traits, self.__m_trait_rows, self.__m_signs = Trait_Places(
+                torch, self.__m_genomes, self.__m_slots, self.__m_inputs,
+                self.__m_row, device)
             self.__m_values: list[Any] = [
                 torch.tensor(value, device=device, requires_grad=True)
                 for value in (weights, bias, leak)
             ]
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize EvolvedTorchNetwork: {exc}") from exc
+        finally:
+            pass
+
+    def m_job_loss(self, kinds: Any, weight: float) -> Any:
+        """Return what the trait neurons miss of their jobs in the last run, per network,
+        times weight; kinds are the labels of the scenes of that run.
+        """
+        try:
+            if self.m_traits is None or weight <= 0.0:
+                return 0.0
+            burn = K.BURN_IN_HOPS
+            missed = AnswerNeurons.s_Loss(
+                self.__m_torch, self.m_traits[:, :, burn:], kinds[:, burn:])
+            return weight * missed * self.__m_has_traits
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_job_facts(self, kinds: Any, index: int) -> dict[str, float]:
+        """Return the job facts of one network in the last run; empty without trait neurons."""
+        try:
+            if self.m_traits is None or not float(self.__m_has_traits[index]):
+                return {}
+            burn = K.BURN_IN_HOPS
+            return AnswerNeurons.s_Measured(
+                self.__m_torch, self.m_traits[index : index + 1, :, burn:], kinds[:, burn:])[0]
+        except Exception:
+            raise
         finally:
             pass
 
@@ -158,6 +195,7 @@ class EvolvedTorchNetwork:
             leaks = leak[:, None].split(widths, dim=2)
             state = torch.zeros((*features.shape[:1], leak.shape[1]), device=bias.device)
             state = state.expand(len(self.__m_genomes), -1, -1)
+            picked = self.__m_trait_rows
 
             def Run(part: Any, before: Any) -> tuple[Any, Any]:
                 """Return the outputs of these hops and the neurons after them."""
@@ -169,7 +207,9 @@ class EvolvedTorchNetwork:
                             now, last = self.__m_gated_hop(heard_now, now, memory, onward, leaks)
                         else:
                             now, last = self.__m_plain_hop(heard_now, now, memory, onward, leaks)
-                        steps.append(last)
+                        steps.append(last if picked is None else torch.cat([
+                            last, now.gather(2, picked[:, None].expand(
+                                -1, now.shape[1], -1))], dim=2))
                         if self.__m_watched is not None:
                             self.__m_watched.append(now.detach())
                     return torch.stack(steps, dim=2), now
@@ -179,14 +219,17 @@ class EvolvedTorchNetwork:
                     pass
 
             if self.__m_segments < 2 or not torch.is_grad_enabled():
-                return Run(features, state)[0]
-            outputs = []
-            for part in features.chunk(self.__m_segments, dim=1):
-                made, state = torch.utils.checkpoint.checkpoint(
-                    Run, part, state, use_reentrant=False
-                )
-                outputs.append(made)
-            return torch.cat(outputs, dim=2)
+                found = Run(features, state)[0]
+            else:
+                outputs = []
+                for part in features.chunk(self.__m_segments, dim=1):
+                    made, state = torch.utils.checkpoint.checkpoint(
+                        Run, part, state, use_reentrant=False
+                    )
+                    outputs.append(made)
+                found = torch.cat(outputs, dim=2)
+            self.m_traits = None if picked is None else found[..., N.OUTPUT_COUNT :]
+            return found[..., : N.OUTPUT_COUNT]
         except Exception as exc:
             raise RuntimeError(f"network run failed: {exc}") from exc
         finally:
@@ -337,6 +380,9 @@ class EvolvedTorchNetwork:
                 weights.clamp_(-self.WEIGHT_LIMIT, self.WEIGHT_LIMIT)
                 bias.clamp_(*self.__m_limits)
                 leak.clamp_(1.0 / self.TIME_CONSTANT_MAX, 1.0)
+                for where, sign in self.__m_signs:  # trait neurons keep what they do
+                    weights[where] = sign * (sign * weights[where]).clamp(
+                        min=AnswerWiring.LEAST)
                 for value, places, kept in self.__m_fixed:
                     value[places] = kept
             return True

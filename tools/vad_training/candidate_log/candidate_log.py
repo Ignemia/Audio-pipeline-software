@@ -58,6 +58,8 @@ class CandidateLog:
         try:
             values = {part: {name: value.detach().cpu() for name, value in
                              child.m_values[part].items()} for part in ("gru", "head")}
+            if "traits" in child.m_values:
+                values["traits"] = child.m_values["traits"]
             buffer = io.BytesIO()
             TorchModuleHost().m_require("torch").save(values, buffer)
             return EvolutionRunFolder.s_Write(path, buffer.getvalue()).is_file()

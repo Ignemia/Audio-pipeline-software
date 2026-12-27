@@ -11,7 +11,6 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
-from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.breeding_plan import BreedingPlan
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -48,6 +47,7 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
 from tools.vad_training.training_settings import TrainingSettings
+from tools.vad_training.trait_injector import TraitInjector
 
 
 class FormantNeatTrainer:
@@ -196,7 +196,7 @@ class FormantNeatTrainer:
             rule = self.__m_rating
             maker = TorchModuleHost().m_require("tools.vad_training.generation_errors")
             errors = maker.GenerationErrors(rule, evaluator)
-            evaluator.m_jobs = AnswerWiring.s_Prepare(
+            evaluator.m_jobs = TraitInjector.s_Begin(
                 members, self.__m_living.config.genome_config, settings, self.__m_folder,
                 self.__m_generation)
             errors.m_test(members, groups, self.__m_batches, self.__m_link)

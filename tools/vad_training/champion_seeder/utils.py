@@ -69,7 +69,7 @@ def Champion_Grow_Gru(
         depth = sum(1 for name in gru if name.startswith("weight_ih"))
         if units < old or layers != depth:
             return None
-        grown: dict[str, Any] = {"gru": {}, "head": {"bias": head["bias"].clone()}}
+        grown: dict[str, Any] = {**stored, "gru": {}, "head": {"bias": head["bias"].clone()}}
         for name, value in gru.items():
             blocks = []
             for gate in range(GATES):
@@ -98,7 +98,7 @@ def Champion_Grow_Gru(
 def Champion_Vary_Gru(torch: Any, values: dict[str, Any], step: float) -> dict[str, Any]:
     """Return a slightly changed copy of a GRU's values."""
     try:
-        varied: dict[str, Any] = {}
+        varied: dict[str, Any] = dict(values)  # what else it holds stays
         for part in ("gru", "head"):
             varied[part] = {}
             for name, value in values[part].items():
