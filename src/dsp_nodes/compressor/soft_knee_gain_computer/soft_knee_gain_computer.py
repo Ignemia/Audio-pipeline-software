@@ -45,7 +45,7 @@ class SoftKneeGainComputer:
                 np.copyto(work, DspConstants.ZERO, where=selected)
             else:
                 half_w = DspConstants.HALF * float(knee_db)
-                two_w = CompressorConstants.TWO_FACTOR * float(knee_db)
+                two_w = 2.0 * float(knee_db)
                 np.add(work, half_w, out=tmp)
                 np.square(tmp, out=tmp)
                 np.multiply(inv_slope, tmp, out=tmp)
@@ -144,7 +144,7 @@ class SoftKneeGainComputer:
                 DspConstants.ZERO,
                 inv_slope
                 * ((delta + half_w) ** 2)
-                / (CompressorConstants.TWO_FACTOR * float(knee_db)),
+                / (2.0 * float(knee_db)),
             )
         except Exception:
             return DspConstants.ZERO

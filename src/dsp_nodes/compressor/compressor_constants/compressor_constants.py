@@ -52,9 +52,12 @@ class CompressorConstants:
     DEFAULT_SIDECHAIN_HPF_HZ: float = 100.0
     DEFAULT_AUTO_RELEASE: bool = True
 
+    # Detector-only high-pass against rumble and plosives (compressor_and_limiter.md §3.1)
     SC_HPF_ORDER: int = 2
     SC_HPF_MIN_ACTIVE_HZ: float = 5.0
 
+    # Upward compression, the whisper lift (§3.6): slow RMS window, activation threshold, then
+    # full lift above FLOOR that tapers to none at CUTOFF (room noise), slow in and fast out
     UPWARD_RMS_WINDOW_MS: float = 28.0
     UPWARD_THRESH_DB: float = -24.0
     UPWARD_FLOOR_DB: float = -50.0
@@ -63,10 +66,16 @@ class CompressorConstants:
     UPWARD_RELEASE_OUT_MS: float = 10.0
     UPWARD_MIN_RATIO: float = 1.0
 
+    # PDR = program-dependent release (§3.5): a second, slow release stage charges over
+    # CHARGE_RATIO x release (at least CHARGE_MIN) and lets go over SLOW_RATIO x release
     PDR_CHARGE_MIN_MS: float = 35.0
     PDR_CHARGE_RATIO: float = 0.5
     PDR_SLOW_RATIO: float = 4.5
 
+    # Basic macros (§7.2). Yell tame t in percent, f = t / 100: threshold = BASE - SLOPE * t dB,
+    # ratio = BASE + LIN * f + QUAD * f * f (LIN and QUAD are the linear and squared terms),
+    # attack = BASE - SPAN * f ms. Upward ratio = 1 + SLOPE * whisper boost in dB. Makeup =
+    # WEIGHT x the gain reduction at NOMINAL_SPEECH_REF + BIAS + target volume, clamped
     BASIC_PCT_DIVISOR: float = 100.0
     BASIC_THRESH_BASE_DB: float = -16.0
     BASIC_THRESH_SLOPE_DB: float = 0.06
@@ -94,7 +103,6 @@ class CompressorConstants:
     CURVE_MAX_DB: float = 0.0
     CURVE_POINTS: int = 61
     MIN_TAPER_SPAN_DB: float = 1e-6  # keeps the upward taper division finite
-    TWO_FACTOR: float = 2.0
 
     MSG_INVALID_THRESH: str = (
         f"thresh must be finite within [{MIN_THRESH_DB}, {MAX_THRESH_DB}] dBFS"
