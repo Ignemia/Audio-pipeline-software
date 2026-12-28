@@ -1,9 +1,11 @@
 """Concrete PortAudio / WASAPI adapter backed by sounddevice."""
 
+from contextlib import suppress
 from typing import Any
 
 from src.audio.device_constants import DeviceConstants
 from src.audio.i_audio_backend_provider import IAudioBackendProvider
+from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.win32 import WindowsComApartmentScope
 
 
@@ -107,13 +109,20 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
             pass
 
     def m_refresh_backend(self) -> bool:
-        """Terminate and re-initialize PortAudio to pick up newly attached hardware."""
+        """Terminate and re-initialize PortAudio to pick up newly attached hardware.
+
+        Refused while a stream is open: PortAudio would free it under its owner.
+        """
         try:
             sd = self.__m_import_sounddevice()
             if sd is None:
                 return False
-            with WindowsComApartmentScope():
-                sd._terminate()  # type: ignore[attr-defined]
+            with SoundDeviceManagedStream.LIBRARY_LOCK, WindowsComApartmentScope():
+                if SoundDeviceManagedStream.s_HasOpenStream():
+                    return False
+                # Fails when the last _initialize failed: PortAudio is then already down.
+                with suppress(Exception):
+                    sd._terminate()  # type: ignore[attr-defined]
                 sd._initialize()  # type: ignore[attr-defined]
                 return True
         except Exception:

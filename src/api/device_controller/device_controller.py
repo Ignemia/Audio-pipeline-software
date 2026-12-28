@@ -166,10 +166,10 @@ class DeviceController(BaseApiController):
                 """Force a PortAudio device rescan."""
                 return discovery.m_scan_devices(force_refresh=True)
 
-            if self.__m_refresh_guard is not None:
-                self.__m_refresh_guard(scan_devices)
-            else:
-                scan_devices()
+            guard = self.__m_refresh_guard
+            scan_res = guard(scan_devices) if guard is not None else scan_devices()
+            if isinstance(scan_res, ServiceResult) and scan_res.m_is_err():
+                return ServiceResult.s_Err(scan_res.m_get_message())
             return ServiceResult.s_Ok(
                 self.__m_build_device_payload(),
                 ControllerConstants.MSG_DEVICES_REFRESHED,

@@ -69,7 +69,7 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     ) -> ServiceResult[IManagedAudioStream]:
         """Instantiate sounddevice.InputStream with mono/stereo and host-blocksize fallbacks."""
         try:
-            with WindowsComApartmentScope():
+            with SoundDeviceManagedStream.LIBRARY_LOCK, WindowsComApartmentScope():
                 sd_res = self.__m_resolve_sounddevice_module()
                 sd = sd_res.m_get_data()
                 if sd_res.m_is_err() or sd is None:
@@ -155,7 +155,7 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     ) -> ServiceResult[IManagedAudioStream]:
         """Open sounddevice.OutputStream, falling back from the requested channels to mono."""
         try:
-            with WindowsComApartmentScope():
+            with SoundDeviceManagedStream.LIBRARY_LOCK, WindowsComApartmentScope():
                 sd_res = self.__m_resolve_sounddevice_module()
                 sd = sd_res.m_get_data()
                 if sd_res.m_is_err() or sd is None:

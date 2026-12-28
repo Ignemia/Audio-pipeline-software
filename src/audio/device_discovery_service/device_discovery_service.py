@@ -77,12 +77,17 @@ class DeviceDiscoveryService:
             pass
 
     def m_scan_devices(self, force_refresh: bool = False) -> ServiceResult[list[AudioDeviceInfo]]:
-        """Query backend, filter to preferred host API, probe sample rates, and cache."""
+        """Query backend, filter to preferred host API, probe sample rates, and cache.
+
+        The cached list stays as it is when the backend cannot be refreshed or does not answer.
+        """
         try:
-            if force_refresh:
-                self.__m_backend.m_refresh_backend()
+            if force_refresh and not self.__m_backend.m_refresh_backend():
+                return ServiceResult.s_Err(DeviceConstants.MSG_REFRESH_FAILED)
 
             host_apis = self.__m_backend.m_query_host_apis()
+            if not host_apis:
+                return ServiceResult.s_Err(DeviceConstants.MSG_NO_BACKEND)
             raw_devices = self.__m_backend.m_query_devices()
             def_in, def_out = self.__m_backend.m_get_default_indices()
 

@@ -2,7 +2,8 @@
 
 import math
 import threading
-from typing import Any
+import weakref
+from typing import Any, ClassVar
 
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.dsp_math import DspConstants
@@ -14,15 +15,38 @@ class SoundDeviceManagedStream(IManagedAudioStream):
 
     PortAudio frees the stream while it closes it, so m_is_active and m_close exclude each other:
     a status request can ask from any thread without reading freed memory.
+
+    PortAudio also frees every open stream when it is re-initialised. Whoever opens a stream or
+    re-initialises PortAudio holds LIBRARY_LOCK, and nobody re-initialises it while
+    s_HasOpenStream is true.
     """
+
+    LIBRARY_LOCK: ClassVar[threading.RLock] = threading.RLock()
+    OPEN_STREAMS: ClassVar["weakref.WeakSet[SoundDeviceManagedStream]"] = weakref.WeakSet()
 
     def __init__(self, stream: object) -> None:
         """Wrap raw sounddevice stream handle."""
         try:
             self.__m_stream: Any = stream
             self.__m_close_lock: threading.Lock = threading.Lock()
+            self.__m_is_open: bool = True
+            with SoundDeviceManagedStream.LIBRARY_LOCK:
+                SoundDeviceManagedStream.OPEN_STREAMS.add(self)
         except Exception as exc:
             raise RuntimeError(f"Failed wrapping stream: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_HasOpenStream() -> bool:
+        """Return True while any stream of this process is not closed yet."""
+        try:
+            with SoundDeviceManagedStream.LIBRARY_LOCK:
+                return any(
+                    stream.__m_is_open for stream in SoundDeviceManagedStream.OPEN_STREAMS
+                )
+        except Exception:
+            return True
         finally:
             pass
 
@@ -57,7 +81,7 @@ class SoundDeviceManagedStream(IManagedAudioStream):
         except Exception:
             return False
         finally:
-            pass
+            self.__m_is_open = False
 
     def m_is_active(self) -> bool:
         """Return True when PortAudio stream is running; waits while it is being closed."""
