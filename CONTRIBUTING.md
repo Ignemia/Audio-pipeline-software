@@ -83,7 +83,7 @@ We use `ruff`, `pyrefly`, and our custom AST standards suite (`tests/architectur
 ```bash
 # Run Python linting & type checking (0 errors / 0 warnings)
 ruff check .
-pyrefly check --enabled-ignores pyre .
+pyrefly check .
 
 # Run architecture & coding standards guards
 pytest tests/architecture/ -q
@@ -113,14 +113,14 @@ npm --prefix frontend run build
 | A helper without audio (background thread, file, download, command, reading options and numbers) | `src/common/`; Windows calls go to `src/win32/`. In the web app: `workstation/apiValues.ts`, `polling.ts`, `modelsApi.ts` |
 | A shared formula, filter, window, or conversion | `src/dsp_math/` (one class per file; never re-implement `log10`, FFT, window or filter design elsewhere: `tests/architecture/test_no_ad_hoc_math_guard.py` fails if you do) |
 | A gain, ceiling, or level-staging step | `src/dsp_output_controls/` |
-| A new node or filter | `src/dsp_nodes/<node>/` plus one `CatalogEntry` in `default_node_catalog.py` and a `NodeIds` constant; add the `__init__.py` CLI entry so it runs offline |
+| A new node or filter | `src/dsp_nodes/<node>/` plus one `CatalogEntry` in `default_node_catalog/default_node_catalog.py` and a `NodeIds` constant; add the `__init__.py` CLI entry so it runs offline |
 | A new contract or capability interface | `src/dsp_core/` |
 | Graph or pipeline behaviour | `src/dsp_graph/` |
 | HTTP, device, settings, telemetry code | host packages; they must depend on capability interfaces, never on concrete node classes |
 
 ### Make a node's bypass click-free
 
-A node whose output differs from its input should fade when it is switched off or on. Skip this only when the bypass must act at once (`speech_gate`, `input`).
+A node whose output differs from its input should fade when it is switched off or on. Every implemented node does; only the placeholder nodes switch at once.
 
 1. **Install the fade** in the constructor, after `super().__init__`:
    ```python
