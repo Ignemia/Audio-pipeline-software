@@ -59,14 +59,14 @@ class CliArgumentParser:
 
     @staticmethod
     def s_Parse(prog: str, argv: list[str]) -> ServiceResult[CliRequest | None]:
-        """Return ServiceResult[CliRequest]; help requests return ok(None, help_text)."""
+        """Return ServiceResult[CliRequest]; help requests give ok(None), argparse printed."""
         try:
             parser = CliArgumentParser.c_Build(prog)
             try:
                 ns = parser.parse_args(argv)
             except ArgparseExitError as exc:
                 if exc.m_status == 0:
-                    return ServiceResult.s_Ok(None, parser.format_help())
+                    return ServiceResult.s_Ok(None, "")  # argparse has already printed the help
                 return ServiceResult.s_Err(exc.m_message, code=StatusCode.INVALID_PARAMETER)
             return CliArgumentParser.c_Validate(ns)
         except Exception as exc:

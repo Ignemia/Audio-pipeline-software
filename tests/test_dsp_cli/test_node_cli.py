@@ -43,6 +43,7 @@ class TestEntryPoints:
             proc = CliTestHelper.s_RunEntry("gate", ["--help"], tmp_path)
             assert proc.returncode == CliExitCode.OK.value
             assert "--input" in proc.stdout
+            assert proc.stdout.count("usage:") == 1
         except Exception:
             raise
         finally:
