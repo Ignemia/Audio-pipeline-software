@@ -1,4 +1,4 @@
-# Who ResonantAudio is for
+# Who Simply Voice is for
 
 These six people guide our decisions. They are examples, not a limit: if you talk into a microphone, the app is for you too. Each one has a story, what they need, and a test scenario (`MANUAL_TESTING_PLAN.md`, Test Case 28).
 

@@ -225,7 +225,7 @@ The sources define an attenuation limit (DeepFilterNet `--atten-lim-db`, DPDFNet
 | Keyboard, construction, street | unlimited |
 | Open speakers | unlimited, with `aec` upstream |
 
-## 8. Mapping to ResonantAudio
+## 8. Mapping to Simply Voice
 
 - Node `denoise` (a passthrough stub at the time of writing) under `src/dsp_nodes/`, registered through `NodeRegistry`, default position after `aec`.
 - Fixed hop framing: `MonoHopFramer`. STFT: `StftFrameProcessor` and `WindowFactory` in `src/dsp_math` (DPDFNet needs the Vorbis window; FastEnhancer a Hann window with overlap normalisation at a 320-sample hop).

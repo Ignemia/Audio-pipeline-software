@@ -50,7 +50,7 @@ $$\varphi = \operatorname{clamp}\!\left(\frac{t - t_r}{N / f_s},\; 0,\; 1.5\righ
 
 With 2 ms scheduling jitter the worst error is 21–26 ppm (raw 628–820 ppm) and the minimum margin 8.8 ms (raw 5.4 ms). With 384-sample pushes at 8 ms mic periods the error is 10–14 ppm (raw 57–71 ppm) at a ~14 ms margin. The post-read fill varies by up to one mic period because the producer's own burst phase is no longer locked by the alias; this is real buffering, not estimator error.
 
-## 5. Mapping to ResonantAudio
+## 5. Mapping to Simply Voice
 
 | Module | Class / constant | Role |
 | :--- | :--- | :--- |

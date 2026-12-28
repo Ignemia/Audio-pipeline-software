@@ -1,6 +1,6 @@
 # DSP Research Dossier: Shared Dynamics Primitives & Brickwall `SafetyLimiter` (`Task 12-000`)
 
-> **Target ResonantAudio Components**: `src/dsp_math/` (`DspUnitConverter.db_to_linear_into`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`) & `src/dsp_output_controls/` (`SafetyLimiter`) — Milestone 12, Task `12-000`  
+> **Target Simply Voice Components**: `src/dsp_math/` (`DspUnitConverter.db_to_linear_into`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`) & `src/dsp_output_controls/` (`SafetyLimiter`) — Milestone 12, Task `12-000`  
 > **Companion Dossier**: [`compressor_and_limiter.md`](./compressor_and_limiter.md) (Full Vocal Compression, Limiter & Preset Physics)  
 > **Status**: Complete (Numerically Benchmarked & Verified in Python 3.12)
 
@@ -96,7 +96,7 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
 
 ---
 
-## 5. Direct Mapping to ResonantAudio Classes (`Task 12-000`)
+## 5. Direct Mapping to Simply Voice Classes (`Task 12-000`)
 
 | Library | Module Path | Class & Contract (`->` non-`None` returns) | Unit Test Target |
 | :--- | :--- | :--- | :--- |

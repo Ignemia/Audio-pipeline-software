@@ -1,6 +1,6 @@
 # Licensing
 
-ResonantAudio is Copyright (C) 2026 Ignemia. There are two versions, and they are licensed differently.
+Simply Voice is Copyright (C) 2026 Ignemia. There are two versions, and they are licensed differently.
 
 | | Python version (this repository) | Rust version (planned) |
 |---|---|---|

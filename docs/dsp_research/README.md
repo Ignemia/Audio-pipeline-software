@@ -1,9 +1,9 @@
-# ResonantAudio — DSP Academic & Specialist Research Library
+# Simply Voice — DSP Academic & Specialist Research Library
 
-This folder is the **mandatory engineering reference library** for every DSP filter, conditioning stage, analyzer, and audio algorithm in **ResonantAudio**.
+This folder is the **mandatory engineering reference library** for every DSP filter, conditioning stage, analyzer, and audio algorithm in **Simply Voice**.
 
 > **Mandatory Operating Rule (see [`AGENTS.md`](../../AGENTS.md))**:
-> Every single filter in ResonantAudio **MUST** have a dedicated, source-cited research dossier in `docs/dsp_research/` backed by trustworthy peer-reviewed academic papers (IEEE, JAES/AES, Acta Acustica, EURASIP, arXiv, or standard DSP textbooks) and/or authoritative specialist documentation (ITU-T, ITU-R, EBU, WebRTC, SpeexDSP, FabFilter, Shure, DPA, iZotope). Those sources are **imperative** to how each filter's equations, detector topologies, stability guards, and scenario-specific default presets are designed and implemented.
+> Every single filter in Simply Voice **MUST** have a dedicated, source-cited research dossier in `docs/dsp_research/` backed by trustworthy peer-reviewed academic papers (IEEE, JAES/AES, Acta Acustica, EURASIP, arXiv, or standard DSP textbooks) and/or authoritative specialist documentation (ITU-T, ITU-R, EBU, WebRTC, SpeexDSP, FabFilter, Shure, DPA, iZotope). Those sources are **imperative** to how each filter's equations, detector topologies, stability guards, and scenario-specific default presets are designed and implemented.
 
 ---
 
@@ -13,7 +13,7 @@ This folder is the **mandatory engineering reference library** for every DSP fil
 2. **Mathematical & Algorithmic Foundations**: Exact equations, filter orders, window/frame geometry, and state machines.
 3. **Failure Modes & Stability Guards**: Edge cases (crest ripple, hysteresis latch-up, double-talk divergence, stationary bias, howling, NaN/Inf).
 4. **Specialist-Recommended Default Settings Matrix**: Quantitative defaults across real-world environments (quiet studio, untreated desk/PC fans, far-field mic, noisy/construction, open speakers).
-5. **Direct Mapping to ResonantAudio Classes**: Exact class, constant, enum, and preset mappings in `src/dsp_nodes/`, `src/dsp_math/` and `docs/plans/`.
+5. **Direct Mapping to Simply Voice Classes**: Exact class, constant, enum, and preset mappings in `src/dsp_nodes/`, `src/dsp_math/` and `docs/plans/`.
 
 ---
 
@@ -27,7 +27,7 @@ This folder is the **mandatory engineering reference library** for every DSP fil
 | **M21 (KD-010)** | `output` (server output sink) | Sawtooth-free fill estimate for the output ASRC (timestamped device reads, seqlock) | [`output_fill_estimator.md`](./output_fill_estimator.md) | 🟢 **Complete** | Adriaensen (2005/2012 LAC), PortAudio time info, Linux seqlock |
 | **M11.2 (Step 2)** | `aec` (`BulkDelayEstimator`) | Adaptive Delay Re-Unlock, DTD vs. Channel-Change Escalation & Tail-Edge Recovery | [`aec_delay_estimation.md`](./aec_delay_estimation.md) | 🟢 **Complete** | Knapp & Carter (1976), Brandstein & Silverman (1997), Chen, Benesty & Huang (2006), Bershad & Tourneret (2006), Gänsler et al. (1996), Benesty et al. (2001), Hänsler & Schmidt (2004), Ochiai et al. (1977), WebRTC AEC3 Delay Estimator, ITU-T G.168 / P.340 |
 | **M11.2 (Step 3)** | `aec` (`Howl`, `PostFilter`) | DTD-Independent Emergency Howl Override & Render-Envelope RES Fallback | [`aec_howl_and_res_fallback.md`](./aec_howl_and_res_fallback.md) | 🟢 **Complete** | van Waterschoot & Moonen (2010 JAES / 2011 Proc. IEEE), Khoubrouy et al. (2015), Faller & Chen (2005), Gustafsson et al. (2002), Valin (2007), WebRTC AEC3 `ResidualEchoEstimator`, ITU-T P.340 / G.168 |
-| **M11.2 (Step 4)** | `dsp_graph`, `config`, `dsp_math` | Per-Node dBFS Metering, `KD-003` Shadow Reset & Set-Based Schema V3 Migration | [`pipeline_metering_and_lifecycle.md`](./pipeline_metering_and_lifecycle.md) | 🟢 **Complete** | AES17-2020, ITU-R BS.1770-5, IEC 61606, ResonantAudio DIP Library Dependency Contract |
+| **M11.2 (Step 4)** | `dsp_graph`, `config`, `dsp_math` | Per-Node dBFS Metering, `KD-003` Shadow Reset & Set-Based Schema V3 Migration | [`pipeline_metering_and_lifecycle.md`](./pipeline_metering_and_lifecycle.md) | 🟢 **Complete** | AES17-2020, ITU-R BS.1770-5, IEC 61606, Simply Voice DIP Library Dependency Contract |
 | **M10** | `hpf` | Butterworth & Variable-Q High-Pass Filter | [`high_pass_filter.md`](./high_pass_filter.md) | 🟢 **Complete (rev. 2, audited 2026-12-07)** | Bristow-Johnson W3C Audio EQ Cookbook (2021), Smith CCRMA *Intro to Digital Filters*, SciPy, Zölzer *DAFX* (2011), Välimäki & Reiss (2016), Linkwitz (1976), Cecchi et al. (2023), Wishnick DAFx-14 (2014), Laroche JAES (2007), Välimäki & Laakso TSP (1998), Simper (2013 TPT-SVF), Zavalishin, Lazzarini & Timoney (2022), WebRTC APM HPF, Baken (2000), Neumann U 87 Ai, Knowles AN-21, Shiota et al. (2015) |
 | **M10 (KD-020)** | `hpf` | Waiting Slope Change Lost on Reset | [`hpf_slope_latch_reset.md`](./hpf_slope_latch_reset.md) | 🟢 **Complete, fixed 2026-12-19** | CLAP `reset()` contract, JUCE `SmoothedValue`, project measurements |
 | **M10 (KD-021)** | `hpf`, `gate`, `comp`, `limiter`, `aec` | Click-Free Node Bypass (Thump & Click) | [`hpf_bypass_transients.md`](./hpf_bypass_transients.md) | 🟢 **Complete (rev. 2), fixed 2026-12-19** | LV2 `lv2:enabled`, Steinberg VST 3, CLAP `params.h`, Wishnick DAFx-14 (2014), Fink, Holters & Zölzer DAFx-16 (2016), `beamer-core` `BypassHandler`, Smith CCRMA (transient response), JUCE `processBlockBypassed`, Välimäki & Laakso (1998), project measurements |

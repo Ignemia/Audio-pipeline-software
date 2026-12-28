@@ -1,14 +1,14 @@
-# ResonantAudio *(Working Title — Python POC)*
+# Simply Voice *(Python POC)*
 
 > **Real-Time Modular Microphone Audio Processing Pipeline**  
 > *Python Prototype & Proof of Concept for a High-Performance Rust Implementation.*
 
 > [!NOTE]
 > **About the Name & Development Workflow**  
-> - **Placeholder Name**: *ResonantAudio* is just an AI-generated working title used for prototyping so there is something concrete to reference. An original, creative name will be chosen during the Rust migration.  
+> - **Name**: the application is called *Simply Voice*, written *SimplyVoice* where a space is not possible. Until December 2026 it used the placeholder name *ResonantAudio*.  
 > - **How This Is Built**: Built via **agentic coding**—primarily **Google Gemini**, with **Claude** and **Qwen** helping occasionally (especially when Gemini tokens run low). I stay hands-on across the pipeline, enforcing strict code-quality standards and reviewing plans and UML diagrams (`docs/plans/`) so it stays clean.
 
-ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor, AI denoise and a graphic EQ with live spectrum), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
+Simply Voice captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor, AI denoise and a graphic EQ with live spectrum), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
 
 > [!IMPORTANT]
 > **Status (2026-12-21): first pre-alpha release, [`v0.1.0-pre-alpha.1`](./docs/releases/v0.1.0-pre-alpha.1.md).** Python POC, Phases 1–3 of 5 completed (some manual hardware checks are in [`BACKLOG.md`](./BACKLOG.md)). Phase 3 nodes `mic_input`, `virtual_output`, `aec`, `hpf`, `gate`, `comp`, `limiter` and `speech_gate` are implemented; M13 also ships the push-to-talk hook and the model download; the own-CNN toolchain is built but not trained yet. Live status: [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) and the docs deck (`docs/plans/index.html`).
@@ -17,7 +17,7 @@ ResonantAudio captures raw microphone input, runs it through a user-rewirable DS
 
 ## 💡 Motivation & Background
 
-ResonantAudio was born out of frustration with the current state of consumer and prosumer microphone software:
+Simply Voice was born out of frustration with the current state of consumer and prosumer microphone software:
 
 - **The SteelSeries Sonar Trap**: I used SteelSeries GG Sonar for a long time for its vocal processing, but wanting to abandon the brand and bloatware revealed a desert of alternatives.
 - **Overcomplicated & Archaic Alternatives**: Tools like VoiceMeeter Banana/Potato are notoriously confusing and difficult to configure for everyday voice chat.
@@ -25,7 +25,7 @@ ResonantAudio was born out of frustration with the current state of consumer and
 - **Hardware Ecosystem Blindspots**: High-end headsets (like new models from Sony) don't ship with dedicated microphone DSP processing software; USB microphone companion apps often completely drop feature support when you plug into an audio interface via XLR.
 - **Expensive or Non-Existent Solutions**: Professional broadcast audio software is either locked behind expensive subscription paywalls, tied to proprietary hardware, or overly complex.
 
-**ResonantAudio's Mission**: Create a clean, lightweight microphone processing app that **very simply just works** out of the box—no bloatware, no multi-hour setup guides, zero hardware lock-in, and full freedom to change every single setting, audition individual effects, and rewire the processing pipeline in a visual node graph.
+**Simply Voice's Mission**: Create a clean, lightweight microphone processing app that **very simply just works** out of the box—no bloatware, no multi-hour setup guides, zero hardware lock-in, and full freedom to change every single setting, audition individual effects, and rewire the processing pipeline in a visual node graph.
 
 ---
 
@@ -88,9 +88,10 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ⚪ Dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
 
 ### Workstation GUI (`frontend/webapp/`, served by `main.py`)
+- 🟡 **New look and the name Simply Voice** (M-GUI): Graph view, Stats, Settings and Compare as tabs, and node settings in sub-tabs. The right-click menu is provisional.
 - ✅ Vue 3 + Vite + TypeScript + Stylus node-graph canvas: drag-and-drop nodes, adaptive pin docking, Bezier patch cables, Basic/Advanced popups for every node.
 - ✅ Click-to-audition: input, output, single-node solo and shift-click multi-node chains with 5 ms crossfades.
-- ✅ Dual-track A/B recorder (raw vs. processed) with a side-by-side review page.
+- ✅ Dual-track A/B recorder (raw vs. processed), compared side by side on the **Compare** tab.
 - ✅ Live meters (peak/RMS, gain reduction, gate state, speech probability) polled from `/api/telemetry/snapshot`.
 - ✅ Settings persistence (atomic `settings.json`, schema migration, export/import) and an isolated `--test-env` mode that locks unimplemented nodes.
 
@@ -124,14 +125,14 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 | File | Content |
 | :--- | :--- |
 | [`docs/USER_STORIES.md`](./docs/USER_STORIES.md) | Who the app is for: six people, their needs and when we have succeeded |
-| [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) | Roadmap: 5 phases / 21 milestones, task checklists, hardware verification checklist, session pointer |
+| [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) | Roadmap: 5 phases / 22 milestones, task checklists, hardware verification checklist, session pointer |
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Threads, ring buffers, DAG services, audition matrix, output routing, source tree and library rules |
 | [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) | Algorithms, equations and parameters of every node |
 | [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md) | Workstation UI, node canvas, popups, REST routes used by the webapp |
 | [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) | Research grounding (DOIs/URLs) required before any DSP stage is planned |
 | [`docs/plans/`](./docs/plans/) | Plan documents per milestone/task (as-built and in-review); deck data in `docs/deck_data/plans/` |
 | [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC28) and the `--test-env` guide |
-| [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-066`) and deferred improvements |
+| [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-067`) and deferred improvements |
 | [`BACKLOG.md`](./BACKLOG.md) | Finished work whose manual hardware tests were deferred; report bugs in it as GitHub issues |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Change history |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Setup, quality gates, test-writing rules, commit signing |
@@ -191,7 +192,7 @@ To start the server by hand instead:
 | *(none)* | `RuntimeLog` keeps only DEBUG, ERROR and CRITICAL entries (with call stacks), written every 10 s and at exit to `debug_probes/logs/`; a clean run writes nothing. |
 | `--dev` | Keeps every log severity (timestamps carry the UTC offset) and enables `/api/debug/status`, `/api/debug/log/tail` and `/api/debug/mark`. The log records devices, API actions, output-sink underruns, DSP deadline misses, gate and speech-gate edges, GC pauses, CPU load and node faults (see CONTRIBUTING). |
 | `--telemetry` | **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK.** Adds a 10 Hz telemetry trace and agent-requested bit-exact audio captures (`POST /api/debug/samples`) in `debug_probes/`. It adds work to the audio path while a capture is armed and stores recordings of your voice and room **unencrypted** on disk. Use it only on a development machine, never during a live broadcast or call. |
-| `--debug-dir <dir>` | Moves the output (also `RESONANT_AUDIO_DEBUG_DIR`); default `./debug_probes/` (git- and docker-ignored). |
+| `--debug-dir <dir>` | Moves the output (also `SIMPLY_VOICE_DEBUG_DIR`); default `./debug_probes/` (git- and docker-ignored). |
 
 See [`CONTRIBUTING.md`](./CONTRIBUTING.md) (*Logging and debugging with probes*) and [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md).
 There is no desktop window yet: the GUI is the browser workstation served by the HTTP server (`-hl` only suppresses the startup hint).
@@ -237,7 +238,7 @@ CI: `.github/workflows/tests.yml` (lint; Windows Python 3.12–3.14 required, Wi
 | **POC Phase 1** | Scaffolding, HTTP server, settings store, telemetry endpoint (M01–M04) | ✅ Implemented |
 | **POC Phase 2** | Devices, ring buffers, monitor, telemetry, DAG, audition, A/B recorder (M05–M08) | ✅ Implemented |
 | **POC Phase 3** | Core vocal DSP nodes (M09–M13) | ✅ Implemented (own CNN training deferred) |
-| **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC (M14–M17) | 🟡 EQ with live spectrum (M14/M15) and AI denoise (M16) implemented |
+| **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC, new GUI (M14–M17, M-GUI) | 🟡 EQ with live spectrum (M14/M15), AI denoise (M16) and the new GUI (M-GUI) implemented |
 | **POC Phase 5** | Multi-instance nodes, script node, MCP server, presets, packaging (M18–M21) | 🟡 21-001A and 21-002A landed |
 | **Rust** | `cpal` + `rtrb` native MVP, then cross-platform | ⚪ Documentation only ([`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md)) |
 

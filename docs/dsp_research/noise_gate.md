@@ -1,6 +1,6 @@
 # DSP Research Dossier: Vocal Noise Gates, Downward Expanders & Adaptive Noise Floor Tracking
 
-> **Target ResonantAudio Node**: `NoiseGateNode` (`gate`, `src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) — Milestones 11 & 11.1  
+> **Target Simply Voice Node**: `NoiseGateNode` (`gate`, `src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) — Milestones 11 & 11.1  
 > **Status**: Complete · Imperative Reference for Implementation & Presets
 
 ---
@@ -77,7 +77,7 @@
 
 ---
 
-## 4. Direct Mapping to ResonantAudio Classes (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`)
+## 4. Direct Mapping to Simply Voice Classes (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`)
 
 - `GateSidechainFilter`: Implements **[NG-2, NG-6, NG-7]** 4th-order Butterworth HPF (`250 Hz`) + 2nd-order Butterworth LPF (`4500 Hz`) via `BiquadSosCascade` (`3` SOS sections) strictly on `_sc_buf`.
 - `GateLevelDetector`: Implements **[NG-1, NG-3]** `15.0 ms` causal IIR RMS via `scipy.signal.lfilter` (`float64` `zi`).
@@ -94,7 +94,7 @@
 
 $$y[n] = x[n - D]\,g[n], \qquad D = \mathrm{round}(L_{\text{ms}} \cdot f_s / 1000)$$
 
-so the gate is open $D$ samples before the first above-threshold sample reaches the output. FabFilter Pro-G calls this *pre-open* and offers up to `10 ms` `[NG-7]`; ResonantAudio allows `0–50 ms` because spoken onsets build up over tens of milliseconds.
+so the gate is open $D$ samples before the first above-threshold sample reaches the output. FabFilter Pro-G calls this *pre-open* and offers up to `10 ms` `[NG-7]`; Simply Voice allows `0–50 ms` because spoken onsets build up over tens of milliseconds.
 
 **Tail rule**: the close decision is also made $D$ samples early relative to the delayed audio, so the effective hold is $N_{\text{hold}} + D$ (no extra audio delay).
 

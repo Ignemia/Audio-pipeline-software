@@ -16,7 +16,7 @@
 
 The server never sends the processed audio to a device. `VirtualOutputNode`'s `dest` parameter (`'VB-Cable In'`) is only a label, so apps such as Discord or OBS cannot receive the cleaned voice. The browser monitor (Task 6-004) can be pointed at `CABLE Input`, but it is mono through the browser, stops when the tab closes, mutes during Rec A/B and adds about 60–110 ms.
 
-**Terminology used in the UI.** A *virtual input* is the input side of a virtual cable. Windows lists it as a **playback** device (`CABLE Input`). ResonantAudio plays into it; the driver forwards the audio to the matching **recording** device (`CABLE Output`), which the other app selects as its microphone.
+**Terminology used in the UI.** A *virtual input* is the input side of a virtual cable. Windows lists it as a **playback** device (`CABLE Input`). Simply Voice plays into it; the driver forwards the audio to the matching **recording** device (`CABLE Output`), which the other app selects as its microphone.
 
 ## 1. Behaviour After the Fix
 
@@ -136,7 +136,7 @@ export function addableDevices(): { playback: AudioDeviceItem[]; recording: Audi
 ## 6. UI Text
 
 **Notice in the Add dialog (large, yellow, `ra-callout-warning`)**:
-> ⚠ **Virtual inputs are really playback (output) devices.** ResonantAudio plays its processed voice into the device you pick here. A virtual cable then forwards that audio to its own recording side (for example `CABLE Input` → `CABLE Output`), and that recording side is what you select as the microphone in Discord, OBS or your game. Picking real speakers or headphones here will simply play your voice through them.
+> ⚠ **Virtual inputs are really playback (output) devices.** Simply Voice plays its processed voice into the device you pick here. A virtual cable then forwards that audio to its own recording side (for example `CABLE Input` → `CABLE Output`), and that recording side is what you select as the microphone in Discord, OBS or your game. Picking real speakers or headphones here will simply play your voice through them.
 
 **Missing device line (node popup)**: `⚠ "<name>" is not connected. No audio is being sent. It reconnects automatically when the device returns.`
 

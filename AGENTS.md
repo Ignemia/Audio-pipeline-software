@@ -1,6 +1,6 @@
 # AI Agent Guidelines & Operating Manual
 
-Welcome, Agent. You are assisting in the design, development, and maintenance of **ResonantAudio**, a real-time vocal audio processing pipeline engineered as a Python Proof of Concept (POC) leading to a production Rust implementation.
+Welcome, Agent. You are assisting in the design, development, and maintenance of **Simply Voice**, a real-time vocal audio processing pipeline engineered as a Python Proof of Concept (POC) leading to a production Rust implementation.
 
 ---
 
@@ -66,7 +66,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
    - **Required 6 Page Documents**:
      1. **Main Page** (`#/main`) — Phases and high-level goals.
      2. **Phase Detail** (`#/phase`) — Expanded non-technical phase scope and outcomes.
-     3. **Milestone Overview** (`#/milestones`) — All 21 milestones and their progression.
+     3. **Milestone Overview** (`#/milestones`) — All milestones and their progression.
      4. **Milestone Detail** (`#/milestone`) — Specific milestone progression, planning, and next steps.
      5. **Interactive General UML View** (`#/uml`) — Full-application UML graph; opening a class and clicking any function renders its AST-derived implementation flowchart. **Keeping this synchronized with implementation is the single most important act of documentation in the entire process—even more than docstrings.**
      6. **Interactive Module View** (`#/module`) — Per-module inputs, outputs, and inter-class data flow.
@@ -97,7 +97,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
   - `main` (protected, source of truth, merged from `testing`), `experimental` (unapproved experiments), `testing` (staging, merged from `dev` daily), `dev` (active development).
   - Create work branches from `dev`: `bugfixing/<KD|Issue>-<ID>_<short_description>` and `feature/<M|FP>-<id>-<short_description>` (`FP` = Feature Proposal, requires an open GitHub issue). Merge into `dev` via pull request.
 - **Commit messages & signing**:
-  - Standard commit format with a **subject line only**: one line (`type(scope): imperative summary`, ideally 72 characters or fewer). No body, no bullet lists, no footers or trailers.
+  - Standard commit format with a **subject line only**: one line, `type(area): <id> - description`, ideally 72 characters or fewer. `<id>` is the milestone, known defect, issue or feature proposal the commit belongs to (`M-GUI`, `M14`, `KD-061`, `Issue-42`, `FP-12`); when none applies, leave out the id and its dash: `type(area): description`. The area is always given, and the description is an imperative summary. Pull request titles use the same format. No body, no bullet lists, no footers or trailers.
   - **No co-author taglines in the commit message** (never add `Co-Authored-By`, `Generated with`, or any AI/agent attribution lines).
   - **All commits must be signed!** Every commit must be signed with the user's SSH signing key (`commit.gpgsign=true`, `gpg.format=ssh`); never pass `--no-gpg-sign`, and verify signatures after any amend, rebase, or history rewrite.
   - Commit only when the user asks.

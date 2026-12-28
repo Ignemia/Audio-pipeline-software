@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to ResonantAudio *(working title — Python POC)* are documented here.
+All notable changes to Simply Voice *(Python POC, called ResonantAudio until 2026-12)* are documented here.
 This entry is a **cumulative project baseline**, not an increment over a previous release: every milestone
 from the first commit (2026-11-03) through the end of Phase 3 — plus the one Phase 5 slice that was pulled
 forward and landed (§1.15, Task 21-001A) — what each one was supposed to prove, what it
@@ -10,6 +10,43 @@ once Phase 3 is fully implemented.
 ---
 
 # Unreleased
+
+## New look (in progress)
+
+- New colours, fonts, buttons, switches, setting cards and dialog frames after the Simply Voice design. Its only font,
+  Roboto Mono, ships with the app. The game warning window uses the same colours.
+- **Graph view**, **Stats**, **Settings** and **Compare** are tabs. The top bar and the settings dialog are gone: level, delay,
+  DSP health and the monitored sound are in a status bar, Monitor and Record are round buttons on the graph.
+- **Stats** is new: level, headroom, dropouts, echo, compressor and limiter at a glance. Rest the mouse
+  on a name to read what it means.
+- The status bar shows the **Total delay** of your voice, from the microphone to the virtual input. The first-start question
+  now gives the same number for OBS; before, it left out the sound devices. The old `Delay` is called **Filter time**.
+- Settings wait for **OK** even while you look at another tab. After an import, OK no longer writes the old values back.
+- **Graph view**: larger cards with a coloured header. In a small window the whole graph still fits.
+- Right-click a node or the empty canvas for a menu. It replaces the × button on the cards.
+- Settings schema 9: saved card positions are moved apart for the larger cards. A layout that no longer fits is arranged in
+  signal order. Nothing else changes.
+- The equalizer's sliders look like all other sliders.
+- An open node dialog no longer jumps back to **Basic** when the app restarts.
+- The equalizer card shows the chosen preset instead of always Vocal Boost.
+- The add node menu lists nodes that cannot be added in their own section and says why.
+- Help, messages, the import report, the virtual input list and the usage question have the new look and fit a small window.
+  Messages no longer block the buttons below them.
+- **Compare** is a tab of the app. A dialog you opened stays open behind it with its changes. The old `review.html` address
+  forwards to it. While a recording plays, the live monitor in the browser pauses.
+- Window sizes, simulated PCs and the preset and mode labels appear only with `--test-env`.
+- **Basic** and **Advanced** in a node's settings are now tabs below the title.
+- A node's settings are grouped in smaller tabs, such as Detection and Timing. In a small window the live values are a tab too,
+  so nothing has to scroll.
+
+## Renamed to Simply Voice
+
+- ResonantAudio, a placeholder name, is now called Simply Voice. Entries below keep the old name.
+- Saved settings, presets and backups are copied from the `ResonantAudio` folder to `SimplyVoice` on the first start.
+  The old folder stays as it was. To copy again, delete the new folder and start the app.
+  Deleting only the settings files resets the app.
+- `SIMPLY_VOICE_CONFIG_DIR` and `SIMPLY_VOICE_DEBUG_DIR` replace the `RESONANT_AUDIO_*` variables; the old ones still work.
+- Exported files are called `simplyvoice-settings-…`. Files exported by earlier versions still import.
 
 ## Voice Presets for the Equalizer (M14 task 14-002, implemented; listening tests open)
 

@@ -108,7 +108,7 @@ new `test` script).
 1. `ruff check .`, `pyrefly check --enabled-ignores pyre .`, `pytest tests/architecture/ -q`, `pytest -q`,
    `py tools/docs_extractor/__init__.py --verify`, frontend `check:standards`, `typecheck`, `test`, `build`.
 2. CLI on `tests/samples/speaker_1_clean_48k.wav` with a removal and a boost; compare spectra.
-3. Run the app from the EQ worktree: temporary `RESONANT_AUDIO_CONFIG_DIR`, `main.py -w 8791 -hl --test-env`;
+3. Run the app from the EQ worktree: temporary `SIMPLY_VOICE_CONFIG_DIR`, `main.py -w 8791 -hl --test-env`;
    PUT/GET `/api/nodes/eq`, open the popup, screenshot (covers U4).
 4. You drag and listen (new manual test case).
 

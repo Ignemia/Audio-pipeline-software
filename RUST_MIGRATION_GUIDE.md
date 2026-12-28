@@ -1,8 +1,8 @@
 # Rust Migration & Production Implementation Guide
 
-This guide documents the technical roadmap, library ecosystem, and architectural patterns for porting **ResonantAudio** from the Python Proof of Concept to a high-performance, cross-platform **Rust** binary.
+This guide documents the technical roadmap, library ecosystem, and architectural patterns for porting **Simply Voice** from the Python Proof of Concept to a high-performance, cross-platform **Rust** binary.
 
-> **Naming Note**: *ResonantAudio* is just an AI-generated placeholder name used during the Python POC so there is something to work with. Coming up with an original, creative product name is part of the Rust migration.
+> **Naming Note**: the application is called *Simply Voice*, and the Rust version keeps this name. Names that cannot contain a space use `simply-voice` or `SimplyVoice`.
 
 > **Licence Note**: the Rust version will be closed source and bought once per major version, without DRM; this Python version stays AGPL-3.0-or-later. Its dependencies must therefore allow closed-source use (no GPL or AGPL crates). See [`LICENSING.md`](./LICENSING.md).
 
@@ -40,7 +40,7 @@ Because the Python POC enforces **Strict SOLID OOP with Microservices**, where e
 - **No `-> None` Return Rule (`-> bool` / `ServiceResult`)** $\rightarrow$ **Rust `Result<T, AudioError>`** or `bool` (eliminating hidden side-effects and exceptions).
 - **Python `Enum` & Constant Classes** $\rightarrow$ **Rust `enum` (`#[repr(u8)]`) and module `pub const` blocks**.
 - **CLI Flags & Headless Server (`-w` / `-h` / `--http <port>`, `-hh` / `--http-host <host>`, `-hl` / `--headless` / `--no-gui`)** $\rightarrow$ **Rust `clap` / `structopt`**:
-  Users on Windows/Linux who do not want a graphical background process can run `resonant-audio -w 8765 -hl` (or `--http 8765 --no-gui`) to launch pure lock-free DSP and an embedded HTTP server without initializing the `egui`/GPU context.
+  Users on Windows/Linux who do not want a graphical background process can run `simply-voice -w 8765 -hl` (or `--http 8765 --no-gui`) to launch pure lock-free DSP and an embedded HTTP server without initializing the `egui`/GPU context.
 
 ---
 
@@ -132,13 +132,13 @@ A major long-term objective is delivering a unified experience across Windows, m
 
 | Python package | Responsibility | Future Rust unit | Depends on (enforced today by `tests/architecture/`) |
 | :--- | :--- | :--- | :--- |
-| `src/dsp_core` | `StatusCode`, `ServiceResult`, `AudioNode`, `NodeTelemetry`, capability traits (`ICalibratable`, `ILoopbackConsumer`, `IReferenceAwareNode`), `NodeRegistry`, `NodeIds`, `NodeMeta` | `resonant-dsp-core` (`rlib`) | nothing |
+| `src/dsp_core` | `StatusCode`, `ServiceResult`, `AudioNode`, `NodeTelemetry`, capability traits (`ICalibratable`, `ILoopbackConsumer`, `IReferenceAwareNode`), `NodeRegistry`, `NodeIds`, `NodeMeta` | `simply-voice-dsp-core` (`rlib`) | nothing |
 | `src/common` | `WorkerThread`, atomic file writing, SHA-256, checked downloads, `TextEnum`, `JsonNumber`, `PresetCatalog`, command line of the tools | std threads, `strum` (`EnumString`), `serde`, `tempfile`, `sha2`; the command helpers are not needed | core |
 | `src/win32` | COM calls, GUIDs, process handles, audio thread priority | the `windows` crate replaces nearly all of it | core |
-| `src/dsp_math` | constants, unit conversion, level meter, smoothing, delay line, DC blocker, SOS cascade and Butterworth design, FFT/STFT, resampler, sub-window minimum, scratch helper *(planned M12: `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`)* | `resonant-dsp-math` | core |
-| `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter` (`ILevelStage`) *(planned M12: `SafetyLimiter`)* | `resonant-dsp-output-controls` | core, math |
-| `src/dsp_nodes` | `MicInputNode`, `VirtualOutputNode`, `NoiseGateNode`, `EchoCancellationNode`, `PassthroughAudioNode`, `DefaultNodeCatalog` *(planned M12: `CompressorNode`, `PeakLimiterNode`)* | `resonant-dsp-nodes` | core, math, output_controls |
-| `src/dsp_graph` | `AudioGraphService`, `AudioPipelineService`, audition and crossfade | `resonant-dsp-graph` | core, math |
+| `src/dsp_math` | constants, unit conversion, level meter, smoothing, delay line, DC blocker, SOS cascade and Butterworth design, FFT/STFT, resampler, sub-window minimum, scratch helper *(planned M12: `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`)* | `simply-voice-dsp-math` | core |
+| `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter` (`ILevelStage`) *(planned M12: `SafetyLimiter`)* | `simply-voice-dsp-output-controls` | core, math |
+| `src/dsp_nodes` | `MicInputNode`, `VirtualOutputNode`, `NoiseGateNode`, `EchoCancellationNode`, `PassthroughAudioNode`, `DefaultNodeCatalog` *(planned M12: `CompressorNode`, `PeakLimiterNode`)* | `simply-voice-dsp-nodes` | core, math, output_controls |
+| `src/dsp_graph` | `AudioGraphService`, `AudioPipelineService`, audition and crossfade | `simply-voice-dsp-graph` | core, math |
 | `src/dsp_cli` | offline per-node runner (`py <node>/__init__.py -i in.wav -o out.wav -p settings.json`) | a thin binary crate over the nodes crate | core, math, nodes |
 | `src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py` | host: HTTP API, device I/O, settings, telemetry | the application crate (`cpal`, `rtrb`, `egui`) | any library; never concrete node classes |
 

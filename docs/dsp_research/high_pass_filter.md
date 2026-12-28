@@ -62,7 +62,7 @@
 2. **Plosive pops**: close-mic breath pops last about 20–100 ms with strong very-low-frequency energy [HPF-27]. That paper's "0–40 Hz" figure is its detector band, chosen below F0, not a measured spectral peak. Pop energy also extends into the speech band, so **an HPF is necessary but not sufficient**: pop screens or windscreens (20–30 dB) remain the primary fix, and a de-plosive stage is out of M10 scope. Speech airflow is about 1–5 m/s, with a measured "P" peak of 1.2–1.5 m/s [HPF-28].
 3. **Wind and handling**: wind noise is low-frequency dominated and trades directly against low-frequency roll-off [HPF-24]. The Corcos work used fan-generated wind; its "99.5 % below 1 kHz" figure is second-hand [HPF-29].
 4. **Proximity effect is not an HPF job**: for a cardioid, G(f, r) = 10·log₁₀(1 + (c/(2ωr))²) with corner c/(4πr) [HPF-25, HPF-26]. That is 546 Hz at 5 cm and 273 Hz at 10 cm. It gives +14.9 dB at 100 Hz and +9.3 dB at 200 Hz at 5 cm; a figure-8 at 5 cm exceeds 20 dB [HPF-25]. This +6 dB/oct shelf reaches several hundred Hz, while an 85 Hz / 18 dB/oct HPF removes only 1.4 dB at 100 Hz. The HPF removes the sub-F0 energy that proximity also amplifies [HPF-23]; correcting the boom itself is an `eq` low-shelf task (M14).
-5. **Chain placement**: a *user-variable* HPF sits after `aec` so that sweeping it does not perturb the echo path the AEC has converged on. This is a choice, not a requirement: WebRTC runs a *fixed* 90 Hz HPF before AEC3 [HPF-19]. ResonantAudio already applies a fixed 5 Hz DC blocker in `MicInputNode` ahead of `aec`. Placing it before `comp` removes low-frequency headroom load from the audio path; the compressor (100 Hz) and gate (250 Hz) also have detection-only sidechain HPFs.
+5. **Chain placement**: a *user-variable* HPF sits after `aec` so that sweeping it does not perturb the echo path the AEC has converged on. This is a choice, not a requirement: WebRTC runs a *fixed* 90 Hz HPF before AEC3 [HPF-19]. Simply Voice already applies a fixed 5 Hz DC blocker in `MicInputNode` ahead of `aec`. Placing it before `comp` removes low-frequency headroom load from the audio path; the compressor (100 Hz) and gate (250 Hz) also have detection-only sidechain HPFs.
 
 ---
 
@@ -130,7 +130,7 @@ The 0.5–2.0 Q range and the 20–300 Hz cutoff range are project choices, not 
 
 ---
 
-## 6. Mapping to ResonantAudio Classes
+## 6. Mapping to Simply Voice Classes
 
 See plan v2.1 §2–§3:
 - `dsp_math`:

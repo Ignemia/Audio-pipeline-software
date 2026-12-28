@@ -1,6 +1,6 @@
-# Contributing to ResonantAudio
+# Contributing to Simply Voice
 
-Thank you for contributing to ResonantAudio! Please follow these guidelines to ensure consistency, high performance, and code quality.
+Thank you for contributing to Simply Voice! Please follow these guidelines to ensure consistency, high performance, and code quality.
 
 ---
 
@@ -157,7 +157,7 @@ python main.py -w 8765 -hl --test-env --dev --telemetry     # plus trace and aud
 
 > ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path while a capture is armed, can use about 46 MB of RAM per capture and writes recordings of your voice and room unencrypted to `debug_probes/`. Use it only on a development machine, never during a live broadcast or call. The directory is untracked (git and docker ignored); delete it when you are done.
 
-Output (`--debug-dir` or `RESONANT_AUDIO_DEBUG_DIR` moves it):
+Output (`--debug-dir` or `SIMPLY_VOICE_DEBUG_DIR` moves it):
 
 ```
 debug_probes/logs/run-<utc>.log[.1-.4]   standard log layout with UTC offset (2026-12-10 16:52:29.116+0100), 10 MB x 5, written every 10 s and at exit
@@ -278,9 +278,11 @@ experimental  (standalone: unapproved experiments, not integrated into main)
 | `feature/<M\|FP>-<id>-<short_description>` | New feature development branches: `M` for milestone tasks, `FP` for Feature Proposals (must have an open GitHub issue; e.g. `feature/M-14-graphic-eq`, `feature/FP-12-spatial-output`). | Merged into `dev` via pull request. |
 
 ### Commit Messages & Signing (binding rules in `AGENTS.md`)
-- One subject line only, `type(scope): imperative summary`, ideally 72 characters or fewer; no body, no trailers, no co-author or AI attribution lines:
-  - `feat(m14): implement biquad graphic eq engine`
-  - `fix(dsp_math): resolve race condition in SPSC ring buffer`
+- One subject line only, `type(area): <id> - description`, ideally 72 characters or fewer. `<id>` is the milestone,
+  known defect, issue or feature proposal (`M-GUI`, `M14`, `KD-061`, `Issue-42`, `FP-12`); when none applies, write
+  `type(area): description`. The area is always given, and pull request titles use the same format; no body, no trailers, no co-author or AI attribution lines:
+  - `feat(dsp_nodes): M14 - implement biquad graphic eq engine`
+  - `fix(dsp_math): KD-061 - resolve race condition in SPSC ring buffer`
   - `docs(dsp): update DSP specification with soft knee equation`
 - Every commit is SSH-signed (see above); never pass `--no-gpg-sign`.
 

@@ -1,6 +1,6 @@
 # DSP & System Research Dossier: Per-Node dBFS Metering, Shadow Pool Lifecycle & Schema V3 Topology Isomorphism
 
-> **Target ResonantAudio Subsystems**: `LevelMeter` (`src/dsp_math/level_meter/level_meter.py`), `MeterBallisticsCalculator` (`src/visualizer/telemetry_collector_service/telemetry_collector_service.py`), `AudioNode` (`src/dsp_core/audio_node/audio_node.py`), `AudioPipelineService` (`src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`), and `SettingsSchemaMigrator` (`src/config/settings_schema_constants/settings_schema_constants.py`) — Milestone M11.2 (Step 4)  
+> **Target Simply Voice Subsystems**: `LevelMeter` (`src/dsp_math/level_meter/level_meter.py`), `MeterBallisticsCalculator` (`src/visualizer/telemetry_collector_service/telemetry_collector_service.py`), `AudioNode` (`src/dsp_core/audio_node/audio_node.py`), `AudioPipelineService` (`src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`), and `SettingsSchemaMigrator` (`src/config/settings_schema_constants/settings_schema_constants.py`) — Milestone M11.2 (Step 4)  
 > **Status**: Complete · Imperative Reference for Implementation, Standards & Architectural Compliance
 
 ---
@@ -12,7 +12,7 @@
 | **[PML-1]** | Audio Engineering Society | **AES17-2020**: *AES Standard Method for Digital Audio Engineering — Measurement of Digital Audio Equipment* (Full-Scale sine & dBFS digital peak/RMS definitions) | [aes.org/publications/standards](https://www.aes.org/publications/standards/) |
 | **[PML-2]** | International Telecommunication Union | **ITU-R BS.1770-5**: *Algorithms to Measure Audio Programme Loudness and True-Peak Audio Level* (dBFS digital headroom & silence floor conventions) | [itu.int/rec/R-REC-BS.1770](https://www.itu.int/rec/R-REC-BS.1770) |
 | **[PML-3]** | International Electrotechnical Commission | **IEC 61606**: *Audio and Audiovisual Equipment — Digital Audio Parts — Basic Measurement Methods of Audio Characteristics* | [webstore.iec.ch](https://webstore.iec.ch/) |
-| **[PML-4]** | ResonantAudio Architecture Specification | **DSP Library Dependency Hierarchy & Single-Home Formula Rule** (`dsp_core` zero dependencies; formulas reside strictly in `dsp_math`; [`ARCHITECTURE.md`](../../ARCHITECTURE.md) §10) | Local Contract (`tests/architecture/`) |
+| **[PML-4]** | Simply Voice Architecture Specification | **DSP Library Dependency Hierarchy & Single-Home Formula Rule** (`dsp_core` zero dependencies; formulas reside strictly in `dsp_math`; [`ARCHITECTURE.md`](../../ARCHITECTURE.md) §10) | Local Contract (`tests/architecture/`) |
 
 ---
 
@@ -60,7 +60,7 @@
 
 ---
 
-## 5. Direct Mapping to ResonantAudio Classes
+## 5. Direct Mapping to Simply Voice Classes
 
 - [`LevelMeter`](../../src/dsp_math/level_meter/level_meter.py): Adds `peak_dbfs(samples: np.ndarray) -> float` with empty-buffer safety and single-source clamp (`-120.0 dBFS`).
 - [`MeterBallisticsCalculator`](../../src/visualizer/telemetry_collector_service/telemetry_collector_service.py): Reuses `LevelMeter.peak_dbfs()` directly inside `compute_instant_dbfs()`.

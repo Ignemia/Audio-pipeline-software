@@ -1,10 +1,10 @@
-# ResonantAudio Architecture & System Design
+# Simply Voice Architecture & System Design
 
-> **Note**: *ResonantAudio* is a temporary, AI-generated working title used for the Python POC; an original name will be chosen during the Rust migration. The codebase is built via **agentic coding** (primarily Google Gemini, with occasional help from Claude and Qwen) under hands-on developer oversight—the strict SOLID OOP standards, plan-review gates, and interactive UML/CFG review below keep the architecture clean and coherent.
+> **Note**: *Simply Voice* is the name of the application; until December 2026 it used the placeholder name *ResonantAudio*. The codebase is built via **agentic coding** (primarily Google Gemini, with occasional help from Claude and Qwen) under hands-on developer oversight—the strict SOLID OOP standards, plan-review gates, and interactive UML/CFG review below keep the architecture clean and coherent.
 
 ## 1. Overview & Architectural Principles
 
-ResonantAudio is designed as a **real-time audio processing pipeline** with a strict separation of concerns:
+Simply Voice is designed as a **real-time audio processing pipeline** with a strict separation of concerns:
 1. **Real-Time Safety**: The low-level audio callback must never block on disk I/O, network, lock contention, or heavy UI rendering.
 2. **Modular Node Pipeline**: Every DSP block (Gate, Compressor, EQ, Denoise) implements a uniform interface, allowing nodes to be dynamically reordered, bypassed, or soloed without stopping audio streams.
 3. **Rust Prototyping Parity**: The Python codebase mimics the structural conventions, thread synchronization models, and ownership semantics of modern audio Rust (e.g. `cpal`, `rtrb`, `crossbeam`).
@@ -222,34 +222,34 @@ The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 w
      - 3 pins: Slots at $22\%$, $50\%$, $78\%$.
    - Prevents sockets and cables from ever stacking directly on top of each other.
 4. **Multi-Input / Multi-Output Nodes (ANC Architecture)**:
-   - ResonantAudio supports multi-input nodes: the **`ANC Filter`** is a 2-Input, 1-Output DSP node taking Input 1 (`pin-in-main`) from the primary microphone and Input 2 (`pin-in-anc`) from the secondary room noise reference mic.
+   - Simply Voice supports multi-input nodes: the **`ANC Filter`** is a 2-Input, 1-Output DSP node taking Input 1 (`pin-in-main`) from the primary microphone and Input 2 (`pin-in-anc`) from the secondary room noise reference mic.
    - Dynamic dependency guard: `ANC Filter` requires an active `ANC Mic Input` node in the DAG topology.
 5. **Topological Execution Graph**:
    - The audio graph is represented as a Directed Acyclic Graph (DAG).
    - Any link connection, disconnection, or rearrangement automatically re-computes the execution order via topological sort:
      $$\text{DAG} \rightarrow \text{Topological Order} \rightarrow [N_1, N_2, \dots, N_k]$$
-   - Default graph (Settings Schema V8, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{Echo Cancellation} \rightarrow \text{High Pass} \rightarrow \text{Speech Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{Output}$.
+   - Default graph (Settings Schema V9, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{Echo Cancellation} \rightarrow \text{High Pass} \rightarrow \text{Speech Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{Output}$.
    - Under `--test-env` / `--implemented-only`, the passthrough stubs (`anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output` (user-requested base flow, 2026-12-08, with `eq` since M14; the full workstation chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output`, with `denoise` directly after the speech gate since 2026-12-22. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
 
 ### 4.1 Basic vs. Advanced Mode Inheritance & Override Rules
 
 The application provides two operational tiers: **Basic Mode** (safe, constrained macro-controls where users cannot mess up their audio) and **Advanced Mode** (full, deep control over low-level filter slopes, hysteresis, lookahead buffers, quantization precision, and frame hop sizes):
 
-- **Global Scope (Application Settings Dialog)**: When the user toggles the mode in the primary Settings modal, it acts as a global master switch and applies to **all nodes across the entire pipeline**.
+- **Global Scope (Settings page)**: When the user picks the mode on the Settings page and presses **OK**, it acts as a global master switch and applies to **all nodes across the entire pipeline**.
 - **Local Scope (Individual Node Settings Dialog)**: If a user toggles the mode toggle inside an individual node's settings popup, that change applies **strictly and exclusively to that specific node instance**. Other nodes retain their existing individual or global mode configuration.
 
 ### 4.2 Hardware Tier Profiling Service (`IHardwareProfilingService`)
 
 To ensure real-time audio safety and eliminate gaming framerate degradation, the application includes a dedicated hardware profiling microservice:
-- **Tiers**: `⚡ Budget PC` (low-TDP / integrated GPU), `⚖️ Mid-Tier PC` (mid-range multi-core), `🚀 High-Tier Rig` (high-core count, discrete RTX GPU).
+- **Tiers**: `Budget PC` (low-TDP / integrated GPU), `Mid-Tier PC` (mid-range multi-core), `High-Tier Rig` (high-core count, discrete RTX GPU).
 - **AI Denoise device and model**: chosen from what the computer really has (`InferenceDeviceCatalog`, `DenoiseHardwareAdvisor`), not from this tier; see `DSP_SPECIFICATION.md` section 4.
-- Can be manually overridden via the top preview ribbon simulator.
+- Can be manually overridden in the test environment bar.
 
 ---
 
 ## 5. Audition & Monitoring Matrix (Interactive Solo Routing)
 
-A signature capability of ResonantAudio is the **Selection Audition Engine**: users can immediately hear and A/B test any part of the chain by simply clicking nodes in the graph editor.
+A signature capability of Simply Voice is the **Selection Audition Engine**: users can immediately hear and A/B test any part of the chain by simply clicking nodes in the graph editor.
 
 ### Audition Behavior Rules
 
@@ -374,11 +374,11 @@ audio thread
 ### Automated Bundling Strategy
 To satisfy the requirement that users should **not need to manually download or configure external software**:
 1. **Bundled Driver Installer**: Package VB-Audio Cable's official silent driver setup executable (`VBCABLE_Setup_x64.exe -i -h`).
-2. **Auto-Detection**: On startup, ResonantAudio scans audio devices via PortAudio/WASAPI.
+2. **Auto-Detection**: On startup, Simply Voice scans audio devices via PortAudio/WASAPI.
    - If `"CABLE Input (VB-Audio Virtual Cable)"` is found, it automatically selects it as the default output destination.
    - If not found, it prompts the user with a single-click "Install Virtual Audio Driver" button that runs the bundled installer elevated (`runas`).
 3. **Audio Routing**:
-   - ResonantAudio captures: `Hardware Microphone` $\rightarrow$ Processes audio $\rightarrow$ Outputs to `CABLE Input`.
+   - Simply Voice captures: `Hardware Microphone` $\rightarrow$ Processes audio $\rightarrow$ Outputs to `CABLE Input`.
    - User configures Discord / OBS / Game mic input as: `CABLE Output`.
 
 ---
@@ -399,7 +399,7 @@ Power users can write custom Python DSP nodes directly inside the application:
 
 ## 9. Model Context Protocol (MCP) Connector (`src/mcp/server.py`)
 
-ResonantAudio includes a built-in **MCP Server** allowing external AI assistants (Claude, Cursor, Antigravity, etc.) to inspect and control the audio pipeline in real time:
+Simply Voice includes a built-in **MCP Server** allowing external AI assistants (Claude, Cursor, Antigravity, etc.) to inspect and control the audio pipeline in real time:
 - **Tools**:
   - Graph manipulation: `get_graph_topology`, `spawn_node`, `remove_node`, `connect_nodes`, `set_audition_selection`.
   - Parameter tuning: `get_node_parameters`, `set_node_parameter`.
@@ -433,9 +433,11 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 **State of a gate before a node (M16).** While the pipeline walks the chain, `Pipeline_Inject_Gate_State` (`src/dsp_graph`) passes the state of the nearest `IGateStateSource` and the delay in between to each `IUpstreamGateAware` node, without allocating. AI Denoise uses it to sleep while nobody speaks.
 
-**Settings files across versions.** `LocalJsonSettingsRepository` writes atomically and rotates `settings.json.bak`. When it upgrades an older file, it first keeps an untouched copy as `settings.v<schema>.json` (a second one gets the time in its name), because the rotating backup is overwritten by the second save. A file with a newer schema is renamed to `settings.v<schema>.json`, and the last file this version can read is used. `settings_status.notice` tells the page, which shows it once.
+**Settings files across versions.** `LocalJsonSettingsRepository` writes atomically and rotates `settings.json.bak`. When it upgrades an older file, it first keeps an untouched copy as `settings.v<schema>.json` (a second one gets the time in its name), because the rotating backup is overwritten by the second save. A file with a newer schema is renamed to `settings.v<schema>.json`, and the last file this version can read is used. `settings_status.notice` tells the page, which shows it once. A start with an empty settings folder first copies the folder of the former name `ResonantAudio` (`SettingsFolderMigrator`); the old folder is only read, and a failed copy removes what it wrote, keeps the run on the old folder and is logged.
 
 **First-start question (M16).** `UsageProfileCatalog` and `UsageProfileService` (`src/config`) build a complete chain for six kinds of users. `ProfileController` serves `GET /api/profiles` and `POST /api/profiles/apply`; the profile passes the same checks as an imported settings file and is applied as one change. Sound devices and the chosen model and device stay.
+
+**Card places (schema 9).** `CanvasLayoutConstants` holds the grid. `CanvasLayoutUpgrader` moves the cards of older settings apart for the larger cards. A layout that would overlap or be wider than the default window goes on the grid in signal order by `CanvasLayoutArranger`, which `UsageProfileService` uses too.
 
 **One denoise model per session (M16).** `DenoiseSupervisor` (`src/app`) runs one non-daemon thread for the life of `main.py`. Every 2 s it asks the denoise node through `IFixedModelNode` what runs, shows the game-start warning (`GameWarningService`; a native window on its own thread, because Tk takes the focus from the game and can end the process), and restarts the whole app through `AppRestartService` (save, stop, start the same command line, leave) when the saved model or device is not the one that is loaded. The game warning appears only while a demanding model runs on the card that the game uses. The thread is not a daemon because the main thread ends before the new process has started. `GET /api/state` carries `instance` (the process id), so an open page notices the restart and reloads its settings.
 
@@ -452,14 +454,14 @@ The DSP code is organised as a layered set of libraries so every formula and con
 ## 11. Directory Structure
 
 ```
-resonant-audio/
+simply-voice/
 ├── README.md
 ├── GUI_SPECIFICATION.md
 ├── ARCHITECTURE.md
 ├── DSP_SPECIFICATION.md
 ├── POC_DEVELOPMENT_PLAN.md
 ├── MANUAL_TESTING_PLAN.md      # Hardware test cases TC1–TC23 + --test-env guide
-├── KNOWN_DEFECTS.md            # Defect register (KD-001 … KD-066) & deferred improvements
+├── KNOWN_DEFECTS.md            # Defect register (KD-001 … KD-067) & deferred improvements
 ├── CHANGELOG.md
 ├── RUST_MIGRATION_GUIDE.md     # Rust blueprint (documentation only)
 ├── AGENTS.md                   # Binding agent/architecture rules
@@ -501,7 +503,7 @@ resonant-audio/
 ├── installer/                  # Packaging placeholder (M21)
 └── src/
     ├── __init__.py
-    ├── api/                    # one class per directory (54): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (54): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants,
     │   base_api_controller, base_sse_stream_service, browser_audio_stream_service, controller_constants, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, eq_preset_controller, graph_controller,
@@ -509,7 +511,7 @@ resonant-audio/
     │   http_control_server_service, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, input_reconnect_constants, input_reconnect_pass, mime_type_catalog, model_controller,
     │   model_download_service, output_reconnect_supervisor, output_routing_constants, output_routing_controller,
-    │   profile_controller, recording_controller, resonant_http_request_handler, settings_controller,
+    │   profile_controller, recording_controller, simply_voice_http_request_handler, settings_controller,
     │   settings_layout_updater, spectrum_stream_constants, spectrum_stream_service,
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
@@ -617,23 +619,24 @@ resonant-audio/
     │                           #   TelemetryTraceRecorder, DebugSampleCaptureService, DebugSampleManifest, DebugRetentionPolicy
     │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     ├── (planned, not yet created) hardware/ profiler, scripting/ sandbox API, mcp/ server
-    ├── app/                    # one class per directory (30): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
+    ├── app/                    # one class per directory (31): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, default_pipeline_catalog, denoise_api_wiring, denoise_supervisor,
     │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_theme_constants,
     │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
-    │   running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring
-    ├── config/                 # one class per directory (56):
-    │   canvas_layout_constants, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
+    │   running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring,
+    │   voice_delay_reporter
+    ├── config/                 # one class per directory (59):
+    │   canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
     │   global_settings_model, i_settings_repository, import_classification, import_domain_messages,
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths,
     │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,
     │   numeric_clamp_helper, output_routing_settings, pipeline_state_store_service, report_value_formatter,
-    │   runtime_environment_policy, settings_export_constants, settings_export_service, settings_graph_merger,
+    │   runtime_environment_policy, settings_export_constants, settings_export_service, settings_folder_migrator, settings_graph_merger,
     │   settings_import_constants, settings_import_entry, settings_import_report, settings_import_service,
     │   settings_json_keys, settings_load_outcome, settings_path_resolver, settings_runtime_hydrator,
     │   settings_schema_constants, settings_schema_migrator, settings_sync_status, settings_value_domain_constants,
@@ -643,7 +646,7 @@ resonant-audio/
     └── visualizer/             # i_spectrum_audio_reader, i_spectrum_source, i_telemetry_packet_source, meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, spectrum_analyzer_service, spectrum_constants, spectrum_frame, spectrum_tap, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue, visualizer_package_info
 
 frontend/
-    ├── shared/                 # @resonant/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
+    ├── shared/                 # @simply-voice/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
     ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation UI + A/B review -> dist/ (HTTP static root)
     └── docs-deck/              # 6-page Vue 3 architecture/UML/CFG/module deck -> docs/plans/; the Milestone page has a
                                 #   Plan tab rendering docs/deck_data/plans/<milestone>.json (planned UML, sequences, steps, TDD tests)

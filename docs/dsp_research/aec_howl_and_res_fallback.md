@@ -1,6 +1,6 @@
 # DSP Research Dossier: DTD-Independent Emergency Howl Override & Render-Envelope RES Fallback
 
-> **Target ResonantAudio Subsystems**: `ClosedLoopHowlSuppressor` (`src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py`), `SpectralPostFilterService` (`src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py`), `AecConstants` (`src/dsp_nodes/aec/aec_constants/aec_constants.py`), and `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) — Milestone M11.2 (Step 3)  
+> **Target Simply Voice Subsystems**: `ClosedLoopHowlSuppressor` (`src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py`), `SpectralPostFilterService` (`src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py`), `AecConstants` (`src/dsp_nodes/aec/aec_constants/aec_constants.py`), and `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) — Milestone M11.2 (Step 3)  
 > **Status**: Complete · Imperative Reference for Implementation, Constants & Verification
 
 ---
@@ -39,7 +39,7 @@
 ### 2.2 Non-Linear Render-Envelope RES Fallback (`EchoGeneratingPower` + `NonLinearEstimate`) — **[HRF-4, HRF-5, HRF-6, HRF-7]**
 - **Current Defect**: `SpectralPostFilterService._process_128_hop()` currently disables residual echo suppression (`RES`) whenever `echo_energy <= POST_RES_MIN_ECHO_ENERGY (1e-8)`. Thus during cold start, right after a `consume_delay_jump()` reset (`_pbfdaf.reset()`), or when linear ERLE collapses (`< 3.0 dB`), zero linear echo estimate means zero RES attenuation.
 - **WebRTC AEC3 `NonLinearEstimate` Pattern — [HRF-4, HRF-5, HRF-7]**: When `AecState::UsableLinearEstimate()` is `false`, WebRTC AEC3 (`residual_echo_estimator.cc`) switches seamlessly from linear-subtractor ERLE estimation to a protective far-end render envelope (`EchoGeneratingPower * echo_path_gain`).
-- **ResonantAudio Pre-Allocated Envelope Formulation**:
+- **Simply Voice Pre-Allocated Envelope Formulation**:
   - Analyze the aligned reference hop `aligned_ref` on a pre-allocated `StftFrameProcessor(512, 128)` (`self._ref_stft`) to compute render PSD $S_{xx}(m, k) = |X_{\text{aligned}}(m, k)|^2$.
   - Maintain a `22 ms` exponential peak-hold spectral envelope matching WebRTC `EchoGeneratingPower` slack around residual pre-margin/jitter:
     $$S_{\text{hold}}(m, k) = \max\!\left(S_{xx}(m, k), \; 0.88 \, S_{\text{hold}}(m - 1, k)\right)$$
@@ -86,7 +86,7 @@
 
 ---
 
-## 5. Direct Mapping to ResonantAudio Classes
+## 5. Direct Mapping to Simply Voice Classes
 
 - [`ClosedLoopHowlSuppressor`](../../src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py): Adds pre-allocated vectorized `_h2_*` harmonic indices, `_prev_psd`, and `_emergency_streak` implementing 5-criteria DTD-independent emergency feedback notching (`active = (_streak >= 6) | (_emergency_streak >= 18)`).
 - [`SpectralPostFilterService`](../../src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py): Adds `notify_linear_reset() -> bool`, pre-allocated `self._ref_stft` / `self._psd_ref_hold`, and back-compatible `aligned_ref` / `linear_erle_db` arguments on `process_block()` implementing WebRTC `NonLinearEstimate` fallback seamlessly alongside linear RES.
