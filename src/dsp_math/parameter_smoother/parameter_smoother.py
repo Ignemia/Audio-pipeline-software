@@ -92,6 +92,15 @@ class ParameterSmoother:
         finally:
             pass
 
+    def m_is_settled(self) -> bool:
+        """Return True once the current value has arrived at the target."""
+        try:
+            return abs(self.__m_current - self.__m_target) <= DspPrimitiveConstants.SNAP_EPSILON
+        except Exception:
+            return True
+        finally:
+            pass
+
     def m_get_smooth_ms(self) -> float:
         """Return configured smoothing time constant in milliseconds."""
         try:
@@ -118,15 +127,12 @@ class ParameterSmoother:
         try:
             if count <= 0:
                 return self.__m_current
-            if (
-                self.__m_smooth_ms <= DspConstants.ZERO
-                or abs(self.__m_current - self.__m_target) <= DspPrimitiveConstants.SNAP_EPSILON
-            ):
+            if self.__m_smooth_ms <= DspConstants.ZERO or self.m_is_settled():
                 self.__m_current = self.__m_target
             else:
                 decay = self.__m_alpha ** count
                 self.__m_current = self.__m_target + (self.__m_current - self.__m_target) * decay
-                if abs(self.__m_current - self.__m_target) <= DspPrimitiveConstants.SNAP_EPSILON:
+                if self.m_is_settled():
                     self.__m_current = self.__m_target
             self.__m_zi[0] = self.__m_alpha * self.__m_current
             return self.__m_current
@@ -140,10 +146,7 @@ class ParameterSmoother:
         try:
             if dst is None or count <= 0:
                 return count <= 0
-            if (
-                self.__m_smooth_ms <= DspConstants.ZERO
-                or abs(self.__m_current - self.__m_target) <= DspPrimitiveConstants.SNAP_EPSILON
-            ):
+            if self.__m_smooth_ms <= DspConstants.ZERO or self.m_is_settled():
                 self.__m_current = self.__m_target
                 self.__m_zi[0] = self.__m_alpha * self.__m_current
                 dst[:count] = np.float32(self.__m_target)

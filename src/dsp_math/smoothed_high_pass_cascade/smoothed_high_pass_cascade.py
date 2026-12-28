@@ -5,7 +5,6 @@ import math
 import numpy as np
 
 from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
-from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.high_pass_sos_designer import HighPassSosDesigner
 from src.dsp_math.parameter_smoother import ParameterSmoother
 
@@ -133,10 +132,7 @@ class SmoothedHighPassCascade:
     def m_is_ramping(self) -> bool:
         """Return True while cutoff or Q has not reached its target."""
         try:
-            eps = DspPrimitiveConstants.SNAP_EPSILON
-            fc_moving = abs(self.__m_fc.m_get_current() - self.__m_fc.m_get_target()) > eps
-            q_moving = abs(self.__m_q.m_get_current() - self.__m_q.m_get_target()) > eps
-            return fc_moving or q_moving
+            return not (self.__m_fc.m_is_settled() and self.__m_q.m_is_settled())
         except Exception:
             return False
         finally:
