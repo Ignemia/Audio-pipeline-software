@@ -24,7 +24,7 @@ class TelemetryStreamService(BaseSseStreamService):
         registry: SseClientRegistry | None = None,
         rate_hz: float = TelemetryStreamConstants.STREAM_RATE_HZ,
         clock: Callable[[], float] | None = None,
-        wait_fn: Callable[[float], bool] | None = None,
+        wait: Callable[[float], bool] | None = None,
     ) -> None:
         """Bind the packet source, registry and (injectable) clock and wait functions."""
         try:
@@ -39,7 +39,7 @@ class TelemetryStreamService(BaseSseStreamService):
             )
             self.__m_clock: Callable[[], float] = clock if clock is not None else time.monotonic
             self.__m_wait: Callable[[float], bool] = (
-                wait_fn if wait_fn is not None else self.__m_worker.m_wait_for_stop
+                wait if wait is not None else self.__m_worker.m_wait_for_stop
             )
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_seq: int = 0

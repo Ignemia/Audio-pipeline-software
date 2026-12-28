@@ -33,15 +33,15 @@ class DenoiseController(BaseApiController):
     def __init__(
         self,
         devices: InferenceDeviceCatalog,
-        inworld_state: Callable[[], dict[str, object]],
-        node_status: Callable[[], dict[str, object]],
+        read_inworld_state: Callable[[], dict[str, object]],
+        read_node_status: Callable[[], dict[str, object]],
         locator: ModelAssetLocator | None = None,
     ) -> None:
         """Bind the device list, the Inworld runtime probe and the live node status."""
         try:
             self.__m_devices: InferenceDeviceCatalog = devices
-            self.__m_inworld_state: Callable[[], dict[str, object]] = inworld_state
-            self.__m_node_status: Callable[[], dict[str, object]] = node_status
+            self.__m_read_inworld_state: Callable[[], dict[str, object]] = read_inworld_state
+            self.__m_read_node_status: Callable[[], dict[str, object]] = read_node_status
             self.__m_locator: ModelAssetLocator = locator or ModelAssetLocator()
         except Exception:
             raise
@@ -108,7 +108,7 @@ class DenoiseController(BaseApiController):
     def __m_node(self) -> dict[str, object]:
         """Return the live node status, or a fault when it cannot be read."""
         try:
-            return self.__m_node_status()
+            return self.__m_read_node_status()
         except Exception:
             return {"health": DenoiseHealth.FAULT.value, "message": ""}
         finally:
@@ -120,7 +120,7 @@ class DenoiseController(BaseApiController):
         """Return the devices with their models, the recommendation, Inworld and node state."""
         try:
             devices = self.__m_devices.m_list()
-            inworld = dict(self.__m_inworld_state())
+            inworld = dict(self.__m_read_inworld_state())
             usable = bool(inworld.get("installed"))
             free = DenoiseHardwareAdvisor.s_Recommend(devices)
             return ServiceResult.s_Ok(

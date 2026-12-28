@@ -34,7 +34,7 @@ class TestTelemetryStreamService:
             source = FakeTelemetrySource(fresh=True)
             registry = SseClientRegistry()
             service = TelemetryStreamService(
-                source, registry, clock=clock, wait_fn=advance_clock
+                source, registry, clock=clock, wait=advance_clock
             )
             channel = service.m_open_client().m_get_data()
             assert channel is not None
