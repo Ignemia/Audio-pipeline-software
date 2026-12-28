@@ -6,10 +6,14 @@ import { apiCall, dataOf, isSuccess } from './wsHttp';
 
 export const DENOISE_STATUS_URL = '/api/denoise/status';
 
-// Mirrors of the Python enums InferenceDevice, DenoiseEngineId and DenoiseHealth.
+// Mirrors of the Python enums InferenceDevice, InferenceDeviceKey, DenoiseEngineId, DenoiseHealth,
+// DenoiseFailPolicy and DenoiseGpuPriority.
 export type DeviceKind = 'cpu' | 'directml' | 'npu' | 'apple_gpu';
+export type InferenceDeviceKey = 'auto' | 'cpu' | 'gpu' | 'npu' | 'apple';
 export type DenoiseEngineId = 'auto' | 'inworld' | 'dpdfnet8' | 'dpdfnet2' | 'fastenhancer_s' | 'fastenhancer_m';
 export type DenoiseHealth = 'not_built' | 'off' | 'warming_up' | 'running' | 'dry' | 'missing_model' | 'fault';
+export type DenoiseFailPolicy = 'dry' | 'mute';
+export type DenoiseGpuPriority = 'auto' | 'on' | 'off';
 
 export interface DenoiseModel {
   id: string;

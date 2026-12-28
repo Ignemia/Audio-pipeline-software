@@ -5,7 +5,7 @@ import type { DenoiseModel, DenoiseStatus } from '../src/workstation/denoiseApi.
 import './appHarness.ts';
 
 const { failedDownloads } = await import('../src/components/panels/denoiseCopy.ts');
-const { needsNpuInstall } = await import('../src/components/panels/denoiseDevices.ts');
+const { findDevice, needsNpuInstall } = await import('../src/components/panels/denoiseDevices.ts');
 
 const model = (title: string, error: string, state = 'failed'): DenoiseModel => ({ title, error, state }) as DenoiseModel;
 
@@ -19,6 +19,11 @@ test('failed downloads give one line per reason', () => {
   const sameReason = [model('A', 'No network'), model('B', 'No network'), model('C', '', 'idle')];
   assert.deepEqual(failedDownloads(sameReason), ['A, B: No network']);
   assert.deepEqual(failedDownloads([...sameReason, model('D', 'Disk full')]), ['A, B: No network', 'D: Disk full']);
+});
+
+test('the old key "gpu" means any graphics, a Mac\'s included', () => {
+  const mac = { devices: [{ key: 'cpu', kind: 'cpu', memory_mb: 0 }, { key: 'apple', kind: 'apple_gpu', memory_mb: 0 }] };
+  assert.equal(findDevice(mac as unknown as DenoiseStatus, 'gpu')?.key, 'apple');
 });
 
 test('the install command is needed while the AI processor is chosen or suggested', () => {

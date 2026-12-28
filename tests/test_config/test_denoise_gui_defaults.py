@@ -3,10 +3,12 @@
 import re
 from pathlib import Path
 
-from src.dsp_inference import InferenceDevice
+from src.dsp_inference import InferenceDevice, InferenceDeviceKey
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseEngineId,
+    DenoiseFailPolicy,
+    DenoiseGpuPriority,
     DenoiseHealth,
     DenoiseModelMatrix,
     DenoiseParameterConfig,
@@ -39,6 +41,9 @@ class TestDenoiseGuiDefaults:
             api = (SOURCE / "workstation" / "denoiseApi.ts").read_text(encoding="utf-8")
             for name, enum in (
                 ("DeviceKind", InferenceDevice),
+                ("InferenceDeviceKey", InferenceDeviceKey),
+                ("DenoiseFailPolicy", DenoiseFailPolicy),
+                ("DenoiseGpuPriority", DenoiseGpuPriority),
                 ("DenoiseEngineId", DenoiseEngineId),
                 ("DenoiseHealth", DenoiseHealth),
             ):
