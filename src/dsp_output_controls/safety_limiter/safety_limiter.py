@@ -10,13 +10,7 @@ from src.dsp_output_controls.level_stage_constants import LevelStageConstants
 from src.dsp_output_controls.limiter_geometry_coordinator import LimiterGeometryCoordinator
 from src.dsp_output_controls.limiter_scratch_bank import LimiterScratchBank
 from src.dsp_output_controls.safety_limiter.dsp import Limiter_Run_Block
-from src.dsp_output_controls.safety_limiter.utils import (
-    Limiter_Parse_Ceiling,
-    Limiter_Parse_Hold,
-    Limiter_Parse_Lookahead,
-    Limiter_Parse_Release,
-    Limiter_Release_Coeffs,
-)
+from src.dsp_output_controls.safety_limiter.utils import Limiter_Release_Coeffs
 from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 from src.dsp_output_controls.smoothed_level_target import SmoothedLevelTarget
 
@@ -58,7 +52,11 @@ class SafetyLimiter(ILevelStage):
             self.__m_in_tp: TruePeakOversampler = TruePeakOversampler(capacity)
             self.__m_out_tp: TruePeakOversampler = TruePeakOversampler(capacity)
             self.__m_geom: LimiterGeometryCoordinator = LimiterGeometryCoordinator(
-                self.__m_sample_rate, lookahead_ms, hold_ms, true_peak, capacity
+                self.__m_sample_rate,
+                SafetyLimiterConstants.DEFAULT_LOOKAHEAD_MS,
+                SafetyLimiterConstants.DEFAULT_HOLD_MS,
+                true_peak,
+                capacity,
             )
             self.__m_bank: LimiterScratchBank = LimiterScratchBank(capacity)
             self.m_set_ceiling_db(ceiling_db)
@@ -75,7 +73,12 @@ class SafetyLimiter(ILevelStage):
     def s_ParseCeilingDb(value: object) -> ServiceResult[float]:
         """Validate ceiling_db within the allowed range."""
         try:
-            return Limiter_Parse_Ceiling(value)
+            return DspValueValidator.s_ParseFiniteFloat(
+                value,
+                SafetyLimiterConstants.MIN_CEILING_DB,
+                SafetyLimiterConstants.MAX_CEILING_DB,
+                SafetyLimiterConstants.MSG_INVALID_CEILING,
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -85,7 +88,12 @@ class SafetyLimiter(ILevelStage):
     def s_ParseReleaseMs(value: object) -> ServiceResult[float]:
         """Validate release_ms within the allowed range."""
         try:
-            return Limiter_Parse_Release(value)
+            return DspValueValidator.s_ParseFiniteFloat(
+                value,
+                SafetyLimiterConstants.MIN_RELEASE_MS,
+                SafetyLimiterConstants.MAX_RELEASE_MS,
+                SafetyLimiterConstants.MSG_INVALID_RELEASE,
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -95,7 +103,12 @@ class SafetyLimiter(ILevelStage):
     def s_ParseLookaheadMs(value: object) -> ServiceResult[float]:
         """Validate lookahead_ms within the allowed range."""
         try:
-            return Limiter_Parse_Lookahead(value)
+            return DspValueValidator.s_ParseFiniteFloat(
+                value,
+                SafetyLimiterConstants.MIN_LOOKAHEAD_MS,
+                SafetyLimiterConstants.MAX_LOOKAHEAD_MS,
+                SafetyLimiterConstants.MSG_INVALID_LOOKAHEAD,
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -105,7 +118,12 @@ class SafetyLimiter(ILevelStage):
     def s_ParseHoldMs(value: object) -> ServiceResult[float]:
         """Validate hold_ms within the allowed range."""
         try:
-            return Limiter_Parse_Hold(value)
+            return DspValueValidator.s_ParseFiniteFloat(
+                value,
+                SafetyLimiterConstants.MIN_HOLD_MS,
+                SafetyLimiterConstants.MAX_HOLD_MS,
+                SafetyLimiterConstants.MSG_INVALID_HOLD,
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:

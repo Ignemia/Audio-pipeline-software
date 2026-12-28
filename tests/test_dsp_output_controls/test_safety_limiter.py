@@ -48,6 +48,25 @@ class TestSafetyLimiter:
         finally:
             pass
 
+    def test_a_refused_start_value_leaves_the_default_in_force(self) -> None:
+        """Out-of-range start values never reach the windows: same sound as the defaults."""
+        try:
+            signal = np.zeros(2048, dtype=np.float32)
+            signal[200] = 4.0
+            signal[260:1200] = 0.5
+            plain = SafetyLimiter(sample_rate=self.RATE)
+            refused = SafetyLimiter(sample_rate=self.RATE, lookahead_ms=99.0, hold_ms=99.0)
+            geometry = refused.m_get_geometry_coordinator()
+            assert geometry.m_lookahead_ms == SafetyLimiterConstants.DEFAULT_LOOKAHEAD_MS
+            assert geometry.m_hold_ms == SafetyLimiterConstants.DEFAULT_HOLD_MS
+            np.testing.assert_array_equal(
+                self.c_RunBlocks(refused, signal), self.c_RunBlocks(plain, signal)
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_zero_overshoot_on_impulse_nyquist_and_12khz_isp(self) -> None:
         """Verify True-Peak holds below ceiling across impulse, Nyquist, and 12 kHz ISP."""
         try:
