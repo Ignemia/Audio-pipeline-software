@@ -99,7 +99,10 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
     def __m_init_default_parameters(self) -> bool:
         """Restore calibrated default parameters and sync DSP engines."""
         try:
-            self.__m_cfg.m_restore_defaults(self.m_parameters)
+            if not self.__m_cfg.m_reset_defaults():
+                return False
+            self.m_parameters.clear()
+            self.m_parameters.update(self.__m_cfg.m_snapshot_params())
             return self.__m_refresh_active_engines(snap_makeup=True)
         except Exception:
             return False
