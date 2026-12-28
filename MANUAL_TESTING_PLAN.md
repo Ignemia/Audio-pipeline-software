@@ -312,11 +312,11 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 14: Milestone 11 — 5-State Noise Gate & Default Chain (`input → gate → aec → …`)
 
-**Objective**: Verify `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) in live hardware operation, its default placement in the current default chain `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output` (user decision 20261208-003), dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
+**Objective**: Verify `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) in live hardware operation, its default placement in the current default chain ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3, user decision 20261208-003), dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
 
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
-2. Confirm the canvas boots with **at least 4 active nodes** (the current default chain also contains `hpf`, `speech_gate`, `eq`, `limiter`, `comp`; only the first four are checked here) in exact order: **`Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`**.
+2. Confirm the canvas boots with **at least 4 active nodes** (the current default chain also contains `hpf`, `speech_gate`, `denoise`, `eq`, `limiter`, `comp`; only the first four are checked here) in exact order: **`Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`**.
 3. Turn on **Monitor** (round headphones button) and click **`Noise Gate`** (`#node-gate`) to open its modal (auto-soloing `input → gate`).
 4. **Basic Mode & Dual-Threshold Live Meter**:
    - Stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`-80.0 dB`**.
@@ -441,7 +441,7 @@ Run the DSP contract test suite:
 ### Steps:
 **A. Controls and sound**
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser (`Ctrl+Shift+R`). Use headphones.
-2. Confirm the canvas boots with **9 active nodes** in this order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate → Graphic EQ → Peak Limiter → Compressor → Virtual Cable`**, and that `High-Pass Filter` shows no lock badge. A chain saved earlier in `settings.json` is kept as it was; if `hpf` is missing from it: add the node with the round **+** button → **High-Pass Filter**, or start from a fresh config, and continue.
+2. Confirm the canvas boots with **10 active nodes** in this order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Cable`**, and that `High-Pass Filter` shows no lock badge. A chain saved earlier in `settings.json` is kept as it was; if `hpf` is missing from it: add the node with the round **+** button → **High-Pass Filter**, or start from a fresh config, and continue.
 3. **Presets**: open the `High-Pass Filter` popup. The preset bar lists **`Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)`**, **`Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)`** and **`Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)`**. Apply each one and confirm Cutoff and Slope update to the listed values.
 4. **Rumble test**: with monitoring on (headphones button) and the node solo-auditioned, knock lightly on the desk or play a low hum (a phone tone generator at 40 Hz works). Toggle the node's bypass: the thump/hum must drop clearly when the filter is active, and normal speech must sound the same apart from slightly less boom.
 5. **Cutoff sweep** (**Advanced** mode): while speaking continuously, drag **Cutoff** slowly from 20 Hz to 300 Hz and back, then flick it fast end to end. Listen for clicks, zipper noise or pops. A gradual thinning of the voice above roughly 150 Hz is expected; clicks are not.
@@ -462,7 +462,7 @@ Run the DSP contract test suite:
 13. Open the High-Pass popup (this auditions only this node), click **Rec Solo A/B**, speak and knock on the desk for 10 seconds, stop, click **Compare ↗** and compare both tracks in the **Compare** tab.
 
 ### Expected Results:
-- `hpf` is in `implemented_nodes`, absent from `locked_nodes`, and the compiled order matches `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output`.
+- `hpf` is in `implemented_nodes`, absent from `locked_nodes`, and the compiled order matches `input → gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`.
 - Presets apply exactly the backend `HpfPresetCatalog` values; the default is 85 Hz / 18 dB/oct.
 - Rumble below the cutoff is audibly reduced; speech above ~150 Hz is unchanged at the 65 / 85 Hz presets.
 - No audible clicks during cutoff sweeps, Q drags or slope changes (automated bounds: ≤ −45 dBFS HF click energy for sweeps, ≤ −50 dBFS for slope changes).
