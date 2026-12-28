@@ -7,12 +7,12 @@ from src.dsp_core import ServiceResult
 
 
 class FakeGameWarningWindow:
-    """Records messages; a test presses a button through m_press."""
+    """Counts the openings; a test presses a button through m_press."""
 
     def __init__(self) -> None:
         """Start closed."""
         try:
-            self.m_messages: list[str] = []
+            self.m_shown_count: int = 0
             self.m_is_open: bool = False
             self.m_on_action: Callable[[Any], bool] | None = None
         except Exception:
@@ -20,10 +20,10 @@ class FakeGameWarningWindow:
         finally:
             pass
 
-    def m_show(self, message: str, on_action: Callable[[Any], bool]) -> ServiceResult[bool]:
+    def m_show(self, on_action: Callable[[Any], bool]) -> ServiceResult[bool]:
         """Open."""
         try:
-            self.m_messages.append(message)
+            self.m_shown_count += 1
             self.m_is_open = True
             self.m_on_action = on_action
             return ServiceResult.s_Ok(True, "")

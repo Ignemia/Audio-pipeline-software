@@ -8,14 +8,12 @@ from src.dsp_core import ServiceResult
 
 
 class IGameWarningWindow(Protocol):
-    """A window that can open with a message and close."""
+    """A window that can open with the warning and close."""
 
-    def m_show(
-        self, message: str, on_action: Callable[[GameWarningAction], bool]
-    ) -> ServiceResult[bool]:
+    def m_show(self, on_action: Callable[[GameWarningAction], bool]) -> ServiceResult[bool]:
         """Open."""
         try:
-            raise NotImplementedError(f"{message}: {on_action}")
+            raise NotImplementedError(f"{on_action}")
         except Exception:
             raise
         finally:

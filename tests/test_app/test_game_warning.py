@@ -10,10 +10,6 @@ from src.app import (
 from src.dsp_nodes.denoise import DenoiseEngineId
 from tests.support.fake_game_warning_window import FakeGameWarningWindow
 
-WARNING = (
-    "You are running a GPU demanding AI denoise model, your game performance might take a hit."
-)
-
 
 class TestGameWarning:
     """A scripted game, a fake window, recorded actions."""
@@ -129,7 +125,7 @@ class TestGameWarning:
                 for game in (False, True, True, True, False, False, True, True):
                     self.m_game = game
                     service.m_tick()
-                assert self.m_window.m_messages == [WARNING] * expected
+                assert self.m_window.m_shown_count == expected
         except Exception:
             raise
         finally:
@@ -166,7 +162,7 @@ class TestGameWarning:
                 assert self.m_window.m_press(button)
                 assert not self.m_window.m_is_open and self.m_calls == expected
                 service.m_tick()
-                assert len(self.m_window.m_messages) == 1
+                assert self.m_window.m_shown_count == 1
         except Exception:
             raise
         finally:

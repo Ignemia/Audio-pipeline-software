@@ -41,9 +41,7 @@ class GameWarningWindow:
         finally:
             pass
 
-    def m_show(
-        self, message: str, on_action: Callable[[GameWarningAction], bool]
-    ) -> ServiceResult[bool]:
+    def m_show(self, on_action: Callable[[GameWarningAction], bool]) -> ServiceResult[bool]:
         """Open the window; on_action runs after a button, a hotkey or the countdown."""
         try:
             if sys.platform != "win32":
@@ -52,7 +50,7 @@ class GameWarningWindow:
             ready = threading.Event()
             threading.Thread(
                 target=self.__m_run,
-                args=(message, on_action, ready),
+                args=(on_action, ready),
                 name=GameWarningConstants.WINDOW_THREAD_NAME,
                 daemon=True,
             ).start()
@@ -89,7 +87,7 @@ class GameWarningWindow:
             pass
 
     def __m_run(
-        self, message: str, on_action: Callable[[GameWarningAction], bool], ready: threading.Event
+        self, on_action: Callable[[GameWarningAction], bool], ready: threading.Event
     ) -> bool:
         """Thread body: show, handle messages until closed, then carry out the choice."""
         if sys.platform != "win32":
@@ -98,7 +96,7 @@ class GameWarningWindow:
         hotkeys: GlobalHotkeyListener | None = None
         try:
             user = ctypes.WinDLL("user32")
-            window, painter = self.__m_build(user, message)
+            window, painter = self.__m_build(user)
             handler = GameWarningMessageHandler(user, window, painter, self.__m_auto_dismiss_s)
             attached = handler.m_attach()
             hotkeys = GlobalHotkeyListener(
@@ -140,7 +138,7 @@ class GameWarningWindow:
         finally:
             pass
 
-    def __m_build(self, user: ctypes.CDLL, message: str) -> tuple[int, GameWarningPainter]:
+    def __m_build(self, user: ctypes.CDLL) -> tuple[int, GameWarningPainter]:
         """Create the hidden window in the top right corner, sharp at any screen scaling."""
         try:
             pointer = ctypes.c_void_p
@@ -161,8 +159,7 @@ class GameWarningWindow:
             if not window:
                 raise RuntimeError("Windows refused the window")
             painter = GameWarningPainter(
-                user.GetDpiForWindow(pointer(window)) / GameWarningThemeConstants.BASE_DPI,
-                message,
+                user.GetDpiForWindow(pointer(window)) / GameWarningThemeConstants.BASE_DPI
             )
             width, height = painter.m_get_size()
             left = max(0, user.GetSystemMetrics(0) - width - GameWarningConstants.MARGIN_PX)

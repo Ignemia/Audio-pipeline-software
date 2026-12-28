@@ -15,11 +15,10 @@ class GameWarningPainter:
     SMOOTH_SHAPES: int = 4
     SMOOTH_TEXT: int = 3
 
-    def __init__(self, scale: float = 1.0, message: str = GameWarningConstants.MESSAGE) -> None:
+    def __init__(self, scale: float = 1.0) -> None:
         """scale is the monitor's scaling (1.5 at 150 %)."""
         try:
             self.__m_scale: float = scale
-            self.__m_message: str = message
             self.__m_token: ctypes.c_void_p = ctypes.c_void_p()
             if sys.platform == "win32":
                 self.__m_library: ctypes.CDLL = ctypes.WinDLL("gdiplus")
@@ -126,7 +125,7 @@ class GameWarningPainter:
             )
             self.__m_text(
                 canvas,
-                self.__m_message,
+                GameWarningConstants.MESSAGE,
                 Theme.MESSAGE,
                 Theme.MESSAGE_SIZE,
                 Theme.TEXT,

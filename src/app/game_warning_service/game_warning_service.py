@@ -4,7 +4,6 @@ import threading
 from collections.abc import Callable
 
 from src.app.enums import GameSessionState, GameWarningAction
-from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_policy import GameWarningPolicy
 from src.app.i_game_warning_window import IGameWarningWindow
 from src.app.running_game_detector import RunningGameDetector
@@ -53,7 +52,7 @@ class GameWarningService:
                 return False
             with self.__m_lock:
                 self.__m_open = True
-            shown = self.__m_window.m_show(GameWarningConstants.MESSAGE, self.m_handle_action)
+            shown = self.__m_window.m_show(self.m_handle_action)
             return shown.m_is_ok()
         except Exception:
             return False

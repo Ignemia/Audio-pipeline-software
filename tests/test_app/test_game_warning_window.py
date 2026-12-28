@@ -80,7 +80,7 @@ class TestGameWarningWindow:
         """Each button gives its own action, once."""
         try:
             window = GameWarningWindow()
-            assert window.m_show("text", self.m_choose).m_is_ok()
+            assert window.m_show(self.m_choose).m_is_ok()
             if sys.platform == "win32":
                 handle = ctypes.c_void_p(self.s_Find())
                 button = GameWarningMessageHandler.FIRST_BUTTON_ID + index
@@ -98,7 +98,7 @@ class TestGameWarningWindow:
         """Click positions follow the drawing; a click beside the buttons does nothing."""
         try:
             window = GameWarningWindow()
-            assert window.m_show("text", self.m_choose).m_is_ok()
+            assert window.m_show(self.m_choose).m_is_ok()
             if sys.platform == "win32":
                 user = ctypes.WinDLL("user32")
                 handle = ctypes.c_void_p(self.s_Find())
@@ -118,7 +118,7 @@ class TestGameWarningWindow:
         """Nobody has to leave the game to get rid of it."""
         try:
             assert GameWarningConstants.AUTO_DISMISS_S == 30.0
-            assert GameWarningWindow(0.4).m_show("text", self.m_choose).m_is_ok()
+            assert GameWarningWindow(0.4).m_show(self.m_choose).m_is_ok()
             assert self.m_done.wait(5.0) and self.s_WaitClosed()
             assert self.m_seen == [GameWarningAction.DISMISS]
         except Exception:
@@ -156,7 +156,7 @@ class TestGameWarningWindow:
         """The app closes the window when the game ends; no action runs."""
         try:
             window = GameWarningWindow()
-            assert window.m_show("text", self.m_choose).m_is_ok()
+            assert window.m_show(self.m_choose).m_is_ok()
             assert window.m_close() and not window.m_close()
             assert self.s_WaitClosed()
             assert self.m_seen == []
@@ -169,7 +169,7 @@ class TestGameWarningWindow:
         """A full-screen game minimizes when it loses the focus."""
         try:
             window = GameWarningWindow()
-            assert window.m_show("text", self.m_choose).m_is_ok()
+            assert window.m_show(self.m_choose).m_is_ok()
             if sys.platform == "win32":
                 user = ctypes.WinDLL("user32")
                 user.GetForegroundWindow.restype = ctypes.c_void_p
