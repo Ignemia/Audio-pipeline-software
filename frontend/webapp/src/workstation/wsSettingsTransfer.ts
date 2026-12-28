@@ -1,6 +1,6 @@
 // Settings export and import, with the import report as a view model for
 // ImportReportModal.vue.
-import { TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
+import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { applyHydratedSettings, showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { refillSettings } from './settingsSession';
@@ -135,7 +135,7 @@ export async function exportSettings(): Promise<boolean> {
     }
     const filename = typeof data.filename === 'string' && data.filename ? data.filename : SettingsTransferConstants.FALLBACK_FILENAME;
     const written = triggerBrowserDownload(JSON.stringify(data.document, null, 2), filename, SettingsTransferConstants.MIME_JSON);
-    if (written) showToast(SettingsTransferConstants.TOASTS.exported.replace('{filename}', filename), 'success', 3200);
+    if (written) showToast(SettingsTransferConstants.TOASTS.exported.replace('{filename}', filename), 'success', TOAST_BRIEF_MS);
     return written;
   } catch (err) {
     showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', err instanceof Error ? err.message : String(err)), 'error', TOAST_NORMAL_MS);
@@ -150,18 +150,18 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
   }
   if (!file) return false;
   if (file.size > SettingsTransferConstants.MAX_FILE_BYTES) {
-    showToast(SettingsTransferConstants.TOASTS.fileTooLarge, 'error', 5000);
+    showToast(SettingsTransferConstants.TOASTS.fileTooLarge, 'error', TOAST_LONG_MS);
     return false;
   }
   let parsed: unknown = null;
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    showToast(SettingsTransferConstants.TOASTS.fileNotJson, 'error', 5000);
+    showToast(SettingsTransferConstants.TOASTS.fileNotJson, 'error', TOAST_LONG_MS);
     return false;
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    showToast(SettingsTransferConstants.TOASTS.fileNotObject, 'error', 5000);
+    showToast(SettingsTransferConstants.TOASTS.fileNotObject, 'error', TOAST_LONG_MS);
     return false;
   }
   try {

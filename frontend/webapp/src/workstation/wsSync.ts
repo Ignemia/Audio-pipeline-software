@@ -120,7 +120,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
       if (autoAdjusted) {
         showToast(`Microphone switched · buffer auto-set to ${serverBuf} samples`, 'success', TOAST_BRIEF_MS);
       } else {
-        showToast(payload.buffer ? `Settings saved (${payload.buffer} samples)` : 'Global settings saved', 'success', 2400);
+        showToast(payload.buffer ? `Settings saved (${payload.buffer} samples)` : 'Global settings saved', 'success', TOAST_BRIEF_MS);
       }
     }
     return true;
@@ -199,7 +199,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
       showToast(`Settings sync error: ${messageOf(res, 'Invalid settings')}`, 'error');
       return false;
     }
-    showToast(`Preset & settings saved (${globalState.buffer} samples)`, 'success', 2600);
+    showToast(`Preset & settings saved (${globalState.buffer} samples)`, 'success', TOAST_BRIEF_MS);
     return true;
   } catch {
     return tellNoAnswer();

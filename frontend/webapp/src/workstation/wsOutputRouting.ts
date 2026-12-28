@@ -1,5 +1,5 @@
 // Server-side output routing (Task 21-002A): virtual-input destination, user flags, server monitor.
-import { TOAST_LONG_MS } from '../constants/toastConstants';
+import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
 import { showToast } from './wsBridge';
@@ -143,7 +143,7 @@ export async function refreshDevices(): Promise<boolean> {
     bridge.playbackOutputs = Array.isArray(data.playback_outputs) ? (data.playback_outputs as typeof bridge.playbackOutputs) : [];
     if (Array.isArray(data.inputs)) bridge.inputDevices = data.inputs as typeof bridge.inputDevices;
     await refreshOutputRouting();
-    showToast('Device list refreshed', 'success', 2400);
+    showToast('Device list refreshed', 'success', TOAST_BRIEF_MS);
     return true;
   } catch (err) {
     showToast(`Device refresh failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_LONG_MS);

@@ -1,6 +1,7 @@
 // Bridge core: boot, hydration, devices, toast, environment, telemetry and DSP health polling.
 import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConstants';
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
+import { TOAST_DEFAULT_MS, TOAST_MIC_LOST_MS } from '../constants/toastConstants';
 import type { EngineStatus } from '../types/engineStatus';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
@@ -44,7 +45,7 @@ const telemetryStream = new TelemetryStreamClient();
 let pendingPacket: Record<string, unknown> | null = null;
 let packetFrameId: number | null = null;
 
-export function showToast(message: string, variant = '', durationMs = 3600, link: ToastLink | null = null): boolean {
+export function showToast(message: string, variant = '', durationMs = TOAST_DEFAULT_MS, link: ToastLink | null = null): boolean {
   ui.toast.message = String(message);
   ui.toast.variant = variant;
   ui.toast.link = link;
@@ -265,7 +266,7 @@ export async function refreshRecordingCount(): Promise<number> {
 function noteEngineStatus(raw: unknown): boolean {
   const status = (typeof raw === 'string' ? raw : '') as EngineStatus | '';
   if (status === ENGINE_INPUT_LOST && lastEngineStatus !== ENGINE_INPUT_LOST) {
-    showToast('🎙️ Microphone stream stopped. Reconnecting…', 'error', 8000);
+    showToast('🎙️ Microphone stream stopped. Reconnecting…', 'error', TOAST_MIC_LOST_MS);
   } else if (status === 'RUNNING' && lastEngineStatus === ENGINE_INPUT_LOST) {
     showToast('🎙️ Microphone reconnected', 'success');
   }

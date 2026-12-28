@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { AecEchoTestBurstPlayer } from '../audio/AecEchoBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
 import { compareHash } from '../constants/appTabs';
+import { TOAST_RECORDING_LINK_MS } from '../constants/toastConstants';
 import { createSpeakerShare, type PausableMonitor } from './speakerShare';
 import { refreshRecordingCount, showToast } from './wsBridge';
 import { isServerMonitor, monitorTargetLabel } from './wsOutputRouting';
@@ -162,7 +163,7 @@ export async function toggleRecord(): Promise<boolean> {
       bridge.latestRecordingId = typeof d.recording_id === 'string' ? d.recording_id : null;
       const href = compareHash(String(d.recording_id));
       reviewHref.value = href;
-      showToast(`✓ Saved ${String(d.audition_label)} (${Number(d.duration_sec).toFixed(1)}s)`, 'success', 6500, {
+      showToast(`✓ Saved ${String(d.audition_label)} (${Number(d.duration_sec).toFixed(1)}s)`, 'success', TOAST_RECORDING_LINK_MS, {
         href,
         text: 'Open in Compare ↗',
       });
