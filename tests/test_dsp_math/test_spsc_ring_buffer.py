@@ -1,15 +1,26 @@
-"""Unit and multithreaded stress tests for lock-free SpscRingBuffer."""
+"""Unit and multithreaded stress tests for the lock-free SpscRingBuffer of dsp_math."""
 
 import threading
 import time
 
 import numpy as np
 
-from src.audio import RingBufferKeys, SpscRingBuffer
+from src.audio import RingBufferKeys
+from src.audio import SpscRingBuffer as AudioRing
+from src.dsp_math import SpscRingBuffer
 
 
 class TestSpscRingBuffer:
     """Verifies power-of-two sizing, wrap-around bit-exactness, underrun/overrun, and SPSC."""
+
+    def test_same_class_from_both_packages(self) -> None:
+        """src.dsp_math.SpscRingBuffer is the class re-exported by src.audio."""
+        try:
+            assert AudioRing is SpscRingBuffer
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_power_of_two_capacity_rounding(self) -> None:
         """Verify ring buffer rounds capacity up to power of two with minimum clamp."""
@@ -146,6 +157,24 @@ class TestSpscRingBuffer:
             assert ring.m_skip_to(1000) == 4
             assert ring.m_available_read() == 0
             assert ring.m_get_write_position() == 14
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_drop_newest_overrun_counter_and_wraparound(self) -> None:
+        """Writes beyond capacity are dropped (newest) and counted; data wraps correctly."""
+        try:
+            ring = SpscRingBuffer(1024)
+            cap = ring.m_get_capacity()
+            assert cap & (cap - 1) == 0
+            data = np.arange(cap + 10, dtype=np.float32)
+            assert ring.m_write(data) == cap and ring.m_get_overrun_count() >= 1
+            out = np.zeros(cap, dtype=np.float32)
+            assert ring.m_read_into(out) == cap
+            np.testing.assert_array_equal(out, data[:cap])
+            ring.m_write(data[:100])
+            assert ring.m_read_into(out[:60]) == 60 and ring.m_available_read() == 40
         except Exception:
             raise
         finally:

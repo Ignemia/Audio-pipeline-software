@@ -112,15 +112,15 @@ sequenceDiagram
 ## 5. Implementation Steps (bottom-up, as built)
 | Step | Title | Layer | Gate |
 |---|---|---|---|
-| S1 | SpscRingBuffer (pre-allocated, wait-free) | dsp_math | `pytest tests/test_audio/test_ring_buffer.py -q` |
+| S1 | SpscRingBuffer (pre-allocated, wait-free) | dsp_math | `pytest tests/test_dsp_math/test_spsc_ring_buffer.py -q` |
 | S2 | StreamingResampler and AudioFormatAdapter | dsp_math | `pytest tests/test_dsp_math -q` |
 | S3 | AudioEngineService, stream factory and browser monitor stream | audio | `pytest tests/test_audio/test_engine.py -q` |
 
 ## 6. Tests (existing)
 | Id | File | Verifies |
 |---|---|---|
-| T-M06-01 | `tests/test_audio/test_ring_buffer.py` | Ring buffer behaviour |
-| T-M06-02 | `tests/test_dsp_math/test_spsc_ring_buffer_relocation.py` | Ring buffer relocation to dsp_math |
+| T-M06-01 | `tests/test_dsp_math/test_spsc_ring_buffer.py` | Ring buffer behaviour |
+| T-M06-02 | `tests/test_dsp_math/test_spsc_ring_buffer.py` | Ring buffer relocation to dsp_math |
 | T-M06-03 | `tests/test_audio/test_engine.py` | Audio engine |
 | T-M06-04 | `tests/test_audio/test_engine_command_path.py` | Engine command path |
 

@@ -214,7 +214,7 @@ sequenceDiagram
 | T-M12-05 | `tests/test_dsp_output_controls/test_safety_limiter_live_geometry.py` | Live geometry change (KD-005) |
 | T-M12-06 | `tests/test_api/test_m12_comp_and_limiter_api.py` | Comp/limiter API |
 | T-M12-07 | `tests/test_api/test_m12_limiter_contract_api.py` | Limiter contract API |
-| T-M12-08 | `tests/test_dsp_core/test_limiter_fail_safe.py` | Limiter fail-safe |
+| T-M12-08 | `tests/test_dsp/test_limiter_fail_safe.py` | Limiter fail-safe |
 
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: KD-005 resolved (Part 3b, 6b12047); KD-004 resolved with residuals resolved by Task 12-003 (done 2026-12-12).

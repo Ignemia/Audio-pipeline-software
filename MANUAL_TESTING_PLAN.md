@@ -42,7 +42,7 @@ This document provides step-by-step manual testing verification procedures cover
 - Output shows `1018 passed, 4 skipped` (counts as of 2026-12-19; the skips need torch from the training venv or labelled recordings).
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
-  - `tests/test_audio/test_devices.py`, `test_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
+  - `tests/test_audio/test_devices.py`, `tests/test_dsp_math/test_spsc_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
   - `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_graph/`, `tests/test_dsp/`
   - `tests/smoke/`, `tests/integration/`, `tests/architecture/`, `tests/golden/` (via `tests/test_golden/`)
   - `tests/test_visualizer/test_telemetry.py`

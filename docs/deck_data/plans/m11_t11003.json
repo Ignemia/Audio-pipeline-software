@@ -458,7 +458,7 @@
         "T-M112-02",
         "T-M112-03"
       ],
-      "gate": "pytest tests/test_dsp_math/test_clock_drift.py tests/test_dsp_math/test_packet_timing_dll.py tests/test_dsp/test_variable_rate_resampler.py -q"
+      "gate": "pytest tests/test_dsp_math/test_clock_drift.py tests/test_dsp_math/test_packet_timing_dll.py tests/test_dsp_math/test_variable_rate_resampler.py -q"
     },
     {
       "id": "S2",
@@ -519,7 +519,7 @@
     },
     {
       "id": "T-M112-03",
-      "file": "tests/test_dsp/test_variable_rate_resampler.py",
+      "file": "tests/test_dsp_math/test_variable_rate_resampler.py",
       "name": "test_variable_rate_resampler",
       "verifies": "Variable-rate resampler",
       "threshold": "",
