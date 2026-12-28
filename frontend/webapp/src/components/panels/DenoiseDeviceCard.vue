@@ -5,7 +5,7 @@ import { DENOISE_ENGINES } from '../../constants/denoiseConstants';
 import { denoiseStore } from '../../workstation/denoiseApi';
 import { isTightDialog } from '../../workstation/windowLayout';
 import { applyPopupToggle } from '../../workstation/wsPopup';
-import { recommendation, restartHint } from './denoiseCopy';
+import { NPU_HINT_ON_MODELS_TAB, NPU_HINT_RUN_COMMAND, recommendation, restartHint } from './denoiseCopy';
 import { deviceLabel, findDevice, isInstalled, missingDeviceLabel, modelsFor, needsNpuInstall } from './denoiseDevices';
 import HelpBtn from './HelpBtn.vue';
 
@@ -46,9 +46,9 @@ function setDevice(key: string): void {
       <span>{{ recommendation(suggested) }}<template v-if="isTightDialog && npuNeedsInstall"> Its extra download is on the Models tab.</template></span>
       <button id="btn-denoise-use-device" class="ra-seg-opt-btn ra-denoise-use-btn" @click="setDevice(suggested.key)">Use it</button>
     </div>
-    <div v-else-if="isTightDialog && npuNeedsInstall" class="ra-form-hint">The AI processor needs an extra download first. The command is on the Models tab.</div>
+    <div v-else-if="isTightDialog && npuNeedsInstall" class="ra-form-hint">{{ NPU_HINT_ON_MODELS_TAB }}</div>
     <div v-if="!isTightDialog && npuNeedsInstall" id="denoise-npu-install" class="ra-form-hint">
-      The AI processor needs an extra download first. Run this command in the app folder:
+      {{ NPU_HINT_RUN_COMMAND }}
       <div class="ra-command">{{ status?.npu.install_command }}</div>
     </div>
     <div class="ra-param-label-row ra-param-label-row--spaced">

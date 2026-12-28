@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { denoiseStore, startDenoiseDownload } from '../../workstation/denoiseApi';
 import { modelSize } from '../../workstation/modelsApi';
 import { isTightDialog } from '../../workstation/windowLayout';
-import { failedDownloads, inworldLine } from './denoiseCopy';
+import { failedDownloads, inworldLine, NPU_HINT_RUN_COMMAND } from './denoiseCopy';
 import { modelsFor, needsNpuInstall } from './denoiseDevices';
 import ModelDownloadButton from './ModelDownloadButton.vue';
 
@@ -32,7 +32,7 @@ const buttonLabel = (title: string, state: string): string => `${state === 'runn
     </div>
     <div v-if="denoiseStore.message" class="ra-aec-loop-warning"><span>{{ denoiseStore.message }}</span></div>
     <div v-if="showsNpuCommand" id="denoise-npu-install" class="ra-form-hint">
-      The AI processor needs an extra download first. Run this command in the app folder:
+      {{ NPU_HINT_RUN_COMMAND }}
       <div class="ra-command">{{ status?.npu.install_command }}</div>
     </div>
     <div v-if="status && fitting.includes('inworld')" id="denoise-inworld-row" class="ra-form-hint">
