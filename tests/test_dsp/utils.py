@@ -5,6 +5,22 @@ from collections.abc import Callable
 
 import numpy as np
 
+from src.dsp_core import AudioNode
+
+
+def Dsp_Set_Node_Params(node: AudioNode, table: dict[str, object]) -> AudioNode:
+    """Set every parameter of the table and fail on a refused value or an unknown key."""
+    try:
+        for key, value in table.items():
+            assert key in node.m_get_all_parameters(), f"{key} is not a parameter of the node"
+            result = node.m_set_parameter(key, value)
+            assert result.m_is_ok(), f"{key}={value!r}: {result.m_get_message()}"
+        return node
+    except Exception:
+        raise
+    finally:
+        pass
+
 
 def Aec_Make_Far_End_Signal(num_samples: int, seed: int = 42) -> np.ndarray:
     """Synthesize speech-like modulated broadband excitation for AEC tests."""

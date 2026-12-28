@@ -11,6 +11,7 @@ from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.gate import GateParamKeys, GateState, GateTelemetryKeys, NoiseGateNode
 from tests.support.gate_signal_factory import GateSignalFactory
 from tests.support.sample_audio import SampleAudio
+from tests.test_dsp.utils import Dsp_Set_Node_Params
 
 
 class TestNoiseGateM111Upgrades:
@@ -38,6 +39,30 @@ class TestNoiseGateM111Upgrades:
             )
             assert node.m_get_gate_state() == GateState.OPEN
             np.testing.assert_allclose(out_sp[-512:], speech[-512:], rtol=1e-4, atol=1e-5)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_sidechain_low_pass_decides_whether_hiss_opens_the_gate(self) -> None:
+        """An 8 kHz hiss stays shut out with the low-pass at 1500 Hz and opens at 20000 Hz."""
+        try:
+            hiss = GateSignalFactory.s_SineRmsDbfs(-30.0, 8000.0, 24000)
+            states: dict[float, GateState] = {}
+            for lpf_hz in (1500.0, 20000.0):
+                node = NoiseGateNode()
+                Dsp_Set_Node_Params(
+                    node,
+                    {
+                        GateParamKeys.THRESH: -45.0,
+                        GateParamKeys.AUTO_FLOOR_MARGIN: False,
+                        GateParamKeys.SIDECHAIN_LPF_HZ: lpf_hz,
+                    },
+                )
+                for idx in range(0, len(hiss) - 127, 128):
+                    node.m_process(hiss[idx : idx + 128])
+                states[lpf_hz] = node.m_get_gate_state()
+            assert states == {1500.0: GateState.CLOSED, 20000.0: GateState.OPEN}
         except Exception:
             raise
         finally:
