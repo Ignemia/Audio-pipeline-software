@@ -442,7 +442,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 **Adding a node**: add one `CatalogEntry` in `src/dsp_nodes/default_node_catalog/default_node_catalog.py` (id from `NodeIds`, metadata, `*ParamKeys` class), create `src/dsp_nodes/<node>/` with `__init__.py` (re-exports plus the guarded CLI entry), add golden-vector cases, a smoke test and unit tests; no other file needs editing.
 
-**Testing layers**: unit tests per class, golden vectors (`tests/golden`, regenerate only on intentional behaviour change with `python -m tests.golden.golden_recorder_cli --record`), per-library smoke tests (`pytest -m smoke`), integration smokes (`pytest -m integration`), architecture guards, HTTP API tests, and a GUI contract test (`tests/test_api/test_gui_contract.py`) asserting every `/api/...` path used by `frontend/webapp/src` is served by the backend.
+**Testing layers**: unit tests per class, golden vectors (`tests/golden`; the cases are in `tests/golden/golden_vector_suite/`; add new ones with `python -m tests.golden.golden_recorder_cli --append`, and regenerate with `--record` only on an intentional behaviour change), per-library smoke tests (`pytest -m smoke`), integration smokes (`pytest -m integration`), architecture guards, HTTP API tests, and a GUI contract test (`tests/test_api/test_gui_contract.py`) asserting every `/api/...` path used by `frontend/webapp/src` is served by the backend.
 
 ---
 
