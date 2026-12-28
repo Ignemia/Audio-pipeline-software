@@ -227,6 +227,8 @@ class TestAuditionShadowPoolAndValidation:
                 "Virtual Output",
                 implementation_status=NodeImplementationStatus.IMPLEMENTED,
             )
+            assert out_node.m_get_all_parameters()["trim"] == 0.0
+            assert out_node.m_set_parameter("gain", 0.0).m_is_ok()
             assert out_node.m_get_all_parameters()["gain"] == 0.0
             assert "trim" not in out_node.m_get_all_parameters()
             assert out_node.m_set_parameter("outputCap", -6.0).m_is_ok()

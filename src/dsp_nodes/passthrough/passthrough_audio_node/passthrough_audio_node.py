@@ -5,7 +5,6 @@ import numpy as np
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
-    NodeIds,
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
@@ -13,7 +12,7 @@ from src.dsp_core import (
 from src.dsp_math import DspConstants, DspPrimitiveConstants, DspValueValidator, ScratchBuffer
 from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.passthrough.passthrough_constants import PassthroughConstants
-from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, LevelStageConstants
+from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig
 
 
 class PassthroughAudioNode(AudioNode):
@@ -34,7 +33,7 @@ class PassthroughAudioNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.__m_cap_enabled: bool = node_id == NodeIds.OUTPUT
+            self.__m_cap_enabled: bool = False  # on once an output cap was set
             self.__m_gain: GainStage = GainStage(
                 sample_rate,
                 GainStageConfig(
@@ -54,19 +53,9 @@ class PassthroughAudioNode(AudioNode):
             self.__m_out_buf: np.ndarray = np.zeros(
                 PassthroughConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32
             )
-            gain_key = (
-                IoNodeParamKeys.GAIN if node_id == NodeIds.OUTPUT else IoNodeParamKeys.TRIM
-            )
-            gain_res = self.m_set_parameter(gain_key, DspConstants.ZERO)
+            gain_res = self.m_set_parameter(IoNodeParamKeys.TRIM, DspConstants.ZERO)
             if gain_res.m_is_err():
                 raise ValueError(gain_res.m_get_message())
-            if self.__m_cap_enabled:
-                cap_res = self.m_set_parameter(
-                    IoNodeParamKeys.OUTPUT_CAP,
-                    LevelStageConstants.DEFAULT_CAP_DB,
-                )
-                if cap_res.m_is_err():
-                    raise ValueError(cap_res.m_get_message())
         except Exception as exc:
             raise RuntimeError(f"Failed initializing PassthroughAudioNode: {exc}") from exc
         finally:
@@ -76,7 +65,7 @@ class PassthroughAudioNode(AudioNode):
         """Reset cached gain, cap, and polarity fields alongside parameter dictionary."""
         ok = False
         try:
-            self.__m_cap_enabled = self.m_node_id == NodeIds.OUTPUT
+            self.__m_cap_enabled = False
             gain_ok = self.__m_gain.m_restore_defaults()
             cap_ok = self.__m_cap.m_restore_defaults()
             ok = super().m_clear_parameters()
