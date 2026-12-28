@@ -1,4 +1,4 @@
-"""Calibrated vocal compressor preset catalog (6 presets from §7.3)."""
+"""Six calibrated compressor presets (docs/dsp_research/compressor_and_limiter.md)."""
 
 from typing import ClassVar
 

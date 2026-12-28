@@ -151,7 +151,7 @@ class MicInputNode(AudioNode):
             pass
 
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        """Side-effect-free check mirroring m_set_parameter (plan 12-003 batch contract)."""
+        """Side-effect-free check of m_set_parameter: a batch is checked before any is set."""
         try:
             if param_name in IoNodeParamKeys.INPUT_GAIN_ALIASES:
                 parsed = self.__m_gain.m_validate_gain_db(value)

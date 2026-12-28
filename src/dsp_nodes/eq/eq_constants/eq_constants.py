@@ -37,7 +37,7 @@ class EqConstants:
     BELL_Q_SCALE: float = 0.6
     SHELF_CORNER: float = 0.5
 
-    # Below FEW_BANDS_LIMIT the bands are octaves apart and need their own shape (EQ-R3).
+    # Below FEW_BANDS_LIMIT the bands are octaves apart: own shape (DSP_SPECIFICATION.md EQ-R3).
     FEW_BANDS_LIMIT: int = 7
     FEW_SHELF_Q: float = 0.45
     FEW_BELL_Q_SCALE: float = 0.5
@@ -58,7 +58,7 @@ class EqConstants:
     FLAT_LIMIT_DB: float = 1e-6
     RESPONSE_FLOOR_DB: float = -120.0
 
-    # New filters run unheard this long before the fade, so their start-up is not audible (EQ-R12).
+    # New filters run unheard this long before the fade (DSP_SPECIFICATION.md EQ-R12).
     WARMUP_MS: float = 20.0
     CROSSFADE_MS: float = 20.0
     SCRATCH_CAPACITY: int = 8192

@@ -1,4 +1,4 @@
-"""Real-time Lookahead Brickwall True-Peak Limiter DSP node (Task 12-002)."""
+"""Real-time Lookahead Brickwall True-Peak Limiter DSP node."""
 
 import numpy as np
 

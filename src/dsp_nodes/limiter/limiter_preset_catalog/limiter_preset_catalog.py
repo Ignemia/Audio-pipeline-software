@@ -1,4 +1,4 @@
-"""Calibrated True-Peak limiter preset catalog (5 presets from §7.4)."""
+"""Five True-Peak limiter presets (docs/dsp_research/compressor_and_limiter.md)."""
 
 from typing import ClassVar
 

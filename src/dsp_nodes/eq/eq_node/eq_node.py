@@ -1,4 +1,4 @@
-"""Visual equalizer node (Task 14-001)."""
+"""Visual equalizer node."""
 
 import threading
 
