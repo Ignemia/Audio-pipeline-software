@@ -151,7 +151,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(sample_rate: int, fade_ms: float, max_block: int) -> None",
+          "signature": "(sample_rate: int, fade_ms: float, max_block: int, curve: FadeCurve) -> None",
           "doc": "Pre-allocate the fade ramp and blend scratch for sample_rate, fade_ms and max_block."
         },
         {
@@ -195,17 +195,13 @@
       "doc": "Prewarped bilinear 1st-order + RBJ biquad HPF sections in a fixed (2, 6) SOS matrix.",
       "attributes": [
         "BUTTERWORTH_Q: float = 0.7071067811865475",
-        "SQRT_TWO: float = 1.4142135623730951",
         "Q_3RD_STAGE2: float = 1.0",
         "Q_4TH_STAGE1: float = 0.541196100146197",
         "Q_4TH_STAGE2: float = 1.3065629648763766",
         "MAX_NYQUIST_RATIO: float = 0.45",
         "FIXED_SOS_SECTIONS: int = 2",
-        "SOS_COLUMNS: int = 6",
         "MIN_ORDER: int = 1",
-        "MAX_ORDER: int = 4",
-        "MAG_FLOOR: float = 1e-300",
-        "DB_PER_DECADE: float = 20.0"
+        "MAX_ORDER: int = 4"
       ],
       "methods": [
         {
@@ -214,22 +210,22 @@
           "doc": "Clamp cutoff_hz into [min_hz, min(max_hz, 0.45 * sample_rate)]."
         },
         {
-          "name": "s_DominantStageScale",
+          "name": "c_DominantStageScale",
           "signature": "(q_eff: float) -> float",
           "doc": "Return rho = q_eff * sqrt(2), the dominant-stage Q multiplier."
         },
         {
-          "name": "s_WriteIdentitySection",
+          "name": "c_WriteIdentitySection",
           "signature": "(dst_row: np.ndarray) -> bool",
           "doc": "Write the pass-through section [1, 0, 0, 1, 0, 0] into dst_row."
         },
         {
-          "name": "s_WriteFirstOrderHpf",
+          "name": "c_WriteFirstOrderHpf",
           "signature": "(cutoff_hz: float, sample_rate: int, dst_row: np.ndarray) -> bool",
           "doc": "Write the prewarped bilinear 1st-order HPF section into dst_row."
         },
         {
-          "name": "s_WriteRbjBiquadHpf",
+          "name": "c_WriteRbjBiquadHpf",
           "signature": "(cutoff_hz: float, q_factor: float, sample_rate: int, dst_row: np.ndarray) -> bool",
           "doc": "Write the RBJ Audio EQ Cookbook 2nd-order HPF section into dst_row."
         },
@@ -242,9 +238,23 @@
           "name": "s_BuildSosMatrix",
           "signature": "(cutoff_hz: float, order: int, q_eff: float, sample_rate: int) -> np.ndarray",
           "doc": "Return a new (2, 6) float64 SOS matrix (configuration and test use, allocates)."
-        },
+        }
+      ]
+    },
+    {
+      "name": "SosResponseEvaluator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/sos_response_evaluator/sos_response_evaluator.py",
+      "doc": "Computes what a filter cascade does to each frequency, for curves and fitting.",
+      "attributes": [
+        "MAG_FLOOR: float = 1e-300",
+        "DB_PER_DECADE: float = 20.0"
+      ],
+      "methods": [
         {
-          "name": "s_EvaluateMagnitudeDb",
+          "name": "s_MagnitudeDb",
           "signature": "(sos: np.ndarray, freqs_hz: np.ndarray, sample_rate: int) -> np.ndarray",
           "doc": "Return the cascade magnitude in dB at freqs_hz (configuration / telemetry use)."
         }
@@ -518,14 +528,9 @@
       ],
       "methods": [
         {
-          "name": "s_GetPreset",
-          "signature": "(preset_id: str) -> dict[str, object] | None",
-          "doc": "Return a shallow copy of the preset parameter dictionary, or None."
-        },
-        {
-          "name": "s_ListPresetIds",
-          "signature": "() -> tuple[str, ...]",
-          "doc": "Return the ordered preset identifiers."
+          "name": "c_GetPreset",
+          "signature": "(preset_id: object) -> dict[str, object] | None",
+          "doc": "Inherited from PresetCatalog: a copy of a preset's values, or None."
         }
       ]
     },
@@ -545,7 +550,6 @@
         "MIN_Q_FACTOR: float = 0.5",
         "MAX_Q_FACTOR: float = 2.0",
         "DEFAULT_Q_FACTOR: float = 0.707",
-        "BUTTERWORTH_Q: float = 0.7071067811865475",
         "PARAM_SMOOTH_TAU_MS: float = 10.0",
         "RAMP_SUB_BLOCK_SAMPLES: int = 32",
         "... +7 more"
@@ -562,8 +566,7 @@
       "attributes": [
         "CUTOFF: str = 'cutoff'",
         "SLOPE: str = 'slope'",
-        "Q_FACTOR: str = 'qFactor'",
-        "ALL_KEYS: tuple[str, ...] = (CUTOFF, SLOPE, Q_FACTOR)"
+        "Q_FACTOR: str = 'qFactor'"
       ],
       "methods": []
     },
@@ -627,9 +630,9 @@
       ],
       "methods": [
         {
-          "name": "c_TryFromStr",
+          "name": "s_TryFromStr",
           "signature": "(raw: object) -> 'HpfPresetId | None'",
-          "doc": "Parse a case-insensitive preset identifier."
+          "doc": "Inherited from TextEnum: the member for a text, ignoring case and spaces."
         }
       ]
     },
@@ -803,7 +806,7 @@
     },
     {
       "src": "HighPassFilterNode",
-      "dst": "HighPassSosDesigner",
+      "dst": "SosResponseEvaluator",
       "kind": "uses",
       "label": "|H(f)|"
     },
@@ -1339,7 +1342,7 @@
       "id": "T-DES-07",
       "file": "tests/test_dsp_math/test_high_pass_sos_designer.py",
       "name": "test_t_des_07_evaluate_magnitude_matches_sosfreqz",
-      "verifies": "s_EvaluateMagnitudeDb equals sosfreqz magnitude within 1e-9 dB.",
+      "verifies": "s_MagnitudeDb equals sosfreqz magnitude within 1e-9 dB.",
       "threshold": "1e-9 dB",
       "status": "written"
     },

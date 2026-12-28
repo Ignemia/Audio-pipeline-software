@@ -173,21 +173,6 @@
           "doc": "Design float64 Butterworth SOS cascade for vocal sidechain detection."
         },
         {
-          "name": "m_is_enabled",
-          "signature": "() -> bool",
-          "doc": "Return True when vocal-band sidechain filtering is active."
-        },
-        {
-          "name": "m_get_hpf_hz",
-          "signature": "() -> float",
-          "doc": "Return configured sidechain high-pass corner frequency in Hz."
-        },
-        {
-          "name": "m_get_lpf_hz",
-          "signature": "() -> float",
-          "doc": "Return configured sidechain low-pass corner frequency in Hz."
-        },
-        {
           "name": "m_reset",
           "signature": "() -> bool",
           "doc": "Zero out internal DF2T biquad delay registers cleanly."

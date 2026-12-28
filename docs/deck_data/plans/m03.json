@@ -386,11 +386,6 @@
           "name": "s_ResolveSettingsFile",
           "signature": "(override_dir: Path | None=None) -> Path",
           "doc": "Resolve full path to settings.json."
-        },
-        {
-          "name": "s_EnsureDirectoryExists",
-          "signature": "(config_dir: Path) -> ServiceResult[Path]",
-          "doc": "Create configuration directory tree if missing."
         }
       ]
     },
@@ -456,7 +451,7 @@
       "methods": [
         {
           "name": "m_apply_node_settings",
-          "signature": "(doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode) -> ServiceResult[bool]",
+          "signature": "(doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode) -> ServiceResult[list[str]]",
           "doc": "Reset and re-apply every live node from the document (runs on the DSP worker)."
         },
         {

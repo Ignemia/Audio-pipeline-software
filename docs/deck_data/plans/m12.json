@@ -35,29 +35,9 @@
       "attributes": [],
       "methods": [
         {
-          "name": "m_get_ballistics",
-          "signature": "() -> CompressorBallisticsSmoother",
-          "doc": "Return backing CompressorBallisticsSmoother instance."
-        },
-        {
-          "name": "m_get_detector",
-          "signature": "() -> CompressorLevelDetector",
-          "doc": "Return backing CompressorLevelDetector instance."
-        },
-        {
-          "name": "m_get_delay",
-          "signature": "() -> CircularDelayLine",
-          "doc": "Return backing CircularDelayLine instance."
-        },
-        {
           "name": "m_get_latency_samples",
           "signature": "() -> int",
           "doc": "Return integer lookahead delay latency in samples (0 at default 0.0 ms)."
-        },
-        {
-          "name": "m_get_transfer_curve",
-          "signature": "() -> list[list[float]]",
-          "doc": "Return static [input_dbfs, output_dbfs] transfer curve for active mode."
         },
         {
           "name": "m_set_config_mode",
@@ -82,28 +62,34 @@
       "change": "existing",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/compressor/soft_knee_gain_computer/soft_knee_gain_computer.py",
-      "doc": "Stateless vectorized C1 soft-knee downward gain computer & 3-zone upward booster.",
+      "doc": "Stateless vectorized 3-zone upward booster; the downward curve is SoftKneeCurve.",
       "attributes": [],
       "methods": [
         {
-          "name": "s_ComputeDownwardGrInto",
-          "signature": "(x_db: np.ndarray, out_gr: np.ndarray, n: int, thresh_db: float, ratio: float, knee_db: float) -> int",
-          "doc": "Compute non-negative downward gain reduction demand x_L[n] >= 0 into out_gr[:n]."
-        },
-        {
           "name": "s_ComputeUpwardBoostInto",
-          "signature": "(rms_db: np.ndarray, out_up: np.ndarray, n: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float=CompressorConstants.UPWARD_FLOOR_DB, cutoff_db: float=CompressorConstants.UPWARD_CUTOFF_DB) -> int",
+          "signature": "(rms_db: np.ndarray, out_up: np.ndarray, block_length: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float, cutoff_db: float, scratch: np.ndarray, mask: np.ndarray) -> int",
           "doc": "Compute 3-zone noise-safe raised-cosine upward boost (>= 0 dB) into out_up[:n]."
+        }
+      ]
+    },
+    {
+      "name": "SoftKneeCurve",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/soft_knee_curve/soft_knee_curve.py",
+      "doc": "Stateless C1 soft-knee downward gain computer.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ReductionInto",
+          "signature": "(x_db: np.ndarray, out_gr: np.ndarray, block_length: int, thresh_db: float, ratio: float, knee_db: float, scratch: np.ndarray, mask: np.ndarray) -> int",
+          "doc": "Downward gain reduction demand (>= 0) into out_gr, without allocating."
         },
         {
-          "name": "s_ComputeNominalGrDb",
-          "signature": "(thresh_db: float, ratio: float, knee_db: float, ref_db: float=CompressorConstants.NOMINAL_SPEECH_REF_DBFS) -> float",
-          "doc": "Compute exact scalar downward gain reduction (dB >= 0) at reference level."
-        },
-        {
-          "name": "s_SampleTransferCurve",
-          "signature": "(profile: EffectiveCompressorProfile, num_points: int=CompressorConstants.CURVE_POINTS) -> list[list[float]]",
-          "doc": "Sample static input->output transfer curve in dBFS for UI visualization."
+          "name": "s_ReductionDb",
+          "signature": "(thresh_db: float, ratio: float, knee_db: float, level_db: float) -> float",
+          "doc": "The same gain reduction for one level, without arrays."
         }
       ]
     },
@@ -154,7 +140,7 @@
         },
         {
           "name": "m_smooth_into",
-          "signature": "(gr_target: np.ndarray, up_target: np.ndarray, out_gr: np.ndarray, out_up: np.ndarray, n: int) -> bool",
+          "signature": "(gr_target: np.ndarray, up_target: np.ndarray, out_gr: np.ndarray, out_up: np.ndarray, num_samples: int) -> bool",
           "doc": "Smooth downward GR (>= 0) and upward boost (>= 0) into out_gr[:n] and out_up[:n]."
         },
         {
@@ -194,11 +180,6 @@
       "doc": "Lookahead brickwall True-Peak limiter node delegating DSP to SafetyLimiter.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_get_safety_limiter",
-          "signature": "() -> SafetyLimiter",
-          "doc": "Return backing SafetyLimiter engine instance."
-        },
         {
           "name": "m_get_latency_samples",
           "signature": "() -> int",
@@ -368,9 +349,9 @@
           "doc": "Reconfigure rate-dependent fade, windows, and delay line."
         },
         {
-          "name": "m_request_change",
-          "signature": "(has_processed: bool, in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool",
-          "doc": "Rebuild immediately when cold; live, arm fade-out transition."
+          "name": "m_arm_change",
+          "signature": "() -> bool",
+          "doc": "Start the fade-out for a staged change; the audio thread rebuilds at the null."
         },
         {
           "name": "m_advance_phase",
@@ -544,6 +525,12 @@
       "src": "CompressorNode",
       "dst": "SoftKneeGainComputer",
       "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "CompressorNode",
+      "dst": "SoftKneeCurve",
+      "kind": "uses",
       "label": ""
     },
     {
