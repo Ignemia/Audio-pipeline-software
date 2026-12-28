@@ -10,7 +10,7 @@ from src.api import (
     VadHookBroadcasterService,
     VadHookController,
 )
-from src.audio import AudioEngineService, AudioEngineStatus, INodeCommandExecutor
+from src.audio import AudioEngineService, INodeCommandExecutor
 from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.speech_gate import VadBackendId
@@ -33,8 +33,7 @@ class SpeechGateApiWiring:
         starting, the worker already runs and its first decisions count (KD-037).
         """
         try:
-            live = (AudioEngineStatus.STARTING, AudioEngineStatus.RUNNING)
-            if engine.m_get_status() not in live and engine.m_command_executor.m_is_attached():
+            if not engine.m_get_status().m_is_live() and engine.m_command_executor.m_is_attached():
                 return []
             return pipeline.m_get_voice_activity_sources()
         except Exception:

@@ -66,6 +66,44 @@ class AudioEngineStatus(Enum):
     ERROR = "ERROR"
     INPUT_LOST = "INPUT_LOST"  # mic stream died; the reconnect pass reopens it (KD-017)
 
+    def m_is_live(self) -> bool:
+        """Return True while a DSP worker's decisions count: starting or running (KD-037)."""
+        try:
+            return self in (AudioEngineStatus.STARTING, AudioEngineStatus.RUNNING)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_owes_audio(self) -> bool:
+        """Return True when a reconfigure must end with running audio (running, or input lost)."""
+        try:
+            return self in (AudioEngineStatus.RUNNING, AudioEngineStatus.INPUT_LOST)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_failed(self) -> bool:
+        """Return True for the error state, which is always logged."""
+        try:
+            return self == AudioEngineStatus.ERROR
+        except Exception:
+            return True
+        finally:
+            pass
+
+    def m_after_stuck_stop(self) -> "AudioEngineStatus":
+        """Return the status after a stuck stop: keep INPUT_LOST so reconnect retries."""
+        try:
+            if self == AudioEngineStatus.INPUT_LOST:
+                return self
+            return AudioEngineStatus.ERROR
+        except Exception:
+            return AudioEngineStatus.ERROR
+        finally:
+            pass
+
 
 class OutputSinkState(Enum):
     """What one hardware output (master or monitor) is doing."""

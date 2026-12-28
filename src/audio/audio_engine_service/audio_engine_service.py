@@ -15,12 +15,10 @@ from src.audio.audio_engine_service.utils import (
     Audio_Close_Stream_Handles,
     Audio_Ensure_Input_Ring,
     Audio_Is_Worker_Alive,
-    Audio_Owes_Audio,
     Audio_Process_Engine_Block,
     Audio_Reset_Engine_Buffers,
     Audio_Retire_Worker,
     Audio_Run_At_Audio_Priority,
-    Audio_Stuck_Status,
 )
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.enums import AudioEngineStatus
@@ -389,7 +387,7 @@ class AudioEngineService:
                 )
                 self.__m_loopback.m_stop()
                 if not retired:
-                    self.__m_status = Audio_Stuck_Status(end_status)
+                    self.__m_status = end_status.m_after_stuck_stop()
                     return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
                 self.m_worker_thread = None
                 self.__m_status = end_status
@@ -410,7 +408,7 @@ class AudioEngineService:
                 if val_res.m_is_err():
                     return val_res
                 prev_config = self.__m_config
-                was_running = Audio_Owes_Audio(self.__m_status)  # a lost mic restarts here
+                was_running = self.__m_status.m_owes_audio()  # a lost mic restarts here
                 owed_config = new_config if is_saved else prev_config
                 if not was_running and Audio_Is_Worker_Alive(self.m_worker_thread):
                     self.__m_config = owed_config

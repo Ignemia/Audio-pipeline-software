@@ -29,7 +29,6 @@ class EngineStatusProbe:
 
     THREAD_NAME: str = "EngineStatusProbe"
     JOIN_TIMEOUT_S: float = 1.0
-    STATUS_ERROR: str = "ERROR"
 
     def __init__(
         self,
@@ -293,7 +292,8 @@ class EngineStatusProbe:
             view = self.__m_view
             if self.__m_drain is not None:
                 self.__m_drain.m_drain_once()
-            status = str(getattr(view.m_get_status(), "value", view.m_get_status()))
+            state = view.m_get_status()
+            status = state.value
             config = dict(view.m_get_config().m_to_dict())
             errors = view.m_get_dsp_error_count()
             loopback = view.m_is_loopback_wanted()
@@ -323,7 +323,7 @@ class EngineStatusProbe:
                 logged += 1
             if status != self.__m_status:
                 message = f"engine status {self.__m_status} -> {status}"
-                if status == EngineStatusProbe.STATUS_ERROR:
+                if state.m_is_failed():
                     RuntimeLog.s_Error(message, engine)
                 else:
                     RuntimeLog.s_Info(message, engine)
