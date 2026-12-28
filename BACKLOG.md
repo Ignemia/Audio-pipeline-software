@@ -142,7 +142,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 - **Tag:** `Testing pending`
 - **Finished:** implemented 2026-12-27; NEAT was tested, HYBRID and GRU had only a very short test run (about 5 minutes of GRU, a few short HYBRID generations)
-- **Covers:** trait neurons in HYBRID and GRU, the GRU steps that combine networks (they keep the trait units), and the copy of a GRU into a small network
+- **Covers:** trait neurons in HYBRID and GRU, the GRU steps that combine networks (they keep the trait units), and the copy of a GRU into a small network; the trait search, passing on and injection of traits in HYBRID (added 2026-12-28)
 - **Tests to do:** full rounds of both on speech and on noise; compare the points with and without "Trait neurons: their jobs count" at the same settings; check the job line under the statistics and the drawing
 - **Issues:** none known
 
