@@ -416,7 +416,7 @@ class DenoiseInferenceWorker:
         priority = AudioThreadPriority()
         try:
             priority.m_raise()
-            while self.__m_thread.m_should_run():
+            while self.__m_thread.m_begin_round():
                 waiting = self.__m_wanted_stream != self.__m_done_stream
                 if self.__m_drain() == 0 and not waiting:
                     time.sleep(DenoiseConstants.WORKER_IDLE_S)

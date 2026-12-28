@@ -34,7 +34,7 @@ class TestWorkerThread:
         def _body() -> None:
             """Count until told to stop."""
             try:
-                while worker.m_should_run():
+                while worker.m_begin_round():
                     rounds.append(threading.get_ident())
                     time.sleep(0.001)
             finally:
@@ -67,7 +67,7 @@ class TestWorkerThread:
         def _body() -> None:
             """Hang in the first round."""
             try:
-                while worker.m_should_run():
+                while worker.m_begin_round():
                     threads.add(threading.get_ident())
                     entered.set()
                     gate.wait(5.0)
@@ -103,7 +103,7 @@ class TestWorkerThread:
             """See the stop, then stay until the gate opens."""
             try:
                 threads.append(1)
-                while worker.m_should_run():
+                while worker.m_begin_round():
                     time.sleep(0.001)
                 leaving.set()
                 gate.wait(5.0)
@@ -147,6 +147,36 @@ class TestWorkerThread:
         finally:
             worker.m_stop(1.0)
 
+    def test_looking_for_a_stop_request_does_not_end_the_worker(self) -> None:
+        """The pure question leaves the request free to be taken back by the next start."""
+        gate = threading.Event()
+        rounds: list[int] = []
+
+        def _body() -> None:
+            """Wait for the test, then count one round."""
+            try:
+                gate.wait(5.0)
+                while worker.m_begin_round():
+                    rounds.append(1)
+                    time.sleep(0.001)
+            finally:
+                pass
+
+        worker = WorkerThread("test", _body)
+        try:
+            assert worker.m_start().m_is_ok() and not worker.m_is_stop_requested()
+            worker.m_request_stop()
+            assert worker.m_is_stop_requested()
+            assert worker.m_start().m_get_data() is False
+            assert not worker.m_is_stop_requested()
+            gate.set()
+            assert self.c_WaitFor(lambda: len(rounds) > 3)
+        except Exception:
+            raise
+        finally:
+            gate.set()
+            worker.m_stop(5.0)
+
     def test_body_that_crashed_can_be_started_again(self) -> None:
         """An error ends the thread; the next start is a fresh one."""
         runs: list[int] = []
@@ -179,7 +209,7 @@ class TestWorkerThread:
         def _body() -> None:
             """See the stop, then hang."""
             try:
-                while worker.m_should_run():
+                while worker.m_begin_round():
                     time.sleep(0.001)
                 leaving.set()
                 gate.wait(5.0)

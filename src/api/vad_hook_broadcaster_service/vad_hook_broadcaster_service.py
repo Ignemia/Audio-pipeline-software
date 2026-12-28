@@ -78,7 +78,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
         """Poll the sources every POLL_MS until a stop is requested."""
         try:
             period_s = VadHookConstants.POLL_MS / DspBaseConstants.MS_PER_SEC
-            while self.__m_worker.m_should_run():
+            while self.__m_worker.m_begin_round():
                 self.m_poll_once()
                 self.__m_worker.m_wait_for_stop(period_s)
             return True

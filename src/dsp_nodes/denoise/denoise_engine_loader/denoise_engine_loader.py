@@ -183,7 +183,7 @@ class DenoiseEngineLoader:
     def __m_serve(self) -> bool:
         """Thread body: load whatever was requested, also a request made just before a stop."""
         try:
-            while self.__m_thread.m_should_run():
+            while self.__m_thread.m_begin_round():
                 if self.__m_wake.wait(DenoiseConstants.LOADER_IDLE_S):
                     self.__m_load_requested()
             return self.__m_load_requested()

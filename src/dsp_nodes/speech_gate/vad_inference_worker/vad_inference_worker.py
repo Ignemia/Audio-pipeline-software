@@ -217,7 +217,7 @@ class VadInferenceWorker:
         try:
             priority.m_raise()
             idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / DspBaseConstants.MS_PER_SEC
-            while self.__m_thread.m_should_run():
+            while self.__m_thread.m_begin_round():
                 avail = min(self.__m_ring.m_available_read(), self.__m_drain.shape[0])
                 if avail <= 0:
                     time.sleep(idle_s)

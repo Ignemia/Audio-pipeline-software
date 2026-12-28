@@ -133,7 +133,7 @@ class EqDesignWorker:
         try:
             with self.__m_queue_lock:
                 request, self.__m_pending = self.__m_pending, None
-                if request is None and not self.__m_thread.m_should_run():
+                if request is None and not self.__m_thread.m_begin_round():
                     self.__m_is_accepting = False
             return request
         except Exception:

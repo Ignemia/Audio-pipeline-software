@@ -88,7 +88,7 @@ class SpectrumStreamService(BaseSseStreamService):
         try:
             wait = self.__m_wait if self.__m_wait is not None else worker.m_wait_for_stop
             next_due = self.__m_clock()
-            while worker.m_should_run():
+            while worker.m_begin_round():
                 self.m_publish_once()
                 next_due += self.__m_period_s
                 now = self.__m_clock()

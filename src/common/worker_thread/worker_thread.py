@@ -7,7 +7,7 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class WorkerThread:
-    """The body loops while m_should_run() is True; it is never called on the audio thread.
+    """The body loops while m_begin_round() is True; it is never called on the audio thread.
 
     A body with a fixed rhythm loops until m_wait_for_stop(seconds) is True instead.
 
@@ -35,8 +35,12 @@ class WorkerThread:
         finally:
             pass
 
-    def m_should_run(self) -> bool:
-        """Body: ask before every round; after one False the body has to return."""
+    def m_begin_round(self) -> bool:
+        """Body: call before every round. False marks the thread as leaving: the body returns.
+
+        This changes state. After one False a later m_start waits for the end of this thread
+        instead of taking the stop back; to only look, use m_is_stop_requested.
+        """
         try:
             with self.__m_guard:
                 if self.__m_stop_wanted.is_set():
@@ -47,11 +51,20 @@ class WorkerThread:
         finally:
             pass
 
+    def m_is_stop_requested(self) -> bool:
+        """Return True while a stop is asked for; changes nothing."""
+        try:
+            return self.__m_stop_wanted.is_set()
+        except Exception:
+            return True
+        finally:
+            pass
+
     def m_wait_for_stop(self, seconds: float) -> bool:
         """Body: rest between two rounds; True (at once) when the body has to return."""
         try:
             self.__m_stop_wanted.wait(max(0.0, seconds))
-            return not self.m_should_run()
+            return not self.m_begin_round()
         except Exception:
             return True
         finally:
