@@ -29,7 +29,7 @@ from src.api import (
     VadHookBroadcasterService,
 )
 from src.app.app_launch_options import AppLaunchOptions
-from src.app.application_launcher.utils import App_Read_Device_Facts
+from src.app.application_launcher.utils import App_Freeze_Startup_Heap, App_Read_Device_Facts
 from src.app.chain_delay_reporter import ChainDelayReporter
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
@@ -367,6 +367,7 @@ class ApplicationLauncher:
                         self.__m_state_store.m_add_warning(str(warn))
             self.__m_output_routing.m_apply_saved()
             self.__m_reconnect.m_start()
+            App_Freeze_Startup_Heap()  # before the microphone starts
             self.__m_start_engine()
             self.__m_input_reconnect.m_start()
             storage_loc = self.__m_settings_repo.m_get_location_descriptor()
