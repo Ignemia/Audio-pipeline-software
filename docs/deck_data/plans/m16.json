@@ -51,7 +51,7 @@
       "methods": [
         {
           "name": "m_load",
-          "signature": "(model_path: str, device: InferenceDevice = CPU, adapter_index: int = 0) -> ServiceResult[bool]",
+          "signature": "(model_path: str, device: InferenceDeviceInfo | None) -> ServiceResult[bool]",
           "doc": "Create a sequential session; DirectML disables memory patterns."
         },
         {
@@ -97,7 +97,7 @@
       "methods": [
         {
           "name": "m_resolve",
-          "signature": "(spec: ModelAssetSpec, override: str = '') -> ServiceResult[str]",
+          "signature": "(spec: ModelAssetSpec, override: str) -> ServiceResult[str]",
           "doc": "Verified absolute path, or missing / hash mismatch."
         }
       ]
@@ -126,26 +126,16 @@
           "doc": "pinned hash"
         },
         {
-          "name": "m_size_bytes",
-          "type": "int",
-          "doc": "shown before the download"
-        },
-        {
-          "name": "m_license_id",
+          "name": "m_license_url",
           "type": "str",
-          "doc": "SPDX id"
-        },
-        {
-          "name": "m_commercial_ok",
-          "type": "bool",
-          "doc": "Rust-rewrite filter"
+          "doc": "licence text saved next to the model"
         }
       ],
       "methods": [
         {
           "name": "m_to_dict",
           "signature": "() -> dict[str, object]",
-          "doc": "API form."
+          "doc": "API form, with download_bytes, license and commercial_ok."
         }
       ]
     },
@@ -214,11 +204,6 @@
           "name": "m_list_adapters",
           "signature": "() -> tuple[GpuAdapterInfo, ...]",
           "doc": "Hardware adapters only."
-        },
-        {
-          "name": "m_pick_best",
-          "signature": "() -> GpuAdapterInfo | None",
-          "doc": "Most dedicated memory, so an integrated GPU is never picked over a card."
         }
       ]
     },
@@ -382,7 +367,7 @@
       "methods": [
         {
           "name": "m_fetch",
-          "signature": "(spec: ModelAssetSpec, target: Path) -> ServiceResult[str]",
+          "signature": "(spec: ModelAssetSpec, dest_dir: str | Path) -> ServiceResult[str]",
           "doc": ""
         }
       ]
@@ -392,7 +377,7 @@
       "stereotype": "class",
       "change": "new",
       "layer": "api",
-      "module": "src/api/denoise_controller/denoise_controller/denoise_controller.py",
+      "module": "src/api/denoise_controller/denoise_controller.py",
       "doc": "GET /api/denoise/status: adapters, detected tier, suitable engines, Inworld runtime state, live node status.",
       "attributes": [],
       "methods": [
@@ -515,18 +500,18 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_hardware_advisor/denoise_hardware_advisor.py",
-      "doc": "Graphics adapter to tier, and the one engine for the session.",
+      "doc": "Which models fit a device, and which device to recommend.",
       "attributes": [],
       "methods": [
         {
-          "name": "s_Candidates",
-          "signature": "(tier: DenoiseGpuTier, inworld_usable: bool) -> tuple[DenoiseEngineId, ...]",
-          "doc": "Best first; nothing switches later."
+          "name": "s_Order",
+          "signature": "(device: InferenceDeviceInfo, inworld_usable: bool) -> tuple[DenoiseEngineId, ...]",
+          "doc": "The models of a device, the preselected one first."
         },
         {
-          "name": "s_Pick",
-          "signature": "(tier: DenoiseGpuTier, requested: str, inworld_usable: bool, installed_models: frozenset[str]) -> DenoiseEngineId | None",
-          "doc": "A manual choice that cannot run falls back once, at startup."
+          "name": "s_Recommend",
+          "signature": "(devices: tuple[InferenceDeviceInfo, ...]) -> InferenceDeviceInfo | None",
+          "doc": "A free second graphics card or an NPU; None when the processor is the answer."
         }
       ]
     },

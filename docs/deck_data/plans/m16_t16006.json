@@ -26,7 +26,7 @@
       "change": "new",
       "layer": "config",
       "module": "src/config/enums.py",
-      "doc": "LIGHT_GAMING, STUDIO_STREAMING, GAME_STREAMING, NOISY_HEADSET, MEETINGS, CALLS_AND_CARE.",
+      "doc": "NOT_ASKED, SKIPPED, LIGHT_GAMING, STUDIO_STREAMING, GAME_STREAMING, NOISY_HEADSET, MEETINGS, CALLS_AND_CARE.",
       "attributes": [],
       "methods": []
     },

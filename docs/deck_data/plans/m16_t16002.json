@@ -123,8 +123,8 @@
         },
         {
           "name": "m_serve",
-          "signature": "(handler: IHopHandler) -> int",
-          "doc": "Child loop; exits when the parent dies."
+          "signature": "(handler: IHopHandler, parent: ProcessHandle) -> bool",
+          "doc": "Child loop; True when the parent said stop or exited."
         }
       ]
     },
@@ -133,7 +133,7 @@
       "stereotype": "interface",
       "change": "new",
       "layer": "dsp_inference",
-      "module": "src/dsp_inference/ihop_handler/ihop_handler.py",
+      "module": "src/dsp_inference/i_hop_handler/i_hop_handler.py",
       "doc": "Child-side callback.",
       "attributes": [],
       "methods": [
@@ -176,7 +176,7 @@
       "methods": [
         {
           "name": "s_Main",
-          "signature": "(argv: list[str]) -> int",
+          "signature": "(argv: list[str]) -> InworldChildExit",
           "doc": "Exit code tells the parent why it stopped."
         }
       ]
@@ -192,7 +192,7 @@
       "methods": [
         {
           "name": "m_probe",
-          "signature": "() -> ServiceResult[dict[str, object]]",
+          "signature": "() -> ServiceResult[InworldRuntimeState]",
           "doc": "installed, versions, reason when unusable"
         }
       ]
@@ -207,9 +207,19 @@
       "attributes": [],
       "methods": [
         {
-          "name": "s_Main",
-          "signature": "(argv: list[str]) -> int",
-          "doc": "install, verify, remove"
+          "name": "m_install",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Create the environment, fetch and check the weights, verify speed, write the stamp."
+        },
+        {
+          "name": "m_verify",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Run the child's warm-up check and show its delay and speed."
+        },
+        {
+          "name": "m_remove",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Delete the runtime folder, only if it is one of ours."
         }
       ]
     }

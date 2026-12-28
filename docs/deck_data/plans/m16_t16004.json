@@ -36,8 +36,8 @@
         },
         {
           "name": "s_IsFastEnough",
-          "signature": "(p95_ms: float, period_ms: float) -> bool",
-          "doc": "95% of the blocks within 10 ms, for every model and device (20 ms for Inworld)."
+          "signature": "(p95_ms: float) -> bool",
+          "doc": "95% of the blocks within 10 ms, for every model and device."
         }
       ]
     },
@@ -45,8 +45,8 @@
       "name": "AudioThreadPriority",
       "stereotype": "class",
       "change": "new",
-      "layer": "dsp_inference",
-      "module": "src/dsp_inference/audio_thread_priority/audio_thread_priority.py",
+      "layer": "win32",
+      "module": "src/win32/audio_thread_priority/audio_thread_priority.py",
       "doc": "Windows Pro Audio thread class (MMCSS) for the worker thread.",
       "attributes": [],
       "methods": [
@@ -221,7 +221,7 @@
         {
           "from": "DenoiseEngineLoader",
           "to": "DenoiseHardwareAdvisor",
-          "text": "s_Candidates()",
+          "text": "s_Order()",
           "note": "DPDFNet-8, DPDFNet-2"
         },
         {
