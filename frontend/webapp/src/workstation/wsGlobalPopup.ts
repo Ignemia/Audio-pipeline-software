@@ -1,4 +1,4 @@
-// Port of the legacy global settings popup controller (mode cards, overarching preset, devices).
+// Controller of the global settings popup: mode cards, overarching preset, devices.
 import { reactive } from 'vue';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';

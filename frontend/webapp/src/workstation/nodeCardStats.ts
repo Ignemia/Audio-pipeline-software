@@ -1,5 +1,5 @@
-// Port of legacy updateNodeCardStats + the static node-card markup: badge text/class and
-// parameter rows for each canvas node, derived from the committed node state.
+// Badge text and class and the parameter rows of each canvas node, derived from the
+// committed node state.
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { AecUiConstants } from '../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
@@ -227,7 +227,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
   }
 }
 
-// Telemetry overrides applied by the legacy _updatePopupNodeTelemetry on every poll.
+// Lays the values of the latest telemetry over the card of a node.
 export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseState, telem: Record<string, unknown> | null): CardView {
   if (!telem) return view;
   const metrics = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};

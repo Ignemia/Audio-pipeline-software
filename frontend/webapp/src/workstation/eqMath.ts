@@ -1,4 +1,4 @@
-// Port of the legacy EQ band helpers (log frequency grid, Hz formatting/parsing, gain resampling).
+// EQ band helpers: log frequency grid, Hz formatting and parsing, gain resampling.
 import { EQ_MAX_HZ, EQ_MIN_HZ, EQ_SPACING_HZ, MAX_BANDS, MIN_BANDS, NAMED_BANDS } from '../constants/eqLimits.ts';
 
 /** A frequency in Hz, from 1000 on in k. */

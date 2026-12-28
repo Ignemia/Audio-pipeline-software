@@ -1,4 +1,4 @@
-// Port of legacy review.js ReviewConstants.
+// Constants of the A/B comparison of recorded takes.
 import type { ReviewTrack } from '../types/review';
 import { WAVE_THEME } from '../workstation/eqTheme.ts';
 

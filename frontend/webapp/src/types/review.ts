@@ -1,4 +1,4 @@
-// GET /api/recordings take payload as consumed by the legacy review.js controller.
+// GET /api/recordings take payload, as shown on the Compare page.
 export interface SnapshotNodeInfo {
   enabled?: boolean;
   params?: Record<string, unknown>;

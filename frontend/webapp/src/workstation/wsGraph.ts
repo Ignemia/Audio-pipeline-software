@@ -1,5 +1,5 @@
-// Port of the legacy canvas graph editing (connect/remove edges, add/remove/toggle nodes,
-// auto-arrange, default wiring) plus window sizing and hardware-tier simulation.
+// Canvas graph editing (connect and remove edges, add, remove and toggle nodes,
+// auto-arrange, default wiring), plus window sizing and hardware tier simulation.
 import { WIN_BOUNDS, createDefaultNodePositions } from '../constants/pipelineDefaults';
 import type { GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { applyWhenSaved } from './savedChange';

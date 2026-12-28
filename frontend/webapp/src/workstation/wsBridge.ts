@@ -1,5 +1,4 @@
-// Port of Phase2WorkstationBridge core: boot, hydration, devices, toast, environment,
-// telemetry and DSP-health polling (design/mockup_legacy/mockup.js).
+// Bridge core: boot, hydration, devices, toast, environment, telemetry and DSP health polling.
 import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConstants';
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';

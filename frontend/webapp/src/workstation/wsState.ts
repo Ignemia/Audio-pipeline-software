@@ -1,5 +1,5 @@
-// Reactive singletons mirroring the legacy mockup.js globals (nodeStates, globalState,
-// activeNodes, graphEdges, nodePositions, popup working copy) plus the bridge fields.
+// Shared reactive state: node settings, global settings, active nodes, graph edges and
+// positions, the popup working copy and the bridge fields.
 import { reactive, ref } from 'vue';
 import { compareHash } from '../constants/appTabs';
 import {
@@ -51,7 +51,7 @@ export const popup = reactive<{
 
 export const ui = reactive({
   justDraggedNode: false,
-  // Legacy '.audio-node.selected': set by popup open and by a server 'solo' audition, cleared on popup close.
+  // The highlighted card: set by popup open and by a server 'solo' audition, cleared on popup close.
   selectedNodeId: null as string | null,
   dropupOpen: false,
   globalOpen: false,

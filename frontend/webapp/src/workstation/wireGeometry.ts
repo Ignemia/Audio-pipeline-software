@@ -1,4 +1,4 @@
-// Port of the legacy adaptive multi-edge pin docking and cable routing system.
+// Adaptive docking of several edges on one pin, and cable routing.
 import type { GraphEdge, NodeId } from '../types/pipeline';
 
 export type DockSide = 'left' | 'right' | 'top' | 'bottom';
@@ -54,7 +54,7 @@ function dockStyle(side: DockSide, pct: number): Record<string, string> {
   return { bottom: '0', left: `${pct}%`, translate: '-50% 50%' };
 }
 
-// Legacy querySelector('.pin-in') on a 2-in node resolves to the main input element.
+// 'pin-in' on a node with two inputs means its main input.
 export function normalizePin(pins: PinClass[], pin: PinClass): PinClass | null {
   if (pins.includes(pin)) return pin;
   if (pin === 'pin-in' && pins.includes('pin-in-main')) return 'pin-in-main';

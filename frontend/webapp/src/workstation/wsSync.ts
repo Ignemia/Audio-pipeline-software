@@ -1,4 +1,4 @@
-// Port of the bridge persistence calls: global/layout/full-snapshot sync, graph edges, node params,
+// Persistence calls: global, layout and full snapshot sync, graph edges, node settings,
 // debounced live preview, loopback switching and gate room calibration.
 import { ref } from 'vue';
 import { NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';

@@ -1,4 +1,4 @@
-// Shared helpers for popup live readouts (legacy NodeTelemetryReadoutPresenter formatting).
+// Shared formatting helpers for the live readouts of the node popups.
 import { CompressorUiConstants, SILENCE_TEXT } from '../constants/dspUiConstants.ts';
 import { withMinusSign } from './minusSign.ts';
 
@@ -11,7 +11,7 @@ export function nodeCustomMetrics(telem: Record<string, unknown> | null, nodeId:
   return node && node.custom_metrics ? (node.custom_metrics as Metrics) : null;
 }
 
-// Legacy updateComp ran on every poll once telemetry existed, using {} when the node had no metrics.
+// Null until telemetry exists; a node without metrics gives an empty object.
 export function compMetrics(telem: Record<string, unknown> | null): Metrics | null {
   if (!telem) return null;
   return nodeCustomMetrics(telem, 'comp') ?? {};
@@ -28,7 +28,7 @@ export function lufsText(value: unknown): string {
   return withMinusSign(`${value.toFixed(1)} LUFS`);
 }
 
-// Legacy updateLimiter likewise ran with {} when the limiter reported no custom metrics.
+// Same rule for the limiter when it reports no custom metrics.
 export function limiterMetrics(telem: Record<string, unknown> | null): Metrics | null {
   if (!telem) return null;
   return nodeCustomMetrics(telem, 'limiter') ?? {};

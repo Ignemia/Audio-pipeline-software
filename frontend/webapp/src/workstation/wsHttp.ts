@@ -1,4 +1,4 @@
-// Minimal fetch wrapper matching the legacy bridge's request shapes (no-store GETs, JSON bodies).
+// Minimal fetch wrapper for the app's API: no-store GETs, JSON bodies.
 export interface ApiResult {
   ok: boolean;
   status: number;

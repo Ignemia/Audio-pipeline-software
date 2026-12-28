@@ -1,4 +1,4 @@
-// Faithful TypeScript port of the legacy AecEchoTestBurstPlayer (design/mockup_legacy/mockup.js).
+// Echo test sound of the echo canceller.
 // Plays a 120 ms alignment chirp followed by a speech-cadence band-limited noise burst so the
 // AEC node has a speaker reference to converge on. Pauses and resumes browser monitoring around it.
 import type { PausableMonitor } from '../workstation/speakerShare';

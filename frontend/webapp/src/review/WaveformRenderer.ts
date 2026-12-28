@@ -1,4 +1,4 @@
-// Port of legacy review.js WaveformRenderer: mono peak envelope + middle line + playhead on a HiDPI canvas.
+// Draws a take: mono peak envelope, middle line and playhead on a HiDPI canvas.
 import { ReviewConstants } from './ReviewConstants.ts';
 
 export class WaveformRenderer {

@@ -1,5 +1,5 @@
-// Port of the legacy node popup controller: open/apply/cancel with snapshot, Basic/Advanced
-// mode, presets, bypass, toggle chips, AEC/compressor/limiter macro handlers, help popover.
+// Node popup controller: open, apply and cancel with snapshot, Basic and Advanced mode, presets,
+// bypass, toggle chips, echo canceller, compressor and limiter macro handlers, help popover.
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { NODE_PRESETS } from '../constants/nodePresets';
 import { CompressorMacroUiMapper, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants';

@@ -1,5 +1,5 @@
-// Pure port of the legacy DspHealthPresenter: summarises GET /api/state dsp_health + dsp_errors
-// into the status bar pill view model and per-node fault badge states. Fail-safe on bad payloads.
+// Summarises GET /api/state dsp_health + dsp_errors into the status bar pill view model and
+// per-node fault badge states. Fail-safe on bad payloads.
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
 
 export type NodeFaultState = 'ok' | 'recovered' | 'failing' | 'bypassed';

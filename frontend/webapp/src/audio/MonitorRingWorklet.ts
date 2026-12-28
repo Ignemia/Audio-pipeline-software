@@ -1,4 +1,4 @@
-// Faithful TypeScript port of the legacy BrowserAudioMonitorPlayer (design/mockup_legacy/mockup.js).
+// Live monitor playback in the browser.
 // Streams float32 mono PCM from /api/audio/monitor/stream into an AudioWorklet ring buffer,
 // falling back to scheduled AudioBufferSourceNodes when AudioWorklet is unavailable.
 type StreamEndedHandler = (reason: string) => void;

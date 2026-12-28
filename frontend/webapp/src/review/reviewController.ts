@@ -1,5 +1,5 @@
-// Port of legacy review.js SideBySideReviewController: synchronized dual-track Web Audio playback
-// with click-free A/B gain switching. Reactive `review` state drives the Vue templates.
+// Synchronized dual-track Web Audio playback of two takes with click-free A/B gain
+// switching. The reactive `review` state drives the Vue templates.
 import { reactive } from 'vue';
 import type { RecordingTake, ReviewTrack } from '../types/review';
 import { ReviewConstants } from './ReviewConstants.ts';
@@ -269,7 +269,7 @@ function teardownSources(): void {
       src.stop();
       src.disconnect();
     } catch {
-      // Source may already be stopped; legacy ignored this too.
+      // Source may already be stopped.
     }
   }
   rawSource = null;

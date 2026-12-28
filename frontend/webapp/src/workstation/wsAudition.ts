@@ -1,4 +1,4 @@
-// Port of the bridge audition / general-monitor logic (master chain, solo, multi, AEC guard).
+// Audition and general monitor logic: master chain, solo, multi, echo canceller guard.
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import type { NodeId } from '../types/pipeline';
 import { showToast } from './wsBridge';

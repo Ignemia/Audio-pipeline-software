@@ -1,5 +1,5 @@
-// Port of SettingsTransferConstants + the bridge export/import flow + SettingsImportReportPresenter
-// (as a view model consumed by ImportReportModal.vue).
+// Settings export and import, with the import report as a view model for
+// ImportReportModal.vue.
 import { TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { applyHydratedSettings, showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';

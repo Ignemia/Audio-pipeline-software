@@ -1,4 +1,4 @@
-// Port of the bridge transport: live browser monitor, dual-track A/B recording, AEC echo burst.
+// Transport: live browser monitor, dual-track A/B recording, echo test sound.
 import { computed } from 'vue';
 import { AecEchoTestBurstPlayer } from '../audio/AecEchoBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
