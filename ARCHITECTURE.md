@@ -420,7 +420,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | `src/dsp_core` | Contracts (`AudioNode` with its guarded `process()` template + `apply_parameter_batch()`, `ServiceResult`, `StatusCode`, bypass contract `IBypassTransition` / `BypassAction` / `HardBypassSwitch`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), fault containment (`NodeFaultState`, `NodeFaultConstants`, `DspErrorText`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
 | `src/common` | General helpers without any audio in them: `WorkerThread` (one background thread that can be stopped and started without ever running twice; use it for every new background loop), `TextEnum` (options read from text), `JsonNumber` (strict numbers from requests and files), `PresetCatalog` (preset lookup), `AtomicFileWriter`, `FileDigest`, `FileDigestCache`, `VerifiedFileFetcher` (download with a pinned SHA-256), `VisibleCommandRunner` and `ServiceActionCli` for the tools, `NodeIdNormalizer`, `RepositoryRoot` | `dsp_core` |
 | `src/win32` | Windows calls through ctypes: `ComMethodCaller`, `GuidStruct`, `WindowsComApartmentScope`, `ProcessHandle`, `AudioThreadPriority`, the DXGI and D3DKMT structures, `GraphicsKernel`, `NamedEvent`. Importing it is safe on every system | `dsp_core` |
-| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` with a linear or raised-cosine curve), `SwitchableSosFilter` (base of the detector filters in the gate and compressor), click-free node bypass (`BypassCrossfader`), and parts for heavy filters: `DryWetMixer` (click-free mix when the processed signal comes late), `SilenceSleepController` (rest while only silence arrives), `LateHopMonitor` (compute times and misses). For the equalizer: curve interpolators (`ICurveInterpolator`, `CurveInterpolatorFactory`), `EqGainFitter`, `EqSectionDesigner`, `SosResponseEvaluator`. For the spectrum: `BandPowerAnalyzer`, `BlendedBandAnalyzer`, `DecayBallistics` | `dsp_core` |
+| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `ScratchBufferSet`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` with a linear or raised-cosine curve), `SwitchableSosFilter` (base of the detector filters in the gate and compressor), click-free node bypass (`BypassCrossfader`), and parts for heavy filters: `DryWetMixer` (click-free mix when the processed signal comes late), `SilenceSleepController` (rest while only silence arrives), `LateHopMonitor` (compute times and misses). For the equalizer: curve interpolators (`ICurveInterpolator`, `CurveInterpolatorFactory`), `EqGainFitter`, `EqSectionDesigner`, `SosResponseEvaluator`. For the spectrum: `BandPowerAnalyzer`, `BlendedBandAnalyzer`, `DecayBallistics` | `dsp_core` |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `dsp_core`, `dsp_math` |
 | `src/dsp_inference` | Model inference shared by nodes: `OnnxSessionHost` (CPU or DirectML), pinned model files (`ModelAssetCatalog`, `ModelAssetLocator`), graphics adapter detection (`GpuAdapterProbe`), and the separate Inworld process (`SharedHopChannel`, `InworldHopHandler`, `InworldRuntimeLocator` with `IInworldRuntimeLocator` and `InworldRuntimeState`; `DelayedHopHandler` holds what the CUDA and Mac handlers share). It must load without SciPy, because the Inworld process has none, so `dsp_math` is out of bounds | `dsp_core`, `common`, `win32` |
 | `src/dsp_nodes` | Node implementations and `DefaultNodeCatalog` (the single node list) | `dsp_core`, `dsp_math`, `dsp_output_controls`, `dsp_inference`, `common`, `win32` |
@@ -542,7 +542,7 @@ simply-voice/
     │       node_fault_state.py, node_fault_constants.py, dsp_error_text.py, ...)
     ├── dsp_math/               # Single source of DSP math: constants, unit conversion, LevelMeter, one-pole blend,
     │   │                       #   ParameterSmoother, DC blocker, SOS cascade + Butterworth design, FFT/STFT, resampler,
-    │   │                       #   delay line, hop framer, SubWindowMinimum, ScratchBuffer, SlidingWindowMin,
+    │   │                       #   delay line, hop framer, SubWindowMinimum, ScratchBuffer, ScratchBufferSet, SlidingWindowMin,
     │   │                       #   CascadedBoxSmoother, TruePeakOversampler, KWeightingLoudnessMeter, HighPassSosDesigner,
     │   │                       #   SmoothedHighPassCascade, HighPassSlopeCrossfader, ParametricCrossfader, BypassCrossfader,
     │   │                       #   SwitchableSosFilter, DryWetMixer, SilenceSleepController, LateHopMonitor
@@ -568,16 +568,16 @@ simply-voice/
     │   named_event, process_handle, windows_com_apartment_scope
     ├── dsp_output_controls/    # Level stages: GainStage, CeilingCap, HeadroomMeter, SafetyLimiter behind ILevelStage
     ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI); one class per sub-directory
-    │   ├── aec/            # aec_constants, aec_param_keys, aec_parameter_config, aec_preset_catalog,
+    │   ├── aec/            # aec_constants, aec_param_keys, aec_parameter_config, aec_preset_catalog, aec_scratch_bank,
     │   │                          aec_telemetry_keys, bulk_delay_estimator, closed_loop_howl_suppressor,
     │   │                          delay_lock_supervisor, double_talk_detector, echo_cancellation_node,
     │   │                          pbfdaf_echo_canceller, spectral_post_filter_service, stationary_psd_tracker
     │   ├── gate/           # ambient_noise_floor_tracker, gate_constants, gate_level_detector, gate_param_keys,
-    │   │                          gate_parameter_config, gate_preset_catalog, gate_sidechain_filter,
+    │   │                          gate_parameter_config, gate_preset_catalog, gate_scratch_bank, gate_sidechain_filter,
     │   │                          gate_telemetry_keys, noise_gate_node, noise_gate_state_machine
     │   ├── compressor/     # compressor_ballistics_smoother, compressor_constants, compressor_level_detector,
     │   │                          compressor_macro_mapper, compressor_node, compressor_param_keys,
-    │   │                          compressor_parameter_config, compressor_preset_catalog,
+    │   │                          compressor_parameter_config, compressor_preset_catalog, compressor_scratch_bank,
     │   │                          compressor_sidechain_filter, compressor_telemetry_keys,
     │   │                          effective_compressor_profile, soft_knee_gain_computer
     │   ├── limiter/        # limiter_constants, limiter_param_keys, limiter_preset_catalog,
