@@ -12,6 +12,7 @@ from src.dsp_output_controls.limiter_geometry_coordinator import LimiterGeometry
 from src.dsp_output_controls.limiter_scratch_bank import LimiterScratchBank
 from src.dsp_output_controls.safety_limiter import SafetyLimiter
 from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
+from src.dsp_output_controls.smoothed_level_target import SmoothedLevelTarget
 
 __all__ = [
     "LevelStageConstants",
@@ -26,4 +27,5 @@ __all__ = [
     "LimiterScratchBank",
     "SafetyLimiter",
     "SafetyLimiterConstants",
+    "SmoothedLevelTarget",
 ]

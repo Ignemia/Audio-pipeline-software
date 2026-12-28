@@ -9,13 +9,13 @@ from src.dsp_math import (
     DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
-    ParameterSmoother,
     SlidingWindowMin,
     TruePeakOversampler,
 )
 from src.dsp_output_controls.geometry_fade_sequencer import GeometryFadeSequencer
 from src.dsp_output_controls.limiter_scratch_bank import LimiterScratchBank
 from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
+from src.dsp_output_controls.smoothed_level_target import SmoothedLevelTarget
 
 
 def Limiter_Apply_Release(
@@ -68,7 +68,7 @@ def Limiter_Run_Block(
     bank: LimiterScratchBank,
     in_tp: TruePeakOversampler,
     out_tp: TruePeakOversampler,
-    ceiling_smoother: ParameterSmoother,
+    ceiling_level: SmoothedLevelTarget,
     min_win: SlidingWindowMin,
     box_smooth: CascadedBoxSmoother,
     delay: CircularDelayLine,
@@ -98,7 +98,7 @@ def Limiter_Run_Block(
             DspBaseConstants.SILENCE_DBFS,
             SafetyLimiterConstants.PEAK_CEIL_DB,
         )
-        ceiling_smoother.m_fill_ramp(bank.m_ceil_db_buf[:num_samples], num_samples)
+        ceiling_level.m_fill_ramp(bank.m_ceil_db_buf[:num_samples], num_samples)
         np.subtract(
             bank.m_ceil_db_buf[:num_samples],
             bank.m_peak_db_buf[:num_samples],

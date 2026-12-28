@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants, ServiceResult
-from src.dsp_math import DspConstants, DspValueValidator, ParameterSmoother, TruePeakOversampler
+from src.dsp_math import DspConstants, DspValueValidator, TruePeakOversampler
 from src.dsp_output_controls.enums import GeometryFadePhase
 from src.dsp_output_controls.i_level_stage import ILevelStage
 from src.dsp_output_controls.level_stage_constants import LevelStageConstants
@@ -18,6 +18,7 @@ from src.dsp_output_controls.safety_limiter.utils import (
     Limiter_Release_Coeffs,
 )
 from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
+from src.dsp_output_controls.smoothed_level_target import SmoothedLevelTarget
 
 
 class SafetyLimiter(ILevelStage):
@@ -48,9 +49,9 @@ class SafetyLimiter(ILevelStage):
             self.__m_last_gain_reduction_db: float = DspConstants.ZERO
             self.__m_last_input_tp_dbtp: float = DspBaseConstants.SILENCE_DBFS
             self.__m_last_output_tp_dbtp: float = DspBaseConstants.SILENCE_DBFS
-            self.__m_ceiling_smoother: ParameterSmoother = ParameterSmoother(
-                self.__m_ceiling_db,
+            self.__m_ceiling_level: SmoothedLevelTarget = SmoothedLevelTarget(
                 self.__m_sample_rate,
+                self.__m_ceiling_db,
                 SafetyLimiterConstants.DEFAULT_SMOOTH_MS,
             )
             capacity = LevelStageConstants.INITIAL_RAMP_CAPACITY
@@ -144,9 +145,7 @@ class SafetyLimiter(ILevelStage):
             if parsed.m_is_err() or ceiling_db is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             self.__m_ceiling_db = ceiling_db
-            self.__m_ceiling_smoother.m_set_target(
-                ceiling_db, immediate=not self.__m_has_processed
-            )
+            self.__m_ceiling_level.m_set_target(ceiling_db)
             return ServiceResult.s_Ok(ceiling_db)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -239,9 +238,7 @@ class SafetyLimiter(ILevelStage):
             ):
                 return False
             self.__m_sample_rate = sample_rate
-            self.__m_ceiling_smoother.m_configure(
-                sample_rate, SafetyLimiterConstants.DEFAULT_SMOOTH_MS
-            )
+            self.__m_ceiling_level.m_configure(sample_rate, self.__m_ceiling_db)
             self.__m_update_release_coeffs()
             self.__m_geom.m_configure(sample_rate)
             return self.m_reset()
@@ -299,7 +296,7 @@ class SafetyLimiter(ILevelStage):
                 self.__m_bank,
                 self.__m_in_tp,
                 self.__m_out_tp,
-                self.__m_ceiling_smoother,
+                self.__m_ceiling_level,
                 self.__m_geom.m_min_win,
                 self.__m_geom.m_box_smooth,
                 self.__m_geom.m_delay,
@@ -419,7 +416,7 @@ class SafetyLimiter(ILevelStage):
             self.__m_last_gain_reduction_db = DspConstants.ZERO
             self.__m_last_input_tp_dbtp = DspBaseConstants.SILENCE_DBFS
             self.__m_last_output_tp_dbtp = DspBaseConstants.SILENCE_DBFS
-            self.__m_ceiling_smoother.m_reset(self.__m_ceiling_db)
+            self.__m_ceiling_level.m_reset(self.__m_ceiling_db)
             self.__m_in_tp.m_reset()
             self.__m_out_tp.m_reset()
             self.__m_geom.m_reset()

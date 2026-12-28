@@ -7,12 +7,12 @@ from src.dsp_math import (
     DspConstants,
     DspUnitConverter,
     DspValueValidator,
-    ParameterSmoother,
     ScratchBuffer,
 )
 from src.dsp_output_controls.gain_stage_config import GainStageConfig
 from src.dsp_output_controls.i_level_stage import ILevelStage
 from src.dsp_output_controls.level_stage_constants import LevelStageConstants
+from src.dsp_output_controls.smoothed_level_target import SmoothedLevelTarget
 
 
 class GainStage(ILevelStage):
@@ -22,15 +22,14 @@ class GainStage(ILevelStage):
         """Initialize gain stage smoother and scratch ramp."""
         try:
             self.__m_config: GainStageConfig = config
-            self.__m_sample_rate: int = sample_rate
             self.__m_gain_db: float = LevelStageConstants.DEFAULT_GAIN_DB
             self.__m_invert: bool = False
-            self.__m_smooth_ms: float = config.m_default_smooth_ms
-            self.__m_has_processed: bool = False
-            self.__m_smoother: ParameterSmoother = ParameterSmoother(
-                initial_value=DspConstants.UNITY,
-                sample_rate=sample_rate,
-                smooth_ms=self.__m_smooth_ms,
+            self.__m_level: SmoothedLevelTarget = SmoothedLevelTarget(
+                sample_rate,
+                DspConstants.UNITY,
+                config.m_default_smooth_ms,
+                config.m_max_smooth_ms,
+                config.m_invalid_smooth_message,
             )
             self.__m_ramp: np.ndarray = np.ones(
                 LevelStageConstants.INITIAL_RAMP_CAPACITY, dtype=np.float32
@@ -57,12 +56,7 @@ class GainStage(ILevelStage):
     def m_configure(self, sample_rate: int) -> bool:
         """Reconfigure smoother coefficients and snap to current target."""
         try:
-            self.__m_sample_rate = sample_rate
-            self.__m_smoother.m_configure(
-                sample_rate=sample_rate, smooth_ms=self.__m_smooth_ms
-            )
-            self.__m_smoother.m_reset(self.__m_effective_target())
-            return True
+            return self.__m_level.m_configure(sample_rate, self.__m_effective_target())
         except Exception:
             return False
         finally:
@@ -73,13 +67,7 @@ class GainStage(ILevelStage):
         try:
             self.__m_gain_db = LevelStageConstants.DEFAULT_GAIN_DB
             self.__m_invert = False
-            self.__m_smooth_ms = self.__m_config.m_default_smooth_ms
-            self.__m_has_processed = False
-            self.__m_smoother.m_configure(
-                sample_rate=self.__m_sample_rate, smooth_ms=self.__m_smooth_ms
-            )
-            self.__m_smoother.m_reset(DspConstants.UNITY)
-            return True
+            return self.__m_level.m_restore_defaults(DspConstants.UNITY)
         except Exception:
             return False
         finally:
@@ -109,9 +97,7 @@ class GainStage(ILevelStage):
                     parsed.m_get_message(), code=parsed.m_get_code()
                 )
             self.__m_gain_db = numeric
-            self.__m_smoother.m_set_target(
-                self.__m_effective_target(), immediate=not self.__m_has_processed
-            )
+            self.__m_level.m_set_target(self.__m_effective_target())
             return ServiceResult.s_Ok(numeric)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -122,9 +108,7 @@ class GainStage(ILevelStage):
         """Apply polarity inversion."""
         try:
             self.__m_invert = flag
-            self.__m_smoother.m_set_target(
-                self.__m_effective_target(), immediate=not self.__m_has_processed
-            )
+            self.__m_level.m_set_target(self.__m_effective_target())
             return True
         except Exception:
             return False
@@ -134,12 +118,7 @@ class GainStage(ILevelStage):
     def m_validate_smooth_ms(self, value: object) -> ServiceResult[float]:
         """Side-effect-free smoothing-time check; return the parsed ms value."""
         try:
-            return DspValueValidator.s_ParseFiniteFloat(
-                value,
-                DspConstants.ZERO,
-                self.__m_config.m_max_smooth_ms,
-                self.__m_config.m_invalid_smooth_message,
-            )
+            return self.__m_level.m_validate_smooth_ms(value)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -148,15 +127,7 @@ class GainStage(ILevelStage):
     def m_set_smooth_ms(self, value: object) -> ServiceResult[float]:
         """Validate and apply smoothing time constant; return parsed value."""
         try:
-            parsed = self.m_validate_smooth_ms(value)
-            smooth_ms = parsed.m_get_data()
-            if parsed.m_is_err() or smooth_ms is None:
-                return ServiceResult.s_Err(
-                    parsed.m_get_message(), code=parsed.m_get_code()
-                )
-            self.__m_smooth_ms = smooth_ms
-            self.__m_smoother.m_configure(sample_rate=self.__m_sample_rate, smooth_ms=smooth_ms)
-            return ServiceResult.s_Ok(smooth_ms)
+            return self.__m_level.m_set_smooth_ms(value)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -183,7 +154,7 @@ class GainStage(ILevelStage):
     def m_get_smooth_ms(self) -> float:
         """Return smoothing time constant in ms."""
         try:
-            return self.__m_smooth_ms
+            return self.__m_level.m_get_smooth_ms()
         except Exception:
             return DspConstants.ZERO
         finally:
@@ -204,9 +175,7 @@ class GainStage(ILevelStage):
     def m_reset(self) -> bool:
         """Snap smoother to target and clear first-block flag."""
         try:
-            self.__m_smoother.m_reset(self.__m_effective_target())
-            self.__m_has_processed = False
-            return True
+            return self.__m_level.m_reset(self.__m_effective_target())
         except Exception:
             return False
         finally:
@@ -218,10 +187,9 @@ class GainStage(ILevelStage):
             if audio_buffer is None or sample_count <= 0:
                 return sample_count == 0
             self.__m_ramp = ScratchBuffer.s_Ensure(self.__m_ramp, sample_count, DspConstants.UNITY)
-            self.__m_smoother.m_fill_ramp(self.__m_ramp, sample_count)
+            self.__m_level.m_fill_ramp(self.__m_ramp, sample_count)
             block = audio_buffer[:sample_count]
             np.multiply(block, self.__m_ramp[:sample_count], out=block)
-            self.__m_has_processed = True
             return True
         except Exception:
             return False

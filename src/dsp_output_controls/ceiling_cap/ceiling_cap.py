@@ -7,11 +7,11 @@ from src.dsp_math import (
     DspConstants,
     DspUnitConverter,
     DspValueValidator,
-    ParameterSmoother,
     ScratchBuffer,
 )
 from src.dsp_output_controls.i_level_stage import ILevelStage
 from src.dsp_output_controls.level_stage_constants import LevelStageConstants
+from src.dsp_output_controls.smoothed_level_target import SmoothedLevelTarget
 
 
 class CeilingCap(ILevelStage):
@@ -22,19 +22,13 @@ class CeilingCap(ILevelStage):
     ) -> None:
         """Initialize smoothed ceiling cap stage."""
         try:
-            self.__m_sample_rate: int = sample_rate
-            self.__m_default_smooth_ms: float = default_smooth_ms
-            self.__m_smooth_ms: float = default_smooth_ms
             self.__m_invalid_cap_message: str = invalid_cap_message
             self.__m_cap_db: float = LevelStageConstants.DEFAULT_CAP_DB
-            self.__m_has_processed: bool = False
             self.__m_clipped_total: int = 0
             self.__m_last_clip_hits: int = 0
             self.__m_last_cap_hits: int = 0
-            self.__m_smoother: ParameterSmoother = ParameterSmoother(
-                initial_value=LevelStageConstants.SAFETY_LIMIT,
-                sample_rate=sample_rate,
-                smooth_ms=default_smooth_ms,
+            self.__m_level: SmoothedLevelTarget = SmoothedLevelTarget(
+                sample_rate, LevelStageConstants.SAFETY_LIMIT, default_smooth_ms
             )
             capacity = LevelStageConstants.INITIAL_RAMP_CAPACITY
             self.__m_cap_ramp: np.ndarray = np.ones(capacity, dtype=np.float32)
@@ -59,12 +53,7 @@ class CeilingCap(ILevelStage):
     def m_configure(self, sample_rate: int) -> bool:
         """Reconfigure smoother coefficients and snap to current ceiling."""
         try:
-            self.__m_sample_rate = sample_rate
-            self.__m_smoother.m_configure(
-                sample_rate=sample_rate, smooth_ms=self.__m_smooth_ms
-            )
-            self.__m_smoother.m_reset(self.__m_target())
-            return True
+            return self.__m_level.m_configure(sample_rate, self.__m_target())
         except Exception:
             return False
         finally:
@@ -74,16 +63,10 @@ class CeilingCap(ILevelStage):
         """Return to default ceiling/smoothing, clear counters, snap to safety limit."""
         try:
             self.__m_cap_db = LevelStageConstants.DEFAULT_CAP_DB
-            self.__m_smooth_ms = self.__m_default_smooth_ms
             self.__m_clipped_total = 0
             self.__m_last_clip_hits = 0
             self.__m_last_cap_hits = 0
-            self.__m_has_processed = False
-            self.__m_smoother.m_configure(
-                sample_rate=self.__m_sample_rate, smooth_ms=self.__m_smooth_ms
-            )
-            self.__m_smoother.m_reset(LevelStageConstants.SAFETY_LIMIT)
-            return True
+            return self.__m_level.m_restore_defaults(LevelStageConstants.SAFETY_LIMIT)
         except Exception:
             return False
         finally:
@@ -113,9 +96,7 @@ class CeilingCap(ILevelStage):
                     parsed.m_get_message(), code=parsed.m_get_code()
                 )
             self.__m_cap_db = cap_db
-            self.__m_smoother.m_set_target(
-                self.__m_target(), immediate=not self.__m_has_processed
-            )
+            self.__m_level.m_set_target(self.__m_target())
             return ServiceResult.s_Ok(cap_db)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -123,11 +104,9 @@ class CeilingCap(ILevelStage):
             pass
 
     def m_set_smooth_ms(self, smooth_ms: float) -> bool:
-        """Apply validated smoothing time constant."""
+        """Apply a smoothing time; False leaves the one in force."""
         try:
-            self.__m_smooth_ms = smooth_ms
-            self.__m_smoother.m_configure(sample_rate=self.__m_sample_rate, smooth_ms=smooth_ms)
-            return True
+            return self.__m_level.m_set_smooth_ms(smooth_ms).m_is_ok()
         except Exception:
             return False
         finally:
@@ -175,9 +154,7 @@ class CeilingCap(ILevelStage):
             self.__m_clipped_total = 0
             self.__m_last_clip_hits = 0
             self.__m_last_cap_hits = 0
-            self.__m_has_processed = False
-            self.__m_smoother.m_reset(self.__m_target())
-            return True
+            return self.__m_level.m_reset(self.__m_target())
         except Exception:
             return False
         finally:
@@ -192,7 +169,7 @@ class CeilingCap(ILevelStage):
                 self.__m_cap_ramp, sample_count, DspConstants.UNITY
             )
             self.__m_abs_scratch = ScratchBuffer.s_Ensure(self.__m_abs_scratch, sample_count)
-            self.__m_smoother.m_fill_ramp(self.__m_cap_ramp, sample_count)
+            self.__m_level.m_fill_ramp(self.__m_cap_ramp, sample_count)
             np.minimum(
                 self.__m_cap_ramp[:sample_count],
                 np.float32(LevelStageConstants.SAFETY_LIMIT),
@@ -213,7 +190,6 @@ class CeilingCap(ILevelStage):
             cap_ramp = self.__m_cap_ramp[:sample_count]
             block = audio_buffer[:sample_count]
             np.clip(block, -cap_ramp, cap_ramp, out=block)
-            self.__m_has_processed = True
             return True
         except Exception:
             return False
