@@ -23,7 +23,6 @@ class MathTestConstants:
     )
     GUARDED_DIRS: tuple = (
         "src/dsp_nodes",
-        "src/dsp",
         "src/audio",
         "src/visualizer",
         "src/dsp_cli",

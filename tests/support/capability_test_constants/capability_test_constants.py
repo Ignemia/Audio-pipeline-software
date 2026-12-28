@@ -10,6 +10,14 @@ class CapabilityTestConstants:
     CAL_NOISE_RMS: float = 0.006
     CAL_SEED: int = 5
     CUSTOM_DEVICE: str = "speakers-xyz"
-    HOST_DIRS: tuple = ("src/api", "src/config", "src/audio", "src/visualizer")
+    HOST_DIRS: tuple = (
+        "main.py",
+        "src/api",
+        "src/app",
+        "src/audio",
+        "src/config",
+        "src/diagnostics",
+        "src/visualizer",
+    )
     NODE_PACKAGE: str = "src.dsp_nodes"
     NODE_CLASS_SUFFIX: str = "Node"

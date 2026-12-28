@@ -15,9 +15,16 @@ class TestNoConcreteNodeImports:
             repo = Path(__file__).resolve().parents[2]
             offenders: list[str] = []
             for rel in CapabilityTestConstants.HOST_DIRS:
-                for path in sorted((repo / rel).rglob("*.py")):
+                entry = repo / rel
+                sources = [entry] if entry.is_file() else sorted(entry.rglob("*.py"))
+                assert sources, f"guarded path is gone or empty: {rel}"
+                for path in sources:
                     tree = ast.parse(path.read_text(encoding="utf-8"))
                     for node in ast.walk(tree):
+                        if isinstance(node, ast.Import):
+                            for alias in node.names:
+                                if alias.name.startswith(CapabilityTestConstants.NODE_PACKAGE):
+                                    offenders.append(f"{path.relative_to(repo)}:{alias.name}")
                         if isinstance(node, ast.ImportFrom) and (
                             node.module or ""
                         ).startswith(CapabilityTestConstants.NODE_PACKAGE):

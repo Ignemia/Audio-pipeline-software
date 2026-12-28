@@ -100,7 +100,7 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
 
 | Library | Module Path | Class & Contract (`->` non-`None` returns) | Unit Test Target |
 | :--- | :--- | :--- | :--- |
-| `src/dsp_math` | `unit_converter.py` | `DspUnitConverter.db_to_linear_into(db_buf, out) -> bool` | `tests/test_dsp_math/test_math_library.py` |
+| `src/dsp_math` | `unit_converter.py` | `DspUnitConverter.db_to_linear_into(db_buf, out) -> bool` | `tests/test_dsp_math/test_dsp_unit_converter.py` |
 | `src/dsp_math` | `sliding_window_min.py` | `SlidingWindowMin` (`configure`, `push_and_min`, `process_block_into`, `get_window_len`, `reset`) | `tests/test_dsp_math/test_sliding_window_min.py` |
 | `src/dsp_math` | `cascaded_box_smoother.py` | `CascadedBoxSmoother` (`configure`, `process_block_into`, `get_span_samples`, `get_kernel_length`, `reset`) | `tests/test_dsp_math/test_cascaded_box_smoother.py` |
 | `src/dsp_math` | `true_peak_oversampler.py` | `TruePeakOversampler` (`detect_peaks_into`, `get_group_delay_samples`, `reset`) | `tests/test_dsp_math/test_true_peak_oversampler.py` |

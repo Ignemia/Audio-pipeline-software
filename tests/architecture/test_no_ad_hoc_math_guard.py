@@ -37,7 +37,9 @@ class TestNoAdHocMathGuard:
             repo = Path(__file__).resolve().parents[2]
             offenders: list[str] = []
             for rel in MathTestConstants.GUARDED_DIRS:
-                for path in sorted((repo / rel).rglob("*.py")):
+                sources = sorted((repo / rel).rglob("*.py"))
+                assert sources, f"guarded folder is gone or empty: {rel}"
+                for path in sources:
                     for name in self.c_CallNames(path):
                         if name in MathTestConstants.FORBIDDEN_CALLS:
                             offenders.append(f"{path.relative_to(repo)}:{name}")
