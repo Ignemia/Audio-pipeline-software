@@ -98,7 +98,6 @@ export type NodeCategory = 'io' | 'dynamics' | 'echo' | 'filter' | 'ai';
 
 export interface NodeMeta {
   id: NodeId;
-  domId: string;
   title: string;
   cardTitle: string;
   category: NodeCategory;

@@ -5,6 +5,7 @@ import type { CardRow, CardView } from '../workstation/nodeCardStats';
 import type { NodeFaultState } from '../workstation/dspHealthSummary';
 import type { PinClass, PinDock } from '../workstation/wireGeometry';
 import { pinsForLayout } from '../workstation/wireGeometry';
+import { toDomNodeId } from '../workstation/wsState';
 
 const props = defineProps<{
   meta: NodeMeta;
@@ -102,7 +103,7 @@ function onCardClick(ev: MouseEvent): void {
 
 <template>
   <div
-    :id="meta.domId"
+    :id="toDomNodeId(meta.id)"
     class="ra-audio-node"
     :class="{
       'ra-node-two-in': meta.pins === 'two-in',
