@@ -8,7 +8,11 @@ from src.config.enums import UsageProfile
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.dsp_core import NodeIds
 from src.dsp_nodes.aec import AecParamKeys
-from src.dsp_nodes.compressor import CompressorParamKeys, CompressorPresetCatalog
+from src.dsp_nodes.compressor import (
+    CompressorParamKeys,
+    CompressorPresetCatalog,
+    CompressorPresetId,
+)
 from src.dsp_nodes.denoise import DenoiseParamKeys, DenoisePresetCatalog, DenoisePresetId
 from src.dsp_nodes.speech_gate import (
     SpeechGateParamKeys,
@@ -120,7 +124,7 @@ class UsageProfileCatalog:
                     NodeIds.HPF: {},
                     NodeIds.SPEECH_GATE: make.c_SpeechGate(SpeechGatePresetId.WHISPER_SENSITIVE),
                     NodeIds.DENOISE: balanced,
-                    NodeIds.COMP: CompressorPresetCatalog.PRESETS["uniform"],
+                    NodeIds.COMP: CompressorPresetCatalog.PRESETS[CompressorPresetId.UNIFORM.value],
                     NodeIds.LIMITER: {},
                 }
             if profile == UsageProfile.MEETINGS:
