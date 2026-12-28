@@ -1,0 +1,106 @@
+// The first-start question, the settings notice, Cancel after a new microphone and the room calibration.
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, test } from 'node:test';
+import { answers, requests, settle, writes } from './appHarness.ts';
+
+const { bridge, globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
+const { askOnFirstStart, closeProfiles, profileStore } = await import('../src/workstation/profilesApi.ts');
+const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
+const { cancelNodePopup, handleInputMicChange, openNodePopup } = await import('../src/workstation/wsPopup.ts');
+const { calibrateGateRoomFloor } = await import('../src/workstation/wsSync.ts');
+const realFetch = globalThis.fetch;
+const realTimeout = window.setTimeout;
+
+beforeEach(() => {
+  for (const key of Object.keys(answers)) delete answers[key];
+  requests.length = 0;
+  bridge.online = true;
+  profileStore.open = false;
+  profileStore.current = '';
+  Object.assign(ui.toast, { visible: false, message: '', variant: '' });
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  window.setTimeout = realTimeout;
+});
+
+test('the first-start question is asked until it is answered, and closing it counts as skipped', async () => {
+  answers['GET /api/profiles'] = { data: { profiles: [], current: '' } };
+  assert.equal(await askOnFirstStart(), true);
+  assert.equal(profileStore.open, true);
+  assert.equal(await closeProfiles(), true);
+  assert.deepEqual(writes().map((request) => [request.path, request.body]), [['/api/profiles/apply', { profile: 'skipped' }]]);
+  answers['GET /api/profiles'] = { data: { profiles: [], current: 'skipped' } };
+  requests.length = 0;
+  assert.equal(await askOnFirstStart(), false);
+  assert.equal(profileStore.open, false);
+  assert.equal(await closeProfiles(), true);
+  assert.deepEqual(writes(), [], 'an answered question is not answered again');
+});
+
+test('the question is not asked while the app does not answer', async () => {
+  answers['GET /api/profiles'] = { isRefused: true };
+  assert.equal(await askOnFirstStart(), false);
+  assert.equal(profileStore.open, false);
+});
+
+test('a settings notice is shown once, a new one again, and always without storage', async () => {
+  const stored = new Map<string, string>();
+  const storage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) };
+  Object.assign(window, { localStorage: storage });
+  answers['GET /api/settings'] = { data: { settings_status: { notice: 'Your settings were updated.' } } };
+  assert.equal(await showSettingsNotice(), true);
+  assert.deepEqual([ui.toast.message, ui.toast.variant], ['Your settings were updated.', 'info']);
+  assert.equal(await showSettingsNotice(), false);
+  answers['GET /api/settings'] = { data: { settings_status: { notice: 'From a newer version.' } } };
+  assert.equal(await showSettingsNotice(), true);
+  Object.assign(window, { localStorage: undefined });
+  assert.equal(await showSettingsNotice(), true);
+  answers['GET /api/settings'] = { data: { settings_status: {} } };
+  assert.equal(await showSettingsNotice(), false);
+});
+
+test('Cancel in Mic Input puts the microphone and the buffer size back', async () => {
+  bridge.inputDevices = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
+  globalState.mic = 'Old mic';
+  globalState.buffer = '256';
+  nodeStates.input.dev = 'Old mic';
+  ui.justDraggedNode = false;
+  openNodePopup('input');
+  handleInputMicChange('New mic');
+  globalState.buffer = '512'; // the server answers a new microphone with its own buffer size
+  await settle();
+  requests.length = 0;
+  cancelNodePopup();
+  await settle();
+  assert.deepEqual([globalState.mic, globalState.inputDeviceIndex, globalState.buffer, nodeStates.input.dev], ['Old mic', 1, '256', 'Old mic']);
+  const [saved] = writes().filter((request) => request.path === '/api/global');
+  assert.deepEqual([saved.body?.mic, saved.body?.input_device_index, saved.body?.buffer], ['Old mic', 1, 256]);
+  assert.equal(popup.nodeType, null);
+});
+
+test('a room calibration takes the measured thresholds to the gate and to its open dialog', async () => {
+  window.setTimeout = ((run: () => void) => setImmediate(run)) as unknown as typeof window.setTimeout; // no real wait
+  answers['GET /api/nodes/gate'] = { data: { params: { thresh: -52 } } };
+  openNodePopup('gate');
+  assert.equal(await calibrateGateRoomFloor(), true);
+  assert.deepEqual([nodeStates.gate.thresh, nodeStates.gate.closeThresh], [-52, -58]);
+  assert.deepEqual([popup.tempState?.thresh, popup.tempState?.closeThresh], [-52, -58]);
+  assert.equal(ui.toast.message, 'Room calibrated: Open -52.0 dB / Close -58.0 dB');
+  assert.equal(bridge.calibrating, false);
+  cancelNodePopup();
+});
+
+test('a room calibration that cannot run says so', async () => {
+  answers['POST /api/nodes/gate/calibrate'] = { isRefused: true };
+  assert.equal(await calibrateGateRoomFloor(), false);
+  assert.equal(ui.toast.message, 'Failed to start room calibration.');
+  globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
+  assert.equal(await calibrateGateRoomFloor(), false);
+  assert.equal(ui.toast.message, 'Room calibration request failed.');
+  bridge.online = false;
+  assert.equal(await calibrateGateRoomFloor(), false);
+  assert.match(ui.toast.message, /requires the live DSP backend/);
+  assert.equal(bridge.calibrating, false);
+});
