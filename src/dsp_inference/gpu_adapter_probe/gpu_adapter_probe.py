@@ -17,15 +17,6 @@ class GpuAdapterProbe:
     SLOT_ENUM_ADAPTERS1: int = 12
     SLOT_GET_DESC1: int = 10
 
-    def __init__(self) -> None:
-        """No state; every call re-enumerates so a changed adapter is seen."""
-        try:
-            self.__m_platform: str = sys.platform
-        except Exception as exc:
-            raise RuntimeError("Failed to initialize GpuAdapterProbe") from exc
-        finally:
-            pass
-
     @staticmethod
     def s_VendorFromPciId(vendor_id: int) -> GpuVendor:
         """Map a PCI vendor id."""
@@ -121,7 +112,7 @@ class GpuAdapterProbe:
         factory = ctypes.c_void_p()
         found: list[GpuAdapterInfo] = []
         try:
-            if self.__m_platform != "win32":
+            if sys.platform != "win32":
                 return ()
             dxgi = ctypes.windll.dxgi
             guid = GuidStruct.s_FromUuidStr(InferenceConstants.DXGI_IID_FACTORY1)
