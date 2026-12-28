@@ -25,6 +25,7 @@ The node already publishes edge events into a lock-free ring (`VadEdgePublisher`
 | `SsePacketSerializer` | class | **edit** | api | `src/api/sse_packet_serializer/sse_packet_serializer.py` |
 | `VadHookConstants` | class | **new** | api | `src/api/vad_hook_constants/vad_hook_constants.py` |
 | `ISseStreamService` | interface | **new** | api | `src/api/i_sse_stream_service/i_sse_stream_service.py` |
+| `BaseSseStreamService` | class | **existing** | api | `src/api/base_sse_stream_service/base_sse_stream_service.py` |
 | `VadHookBroadcasterService` | class | **new** | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` |
 | `VadHookController` | class | **new** | api | `src/api/vad_hook_controller/vad_hook_controller.py` |
 | `HostOriginGuard` | class | **existing** | api | `src/api/host_origin_guard/host_origin_guard.py` |
@@ -46,6 +47,7 @@ classDiagram
   class SsePacketSerializer
   class VadHookConstants
   class ISseStreamService
+  class BaseSseStreamService
   class VadHookBroadcasterService
   class VadHookController
   class HostOriginGuard
@@ -59,6 +61,7 @@ classDiagram
   VadHookBroadcasterService ..> SsePacketSerializer
   VadHookBroadcasterService ..> VadHookConstants
   VadHookBroadcasterService <|.. ISseStreamService
+  BaseSseStreamService <|-- VadHookBroadcasterService
   VadHookController ..> VadHookBroadcasterService
   SimplyVoiceHttpRequestHandler ..> ISseStreamService
   SimplyVoiceHttpRequestHandler ..> HostOriginGuard
@@ -138,6 +141,11 @@ A broadcaster the handler can attach one blocking client thread to.
 - `m_get_retry_ms() -> int`: Return the reconnect hint sent once as the SSE retry field.
 - `m_get_capacity_message() -> str`: Return the 503 message used when the client cap is reached.
 
+### `BaseSseStreamService` (existing, api)
+Base class of the stream services: headers, keep-alive interval and reconnect hint; a stream overrides what differs.
+
+- `m_get_stream_headers() -> dict[str, str]`: Return the SSE response headers (no CORS header: same rule as telemetry).
+
 ### `VadHookBroadcasterService` (new, api)
 Polls every primary speech source, serializes each edge once and never blocks on clients.
 
@@ -148,7 +156,6 @@ Polls every primary speech source, serializes each edge once and never blocks on
 - `m_stop() -> bool`: Stop, drain pending edges, release every active source, flush clients and close them.
 - `m_open_client() -> ServiceResult[SseClientChannel]`: Register a client and seed it with one snapshot frame of every source's state.
 - `m_close_client(channel: SseClientChannel) -> bool`: Unregister a client on disconnect.
-- `m_get_stream_headers() -> dict[str, str]`: Return the SSE response headers (no CORS header: same rule as telemetry).
 - `m_get_keepalive_s() -> float`: Return the idle interval after which a heartbeat comment is written.
 - `m_get_retry_ms() -> int`: Return the reconnect hint sent to the client as the SSE retry field.
 - `m_get_capacity_message() -> str`: Return the 503 message used when the client cap is reached.
