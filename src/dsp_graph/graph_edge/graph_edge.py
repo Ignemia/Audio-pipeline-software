@@ -1,4 +1,4 @@
-"""Graph edge."""
+"""One wire from a node's output to an input port of another node."""
 
 from src.dsp_graph.enums import InputPortRole
 from src.dsp_graph.graph_json_keys import GraphJsonKeys

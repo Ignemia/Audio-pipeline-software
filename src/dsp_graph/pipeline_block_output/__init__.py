@@ -1,4 +1,4 @@
-"""Pipeline block output package."""
+"""Master and monitor audio produced for one block."""
 
 from .pipeline_block_output import PipelineBlockOutput
 

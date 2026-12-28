@@ -1,4 +1,4 @@
-"""Non-exiting argument parser package."""
+"""Argument parser that raises instead of ending the process."""
 
 from .non_exiting_argument_parser import NonExitingArgumentParser
 

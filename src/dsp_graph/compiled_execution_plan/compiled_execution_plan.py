@@ -1,4 +1,4 @@
-"""Compiled execution plan."""
+"""Frozen node order that the audio thread reads without a lock."""
 
 from src.dsp_core import AudioNode
 from src.dsp_graph.graph_edge import GraphEdge

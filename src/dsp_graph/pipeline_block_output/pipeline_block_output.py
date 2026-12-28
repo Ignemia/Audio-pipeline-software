@@ -1,4 +1,4 @@
-"""Pipeline block output."""
+"""Master and monitor audio produced for one block."""
 
 import numpy as np
 

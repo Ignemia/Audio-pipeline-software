@@ -1,4 +1,4 @@
-"""Audition shadow pool."""
+"""Node copies with their own state, so auditioning leaves the master untouched."""
 
 import threading
 

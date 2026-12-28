@@ -1,4 +1,4 @@
-"""Audition constants."""
+"""Crossfade time, labels and JSON keys of click-to-audition."""
 
 
 class AuditionConstants:

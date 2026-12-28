@@ -1,4 +1,4 @@
-"""Level summary package."""
+"""Peak and RMS level of one clip."""
 
 from .level_summary import LevelSummary
 

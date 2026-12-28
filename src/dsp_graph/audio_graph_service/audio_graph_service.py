@@ -1,4 +1,4 @@
-"""Audio graph service."""
+"""Node topology of the audio graph and its compilation into an execution order."""
 
 import threading
 

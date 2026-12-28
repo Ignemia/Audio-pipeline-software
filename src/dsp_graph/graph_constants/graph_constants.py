@@ -1,4 +1,4 @@
-"""Graph constants."""
+"""Identifiers, limits and messages of the graph topology."""
 
 from src.dsp_core import NodeIds
 

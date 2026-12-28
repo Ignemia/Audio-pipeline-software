@@ -1,4 +1,4 @@
-"""Shadow slot."""
+"""One audition copy of a node and the parameter version it was synced to."""
 
 from src.dsp_core import AudioNode
 

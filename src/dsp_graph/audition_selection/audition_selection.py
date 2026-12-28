@@ -1,4 +1,4 @@
-"""Audition selection."""
+"""What the user picked to listen to: the audition mode and its nodes."""
 
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.enums import AuditionMode

@@ -1,4 +1,4 @@
-"""Audio pipeline service."""
+"""Runs each audio block through the compiled graph and the audition monitor."""
 
 import threading
 from collections.abc import Callable
