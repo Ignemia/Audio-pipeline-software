@@ -32,9 +32,9 @@ class LimiterConstants:
     DEFAULT_TRUE_PEAK: bool = True
     DEFAULT_AUTO_RELEASE: bool = True
 
-    FAST_RELEASE_MS: float = 35.0
-    FAST_LOOKAHEAD_MS: float = 1.5
-    FAST_HOLD_MS: float = 0.5
+    FAST_RELEASE_MS: float = DEFAULT_RELEASE_MS
+    FAST_LOOKAHEAD_MS: float = DEFAULT_LOOKAHEAD_MS
+    FAST_HOLD_MS: float = DEFAULT_HOLD_MS
     SMOOTH_RELEASE_MS: float = 75.0
     SMOOTH_LOOKAHEAD_MS: float = 3.0
     SMOOTH_HOLD_MS: float = 1.0
