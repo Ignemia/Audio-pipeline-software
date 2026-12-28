@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from src.audio.i_node_command_executor import INodeCommandExecutor, T
+from src.audio.i_node_command_executor import CommandResult, INodeCommandExecutor
 from src.audio.pending_command import PendingCommand
 from src.dsp_core import ServiceResult
 
@@ -12,13 +12,13 @@ class InlineCommandExecutor(INodeCommandExecutor):
 
     def m_execute(
         self,
-        command: Callable[[], ServiceResult[T]],
+        command: Callable[[], ServiceResult[CommandResult]],
         timeout_s: float | None = None,
-    ) -> ServiceResult[T]:
+    ) -> ServiceResult[CommandResult]:
         """Run command on the caller's thread, converting exceptions into error results."""
         try:
             _ = timeout_s
-            pending: PendingCommand[T] = PendingCommand(command)
+            pending: PendingCommand[CommandResult] = PendingCommand(command)
             pending.m_try_claim()
             pending.m_run_claimed()
             return pending.m_get_result()

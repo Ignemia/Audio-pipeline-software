@@ -61,7 +61,7 @@ def Audio_Load_Manifests(storage_dir: Path) -> list[RecordingManifest]:
                     manifests.append(RecordingManifest.s_FromDict(parsed))
             except (OSError, ValueError):
                 continue
-        manifests.sort(key=lambda m: m.m_get_recording_id(), reverse=True)
+        manifests.sort(key=lambda manifest: manifest.m_get_recording_id(), reverse=True)
         return manifests
     except Exception:
         return []

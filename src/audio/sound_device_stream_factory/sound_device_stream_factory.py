@@ -165,13 +165,13 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                 if channels > MasterOutputConstants.MONO_CHANNELS:
                     candidates.append(MasterOutputConstants.MONO_CHANNELS)
                 last_exc: Exception | None = None
-                for ch in candidates:
+                for channel in candidates:
                     try:
                         stream = sd.OutputStream(
                             device=device_index,
                             samplerate=sample_rate,
                             blocksize=block_size,
-                            channels=ch,
+                            channels=channel,
                             dtype=AudioEngineConstants.FLOAT32_DTYPE,
                             latency=MasterOutputConstants.LATENCY_HINT,
                             extra_settings=extra,

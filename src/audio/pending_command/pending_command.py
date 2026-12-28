@@ -7,19 +7,19 @@ from typing import Generic, TypeVar
 from src.audio.command_executor_constants import CommandExecutorConstants
 from src.dsp_core import ServiceResult, StatusCode
 
-T = TypeVar("T")
+CommandResult = TypeVar("CommandResult")
 
 
-class PendingCommand(Generic[T]):
+class PendingCommand(Generic[CommandResult]):
     """A command that exactly one thread may claim and run cleanly without blocking."""
 
-    def __init__(self, command: Callable[[], ServiceResult[T]]) -> None:
+    def __init__(self, command: Callable[[], ServiceResult[CommandResult]]) -> None:
         """Bind command callback and initialize atomic claim/completion primitives."""
         try:
-            self.__m_command: Callable[[], ServiceResult[T]] = command
+            self.__m_command: Callable[[], ServiceResult[CommandResult]] = command
             self.__m_claim: threading.Lock = threading.Lock()
             self.__m_done: threading.Event = threading.Event()
-            self.__m_result: ServiceResult[T] | None = None
+            self.__m_result: ServiceResult[CommandResult] | None = None
         except Exception as exc:
             raise RuntimeError(f"Failed initializing PendingCommand: {exc}") from exc
         finally:
@@ -67,7 +67,7 @@ class PendingCommand(Generic[T]):
         finally:
             pass
 
-    def m_get_result(self) -> ServiceResult[T]:
+    def m_get_result(self) -> ServiceResult[CommandResult]:
         """Return published result, or an error if the command produced none."""
         try:
             if self.__m_result is None:

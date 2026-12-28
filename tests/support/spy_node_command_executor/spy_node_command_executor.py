@@ -2,7 +2,8 @@
 
 from collections.abc import Callable
 
-from src.audio import INodeCommandExecutor, T
+from src.audio import INodeCommandExecutor
+from src.audio.i_node_command_executor import CommandResult
 from src.dsp_core import ServiceResult
 
 
@@ -19,8 +20,8 @@ class SpyNodeCommandExecutor(INodeCommandExecutor):
             pass
 
     def m_execute(
-        self, command: Callable[[], ServiceResult[T]], timeout_s: float | None = None
-    ) -> ServiceResult[T]:
+        self, command: Callable[[], ServiceResult[CommandResult]], timeout_s: float | None = None
+    ) -> ServiceResult[CommandResult]:
         """Count and run the command; the timeout is irrelevant for an inline executor."""
         try:
             _ = timeout_s

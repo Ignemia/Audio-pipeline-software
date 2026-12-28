@@ -2,7 +2,8 @@
 
 from collections.abc import Callable
 
-from src.audio import INodeCommandExecutor, T
+from src.audio import INodeCommandExecutor
+from src.audio.i_node_command_executor import CommandResult
 from src.dsp_core import ServiceResult, StatusCode
 from tests.support.hydration_failure_test_constants import HydrationFailureTestConstants
 
@@ -21,9 +22,9 @@ class RecordingFailingExecutor(INodeCommandExecutor):
 
     def m_execute(
         self,
-        command: Callable[[], ServiceResult[T]],
+        command: Callable[[], ServiceResult[CommandResult]],
         timeout_s: float | None = None,
-    ) -> ServiceResult[T]:
+    ) -> ServiceResult[CommandResult]:
         """Log timeout argument and fail with stub error without invoking ``command``."""
         try:
             _ = command

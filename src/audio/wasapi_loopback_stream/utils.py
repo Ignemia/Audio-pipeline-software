@@ -22,8 +22,8 @@ def Audio_Parse_Wave_Format(fmt_ptr: ctypes.c_void_p) -> tuple[int, int, int, in
     try:
         wfx = ctypes.cast(fmt_ptr, ctypes.POINTER(WaveFormatExStruct)).contents
         tag = int(wfx.wFormatTag)
-        sr = int(wfx.nSamplesPerSec)
-        ch = max(1, int(wfx.nChannels))
+        sample_rate = int(wfx.nSamplesPerSec)
+        channels = max(1, int(wfx.nChannels))
         bits = int(wfx.wBitsPerSample)
         align = int(wfx.nBlockAlign)
         is_float = tag == WasapiLoopbackConstants.WAVE_FORMAT_IEEE_FLOAT
@@ -31,7 +31,7 @@ def Audio_Parse_Wave_Format(fmt_ptr: ctypes.c_void_p) -> tuple[int, int, int, in
             ext = ctypes.cast(fmt_ptr, ctypes.POINTER(WaveFormatExtensibleStruct)).contents
             sub_uuid = ext.SubFormat.m_to_uuid_str()
             is_float = sub_uuid == WasapiLoopbackConstants.SUBTYPE_IEEE_FLOAT
-        return (sr, ch, bits, align, is_float)
+        return (sample_rate, channels, bits, align, is_float)
     except Exception:
         return (
             DspBaseConstants.DEFAULT_SAMPLE_RATE,
@@ -165,18 +165,18 @@ def Audio_Init_Event_Or_Polling_Client(
             ],
         )
         if hr_init >= 0:
-            ev = ctypes.windll.kernel32.CreateEventW(None, False, False, None)
-            if ev:
+            event_handle = ctypes.windll.kernel32.CreateEventW(None, False, False, None)
+            if event_handle:
                 hr_ev = WasapiComVtableCaller.s_CallHr(
                     initial_client,
                     WasapiLoopbackConstants.SLOT_AC_SET_EVENT_HANDLE,
                     [ctypes.c_void_p],
-                    [ev],
+                    [event_handle],
                 )
                 if hr_ev >= 0:
-                    return (initial_client, ctypes.c_void_p(ev), True, 0)
+                    return (initial_client, ctypes.c_void_p(event_handle), True, 0)
                 with contextlib.suppress(Exception):
-                    ctypes.windll.kernel32.CloseHandle(ev)
+                    ctypes.windll.kernel32.CloseHandle(event_handle)
 
         WasapiComVtableCaller.s_ReleaseCom(initial_client)
         fallback_client = Audio_Activate_Audio_Client(dev_ptr)

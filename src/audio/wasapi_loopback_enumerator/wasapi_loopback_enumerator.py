@@ -70,13 +70,13 @@ class WasapiLoopbackEnumerator:
                         try:
                             dev_id = Audio_Read_Device_Id(item_ptr)
                             name = Audio_Read_Friendly_Name(item_ptr)
-                            sr, ch = Audio_Probe_Mix_Format(item_ptr)
+                            sample_rate, channels = Audio_Probe_Mix_Format(item_ptr)
                             devices.append(
                                 LoopbackDeviceInfo(
                                     endpoint_id=dev_id,
                                     name=name,
-                                    sample_rate=sr,
-                                    channels=ch,
+                                    sample_rate=sample_rate,
+                                    channels=channels,
                                     is_default=bool(default_id and dev_id == default_id),
                                 )
                             )
@@ -84,7 +84,10 @@ class WasapiLoopbackEnumerator:
                             WasapiComVtableCaller.s_ReleaseCom(item_ptr)
 
                     devices.sort(
-                        key=lambda d: (0 if d.m_is_default() else 1, d.m_get_name().lower())
+                        key=lambda device: (
+                            0 if device.m_is_default() else 1,
+                            device.m_get_name().lower(),
+                        )
                     )
                     return ServiceResult.s_Ok(devices)
                 finally:

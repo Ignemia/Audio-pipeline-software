@@ -164,13 +164,15 @@ class DeviceDiscoveryService:
                     )
                 )
 
-            in_devs = [d for d in discovered if d.m_is_input_capable()]
-            has_def_in = any(d.m_get_index() == self.__m_default_input_index for d in in_devs)
+            in_devs = [device for device in discovered if device.m_is_input_capable()]
+            has_def_in = any(
+                device.m_get_index() == self.__m_default_input_index for device in in_devs
+            )
             if in_devs and not has_def_in:
                 physical_in = [
-                    d
-                    for d in in_devs
-                    if not self.__m_virtual_detector.m_is_virtual_input(d.m_get_name())
+                    device
+                    for device in in_devs
+                    if not self.__m_virtual_detector.m_is_virtual_input(device.m_get_name())
                 ]
                 self.__m_default_input_index = (
                     physical_in[0].m_get_index() if physical_in else in_devs[0].m_get_index()
@@ -195,7 +197,7 @@ class DeviceDiscoveryService:
     def m_get_input_devices(self) -> list[AudioDeviceInfo]:
         """Return all input-capable endpoints."""
         try:
-            return [d for d in self.__m_cached_devices if d.m_is_input_capable()]
+            return [device for device in self.__m_cached_devices if device.m_is_input_capable()]
         except Exception:
             return []
         finally:
@@ -204,7 +206,7 @@ class DeviceDiscoveryService:
     def m_get_output_devices(self) -> list[AudioDeviceInfo]:
         """Return all output-capable endpoints."""
         try:
-            return [d for d in self.__m_cached_devices if d.m_is_output_capable()]
+            return [device for device in self.__m_cached_devices if device.m_is_output_capable()]
         except Exception:
             return []
         finally:
@@ -262,9 +264,9 @@ class DeviceDiscoveryService:
                     DeviceConstants.MSG_NO_DEFAULT_INPUT, code=StatusCode.WARNING
                 )
             physical = [
-                d
-                for d in in_devs
-                if not self.__m_virtual_detector.m_is_virtual_input(d.m_get_name())
+                device
+                for device in in_devs
+                if not self.__m_virtual_detector.m_is_virtual_input(device.m_get_name())
             ]
             candidates = physical if physical else in_devs
             for dev in candidates:
@@ -283,8 +285,12 @@ class DeviceDiscoveryService:
                 DeviceJsonKeys.HOST_API: self.__m_active_host_api_name,
                 DeviceJsonKeys.DEFAULT_INPUT_INDEX: self.__m_default_input_index,
                 DeviceJsonKeys.DEFAULT_OUTPUT_INDEX: self.__m_default_output_index,
-                DeviceJsonKeys.INPUTS: [d.m_to_dict() for d in self.m_get_input_devices()],
-                DeviceJsonKeys.OUTPUTS: [d.m_to_dict() for d in self.m_get_output_devices()],
+                DeviceJsonKeys.INPUTS: [
+                    device.m_to_dict() for device in self.m_get_input_devices()
+                ],
+                DeviceJsonKeys.OUTPUTS: [
+                    device.m_to_dict() for device in self.m_get_output_devices()
+                ],
             }
         except Exception:
             return {}

@@ -29,7 +29,7 @@ from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
-from src.audio.i_node_command_executor import INodeCommandExecutor, T
+from src.audio.i_node_command_executor import INodeCommandExecutor
 from src.audio.inline_command_executor import InlineCommandExecutor
 from src.audio.loopback_capture_link import LoopbackCaptureLink
 from src.audio.loopback_device_info import LoopbackDeviceInfo
@@ -112,7 +112,6 @@ __all__ = [
     "SoundDeviceManagedStream",
     "SoundDeviceStreamFactory",
     "SpscRingBuffer",
-    "T",
     "TrackKind",
     "VirtualCableConstants",
     "VirtualCableDetector",

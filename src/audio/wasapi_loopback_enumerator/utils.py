@@ -16,13 +16,13 @@ def Audio_Read_Device_Id(dev_ptr: ctypes.c_void_p) -> str:
     """Read IMMDevice::GetId and free COM string memory."""
     str_ptr = ctypes.c_wchar_p()
     try:
-        hr = WasapiComVtableCaller.s_CallHr(
+        hresult = WasapiComVtableCaller.s_CallHr(
             dev_ptr,
             WasapiLoopbackConstants.SLOT_DEV_GET_ID,
             [ctypes.POINTER(ctypes.c_wchar_p)],
             [ctypes.byref(str_ptr)],
         )
-        if hr < 0 or not str_ptr.value:
+        if hresult < 0 or not str_ptr.value:
             return ""
         return str_ptr.value
     except Exception:
@@ -37,7 +37,7 @@ def Audio_Read_Default_Render_Id(enum_ptr: ctypes.c_void_p) -> str:
     """Return the endpoint ID of the Windows default speaker ('' when there is none)."""
     dev_ptr = ctypes.c_void_p()
     try:
-        hr = WasapiComVtableCaller.s_CallHr(
+        hresult = WasapiComVtableCaller.s_CallHr(
             enum_ptr,
             WasapiLoopbackConstants.SLOT_GET_DEFAULT_ENDPOINT,
             [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)],
@@ -47,7 +47,7 @@ def Audio_Read_Default_Render_Id(enum_ptr: ctypes.c_void_p) -> str:
                 ctypes.byref(dev_ptr),
             ],
         )
-        if hr < 0 or not dev_ptr.value:
+        if hresult < 0 or not dev_ptr.value:
             return ""
         return Audio_Read_Device_Id(dev_ptr)
     except Exception:
@@ -59,15 +59,15 @@ def Audio_Read_Default_Render_Id(enum_ptr: ctypes.c_void_p) -> str:
 def Audio_Read_Friendly_Name(dev_ptr: ctypes.c_void_p) -> str:
     """Read PKEY_Device_FriendlyName from IMMDevice property store."""
     prop_ptr = ctypes.c_void_p()
-    pv = WasapiPropVariantStruct()
+    prop_variant = WasapiPropVariantStruct()
     try:
-        hr = WasapiComVtableCaller.s_CallHr(
+        hresult = WasapiComVtableCaller.s_CallHr(
             dev_ptr,
             WasapiLoopbackConstants.SLOT_DEV_OPEN_PROPS,
             [ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
             [WasapiLoopbackConstants.STGM_READ, ctypes.byref(prop_ptr)],
         )
-        if hr < 0 or not prop_ptr.value:
+        if hresult < 0 or not prop_ptr.value:
             return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
 
         key = WasapiPropertyKeyStruct(
@@ -80,16 +80,20 @@ def Audio_Read_Friendly_Name(dev_ptr: ctypes.c_void_p) -> str:
             prop_ptr,
             WasapiLoopbackConstants.SLOT_PROP_GET_VALUE,
             [ctypes.POINTER(WasapiPropertyKeyStruct), ctypes.POINTER(WasapiPropVariantStruct)],
-            [ctypes.byref(key), ctypes.byref(pv)],
+            [ctypes.byref(key), ctypes.byref(prop_variant)],
         )
-        if hr_val >= 0 and pv.vt == WasapiLoopbackConstants.VT_LPWSTR and pv.ptrVal:
-            return ctypes.wstring_at(pv.ptrVal)
+        if (
+            hr_val >= 0
+            and prop_variant.vt == WasapiLoopbackConstants.VT_LPWSTR
+            and prop_variant.ptrVal
+        ):
+            return ctypes.wstring_at(prop_variant.ptrVal)
         return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
     except Exception:
         return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
     finally:
         with contextlib.suppress(Exception):
-            ctypes.windll.ole32.PropVariantClear(ctypes.byref(pv))
+            ctypes.windll.ole32.PropVariantClear(ctypes.byref(prop_variant))
         WasapiComVtableCaller.s_ReleaseCom(prop_ptr)
 
 
@@ -99,7 +103,7 @@ def Audio_Probe_Mix_Format(dev_ptr: ctypes.c_void_p) -> tuple[int, int]:
     fmt_ptr = ctypes.c_void_p()
     try:
         iid_ac = GuidStruct.s_FromUuidStr(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
-        hr = WasapiComVtableCaller.s_CallHr(
+        hresult = WasapiComVtableCaller.s_CallHr(
             dev_ptr,
             WasapiLoopbackConstants.SLOT_DEV_ACTIVATE,
             [
@@ -115,7 +119,7 @@ def Audio_Probe_Mix_Format(dev_ptr: ctypes.c_void_p) -> tuple[int, int]:
                 ctypes.byref(client_ptr),
             ],
         )
-        if hr < 0 or not client_ptr.value:
+        if hresult < 0 or not client_ptr.value:
             return (
                 DspBaseConstants.DEFAULT_SAMPLE_RATE,
                 WasapiLoopbackConstants.FALLBACK_CHANNELS,

@@ -26,11 +26,12 @@ def Audio_Decode_Loopback_Bytes(
                 * WasapiLoopbackConstants.SCALE_INT16
             )
         elif bits_per_sample == WasapiLoopbackConstants.BITS_24:
-            u8 = np.frombuffer(raw, dtype=np.uint8, count=frames * channels * 3).reshape(-1, 3)
+            byte_count = frames * channels * 3
+            packed_bytes = np.frombuffer(raw, dtype=np.uint8, count=byte_count).reshape(-1, 3)
             signed = (
-                u8[:, 0].astype(np.int32)
-                | (u8[:, 1].astype(np.int32) << 8)
-                | (u8[:, 2].astype(np.int8).astype(np.int32) << 16)
+                packed_bytes[:, 0].astype(np.int32)
+                | (packed_bytes[:, 1].astype(np.int32) << 8)
+                | (packed_bytes[:, 2].astype(np.int8).astype(np.int32) << 16)
             )
             arr = signed.astype(np.float32) * WasapiLoopbackConstants.SCALE_INT24
         elif bits_per_sample == WasapiLoopbackConstants.BITS_32 and not is_float:

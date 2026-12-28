@@ -388,23 +388,23 @@ class HardwareOutputStreamService:
         finally:
             pass
 
-    def __m_emergency_limit(self, n: int, push: int, level: int) -> int:
+    def __m_emergency_limit(self, frames: int, push: int, level: int) -> int:
         """Return the ring fill above which the callback hard-skips back to level.
 
-        base = n + max(EMERGENCY_MIN_FRAMES, EMERGENCY_PUSH_FACTOR * push) is clamped to
+        base = frames + max(EMERGENCY_MIN_FRAMES, EMERGENCY_PUSH_FACTOR * push) is clamped to
         ceiling = capacity - push, so the ring trims while the next push still fits instead of
         overrunning (base alone exceeds the 16384-sample ring once push >= ~2048). It never drops
-        below floor = level + push + n: the normal peak seen by a callback is the priming level
+        below floor = level + push + frames: the normal peak seen by a callback is the priming level
         plus one push, and one device period covers pushes landing in a burst, so a healthy
         stream never false-triggers. floor wins only when a push is too long for the ring.
         """
         try:
-            base = n + max(
+            base = frames + max(
                 MasterOutputConstants.EMERGENCY_MIN_FRAMES,
                 MasterOutputConstants.EMERGENCY_PUSH_FACTOR * push,
             )
             ceiling = self.__m_ring.m_get_capacity() - push
-            return max(min(base, ceiling), level + push + n)
+            return max(min(base, ceiling), level + push + frames)
         except Exception:
             return self.__m_ring.m_get_capacity()
         finally:
@@ -422,13 +422,12 @@ class HardwareOutputStreamService:
         """
         try:
             _ = (time_info, status)
-            n = frames
             ring = self.__m_ring
-            if n > self.__m_cb_scratch.shape[0]:
+            if frames > self.__m_cb_scratch.shape[0]:
                 outdata.fill(DspConstants.ZERO)
                 return False
             push = self.__m_last_push
-            level = self.__m_target + (n + push) // 2
+            level = self.__m_target + (frames + push) // 2
             avail = ring.m_available_read()
             if not self.__m_primed and avail < level:
                 outdata.fill(DspConstants.ZERO)
@@ -437,17 +436,17 @@ class HardwareOutputStreamService:
             if not self.__m_primed:
                 ring.m_skip(avail - level)
                 self.__m_primed = True
-            elif avail > self.__m_emergency_limit(n, push, level):
+            elif avail > self.__m_emergency_limit(frames, push, level):
                 ring.m_skip(avail - level)
                 self.__m_hard_skips += 1
-            mono = self.__m_cb_scratch[:n]
-            short = ring.m_available_read() < n
+            mono = self.__m_cb_scratch[:frames]
+            short = ring.m_available_read() < frames
             ring.m_read_into(mono)
             self.__m_read_time = self.__m_clock()
-            self.__m_read_frames = n
+            self.__m_read_frames = frames
             self.__m_read_seq += 1
-            for ch in range(int(outdata.shape[1])):
-                outdata[:n, ch] = mono
+            for channel in range(int(outdata.shape[1])):
+                outdata[:frames, channel] = mono
             if short:
                 self.__m_primed = False
             return True
