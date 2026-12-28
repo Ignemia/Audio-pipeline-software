@@ -59,7 +59,13 @@ class DiagnosticsConstants:
     CPU_WARN_PCT: float = 90.0
     SAMPLES_MAX_TOTAL_BYTES: int = 524_288_000
 
-    LIBRARIES: tuple[str, ...] = ("numpy", "scipy", "sounddevice", "onnxruntime")
+    LIBRARIES: tuple[str, ...] = ("numpy", "scipy", "sounddevice")
+    # one module, three packages: which one is installed depends on the system and the setup
+    ONNXRUNTIME_PACKAGES: tuple[str, ...] = (
+        "onnxruntime",
+        "onnxruntime-directml",
+        "onnxruntime-windowsml",
+    )
     TAIL_DEFAULT_LINES: int = 200
     TAIL_MAX_LINES: int = 2000
     ENGINE_PROBE_INTERVAL_S: float = 0.25

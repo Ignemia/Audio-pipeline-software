@@ -114,14 +114,23 @@ class DiagnosticsBootstrapper:
 
     @staticmethod
     def c_LibraryVersions() -> dict[str, str]:
-        """Return installed versions of the audio-relevant libraries ('not installed' if absent)."""
+        """Return installed versions of the audio-relevant libraries ('not installed' if absent).
+
+        Of the ONNX Runtime packages only the installed ones are listed; none at all is reported
+        under the plain name.
+        """
         try:
             versions: dict[str, str] = {}
-            for name in DiagnosticsConstants.LIBRARIES:
+            names = DiagnosticsConstants.LIBRARIES + DiagnosticsConstants.ONNXRUNTIME_PACKAGES
+            for name in names:
                 try:
                     versions[name] = importlib.metadata.version(name)
                 except importlib.metadata.PackageNotFoundError:
-                    versions[name] = LauncherConstants.MSG_NOT_INSTALLED
+                    if name not in DiagnosticsConstants.ONNXRUNTIME_PACKAGES:
+                        versions[name] = LauncherConstants.MSG_NOT_INSTALLED
+            if not set(versions).intersection(DiagnosticsConstants.ONNXRUNTIME_PACKAGES):
+                plain = DiagnosticsConstants.ONNXRUNTIME_PACKAGES[0]
+                versions[plain] = LauncherConstants.MSG_NOT_INSTALLED
             return versions
         except Exception:
             return {}

@@ -1,5 +1,6 @@
 """Unit tests for DiagnosticsBootstrapper (wiring of log, DSP sink and engine probe)."""
 
+import importlib.metadata
 import threading
 import time
 from pathlib import Path
@@ -141,6 +142,40 @@ class TestDiagnosticsBootstrapper:
             boot.m_stop()
             RuntimeLog.s_Shutdown()
             DspLog.s_InstallSink(None)
+
+    @pytest.mark.parametrize(
+        ("installed", "expected"),
+        [
+            ("onnxruntime-directml", {"onnxruntime-directml": "1.0"}),
+            ("onnxruntime-windowsml", {"onnxruntime-windowsml": "1.0"}),
+            ("", {"onnxruntime": "not installed"}),
+        ],
+    )
+    def test_boot_entry_names_the_installed_onnxruntime(
+        self, monkeypatch: pytest.MonkeyPatch, installed: str, expected: dict[str, str]
+    ) -> None:
+        """On Windows the models run from a package that is not called 'onnxruntime'."""
+
+        def read_version(name: str) -> str:
+            """Know the version of the one installed ONNX Runtime package and of the rest."""
+            try:
+                if name.startswith("onnxruntime") and name != installed:
+                    raise importlib.metadata.PackageNotFoundError(name)
+                return "1.0"
+            except importlib.metadata.PackageNotFoundError:
+                raise
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(importlib.metadata, "version", read_version)
+            versions = DiagnosticsBootstrapper.c_LibraryVersions()
+            found = {k: v for k, v in versions.items() if k.startswith("onnxruntime")}
+            assert found == expected
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_parts_that_do_not_start_are_logged(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
