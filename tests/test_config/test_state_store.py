@@ -16,6 +16,7 @@ from src.audio import (
 from src.config import (
     DefaultSettingsFactory,
     HardwareTier,
+    InMemorySettingsRepository,
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
     SettingsJsonKeys,
@@ -155,6 +156,28 @@ class TestStateStoreAndHydrator:
                 reloaded.m_get_document_snapshot().m_get_node_positions()["node-aec"].m_get_x()
                 == 623.0
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_replaced_timer_that_still_fires_saves_nothing(self) -> None:
+        """Verify an old generation is refused while the store is open and has changes."""
+        try:
+            repository = InMemorySettingsRepository()
+            store = PipelineStateStoreService(repository=repository, debounce_sec=60.0)
+            assert store.m_initialize().m_is_ok()
+            saves = store.m_get_sync_status().m_get_save_count()
+            assert store.m_update_ui_window(1400, 820).m_is_ok()  # starts generation 1
+            assert store.m_update_ui_window(1600, 900).m_is_ok()  # replaces it with 2
+
+            assert store.m_on_debounce_timer(expected_gen=1) is False
+            assert store.m_get_sync_status().m_is_dirty() is True
+            assert store.m_get_sync_status().m_get_save_count() == saves
+
+            assert store.m_on_debounce_timer(expected_gen=2) is True
+            assert store.m_get_sync_status().m_get_save_count() == saves + 1
+            assert store.m_shutdown().m_is_ok()
         except Exception:
             raise
         finally:
