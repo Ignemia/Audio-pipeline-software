@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
-from src.dsp_core.audio_node.utils import Params_Prune_Obsolete, Params_Restore_Snapshot
+from src.dsp_core.audio_node.utils import Params_Copy_From, Params_Restore_Snapshot
 from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.dsp_log import DspLog
@@ -386,20 +386,7 @@ class AudioNode(ABC):
     def m_sync_from(self, source: "AudioNode") -> bool:
         """Copy configuration, enabled state, and parameters without wiping DSP memory."""
         try:
-            if source is None:
-                return False
-            if source.m_get_sample_rate() != self.m_sample_rate:
-                self.m_set_sample_rate(source.m_get_sample_rate())
-            source_params = source.m_get_all_parameters()
-            Params_Prune_Obsolete(self.m_parameters, source_params)
-            self.m_apply_parameter_batch(
-                source_params,
-                enabled=source.m_is_enabled(),
-                mode=source.m_get_config_mode(),
-            )
-            self.m_implementation_status = source.m_get_implementation_status()
-            self.m_param_version = source.m_get_param_version()
-            return True
+            return source is not None and Params_Copy_From(self, source)
         except Exception:
             return False
         finally:

@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.dsp_core.audio_node_constants import AudioNodeConstants
+from src.dsp_core.dsp_log import DspLog
 from src.dsp_core.service_result import ServiceResult
 
 
@@ -40,6 +41,41 @@ def Params_Diff_Changed(
         return changed
     except Exception:
         return {}
+    finally:
+        pass
+
+
+def Params_Copy_From(node: Any, source: Any) -> bool:
+    """Give node the settings of source without clearing DSP state.
+
+    A refused part returns False, is logged, and leaves node at its old parameter version.
+    """
+    try:
+        kept_version = node.m_param_version
+        result = None
+        if source.m_get_sample_rate() != node.m_sample_rate:
+            result = node.m_set_sample_rate(source.m_get_sample_rate())
+        if result is None or result.m_is_ok():
+            source_params = source.m_get_all_parameters()
+            Params_Prune_Obsolete(node.m_parameters, source_params)
+            result = node.m_apply_parameter_batch(
+                source_params,
+                enabled=source.m_is_enabled(),
+                mode=source.m_get_config_mode(),
+            )
+        if result.m_is_err():
+            node.m_param_version = kept_version
+            DspLog.s_Warning(
+                AudioNodeConstants.MSG_COPY_FAILED,
+                node.m_get_node_id(),
+                reason=result.m_get_message(),
+            )
+            return False
+        node.m_implementation_status = source.m_get_implementation_status()
+        node.m_param_version = source.m_get_param_version()
+        return True
+    except Exception as exc:
+        raise RuntimeError(f"Copying node settings failed: {exc}") from exc
     finally:
         pass
 

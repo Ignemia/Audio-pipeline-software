@@ -49,19 +49,30 @@ class AuditionShadowPool:
         finally:
             pass
 
-    def __m_ensure_slot(self, primary: AudioNode, is_previous: bool) -> ShadowSlot:
-        """Return the slot of this node with a clone that has its present settings."""
+    def __m_ensure_slot(
+        self, primary: AudioNode, is_previous: bool, retry_failed: bool = False
+    ) -> ShadowSlot:
+        """Return the slot of this node with a clone that has its present settings.
+
+        A refused copy leaves the clone out of date. The DSP thread does not repeat it for the
+        same settings; retry_failed (the control thread) does.
+        """
         try:
             pool = self.__m_prev_clones if is_previous else self.__m_active_clones
             node_id = primary.m_get_node_id()
             target_version = primary.m_get_param_version()
             slot = pool.get(node_id)
             if slot is None:
-                slot = ShadowSlot(primary.m_create_audition_clone(), target_version)
+                clone = primary.m_create_audition_clone()
+                slot = ShadowSlot(clone, clone.m_get_param_version())
                 pool[node_id] = slot
-            elif slot.m_get_synced_version() != target_version:
-                slot.m_get_node().m_sync_from(primary)
-                slot.m_set_synced_version(target_version)
+            elif slot.m_get_synced_version() != target_version and (
+                retry_failed or slot.m_get_failed_version() != target_version
+            ):
+                if slot.m_get_node().m_sync_from(primary):
+                    slot.m_set_synced_version(target_version)
+                else:
+                    slot.m_set_failed_version(target_version)
             return slot
         except Exception as exc:
             raise RuntimeError("Failed to build or sync shadow clone") from exc
@@ -81,7 +92,8 @@ class AuditionShadowPool:
                 for primary in wanted:
                     if primary in playing:
                         continue
-                    clone = self.__m_ensure_slot(primary, is_previous).m_get_node()
+                    slot = self.__m_ensure_slot(primary, is_previous, retry_failed=True)
+                    clone = slot.m_get_node()
                     if (
                         isinstance(primary, IAsyncWorkerNode)
                         and isinstance(clone, IAsyncWorkerNode)

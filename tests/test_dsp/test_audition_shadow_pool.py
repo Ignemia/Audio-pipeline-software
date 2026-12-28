@@ -1,8 +1,11 @@
 """Unit tests for AuditionShadowPool, stateful isolation, and Passthrough validation."""
 
-import numpy as np
+from unittest.mock import Mock
 
-from src.dsp_core import NodeImplementationStatus, StatusCode
+import numpy as np
+import pytest
+
+from src.dsp_core import NodeImplementationStatus, ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -13,6 +16,7 @@ from src.dsp_graph import (
 )
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
+from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.scaling_probe_node import ScalingProbeNode
 from tests.support.stateful_accumulator_probe_node import StatefulAccumulatorProbeNode
 
@@ -311,6 +315,30 @@ class TestAuditionShadowPoolAndValidation:
                 AuditionSelection.s_FromNodeIds(["output"]).m_get_mode()
                 == AuditionMode.MASTER_OUTPUT
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_refused_copy_is_tried_again(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The clone stays out of date; the control thread repeats the copy, the DSP thread not."""
+        try:
+            pool = AuditionShadowPool()
+            primary = DummyGainNode()
+            clone = pool.m_resolve_shadow_node(primary)
+            old_version = clone.m_get_param_version()
+            primary.m_set_parameter("gain", 3.0)
+            refusal = Mock(return_value=ServiceResult.s_Err("refused"))
+            with monkeypatch.context() as patch:
+                patch.setattr(clone, "m_set_parameter", refusal)
+                for _ in range(3):
+                    assert pool.m_resolve_shadow_node(primary) is clone
+            assert refusal.call_count == 1
+            assert clone.m_get_param_version() == old_version
+            assert clone.m_get_parameter("gain").m_get_data() == 2.0
+            assert pool.m_prepare_clones((primary,), (), False)
+            assert clone.m_get_parameter("gain").m_get_data() == 3.0
+            assert clone.m_get_param_version() == primary.m_get_param_version()
         except Exception:
             raise
         finally:
