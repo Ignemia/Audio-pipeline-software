@@ -18,7 +18,7 @@ class StreamingCmvn:
         try:
             if bands <= 0 or not 0.0 < decay < 1.0:
                 raise ValueError("invalid CMVN geometry")
-            self.decay: float = decay
+            self.__m_decay: float = decay
             self.__m_mean: np.ndarray = np.zeros(bands, dtype=np.float32)
             self.__m_var: np.ndarray = np.zeros(bands, dtype=np.float32)
             self.__m_delta: np.ndarray = np.zeros(bands, dtype=np.float32)
@@ -35,7 +35,7 @@ class StreamingCmvn:
             if features.shape[0] < bands or out.shape[0] < bands:
                 return False
             x = features[:bands]
-            alpha = max(1.0 / (self.__m_frames + 1.0), 1.0 - self.decay)
+            alpha = max(1.0 / (self.__m_frames + 1.0), 1.0 - self.__m_decay)
             np.subtract(x, self.__m_mean, out=self.__m_delta)
             self.__m_mean += alpha * self.__m_delta
             self.__m_var *= 1.0 - alpha
