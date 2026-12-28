@@ -31,6 +31,7 @@ class MethodHandover:
 
     MODEL: str = "best_model.json"
     GRU_MODEL: str = "best_model.pt"
+    HEARS_LEAST: float = 0.5  # of its own sound, or a network never beats one that hears it
 
     def __init__(self, folder: StepFolder) -> None:
         """Bind the step that begins or ends."""
@@ -39,6 +40,21 @@ class MethodHandover:
             self.__m_sound: Path = folder.m_path.parent
         except Exception as exc:
             raise RuntimeError("Failed to initialize MethodHandover") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Hears(facts: dict[str, Any]) -> bool:
+        """Tell whether a network hears half of its own sound; without that test it does.
+
+        Refusing everything brings many points, so a network that never opens would beat
+        working ones.
+        """
+        try:
+            own = facts.get("open_speech")
+            return own is None or float(own) >= MethodHandover.HEARS_LEAST
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"these are not the facts of a network: {exc}") from exc
         finally:
             pass
 
@@ -167,8 +183,9 @@ class MethodHandover:
     def m_keep(self, made: Path, rule: TrainingRating) -> bool:
         """Make the network in a folder the best one of its sound, if it is; True then.
 
-        Better is what reaches all goals of this step, then what has more points for them. Without
-        goals for the sound and what to refuse: what misses less, then what the rule rates higher.
+        Better is what hears its own sound (s_Hears), then what reaches all goals of this step,
+        then what has more points for them. Without goals for the sound and what to refuse:
+        what misses less, then what the rule rates higher.
         """
         try:
             link, before = EvolutionRunFolder(made), self.m_best()
@@ -177,12 +194,12 @@ class MethodHandover:
                 return False
             goals = self.__m_folder.m_planned().m_goals
 
-            def Worth(known: dict[str, Any]) -> tuple[float, float]:
+            def Worth(known: dict[str, Any]) -> tuple[bool, float, float]:
                 """Return a pair that is larger for a better network."""
                 missing = goals.m_missing(
                     StepGoals.s_Values(known, price=rule.m_extras.m_price))
                 away = float(bool(missing)) if rule.m_has_goals() else sum(missing.values())
-                return -away, rule.m_rate(known)
+                return MethodHandover.s_Hears(known), -away, rule.m_rate(known)
 
             if before and Worth(facts) <= Worth(before):
                 return False

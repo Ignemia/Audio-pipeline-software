@@ -23,6 +23,7 @@ from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.gru_player import GruPlayer
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.network_simplifier import NetworkSimplifier
 from tools.vad_training.population_evaluator.utils import Population_Size
@@ -98,7 +99,8 @@ class ChampionTranslator:
                 judged.append((TrainingRating.s_Load(folder).m_worth(facts), genome, facts, rating))
                 print(f"{size['neurons']} neurons, {size['links']} links: rating {own:.3f} -> "
                       f"{rating:.3f}", flush=True)
-            _, genome, facts, rating = max(judged, key=lambda entry: entry[0])
+            _, genome, facts, rating = max(  # one that never opens would win by refusing
+                judged, key=lambda entry: (MethodHandover.s_Hears(entry[2]), entry[0]))
             chosen = genome, facts, rating, 1.0 - rating / max(1e-9, own)
             return self.__m_save(folder, data, *chosen)
         except Exception as exc:
