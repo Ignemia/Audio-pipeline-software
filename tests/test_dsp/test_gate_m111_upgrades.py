@@ -132,19 +132,33 @@ class TestNoiseGateM111Upgrades:
             pass
 
     def test_one_click_room_calibration_sets_p95_thresholds(self) -> None:
-        """m_start_calibration collects P95 non-blockingly and sets open/close thresholds."""
+        """Calibration takes the 95th percentile, not the mean or the maximum, and only at end."""
         try:
             node = NoiseGateNode()
+            assert node.m_set_parameter(GateParamKeys.SIDECHAIN_ENABLED, False).m_is_ok()
             assert node.m_start_calibration(100.0).m_get_code() == StatusCode.INVALID_PARAMETER
             assert node.m_start_calibration(True).m_get_code() == StatusCode.INVALID_PARAMETER
             assert node.m_start_calibration(9999.0).m_get_code() == StatusCode.INVALID_PARAMETER
+            before = node.m_get_all_parameters()
 
-            res = node.m_start_calibration(600.0)
-            assert res.m_is_ok()
-            noise = GateSignalFactory.s_SineRmsDbfs(-49.0, 500.0, int(48000 * 0.8))
-            for idx in range(0, len(noise) - 128, 128):
+            assert node.m_start_calibration(600.0).m_is_ok()
+            # Noise at -50 dBFS, a fifth of it at -36 dBFS (the P95) and one block at -20 dBFS.
+            levels = np.full(240 * 128, DspUnitConverter.s_DbToLinear(-50.0))
+            levels[60 * 128 : 108 * 128] = DspUnitConverter.s_DbToLinear(-36.0)
+            levels[150 * 128 : 151 * 128] = DspUnitConverter.s_DbToLinear(-20.0)
+            signs = np.random.default_rng(11).choice((-1.0, 1.0), size=levels.shape[0])
+            noise = (levels * signs).astype(np.float32)
+            for idx in range(0, 120 * 128, 128):
                 node.m_process(noise[idx : idx + 128])
+            cm = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
+            assert isinstance(cm, dict)
+            assert cm[GateTelemetryKeys.IS_CALIBRATING] is True
+            assert node.m_consume_calibration_result() is None
+            for key in (GateParamKeys.THRESH, GateParamKeys.CLOSE_THRESH):
+                assert node.m_get_all_parameters()[key] == before[key]
 
+            for idx in range(120 * 128, noise.shape[0], 128):
+                node.m_process(noise[idx : idx + 128])
             cm = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
             assert isinstance(cm, dict)
             assert cm[GateTelemetryKeys.IS_CALIBRATING] is False
@@ -152,12 +166,35 @@ class TestNoiseGateM111Upgrades:
             assert cal is not None
             open_cal = cal.m_get_params()[GateParamKeys.THRESH]
             close_cal = cal.m_get_params()[GateParamKeys.CLOSE_THRESH]
-            assert -47.0 <= open_cal <= -39.0
-            assert close_cal < open_cal
-            assert (
-                abs(float(str(node.m_get_all_parameters()[GateParamKeys.THRESH])) - open_cal)
-                < 1e-6
-            )
+            assert abs(open_cal - -30.0) <= 1.0
+            assert abs(close_cal - -34.0) <= 1.0
+            params = node.m_get_all_parameters()
+            assert abs(float(str(params[GateParamKeys.THRESH])) - open_cal) < 1e-6
+            assert abs(float(str(params[GateParamKeys.CLOSE_THRESH])) - close_cal) < 1e-6
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reset_during_room_calibration_drops_the_measurement(self) -> None:
+        """A reset half way ends the calibration: no result and the old thresholds stay."""
+        try:
+            node = NoiseGateNode()
+            before = node.m_get_all_parameters()
+            assert node.m_start_calibration(600.0).m_is_ok()
+            noise = GateSignalFactory.s_SineRmsDbfs(-30.0, 500.0, int(48000 * 0.8))
+            for idx in range(0, 100 * 128, 128):
+                node.m_process(noise[idx : idx + 128])
+            assert node.m_reset()
+            for idx in range(100 * 128, len(noise) - 128, 128):
+                node.m_process(noise[idx : idx + 128])
+
+            cm = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
+            assert isinstance(cm, dict)
+            assert cm[GateTelemetryKeys.IS_CALIBRATING] is False
+            assert node.m_consume_calibration_result() is None
+            for key in (GateParamKeys.THRESH, GateParamKeys.CLOSE_THRESH):
+                assert node.m_get_all_parameters()[key] == before[key]
         except Exception:
             raise
         finally:
