@@ -24,7 +24,7 @@ export async function showSettingsNotice(): Promise<boolean> {
     const status = data?.settings_status as Record<string, unknown> | undefined;
     const notice = typeof status?.notice === 'string' ? status.notice : '';
     if (!notice || !claimNotice(notice)) return false;
-    return showToast(notice, 'info', TOAST_NOTICE_MS);
+    return showToast(notice, 'plain', TOAST_NOTICE_MS);
   } catch {
     return false;
   }

@@ -48,7 +48,7 @@ test('a settings notice is shown once, a new one again, and always without stora
   Object.assign(window, { localStorage: storage });
   answers['GET /api/settings'] = { data: { settings_status: { notice: 'Your settings were updated.' } } };
   assert.equal(await showSettingsNotice(), true);
-  assert.deepEqual([ui.toast.message, ui.toast.variant], ['Your settings were updated.', 'info']);
+  assert.deepEqual([ui.toast.message, ui.toast.variant], ['Your settings were updated.', 'plain']);
   assert.equal(await showSettingsNotice(), false);
   answers['GET /api/settings'] = { data: { settings_status: { notice: 'From a newer version.' } } };
   assert.equal(await showSettingsNotice(), true);

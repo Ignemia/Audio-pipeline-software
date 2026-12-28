@@ -27,6 +27,9 @@ export interface AuditionSelection {
   label?: string;
 }
 
+/** How a toast looks; 'plain' has no colour of its own. */
+export type ToastVariant = 'plain' | 'success' | 'error';
+
 export interface ToastLink {
   href: string;
   text: string;
@@ -57,7 +60,7 @@ export const ui = reactive({
   importReportOpen: false,
   importReport: null as Record<string, unknown> | null,
   help: null as { key: string; anchor: { left: number; top: number; bottom: number } } | null,
-  toast: { visible: false, message: '', variant: '', link: null as ToastLink | null },
+  toast: { visible: false, message: '', variant: 'plain' as ToastVariant, link: null as ToastLink | null },
   storagePath: 'Not connected (Mockup Mode)',
 });
 

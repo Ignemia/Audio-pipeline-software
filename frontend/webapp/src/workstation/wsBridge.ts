@@ -31,6 +31,7 @@ import {
   popup,
   ui,
   type ToastLink,
+  type ToastVariant,
 } from './wsState';
 import { player, updateTransportAfterStateLoad } from './wsTransport';
 
@@ -46,7 +47,7 @@ const telemetryStream = new TelemetryStreamClient();
 let pendingPacket: Record<string, unknown> | null = null;
 let packetFrameId: number | null = null;
 
-export function showToast(message: string, variant = '', durationMs = TOAST_DEFAULT_MS, link: ToastLink | null = null): boolean {
+export function showToast(message: string, variant: ToastVariant = 'plain', durationMs = TOAST_DEFAULT_MS, link: ToastLink | null = null): boolean {
   ui.toast.message = String(message);
   ui.toast.variant = variant;
   ui.toast.link = link;

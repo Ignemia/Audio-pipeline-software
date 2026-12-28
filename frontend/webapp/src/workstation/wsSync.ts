@@ -397,7 +397,7 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
         popup.tempState.thresh = gate.thresh;
         popup.tempState.closeThresh = gate.closeThresh;
       }
-      showToast(`Room calibrated: Open ${Number(gate.thresh).toFixed(1)} dB / Close ${Number(gate.closeThresh).toFixed(1)} dB`, 'info');
+      showToast(`Room calibrated: Open ${Number(gate.thresh).toFixed(1)} dB / Close ${Number(gate.closeThresh).toFixed(1)} dB`, 'plain');
     }
     return true;
   } catch {
