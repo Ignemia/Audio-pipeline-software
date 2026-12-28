@@ -30,6 +30,8 @@ $VenvPython = Join-Path $VenvDir 'Scripts\python.exe'
 $StateDir = Join-Path $Root '.run'
 $HooksDir = '.githooks'        # the tracked commit gate
 $SupportedMinors = @(13, 14, 12)   # preference order; all are CI-gated
+$MinorBounds = $SupportedMinors | Measure-Object -Minimum -Maximum
+$SupportedRange = "3.$($MinorBounds.Minimum)-3.$($MinorBounds.Maximum)"
 $PythonToInstall = 'Python 3.13'
 $PythonDownloadUrl = 'https://www.python.org/downloads/'
 $WingetPythonId = 'Python.Python.3.13'
@@ -87,7 +89,7 @@ function Find-Python {
 
 function Install-PythonWithWinget {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw "No Python 3.12-3.14 found and winget is unavailable. Install $PythonToInstall (64-bit) from $PythonDownloadUrl and run setup again."
+        throw "No Python $SupportedRange found and winget is unavailable. Install $PythonToInstall (64-bit) from $PythonDownloadUrl and run setup again."
     }
     Write-Step "Installing $PythonToInstall with winget (per-user)"
     & winget install -e --id $WingetPythonId --scope user --silent @WingetOptions
@@ -180,7 +182,7 @@ try {
     }
     if ((Test-Path $VenvDir) -and ($WantRebuild -or -not (Test-Supported $venvVersion))) {
         if ($WantRebuild) { Write-Notice 'Rebuilding .venv as asked (--rebuild)' }
-        elseif ($venvVersion) { Write-Notice ".venv uses Python $venvVersion (supported: 3.12-3.14); rebuilding it" }
+        elseif ($venvVersion) { Write-Notice ".venv uses Python $venvVersion (supported: $SupportedRange); rebuilding it" }
         else { Write-Notice '.venv is broken; recreating it' }
         Remove-Venv
     }

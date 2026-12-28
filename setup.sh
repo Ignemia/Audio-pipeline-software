@@ -24,6 +24,13 @@ VENV_DIR="$ROOT/.venv"
 STATE_DIR="$ROOT/.run"
 HOOKS_DIR=".githooks"         # the tracked commit gate
 SUPPORTED_MINORS="13 14 12"   # preference order; all are CI-gated
+OLDEST_MINOR=99
+NEWEST_MINOR=0
+for minor in $SUPPORTED_MINORS; do
+    [ "$minor" -lt "$OLDEST_MINOR" ] && OLDEST_MINOR=$minor
+    [ "$minor" -gt "$NEWEST_MINOR" ] && NEWEST_MINOR=$minor
+done
+SUPPORTED_RANGE="3.$OLDEST_MINOR-3.$NEWEST_MINOR"
 
 WANT_DEV=0
 WANT_REBUILD=0
@@ -51,10 +58,10 @@ py_version() {
 }
 
 is_supported() {
-    case "$1" in
-        3.12|3.13|3.14) return 0 ;;
-        *) return 1 ;;
-    esac
+    for minor in $SUPPORTED_MINORS; do
+        [ "$1" = "3.$minor" ] && return 0
+    done
+    return 1
 }
 
 find_python() {
@@ -108,13 +115,13 @@ if [ -L "$VENV_DIR" ]; then
 fi
 if [ -d "$VENV_DIR" ] && { [ "$WANT_REBUILD" -eq 1 ] || ! is_supported "$VVER"; }; then
     if [ "$WANT_REBUILD" -eq 1 ]; then warn "Rebuilding .venv as asked (--rebuild)"
-    elif [ -n "$VVER" ]; then warn ".venv uses Python $VVER (supported: 3.12-3.14); rebuilding it"
+    elif [ -n "$VVER" ]; then warn ".venv uses Python $VVER (supported: $SUPPORTED_RANGE); rebuilding it"
     else warn ".venv is broken; recreating it"; fi
     [ -x "$ROOT/run.sh" ] && "$ROOT/run.sh" stop >/dev/null 2>&1
     rm -rf "$VENV_DIR"
 fi
 if [ -z "$(venv_python)" ]; then
-    PY=$(find_python) || fail "No Python 3.12-3.14 found. Install one, e.g. 'sudo apt install python3.12 python3.12-venv' (Debian/Ubuntu) or 'brew install python@3.13' (macOS), then run setup again."
+    PY=$(find_python) || fail "No Python $SUPPORTED_RANGE found. Install one, e.g. 'sudo apt install python3.12 python3.12-venv' (Debian/Ubuntu) or 'brew install python@3.13' (macOS), then run setup again."
     step "Creating .venv with $PY (Python $(py_version "$PY"))"
     "$PY" -m venv "$VENV_DIR" || fail "Creating .venv failed (on Debian/Ubuntu install the matching pythonX.Y-venv package)."
 fi

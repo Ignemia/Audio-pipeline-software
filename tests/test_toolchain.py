@@ -1,5 +1,6 @@
 """Unit tests validating pyproject.toml configuration and toolchain setup."""
 
+import re
 from pathlib import Path
 
 import tomllib
@@ -78,6 +79,29 @@ class TestToolchainConfiguration:
             req_string = self._parsed["project"]["requires-python"]
             expected = f">={AppMetadata.MIN_PYTHON_MAJOR}.{AppMetadata.MIN_PYTHON_MINOR}"
             assert req_string == expected
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_setup_scripts_support_the_required_ci_versions(self) -> None:
+        """Both setup scripts accept exactly the Python versions that CI requires."""
+        try:
+            workflow = (self._project_root / ".github/workflows/tests.yml").read_text("utf-8")
+            versions = re.findall(r'python: "3\.(\d+)"\s+experimental: false', workflow)
+            required = {int(minor) for minor in versions}
+            assert required
+            span = f"3.{min(required)}-3.{max(required)}"
+            lists = {
+                "setup.ps1": r"\$SupportedMinors = @\(([\d, ]+)\)",
+                "setup.sh": r'SUPPORTED_MINORS="([\d ]+)"',
+            }
+            for script, pattern in lists.items():
+                text = (self._project_root / script).read_text("utf-8")
+                found = re.search(pattern, text)
+                assert found, f"{script} has no list of supported versions"
+                assert {int(minor) for minor in re.findall(r"\d+", found.group(1))} == required
+                assert set(re.findall(r"3\.\d+-3\.\d+", text)) <= {span}, script
         except Exception:
             raise
         finally:
