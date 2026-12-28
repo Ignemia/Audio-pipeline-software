@@ -118,7 +118,7 @@ class TestFilesAndCommands:
             pass
 
     def test_action_cli(self, capsys: pytest.CaptureFixture[str]) -> None:
-        """One known action runs; anything else shows the usage."""
+        """One known action runs; anything else shows the usage; a crash is a failure."""
         try:
             actions = {
                 "good": lambda: ServiceResult.s_Ok(True, "done"),
@@ -131,6 +131,9 @@ class TestFilesAndCommands:
             for argv in ([], ["other"], ["good", "bad"]):
                 assert ServiceActionCli.s_Main(argv, "tool", actions) == 1
             assert "usage: tool good | bad" in capsys.readouterr().err
+            crashing = {"crash": Mock(side_effect=RuntimeError("boom"))}
+            assert ServiceActionCli.s_Main(["crash"], "tool", crashing) == 1
+            assert "tool failed: boom" in capsys.readouterr().err
         except Exception:
             raise
         finally:

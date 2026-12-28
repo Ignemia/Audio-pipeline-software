@@ -325,3 +325,24 @@ class TestTolerantImportEdgeAndReportMatrix:
             raise
         finally:
             pass
+
+    def test_a_long_import_value_is_cut_in_the_report(self) -> None:
+        """Verify a huge value of the file is reported only up to the column cap."""
+        try:
+            long_text = "x" * (ImportReportConstants.MAX_REPORT_VALUE_CHARS * 100)
+            result = self.__m_merge(
+                {
+                    SettingsJsonKeys.NODES: {
+                        NodeIds.GATE: {SettingsJsonKeys.PARAMS: {"thresh": long_text}}
+                    }
+                }
+            )
+            rejected = result.m_get_actions(ImportAction.REJECTED)
+            assert [entry[ImportReportJsonKeys.FROM] for entry in rejected] == [
+                long_text[: ImportReportConstants.MAX_REPORT_VALUE_CHARS]
+            ]
+            assert long_text not in json.dumps(result.m_report.m_to_dict())
+        except Exception:
+            raise
+        finally:
+            pass

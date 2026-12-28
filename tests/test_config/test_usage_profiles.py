@@ -14,7 +14,6 @@ from src.config import (
 from src.dsp_core import ServiceResult, StatusCode
 
 PROFILES: tuple[UsageProfile, ...] = tuple(UsageProfileCatalog.TEXTS)
-TOP_ROW_Y: float = 70.0
 
 
 class TestUsageProfiles:
