@@ -529,12 +529,12 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (53): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (54): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants,
     │   base_api_controller, base_sse_stream_service, controller_constants, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, eq_preset_controller, graph_controller,
     │   graph_edge_parser, graph_edge_parser_constants, health_controller, host_origin_guard,
-    │   http_control_server_service, http_server_constants, http_status_mapper, i_recording_file_resolver,
+    │   http_control_server_service, http_handler_dependencies, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, mime_type_catalog, model_controller,
     │   model_download_constants, model_download_record, model_download_service, model_download_source, output_routing_constants, output_routing_controller,
     │   profile_controller, recording_controller, simply_voice_http_request_handler, settings_controller,

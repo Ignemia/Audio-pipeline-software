@@ -10,6 +10,33 @@ from src.dsp_core import ServiceResult
 class ISseStreamService(Protocol):
     """A broadcaster the handler can attach one blocking client thread to."""
 
+    def m_get_route(self) -> str:
+        """Return the GET path the stream is served at."""
+        try:
+            return ""
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def m_start(self) -> bool:
+        """Start serving clients; called when the server starts."""
+        try:
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_stop(self) -> bool:
+        """Release every client; called when the server stops or fails to start."""
+        try:
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_open_client(self) -> ServiceResult[SseClientChannel]:
         """Register a client channel (ERROR result when the client cap is reached)."""
         try:

@@ -175,7 +175,7 @@ class M11GateApiHarness:
                 api_router=self.m_router,
                 browser_audio_stream=self.m_browser_stream,
                 recording_controller=self.m_recording_ctrl,
-                vad_hook=self.m_vad_hook,
+                streams=(self.m_vad_hook,),
             )
             assert self.m_server.m_start().m_is_ok()
         except Exception:

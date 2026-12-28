@@ -3,26 +3,18 @@
 import http.server
 import json
 import socket
-import threading
 import time
 from typing import Any, ClassVar
 
 from src.api.api_route_constants import ApiRouteConstants
-from src.api.api_router import ApiRouter
 from src.api.audio_stream_constants import AudioStreamConstants
 from src.api.enums import HttpMethod
-from src.api.host_origin_guard import HostOriginGuard
+from src.api.http_handler_dependencies import HttpHandlerDependencies
 from src.api.http_server_constants import HttpServerConstants
-from src.api.i_recording_file_resolver import IRecordingFileResolver
 from src.api.i_sse_stream_service import ISseStreamService
 from src.api.mime_type_catalog import MimeTypeCatalog
-from src.api.spectrum_stream_constants import SpectrumStreamConstants
 from src.api.sse_packet_serializer import SsePacketSerializer
-from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
-from src.api.telemetry_stream_service import TelemetryStreamService
-from src.api.vad_hook_constants import VadHookConstants
-from src.audio import BrowserAudioStreamService
 from src.diagnostics import ApiActionLogger, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
@@ -32,17 +24,24 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     """
 
     protocol_version = "HTTP/1.1"
-    timeout: ClassVar[float | None] = HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS
+    timeout: ClassVar[float | None] = None  # each server sets its own on the socket
+    m_dependencies: HttpHandlerDependencies
 
-    m_static_service: ClassVar[StaticAssetService | None] = None
-    m_api_router: ClassVar[ApiRouter | None] = None
-    m_browser_audio_stream: ClassVar[BrowserAudioStreamService | None] = None
-    m_recording_controller: ClassVar[IRecordingFileResolver | None] = None
-    m_shutdown_flag: ClassVar[threading.Event | None] = None
-    m_telemetry_stream: ClassVar[TelemetryStreamService | None] = None
-    m_origin_guard: ClassVar[HostOriginGuard | None] = None
-    m_vad_hook: ClassVar[ISseStreamService | None] = None
-    m_spectrum_stream: ClassVar[ISseStreamService | None] = None
+    def __init__(
+        self,
+        dependencies: HttpHandlerDependencies,
+        request: socket.socket,
+        *address_and_server: Any,
+    ) -> None:
+        """Bind the server's services and idle timeout, then serve the connection."""
+        try:
+            self.m_dependencies = dependencies
+            request.settimeout(dependencies.m_timeout_s)
+            super().__init__(request, *address_and_server)
+        except Exception:
+            raise
+        finally:
+            pass
 
     def handle_one_request(self) -> Any:
         """Handle one HTTP/1.1 request, closing cleanly on client disconnect or idle timeout."""
@@ -76,7 +75,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         """Dispatch /api/* request through ApiRouter and emit JSON response."""
         category = RuntimeEventCategory.API
         try:
-            if self.m_api_router is None:
+            if self.m_dependencies.m_api_router is None:
                 return self.m_send_json_response(
                     HttpServerConstants.HTTP_NOT_FOUND,
                     ServiceResult.s_Err(
@@ -87,12 +86,14 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 return self.__m_send_stream_error(
                     TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
                 )
-            route = self.m_api_router.m_find_route(method, self.path)
+            route = self.m_dependencies.m_api_router.m_find_route(method, self.path)
             if route is not None:
                 category = route.m_get_category()
             started = time.perf_counter()
             body = self.__m_read_request_body()
-            status_code, payload = self.m_api_router.m_dispatch(method, self.path, body)
+            status_code, payload = self.m_dependencies.m_api_router.m_dispatch(
+                method, self.path, body
+            )
             ApiActionLogger.s_LogDispatch(
                 method.name,
                 self.path,
@@ -115,7 +116,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def __m_stream_browser_monitor_pcm(self) -> bool:
         """Stream live f32le PCM chunks over HTTP chunked transfer to browser Web Audio API."""
-        stream_svc = self.m_browser_audio_stream
+        stream_svc = self.m_dependencies.m_browser_audio_stream
         if not self.__m_is_origin_allowed():
             return self.__m_send_stream_error(
                 TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
@@ -143,9 +144,9 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.close_connection = True
 
-            while (
-                self.m_shutdown_flag is None or not self.m_shutdown_flag.is_set()
-            ) and stream_svc.m_is_session_current(session_id):
+            while not self.m_dependencies.m_shutdown_flag.is_set() and (
+                stream_svc.m_is_session_current(session_id)
+            ):
                 if not stream_svc.m_drop_stale_and_check_chunk():
                     time.sleep(AudioStreamConstants.IDLE_POLL_SECONDS)
                     continue
@@ -174,9 +175,9 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def __m_is_origin_allowed(self) -> bool:
         """Return True when no guard is bound or the Host/Origin headers pass the allow-list."""
         try:
-            if self.m_origin_guard is None:
+            if self.m_dependencies.m_origin_guard is None:
                 return True
-            return self.m_origin_guard.m_is_allowed(
+            return self.m_dependencies.m_origin_guard.m_is_allowed(
                 self.headers.get("Host"), self.headers.get("Origin")
             )
         except Exception:
@@ -203,13 +204,9 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         finally:
             pass
 
-    def __m_stream_sse(self, stream: ISseStreamService | None, name: str) -> bool:
+    def __m_stream_sse(self, stream: ISseStreamService) -> bool:
         """Stream Server-Sent-Events frames of one broadcaster until the client leaves."""
         try:
-            if stream is None:
-                return self.__m_send_stream_error(
-                    HttpServerConstants.HTTP_NOT_FOUND, f"{name} unavailable"
-                )
             if not self.__m_is_origin_allowed():
                 return self.__m_send_stream_error(
                     TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
@@ -221,8 +218,6 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             pass
         channel = None
         try:
-            if stream is None:
-                return False
             open_res = stream.m_open_client()
             channel = open_res.m_get_data()
             if open_res.m_is_err() or channel is None:
@@ -239,7 +234,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             self.wfile.write(SsePacketSerializer.s_RetryPreamble(stream.m_get_retry_ms()))
             self.wfile.flush()
-            while self.m_shutdown_flag is None or not self.m_shutdown_flag.is_set():
+            while not self.m_dependencies.m_shutdown_flag.is_set():
                 res = channel.m_pop(stream.m_get_keepalive_s())
                 frame = res.m_get_data()
                 if res.m_is_ok() and frame is not None:
@@ -255,7 +250,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return True
         finally:
-            if stream is not None and channel is not None:
+            if channel is not None:
                 stream.m_close_client(channel)
 
     def __m_serve_recording_wav(self, clean_path: str) -> bool:
@@ -265,7 +260,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 return self.__m_send_stream_error(
                     TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
                 )
-            if self.m_recording_controller is None:
+            if self.m_dependencies.m_recording_controller is None:
                 return self.m_send_json_response(
                     HttpServerConstants.HTTP_NOT_FOUND,
                     ServiceResult.s_Err("Recording service unavailable").m_to_dict(),
@@ -281,7 +276,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 )
 
             rec_id, track_name = parts[0], parts[1]
-            res = self.m_recording_controller.m_resolve_audio_file(
+            res = self.m_dependencies.m_recording_controller.m_resolve_audio_file(
                 rec_id=rec_id, track_name=track_name
             )
             wav_path = res.m_get_data()
@@ -315,14 +310,9 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             clean_path = self.path.split("?")[0].split("#")[0].rstrip("/") or "/"
 
-            if clean_path == TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM:
-                return self.__m_stream_sse(self.m_telemetry_stream, "Telemetry stream")
-
-            if clean_path == VadHookConstants.ROUTE_VAD_STREAM:
-                return self.__m_stream_sse(self.m_vad_hook, VadHookConstants.MSG_UNAVAILABLE)
-
-            if clean_path == SpectrumStreamConstants.ROUTE_SPECTRUM_STREAM:
-                return self.__m_stream_sse(self.m_spectrum_stream, SpectrumStreamConstants.NAME)
+            for stream in self.m_dependencies.m_streams:
+                if clean_path == stream.m_get_route():
+                    return self.__m_stream_sse(stream)
 
             if clean_path == AudioStreamConstants.ROUTE_MONITOR_STREAM:
                 return self.__m_stream_browser_monitor_pcm()
@@ -336,27 +326,27 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             if clean_path.startswith(ApiRouteConstants.API_PREFIX):
                 return self.__m_handle_api_dispatch(HttpMethod.GET)
 
-            if self.m_static_service is None:
+            if self.m_dependencies.m_static_service is None:
                 self.send_error(
                     HttpServerConstants.HTTP_INTERNAL_ERROR, "Static service uninitialized"
                 )
                 return False
 
-            asset_path = self.m_static_service.m_resolve_asset_path(self.path)
+            asset_path = self.m_dependencies.m_static_service.m_resolve_asset_path(self.path)
             if asset_path is None:
                 self.send_error(
                     HttpServerConstants.HTTP_NOT_FOUND, f"Resource not found: {self.path}"
                 )
                 return False
 
-            content_bytes = self.m_static_service.m_read_asset_bytes(asset_path)
+            content_bytes = self.m_dependencies.m_static_service.m_read_asset_bytes(asset_path)
             if content_bytes is None:
                 self.send_error(
                     HttpServerConstants.HTTP_INTERNAL_ERROR, "Failed to read file"
                 )
                 return False
 
-            mime_type = self.m_static_service.m_get_mime_type(asset_path)
+            mime_type = self.m_dependencies.m_static_service.m_get_mime_type(asset_path)
             return self.m_send_bytes_response(
                 status_code=HttpServerConstants.HTTP_OK,
                 content_type=mime_type,
@@ -401,20 +391,20 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def do_HEAD(self) -> bool:
         """Handle HTTP HEAD requests."""
         try:
-            if self.m_static_service is None:
+            if self.m_dependencies.m_static_service is None:
                 self.send_error(
                     HttpServerConstants.HTTP_INTERNAL_ERROR, "Static service uninitialized"
                 )
                 return False
 
-            asset_path = self.m_static_service.m_resolve_asset_path(self.path)
+            asset_path = self.m_dependencies.m_static_service.m_resolve_asset_path(self.path)
             if asset_path is None:
                 self.send_error(
                     HttpServerConstants.HTTP_NOT_FOUND, f"Resource not found: {self.path}"
                 )
                 return False
 
-            mime_type = self.m_static_service.m_get_mime_type(asset_path)
+            mime_type = self.m_dependencies.m_static_service.m_get_mime_type(asset_path)
             self.send_response(HttpServerConstants.HTTP_OK)
             self.send_header("Content-Type", mime_type)
             self.send_header("Content-Length", str(asset_path.stat().st_size))

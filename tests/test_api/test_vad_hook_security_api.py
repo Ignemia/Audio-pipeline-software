@@ -36,7 +36,7 @@ class TestVadHookSecurityApi:
                 port=port,
                 api_router=router,
                 origin_guard=HostOriginGuard.s_Build("127.0.0.1"),
-                vad_hook=hook,
+                streams=(hook,),
             )
             assert server.m_start().m_is_ok()
             return server, hook, port

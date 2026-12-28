@@ -143,6 +143,15 @@ class SpectrumStreamService(BaseSseStreamService):
         finally:
             pass
 
+    def m_get_route(self) -> str:
+        """Return the GET path the stream is served at."""
+        try:
+            return SpectrumStreamConstants.ROUTE_SPECTRUM_STREAM
+        except Exception:
+            return ""
+        finally:
+            pass
+
     def m_start(self) -> bool:
         """Allow clients; nothing runs before the first one arrives."""
         try:

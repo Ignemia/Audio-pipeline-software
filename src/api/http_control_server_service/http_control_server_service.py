@@ -2,19 +2,18 @@
 
 import http.server
 import threading
+from functools import partial
 from pathlib import Path
-from typing import cast
 
 from src.api.api_router import ApiRouter
 from src.api.enums import HttpServerStatus
 from src.api.host_origin_guard import HostOriginGuard
+from src.api.http_handler_dependencies import HttpHandlerDependencies
 from src.api.http_server_constants import HttpServerConstants
 from src.api.i_recording_file_resolver import IRecordingFileResolver
+from src.api.i_sse_stream_service import ISseStreamService
 from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
-from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.static_asset_service import StaticAssetService
-from src.api.telemetry_stream_service import TelemetryStreamService
-from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
 from src.audio import BrowserAudioStreamService
 from src.common import RepositoryRoot
 from src.dsp_core import ServiceResult, StatusCode
@@ -32,12 +31,10 @@ class HttpControlServerService:
         browser_audio_stream: BrowserAudioStreamService | None = None,
         recording_controller: IRecordingFileResolver | None = None,
         keep_alive_timeout_s: float = HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS,
-        telemetry_stream: TelemetryStreamService | None = None,
         origin_guard: HostOriginGuard | None = None,
-        vad_hook: VadHookBroadcasterService | None = None,
-        spectrum_stream: SpectrumStreamService | None = None,
+        streams: tuple[ISseStreamService, ...] = (),
     ) -> None:
-        """Configure bind address, static root, router, PCM and telemetry streams, and guard."""
+        """Configure bind address, static root, router, PCM and event streams, and guard."""
         try:
             self.__m_host: str = host
             self.__m_port: int = port
@@ -59,10 +56,8 @@ class HttpControlServerService:
             self.__m_keep_alive_timeout_s: float = max(
                 HttpServerConstants.MIN_KEEP_ALIVE_TIMEOUT_SECONDS, float(keep_alive_timeout_s)
             )
-            self.__m_telemetry_stream: TelemetryStreamService | None = telemetry_stream
             self.__m_origin_guard: HostOriginGuard | None = origin_guard
-            self.__m_vad_hook: VadHookBroadcasterService | None = vad_hook
-            self.__m_spectrum_stream: SpectrumStreamService | None = spectrum_stream
+            self.__m_streams: tuple[ISseStreamService, ...] = tuple(streams)
             self.__m_shutdown_flag: threading.Event = threading.Event()
             self.__m_server: http.server.ThreadingHTTPServer | None = None
             self.__m_thread: threading.Thread | None = None
@@ -98,26 +93,19 @@ class HttpControlServerService:
         finally:
             pass
 
-    def __m_create_bound_handler_class(self) -> type[SimplyVoiceHttpRequestHandler]:
-        """Create an isolated handler subclass bound to this server instance's dependencies."""
+    def __m_bind_dependencies(self) -> HttpHandlerDependencies:
+        """Return what the request handlers of this server work with."""
         try:
-            bound_cls = type(
-                "BoundSimplyVoiceHandler",
-                (SimplyVoiceHttpRequestHandler,),
-                {
-                    "m_static_service": self.__m_static_service,
-                    "m_api_router": self.__m_api_router,
-                    "m_browser_audio_stream": self.__m_browser_audio_stream,
-                    "m_recording_controller": self.__m_recording_controller,
-                    "m_shutdown_flag": self.__m_shutdown_flag,
-                    "m_telemetry_stream": self.__m_telemetry_stream,
-                    "m_origin_guard": self.__m_origin_guard,
-                    "m_vad_hook": self.__m_vad_hook,
-                    "m_spectrum_stream": self.__m_spectrum_stream,
-                    "timeout": self.__m_keep_alive_timeout_s,
-                },
+            return HttpHandlerDependencies(
+                m_static_service=self.__m_static_service,
+                m_shutdown_flag=self.__m_shutdown_flag,
+                m_timeout_s=self.__m_keep_alive_timeout_s,
+                m_api_router=self.__m_api_router,
+                m_browser_audio_stream=self.__m_browser_audio_stream,
+                m_recording_controller=self.__m_recording_controller,
+                m_origin_guard=self.__m_origin_guard,
+                m_streams=self.__m_streams,
             )
-            return cast(type[SimplyVoiceHttpRequestHandler], bound_cls)
         except Exception as exc:
             raise RuntimeError(f"Failed to bind HTTP request handler: {exc}") from exc
         finally:
@@ -132,15 +120,14 @@ class HttpControlServerService:
             self.__m_status = HttpServerStatus.STARTING
             self.__m_shutdown_flag.clear()
 
-            handler_cls = self.__m_create_bound_handler_class()
             self.__m_server = http.server.ThreadingHTTPServer(
                 (self.__m_host, self.__m_port),
-                handler_cls,
+                partial(SimplyVoiceHttpRequestHandler, self.__m_bind_dependencies()),
             )
             self.__m_server.daemon_threads = True
-            # Only opens the door; allowed before serving, so no early viewer gets a 503.
-            if self.__m_spectrum_stream is not None:
-                self.__m_spectrum_stream.m_start()
+            # Before serving, so no early viewer is refused.
+            for stream in self.__m_streams:
+                stream.m_start()
 
             self.__m_thread = threading.Thread(
                 target=self.__m_server.serve_forever,
@@ -148,10 +135,6 @@ class HttpControlServerService:
                 daemon=True,
             )
             self.__m_thread.start()
-            if self.__m_telemetry_stream is not None:
-                self.__m_telemetry_stream.m_start()
-            if self.__m_vad_hook is not None:
-                self.__m_vad_hook.m_start()
 
             self.__m_status = HttpServerStatus.RUNNING
             return ServiceResult.s_Ok(
@@ -160,8 +143,8 @@ class HttpControlServerService:
                 f"serving {self.__m_webapp_dir}",
             )
         except Exception as exc:  # also OverflowError for a port outside the range
-            if self.__m_spectrum_stream is not None:
-                self.__m_spectrum_stream.m_stop()
+            for stream in self.__m_streams:
+                stream.m_stop()
             if self.__m_server is not None:
                 if self.__m_thread is not None and self.__m_thread.is_alive():
                     self.__m_server.shutdown()
@@ -184,13 +167,10 @@ class HttpControlServerService:
                 return ServiceResult.s_Ok(True, "Server is not running")
 
             self.__m_status = HttpServerStatus.STOPPING
-            if self.__m_vad_hook is not None:
-                self.__m_vad_hook.m_stop()
+            # Before the shutdown flag: the speech hook still has to send its release edge.
+            for stream in self.__m_streams:
+                stream.m_stop()
             self.__m_shutdown_flag.set()
-            if self.__m_telemetry_stream is not None:
-                self.__m_telemetry_stream.m_stop()
-            if self.__m_spectrum_stream is not None:
-                self.__m_spectrum_stream.m_stop()
 
             self.__m_server.shutdown()
             self.__m_server.server_close()

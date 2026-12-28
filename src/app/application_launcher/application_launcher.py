@@ -403,10 +403,10 @@ class ApplicationLauncher:
                     api_router=self.__m_api_router,
                     browser_audio_stream=self.__m_browser_stream,
                     recording_controller=self.__m_recording_controller,
-                    telemetry_stream=self.__m_telemetry_stream,
                     origin_guard=self.__m_origin_guard,
-                    vad_hook=self.__m_vad_hook,
-                    spectrum_stream=self.__m_spectrum_stream,
+                    streams=(
+                        self.__m_telemetry_stream, self.__m_vad_hook, self.__m_spectrum_stream
+                    ),
                 )
                 start_res = self.__m_http_server.m_start()
                 if start_res.m_is_err():

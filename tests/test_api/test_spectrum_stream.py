@@ -319,7 +319,7 @@ class TestSpectrumStream:
         source = FakeSpectrumSource()
         service = SpectrumStreamService(source)
         port = LiveApiHarness.s_FreePort()
-        server = HttpControlServerService(host="127.0.0.1", port=port, spectrum_stream=service)
+        server = HttpControlServerService(host="127.0.0.1", port=port, streams=(service,))
         clients: list[SseTestClient] = []
         try:
             assert server.m_start().m_is_ok()

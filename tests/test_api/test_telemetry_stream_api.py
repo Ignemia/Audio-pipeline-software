@@ -53,7 +53,7 @@ class TestTelemetryStreamApi:
                 host="127.0.0.1",
                 port=port,
                 api_router=router,
-                telemetry_stream=stream,
+                streams=(stream,),
                 origin_guard=guard,
             )
             assert server.m_start().m_is_ok()

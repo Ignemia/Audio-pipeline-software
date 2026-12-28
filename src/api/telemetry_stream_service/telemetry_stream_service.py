@@ -93,6 +93,15 @@ class TelemetryStreamService(BaseSseStreamService):
         finally:
             pass
 
+    def m_get_route(self) -> str:
+        """Return the GET path the stream is served at."""
+        try:
+            return TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM
+        except Exception:
+            return ""
+        finally:
+            pass
+
     def m_start(self) -> bool:
         """Start the publisher daemon thread (idempotent)."""
         try:
