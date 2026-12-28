@@ -167,7 +167,7 @@ class ClockDriftController:
                 else ClockDriftConstants.PI_STEADY_BANDWIDTH_HZ
             )
             wn = DspConstants.TWO_PI * bw
-            kp = (ClockDriftConstants.SQRT_TWO * wn) / float(self.__m_dst_rate)
+            kp = (DspConstants.SQRT_TWO * wn) / float(self.__m_dst_rate)
             ki = (wn * wn) / float(self.__m_dst_rate)
             tb = float(max(1, out_count)) / float(self.__m_dst_rate)
             max_d = ClockDriftConstants.MAX_DRIFT_RATIO

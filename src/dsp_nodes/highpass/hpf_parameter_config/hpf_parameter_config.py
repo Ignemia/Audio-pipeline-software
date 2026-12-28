@@ -1,7 +1,7 @@
 """Validated high-pass parameter store and effective-Q resolver."""
 
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
-from src.dsp_math import DspValueValidator
+from src.dsp_math import DspValueValidator, HighPassSosDesigner
 from src.dsp_nodes.highpass.enums import HpfSlopeOrder
 from src.dsp_nodes.highpass.hpf_constants import HpfConstants
 from src.dsp_nodes.highpass.hpf_param_keys import HpfParamKeys
@@ -116,9 +116,9 @@ class HpfParameterConfig:
         try:
             if mode == NodeConfigMode.ADVANCED:
                 return self.__m_q
-            return HpfConstants.BUTTERWORTH_Q
+            return HighPassSosDesigner.BUTTERWORTH_Q
         except Exception:
-            return HpfConstants.BUTTERWORTH_Q
+            return HighPassSosDesigner.BUTTERWORTH_Q
         finally:
             pass
 

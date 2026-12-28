@@ -10,6 +10,7 @@ class DspConstants:
     UNITY: float = 1.0
     HALF: float = 0.5
     TWO_PI: float = 2.0 * math.pi
+    SQRT_TWO: float = math.sqrt(2.0)
     MS_PER_SEC: float = 1000.0
     DB_AMP_FACTOR: float = 20.0
     DB_POWER_FACTOR: float = 10.0

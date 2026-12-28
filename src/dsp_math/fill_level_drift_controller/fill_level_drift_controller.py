@@ -59,7 +59,7 @@ class FillLevelDriftController:
                 else ClockDriftConstants.PI_STEADY_BANDWIDTH_HZ
             )
             wn = DspConstants.TWO_PI * bw
-            kp = (ClockDriftConstants.SQRT_TWO * wn) / self.__m_rate
+            kp = (DspConstants.SQRT_TWO * wn) / self.__m_rate
             ki = (wn * wn) / self.__m_rate
             err = self.__m_fill_ema - self.__m_target
             max_d = ClockDriftConstants.MAX_DRIFT_RATIO

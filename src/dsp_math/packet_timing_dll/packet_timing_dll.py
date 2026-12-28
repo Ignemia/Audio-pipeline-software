@@ -48,7 +48,7 @@ class PacketTimingDll:
                 float(self.__m_packet_frames) / float(self.__m_sample_rate),
             )
             omega = DspConstants.TWO_PI * self.__m_bandwidth_hz * self.__m_nominal_period_s
-            self.__m_b = ClockDriftConstants.SQRT_TWO * omega
+            self.__m_b = DspConstants.SQRT_TWO * omega
             self.__m_c = omega * omega
             return True
         except Exception:

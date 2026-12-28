@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.sos_response_evaluator import SosResponseEvaluator
 
@@ -16,13 +17,11 @@ class HighPassSosDesigner:
     """
 
     BUTTERWORTH_Q: float = 0.7071067811865475
-    SQRT_TWO: float = 1.4142135623730951
     Q_3RD_STAGE2: float = 1.0
     Q_4TH_STAGE1: float = 0.5411961001461970
     Q_4TH_STAGE2: float = 1.3065629648763766
     MAX_NYQUIST_RATIO: float = 0.45
     FIXED_SOS_SECTIONS: int = 2
-    SOS_COLUMNS: int = 6
     MIN_ORDER: int = 1
     MAX_ORDER: int = 4
 
@@ -41,7 +40,7 @@ class HighPassSosDesigner:
     def s_DominantStageScale(q_eff: float) -> float:
         """Return rho = q_eff * sqrt(2), the dominant-stage Q multiplier."""
         try:
-            return float(q_eff) * HighPassSosDesigner.SQRT_TWO
+            return float(q_eff) * DspConstants.SQRT_TWO
         except Exception:
             return DspConstants.UNITY
         finally:
@@ -150,7 +149,7 @@ class HighPassSosDesigner:
         """Return a new (2, 6) float64 SOS matrix (configuration and test use, allocates)."""
         try:
             sos = np.zeros(
-                (HighPassSosDesigner.FIXED_SOS_SECTIONS, HighPassSosDesigner.SOS_COLUMNS),
+                (HighPassSosDesigner.FIXED_SOS_SECTIONS, BiquadSosCascade.SOS_COLUMNS),
                 dtype=np.float64,
             )
             if not HighPassSosDesigner.s_BuildSosMatrixInto(

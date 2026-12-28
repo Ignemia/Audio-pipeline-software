@@ -49,7 +49,7 @@ class HighPassFilterNode(AudioNode):
                 HpfConstants.INITIAL_SCRATCH_CAPACITY,
                 HpfConstants.DEFAULT_CUTOFF_HZ,
                 self.__m_config.m_get_slope().m_get_order_int(),
-                HpfConstants.BUTTERWORTH_Q,
+                HighPassSosDesigner.BUTTERWORTH_Q,
             )
             self.__m_in_buf: np.ndarray = np.zeros(
                 HpfConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32
@@ -104,7 +104,7 @@ class HighPassFilterNode(AudioNode):
         try:
             return self.__m_config.m_resolve_effective_q(self.m_config_mode)
         except Exception:
-            return HpfConstants.BUTTERWORTH_Q
+            return HighPassSosDesigner.BUTTERWORTH_Q
         finally:
             pass
 

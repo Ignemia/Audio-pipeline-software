@@ -12,7 +12,6 @@ class HpfConstants:
     MIN_Q_FACTOR: float = 0.5
     MAX_Q_FACTOR: float = 2.0
     DEFAULT_Q_FACTOR: float = 0.707
-    BUTTERWORTH_Q: float = 0.7071067811865475
     PARAM_SMOOTH_TAU_MS: float = 10.0
     RAMP_SUB_BLOCK_SAMPLES: int = 32
     SLOPE_CROSSFADE_MS: float = 20.0

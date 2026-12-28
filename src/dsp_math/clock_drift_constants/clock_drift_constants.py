@@ -1,7 +1,5 @@
 """Clock-drift DLL, adaptive PI controller, and Smith-Gossett resampler constants."""
 
-import math
-
 
 class ClockDriftConstants:
     """Verified constants from docs/dsp_research/loopback_clock_sync.md."""
@@ -30,7 +28,6 @@ class ClockDriftConstants:
     EMERGENCY_MIN_SAMPLES: int = 4096
 
     HALF_FACTOR: float = 0.5
-    SQRT_TWO: float = math.sqrt(2.0)
     WORK_INITIAL_CAPACITY: int = 1024
     EPSILON_NORM: float = 1e-12
 

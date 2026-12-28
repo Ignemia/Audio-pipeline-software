@@ -34,7 +34,7 @@ class SmoothedHighPassCascade:
             self.__m_order: int = order
             self.__m_dirty: bool = True
             self.__m_sos: np.ndarray = np.zeros(
-                (HighPassSosDesigner.FIXED_SOS_SECTIONS, HighPassSosDesigner.SOS_COLUMNS),
+                (HighPassSosDesigner.FIXED_SOS_SECTIONS, BiquadSosCascade.SOS_COLUMNS),
                 dtype=np.float64,
             )
             self.__m_cascade: BiquadSosCascade = BiquadSosCascade()
