@@ -106,7 +106,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: assets/models
-          key: silero-vad-${{ hashFiles('src/dsp_nodes/speech_gate/speech_gate_constants/speech_gate_constants.py') }}
+          key: silero-vad-${{ hashFiles('src/dsp_inference/inference_constants/inference_constants.py') }}
 
       - name: Fetch Silero VAD model
         if: matrix.python != '3.15' && steps.cache-silero.outputs.cache-hit != 'true'
