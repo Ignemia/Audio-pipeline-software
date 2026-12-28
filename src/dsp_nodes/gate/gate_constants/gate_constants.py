@@ -5,6 +5,9 @@ class GateConstants:
     """Bounds, defaults, numerical constants, and validation messages for NoiseGateNode."""
 
     DEFAULT_NAME: str = "Noise Gate"
+    METRIC_DECIMALS: int = 2
+    GAIN_DECIMALS: int = 6
+    CAL_DECIMALS: int = 1
     MIN_THRESH_DB: float = -80.0
     MAX_THRESH_DB: float = 0.0
     DEFAULT_THRESH_DB: float = -48.0

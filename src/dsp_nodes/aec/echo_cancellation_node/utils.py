@@ -217,16 +217,22 @@ def Aec_Publish_Active_Telemetry(
         ref_dbfs = LevelMeter.s_RmsDbfs(ref_slice)
         locked = delay_est.m_is_locked()
         is_dtd = dtd.m_is_double_talk()
-        telemetry.m_set_custom_metric(AecTelemetryKeys.LOOPBACK_DBFS, round(ref_dbfs, 1))
+        telemetry.m_set_custom_metric(
+            AecTelemetryKeys.LOOPBACK_DBFS, round(ref_dbfs, AecConstants.METRIC_DECIMALS)
+        )
         telemetry.m_set_custom_metric(AecTelemetryKeys.LOOPBACK_ACTIVE, ref_active)
         telemetry.m_set_custom_metric(
             AecTelemetryKeys.ESTIMATED_DELAY_MS,
-            round(delay_est.m_get_estimated_delay_ms(), 1),
+            round(delay_est.m_get_estimated_delay_ms(), AecConstants.METRIC_DECIMALS),
         )
         telemetry.m_set_custom_metric(AecTelemetryKeys.DELAY_LOCKED, locked)
-        telemetry.m_set_custom_metric(AecTelemetryKeys.ERLE_DB, round(erle_db, 1))
+        telemetry.m_set_custom_metric(
+            AecTelemetryKeys.ERLE_DB, round(erle_db, AecConstants.METRIC_DECIMALS)
+        )
         telemetry.m_set_custom_metric(AecTelemetryKeys.DTD_ACTIVE, is_dtd)
-        telemetry.m_set_custom_metric(AecTelemetryKeys.DEREVERB_REDUCTION_DB, round(derev_db, 1))
+        telemetry.m_set_custom_metric(
+            AecTelemetryKeys.DEREVERB_REDUCTION_DB, round(derev_db, AecConstants.METRIC_DECIMALS)
+        )
         telemetry.m_set_custom_metric(
             AecTelemetryKeys.DIVERGENCE_RESETS,
             float(pbfdaf.m_get_divergence_resets()),

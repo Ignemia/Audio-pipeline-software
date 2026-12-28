@@ -17,6 +17,7 @@ class HpfConstants:
     SLOPE_CROSSFADE_MS: float = 20.0
     INITIAL_SCRATCH_CAPACITY: int = 2048
     METRIC_DECIMALS: int = 3
+    Q_DECIMALS: int = 4
 
     MSG_INVALID_CUTOFF: str = "cutoff must be a finite number in [20, 300] Hz"
     MSG_INVALID_SLOPE: str = (

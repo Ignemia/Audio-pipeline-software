@@ -4,6 +4,9 @@
 class AecConstants:
     """Bounds, filter geometry, thresholds, presets, and messages for EchoCancellationNode."""
 
+    METRIC_DECIMALS: int = 1
+    GAIN_DECIMALS: int = 2
+    MACRO_DECIMALS: int = 4
     PBFDAF_BLOCK_SIZE: int = 128
     PBFDAF_FFT_SIZE: int = 256
     PBFDAF_BINS: int = 129

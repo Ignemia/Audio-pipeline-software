@@ -25,7 +25,7 @@ def Hpf_Publish_Telemetry(
             HpfTelemetryKeys.SLOPE: slope.value,
             HpfTelemetryKeys.ORDER: slope.m_get_order_int(),
             HpfTelemetryKeys.Q_FACTOR: config.m_get_q_factor(),
-            HpfTelemetryKeys.EFFECTIVE_Q_FACTOR: round(effective_q, dec + 1),
+            HpfTelemetryKeys.EFFECTIVE_Q_FACTOR: round(effective_q, HpfConstants.Q_DECIMALS),
             HpfTelemetryKeys.GAIN_AT_CUTOFF_DB: round(response_db[0], dec),
             HpfTelemetryKeys.ATTENUATION_HALF_FC_DB: round(response_db[1], dec),
             HpfTelemetryKeys.IS_SLOPE_TRANSITIONING: slope_fader.m_is_transitioning(),

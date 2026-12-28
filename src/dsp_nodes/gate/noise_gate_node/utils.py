@@ -191,22 +191,33 @@ def Gate_Publish_Telemetry(
         hold_rem_ms = float(hold_rem_samples) * DspConstants.MS_PER_SEC / float(sample_rate)
 
         telemetry.m_set_custom_metric(GateTelemetryKeys.GATE_STATE, end_state.value)
-        telemetry.m_set_custom_metric(GateTelemetryKeys.INPUT_ENV_DBFS, round(peak_env_db, 2))
-        telemetry.m_set_custom_metric(GateTelemetryKeys.GAIN_LINEAR, round(gain_linear, 6))
         telemetry.m_set_custom_metric(
-            GateTelemetryKeys.GAIN_REDUCTION_DB, round(gain_reduction_db, 2)
+            GateTelemetryKeys.INPUT_ENV_DBFS, round(peak_env_db, GateConstants.METRIC_DECIMALS)
+        )
+        telemetry.m_set_custom_metric(
+            GateTelemetryKeys.GAIN_LINEAR, round(gain_linear, GateConstants.GAIN_DECIMALS)
+        )
+        telemetry.m_set_custom_metric(
+            GateTelemetryKeys.GAIN_REDUCTION_DB,
+            round(gain_reduction_db, GateConstants.METRIC_DECIMALS),
         )
         telemetry.m_set_custom_metric(GateTelemetryKeys.OPEN_THRESH_DB, thresh_db)
         telemetry.m_set_custom_metric(GateTelemetryKeys.CLOSE_THRESH_DB, eff_close_thresh_db)
         telemetry.m_set_custom_metric(GateTelemetryKeys.DETECT_MODE, detect_mode.value)
-        telemetry.m_set_custom_metric(GateTelemetryKeys.HOLD_REMAINING_MS, round(hold_rem_ms, 2))
-        telemetry.m_set_custom_metric(GateTelemetryKeys.IS_OPEN, is_open)
-        telemetry.m_set_custom_metric(GateTelemetryKeys.AMBIENT_FLOOR_DBFS, round(amb_floor_db, 2))
         telemetry.m_set_custom_metric(
-            GateTelemetryKeys.EFFECTIVE_OPEN_THRESH_DB, round(open_eff, 2)
+            GateTelemetryKeys.HOLD_REMAINING_MS, round(hold_rem_ms, GateConstants.METRIC_DECIMALS)
+        )
+        telemetry.m_set_custom_metric(GateTelemetryKeys.IS_OPEN, is_open)
+        telemetry.m_set_custom_metric(
+            GateTelemetryKeys.AMBIENT_FLOOR_DBFS, round(amb_floor_db, GateConstants.METRIC_DECIMALS)
         )
         telemetry.m_set_custom_metric(
-            GateTelemetryKeys.EFFECTIVE_CLOSE_THRESH_DB, round(close_eff, 2)
+            GateTelemetryKeys.EFFECTIVE_OPEN_THRESH_DB,
+            round(open_eff, GateConstants.METRIC_DECIMALS),
+        )
+        telemetry.m_set_custom_metric(
+            GateTelemetryKeys.EFFECTIVE_CLOSE_THRESH_DB,
+            round(close_eff, GateConstants.METRIC_DECIMALS),
         )
         telemetry.m_set_custom_metric(GateTelemetryKeys.IS_CALIBRATING, is_calibrating)
         telemetry.m_set_custom_metric(GateTelemetryKeys.SIDECHAIN_ENABLED, sidechain_enabled)

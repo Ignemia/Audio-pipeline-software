@@ -150,14 +150,14 @@ class AmbientNoiseFloorTracker:
                         GateConstants.MAX_THRESH_DB, p95_overall + GateConstants.CAL_OPEN_OFFSET_DB
                     ),
                 ),
-                1,
+                GateConstants.CAL_DECIMALS,
             )
             close_cal = round(
                 max(
                     GateConstants.MIN_THRESH_DB,
                     min(open_cal, p95_overall + GateConstants.CAL_CLOSE_OFFSET_DB),
                 ),
-                1,
+                GateConstants.CAL_DECIMALS,
             )
             self.__m_cal_result = (open_cal, close_cal)
             self.__m_calibrating = False

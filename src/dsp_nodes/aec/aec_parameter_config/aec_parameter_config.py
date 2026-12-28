@@ -112,11 +112,14 @@ class AecParameterConfig:
                 frac = self.m_aec_strength / AecConstants.PERCENT_DIVISOR
                 self.m_step_size = round(
                     AecConstants.BASIC_MIN_STEP_SIZE + AecConstants.BASIC_SPAN_STEP_SIZE * frac,
-                    4,
+                    AecConstants.MACRO_DECIMALS,
                 )
-                self.m_res_depth_db = round(AecConstants.BASIC_MAX_RES_DEPTH_DB * frac, 2)
+                self.m_res_depth_db = round(
+                    AecConstants.BASIC_MAX_RES_DEPTH_DB * frac, AecConstants.GAIN_DECIMALS
+                )
                 self.m_dtd_sensitivity = round(
-                    AecConstants.BASIC_MIN_DTD_SENS + AecConstants.BASIC_SPAN_DTD_SENS * frac, 4
+                    AecConstants.BASIC_MIN_DTD_SENS + AecConstants.BASIC_SPAN_DTD_SENS * frac,
+                    AecConstants.MACRO_DECIMALS,
                 )
                 target_params[AecParamKeys.STEP_SIZE] = self.m_step_size
                 target_params[AecParamKeys.RES_DEPTH_DB] = self.m_res_depth_db
