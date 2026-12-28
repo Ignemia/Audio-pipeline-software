@@ -1,6 +1,7 @@
 """Immutable metadata record for one synchronized Raw + Processed A/B recording."""
 
 from src.audio.recording_manifest_keys import RecordingManifestKeys
+from src.audio.track_levels import TrackLevels
 from src.common import JsonNumber
 from src.dsp_core import DspBaseConstants
 from src.dsp_graph import AuditionConstants, AuditionMode
@@ -19,10 +20,8 @@ class RecordingManifest:
         audition_label: str,
         selected_node_ids: tuple[str, ...],
         node_params_snapshot: dict[str, object],
-        raw_peak_dbfs: float,
-        raw_rms_dbfs: float,
-        proc_peak_dbfs: float,
-        proc_rms_dbfs: float,
+        raw_levels: TrackLevels,
+        processed_levels: TrackLevels,
         environment_mode: str,
         aec_avg_erle_db: float | None = None,
         loopback_device_name: str = "",
@@ -42,10 +41,8 @@ class RecordingManifest:
             self.__m_audition_label: str = audition_label
             self.__m_selected_node_ids: tuple[str, ...] = selected_node_ids
             self.__m_node_params_snapshot: dict[str, object] = node_params_snapshot
-            self.__m_raw_peak_dbfs: float = raw_peak_dbfs
-            self.__m_raw_rms_dbfs: float = raw_rms_dbfs
-            self.__m_proc_peak_dbfs: float = proc_peak_dbfs
-            self.__m_proc_rms_dbfs: float = proc_rms_dbfs
+            self.__m_raw_levels: TrackLevels = raw_levels
+            self.__m_processed_levels: TrackLevels = processed_levels
             self.__m_environment_mode: str = environment_mode
             self.__m_aec_avg_erle_db: float | None = aec_avg_erle_db
             self.__m_loopback_device_name: str = loopback_device_name
@@ -78,15 +75,17 @@ class RecordingManifest:
                 RecordingManifestKeys.AUDITION_LABEL: self.__m_audition_label,
                 RecordingManifestKeys.SELECTED_NODE_IDS: list(self.__m_selected_node_ids),
                 RecordingManifestKeys.NODE_PARAMS_SNAPSHOT: self.__m_node_params_snapshot,
-                RecordingManifestKeys.RAW_PEAK_DBFS: round(self.__m_raw_peak_dbfs, 2),
-                RecordingManifestKeys.RAW_RMS_DBFS: round(self.__m_raw_rms_dbfs, 2),
-                RecordingManifestKeys.PROC_PEAK_DBFS: round(self.__m_proc_peak_dbfs, 2),
-                RecordingManifestKeys.PROC_RMS_DBFS: round(self.__m_proc_rms_dbfs, 2),
+                **self.__m_raw_levels.m_to_dict(
+                    RecordingManifestKeys.RAW_PEAK_DBFS, RecordingManifestKeys.RAW_RMS_DBFS
+                ),
+                **self.__m_processed_levels.m_to_dict(
+                    RecordingManifestKeys.PROC_PEAK_DBFS, RecordingManifestKeys.PROC_RMS_DBFS
+                ),
                 RecordingManifestKeys.PEAK_DELTA_DB: round(
-                    self.__m_proc_peak_dbfs - self.__m_raw_peak_dbfs, 2
+                    self.__m_processed_levels.m_peak_dbfs - self.__m_raw_levels.m_peak_dbfs, 2
                 ),
                 RecordingManifestKeys.RMS_DELTA_DB: round(
-                    self.__m_proc_rms_dbfs - self.__m_raw_rms_dbfs, 2
+                    self.__m_processed_levels.m_rms_dbfs - self.__m_raw_levels.m_rms_dbfs, 2
                 ),
                 RecordingManifestKeys.ENVIRONMENT_MODE: self.__m_environment_mode,
             }
@@ -119,50 +118,28 @@ class RecordingManifest:
                 (mode for mode in AuditionMode if mode.value == raw_mode),
                 AuditionMode.MASTER_OUTPUT,
             )
+            sample_rate = JsonNumber.s_Int(data.get(RecordingManifestKeys.SAMPLE_RATE))
+            frame_count = JsonNumber.s_Int(data.get(RecordingManifestKeys.FRAME_COUNT))
             return RecordingManifest(
                 recording_id=str(data.get(RecordingManifestKeys.RECORDING_ID, "")),
                 created_iso=str(data.get(RecordingManifestKeys.CREATED_ISO, "")),
-                sample_rate=int(
-                    str(
-                        data.get(
-                            RecordingManifestKeys.SAMPLE_RATE, DspBaseConstants.DEFAULT_SAMPLE_RATE
-                        )
-                    )
-                ),
-                frame_count=int(str(data.get(RecordingManifestKeys.FRAME_COUNT, 0))),
+                sample_rate=sample_rate or DspBaseConstants.DEFAULT_SAMPLE_RATE,
+                frame_count=frame_count or 0,
                 audition_mode=audition_mode,
                 audition_label=str(
                     data.get(RecordingManifestKeys.AUDITION_LABEL, AuditionConstants.LABEL_MASTER)
                 ),
                 selected_node_ids=sel_ids,
                 node_params_snapshot=params_dict,
-                raw_peak_dbfs=float(
-                    str(
-                        data.get(
-                            RecordingManifestKeys.RAW_PEAK_DBFS, DspBaseConstants.SILENCE_DBFS
-                        )
-                    )
+                raw_levels=TrackLevels.s_FromDict(
+                    data,
+                    RecordingManifestKeys.RAW_PEAK_DBFS,
+                    RecordingManifestKeys.RAW_RMS_DBFS,
                 ),
-                raw_rms_dbfs=float(
-                    str(
-                        data.get(
-                            RecordingManifestKeys.RAW_RMS_DBFS, DspBaseConstants.SILENCE_DBFS
-                        )
-                    )
-                ),
-                proc_peak_dbfs=float(
-                    str(
-                        data.get(
-                            RecordingManifestKeys.PROC_PEAK_DBFS, DspBaseConstants.SILENCE_DBFS
-                        )
-                    )
-                ),
-                proc_rms_dbfs=float(
-                    str(
-                        data.get(
-                            RecordingManifestKeys.PROC_RMS_DBFS, DspBaseConstants.SILENCE_DBFS
-                        )
-                    )
+                processed_levels=TrackLevels.s_FromDict(
+                    data,
+                    RecordingManifestKeys.PROC_PEAK_DBFS,
+                    RecordingManifestKeys.PROC_RMS_DBFS,
                 ),
                 environment_mode=str(data.get(RecordingManifestKeys.ENVIRONMENT_MODE, "")),
                 aec_avg_erle_db=parsed_erle,

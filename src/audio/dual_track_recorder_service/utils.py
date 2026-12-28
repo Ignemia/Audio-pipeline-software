@@ -1,13 +1,17 @@
 """Manifest I/O and ID generation helpers supporting DualTrackRecorderService."""
 
 import json
+import math
 import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
+from src.audio.track_levels import TrackLevels
+from src.dsp_core import DspBaseConstants
 from src.dsp_graph import AuditionSelection
+from src.dsp_math import DspUnitConverter
 
 
 def Audio_Generate_Recording_Id(audition: AuditionSelection) -> str:
@@ -20,6 +24,20 @@ def Audio_Generate_Recording_Id(audition: AuditionSelection) -> str:
         return f"rec_{stamp}_{safe_tag}"
     except Exception:
         return "rec_fallback"
+    finally:
+        pass
+
+
+def Audio_Measure_Levels(peak_linear: float, energy: float, frame_count: int) -> TrackLevels:
+    """Turn the running peak and sum of squares of one track into its dBFS levels."""
+    try:
+        rms_linear = math.sqrt(energy / float(frame_count)) if frame_count > 0 else 0.0
+        return TrackLevels(
+            DspUnitConverter.s_LinearToDb(peak_linear, DspBaseConstants.SILENCE_DBFS),
+            DspUnitConverter.s_LinearToDb(rms_linear, DspBaseConstants.SILENCE_DBFS),
+        )
+    except Exception:
+        return TrackLevels()
     finally:
         pass
 

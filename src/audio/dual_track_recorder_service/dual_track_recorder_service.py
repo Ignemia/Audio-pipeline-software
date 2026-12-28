@@ -1,6 +1,5 @@
 """Lock-free dual SPSC recorder capturing Raw Mic and Selected Monitor tracks for A/B review."""
 
-import math
 import re
 import threading
 import time
@@ -12,6 +11,7 @@ import numpy as np
 from src.audio.dual_track_recorder_service.utils import (
     Audio_Generate_Recording_Id,
     Audio_Load_Manifests,
+    Audio_Measure_Levels,
     Audio_Write_Manifest_Json,
 )
 from src.audio.enums import RecorderStatus, TrackKind
@@ -21,7 +21,7 @@ from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wav_track_writer import WavTrackWriter
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
-from src.dsp_math import DspUnitConverter, LevelMeter
+from src.dsp_math import LevelMeter
 
 
 class DualTrackRecorderService:
@@ -262,17 +262,6 @@ class DualTrackRecorderService:
                 close_res = self.__m_wav_writer.m_close_pair()
                 total_frames = close_res.m_get_data() or 0
 
-                raw_rms_lin = (
-                    math.sqrt(self.__m_raw_sum_sq / float(self.__m_stats_frames))
-                    if self.__m_stats_frames > 0
-                    else 0.0
-                )
-                proc_rms_lin = (
-                    math.sqrt(self.__m_proc_sum_sq / float(self.__m_stats_frames))
-                    if self.__m_stats_frames > 0
-                    else 0.0
-                )
-
                 manifest = RecordingManifest(
                     recording_id=self.__m_active_id,
                     created_iso=self.__m_active_created_iso,
@@ -282,17 +271,11 @@ class DualTrackRecorderService:
                     audition_label=self.__m_active_audition.m_get_display_label(),
                     selected_node_ids=self.__m_active_audition.m_get_selected_ids(),
                     node_params_snapshot=self.__m_active_params,
-                    raw_peak_dbfs=DspUnitConverter.s_LinearToDb(
-                        self.__m_raw_peak_lin, DspBaseConstants.SILENCE_DBFS
+                    raw_levels=Audio_Measure_Levels(
+                        self.__m_raw_peak_lin, self.__m_raw_sum_sq, self.__m_stats_frames
                     ),
-                    raw_rms_dbfs=DspUnitConverter.s_LinearToDb(
-                        raw_rms_lin, DspBaseConstants.SILENCE_DBFS
-                    ),
-                    proc_peak_dbfs=DspUnitConverter.s_LinearToDb(
-                        self.__m_proc_peak_lin, DspBaseConstants.SILENCE_DBFS
-                    ),
-                    proc_rms_dbfs=DspUnitConverter.s_LinearToDb(
-                        proc_rms_lin, DspBaseConstants.SILENCE_DBFS
+                    processed_levels=Audio_Measure_Levels(
+                        self.__m_proc_peak_lin, self.__m_proc_sum_sq, self.__m_stats_frames
                     ),
                     environment_mode=self.__m_environment_mode,
                     aec_avg_erle_db=aec_avg_erle_db,

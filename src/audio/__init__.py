@@ -55,6 +55,7 @@ from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
 from src.audio.spsc_ring_buffer import SpscRingBuffer
+from src.audio.track_levels import TrackLevels
 from src.audio.virtual_cable_constants import VirtualCableConstants
 from src.audio.virtual_cable_detector import VirtualCableDetector
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
@@ -71,6 +72,7 @@ from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
 from src.audio.worker_command_executor import WorkerCommandExecutor
 
 __all__ = [
+    "TrackLevels",
     "AudioEngineJsonKeys",
     "LoopbackSyncConstants",
     "OutputSinkJsonKeys",

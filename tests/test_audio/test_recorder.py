@@ -103,3 +103,24 @@ class TestDualTrackRecorderService:
             raise
         finally:
             pass
+
+    def test_broken_numbers_in_a_manifest_keep_the_take(self, tmp_path: Path) -> None:
+        """A take with damaged numbers stays listed; its broken level reads as silence."""
+        try:
+            manifest_path = tmp_path / "rec_damaged_meta.json"
+            manifest_path.write_text(
+                '{"recording_id": "rec_damaged", "sample_rate": "fast", '
+                '"raw_peak_dbfs": "loud", "raw_rms_dbfs": -20.0}',
+                encoding="utf-8",
+            )
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode="")
+            takes = recorder.m_list_recordings()
+            assert [take.m_get_recording_id() for take in takes] == ["rec_damaged"]
+            payload = takes[0].m_to_dict()
+            assert payload[RecordingManifestKeys.SAMPLE_RATE] == 48000
+            assert payload[RecordingManifestKeys.RAW_PEAK_DBFS] == -120.0
+            assert payload[RecordingManifestKeys.RAW_RMS_DBFS] == -20.0
+        except Exception:
+            raise
+        finally:
+            pass
