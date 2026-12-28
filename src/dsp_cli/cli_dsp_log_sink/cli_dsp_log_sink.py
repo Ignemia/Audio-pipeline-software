@@ -77,13 +77,17 @@ class CliDspLogSink(IDspLogSink):
         try:
             printed = 0
             names = DspLog.s_GetComponents()
-            for code, slot, a, b, _t_ns in DspLog.s_GetEventRing().m_drain(self.DRAIN_BATCH):
-                is_exception = code == DspEventCode.NODE_EXCEPTION and b >= 0
-                exc_obj = DspLog.s_GetObjectRing().m_take(int(b)) if is_exception else None
+            drained = DspLog.s_GetEventRing().m_drain(self.DRAIN_BATCH)
+            for code, slot, first_value, second_value, _t_ns in drained:
+                is_exception = code == DspEventCode.NODE_EXCEPTION and second_value >= 0
+                exc_slot = int(second_value) if is_exception else -1
+                exc_obj = DspLog.s_GetObjectRing().m_take(exc_slot) if is_exception else None
                 severity, template = DspEventCatalog.s_Get(code)
                 if not self.m_is_enabled(severity):
                     continue
-                text = template.format(a=a, b=b, code=code)
+                text = template.format(
+                    first_value=first_value, second_value=second_value, code=code
+                )
                 self.c_Emit(f"{severity.name} {names.m_get_name(slot)}: {text}")
                 if isinstance(exc_obj, BaseException):
                     tail = traceback.format_exception_only(type(exc_obj), exc_obj)

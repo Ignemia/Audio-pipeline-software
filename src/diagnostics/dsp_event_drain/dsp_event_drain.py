@@ -122,7 +122,9 @@ class DspEventDrain:
                 window[self.WINDOW_EMITTED_IDX] += 1
                 severity, template = DspEventCatalog.s_Get(code)
                 name = DspLog.s_GetComponents().m_get_name(slot)
-                text = template.format(a=first_value, b=second_value, code=code)
+                text = template.format(
+                    first_value=first_value, second_value=second_value, code=code
+                )
                 if self.__m_emit(int(severity), f"{name}: {text}", name, exc, t_ns):
                     written += 1
                 self.__m_drained += 1

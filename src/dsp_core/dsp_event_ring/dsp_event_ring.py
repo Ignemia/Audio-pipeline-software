@@ -23,8 +23,8 @@ class DspEventRing:
             self.__m_mask: int = ring_capacity - 1
             self.__m_codes: np.ndarray = np.zeros(ring_capacity, dtype=np.int16)
             self.__m_slots: np.ndarray = np.zeros(ring_capacity, dtype=np.int16)
-            self.__m_arg_a: np.ndarray = np.zeros(ring_capacity, dtype=np.float64)
-            self.__m_arg_b: np.ndarray = np.zeros(ring_capacity, dtype=np.float64)
+            self.__m_first_values: np.ndarray = np.zeros(ring_capacity, dtype=np.float64)
+            self.__m_second_values: np.ndarray = np.zeros(ring_capacity, dtype=np.float64)
             self.__m_timestamps_ns: np.ndarray = np.zeros(ring_capacity, dtype=np.int64)
             self.__m_write: int = 0
             self.__m_read: int = 0
@@ -34,7 +34,9 @@ class DspEventRing:
         finally:
             pass
 
-    def m_push(self, code: int, slot: int, a: float, b: float, t_ns: int) -> bool:
+    def m_push(
+        self, code: int, slot: int, first_value: float, second_value: float, t_ns: int
+    ) -> bool:
         """Producer: store one event; a full ring drops it and counts the drop."""
         try:
             write_idx = self.__m_write
@@ -44,8 +46,8 @@ class DspEventRing:
             slot_idx = write_idx & self.__m_mask
             self.__m_codes[slot_idx] = code
             self.__m_slots[slot_idx] = slot
-            self.__m_arg_a[slot_idx] = a
-            self.__m_arg_b[slot_idx] = b
+            self.__m_first_values[slot_idx] = first_value
+            self.__m_second_values[slot_idx] = second_value
             self.__m_timestamps_ns[slot_idx] = t_ns
             self.__m_write = write_idx + 1
             return True
@@ -66,8 +68,8 @@ class DspEventRing:
                     DspEvent(
                         int(self.__m_codes[slot_idx]),
                         int(self.__m_slots[slot_idx]),
-                        float(self.__m_arg_a[slot_idx]),
-                        float(self.__m_arg_b[slot_idx]),
+                        float(self.__m_first_values[slot_idx]),
+                        float(self.__m_second_values[slot_idx]),
                         int(self.__m_timestamps_ns[slot_idx]),
                     )
                 )

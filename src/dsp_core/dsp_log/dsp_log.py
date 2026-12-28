@@ -154,10 +154,14 @@ class DspLog:
             pass
 
     @staticmethod
-    def s_RtEvent(code: DspEventCode, slot: int, a: float = 0.0, b: float = 0.0) -> bool:
+    def s_RtEvent(
+        code: DspEventCode, slot: int, first_value: float = 0.0, second_value: float = 0.0
+    ) -> bool:
         """Audio thread: one numeric record into the ring; never locks or formats."""
         try:
-            return DspLog.__c_events.m_push(code, slot, a, b, time.perf_counter_ns())
+            return DspLog.__c_events.m_push(
+                code, slot, first_value, second_value, time.perf_counter_ns()
+            )
         except Exception:
             return False
         finally:

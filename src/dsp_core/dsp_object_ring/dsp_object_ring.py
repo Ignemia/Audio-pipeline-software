@@ -21,13 +21,13 @@ class DspObjectRing:
     def m_put(self, obj: object) -> int:
         """Producer: park a reference; return its slot index or -1 when the slot is still full."""
         try:
-            i = self.__m_next % self.__m_capacity
-            if self.__m_slots[i] is not None:
+            slot_index = self.__m_next % self.__m_capacity
+            if self.__m_slots[slot_index] is not None:
                 self.__m_dropped += 1
                 return -1
-            self.__m_slots[i] = obj
+            self.__m_slots[slot_index] = obj
             self.__m_next += 1
-            return i
+            return slot_index
         except Exception:
             return -1
         finally:
@@ -49,8 +49,8 @@ class DspObjectRing:
     def m_clear(self) -> bool:
         """Drop every parked reference (used when a new sink is installed)."""
         try:
-            for i in range(self.__m_capacity):
-                self.__m_slots[i] = None
+            for slot_index in range(self.__m_capacity):
+                self.__m_slots[slot_index] = None
             return True
         except Exception:
             return False

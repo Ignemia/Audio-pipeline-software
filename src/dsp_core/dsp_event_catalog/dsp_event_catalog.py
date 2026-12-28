@@ -4,36 +4,45 @@ from src.dsp_core.enums import DspEventCode, DspLogSeverity
 
 
 class DspEventCatalog:
-    """Pure data: templates use {a} and {b}, the two numbers carried by a real-time event."""
+    """Pure data: templates use {first_value} and {second_value}, an event's two numbers."""
 
     ENTRIES: dict[int, tuple[DspLogSeverity, str]] = {
         int(DspEventCode.NODE_EXCEPTION): (
             DspLogSeverity.ERROR,
-            "exception in m_process (failure #{a:.0f})",
+            "exception in m_process (failure #{first_value:.0f})",
         ),
         int(DspEventCode.NODE_TRIPPED): (
             DspLogSeverity.ERROR,
-            "circuit breaker tripped after {a:.0f} consecutive failures, node bypassed",
+            "circuit breaker tripped after {first_value:.0f} consecutive failures, node bypassed",
         ),
         int(DspEventCode.SCRATCH_REALLOCATED): (
             DspLogSeverity.INFO,
-            "scratch buffer grew {a:.0f} -> {b:.0f} samples on the audio thread",
+            (
+                "scratch buffer grew {first_value:.0f} -> {second_value:.0f} samples "
+                "on the audio thread"
+            ),
         ),
         int(DspEventCode.GATE_OPENED): (
             DspLogSeverity.INFO,
-            "gate opened (input {a:.1f} dBFS, open threshold {b:.1f} dBFS)",
+            "gate opened (input {first_value:.1f} dBFS, open threshold {second_value:.1f} dBFS)",
         ),
         int(DspEventCode.GATE_CLOSED): (
             DspLogSeverity.INFO,
-            "gate closed (input {a:.1f} dBFS, open threshold {b:.1f} dBFS)",
+            "gate closed (input {first_value:.1f} dBFS, open threshold {second_value:.1f} dBFS)",
         ),
         int(DspEventCode.SPEECH_GATE_OPENED): (
             DspLogSeverity.INFO,
-            "speech gate opened (speech probability {a:.2f}, input {b:.1f} dBFS)",
+            (
+                "speech gate opened (speech probability {first_value:.2f}, "
+                "input {second_value:.1f} dBFS)"
+            ),
         ),
         int(DspEventCode.SPEECH_GATE_CLOSED): (
             DspLogSeverity.INFO,
-            "speech gate closed (speech probability {a:.2f}, input {b:.1f} dBFS)",
+            (
+                "speech gate closed (speech probability {first_value:.2f}, "
+                "input {second_value:.1f} dBFS)"
+            ),
         ),
     }
     UNKNOWN_TEMPLATE: str = "unknown DSP event {code}"

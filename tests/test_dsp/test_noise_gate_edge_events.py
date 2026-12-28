@@ -50,7 +50,7 @@ class TestNoiseGateEdgeEvents:
             ]
             assert [event.m_code for event in events] == list(edges)
             opened = events[0]
-            assert opened.m_arg_a > -30.0 and opened.m_arg_b == -30.0
+            assert opened.m_first_value > -30.0 and opened.m_second_value == -30.0
         except Exception:
             raise
         finally:

@@ -86,7 +86,7 @@ class TestDspEventDrain:
             DspLog.s_GetEventRing().m_drain(100_000)
 
     def test_only_exception_events_consume_parked_objects(self, tmp_path: Path) -> None:
-        """A NODE_TRIPPED event whose b field equals a slot index must not steal that exception."""
+        """A NODE_TRIPPED event whose second value is a slot index must not steal that exception."""
         try:
             ring = DspLog.s_GetEventRing()
             ring.m_drain(100_000)

@@ -159,7 +159,7 @@ class TestDspLog:
             DspLog.s_InstallSink(None)
             assert DspLog.s_RtException(0, ValueError("stale"))
             # The event names the slot that holds the parked exception.
-            parked_at = int(DspLog.s_GetEventRing().m_drain(1)[0].m_arg_b)
+            parked_at = int(DspLog.s_GetEventRing().m_drain(1)[0].m_second_value)
             assert parked_at >= 0
             assert DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, 0, 1.0, 2.0)
             DspLog.s_InstallSink(RecordingDspLogSink())

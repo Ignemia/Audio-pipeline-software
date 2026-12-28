@@ -8,6 +8,6 @@ class DspEvent(NamedTuple):
 
     m_code: int
     m_slot: int
-    m_arg_a: float
-    m_arg_b: float
+    m_first_value: float
+    m_second_value: float
     m_timestamp_ns: int
