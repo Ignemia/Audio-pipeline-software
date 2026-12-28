@@ -93,10 +93,12 @@ http_get() {
     fi
 }
 
-healthy() { http_get "http://127.0.0.1:$1/api/health" >/dev/null; }
+base_url() { echo "http://127.0.0.1:$1"; }
+
+healthy() { http_get "$(base_url "$1")/api/health" >/dev/null; }
 
 speech_gate_backend() {
-    snap=$(http_get "http://127.0.0.1:$1/api/telemetry/snapshot") || { echo "unknown (telemetry not reachable)"; return; }
+    snap=$(http_get "$(base_url "$1")/api/telemetry/snapshot") || { echo "unknown (telemetry not reachable)"; return; }
     backend=$(printf '%s' "$snap" | sed -n 's/.*"vad_backend"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
     loaded=$(printf '%s' "$snap" | sed -n 's/.*"model_loaded"[[:space:]]*:[[:space:]]*\([a-z]*\).*/\1/p' | head -n 1)
     if [ -n "$backend" ]; then echo "$backend (model_loaded: $loaded)"; else echo "unknown (speech gate not in the chain?)"; fi
@@ -143,7 +145,7 @@ show_status() {
         echo "Flags  : main.py $(main_args_of "$port" "$use_test" "$more")"
     else echo "Flags  : unknown (started outside run.sh)"; fi
     if healthy "$port"; then healthy_text=True; else healthy_text=False; fi
-    echo "URL    : http://127.0.0.1:$port  (healthy: $healthy_text)"
+    echo "URL    : $(base_url "$port")  (healthy: $healthy_text)"
     echo "VAD    : $(speech_gate_backend "$port")"
     echo "Logs   : ./run.sh logs   ($LOG_FILE)"
 }
@@ -178,7 +180,7 @@ start_server() {
     info "Starting: python main.py $main_args"
     waited=0
     while [ "$waited" -lt $((START_TIMEOUT_S * POLLS_PER_S)) ]; do
-        if healthy "$port"; then printf '\033[32mServer is up: http://127.0.0.1:%s\033[0m\n' "$port"; show_status; return 0; fi
+        if healthy "$port"; then printf '\033[32mServer is up: %s\033[0m\n' "$(base_url "$port")"; show_status; return 0; fi
         kill -0 "$pid" 2>/dev/null || break
         sleep "$POLL_INTERVAL_S"; waited=$((waited + 1))
     done

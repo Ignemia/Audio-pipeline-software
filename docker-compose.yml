@@ -82,7 +82,9 @@ services:
     volumes:
       - resonant-config-test:/data/config
       - *debug-mount
-    command: ["--test-env", "--http", "8766"]
+    environment:
+      SIMPLY_VOICE_CONTAINER_PORT: "8766"
+    command: ["--test-env"]
 
 # These names stay: a renamed volume would start empty, without the saved settings and recordings.
 volumes:

@@ -116,16 +116,18 @@ function Invoke-Setup {
     if ($LASTEXITCODE -ne 0) { throw 'setup.ps1 failed; the server was not started.' }
 }
 
+function Get-BaseUrl([int]$PortNumber) { return "http://127.0.0.1:$PortNumber" }
+
 function Get-Health([int]$PortNumber) {
     try {
-        $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "http://127.0.0.1:$PortNumber/api/health"
+        $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "$(Get-BaseUrl $PortNumber)/api/health"
         return $response.StatusCode -eq 200
     } catch { return $false }
 }
 
 function Get-SpeechGateBackend([int]$PortNumber) {
     try {
-        $raw = (Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "http://127.0.0.1:$PortNumber/api/telemetry/snapshot").Content
+        $raw = (Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "$(Get-BaseUrl $PortNumber)/api/telemetry/snapshot").Content
         $backendMatch = [regex]::Match($raw, '"vad_backend"\s*:\s*"([^"]+)"')
         $loadedMatch = [regex]::Match($raw, '"model_loaded"\s*:\s*(true|false)')
         if ($backendMatch.Success) { return "$($backendMatch.Groups[1].Value) (model_loaded: $($loadedMatch.Groups[1].Value))" }
@@ -185,7 +187,7 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     $deadline = (Get-Date).AddSeconds($StartTimeoutS)
     while ((Get-Date) -lt $deadline) {
         if (Get-Health $PortNumber) {
-            Write-Host "Server is up: http://127.0.0.1:$PortNumber" -ForegroundColor Green
+            Write-Host "Server is up: $(Get-BaseUrl $PortNumber)" -ForegroundColor Green
             Show-Status
             return
         }
@@ -212,7 +214,7 @@ function Show-Status {
         $mainArgs = Get-MainArgs ([int]$state.port) ([bool]$state.test_env) @($state.extra)
         Write-Host "Flags  : main.py $($mainArgs -join ' ')"
     } else { Write-Host 'Flags  : unknown (started outside run.ps1)' }
-    Write-Host "URL    : http://127.0.0.1:$portNumber  (healthy: $(Get-Health $portNumber))"
+    Write-Host "URL    : $(Get-BaseUrl $portNumber)  (healthy: $(Get-Health $portNumber))"
     Write-Host "VAD    : $(Get-SpeechGateBackend $portNumber)"
     Write-Host "Logs   : .\run.ps1 logs   ($OutLog)"
 }

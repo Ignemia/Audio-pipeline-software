@@ -67,11 +67,14 @@ RUN useradd --create-home --shell /usr/sbin/nologin simplyvoice \
     && chown -R simplyvoice:simplyvoice /data /app
 USER simplyvoice
 
-EXPOSE 8765
+# The port the app listens on inside the container; the entrypoint and the health check read it.
+ENV SIMPLY_VOICE_CONTAINER_PORT=8765
+
+EXPOSE ${SIMPLY_VOICE_CONTAINER_PORT}
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import socket,sys; connection=socket.create_connection(('127.0.0.1',8765),3); connection.close()" || exit 1
+    CMD python -c "import os,socket; address=('127.0.0.1',int(os.environ['SIMPLY_VOICE_CONTAINER_PORT'])); socket.create_connection(address,3).close()" || exit 1
 
-# The fixed start options stand in the entrypoint script; CMD holds what a caller may change.
+# The fixed start options stand in the entrypoint script; a "command" adds further main.py flags.
 ENTRYPOINT ["/bin/sh", "/usr/local/bin/simply-voice-entrypoint"]
-CMD ["--http", "8765"]
+CMD []
