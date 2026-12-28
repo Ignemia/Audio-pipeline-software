@@ -22,7 +22,6 @@ from src.dsp_math import (
     LevelMeter,
     ParameterSmoother,
     ParametricCrossfader,
-    ScratchBuffer,
 )
 from src.dsp_nodes.compressor.compressor_ballistics_smoother import CompressorBallisticsSmoother
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
@@ -33,6 +32,7 @@ from src.dsp_nodes.compressor.compressor_node.utils import (
 )
 from src.dsp_nodes.compressor.compressor_param_keys import CompressorParamKeys
 from src.dsp_nodes.compressor.compressor_parameter_config import CompressorParameterConfig
+from src.dsp_nodes.compressor.compressor_scratch_bank import CompressorScratchBank
 from src.dsp_nodes.compressor.compressor_sidechain_filter import CompressorSidechainFilter
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
 from src.dsp_nodes.compressor.enums import CompressorDetectMode
@@ -82,27 +82,12 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             self.__m_lufs: KWeightingLoudnessMeter = KWeightingLoudnessMeter(sample_rate)
 
             cap = CompressorConstants.INITIAL_SCRATCH_CAPACITY
-            self.__m_sanitized_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_delayed_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_old_delay_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_bank: CompressorScratchBank = CompressorScratchBank(cap)
             self.__m_delay_fade: ParametricCrossfader = ParametricCrossfader(
                 sample_rate, CompressorConstants.LOOKAHEAD_FADE_MS, cap
             )
             self.__m_read_delay: int | None = None  # None: nothing was heard with a delay yet
             self.__m_old_delay: int = 0
-            self.__m_sc_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_down_db_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_up_db_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_gr_target_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_up_target_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_gr_smooth_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_up_smooth_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_mk_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_total_gain_db_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_gain_lin_buf: np.ndarray = np.ones(cap, dtype=np.float32)
-            self.__m_out_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_gc_tmp_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_gc_mask: np.ndarray = np.zeros(cap, dtype=np.bool_)
             if not self.__m_init_default_parameters():
                 raise RuntimeError("Failed initializing CompressorNode defaults")
         except Exception as exc:
@@ -147,38 +132,6 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                 profile.m_makeup_db,
                 immediate=snap_makeup or (not self.__m_has_processed),
             )
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_ensure_scratch(self, n: int) -> bool:
-        """Grow scratch buffers only when block length increases."""
-        try:
-            if n <= self.__m_sanitized_buf.shape[0]:
-                return True
-            cap = max(n, CompressorConstants.INITIAL_SCRATCH_CAPACITY)
-            self.__m_sanitized_buf = ScratchBuffer.s_Ensure(self.__m_sanitized_buf, cap, fill=0.0)
-            self.__m_delayed_buf = ScratchBuffer.s_Ensure(self.__m_delayed_buf, cap, fill=0.0)
-            self.__m_old_delay_buf = ScratchBuffer.s_Ensure(self.__m_old_delay_buf, cap, fill=0.0)
-            self.__m_sc_buf = ScratchBuffer.s_Ensure(self.__m_sc_buf, cap, fill=0.0)
-            self.__m_down_db_buf = ScratchBuffer.s_Ensure(self.__m_down_db_buf, cap, fill=0.0)
-            self.__m_up_db_buf = ScratchBuffer.s_Ensure(self.__m_up_db_buf, cap, fill=0.0)
-            self.__m_gr_target_buf = ScratchBuffer.s_Ensure(self.__m_gr_target_buf, cap, fill=0.0)
-            self.__m_up_target_buf = ScratchBuffer.s_Ensure(self.__m_up_target_buf, cap, fill=0.0)
-            self.__m_gr_smooth_buf = ScratchBuffer.s_Ensure(self.__m_gr_smooth_buf, cap, fill=0.0)
-            self.__m_up_smooth_buf = ScratchBuffer.s_Ensure(self.__m_up_smooth_buf, cap, fill=0.0)
-            self.__m_mk_buf = ScratchBuffer.s_Ensure(self.__m_mk_buf, cap, fill=0.0)
-            self.__m_total_gain_db_buf = ScratchBuffer.s_Ensure(
-                self.__m_total_gain_db_buf, cap, fill=0.0
-            )
-            self.__m_gain_lin_buf = ScratchBuffer.s_Ensure(
-                self.__m_gain_lin_buf, cap, fill=DspConstants.UNITY
-            )
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, cap, fill=0.0)
-            self.__m_gc_tmp_buf = ScratchBuffer.s_Ensure(self.__m_gc_tmp_buf, cap, fill=0.0)
-            self.__m_gc_mask = ScratchBuffer.s_Ensure(self.__m_gc_mask, cap, fill=0.0)
             return True
         except Exception:
             return False
@@ -426,10 +379,10 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             elif wanted != self.__m_read_delay and not self.__m_delay_fade.m_is_active():
                 self.__m_old_delay, self.__m_read_delay = self.__m_read_delay, wanted
                 self.__m_delay_fade.m_start()
-            delayed = self.__m_delayed_buf[:n]
+            delayed = self.__m_bank.m_delayed_buf[:n]
             self.__m_delay.m_write_and_read(sound, delayed, self.__m_read_delay)
             if self.__m_delay_fade.m_is_active():
-                old = self.__m_old_delay_buf[:n]
+                old = self.__m_bank.m_old_delay_buf[:n]
                 self.__m_delay.m_read_latest(old, self.__m_old_delay)
                 self.__m_delay_fade.m_blend_into(old, delayed, delayed, n)
             return True
@@ -442,57 +395,58 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         """Run dual-stage feed-forward vocal compressor DSP block and publish telemetry."""
         try:
             n = int(audio_buffer.shape[0])
-            if n <= 0 or not self.__m_ensure_scratch(n):
+            bank = self.__m_bank
+            if n <= 0 or not bank.m_ensure(n):
                 return audio_buffer
-            sanitized = self.__m_sanitized_buf[:n]
+            sanitized = bank.m_sanitized_buf[:n]
             DspUnitConverter.s_SanitizeInto(audio_buffer, sanitized)
             profile = self.__m_resolve_active_profile()
             self.__m_delay_sound(sanitized, n)
-            self.__m_sc_filter.m_process_into(sanitized, self.__m_sc_buf, n)
-            self.__m_detector.m_detect_downward_db_into(self.__m_sc_buf, self.__m_down_db_buf, n)
+            self.__m_sc_filter.m_process_into(sanitized, bank.m_sc_buf, n)
+            self.__m_detector.m_detect_downward_db_into(bank.m_sc_buf, bank.m_down_db_buf, n)
             SoftKneeGainComputer.s_ComputeDownwardGrInto(
-                self.__m_down_db_buf, self.__m_gr_target_buf, n,
+                bank.m_down_db_buf, bank.m_gr_target_buf, n,
                 profile.m_thresh_db, profile.m_ratio, profile.m_knee_db,
-                self.__m_gc_tmp_buf, self.__m_gc_mask,
+                bank.m_gc_tmp_buf, bank.m_gc_mask,
             )
-            self.__m_detector.m_detect_upward_rms_db_into(self.__m_sc_buf, self.__m_up_db_buf, n)
+            self.__m_detector.m_detect_upward_rms_db_into(bank.m_sc_buf, bank.m_up_db_buf, n)
             if profile.m_upward_max_db > DspConstants.ZERO:
                 SoftKneeGainComputer.s_ComputeUpwardBoostInto(
-                    self.__m_up_db_buf, self.__m_up_target_buf, n,
+                    bank.m_up_db_buf, bank.m_up_target_buf, n,
                     profile.m_upward_max_db, profile.m_upward_ratio, profile.m_upward_thresh_db,
                     profile.m_upward_floor_db, profile.m_upward_cutoff_db,
-                    self.__m_gc_tmp_buf, self.__m_gc_mask,
+                    bank.m_gc_tmp_buf, bank.m_gc_mask,
                 )
             else:
-                self.__m_up_target_buf[:n].fill(DspConstants.ZERO)
+                bank.m_up_target_buf[:n].fill(DspConstants.ZERO)
 
             self.__m_ballistics.m_smooth_into(
-                self.__m_gr_target_buf, self.__m_up_target_buf,
-                self.__m_gr_smooth_buf, self.__m_up_smooth_buf, n,
+                bank.m_gr_target_buf, bank.m_up_target_buf,
+                bank.m_gr_smooth_buf, bank.m_up_smooth_buf, n,
             )
-            self.__m_mk_smoother.m_fill_ramp(self.__m_mk_buf[:n], n)
+            self.__m_mk_smoother.m_fill_ramp(bank.m_mk_buf[:n], n)
 
-            tot = self.__m_total_gain_db_buf[:n]
-            np.negative(self.__m_gr_smooth_buf[:n], out=tot)
-            np.add(tot, self.__m_up_smooth_buf[:n], out=tot)
-            np.add(tot, self.__m_mk_buf[:n], out=tot)
-            DspUnitConverter.s_DbToLinearInto(tot, self.__m_gain_lin_buf[:n])
+            tot = bank.m_total_gain_db_buf[:n]
+            np.negative(bank.m_gr_smooth_buf[:n], out=tot)
+            np.add(tot, bank.m_up_smooth_buf[:n], out=tot)
+            np.add(tot, bank.m_mk_buf[:n], out=tot)
+            DspUnitConverter.s_DbToLinearInto(tot, bank.m_gain_lin_buf[:n])
             np.multiply(
-                self.__m_delayed_buf[:n], self.__m_gain_lin_buf[:n], out=self.__m_out_buf[:n]
+                bank.m_delayed_buf[:n], bank.m_gain_lin_buf[:n], out=bank.m_out_buf[:n]
             )
 
-            momentary_lufs = self.__m_lufs.m_process_block(self.__m_out_buf, n)
+            momentary_lufs = self.__m_lufs.m_process_block(bank.m_out_buf, n)
             self.__m_has_processed = True
             Comp_Publish_Block_Telemetry(
                 self.m_telemetry, profile,
-                LevelMeter.s_RmsDbfs(sanitized), LevelMeter.s_RmsDbfs(self.__m_out_buf[:n]),
-                float(np.max(self.__m_gr_smooth_buf[:n])),
-                float(np.max(self.__m_up_smooth_buf[:n])),
-                float(self.__m_mk_buf[n - 1]), float(self.__m_total_gain_db_buf[n - 1]),
+                LevelMeter.s_RmsDbfs(sanitized), LevelMeter.s_RmsDbfs(bank.m_out_buf[:n]),
+                float(np.max(bank.m_gr_smooth_buf[:n])),
+                float(np.max(bank.m_up_smooth_buf[:n])),
+                float(bank.m_mk_buf[n - 1]), float(bank.m_total_gain_db_buf[n - 1]),
                 momentary_lufs, self.__m_cfg.m_detect_mode, self.m_get_latency_samples(),
                 self.__m_cfg.m_auto_release,
             )
-            return self.__m_out_buf[:n]
+            return bank.m_out_buf[:n]
         except Exception as exc:
             raise RuntimeError(f"CompressorNode processing failed: {exc}") from exc
         finally:

@@ -20,10 +20,10 @@ from src.dsp_math import (
     BypassCrossfader,
     DspConstants,
     DspUnitConverter,
-    ScratchBuffer,
 )
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
+from src.dsp_nodes.aec.aec_scratch_bank import AecScratchBank
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.echo_cancellation_node.utils import (
@@ -83,11 +83,9 @@ class EchoCancellationNode(
             self.__m_was_active: bool = False
             self.__m_was_aec_on: bool = False
             self.__m_is_framed: bool = True  # last block went through the hop FIFO
-            self.__m_ref_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_bank: AecScratchBank = AecScratchBank(cap)
             self.__m_ref_len: int = 0
             self.__m_ref_active: bool = False
-            self.__m_mic_clean: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_out_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_hop_mic: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_ref: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_aligned: np.ndarray = np.zeros(hop, dtype=np.float32)
@@ -99,18 +97,6 @@ class EchoCancellationNode(
                 raise RuntimeError("Failed initializing EchoCancellationNode default parameters")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing EchoCancellationNode: {exc}") from exc
-        finally:
-            pass
-
-    def __m_ensure_scratch_capacity(self, n: int) -> bool:
-        """Grow pre-allocated arrays only if block size exceeds initial capacity."""
-        try:
-            self.__m_ref_buf = ScratchBuffer.s_Ensure(self.__m_ref_buf, n)
-            self.__m_mic_clean = ScratchBuffer.s_Ensure(self.__m_mic_clean, n)
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n)
-            return True
-        except Exception:
-            return False
         finally:
             pass
 
@@ -127,9 +113,9 @@ class EchoCancellationNode(
         """Bind single-popped speaker loopback buffer without allocating on RT path."""
         try:
             n = int(ref_buffer.shape[0])
-            if not self.__m_ensure_scratch_capacity(n):
+            if not self.__m_bank.m_ensure(n):
                 return False
-            DspUnitConverter.s_SanitizeInto(ref_buffer, self.__m_ref_buf)
+            DspUnitConverter.s_SanitizeInto(ref_buffer, self.__m_bank.m_ref_buf)
             self.__m_ref_len = n
             self.__m_ref_active = has_signal
             return True
@@ -443,20 +429,21 @@ class EchoCancellationNode(
                 )
             self.__m_was_aec_on = aec_on
 
-            if not self.__m_ensure_scratch_capacity(n):
+            if not self.__m_bank.m_ensure(n):
                 return audio_buffer
-            DspUnitConverter.s_SanitizeInto(audio_buffer, self.__m_mic_clean)
+            DspUnitConverter.s_SanitizeInto(audio_buffer, self.__m_bank.m_mic_clean)
             if self.__m_ref_len < n:
-                self.__m_ref_buf[:n].fill(DspConstants.ZERO)
-            ref_slice = self.__m_ref_buf[:n]
+                self.__m_bank.m_ref_buf[:n].fill(DspConstants.ZERO)
+            ref_slice = self.__m_bank.m_ref_buf[:n]
 
             hop = AecConstants.PBFDAF_BLOCK_SIZE
             self.__m_is_framed = n != hop or not self.__m_framer.m_is_clean_aligned()
             if not self.__m_is_framed:
                 erle_db, derev_db = self.__m_run_hop_pipeline(
-                    mic_hop=self.__m_mic_clean[:hop], ref_hop=ref_slice[:hop],
+                    mic_hop=self.__m_bank.m_mic_clean[:hop], ref_hop=ref_slice[:hop],
                     aligned_hop=self.__m_hop_aligned, error_hop=self.__m_hop_err,
-                    echo_hop=self.__m_hop_echo, out_hop=self.__m_out_buf[:hop], aec_on=aec_on,
+                    echo_hop=self.__m_hop_echo, out_hop=self.__m_bank.m_out_buf[:hop],
+                    aec_on=aec_on,
                 )
             else:
                 erle_db, derev_db = Aec_Held_Db(self.__m_pbfdaf, self.__m_post, aec_on, derev_on)
@@ -464,7 +451,7 @@ class EchoCancellationNode(
                     count = min(AecConstants.HOP_QUEUE_STEP_SAMPLES, n - start)
                     stop = start + count
                     pushed = self.__m_framer.m_push_pair(
-                        self.__m_mic_clean[start:stop], ref_slice[start:stop], count
+                        self.__m_bank.m_mic_clean[start:stop], ref_slice[start:stop], count
                     )
                     while self.__m_framer.m_has_hop():
                         self.__m_framer.m_pop_hop_pair(self.__m_hop_mic, self.__m_hop_ref)
@@ -475,7 +462,8 @@ class EchoCancellationNode(
                         )
                         if self.__m_framer.m_push_output_hop(self.__m_hop_out) != hop:
                             raise RuntimeError(AecConstants.MSG_HOP_QUEUE_LOSS)
-                    popped = self.__m_framer.m_pop_output(self.__m_out_buf[start:stop], count)
+                    out_slice = self.__m_bank.m_out_buf[start:stop]
+                    popped = self.__m_framer.m_pop_output(out_slice, count)
                     if pushed != count or popped != count:
                         raise RuntimeError(AecConstants.MSG_HOP_QUEUE_LOSS)
 
@@ -484,7 +472,7 @@ class EchoCancellationNode(
                 aec_effective=aec_on, erle_db=erle_db, derev_db=derev_db, post=self.__m_post,
                 delay_est=self.__m_delay_est, dtd=self.__m_dtd, pbfdaf=self.__m_pbfdaf,
             )
-            return self.__m_switch_fade.m_finish_block(audio_buffer, self.__m_out_buf[:n])
+            return self.__m_switch_fade.m_finish_block(audio_buffer, self.__m_bank.m_out_buf[:n])
         except Exception as exc:
             raise RuntimeError(f"EchoCancellationNode processing failed: {exc}") from exc
         finally:

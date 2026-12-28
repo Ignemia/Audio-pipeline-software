@@ -21,7 +21,6 @@ from src.dsp_math import (
     CircularDelayLine,
     DspUnitConverter,
     DspValueValidator,
-    ScratchBuffer,
 )
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
 from src.dsp_nodes.gate.enums import GateDetectMode, GateState
@@ -29,6 +28,7 @@ from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
 from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
 from src.dsp_nodes.gate.gate_parameter_config import GateParameterConfig
+from src.dsp_nodes.gate.gate_scratch_bank import GateScratchBank
 from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
 from src.dsp_nodes.gate.gate_telemetry_keys import GateTelemetryKeys
 from src.dsp_nodes.gate.noise_gate_node.dsp import Gate_Reconfigure_Engines, Gate_Run_Block
@@ -84,12 +84,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 floor_db=self.__m_cfg.m_floor_db,
             )
             cap = GateConstants.INITIAL_SCRATCH_CAPACITY
-            self.__m_sanitized_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_sc_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_env_db_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_gain_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_out_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_delayed_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_bank: GateScratchBank = GateScratchBank(cap)
             self.__m_delay_line: CircularDelayLine = CircularDelayLine(
                 NoiseGateNode.c_MaxDelaySamples(sample_rate)
             )
@@ -165,21 +160,6 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.__m_cfg.m_release_ms,
                 self.__m_cfg.m_floor_db,
             )
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_ensure_scratch_capacity(self, block_len: int) -> bool:
-        """Grow pre-allocated scratch buffers only when block length exceeds capacity."""
-        try:
-            self.__m_sanitized_buf = ScratchBuffer.s_Ensure(self.__m_sanitized_buf, block_len)
-            self.__m_sc_buf = ScratchBuffer.s_Ensure(self.__m_sc_buf, block_len)
-            self.__m_env_db_buf = ScratchBuffer.s_Ensure(self.__m_env_db_buf, block_len)
-            self.__m_gain_buf = ScratchBuffer.s_Ensure(self.__m_gain_buf, block_len)
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_len)
-            self.__m_delayed_buf = ScratchBuffer.s_Ensure(self.__m_delayed_buf, block_len)
-            return True
         except Exception:
             return False
         finally:
@@ -441,16 +421,16 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         """Sanitize input, filter sidechain, track floor, run gate FSM, and emit telemetry."""
         try:
             n = int(audio_buffer.shape[0])
-            if n <= 0 or not self.__m_ensure_scratch_capacity(n):
+            if n <= 0 or not self.__m_bank.m_ensure(n):
                 return audio_buffer
             was_open = self.__m_state_machine.m_is_open()
             calibrated_pair = Gate_Run_Block(
                 audio_buffer,
-                self.__m_sanitized_buf,
-                self.__m_sc_buf,
-                self.__m_env_db_buf,
-                self.__m_gain_buf,
-                self.__m_out_buf,
+                self.__m_bank.m_sanitized_buf,
+                self.__m_bank.m_sc_buf,
+                self.__m_bank.m_env_db_buf,
+                self.__m_bank.m_gain_buf,
+                self.__m_bank.m_out_buf,
                 self.__m_sidechain_filter,
                 self.__m_detector,
                 self.__m_floor_tracker,
@@ -463,7 +443,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.m_sample_rate,
                 self.__m_cfg.m_sidechain_enabled,
                 self.__m_delay_line,
-                self.__m_delayed_buf,
+                self.__m_bank.m_delayed_buf,
                 self.__m_delay_samples,
             )
             is_open = self.__m_state_machine.m_is_open()
@@ -471,7 +451,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 DspLog.s_RtEvent(
                     DspEventCode.GATE_OPENED if is_open else DspEventCode.GATE_CLOSED,
                     self.m_log_slot,
-                    float(self.__m_env_db_buf[n - 1]),
+                    float(self.__m_bank.m_env_db_buf[n - 1]),
                     self.__m_cfg.m_thresh_db,
                 )
             if self.__m_delay_samples > 0 or self.__m_latency_published:
@@ -488,7 +468,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.m_parameters[GateParamKeys.CLOSE_THRESH] = calibrated_pair[1]
                 self.m_bump_param_version()
                 self.__m_pending_cal_persist = calibrated_pair
-            return self.__m_out_buf[:n]
+            return self.__m_bank.m_out_buf[:n]
         except Exception as exc:
             raise RuntimeError(f"NoiseGateNode processing failed: {exc}") from exc
         finally:

@@ -57,6 +57,7 @@ from src.dsp_math.ring_buffer_constants import RingBufferConstants
 from src.dsp_math.ring_buffer_keys import RingBufferKeys
 from src.dsp_math.ring_buffer_metrics import RingBufferMetrics
 from src.dsp_math.scratch_buffer import ScratchBuffer
+from src.dsp_math.scratch_buffer_set import ScratchBufferSet
 from src.dsp_math.silence_sleep_controller import SilenceSleepController
 from src.dsp_math.sliding_window_min import SlidingWindowMin
 from src.dsp_math.smoothed_high_pass_cascade import SmoothedHighPassCascade
@@ -99,6 +100,7 @@ __all__ = [
     "SubWindowMinimum",
     "SwitchableSosFilter",
     "ScratchBuffer",
+    "ScratchBufferSet",
     "SlidingWindowMin",
     "CascadedBoxSmoother",
     "TruePeakOversampler",
