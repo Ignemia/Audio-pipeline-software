@@ -25,6 +25,10 @@
 
 set -u
 
+case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*) echo "This script is for Linux and macOS: on Windows use run.ps1 / stop.ps1." >&2; exit 1 ;;
+esac
+
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MAIN_PY="$ROOT/main.py"
 STATE_DIR="$ROOT/.run"
@@ -46,9 +50,7 @@ bad() { printf '\033[31m%s\033[0m\n' "$1" >&2; }
 die() { bad "run.sh: $1"; exit 1; }
 
 venv_python() {
-    if [ -x "$ROOT/.venv/bin/python" ]; then echo "$ROOT/.venv/bin/python"
-    elif [ -x "$ROOT/.venv/Scripts/python.exe" ]; then echo "$ROOT/.venv/Scripts/python.exe"
-    else echo ""; fi
+    if [ -x "$ROOT/.venv/bin/python" ]; then echo "$ROOT/.venv/bin/python"; else echo ""; fi
 }
 
 # ---------- argument parsing ----------

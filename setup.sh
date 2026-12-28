@@ -19,6 +19,10 @@
 
 set -u
 
+case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*) echo "This script is for Linux and macOS: on Windows use setup.ps1." >&2; exit 1 ;;
+esac
+
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 VENV_DIR="$ROOT/.venv"
 STATE_DIR="$ROOT/.run"
@@ -48,9 +52,7 @@ warn() { printf '\033[33m    %s\033[0m\n' "$1"; }
 fail() { printf '\n\033[31mSetup failed: %s\033[0m\n' "$1" >&2; exit 1; }
 
 venv_python() {
-    if [ -x "$VENV_DIR/bin/python" ]; then echo "$VENV_DIR/bin/python"
-    elif [ -x "$VENV_DIR/Scripts/python.exe" ]; then echo "$VENV_DIR/Scripts/python.exe"
-    else echo ""; fi
+    if [ -x "$VENV_DIR/bin/python" ]; then echo "$VENV_DIR/bin/python"; else echo ""; fi
 }
 
 py_version() {
