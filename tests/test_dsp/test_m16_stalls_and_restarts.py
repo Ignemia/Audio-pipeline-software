@@ -8,7 +8,9 @@ import numpy as np
 import pytest
 
 from src.dsp_inference import (
+    GpuSchedulingLevel,
     GpuSchedulingPriority,
+    HopChannelStatus,
     InferenceConstants,
     MlxHopHandler,
     SharedHopChannel,
@@ -56,7 +58,7 @@ class TestStallsAndRestarts:
         try:
             assert handler.m_warm_up().m_is_ok()
             assert child.m_attach(str(parent.m_create().m_get_data())).m_is_ok()
-            child.m_set_status(SharedHopChannel.STATUS_READY, 0)
+            child.m_set_status(HopChannelStatus.READY, 0)
             server = threading.Thread(target=child.m_serve, args=(handler, os.getpid()))
             server.start()
             noise = np.random.default_rng(1).standard_normal(30 * size).astype(np.float32)
@@ -203,7 +205,7 @@ class TestStallsAndRestarts:
             for _ in range(2):
                 worker.m_step_sync(DenoiseHarness.s_Tone(0.01), DenoiseHarness.HOP)
             assert engine.m_starts == 2
-            assert api.m_requested == [GpuSchedulingPriority.LEVEL_HIGH] * 2
+            assert api.m_requested == [GpuSchedulingLevel.HIGH] * 2
         except Exception:
             raise
         finally:

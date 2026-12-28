@@ -12,6 +12,7 @@ from typing import IO
 import numpy as np
 
 from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_inference.enums import HopChannelStatus
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_runtime_locator import InworldRuntimeLocator
 from src.dsp_inference.inworld_runtime_state import InworldRuntimeState
@@ -110,11 +111,11 @@ class InworldChildProcess:
                 creationflags=flags,
             )
             deadline = time.perf_counter() + self.__m_start_timeout_s
-            while self.__m_channel.m_get_status() == SharedHopChannel.STATUS_STARTING:
+            while self.__m_channel.m_get_status() == HopChannelStatus.STARTING:
                 if self.__m_process.poll() is not None or time.perf_counter() > deadline:
                     break
                 time.sleep(InferenceConstants.INWORLD_START_POLL_S)
-            if self.__m_channel.m_get_status() != SharedHopChannel.STATUS_READY:
+            if self.__m_channel.m_get_status() != HopChannelStatus.READY:
                 reason = f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {self.__m_log_tail()}"
                 self.m_close()
                 return ServiceResult.s_Err(reason, StatusCode.ERROR, False)

@@ -12,7 +12,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from src.dsp_inference import SharedHopChannel
+from src.dsp_inference import HopChannelStatus, SharedHopChannel
 from tests.support.echo_hop_handler import EchoHopHandler
 
 SUPPORT = Path(__file__).resolve().parents[1] / "support"
@@ -31,7 +31,7 @@ class TestSharedHopChannel:
             script = str(SUPPORT / "hop_child_script" / "__init__.py")
             child = subprocess.Popen([sys.executable, script, str(name), str(os.getpid()), "0.3"])
             deadline = time.perf_counter() + 30.0
-            while channel.m_get_status() != SharedHopChannel.STATUS_READY:
+            while channel.m_get_status() != HopChannelStatus.READY:
                 assert time.perf_counter() < deadline and child.poll() is None
                 time.sleep(0.02)
             assert channel.m_get_delay_samples() == 2944
@@ -79,7 +79,7 @@ class TestSharedHopChannel:
         try:
             assert child.m_attach(str(parent.m_create().m_get_data())).m_is_ok()
             assert not child.m_serve(handler, 0)  # no handle to the parent
-            assert child.m_set_status(SharedHopChannel.STATUS_READY)
+            assert child.m_set_status(HopChannelStatus.READY)
             server = threading.Thread(target=serve, daemon=True)
             server.start()
             assert parent.m_exchange(np.zeros(480, np.float32), np.zeros(480, np.float32), 5000.0)
@@ -87,7 +87,7 @@ class TestSharedHopChannel:
             server.join(timeout=10.0)
             assert ended == [True]
             monkeypatch.setattr(handler, "m_handle", Mock(return_value=False))  # it fails
-            assert child.m_set_status(SharedHopChannel.STATUS_READY)
+            assert child.m_set_status(HopChannelStatus.READY)
             server = threading.Thread(target=serve, daemon=True)
             server.start()
             hop_out = np.zeros(480, np.float32)

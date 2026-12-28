@@ -14,6 +14,7 @@ from multiprocessing import shared_memory
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference.enums import HopChannelStatus, HopChannelWord
 from src.dsp_inference.i_hop_handler import IHopHandler
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.win32 import NamedEvent, ProcessHandle
@@ -22,19 +23,7 @@ from src.win32 import NamedEvent, ProcessHandle
 class SharedHopChannel:
     """Header words, then the input hop, then the output hop."""
 
-    STATUS_STARTING: int = 0
-    STATUS_READY: int = 1
-    STATUS_FAILED: int = 2
-    STATUS_STOP: int = 3
-    WORD_STATUS: int = 0
-    WORD_REQUEST: int = 1
-    WORD_REPLY: int = 2
-    WORD_DELAY: int = 3
-    WORD_RESET: int = 4
-    WORD_CHILD_PID: int = 5
-    WORD_RESET_DONE: int = 6
-    HEADER_WORDS: int = 7
-    HEADER_BYTES: int = HEADER_WORDS * np.dtype(np.int64).itemsize
+    HEADER_BYTES: int = len(HopChannelWord) * np.dtype(np.int64).itemsize
     SAMPLE_BYTES: int = np.dtype(np.float32).itemsize
     WAIT_PARENT_EXITED: int = 1  # the second handle the child waits on
 
@@ -45,7 +34,7 @@ class SharedHopChannel:
             self.__m_name: str = ""
             self.__m_memory: shared_memory.SharedMemory | None = None
             self.__m_owner: bool = False
-            self.__m_words: np.ndarray = np.zeros(self.HEADER_WORDS, np.int64)
+            self.__m_words: np.ndarray = np.zeros(len(HopChannelWord), np.int64)
             self.__m_input: np.ndarray = np.zeros(hop_size, np.float32)
             self.__m_output: np.ndarray = np.zeros(hop_size, np.float32)
             self.__m_request: NamedEvent = NamedEvent()
@@ -71,7 +60,7 @@ class SharedHopChannel:
             header = self.HEADER_BYTES
             size = self.__m_hop * self.SAMPLE_BYTES
             self.__m_memory = memory
-            self.__m_words = np.ndarray(self.HEADER_WORDS, np.int64, memory.buf, 0)
+            self.__m_words = np.ndarray(len(HopChannelWord), np.int64, memory.buf, 0)
             self.__m_input = np.ndarray(self.__m_hop, np.float32, memory.buf, header)
             self.__m_output = np.ndarray(self.__m_hop, np.float32, memory.buf, header + size)
             return True
@@ -136,31 +125,31 @@ class SharedHopChannel:
         finally:
             pass
 
-    def m_set_status(self, status: int, delay_samples: int = 0) -> bool:
+    def m_set_status(self, status: HopChannelStatus, delay_samples: int = 0) -> bool:
         """Publish the child's state (with its stream delay once ready)."""
         try:
-            self.__m_words[self.WORD_DELAY] = delay_samples
-            self.__m_words[self.WORD_CHILD_PID] = os.getpid()
-            self.__m_words[self.WORD_STATUS] = status
+            self.__m_words[HopChannelWord.DELAY] = delay_samples
+            self.__m_words[HopChannelWord.CHILD_PID] = os.getpid()
+            self.__m_words[HopChannelWord.STATUS] = status
             return True
         except Exception:
             return False
         finally:
             pass
 
-    def m_get_status(self) -> int:
+    def m_get_status(self) -> HopChannelStatus:
         """Return the child's state."""
         try:
-            return int(self.__m_words[self.WORD_STATUS])
+            return HopChannelStatus(int(self.__m_words[HopChannelWord.STATUS]))
         except Exception:
-            return self.STATUS_FAILED
+            return HopChannelStatus.FAILED
         finally:
             pass
 
     def m_get_delay_samples(self) -> int:
         """Return the child's stream delay."""
         try:
-            return int(self.__m_words[self.WORD_DELAY])
+            return int(self.__m_words[HopChannelWord.DELAY])
         except Exception:
             return 0
         finally:
@@ -169,7 +158,7 @@ class SharedHopChannel:
     def m_get_child_pid(self) -> int:
         """Return the child's own process id: a venv's python.exe only launches the real one."""
         try:
-            return int(self.__m_words[self.WORD_CHILD_PID])
+            return int(self.__m_words[HopChannelWord.CHILD_PID])
         except Exception:
             return 0
         finally:
@@ -178,7 +167,7 @@ class SharedHopChannel:
     def m_request_reset(self) -> bool:
         """Parent: ask for a fresh stream now, so that the next hop does not wait for it."""
         try:
-            self.__m_words[self.WORD_RESET] += 1
+            self.__m_words[HopChannelWord.RESET] += 1
             return self.__m_request.m_set()
         except Exception:
             return False
@@ -189,9 +178,10 @@ class SharedHopChannel:
         """Parent: wait until the requested fresh stream is ready; False when it takes longer."""
         try:
             deadline = time.perf_counter() + timeout_ms / 1000.0
-            while int(self.__m_words[self.WORD_RESET_DONE]) != int(self.__m_words[self.WORD_RESET]):
+            done, asked = HopChannelWord.RESET_DONE, HopChannelWord.RESET
+            while int(self.__m_words[done]) != int(self.__m_words[asked]):
                 left = deadline - time.perf_counter()
-                if left <= 0.0 or self.m_get_status() != self.STATUS_READY:
+                if left <= 0.0 or self.m_get_status() != HopChannelStatus.READY:
                     return False
                 self.__m_reply.m_wait(math.ceil(left * 1000))
             return True
@@ -203,17 +193,17 @@ class SharedHopChannel:
     def m_exchange(self, hop_in: np.ndarray, hop_out: np.ndarray, timeout_ms: float) -> bool:
         """Parent: send one hop and wait for its reply; False when late or failed."""
         try:
-            if self.m_get_status() != self.STATUS_READY:
+            if self.m_get_status() != HopChannelStatus.READY:
                 return False
-            sequence = int(self.__m_words[self.WORD_REQUEST]) + 1
+            sequence = int(self.__m_words[HopChannelWord.REQUEST]) + 1
             self.__m_input[:] = hop_in
-            self.__m_words[self.WORD_REQUEST] = sequence
+            self.__m_words[HopChannelWord.REQUEST] = sequence
             self.__m_request.m_set()
             deadline = time.perf_counter() + timeout_ms / 1000.0
             while True:
                 left = max(0.0, deadline - time.perf_counter())
                 state = self.__m_reply.m_wait(math.ceil(left * 1000))
-                if int(self.__m_words[self.WORD_REPLY]) == sequence:
+                if int(self.__m_words[HopChannelWord.REPLY]) == sequence:
                     hop_out[:] = self.__m_output
                     return True
                 if state != NamedEvent.WAIT_SIGNALLED and time.perf_counter() >= deadline:
@@ -230,34 +220,34 @@ class SharedHopChannel:
             parent_handle = parent.m_get_value()
             if parent_handle is None:
                 return False
-            seen_reset = int(self.__m_words[self.WORD_RESET])
-            answered = int(self.__m_words[self.WORD_REPLY])
+            seen_reset = int(self.__m_words[HopChannelWord.RESET])
+            answered = int(self.__m_words[HopChannelWord.REPLY])
             incoming = np.zeros(self.__m_hop, np.float32)
             outgoing = np.zeros(self.__m_hop, np.float32)
             while True:
                 woke = self.__m_request.m_wait_or(parent_handle)
-                if self.m_get_status() == self.STATUS_STOP:
+                if self.m_get_status() == HopChannelStatus.STOP:
                     return True
                 if woke != NamedEvent.WAIT_SIGNALLED:
                     return woke == self.WAIT_PARENT_EXITED
-                sequence = int(self.__m_words[self.WORD_REQUEST])
+                sequence = int(self.__m_words[HopChannelWord.REQUEST])
                 incoming[:] = self.__m_input
-                if int(self.__m_words[self.WORD_RESET]) != seen_reset:
-                    seen_reset = int(self.__m_words[self.WORD_RESET])
+                if int(self.__m_words[HopChannelWord.RESET]) != seen_reset:
+                    seen_reset = int(self.__m_words[HopChannelWord.RESET])
                     handler.m_reset()
-                    self.__m_words[self.WORD_RESET_DONE] = seen_reset
+                    self.__m_words[HopChannelWord.RESET_DONE] = seen_reset
                     self.__m_reply.m_set()
                 if sequence == answered:
                     continue  # woken for the reset only
                 if not handler.m_handle(incoming, outgoing):
-                    self.m_set_status(self.STATUS_FAILED)
+                    self.m_set_status(HopChannelStatus.FAILED)
                     return False
                 self.__m_output[:] = outgoing
-                self.__m_words[self.WORD_REPLY] = sequence
+                self.__m_words[HopChannelWord.REPLY] = sequence
                 answered = sequence
                 self.__m_reply.m_set()
         except Exception:
-            self.m_set_status(self.STATUS_FAILED)
+            self.m_set_status(HopChannelStatus.FAILED)
             return False
         finally:
             parent.m_close()
@@ -265,7 +255,7 @@ class SharedHopChannel:
     def m_request_stop(self) -> bool:
         """Parent: tell the child to exit."""
         try:
-            self.__m_words[self.WORD_STATUS] = self.STATUS_STOP
+            self.__m_words[HopChannelWord.STATUS] = HopChannelStatus.STOP
             return self.__m_request.m_set()
         except Exception:
             return False
@@ -277,7 +267,7 @@ class SharedHopChannel:
         try:
             self.__m_request.m_close()
             self.__m_reply.m_close()
-            self.__m_words = np.full(self.HEADER_WORDS, self.STATUS_FAILED, np.int64)
+            self.__m_words = np.full(len(HopChannelWord), HopChannelStatus.FAILED, np.int64)
             self.__m_input = np.zeros(self.__m_hop, np.float32)
             self.__m_output = np.zeros(self.__m_hop, np.float32)
             if self.__m_memory is not None:
