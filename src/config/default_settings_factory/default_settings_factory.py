@@ -14,8 +14,10 @@ from src.config.ui_window_settings import UiWindowSettings
 from src.dsp_core import DspBaseConstants, NodeConfigMode
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_math import CurveType
+from src.dsp_nodes.compressor import CompressorConstants
 from src.dsp_nodes.denoise import DenoiseParameterConfig
 from src.dsp_nodes.eq import EqConstants
+from src.dsp_nodes.limiter import LimiterConstants
 
 if TYPE_CHECKING:
     from src.config.user_settings_document import UserSettingsDocument
@@ -132,20 +134,20 @@ class DefaultSettingsFactory:
             "qFactor": 0.707,
         },
         "comp": {
-            "thresh": -20.0,
-            "ratio": 3.5,
-            "knee": 6.0,
-            "attack": 12.0,
-            "release": 100.0,
-            "lookahead": 0.0,
-            "makeup": 2.5,
-            "whisperBoost": 4.5,
-            "yellTame": 45.0,
-            "targetVol": 0.0,
+            "thresh": CompressorConstants.DEFAULT_THRESH_DB,
+            "ratio": CompressorConstants.DEFAULT_RATIO,
+            "knee": CompressorConstants.DEFAULT_KNEE_DB,
+            "attack": CompressorConstants.DEFAULT_ATTACK_MS,
+            "release": CompressorConstants.DEFAULT_RELEASE_MS,
+            "lookahead": CompressorConstants.DEFAULT_LOOKAHEAD_MS,
+            "makeup": CompressorConstants.DEFAULT_MAKEUP_DB,
+            "whisperBoost": CompressorConstants.DEFAULT_WHISPER_BOOST_DB,
+            "yellTame": CompressorConstants.DEFAULT_YELL_TAME_PCT,
+            "targetVol": CompressorConstants.DEFAULT_TARGET_VOL_DB,
             "detectMode": "RMS",
-            "rmsWindowMs": 10.0,
-            "sidechainHpfHz": 100.0,
-            "autoRelease": True,
+            "rmsWindowMs": CompressorConstants.DEFAULT_RMS_WINDOW_MS,
+            "sidechainHpfHz": CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ,
+            "autoRelease": CompressorConstants.DEFAULT_AUTO_RELEASE,
         },
         "eq": {
             "bandCount": EqConstants.DEFAULT_BANDS,
@@ -159,13 +161,13 @@ class DefaultSettingsFactory:
             "outGain": 0.0,
         },
         "limiter": {
-            "ceiling": -1.0,
-            "release": 35.0,
-            "lookahead": 1.5,
-            "holdMs": 0.5,
+            "ceiling": LimiterConstants.DEFAULT_CEILING_DB,
+            "release": LimiterConstants.DEFAULT_RELEASE_MS,
+            "lookahead": LimiterConstants.DEFAULT_LOOKAHEAD_MS,
+            "holdMs": LimiterConstants.DEFAULT_HOLD_MS,
             "reactionMode": "fast",
-            "truePeak": True,
-            "autoRelease": True,
+            "truePeak": LimiterConstants.DEFAULT_TRUE_PEAK,
+            "autoRelease": LimiterConstants.DEFAULT_AUTO_RELEASE,
         },
         "output": {
             "dest": "VB-Cable In",

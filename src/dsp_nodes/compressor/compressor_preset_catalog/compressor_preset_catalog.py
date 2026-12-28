@@ -3,6 +3,7 @@
 from typing import ClassVar
 
 from src.common import PresetCatalog
+from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.compressor_param_keys import CompressorParamKeys
 from src.dsp_nodes.compressor.enums import CompressorDetectMode, CompressorPresetId
 
@@ -12,20 +13,20 @@ class CompressorPresetCatalog(PresetCatalog):
 
     PRESETS: ClassVar[dict[str, dict[str, object]]] = {
         CompressorPresetId.BALANCED.value: {
-            CompressorParamKeys.THRESH: -20.0,
-            CompressorParamKeys.RATIO: 3.5,
-            CompressorParamKeys.KNEE: 6.0,
-            CompressorParamKeys.ATTACK: 12.0,
-            CompressorParamKeys.RELEASE: 100.0,
-            CompressorParamKeys.LOOKAHEAD: 0.0,
-            CompressorParamKeys.MAKEUP: 2.5,
-            CompressorParamKeys.WHISPER_BOOST: 4.5,
-            CompressorParamKeys.YELL_TAME: 45.0,
-            CompressorParamKeys.TARGET_VOL: 0.0,
+            CompressorParamKeys.THRESH: CompressorConstants.DEFAULT_THRESH_DB,
+            CompressorParamKeys.RATIO: CompressorConstants.DEFAULT_RATIO,
+            CompressorParamKeys.KNEE: CompressorConstants.DEFAULT_KNEE_DB,
+            CompressorParamKeys.ATTACK: CompressorConstants.DEFAULT_ATTACK_MS,
+            CompressorParamKeys.RELEASE: CompressorConstants.DEFAULT_RELEASE_MS,
+            CompressorParamKeys.LOOKAHEAD: CompressorConstants.DEFAULT_LOOKAHEAD_MS,
+            CompressorParamKeys.MAKEUP: CompressorConstants.DEFAULT_MAKEUP_DB,
+            CompressorParamKeys.WHISPER_BOOST: CompressorConstants.DEFAULT_WHISPER_BOOST_DB,
+            CompressorParamKeys.YELL_TAME: CompressorConstants.DEFAULT_YELL_TAME_PCT,
+            CompressorParamKeys.TARGET_VOL: CompressorConstants.DEFAULT_TARGET_VOL_DB,
             CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
-            CompressorParamKeys.RMS_WINDOW_MS: 10.0,
-            CompressorParamKeys.SIDECHAIN_HPF_HZ: 100.0,
-            CompressorParamKeys.AUTO_RELEASE: True,
+            CompressorParamKeys.RMS_WINDOW_MS: CompressorConstants.DEFAULT_RMS_WINDOW_MS,
+            CompressorParamKeys.SIDECHAIN_HPF_HZ: CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ,
+            CompressorParamKeys.AUTO_RELEASE: CompressorConstants.DEFAULT_AUTO_RELEASE,
         },
         CompressorPresetId.UNIFORM.value: {
             CompressorParamKeys.THRESH: -24.0,
