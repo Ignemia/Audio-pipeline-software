@@ -98,13 +98,13 @@ $list-min-height = 168px
   :root select:open {
     border-color: var(--accent);
     border-bottom-color: var(--border-strong);
-    border-radius: 17px 17px 0 0;
+    border-radius: var(--radius-field) var(--radius-field) 0 0;
   }
 
   :root select.is-open-up:open {
     border-top-color: var(--border-strong);
     border-bottom-color: var(--accent);
-    border-radius: 0 0 17px 17px;
+    border-radius: 0 0 var(--radius-field) var(--radius-field);
   }
 
   select::picker-icon {
@@ -128,7 +128,7 @@ $list-min-height = 168px
     padding: 0;
     border: 1px solid var(--accent);
     border-top: 0;
-    border-radius: 0 0 17px 17px;
+    border-radius: 0 0 var(--radius-field) var(--radius-field);
     background: var(--bg-control);
     color: var(--text-primary);
     font: 400 11.5px var(--font-ui);
@@ -141,7 +141,7 @@ $list-min-height = 168px
   select.is-open-up::picker(select) {
     border-top: 1px solid var(--accent);
     border-bottom: 0;
-    border-radius: 17px 17px 0 0;
+    border-radius: var(--radius-field) var(--radius-field) 0 0;
   }
 
   // A list wider than its box (workstation/selectFace.ts) draws its own edge past it. The corner under the box
@@ -149,23 +149,23 @@ $list-min-height = 168px
   select.is-list-wider::picker(select) {
     margin-top: -1px;
     border-top: 1px solid var(--accent);
-    border-radius: 0 17px 17px 17px;
+    border-radius: 0 var(--radius-field) var(--radius-field) var(--radius-field);
   }
 
   select.is-list-wider.is-open-up::picker(select) {
     margin-top: 0;
     margin-bottom: -1px;
     border-bottom: 1px solid var(--accent);
-    border-radius: 17px 17px 17px 0;
+    border-radius: var(--radius-field) var(--radius-field) var(--radius-field) 0;
   }
 
   // Hung on the right edge of its box, the list sticks out to the left.
   select.is-list-wider.is-list-left::picker(select) {
-    border-radius: 17px 0 17px 17px;
+    border-radius: var(--radius-field) 0 var(--radius-field) var(--radius-field);
   }
 
   select.is-list-wider.is-list-left.is-open-up::picker(select) {
-    border-radius: 17px 17px 0 17px;
+    border-radius: var(--radius-field) var(--radius-field) 0 var(--radius-field);
   }
 
   select option {
@@ -269,7 +269,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 
 .ra-eq-preset-bar, .ra-eq-canvas-box, .ra-eq-faders-row, .ra-buf-slider-wrap, .ra-buf-desc, .ra-preset-details-summary,
 .ra-anc-flow-in, .ra-anc-flow-out {
-  border-radius: 14px;
+  border-radius: var(--radius-box);
 }
 
 // A setting: its name on top, the control, and the value at the bottom right
@@ -328,7 +328,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   gap: 2px;
   padding: 7px 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-box);
   color: var(--text-on-tile);
 }
 
@@ -360,7 +360,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .ra-dsp-live-pill, .ra-aec-diag-pill {
   padding: 8px 12px;
   border-color: transparent;
-  border-radius: 14px;
+  border-radius: var(--radius-box);
   background: var(--bg-control);
 }
 
