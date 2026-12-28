@@ -14,7 +14,10 @@ from src.dsp_nodes.eq import EqPresetCatalog
 
 
 class EqPresetLibraryService:
-    """Every change is made and saved in one step; a refused change leaves all as it was."""
+    """Lists and changes the equalizer presets of the saved settings.
+
+    Every change is made and saved in one step; a refused change leaves all as it was.
+    """
 
     def __init__(self, state_store: PipelineStateStoreService) -> None:
         """Keep the store that owns the settings document."""

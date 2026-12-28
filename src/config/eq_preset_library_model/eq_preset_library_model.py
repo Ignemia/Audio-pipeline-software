@@ -17,7 +17,10 @@ class EqPresetLibraryModel:
         hidden_builtins: Iterable[str] = (),
         problems: Iterable[str] = (),
     ) -> None:
-        """problems names the saved entries that were dropped while reading."""
+        """Keep the own presets, the hidden built-in ids and the problems found.
+
+        problems names the saved entries that were dropped while reading.
+        """
         try:
             self.__m_own: tuple[EqOwnPreset, ...] = tuple(own)
             self.__m_hidden: tuple[str, ...] = tuple(dict.fromkeys(hidden_builtins))

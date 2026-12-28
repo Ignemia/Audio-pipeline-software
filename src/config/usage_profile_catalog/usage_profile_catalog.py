@@ -22,8 +22,10 @@ from src.dsp_nodes.speech_gate import (
 
 
 class UsageProfileCatalog:
-    """Existing nodes and settings only. The speech gate comes before AI Denoise in every chain,
-    so the model can rest while nobody speaks.
+    """Says which nodes and parameters each usage profile switches on.
+
+    Only existing nodes and settings are used. The speech gate comes before AI Denoise in every
+    chain, so the model can rest while nobody speaks.
     """
 
     TALKING_LOOKAHEAD_MS: int = 60  # keeps a conversation below ITU-T G.114's 150 ms

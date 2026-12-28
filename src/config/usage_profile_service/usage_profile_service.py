@@ -17,7 +17,10 @@ from src.dsp_nodes.denoise import DenoiseParamKeys
 
 
 class UsageProfileService:
-    """Sound devices, the noise removal model and where it runs stay as the user set them."""
+    """Applies the chosen usage profile to the settings as one change.
+
+    Sound devices, the noise removal model and where it runs stay as the user set them.
+    """
 
     KEPT: ClassVar[dict[str, tuple[str, ...]]] = {
         NodeIds.AEC: (AecParamKeys.REF_DEVICE,),
@@ -34,7 +37,10 @@ class UsageProfileService:
         state_store: PipelineStateStoreService,
         apply: Callable[[UserSettingsDocument], ServiceResult[dict[str, object]]],
     ) -> None:
-        """apply validates a whole document, makes it live and saves it; or changes nothing."""
+        """Keep the settings store and the step that applies a changed document.
+
+        apply validates a whole document, makes it live and saves it; or changes nothing.
+        """
         try:
             self.__m_store: PipelineStateStoreService = state_store
             self.__m_apply: Callable[
