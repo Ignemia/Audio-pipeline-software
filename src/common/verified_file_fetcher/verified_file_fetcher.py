@@ -1,4 +1,4 @@
-"""Download one file, compare it with its pinned SHA-256 and save it."""
+"""Download one file and save it, compared with its pinned SHA-256 where it has one."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -14,6 +14,7 @@ class VerifiedFileFetcher:
     TIMEOUT_S: float = 30.0
     MSG_HASH: str = "Downloaded file SHA-256 does not match the pin"
     MSG_FAILED: str = "Download failed"
+    MSG_NO_PIN: str = "No SHA-256 pin for the download"
 
     def __init__(self, opener: Callable[[str], bytes] | None = None) -> None:
         """opener replaces the network in tests."""
@@ -38,13 +39,25 @@ class VerifiedFileFetcher:
             pass
 
     def m_fetch(self, url: str, sha256: str, target: str | Path) -> ServiceResult[str]:
-        """Save url as target; data is the path. An empty sha256 skips the comparison."""
+        """Save url as target if its content matches the pin; data is the path."""
         try:
+            if not sha256:
+                return ServiceResult.s_Err(f"{self.MSG_NO_PIN}: {url}", StatusCode.ERROR, "")
             payload = self.__m_opener(url)
             digest = FileDigest.s_OfBytes(payload)
-            if sha256 and digest != sha256.upper():
+            if digest != sha256.upper():
                 return ServiceResult.s_Err(f"{self.MSG_HASH}: {digest}", StatusCode.ERROR, "")
             AtomicFileWriter.s_Write(target, payload)
+            return ServiceResult.s_Ok(str(target), "")
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{self.MSG_FAILED}: {exc}", StatusCode.ERROR, "")
+        finally:
+            pass
+
+    def m_fetch_unpinned(self, url: str, target: str | Path) -> ServiceResult[str]:
+        """Save url as target without a comparison: for licence texts, never for what runs."""
+        try:
+            AtomicFileWriter.s_Write(target, self.__m_opener(url))
             return ServiceResult.s_Ok(str(target), "")
         except Exception as exc:
             return ServiceResult.s_Err(f"{self.MSG_FAILED}: {exc}", StatusCode.ERROR, "")

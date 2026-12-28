@@ -155,7 +155,7 @@ class TestFilesAndCommands:
             pass
 
     def test_fetch_checks_the_pin(self, tmp_path: Path) -> None:
-        """Only the pinned content is saved; an empty pin accepts anything."""
+        """Only pinned content is saved; a missing pin is an error, not a skipped check."""
         try:
             fetcher = VerifiedFileFetcher(lambda _url: PAYLOAD)
             good = tmp_path / "good.bin"
@@ -163,8 +163,13 @@ class TestFilesAndCommands:
             assert good.read_bytes() == PAYLOAD
             bad = fetcher.m_fetch("x", "00", tmp_path / "bad.bin")
             assert bad.m_is_err() and VerifiedFileFetcher.MSG_HASH in bad.m_get_message()
-            assert fetcher.m_fetch("x", "", tmp_path / "licence").m_is_ok()
+            forgotten = fetcher.m_fetch("x", "", tmp_path / "forgotten.bin")
+            assert forgotten.m_is_err()
+            assert VerifiedFileFetcher.MSG_NO_PIN in forgotten.m_get_message()
+            assert fetcher.m_fetch_unpinned("x", tmp_path / "licence").m_is_ok()
+            assert (tmp_path / "licence").read_bytes() == PAYLOAD
             assert not (tmp_path / "bad.bin").exists()
+            assert not (tmp_path / "forgotten.bin").exists()
         except Exception:
             raise
         finally:

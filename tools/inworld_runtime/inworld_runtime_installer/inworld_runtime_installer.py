@@ -148,7 +148,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             )
             for name in InferenceConstants.INWORLD_LICENSE_FILES:
                 target = self.__m_locator.m_get_dir() / name
-                fetched = self.__m_fetcher.m_fetch(f"{base}/{name}", "", target)
+                fetched = self.__m_fetcher.m_fetch_unpinned(f"{base}/{name}", target)
                 if fetched.m_is_err():
                     message = f"{self.MSG_STEP_FAILED}: {fetched.m_get_message()}"
                     return ServiceResult.s_Err(message, StatusCode.ERROR, False)

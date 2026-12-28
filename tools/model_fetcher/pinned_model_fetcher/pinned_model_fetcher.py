@@ -57,7 +57,7 @@ class PinnedModelFetcher:
         """
         try:
             text = PinnedModelFetcher.c_LicensePath(spec, dest_dir)
-            licence = self.__m_fetcher.m_fetch(spec.m_license_url, "", text)
+            licence = self.__m_fetcher.m_fetch_unpinned(spec.m_license_url, text)
             if licence.m_is_err():
                 return ServiceResult.s_Err(licence.m_get_message(), StatusCode.ERROR, "")
             model = Path(dest_dir) / spec.m_file_name
@@ -78,7 +78,7 @@ class PinnedModelFetcher:
             if fetched.m_is_err():
                 return fetched
             text = PinnedModelFetcher.c_LicensePath(spec, dest_dir)
-            licence = self.__m_fetcher.m_fetch(spec.m_license_url, "", text)
+            licence = self.__m_fetcher.m_fetch_unpinned(spec.m_license_url, text)
             if licence.m_is_err():
                 note = f"{self.MSG_LICENSE_MISSING}: {licence.m_get_message()}"
                 return ServiceResult.s_Ok(str(model), note)
