@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { filter } from 'lodash-es';
-import { RaPillBadge } from '@shared/index';
+import MilestoneCard from '../components/MilestoneCard.vue';
 import type { DeckPageId, MilestoneDetail } from '../types/deck';
 
 const props = defineProps<{
@@ -52,22 +52,12 @@ const filtered = computed(() =>
     </div>
 
     <div class="ra-deck-grid">
-      <article
+      <MilestoneCard
         v-for="ms in filtered"
         :key="ms.id"
-        class="ra-deck-card is-clickable"
-        @click="emit('navigate', { page: 'milestone', m: ms.id })"
-      >
-        <div class="ra-flex-row" style="justify-content: space-between">
-          <span class="ra-mono">{{ ms.label }} · {{ ms.phase_id }}</span>
-          <RaPillBadge :label="ms.status" :tone="ms.status === 'done' ? 'ok' : ms.status === 'in_progress' ? 'warn' : 'neutral'" />
-        </div>
-        <h4>{{ ms.title }}</h4>
-        <p class="ra-text-dim">{{ ms.focus }}</p>
-        <div class="ra-deck-progress">
-          <div class="ra-deck-progress__bar" :style="{ width: `${ms.total_tasks ? (ms.done_tasks / ms.total_tasks) * 100 : 0}%` }" />
-        </div>
-      </article>
+        :milestone="ms"
+        @open="emit('navigate', { page: 'milestone', m: $event })"
+      />
     </div>
   </div>
 </template>

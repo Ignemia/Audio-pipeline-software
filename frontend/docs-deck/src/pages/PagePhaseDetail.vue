@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RaPillBadge } from '@shared/index';
+import MilestoneCard from '../components/MilestoneCard.vue';
 import type { DeckPageId, MilestoneDetail, PhaseSummary } from '../types/deck';
 
 const props = defineProps<{
@@ -39,20 +40,12 @@ const phaseMilestones = computed(() =>
     </section>
 
     <section class="ra-deck-grid">
-      <article
+      <MilestoneCard
         v-for="ms in phaseMilestones"
         :key="ms.id"
-        class="ra-deck-card is-clickable"
-        @click="emit('navigate', { page: 'milestone', m: ms.id })"
-      >
-        <div class="ra-flex-row" style="justify-content: space-between">
-          <strong>Milestone {{ ms.label }}</strong>
-          <RaPillBadge :label="ms.status" :tone="ms.status === 'done' ? 'ok' : ms.status === 'in_progress' ? 'warn' : 'neutral'" />
-        </div>
-        <h4>{{ ms.title }}</h4>
-        <p class="ra-text-dim">{{ ms.focus }}</p>
-        <span class="ra-mono ra-text-dim">Tasks: {{ ms.done_tasks }} / {{ ms.total_tasks }}</span>
-      </article>
+        :milestone="ms"
+        @open="emit('navigate', { page: 'milestone', m: $event })"
+      />
     </section>
   </div>
 </template>

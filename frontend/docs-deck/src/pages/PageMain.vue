@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import * as THREE from 'three';
 import { RaPillBadge } from '@shared/index';
+import DeckProgressBar from '../components/DeckProgressBar.vue';
 import { DECK_TITLE } from '../deckTitle';
 import type { DeckMetadata, DeckPageId, PhaseSummary } from '../types/deck';
 
@@ -85,12 +86,7 @@ onBeforeUnmount(() => {
         </div>
         <h3>{{ phase.title }}</h3>
         <p class="ra-text-dim">{{ phase.goal }}</p>
-        <div class="ra-deck-progress">
-          <div
-            class="ra-deck-progress__bar"
-            :style="{ width: `${phase.total_count ? (phase.done_count / phase.total_count) * 100 : 0}%` }"
-          />
-        </div>
+        <DeckProgressBar :done="phase.done_count" :total="phase.total_count" />
       </article>
     </section>
   </div>
