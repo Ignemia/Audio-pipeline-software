@@ -249,7 +249,6 @@ class HardwareOutputStreamService:
         asked without the lock: m_push_block drops its block while the lock is taken.
         """
         try:
-            k = MasterOutputConstants
             stream = self.__m_stream
             if stream is None or stream.m_is_active():
                 self.__m_stop_checks = 0
@@ -258,12 +257,12 @@ class HardwareOutputStreamService:
                 if stream is not self.__m_stream:
                     return False
                 self.__m_stop_checks += 1
-                if self.__m_stop_checks < k.STOPPED_CONFIRM_CHECKS:
+                if self.__m_stop_checks < MasterOutputConstants.STOPPED_CONFIRM_CHECKS:
                     return False
                 self.__m_stop_checks = 0
                 self.__m_close_locked()
-                self.__m_state = k.STATE_ERROR
-                self.__m_message = k.MSG_STREAM_STOPPED
+                self.__m_state = MasterOutputConstants.STATE_ERROR
+                self.__m_message = MasterOutputConstants.MSG_STREAM_STOPPED
                 self.__m_retryable = True
                 return True
         except Exception:
@@ -400,8 +399,10 @@ class HardwareOutputStreamService:
         stream never false-triggers. floor wins only when a push is too long for the ring.
         """
         try:
-            k = MasterOutputConstants
-            base = n + max(k.EMERGENCY_MIN_FRAMES, k.EMERGENCY_PUSH_FACTOR * push)
+            base = n + max(
+                MasterOutputConstants.EMERGENCY_MIN_FRAMES,
+                MasterOutputConstants.EMERGENCY_PUSH_FACTOR * push,
+            )
             ceiling = self.__m_ring.m_get_capacity() - push
             return max(min(base, ceiling), level + push + n)
         except Exception:
@@ -466,28 +467,29 @@ class HardwareOutputStreamService:
         stop (m_check_stream), so one failed device query never closes a healthy stream.
         """
         try:
-            k = MasterOutputConstants
             state, message, retryable = self.__m_state, self.__m_message, self.__m_retryable
             stream = self.__m_stream
             # a stream that was closed or replaced during the question did not stop on its own
             stopped = stream is not None and not stream.m_is_active() and stream is self.__m_stream
-            if stopped and state == k.STATE_STREAMING:
-                state, message, retryable = k.STATE_ERROR, k.MSG_STREAM_STOPPED, True
+            if stopped and state == MasterOutputConstants.STATE_STREAMING:
+                state = MasterOutputConstants.STATE_ERROR
+                message = MasterOutputConstants.MSG_STREAM_STOPPED
+                retryable = True
             return {
-                k.KEY_DEVICE: self.__m_device_name,
-                k.KEY_DEVICE_INDEX: self.__m_device_index,
-                k.KEY_STATE: state,
-                k.KEY_MESSAGE: message,
-                k.KEY_RETRYABLE: retryable,
-                k.KEY_DRIFT_PPM: round(self.__m_ctrl.m_get_drift_ppm(), 2),
-                k.KEY_FILL_MS: round(self.__m_ctrl.m_get_fill_ms(), 2),
-                k.KEY_DEVICE_LATENCY_MS: (
+                MasterOutputConstants.KEY_DEVICE: self.__m_device_name,
+                MasterOutputConstants.KEY_DEVICE_INDEX: self.__m_device_index,
+                MasterOutputConstants.KEY_STATE: state,
+                MasterOutputConstants.KEY_MESSAGE: message,
+                MasterOutputConstants.KEY_RETRYABLE: retryable,
+                MasterOutputConstants.KEY_DRIFT_PPM: round(self.__m_ctrl.m_get_drift_ppm(), 2),
+                MasterOutputConstants.KEY_FILL_MS: round(self.__m_ctrl.m_get_fill_ms(), 2),
+                MasterOutputConstants.KEY_DEVICE_LATENCY_MS: (
                     round(stream.m_get_latency_ms(), 2) if stream is not None else DspConstants.ZERO
                 ),
-                k.KEY_UNDERRUNS: self.__m_ring.m_get_underrun_count(),
-                k.KEY_OVERRUNS: self.__m_ring.m_get_overrun_count(),
-                k.KEY_HARD_SKIPS: self.__m_hard_skips,
-                k.KEY_DROPPED_BLOCKS: self.__m_dropped_blocks,
+                MasterOutputConstants.KEY_UNDERRUNS: self.__m_ring.m_get_underrun_count(),
+                MasterOutputConstants.KEY_OVERRUNS: self.__m_ring.m_get_overrun_count(),
+                MasterOutputConstants.KEY_HARD_SKIPS: self.__m_hard_skips,
+                MasterOutputConstants.KEY_DROPPED_BLOCKS: self.__m_dropped_blocks,
             }
         except Exception:
             return {MasterOutputConstants.KEY_STATE: MasterOutputConstants.STATE_ERROR}
