@@ -253,7 +253,7 @@ Goal: Reliable start on the own computer, saved audio settings, and controls in 
 ### Task 4-001: Telemetry Stream Publisher & SSE Endpoint (`src/api/{telemetry_stream_service,sse_client_registry,sse_client_channel,sse_packet_serializer,host_origin_guard}/`; plan v3.0 [`docs/plans/m04_telemetry_stream_plan.md`](./docs/plans/m04_telemetry_stream_plan.md))
 - [x] Implement `TelemetryStreamService` exposing `GET /api/telemetry/stream` (Server-Sent Events, 30 Hz, max 8 clients, same-origin only behind `HostOriginGuard`) and `GET /api/telemetry/stream/status`, delivering the unchanged `/api/telemetry/snapshot` packet (Input/Output Peak & RMS dBFS, per-node execution time, gate state, compressor gain reduction) in a versioned envelope; RTA bins stay `rta: null` until M15
   - [x] Plan *(v2 written 2026-12-09; v3.0 2026-12-10 adds `HostOriginGuard`, tests T-M04-13..16, code-audited notes)*
-  - [x] Plan review *(approved 2026-12-10: O1 same-origin + Host allow-list `localhost`/`127.0.0.1`/`::1`/`--http-host`, O2 no true-peak, O3 no JS test runner)*
+  - [x] Plan review *(approved 2026-12-10: O1 same-origin + Host allow-list `localhost`/`127.0.0.1`/`::1`/`--http-host`, O2 no true-peak, O3 no JS test runner; the webapp got one later, `frontend/webapp/tests/`)*
   - [x] Implement
   - [x] Implementation code review *(2026-12-10, /code-review medium: 8 findings, all fixed with regression tests)*
   - [x] Write unit tests (Packet serialization, drop-oldest non-blocking queue behavior, client cap, Host/Origin guard, client disconnect and shutdown cleanup)
@@ -352,7 +352,7 @@ Goal: Choice of the real microphone and headphones, very short delay when listen
   - [x] Plan review (approved 2026-12-08, decisions D1–D5)
   - [x] Implement
   - [x] Implementation code review *(2026-12-12, /code-review high: 5 findings, all fixed; server monitor-ring flush regression tests in `tests/test_api/test_browser_audio_stream_service.py`)*
-  - [x] Write unit tests (no JS test runner by user decision 2026-12-10, M04 plan O3; covered by `check:standards` / `typecheck` / `build` and manual `Test Case 19`)
+  - [x] Write unit tests (no JS test runner at that time, by user decision 2026-12-10, M04 plan O3; covered by `check:standards` / `typecheck` / `build` and manual `Test Case 19`)
   - [x] Testing
     - [x] Manual testing *(verified live by the user 2026-12-12: audio routes to the selected device)* (`MANUAL_TESTING_PLAN.md` Test Case 19, MT-6004-01..06: INZONE H9 / Scarlett 2i2 routing, live switch, reload, unplug fallback, Firefox, resume after Rec A/B)
 

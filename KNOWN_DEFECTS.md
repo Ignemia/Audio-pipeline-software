@@ -1224,7 +1224,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - The popup goes back to the last accepted value. Toggles are sent one at a time since `KD-048`.
-- Tests: checked by script in seven reply orders; the webapp has no test runner.
+- Tests: checked by script in seven reply orders; no test in the repository covers it yet.
 
 ---
 
@@ -1414,7 +1414,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - Toggles are sent one at a time without the values still waiting. A refusal undoes only its own toggle, slider changes made meanwhile are sent again, and OK waits for open replies.
-- Tests: checked by script in eleven click orders; the webapp has no test runner.
+- Tests: checked by script in eleven click orders; no test in the repository covers it yet.
 
 ---
 
@@ -1471,7 +1471,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - All updates of one node go out one after another in the order they were made, with the state of that moment. Waiting slider previews are replaced by the newest one.
-- Tests: checked by script (slow toggle, Cancel and newer edit; other nodes are not held up; slider previews; refused requests and network errors).
+- Tests: checked by script (slow toggle, Cancel and newer edit; other nodes are not held up; slider previews; refused requests and network errors). In the repository only the cancel of a waiting preview is tested (`frontend/webapp/tests/nodeDialogReplaced.test.ts`).
 
 ---
 
@@ -1604,7 +1604,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - OK waits until no option is open.
-- Tests: checked by script together with the eleven cases of `KD-048`.
+- Tests: checked by script together with the eleven cases of `KD-048`; no test in the repository covers it yet.
 
 ---
 
