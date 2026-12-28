@@ -88,8 +88,11 @@ class TestToolchainConfiguration:
         """Both setup scripts accept exactly the Python versions that CI requires."""
         try:
             workflow = (self._project_root / ".github/workflows/tests.yml").read_text("utf-8")
-            versions = re.findall(r'python: "3\.(\d+)"\s+experimental: false', workflow)
-            required = {int(minor) for minor in versions}
+            tested = re.search(r"(?m)^ +python: \[(.+)\]$", workflow)
+            optional = re.search(r"(?m)^ +continue-on-error: (.+)$", workflow)
+            assert tested and optional, "the CI matrix has another form than this test reads"
+            required = {int(minor) for minor in re.findall(r'"3\.(\d+)"', tested.group(1))}
+            required -= {int(minor) for minor in re.findall(r"'3\.(\d+)'", optional.group(1))}
             assert required
             span = f"3.{min(required)}-3.{max(required)}"
             lists = {

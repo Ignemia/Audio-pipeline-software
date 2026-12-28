@@ -235,7 +235,7 @@ pytest -q                         # unit, golden vectors, smoke, integration, AP
 python tools/docs_extractor/__init__.py --verify   # docs deck in sync with the code
 npm --prefix frontend run check:standards; npm --prefix frontend run typecheck; npm --prefix frontend test; npm --prefix frontend run build
 ```
-CI: `.github/workflows/tests.yml` (lint with docs drift and architecture tests; Windows Python 3.12–3.14 required, Windows 3.15 and Ubuntu informational; frontend on Windows 3.12) and `.gitlab-ci.yml` (SCA + tests).
+CI: `.github/workflows/tests.yml` (lint with docs drift and architecture tests; Windows Python 3.12–3.14 required, Windows 3.15 and Ubuntu informational; frontend in its own Windows job) and `.gitlab-ci.yml` (SCA + tests).
 
 ---
 

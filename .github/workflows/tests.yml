@@ -48,49 +48,42 @@ jobs:
       - name: Architecture & coding standards checks
         run: python -m pytest tests/architecture/ -q
 
+  frontend:
+    name: frontend (standards, typecheck, tests, build)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      # check:standards is a Python script that needs only the standard library.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Frontend standards, typecheck, tests, and build
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run check:standards
+          npm --prefix frontend run typecheck
+          npm --prefix frontend test
+          npm --prefix frontend run build
+
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     # Windows Python 3.12-3.14 are mandatory and must pass.
     # Python 3.15 (no onnxruntime/Silero support yet) and Linux jobs are optional / informational.
-    continue-on-error: ${{ matrix.experimental }}
+    continue-on-error: ${{ matrix.os == 'ubuntu-latest' || matrix.python == '3.15' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            python: "3.12"
-            experimental: false
-            silero_vad: true
-          - os: windows-latest
-            python: "3.13"
-            experimental: false
-            silero_vad: true
-          - os: windows-latest
-            python: "3.14"
-            experimental: false
-            silero_vad: true
-          - os: windows-latest
-            python: "3.15"
-            experimental: true
-            silero_vad: false
-          - os: ubuntu-latest
-            python: "3.12"
-            experimental: true
-            silero_vad: true
-          - os: ubuntu-latest
-            python: "3.13"
-            experimental: true
-            silero_vad: true
-          - os: ubuntu-latest
-            python: "3.14"
-            experimental: true
-            silero_vad: true
-          - os: ubuntu-latest
-            python: "3.15"
-            experimental: true
-            silero_vad: false
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v5
 
@@ -108,7 +101,7 @@ jobs:
         run: python -m pip install -r requirements-ci.txt
 
       - name: Cache Silero VAD model
-        if: matrix.silero_vad
+        if: matrix.python != '3.15'
         id: cache-silero
         uses: actions/cache@v4
         with:
@@ -116,26 +109,12 @@ jobs:
           key: silero-vad-${{ hashFiles('src/dsp_nodes/speech_gate/speech_gate_constants/speech_gate_constants.py') }}
 
       - name: Fetch Silero VAD model
-        if: matrix.silero_vad && steps.cache-silero.outputs.cache-hit != 'true'
+        if: matrix.python != '3.15' && steps.cache-silero.outputs.cache-hit != 'true'
         run: python tools/model_fetcher/__init__.py
 
-      - uses: actions/setup-node@v4
-        if: runner.os == 'Windows' && matrix.python == '3.12'
-        with:
-          node-version: "22"
-
-      - name: Frontend standards, typecheck, tests, and build (Windows)
-        if: runner.os == 'Windows' && matrix.python == '3.12'
-        run: |
-          npm --prefix frontend ci
-          npm --prefix frontend run check:standards
-          npm --prefix frontend run typecheck
-          npm --prefix frontend test
-          npm --prefix frontend run build
-
-      # On Python 3.15 (silero_vad=false), onnxruntime is omitted via requirements-ci.txt
-      # and the Silero model is not fetched, so the Silero/ONNX speech detection tests
-      # auto-skip while heuristic/FSM/node speech-gate tests still run.
+      # On Python 3.15, onnxruntime is omitted via requirements-ci.txt and the Silero model is not
+      # fetched, so the Silero/ONNX speech detection tests auto-skip while heuristic/FSM/node
+      # speech-gate tests still run.
       - name: Full suite with coverage (unit, golden vectors, smoke, API, integration, architecture)
         run: python -m pytest -q --cov=src --cov-report=term-missing:skip-covered --cov-report=xml
 
