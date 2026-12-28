@@ -1,6 +1,7 @@
 """Contract library: status codes, results, telemetry, and the AudioNode abstraction."""
 
 from src.dsp_core.audio_node import AudioNode
+from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.calibration_result import CalibrationResult
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.dsp_component_registry import DspComponentRegistry
@@ -83,6 +84,7 @@ __all__ = [
     "ServiceResultKeys",
     "NodeTelemetry",
     "AudioNode",
+    "AudioNodeConstants",
     "BypassAction",
     "HardBypassSwitch",
     "IBypassTransition",

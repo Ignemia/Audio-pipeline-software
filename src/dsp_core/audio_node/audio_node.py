@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 import numpy as np
 
 from src.dsp_core.audio_node.utils import Params_Prune_Obsolete, Params_Restore_Snapshot
+from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.dsp_log import DspLog
 from src.dsp_core.enums import (
@@ -141,9 +142,10 @@ class AudioNode(ABC):
                 res = self.m_set_parameter(key, val)
                 if res.m_is_err():
                     return res
-            return ServiceResult.s_Ok(True, "Parameter batch applied")
+            return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_BATCH_APPLIED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Batch apply error: {exc}", StatusCode.ERROR, False)
+            message = AudioNodeConstants.MSG_BATCH_FAILED.format(error=exc)
+            return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         finally:
             if entered_batch:
                 self.__m_batch_depth = max(0, self.__m_batch_depth - 1)
@@ -162,7 +164,7 @@ class AudioNode(ABC):
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check that m_set_parameter would accept this value."""
         try:
-            msg = DspBaseConstants.MSG_NO_SCHEMA.format(
+            msg = AudioNodeConstants.MSG_NO_SCHEMA.format(
                 name=param_name,
                 kind=type(value).__name__,
             )
@@ -176,12 +178,14 @@ class AudioNode(ABC):
         """Validate every key in order without mutating parameters or DSP state."""
         try:
             if params is None:
-                return ServiceResult.s_Err("Params cannot be None", StatusCode.INVALID_PARAMETER)
+                return ServiceResult.s_Err(
+                    AudioNodeConstants.MSG_PARAMS_NONE, StatusCode.INVALID_PARAMETER
+                )
             for key, val in params.items():
                 res = self.m_validate_parameter(key, val)
                 if res.m_is_err():
                     return res
-            return ServiceResult.s_Ok(True, DspBaseConstants.MSG_BATCH_VALIDATED)
+            return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_BATCH_VALIDATED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -290,8 +294,11 @@ class AudioNode(ABC):
                 or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
             ):
                 return ServiceResult.s_Err(
-                    f"Sample rate {sample_rate} Hz is outside supported range "
-                    f"[{DspBaseConstants.MIN_SAMPLE_RATE}, {DspBaseConstants.MAX_SAMPLE_RATE}]",
+                    AudioNodeConstants.MSG_SAMPLE_RATE_OUT_OF_RANGE.format(
+                        rate=sample_rate,
+                        minimum=DspBaseConstants.MIN_SAMPLE_RATE,
+                        maximum=DspBaseConstants.MAX_SAMPLE_RATE,
+                    ),
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
@@ -299,7 +306,7 @@ class AudioNode(ABC):
             self.m_reset()
             self.__m_bypass.m_configure(sample_rate)
             self.m_bump_param_version()
-            return ServiceResult.s_Ok(True, "Sample rate successfully updated")
+            return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_SAMPLE_RATE_UPDATED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -311,7 +318,9 @@ class AudioNode(ABC):
             if param_name in self.m_parameters:
                 return ServiceResult.s_Ok(self.m_parameters[param_name])
             return ServiceResult.s_Err(
-                f"Parameter '{param_name}' not found on node '{self.m_node_id}'",
+                AudioNodeConstants.MSG_PARAMETER_NOT_FOUND.format(
+                    name=param_name, node_id=self.m_node_id
+                ),
                 code=StatusCode.INVALID_PARAMETER,
             )
         except Exception as exc:
@@ -324,7 +333,8 @@ class AudioNode(ABC):
         try:
             self.m_parameters[param_name] = value
             self.m_bump_param_version()
-            return ServiceResult.s_Ok(True, f"Parameter '{param_name}' updated")
+            message = AudioNodeConstants.MSG_PARAMETER_UPDATED.format(name=param_name)
+            return ServiceResult.s_Ok(True, message)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

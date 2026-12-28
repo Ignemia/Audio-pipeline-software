@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from src.dsp_core.dsp_base_constants import DspBaseConstants
+from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.service_result import ServiceResult
 
 
@@ -58,7 +58,7 @@ def Params_Restore_Snapshot(
             res = node.m_apply_parameter_batch(params)
         if res.m_is_err():
             return res
-        return ServiceResult.s_Ok(True, DspBaseConstants.MSG_SNAPSHOT_RESTORED)
+        return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_SNAPSHOT_RESTORED)
     except Exception as exc:
         raise RuntimeError(f"Snapshot restore failed: {exc}") from exc
     finally:
