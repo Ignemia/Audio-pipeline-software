@@ -51,7 +51,7 @@ Cards are 240 × 150 px. In a window below 960 × 580 px they are drawn at 150 �
 
 A filled monitor button means the node is heard in the monitor. `LOCKED` or a fault replaces the badge. A name is never cut off: beside a long badge it takes two lines, and a long value of a card with a free row does the same. Negative numbers on the cards, Stats, the status bar and the take numbers in Compare are written with the minus sign U+2212 (`workstation/minusSign.ts`).
 
-**Bypass (Task 10-002)**: the card shows the new state at once. For High-Pass, Noise Gate, Compressor, Limiter and Echo Cancellation the sound follows with a 20 ms fade; switching on can first wait for the node's delay to fill (at most 20 ms in the default chain, rounded up to whole audio blocks). The other nodes switch immediately.
+**Bypass (Task 10-002)**: the card shows the new state at once. The sound of every working node follows with a 20 ms fade; switching on can first wait for the node's delay to fill, rounded up to whole audio blocks (at most 20 ms for the nodes of the default chain, except AI Denoise, which waits for its own delay). Only the placeholder nodes switch immediately.
 
 **Live bar**: Mic Input and Virtual Output show the peak level (`peak_dbfs`, -80 to 0 dBFS, the same as in their dialogs) as a 4 px bar that changes from green to yellow to red. Speech Gate shows a full bar: green when open or bypassed, red when closed, none without telemetry. Built in `nodeCardStats.ts` (`CardView.meter`) and `NodeCard.vue`.
 
