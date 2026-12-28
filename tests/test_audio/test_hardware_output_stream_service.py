@@ -1,8 +1,10 @@
 """HardwareOutputStreamService: priming, mono->stereo, xruns (21-002A)."""
 
 import tracemalloc
+from unittest.mock import Mock
 
 import numpy as np
+import pytest
 
 from src.audio import (
     HardwareOutputStreamService,
@@ -255,6 +257,25 @@ class TestHardwareOutputStreamService:
             assert status[OutputSinkJsonKeys.DEVICE] == "Mic (USB)"
             assert status[OutputSinkJsonKeys.MESSAGE] == "Recording device"
             assert not svc.m_is_active()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reopen_that_raises_is_an_error_that_gets_retried(self) -> None:
+        """The old stream is already closed then, so the sink must not stay 'streaming'."""
+        try:
+            fac = MockAudioStreamFactory()
+            svc = HardwareOutputStreamService(fac, clock=CLOCK.m_now)
+            assert svc.m_open(3, "Dev", RATE, BLOCK).m_is_ok()
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(fac, "m_open_output_stream", Mock(side_effect=OSError("gone")))
+                assert svc.m_open(3, "Dev", RATE, BLOCK).m_is_err()
+            status = svc.m_get_status_dict()
+            assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
+            assert svc.m_is_retryable()
+            assert not svc.m_is_active()
+            assert self.s_Push(svc, 1, 0.5) == 0
         except Exception:
             raise
         finally:

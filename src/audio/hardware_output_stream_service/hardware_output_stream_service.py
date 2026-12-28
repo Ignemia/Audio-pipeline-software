@@ -68,7 +68,6 @@ class HardwareOutputStreamService:
                 + MasterOutputConstants.OUT_SCRATCH_MARGIN,
                 dtype=np.float32,
             )
-            self.__m_active: bool = False
             self.__m_primed: bool = False
             self.__m_target: int = 1
             self.__m_rate: int = 0
@@ -134,13 +133,13 @@ class HardwareOutputStreamService:
                     stream.m_close()
                     return self.__m_fail_locked(MasterOutputConstants.MSG_NOT_STARTED)
                 self.__m_stream = stream
-                self.__m_active = True
                 self.__m_state = OutputSinkState.STREAMING
                 self.__m_message = MasterOutputConstants.MSG_OPENED
                 self.__m_retryable = False
                 return ServiceResult.s_Ok(True, MasterOutputConstants.MSG_OPENED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed opening output: {exc}", StatusCode.ERROR, False)
+            with self.__m_lock:  # the old stream is closed by now: an error the pass retries
+                return self.__m_fail_locked(f"Failed opening output: {exc}")
         finally:
             pass
 
@@ -159,7 +158,6 @@ class HardwareOutputStreamService:
     def __m_fail_locked(self, message: str) -> ServiceResult[bool]:
         """Record a retryable open failure (lock held) and return the failure result."""
         try:
-            self.__m_active = False
             self.__m_retryable = True
             self.__m_state = OutputSinkState.ERROR
             self.__m_message = message
@@ -172,7 +170,6 @@ class HardwareOutputStreamService:
     def __m_close_locked(self) -> bool:
         """Stop and close the current stream (lock held)."""
         try:
-            self.__m_active = False
             stream = self.__m_stream
             self.__m_stream = None
             if stream is not None:
@@ -282,7 +279,7 @@ class HardwareOutputStreamService:
     def m_is_active(self) -> bool:
         """Return True while a stream is open and accepting blocks."""
         try:
-            return self.__m_active
+            return self.__m_stream is not None
         except Exception:
             return False
         finally:
@@ -295,8 +292,7 @@ class HardwareOutputStreamService:
         try:
             stream = self.__m_stream
             return (
-                self.__m_active
-                and stream is not None
+                stream is not None
                 and self.__m_device_index == device_index
                 and self.__m_rate == sample_rate
                 and self.__m_target == self.c_TargetFill(sample_rate, block_size)
@@ -314,13 +310,13 @@ class HardwareOutputStreamService:
         """
         locked = False
         try:
-            if not self.__m_active or block is None:
+            if self.__m_stream is None or block is None:
                 return 0
             locked = self.__m_lock.acquire(blocking=False)
             if not locked:
                 self.__m_dropped_blocks += 1
                 return 0
-            if not self.__m_active:
+            if self.__m_stream is None:
                 return 0
             total = int(block.shape[0])
             if total <= 0:

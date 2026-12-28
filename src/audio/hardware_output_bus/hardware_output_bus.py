@@ -47,9 +47,9 @@ class HardwareOutputBus:
     def m_push(self, master_block: np.ndarray | None, monitor_block: np.ndarray | None) -> bool:
         """DSP worker: feed both sinks; a None block or inactive sink is skipped."""
         try:
-            if master_block is not None and self.__m_master.m_is_active():
+            if master_block is not None:
                 self.__m_master.m_push_block(master_block)
-            if monitor_block is not None and self.__m_monitor.m_is_active():
+            if monitor_block is not None:
                 self.__m_monitor.m_push_block(monitor_block)
             return True
         except Exception:
