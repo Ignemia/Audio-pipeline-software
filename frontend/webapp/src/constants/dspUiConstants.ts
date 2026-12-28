@@ -403,13 +403,6 @@ export class DspHealthUiConstants {
   static KEY_TOTAL_FAILURES = 'total_failures';
   static KEY_ACTIVE = 'active';
 
-  static PILL_ID = 'dsp-health-pill';
-  static DOT_ID = 'dsp-health-dot';
-  static LABEL_ID = 'dsp-health-label';
-  static BADGE_CLASS = 'node-fault-badge';
-  static NODE_FAULT_CLASS = 'node-faulted';
-  static NODE_BYPASSED_CLASS = 'node-fault-bypassed';
-
   static LABEL_HEALTHY = 'DSP Healthy';
   static LABEL_DEGRADED = 'DSP Degraded';
   static LABEL_FAULTS = 'DSP Faults';
