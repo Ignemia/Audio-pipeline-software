@@ -233,15 +233,6 @@ class MicInputNode(AudioNode):
         finally:
             pass
 
-    def m_create_audition_clone(self) -> AudioNode:
-        """Create an isolated stateful clone for AuditionShadowPool."""
-        try:
-            return self.m_clone_by_construction()
-        except Exception as exc:
-            raise RuntimeError(f"Failed cloning MicInputNode: {exc}") from exc
-        finally:
-            pass
-
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Fail safe on fault: sanitized, never louder than the trim setting, in [-1, 1]."""
         try:

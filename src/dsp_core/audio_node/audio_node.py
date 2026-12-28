@@ -1,6 +1,5 @@
 """Abstract AudioNode contract."""
 
-import copy
 import time
 from abc import ABC, abstractmethod
 
@@ -354,10 +353,7 @@ class AudioNode(ABC):
     def m_create_audition_clone(self) -> "AudioNode":
         """Create an isolated shadow copy of this node for stateful Solo/Multi audition."""
         try:
-            clone = copy.deepcopy(self)
-            clone.m_reset()
-            clone.m_param_version = self.m_param_version
-            return clone
+            return self.m_clone_by_construction()
         except Exception as exc:
             raise RuntimeError(f"Failed to clone node '{self.m_node_id}'") from exc
         finally:

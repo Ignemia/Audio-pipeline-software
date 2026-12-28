@@ -408,15 +408,6 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         finally:
             pass
 
-    def m_create_audition_clone(self) -> AudioNode:
-        """Create an isolated shadow clone for AuditionShadowPool."""
-        try:
-            return self.m_clone_by_construction()
-        except Exception as exc:
-            raise RuntimeError(f"Failed cloning NoiseGateNode: {exc}") from exc
-        finally:
-            pass
-
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Sanitize input, filter sidechain, track floor, run gate FSM, and emit telemetry."""
         try:

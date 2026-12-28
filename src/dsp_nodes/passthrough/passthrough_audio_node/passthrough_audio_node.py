@@ -154,15 +154,6 @@ class PassthroughAudioNode(AudioNode):
         finally:
             pass
 
-    def m_create_audition_clone(self) -> AudioNode:
-        """Create a lightweight independent clone preserving gain/cap/phase/enabled/mode."""
-        try:
-            return self.m_clone_by_construction()
-        except Exception as exc:
-            raise RuntimeError(f"Failed cloning PassthroughAudioNode: {exc}") from exc
-        finally:
-            pass
-
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Apply scalar trim/gain, polarity inversion, and optional hard output cap."""
         try:

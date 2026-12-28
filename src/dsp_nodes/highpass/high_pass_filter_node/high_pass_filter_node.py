@@ -253,15 +253,6 @@ class HighPassFilterNode(AudioNode):
         finally:
             pass
 
-    def m_create_audition_clone(self) -> AudioNode:
-        """Create an isolated copy sharing configuration."""
-        try:
-            return self.m_clone_by_construction()
-        except Exception as exc:
-            raise RuntimeError(f"Failed cloning HighPassFilterNode: {exc}") from exc
-        finally:
-            pass
-
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Filter one block and publish telemetry."""
         try:

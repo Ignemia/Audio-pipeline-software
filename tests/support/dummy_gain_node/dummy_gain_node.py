@@ -1,5 +1,7 @@
 """Concrete test AudioNode that applies a scalar gain multiplier."""
 
+import copy
+
 import numpy as np
 
 from src.dsp_core import AudioNode
@@ -20,6 +22,17 @@ class DummyGainNode(AudioNode):
         try:
             super().__init__(node_id=node_id, name=name)
             self.m_set_parameter(self.PARAM_GAIN, default_gain)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_create_audition_clone(self) -> AudioNode:
+        """Copy the whole node: the constructor does not take what the default clone passes."""
+        try:
+            clone = copy.deepcopy(self)
+            clone.m_reset()
+            return clone
         except Exception:
             raise
         finally:

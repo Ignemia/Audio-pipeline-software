@@ -218,15 +218,6 @@ class VirtualOutputNode(AudioNode):
         finally:
             pass
 
-    def m_create_audition_clone(self) -> AudioNode:
-        """Create an independent clone for AuditionShadowPool."""
-        try:
-            return self.m_clone_by_construction()
-        except Exception as exc:
-            raise RuntimeError(f"Failed cloning VirtualOutputNode: {exc}") from exc
-        finally:
-            pass
-
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Fail safe on fault: sanitized, never louder than the gain setting, capped."""
         try:

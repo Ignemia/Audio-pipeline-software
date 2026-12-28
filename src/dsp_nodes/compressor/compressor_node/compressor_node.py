@@ -318,15 +318,6 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         finally:
             pass
 
-    def m_create_audition_clone(self) -> AudioNode:
-        """Build an isolated audition clone sharing config via m_clone_by_construction."""
-        try:
-            return self.m_clone_by_construction()
-        except Exception as exc:
-            raise RuntimeError(f"Failed cloning CompressorNode: {exc}") from exc
-        finally:
-            pass
-
     def __m_reset_history(self) -> bool:
         """Reset side-chain filter, detector, ballistics and lookahead; False if one refused."""
         try:

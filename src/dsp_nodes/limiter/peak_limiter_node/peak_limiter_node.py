@@ -298,15 +298,6 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
         finally:
             pass
 
-    def m_create_audition_clone(self) -> AudioNode:
-        """Create an isolated shadow copy sharing configuration."""
-        try:
-            return self.m_clone_by_construction()
-        except Exception as exc:
-            raise RuntimeError(f"Failed cloning PeakLimiterNode: {exc}") from exc
-        finally:
-            pass
-
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Return a finite copy hard-clamped to full scale."""
         try:

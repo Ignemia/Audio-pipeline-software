@@ -323,15 +323,6 @@ class EchoCancellationNode(
         finally:
             pass
 
-    def m_create_audition_clone(self) -> AudioNode:
-        """Create an isolated shadow copy preserving parameters with independent filter memory."""
-        try:
-            return self.m_clone_by_construction()
-        except Exception as exc:
-            raise RuntimeError(f"Failed cloning EchoCancellationNode: {exc}") from exc
-        finally:
-            pass
-
     def __m_run_hop_pipeline(
         self,
         mic_hop: np.ndarray,
