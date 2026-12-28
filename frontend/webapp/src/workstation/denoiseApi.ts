@@ -63,6 +63,8 @@ export const denoiseStore = reactive({
   offline: false,
 });
 
+let downloadChanges = 0; // counts downloads when asked for and when answered, so that older reads are dropped
+
 /** Turn the server answer into a status, with safe values for anything missing. */
 function parseStatus(data: Record<string, unknown>): DenoiseStatus {
   const npu = record(data.npu);
@@ -114,12 +116,14 @@ async function withDownloadState(status: DenoiseStatus): Promise<DenoiseStatus> 
 
 /** Read the status into the store; false when the server does not answer. */
 export async function fetchDenoiseStatus(): Promise<boolean> {
+  const sentAt = downloadChanges;
   try {
     const res = await apiCall('GET', DENOISE_STATUS_URL);
     const data = isSuccess(res) ? dataOf(res) : null;
     denoiseStore.offline = !data;
     if (!data) return false;
-    denoiseStore.status = await withDownloadState(parseStatus(data));
+    const status = await withDownloadState(parseStatus(data));
+    if (sentAt === downloadChanges) denoiseStore.status = status;
     return true;
   } catch {
     denoiseStore.offline = true;
@@ -129,7 +133,9 @@ export async function fetchDenoiseStatus(): Promise<boolean> {
 
 /** Start a model download and keep what went wrong in the store. */
 export async function startDenoiseDownload(modelId: string): Promise<boolean> {
+  downloadChanges += 1;
   denoiseStore.message = await requestModelDownload(modelId);
+  downloadChanges += 1;
   await fetchDenoiseStatus();
   return denoiseStore.message === '';
 }

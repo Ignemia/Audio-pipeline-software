@@ -21,6 +21,8 @@ export const outputRouting = reactive({
   addOpen: false,
 });
 
+let routingChanges = 0; // counts changes when sent and when answered, so that older reads are dropped
+
 /** A device list of an answer; empty when it is none. */
 function asDevices(raw: unknown): ServerAudioDevice[] {
   return Array.isArray(raw) ? (raw as ServerAudioDevice[]) : [];
@@ -46,10 +48,12 @@ function applyRouting(data: Record<string, unknown>): boolean {
 
 /** Read the output routing. */
 export async function loadOutputRouting(): Promise<boolean> {
+  const sentAt = routingChanges;
   try {
     const res = await apiCall('GET', ROUTE);
     const data = dataOf(res);
-    return isSuccess(res) && data ? applyRouting(data) : false;
+    if (!isSuccess(res) || !data) return false;
+    return sentAt === routingChanges ? applyRouting(data) : true;
   } catch {
     return false;
   }
@@ -71,6 +75,7 @@ export async function loadServerDevices(): Promise<boolean> {
 
 /** Change the output routing. */
 export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boolean> {
+  routingChanges += 1;
   try {
     const res = await apiCall('PUT', ROUTE, patch);
     const data = dataOf(res);
@@ -83,6 +88,8 @@ export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boo
   } catch (err) {
     showToast(`Output routing failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_LONG_MS);
     return false;
+  } finally {
+    routingChanges += 1;
   }
 }
 
