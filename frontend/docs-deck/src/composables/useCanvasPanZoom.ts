@@ -13,7 +13,7 @@ function clamp(v: number, lo: number, hi: number): number {
 /** Infinite-canvas pan (drag) and cursor-anchored zoom (wheel) for an SVG viewport. */
 export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
   const view = reactive({ x: 0, y: 0, k: 1 });
-  let drag: { sx: number; sy: number; vx: number; vy: number } | null = null;
+  let drag: { pointerId: number; sx: number; sy: number; vx: number; vy: number } | null = null;
   let dragMoved = false;
 
   const transform = computed(() => `translate(${view.x} ${view.y}) scale(${view.k})`);
@@ -37,7 +37,7 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
   }
 
   function onPointerMove(e: PointerEvent): void {
-    if (!drag) return;
+    if (!drag || e.pointerId !== drag.pointerId) return;
     const dx = e.clientX - drag.sx;
     const dy = e.clientY - drag.sy;
     if (Math.abs(dx) + Math.abs(dy) > DRAG_THRESHOLD_PX) dragMoved = true;
@@ -45,18 +45,25 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
     view.y = drag.vy + dy;
   }
 
-  function onPointerUp(): void {
+  function endDrag(): void {
     drag = null;
     window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointerup', onPointerEnd);
+    window.removeEventListener('pointercancel', onPointerEnd);
+  }
+
+  /** The dragging pointer was lifted, or the system took it away from the page. */
+  function onPointerEnd(e: PointerEvent): void {
+    if (e.pointerId === drag?.pointerId) endDrag();
   }
 
   function onPointerDown(e: PointerEvent): void {
-    if (e.button !== 0) return;
-    drag = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+    if (e.button !== 0 || drag) return;
+    drag = { pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
     dragMoved = false;
     window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
   }
 
   /** True when the pointer gesture that produced the current click was a pan, not a click. */
@@ -77,7 +84,7 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
     zoomAt(w / 2, h / 2, view.k * factor);
   }
 
-  onBeforeUnmount(onPointerUp);
+  onBeforeUnmount(endDrag);
 
   return { view, transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy };
 }
