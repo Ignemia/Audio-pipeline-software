@@ -135,8 +135,8 @@ export function monitorTargetLabel(): string {
 
 /** Read the routing and the devices. */
 export async function refreshOutputRouting(): Promise<boolean> {
-  const [a, b] = await Promise.all([loadOutputRouting(), loadServerDevices()]);
-  return a && b;
+  const [routingLoaded, devicesLoaded] = await Promise.all([loadOutputRouting(), loadServerDevices()]);
+  return routingLoaded && devicesLoaded;
 }
 
 /**

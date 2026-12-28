@@ -43,18 +43,18 @@ function kahnSortNodeIds(eligibleIds: string[]): string[] {
     }
   }
   const queue: string[] = [];
-  for (const [id, deg] of inDegree.entries()) if (deg === 0) queue.push(id);
+  for (const [id, degree] of inDegree.entries()) if (degree === 0) queue.push(id);
   queue.sort(byRank);
   const ordered: string[] = [];
   while (queue.length > 0) {
-    const curr = queue.shift()!;
-    ordered.push(curr);
-    const neighbors = [...(adjacency.get(curr) ?? [])].sort(byRank);
-    for (const nxt of neighbors) {
-      const nextDeg = (inDegree.get(nxt) ?? 0) - 1;
-      inDegree.set(nxt, nextDeg);
+    const nodeId = queue.shift()!;
+    ordered.push(nodeId);
+    const neighbors = [...(adjacency.get(nodeId) ?? [])].sort(byRank);
+    for (const neighbour of neighbors) {
+      const nextDeg = (inDegree.get(neighbour) ?? 0) - 1;
+      inDegree.set(neighbour, nextDeg);
       if (nextDeg === 0) {
-        queue.push(nxt);
+        queue.push(neighbour);
         queue.sort(byRank);
       }
     }
@@ -67,16 +67,16 @@ export function computeMasterWiredNodeIds(): string[] {
   const eligible = getActiveUnlockedNodes();
   const eligibleSet = new Set(eligible);
   if (!eligibleSet.has('input') || !eligibleSet.has('output')) return [];
-  const fwd = new Map<string, string[]>();
-  const rev = new Map<string, string[]>();
+  const downstream = new Map<string, string[]>();
+  const upstream = new Map<string, string[]>();
   for (const id of eligibleSet) {
-    fwd.set(id, []);
-    rev.set(id, []);
+    downstream.set(id, []);
+    upstream.set(id, []);
   }
   for (const edge of graphEdges.value) {
     if (eligibleSet.has(edge.fromNode) && eligibleSet.has(edge.toNode)) {
-      fwd.get(edge.fromNode)!.push(edge.toNode);
-      rev.get(edge.toNode)!.push(edge.fromNode);
+      downstream.get(edge.fromNode)!.push(edge.toNode);
+      upstream.get(edge.toNode)!.push(edge.fromNode);
     }
   }
   /** Every node reached from a start. */
@@ -84,16 +84,16 @@ export function computeMasterWiredNodeIds(): string[] {
     const seen = new Set<string>();
     const stack = [start];
     while (stack.length > 0) {
-      const curr = stack.pop()!;
-      if (seen.has(curr)) continue;
-      seen.add(curr);
-      for (const nxt of graph.get(curr) || []) stack.push(nxt);
+      const nodeId = stack.pop()!;
+      if (seen.has(nodeId)) continue;
+      seen.add(nodeId);
+      for (const neighbour of graph.get(nodeId) || []) stack.push(neighbour);
     }
     return seen;
   };
-  const fromInput = walk('input', fwd);
+  const fromInput = walk('input', downstream);
   if (!fromInput.has('output')) return [];
-  const toOutput = walk('output', rev);
+  const toOutput = walk('output', upstream);
   const orderedAll = kahnSortNodeIds(eligible);
   if (orderedAll.length === eligible.length) return orderedAll.filter((id) => toOutput.has(id));
   return Array.from(toOutput);

@@ -24,7 +24,7 @@ type InPin = GraphEdge['toPin'];
 
 /** A copy of the wires, to go back to. */
 function cloneEdges(): GraphEdge[] {
-  return graphEdges.value.map((e) => ({ ...e }));
+  return graphEdges.value.map((graphEdge) => ({ ...graphEdge }));
 }
 
 /** A wire from the output of one node to an input of another. */
@@ -40,7 +40,7 @@ export function connectNodes(fromNode: NodeId, fromPin: string, toNode: NodeId, 
     return false;
   }
   const previousEdges = cloneEdges();
-  const next = graphEdges.value.filter((e) => !(e.toNode === toNode && e.toPin === toPin));
+  const next = graphEdges.value.filter((graphEdge) => !(graphEdge.toNode === toNode && graphEdge.toPin === toPin));
   const isAnc = toPin === 'pin-in-anc' || fromNode === 'anc_input';
   const edgeId = `edge_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
   next.push({ id: edgeId, fromNode, fromPin, toNode, toPin, isAnc });
@@ -52,7 +52,7 @@ export function connectNodes(fromNode: NodeId, fromPin: string, toNode: NodeId, 
 /** Remove one wire. */
 export function removeEdge(edgeId: string): void {
   const previousEdges = cloneEdges();
-  graphEdges.value = graphEdges.value.filter((e) => e.id !== edgeId);
+  graphEdges.value = graphEdges.value.filter((graphEdge) => graphEdge.id !== edgeId);
   void syncGraphEdges(previousEdges);
 }
 
@@ -91,8 +91,8 @@ export function resetDefaultWiring(): void {
   const chain = CANONICAL_MAIN_CHAIN.filter(isAvailable);
   const rebuilt: GraphEdge[] = [];
   for (let i = 0; i < chain.length - 1; i++) {
-    const nxt = chain[i + 1];
-    rebuilt.push(edge(`e_${i + 1}`, chain[i], nxt, nxt === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
+    const successor = chain[i + 1];
+    rebuilt.push(edge(`e_${i + 1}`, chain[i], successor, successor === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
   }
   if (isAvailable('anc_input') && isAvailable('anc_filter')) {
     rebuilt.push(edge('e-anc-ref', 'anc_input', 'anc_filter', 'pin-in-anc', true));
@@ -105,14 +105,14 @@ export function resetDefaultWiring(): void {
 function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
   let next = edges;
   const firstDownstream: NodeId = isNodeActive('gate') ? 'gate' : isNodeActive('aec') ? 'aec' : 'output';
-  if (!next.some((e) => e.toNode === 'anc_filter' && e.toPin === 'pin-in-main')) {
-    next = next.filter((e) => !(e.fromNode === 'input' && e.toNode === firstDownstream));
+  if (!next.some((graphEdge) => graphEdge.toNode === 'anc_filter' && graphEdge.toPin === 'pin-in-main')) {
+    next = next.filter((graphEdge) => !(graphEdge.fromNode === 'input' && graphEdge.toNode === firstDownstream));
     next.push(edge(`e_${Date.now()}_1`, 'input', 'anc_filter', 'pin-in-main'));
   }
-  if (isNodeActive('anc_input') && !next.some((e) => e.toNode === 'anc_filter' && e.toPin === 'pin-in-anc')) {
+  if (isNodeActive('anc_input') && !next.some((graphEdge) => graphEdge.toNode === 'anc_filter' && graphEdge.toPin === 'pin-in-anc')) {
     next.push(edge(`e_${Date.now()}_2`, 'anc_input', 'anc_filter', 'pin-in-anc', true));
   }
-  if (!next.some((e) => e.fromNode === 'anc_filter')) {
+  if (!next.some((graphEdge) => graphEdge.fromNode === 'anc_filter')) {
     next.push(edge(`e_${Date.now()}_3`, 'anc_filter', firstDownstream, 'pin-in'));
   }
   return next;
@@ -130,17 +130,17 @@ function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
   let succ: NodeId | null = null;
   for (let i = idx + 1; i < chain.length; i++) if (usable(chain[i])) { succ = chain[i]; break; }
   if (!pred) return next;
-  const outEdge = next.find((e) => e.fromNode === pred && e.toNode !== type);
+  const outEdge = next.find((graphEdge) => graphEdge.fromNode === pred && graphEdge.toNode !== type);
   if (outEdge) {
-    next = next.filter((e) => e.id !== outEdge.id);
-    if (!next.some((e) => e.fromNode === pred && e.toNode === type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
-    if (!next.some((e) => e.fromNode === type && e.toNode === outEdge.toNode)) {
+    next = next.filter((graphEdge) => graphEdge.id !== outEdge.id);
+    if (!next.some((graphEdge) => graphEdge.fromNode === pred && graphEdge.toNode === type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
+    if (!next.some((graphEdge) => graphEdge.fromNode === type && graphEdge.toNode === outEdge.toNode)) {
       next.push(edge(`e_${Date.now()}_${type}_out`, type, outEdge.toNode, outEdge.toPin));
     }
     return next;
   }
-  if (!next.some((e) => e.fromNode === pred && e.toNode === type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
-  if (succ && !next.some((e) => e.fromNode === type && e.toNode === succ)) {
+  if (!next.some((graphEdge) => graphEdge.fromNode === pred && graphEdge.toNode === type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
+  if (succ && !next.some((graphEdge) => graphEdge.fromNode === type && graphEdge.toNode === succ)) {
     next.push(edge(`e_${Date.now()}_${type}_out`, type, succ, succ === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
   }
   return next;
@@ -173,26 +173,26 @@ export function removeNode(type: NodeId): void {
   let bridgeFrom: GraphEdge | null = null;
   let bridgeTo: GraphEdge | null = null;
   if (type !== 'anc_input' && type !== 'anc_filter') {
-    const incoming = graphEdges.value.filter((e) => e.toNode === type);
-    const outgoing = graphEdges.value.filter((e) => e.fromNode === type);
+    const incoming = graphEdges.value.filter((graphEdge) => graphEdge.toNode === type);
+    const outgoing = graphEdges.value.filter((graphEdge) => graphEdge.fromNode === type);
     if (incoming.length === 1 && outgoing.length === 1) {
       bridgeFrom = incoming[0];
       bridgeTo = outgoing[0];
     }
   }
-  let next = graphEdges.value.filter((e) => e.fromNode !== type && e.toNode !== type);
+  let next = graphEdges.value.filter((graphEdge) => graphEdge.fromNode !== type && graphEdge.toNode !== type);
   if (bridgeFrom && bridgeTo) {
-    const bf = bridgeFrom;
-    const bt = bridgeTo;
-    if (isNodeActive(bf.fromNode) && isNodeActive(bt.toNode) && !next.some((e) => e.fromNode === bf.fromNode && e.toNode === bt.toNode)) {
-      next.push({ id: `e_${Date.now()}_${type}_br`, fromNode: bf.fromNode, fromPin: bf.fromPin || 'pin-out', toNode: bt.toNode, toPin: bt.toPin || 'pin-in', isAnc: false });
+    const incomingEdge = bridgeFrom;
+    const outgoingEdge = bridgeTo;
+    if (isNodeActive(incomingEdge.fromNode) && isNodeActive(outgoingEdge.toNode) && !next.some((graphEdge) => graphEdge.fromNode === incomingEdge.fromNode && graphEdge.toNode === outgoingEdge.toNode)) {
+      next.push({ id: `e_${Date.now()}_${type}_br`, fromNode: incomingEdge.fromNode, fromPin: incomingEdge.fromPin || 'pin-out', toNode: outgoingEdge.toNode, toPin: outgoingEdge.toPin || 'pin-in', isAnc: false });
     }
   }
   if (type === 'anc_input' && isNodeActive('anc_filter')) {
     activeNodes.delete('anc_filter');
-    next = next.filter((e) => e.fromNode !== 'anc_filter' && e.toNode !== 'anc_filter');
+    next = next.filter((graphEdge) => graphEdge.fromNode !== 'anc_filter' && graphEdge.toNode !== 'anc_filter');
     const target: NodeId = isNodeActive('gate') ? 'gate' : isNodeActive('aec') ? 'aec' : 'output';
-    if (isNodeActive('input') && !next.some((e) => e.fromNode === 'input')) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
+    if (isNodeActive('input') && !next.some((graphEdge) => graphEdge.fromNode === 'input')) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
   }
   graphEdges.value = next;
   void syncGraphEdges(previousEdges, previousActiveNodes);

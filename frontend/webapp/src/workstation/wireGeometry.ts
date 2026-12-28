@@ -27,10 +27,10 @@ export function isInputPin(pin: PinClass): boolean {
 }
 
 /** The sides two cards face each other with. */
-export function resolveEdgeDockSides(r1: DOMRect | null, r2: DOMRect | null): { fromSide: DockSide; toSide: DockSide } {
-  if (!r1 || !r2) return { fromSide: 'right', toSide: 'left' };
-  const dx = r2.left + r2.width / 2 - (r1.left + r1.width / 2);
-  const dy = r2.top + r2.height / 2 - (r1.top + r1.height / 2);
+export function resolveEdgeDockSides(sourceRect: DOMRect | null, targetRect: DOMRect | null): { fromSide: DockSide; toSide: DockSide } {
+  if (!sourceRect || !targetRect) return { fromSide: 'right', toSide: 'left' };
+  const dx = targetRect.left + targetRect.width / 2 - (sourceRect.left + sourceRect.width / 2);
+  const dy = targetRect.top + targetRect.height / 2 - (sourceRect.top + sourceRect.height / 2);
   const isVertical = Math.abs(dy) >= VERTICAL_DISPLACEMENT_THRESHOLD && Math.abs(dy) >= Math.abs(dx) * VERTICAL_RATIO_WEIGHT;
   if (isVertical) return dy > 0 ? { fromSide: 'bottom', toSide: 'top' } : { fromSide: 'top', toSide: 'bottom' };
   return dx >= 0 ? { fromSide: 'right', toSide: 'left' } : { fromSide: 'left', toSide: 'right' };
@@ -76,16 +76,16 @@ export function computePinDocks(
   rectOf: (id: NodeId) => DOMRect | null
 ): PinDockMap {
   const assigned = new Map<string, DockSide>();
-  for (const e of edges) {
-    const r1 = rectOf(e.fromNode);
-    const r2 = rectOf(e.toNode);
-    if (!r1 || !r2) continue;
-    const fromPin = normalizePin(nodePins[e.fromNode] || [], e.fromPin as PinClass);
-    const toPin = normalizePin(nodePins[e.toNode] || [], e.toPin);
+  for (const graphEdge of edges) {
+    const sourceRect = rectOf(graphEdge.fromNode);
+    const targetRect = rectOf(graphEdge.toNode);
+    if (!sourceRect || !targetRect) continue;
+    const fromPin = normalizePin(nodePins[graphEdge.fromNode] || [], graphEdge.fromPin as PinClass);
+    const toPin = normalizePin(nodePins[graphEdge.toNode] || [], graphEdge.toPin);
     if (!fromPin || !toPin) continue;
-    const { fromSide, toSide } = resolveEdgeDockSides(r1, r2);
-    assigned.set(`${e.fromNode}|${fromPin}`, fromSide);
-    assigned.set(`${e.toNode}|${toPin}`, toSide);
+    const { fromSide, toSide } = resolveEdgeDockSides(sourceRect, targetRect);
+    assigned.set(`${graphEdge.fromNode}|${fromPin}`, fromSide);
+    assigned.set(`${graphEdge.toNode}|${toPin}`, toSide);
   }
   const out: PinDockMap = {};
   for (const [nodeId, pins] of Object.entries(nodePins) as Array<[NodeId, PinClass[]]>) {
@@ -130,8 +130,8 @@ export function computeAdaptiveWireBezier(x1: number, y1: number, side1: DockSid
   else if (side2 === 'top') cp2y -= tension;
   else if (side2 === 'bottom') cp2y += tension;
   /** A coordinate with one digit. */
-  const f = (n: number): string => n.toFixed(1);
-  return `M ${f(x1)} ${f(y1)} C ${f(cp1x)} ${f(cp1y)}, ${f(cp2x)} ${f(cp2y)}, ${f(x2)} ${f(y2)}`;
+  const coordinate = (n: number): string => n.toFixed(1);
+  return `M ${coordinate(x1)} ${coordinate(y1)} C ${coordinate(cp1x)} ${coordinate(cp1y)}, ${coordinate(cp2x)} ${coordinate(cp2y)}, ${coordinate(x2)} ${coordinate(y2)}`;
 }
 
 /** Side the loose end of a wire being drawn points to. */

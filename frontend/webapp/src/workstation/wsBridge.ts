@@ -79,34 +79,34 @@ export function applyEnvironmentState(env: EnvironmentState | null | undefined):
 
 /** The app's number of a microphone; null when it is not listed. */
 export function micDeviceIndex(name: string): number | null {
-  const dev = bridge.inputDevices.find((d) => d.name === name);
+  const dev = bridge.inputDevices.find((device) => device.name === name);
   return dev ? dev.index : null;
 }
 
 /** The block size that suits a microphone; null when the app names none. */
 export function micRecommendedBufferSize(name: string): number | null {
-  const dev = bridge.inputDevices.find((d) => d.name === name);
+  const dev = bridge.inputDevices.find((device) => device.name === name);
   const rec = dev?.recommended_buffer_size;
   return typeof rec === 'number' && Number.isFinite(rec) && rec > 0 ? rec : null;
 }
 
 /** The delay of a microphone itself; null when the app names none. */
 export function micDefaultLatencyMs(name: string): number | null {
-  const dev = bridge.inputDevices.find((d) => d.name === name);
+  const dev = bridge.inputDevices.find((device) => device.name === name);
   const lat = dev?.default_input_latency_ms;
   return typeof lat === 'number' && Number.isFinite(lat) && lat > 0 ? lat : null;
 }
 
 /** Find the saved microphone in the list, or take the default one. */
-function resolveHydratedMic(g: Record<string, unknown>, engineInputIndex: number | null = null): void {
+function resolveHydratedMic(savedGlobal: Record<string, unknown>, engineInputIndex: number | null = null): void {
   const devices = bridge.inputDevices;
   if (devices.length === 0) return;
-  const targetName = typeof g.input_device_name === 'string' ? g.input_device_name.trim().toLowerCase() : '';
-  const targetIdx = typeof g.input_device_index === 'number' ? g.input_device_index : null;
+  const targetName = typeof savedGlobal.input_device_name === 'string' ? savedGlobal.input_device_name.trim().toLowerCase() : '';
+  const targetIdx = typeof savedGlobal.input_device_index === 'number' ? savedGlobal.input_device_index : null;
   let match: AudioDeviceItem | undefined;
-  if (targetName) match = devices.find((d) => d.name.toLowerCase() === targetName);
-  if (!match && !targetName && targetIdx !== null) match = devices.find((d) => d.index === targetIdx);
-  if (!match && !targetName && engineInputIndex !== null) match = devices.find((d) => d.index === engineInputIndex);
+  if (targetName) match = devices.find((device) => device.name.toLowerCase() === targetName);
+  if (!match && !targetName && targetIdx !== null) match = devices.find((device) => device.index === targetIdx);
+  if (!match && !targetName && engineInputIndex !== null) match = devices.find((device) => device.index === engineInputIndex);
   if (!match) match = pickDefaultInputDevice(devices);
   if (!match) return;
   globalState.mic = match.name;
@@ -125,21 +125,21 @@ export function applyHydratedSettings(
   }
   bridge.isHydrating = true;
   try {
-    const g = (settings.global as Record<string, unknown>) || {};
-    if (g.app_mode === 'adv' || g.app_mode === 'basic') {
-      globalState.appMode = g.app_mode as ConfigMode;
-      if (popup.nodeType === null) popup.configMode = g.app_mode as ConfigMode; // an open dialog stays on its tab
+    const savedGlobal = (settings.global as Record<string, unknown>) || {};
+    if (savedGlobal.app_mode === 'adv' || savedGlobal.app_mode === 'basic') {
+      globalState.appMode = savedGlobal.app_mode as ConfigMode;
+      if (popup.nodeType === null) popup.configMode = savedGlobal.app_mode as ConfigMode; // an open dialog stays on its tab
     }
-    if (typeof g.active_overarching === 'string' && g.active_overarching) globalState.activeOverarching = g.active_overarching;
-    if ((HARDWARE_TIERS as readonly unknown[]).includes(g.hardware_tier)) {
-      globalState.hardwareTier = g.hardware_tier as HardwareTier;
+    if (typeof savedGlobal.active_overarching === 'string' && savedGlobal.active_overarching) globalState.activeOverarching = savedGlobal.active_overarching;
+    if ((HARDWARE_TIERS as readonly unknown[]).includes(savedGlobal.hardware_tier)) {
+      globalState.hardwareTier = savedGlobal.hardware_tier as HardwareTier;
     }
-    if (typeof g.game_warning === 'boolean') globalState.gameWarning = g.game_warning;
-    if (g.buffer_size) {
-      globalState.buffer = String(g.buffer_size);
-      player.setEngineBufferSize(Number(g.buffer_size));
+    if (typeof savedGlobal.game_warning === 'boolean') globalState.gameWarning = savedGlobal.game_warning;
+    if (savedGlobal.buffer_size) {
+      globalState.buffer = String(savedGlobal.buffer_size);
+      player.setEngineBufferSize(Number(savedGlobal.buffer_size));
     }
-    if (typeof g.monitor_device_name === 'string' && g.monitor_device_name) globalState.phones = g.monitor_device_name;
+    if (typeof savedGlobal.monitor_device_name === 'string' && savedGlobal.monitor_device_name) globalState.phones = savedGlobal.monitor_device_name;
     void applyMonitorOutput(globalState.phones);
 
     const savedNodes = (settings.nodes as Record<string, Record<string, unknown>>) || {};
@@ -153,7 +153,7 @@ export function applyHydratedSettings(
       if (saved.active_preset) nodeStates[key]._activePreset = String(saved.active_preset);
       else delete nodeStates[key]._activePreset;
     }
-    resolveHydratedMic(g, engineInputIndex);
+    resolveHydratedMic(savedGlobal, engineInputIndex);
 
     const graphSec = (settings.graph as Record<string, unknown>) || {};
     if (Array.isArray(graphSec.active_nodes) && graphSec.active_nodes.length > 0) {
@@ -348,11 +348,11 @@ export async function refreshDspHealth(): Promise<boolean> {
 }
 
 /** Show one packet of live values. */
-export function applyTelemetryPacket(d: Record<string, unknown>): boolean {
-  bridge.latestTelemetry = d;
+export function applyTelemetryPacket(packet: Record<string, unknown>): boolean {
+  bridge.latestTelemetry = packet;
   bridge.telemetryAtMs = performance.now();
-  const peakDb = typeof d.output_peak_dbfs === 'number' ? d.output_peak_dbfs.toFixed(1) : '-120.0';
-  const dspUs = typeof d.total_dsp_us === 'number' ? d.total_dsp_us : 0;
+  const peakDb = typeof packet.output_peak_dbfs === 'number' ? packet.output_peak_dbfs.toFixed(1) : '-120.0';
+  const dspUs = typeof packet.total_dsp_us === 'number' ? packet.total_dsp_us : 0;
   const dspText = dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
   bridge.isOffline = false;
   bridge.outputPeakText = withMinusSign(`${peakDb} dB`);
@@ -364,9 +364,9 @@ export function applyTelemetryPacket(d: Record<string, unknown>): boolean {
 async function pollTelemetry(): Promise<boolean> {
   try {
     const res = await apiCall('GET', '/api/telemetry/snapshot');
-    const d = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !d) return false;
-    return applyTelemetryPacket(d);
+    const packet = dataOf(res);
+    if (!res.ok || !isSuccess(res) || !packet) return false;
+    return applyTelemetryPacket(packet);
   } catch {
     return false;
   }
@@ -391,9 +391,9 @@ export function stopTelemetryPolling(): boolean {
  * Stream packets arrive at 30 Hz; render at most once per animation frame so Vue never queues stale
  * frames.
  */
-function onStreamPacket(d: Record<string, unknown>): boolean {
+function onStreamPacket(packet: Record<string, unknown>): boolean {
   stopTelemetryPolling();
-  pendingPacket = d;
+  pendingPacket = packet;
   if (packetFrameId !== null) return true;
   packetFrameId = window.requestAnimationFrame(() => {
     packetFrameId = null;

@@ -37,9 +37,9 @@ const LEVEL_FLOOR_DBFS = -80.0;
 /** Same peak source and -80..0 dBFS scale as the popup IoLiveMeter. */
 function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): number {
   const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
-  const m = map[key] || {};
+  const nodeMetrics = map[key] || {};
   const fallback = telem[`${key}_peak_dbfs`];
-  const peakDb = typeof m.peak_dbfs === 'number' ? m.peak_dbfs : typeof fallback === 'number' ? fallback : -120.0;
+  const peakDb = typeof nodeMetrics.peak_dbfs === 'number' ? nodeMetrics.peak_dbfs : typeof fallback === 'number' ? fallback : -120.0;
   return Math.max(0, Math.min(100, ((peakDb - LEVEL_FLOOR_DBFS) / -LEVEL_FLOOR_DBFS) * 100));
 }
 
@@ -47,12 +47,12 @@ function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): 
 const fixed = (value: number): string => withMinusSign(value.toFixed(1));
 
 /** A number with its plus sign. */
-const signed = (v: number): string => `${v > 0 ? '+' : ''}${fixed(v)}`;
+const signed = (value: number): string => `${value > 0 ? '+' : ''}${fixed(value)}`;
 
 /** The card of the echo canceller. */
-function aecView(s: NodeBaseState): CardView {
-  const loopOn = s.cancelSpeakerLoop !== false;
-  const revOn = Boolean(s.dereverbEnabled);
+function aecView(nodeState: NodeBaseState): CardView {
+  const loopOn = nodeState.cancelSpeakerLoop !== false;
+  const revOn = Boolean(nodeState.dereverbEnabled);
   const badge = loopOn && revOn ? 'AEC+REV' : loopOn ? 'AEC' : revOn ? 'DEREV' : 'IDLE';
   const mode = loopOn && revOn ? 'Loop + Room' : loopOn ? 'Speaker Loop' : revOn ? 'Dereverb Only' : 'Standby';
   return {
@@ -105,30 +105,30 @@ function denoiseView(nodeState: NodeBaseState): CardView {
 }
 
 /** What the graph card of a node shows. */
-export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
+export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView {
   switch (type) {
     case 'input': {
-      const dev = typeof s.dev === 'string' && s.dev.trim() ? s.dev.trim().split(' ').slice(0, 2).join(' ') : 'No Device';
+      const dev = typeof nodeState.dev === 'string' && nodeState.dev.trim() ? nodeState.dev.trim().split(' ').slice(0, 2).join(' ') : 'No Device';
       return {
         badge: 'SOURCE',
         badgeClass: '',
         rows: [
           { label: 'Device:', value: dev, id: 'stat-input-dev' },
-          { label: 'Gain Trim:', value: `${signed(num(s.trim))} dB`, id: 'stat-input-trim' },
+          { label: 'Gain Trim:', value: `${signed(num(nodeState.trim))} dB`, id: 'stat-input-trim' },
         ],
         meter: { kind: 'level', percent: 0 },
       };
     }
     case 'anc_input': {
-      const dev = String(s.dev ?? '');
-      const delay = num(s.delayComp);
+      const dev = String(nodeState.dev ?? '');
+      const delay = num(nodeState.delayComp);
       return {
         badge: 'AUX REF',
         badgeClass: '',
         rows: [
           { label: 'Device:', value: `${dev.split(' ')[0]} ${dev.split(' ')[1] || ''}`, id: 'stat-ancin-dev' },
           { label: 'Distance Delay:', value: `${fixed(delay)} ms`, extra: ` (~${Math.round(delay * 34.3)}cm)`, id: 'stat-ancin-delay' },
-          { label: 'Trim:', value: `${signed(num(s.trim))} dB`, id: 'stat-ancin-trim' },
+          { label: 'Trim:', value: `${signed(num(nodeState.trim))} dB`, id: 'stat-ancin-trim' },
         ],
       };
     }
@@ -138,82 +138,82 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
         badgeClass: '',
         rows: [
           { label: 'Inputs:', value: 'Main + Ref', color: 'var(--status-amber)' },
-          { label: 'Cancellation:', value: `${fixed(num(s.depthDb))} dB`, id: 'stat-anc-depth' },
-          { label: 'Phase Match:', value: `${Math.round(num(s.strength) * 0.95 + 4)}% Aligned`, id: 'stat-anc-match' },
+          { label: 'Cancellation:', value: `${fixed(num(nodeState.depthDb))} dB`, id: 'stat-anc-depth' },
+          { label: 'Phase Match:', value: `${Math.round(num(nodeState.strength) * 0.95 + 4)}% Aligned`, id: 'stat-anc-match' },
         ],
       };
     case 'aec':
-      return aecView(s);
+      return aecView(nodeState);
     case 'gate':
       return {
-        badge: s.bypassed ? 'BYPASS' : 'ACTIVE',
-        badgeClass: s.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
+        badge: nodeState.bypassed ? 'BYPASS' : 'ACTIVE',
+        badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
         badgeId: 'stat-gate-badge',
         rows: [
-          { label: 'Threshold:', value: `${fixed(num(s.thresh))} dB`, id: 'stat-gate-thresh' },
-          { label: 'Release:', value: `${s.release} ms`, id: 'stat-gate-rel' },
-          { label: 'Pre-Open:', value: num(s.lookaheadMs) > 0 ? `${num(s.lookaheadMs)} ms` : 'Off', id: 'stat-gate-lookahead' },
+          { label: 'Threshold:', value: `${fixed(num(nodeState.thresh))} dB`, id: 'stat-gate-thresh' },
+          { label: 'Release:', value: `${nodeState.release} ms`, id: 'stat-gate-rel' },
+          { label: 'Pre-Open:', value: num(nodeState.lookaheadMs) > 0 ? `${num(nodeState.lookaheadMs)} ms` : 'Off', id: 'stat-gate-lookahead' },
         ],
       };
     case 'speech_gate':
       return {
-        badge: s.bypassed ? 'BYPASS' : s.gateMode === 'observe' ? 'OBSERVE' : 'VAD',
-        badgeClass: s.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
+        badge: nodeState.bypassed ? 'BYPASS' : nodeState.gateMode === 'observe' ? 'OBSERVE' : 'VAD',
+        badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
         badgeId: 'stat-sgate-badge',
         rows: [
-          { label: 'Detector:', value: s.backend === 'heuristic' ? 'Heuristic' : s.backend === 'resonant_cnn' ? 'ResonantVAD' : 'Silero', id: 'stat-sgate-backend' },
-          { label: 'Lookahead:', value: `${num(s.lookaheadMs, 120)} ms`, id: 'stat-sgate-lookahead' },
+          { label: 'Detector:', value: nodeState.backend === 'heuristic' ? 'Heuristic' : nodeState.backend === 'resonant_cnn' ? 'ResonantVAD' : 'Silero', id: 'stat-sgate-backend' },
+          { label: 'Lookahead:', value: `${num(nodeState.lookaheadMs, 120)} ms`, id: 'stat-sgate-lookahead' },
         ],
-        meter: { kind: 'gate', open: s.bypassed ? true : null },
+        meter: { kind: 'gate', open: nodeState.bypassed ? true : null },
       };
     case 'denoise':
-      return denoiseView(s);
+      return denoiseView(nodeState);
     case 'hpf':
       return {
-        badge: `${s.cutoff} Hz`,
+        badge: `${nodeState.cutoff} Hz`,
         badgeClass: 'ra-badge-active',
         badgeId: 'stat-hpf-badge',
         rows: [
-          { label: 'Cutoff:', value: `${s.cutoff} Hz`, id: 'stat-hpf-cutoff' },
-          { label: 'Slope:', value: String(s.slope), id: 'stat-hpf-slope' },
+          { label: 'Cutoff:', value: `${nodeState.cutoff} Hz`, id: 'stat-hpf-cutoff' },
+          { label: 'Slope:', value: String(nodeState.slope), id: 'stat-hpf-slope' },
         ],
       };
     case 'comp':
       return {
-        badge: `${num(s.ratio).toFixed(1)}:1`,
+        badge: `${num(nodeState.ratio).toFixed(1)}:1`,
         badgeClass: 'ra-badge-active',
         badgeId: 'stat-comp-badge',
         rows: [
-          { label: 'Threshold:', value: `${fixed(num(s.thresh))} dB`, id: 'stat-comp-thresh' },
-          { label: 'Makeup:', value: `+${fixed(num(s.makeup))} dB`, id: 'stat-comp-makeup' },
+          { label: 'Threshold:', value: `${fixed(num(nodeState.thresh))} dB`, id: 'stat-comp-thresh' },
+          { label: 'Makeup:', value: `+${fixed(num(nodeState.makeup))} dB`, id: 'stat-comp-makeup' },
         ],
       };
     case 'eq': {
-      const count = num(s.bandCount) || (Array.isArray(s.gains) ? s.gains.length : 10);
+      const count = num(nodeState.bandCount) || (Array.isArray(nodeState.gains) ? nodeState.gains.length : 10);
       return {
         badge: `${count}-BAND`,
         badgeClass: 'ra-badge-accent',
         badgeId: 'stat-eq-badge',
         rows: [
           { label: 'Bands:', value: `${count} Bands`, id: 'stat-eq-bands' },
-          { label: 'Curve:', value: eqPresetName(s._activePreset) },
+          { label: 'Curve:', value: eqPresetName(nodeState._activePreset) },
         ],
       };
     }
     case 'limiter':
       return {
-        badge: `${fixed(num(s.ceiling))} dB`,
+        badge: `${fixed(num(nodeState.ceiling))} dB`,
         badgeClass: '',
         badgeId: 'stat-lim-badge',
         badgeColor: 'var(--text-danger)',
         rows: [
-          { label: 'Ceiling:', value: `${fixed(num(s.ceiling))} dBFS`, id: 'stat-lim-ceil' },
-          { label: 'Release:', value: `${s.release} ms`, id: 'stat-lim-rel' },
+          { label: 'Ceiling:', value: `${fixed(num(nodeState.ceiling))} dBFS`, id: 'stat-lim-ceil' },
+          { label: 'Release:', value: `${nodeState.release} ms`, id: 'stat-lim-rel' },
         ],
       };
     case 'output': {
-      const outGain = typeof s.gain === 'number' ? s.gain : typeof s.trim === 'number' ? s.trim : 0.0;
-      const cap = typeof s.outputCap === 'number' && s.outputCap < 0 ? ` · Cap ${fixed(s.outputCap)}` : '';
+      const outGain = typeof nodeState.gain === 'number' ? nodeState.gain : typeof nodeState.trim === 'number' ? nodeState.trim : 0.0;
+      const cap = typeof nodeState.outputCap === 'number' && nodeState.outputCap < 0 ? ` · Cap ${fixed(nodeState.outputCap)}` : '';
       const dest = outputRouting.masterDevice;
       const live = Boolean(dest) && outputRouting.master?.state === 'streaming';
       return {
@@ -232,7 +232,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
 }
 
 /** Lays the values of the latest telemetry over the card of a node. */
-export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseState, telem: Record<string, unknown> | null): CardView {
+export function applyTelemetryToCard(type: NodeId, view: CardView, nodeState: NodeBaseState, telem: Record<string, unknown> | null): CardView {
   if (!telem) return view;
   const metrics = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
   if (type === 'aec') {
@@ -248,23 +248,23 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseSt
     }
   }
   if (type === 'gate' && metrics.gate) {
-    if (s.bypassed) view.badge = 'BYPASS';
+    if (nodeState.bypassed) view.badge = 'BYPASS';
     else {
       const custom = (metrics.gate.custom_metrics as Record<string, unknown>) || {};
-      const g = typeof custom.gate_state === 'string' ? custom.gate_state.toUpperCase() : '';
-      if (g === 'OPEN' || g === 'ATTACK') view.badge = 'OPEN';
-      else if (g === 'HOLD') view.badge = 'HOLD';
-      else if (g === 'CLOSED' || g === 'RELEASE') view.badge = 'GATED';
+      const gateState = typeof custom.gate_state === 'string' ? custom.gate_state.toUpperCase() : '';
+      if (gateState === 'OPEN' || gateState === 'ATTACK') view.badge = 'OPEN';
+      else if (gateState === 'HOLD') view.badge = 'HOLD';
+      else if (gateState === 'CLOSED' || gateState === 'RELEASE') view.badge = 'GATED';
     }
   }
   if (type === 'input' || type === 'output') view.meter = { kind: 'level', percent: levelPercent(telem, type) };
-  if (type === 'speech_gate' && metrics.speech_gate && !s.bypassed) {
+  if (type === 'speech_gate' && metrics.speech_gate && !nodeState.bypassed) {
     const custom = (metrics.speech_gate.custom_metrics as Record<string, unknown>) || {};
     const active = typeof custom.vad_backend === 'string' ? custom.vad_backend : '';
     const detRow = view.rows.find((r) => r.id === 'stat-sgate-backend');
     if (detRow && active) detRow.value = active === 'heuristic' ? 'Heuristic' : active.startsWith('silero') ? 'Silero' : active === 'resonant_cnn' ? 'ResonantVAD' : active;
     // The chosen detector's model is missing and another one runs instead: say so (KD-016).
-    if (detRow && active && s.backend !== 'heuristic' && custom.model_loaded === false) {
+    if (detRow && active && nodeState.backend !== 'heuristic' && custom.model_loaded === false) {
       detRow.value = `${detRow.value} (fallback)`;
       detRow.color = 'var(--status-amber)';
     }

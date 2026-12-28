@@ -60,17 +60,17 @@ function startResize(dir: string, ev: MouseEvent): void {
   isResizing.value = true;
   document.body.style.userSelect = 'none';
   document.body.style.cursor = CURSORS[dir] || 'default';
-  const onMove = (m: MouseEvent): void => {
-    const dx = m.clientX - startX;
-    const dy = m.clientY - startY;
-    let w = startW;
-    let h = startH;
-    if (dir.includes('r')) w = startW + dx;
-    if (dir.includes('l')) w = startW - dx;
-    if (dir.includes('b')) h = startH + dy;
-    if (dir.includes('t')) h = startH - dy;
-    windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(w)));
-    windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(h)));
+  const onMove = (moveEvent: MouseEvent): void => {
+    const dx = moveEvent.clientX - startX;
+    const dy = moveEvent.clientY - startY;
+    let width = startW;
+    let height = startH;
+    if (dir.includes('r')) width = startW + dx;
+    if (dir.includes('l')) width = startW - dx;
+    if (dir.includes('b')) height = startH + dy;
+    if (dir.includes('t')) height = startH - dy;
+    windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(width)));
+    windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(height)));
   };
   const cleanup = (persist: boolean): void => {
     stopActiveResize = null;
@@ -192,13 +192,13 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          v-for="h in HANDLES"
-          :key="h.dir"
+          v-for="handle in HANDLES"
+          :key="handle.dir"
           class="ra-resize-handle"
-          :class="`ra-rh-${h.dir}`"
-          :data-dir="h.dir"
-          :title="`Drag to Resize (${h.title})`"
-          @mousedown="startResize(h.dir, $event)"
+          :class="`ra-rh-${handle.dir}`"
+          :data-dir="handle.dir"
+          :title="`Drag to Resize (${handle.title})`"
+          @mousedown="startResize(handle.dir, $event)"
         ></div>
         <div class="ra-resize-handle ra-rh-br" data-dir="br" title="Drag to Resize (Bottom-Right)" @mousedown="startResize('br', $event)">
           <svg viewBox="0 0 10 10" width="8" height="8" class="ra-resize-grip-icon">

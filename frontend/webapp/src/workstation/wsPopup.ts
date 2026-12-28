@@ -45,28 +45,28 @@ export function setNodeConfigMode(mode: ConfigMode): void {
 }
 
 /** Set the echo canceller's values from its Basic strength. */
-export function applyAecBasicMacros(s: NodeBaseState): boolean {
-  const pct = Math.max(0, Math.min(100, Number(s.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT)));
-  s.aecStrength = pct;
+export function applyAecBasicMacros(nodeState: NodeBaseState): boolean {
+  const pct = Math.max(0, Math.min(100, Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT)));
+  nodeState.aecStrength = pct;
   if (pct <= 0) {
-    s.stepSize = AecMacroUiConstants.STEP_SIZE_BASE;
-    s.resDepthDb = 0;
-    s.dtdSensitivity = AecMacroUiConstants.DTD_BASE;
+    nodeState.stepSize = AecMacroUiConstants.STEP_SIZE_BASE;
+    nodeState.resDepthDb = 0;
+    nodeState.dtdSensitivity = AecMacroUiConstants.DTD_BASE;
   } else {
     const frac = pct / 100.0;
-    s.stepSize = Math.round((AecMacroUiConstants.STEP_SIZE_BASE + AecMacroUiConstants.STEP_SIZE_SPAN * frac) * 10000) / 10000;
-    s.resDepthDb = Math.round(AecMacroUiConstants.RES_DEPTH_SPAN_DB * frac * 100) / 100;
-    s.dtdSensitivity = Math.round((AecMacroUiConstants.DTD_BASE + AecMacroUiConstants.DTD_SPAN * frac) * 10000) / 10000;
+    nodeState.stepSize = Math.round((AecMacroUiConstants.STEP_SIZE_BASE + AecMacroUiConstants.STEP_SIZE_SPAN * frac) * 10000) / 10000;
+    nodeState.resDepthDb = Math.round(AecMacroUiConstants.RES_DEPTH_SPAN_DB * frac * 100) / 100;
+    nodeState.dtdSensitivity = Math.round((AecMacroUiConstants.DTD_BASE + AecMacroUiConstants.DTD_SPAN * frac) * 10000) / 10000;
   }
   return true;
 }
 
 /** Take the strength of the slider. */
 export function handleAecStrengthInput(rawVal: string): void {
-  const s = popup.tempState;
-  if (!s) return;
-  s.aecStrength = Math.max(0, Math.min(100, parseFloat(rawVal) || 0));
-  if (popup.configMode !== 'adv') applyAecBasicMacros(s);
+  const nodeState = popup.tempState;
+  if (!nodeState) return;
+  nodeState.aecStrength = Math.max(0, Math.min(100, parseFloat(rawVal) || 0));
+  if (popup.configMode !== 'adv') applyAecBasicMacros(nodeState);
 }
 
 /** The switches of one dialog that still wait for an answer. */
@@ -81,8 +81,8 @@ interface ToggleQueue {
 const toggleQueues = new WeakMap<NodeBaseState, ToggleQueue>();
 
 /** Popup state for one request: this toggle's value, and the accepted one for every other waiting key. */
-function stateForToggle(s: NodeBaseState, key: string, value: unknown, queue: ToggleQueue): NodeBaseState {
-  const body = deepCopy(s);
+function stateForToggle(nodeState: NodeBaseState, key: string, value: unknown, queue: ToggleQueue): NodeBaseState {
+  const body = deepCopy(nodeState);
   for (const [waitingKey, count] of queue.waiting) {
     if (count > 0) body[waitingKey] = queue.accepted.get(waitingKey);
   }
@@ -95,8 +95,8 @@ function stateForToggle(s: NodeBaseState, key: string, value: unknown, queue: To
  * would make every later edit and Apply fail too. Toggles are therefore sent one at a time, and a
  * rejection undoes only its own toggle (KD-038, KD-048).
  */
-async function sendToggle(type: NodeId, s: NodeBaseState, key: string, value: unknown, queue: ToggleQueue): Promise<void> {
-  const ok = queue.cancelled || (await syncNodeParams(type, stateForToggle(s, key, value, queue), true));
+async function sendToggle(type: NodeId, nodeState: NodeBaseState, key: string, value: unknown, queue: ToggleQueue): Promise<void> {
+  const ok = queue.cancelled || (await syncNodeParams(type, stateForToggle(nodeState, key, value, queue), true));
   const left = (queue.waiting.get(key) ?? 1) - 1;
   queue.waiting.set(key, left);
   queue.open -= 1;
@@ -105,54 +105,54 @@ async function sendToggle(type: NodeId, s: NodeBaseState, key: string, value: un
     return;
   }
   if (!bridge.online) return;
-  if (left === 0 && s[key] === value) {
+  if (left === 0 && nodeState[key] === value) {
     const accepted = queue.accepted.get(key);
-    if (accepted === undefined) delete s[key];
-    else s[key] = accepted;
+    if (accepted === undefined) delete nodeState[key];
+    else nodeState[key] = accepted;
   }
-  if (popup.tempState !== s) return;
+  if (popup.tempState !== nodeState) return;
   rerender();
   // Slider edits made meanwhile were sent together with the rejected value: send them again.
-  if (queue.open === 0) scheduleNodePreview(type, s);
+  if (queue.open === 0) scheduleNodePreview(type, nodeState);
 }
 
 /** Set a switch and send it after those before it. */
-function queueToggle(type: NodeId, s: NodeBaseState, key: string, value: unknown): void {
-  const queue = toggleQueues.get(s) ?? {
+function queueToggle(type: NodeId, nodeState: NodeBaseState, key: string, value: unknown): void {
+  const queue = toggleQueues.get(nodeState) ?? {
     tail: Promise.resolve(),
     open: 0,
     cancelled: false,
     waiting: new Map<string, number>(),
     accepted: new Map<string, unknown>(),
   };
-  toggleQueues.set(s, queue);
+  toggleQueues.set(nodeState, queue);
   const waiting = queue.waiting.get(key) ?? 0;
-  if (waiting === 0) queue.accepted.set(key, s[key]);
+  if (waiting === 0) queue.accepted.set(key, nodeState[key]);
   queue.waiting.set(key, waiting + 1);
   queue.open += 1;
-  s[key] = value;
-  queue.tail = queue.tail.then(() => sendToggle(type, s, key, value, queue));
+  nodeState[key] = value;
+  queue.tail = queue.tail.then(() => sendToggle(type, nodeState, key, value, queue));
 }
 
 /** Run action once no toggle of this popup state is open, counting those clicked while waiting (KD-058). */
-function whenTogglesSettled(s: NodeBaseState | null, action: () => void): void {
-  const queue = s ? toggleQueues.get(s) : undefined;
+function whenTogglesSettled(nodeState: NodeBaseState | null, action: () => void): void {
+  const queue = nodeState ? toggleQueues.get(nodeState) : undefined;
   if (!queue || queue.open === 0) action();
-  else void queue.tail.then(() => whenTogglesSettled(s, action));
+  else void queue.tail.then(() => whenTogglesSettled(nodeState, action));
 }
 
 /** A choice made in the dialog. */
 export function applyPopupToggle(key: string, value: unknown): boolean {
-  const s = popup.tempState;
-  if (!s) return false;
-  if (popup.nodeType) queueToggle(popup.nodeType, s, key, value);
-  else s[key] = value;
+  const nodeState = popup.tempState;
+  if (!nodeState) return false;
+  if (popup.nodeType) queueToggle(popup.nodeType, nodeState, key, value);
+  else nodeState[key] = value;
   setNodeConfigMode(popup.configMode); // draws the dialog again
   if (popup.nodeType) {
     cancelNodePreview();
     if (popup.nodeType === 'aec' && key === 'cancelSpeakerLoop') {
-      const effectiveOn = Boolean(value) && !(popup.configMode !== 'adv' && Number(s.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT) <= 0);
-      void syncLoopbackDevice(String(s.refDevice || DEFAULT_SPEAKER_ID), effectiveOn);
+      const effectiveOn = Boolean(value) && !(popup.configMode !== 'adv' && Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT) <= 0);
+      void syncLoopbackDevice(String(nodeState.refDevice || DEFAULT_SPEAKER_ID), effectiveOn);
     }
   }
   return true;
@@ -161,14 +161,14 @@ export function applyPopupToggle(key: string, value: unknown): boolean {
 /** Fill the dialog with a preset of the node. */
 export function applyNodePreset(presetKey: string): void {
   const type = popup.nodeType;
-  const s = popup.tempState;
-  if (!type || !s || !NODE_PRESETS[type]) return;
-  const p = NODE_PRESETS[type][presetKey];
-  if (!p) return;
-  s._activePreset = presetKey;
-  Object.assign(s, deepCopy(p.values));
+  const nodeState = popup.tempState;
+  if (!type || !nodeState || !NODE_PRESETS[type]) return;
+  const preset = NODE_PRESETS[type][presetKey];
+  if (!preset) return;
+  nodeState._activePreset = presetKey;
+  Object.assign(nodeState, deepCopy(preset.values));
   rerender();
-  scheduleNodePreview(type, s);
+  scheduleNodePreview(type, nodeState);
 }
 
 /** A value changed by hand: no preset is chosen any more. */
@@ -177,54 +177,54 @@ export function clearPresetSelection(): void {
 }
 
 /** Fill the compressor's Basic values that are not set yet. */
-export function deriveCompSimpleFromDsp(s: NodeBaseState): void {
-  if (s.whisperBoost === undefined) s.whisperBoost = CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB;
-  if (s.yellTame === undefined) s.yellTame = CompressorMacroUiMapper.yellTameFromRatio(Number(s.ratio ?? CompressorUiConstants.DEFAULT_RATIO));
-  if (s.targetVol === undefined) s.targetVol = CompressorUiConstants.DEFAULT_TARGET_VOL_DB;
+export function deriveCompSimpleFromDsp(nodeState: NodeBaseState): void {
+  if (nodeState.whisperBoost === undefined) nodeState.whisperBoost = CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB;
+  if (nodeState.yellTame === undefined) nodeState.yellTame = CompressorMacroUiMapper.yellTameFromRatio(Number(nodeState.ratio ?? CompressorUiConstants.DEFAULT_RATIO));
+  if (nodeState.targetVol === undefined) nodeState.targetVol = CompressorUiConstants.DEFAULT_TARGET_VOL_DB;
 }
 
 /** Set the compressor's values from the Basic ones. */
-function applyCompSimpleMacros(s: NodeBaseState): void {
+function applyCompSimpleMacros(nodeState: NodeBaseState): void {
   const resolved = CompressorMacroUiMapper.resolveBasic(
-    Number(s.whisperBoost ?? CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB),
-    Number(s.yellTame ?? CompressorUiConstants.DEFAULT_YELL_TAME_PCT),
-    Number(s.targetVol ?? CompressorUiConstants.DEFAULT_TARGET_VOL_DB),
-    Number(s.knee ?? CompressorUiConstants.DEFAULT_KNEE_DB),
-    Number(s.release ?? CompressorUiConstants.DEFAULT_RELEASE_MS)
+    Number(nodeState.whisperBoost ?? CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB),
+    Number(nodeState.yellTame ?? CompressorUiConstants.DEFAULT_YELL_TAME_PCT),
+    Number(nodeState.targetVol ?? CompressorUiConstants.DEFAULT_TARGET_VOL_DB),
+    Number(nodeState.knee ?? CompressorUiConstants.DEFAULT_KNEE_DB),
+    Number(nodeState.release ?? CompressorUiConstants.DEFAULT_RELEASE_MS)
   );
-  s.thresh = resolved.thresh;
-  s.ratio = resolved.ratio;
-  s.attack = resolved.attack;
-  s.makeup = resolved.makeup;
+  nodeState.thresh = resolved.thresh;
+  nodeState.ratio = resolved.ratio;
+  nodeState.attack = resolved.attack;
+  nodeState.makeup = resolved.makeup;
 }
 
 /** Take one Basic value of the compressor. */
 export function handleCompMacro(key: 'whisperBoost' | 'yellTame' | 'targetVol', val: string | number): void {
-  const s = popup.tempState;
-  if (!s) return;
-  s[key] = parseFloat(String(val));
-  applyCompSimpleMacros(s);
+  const nodeState = popup.tempState;
+  if (!nodeState) return;
+  nodeState[key] = parseFloat(String(val));
+  applyCompSimpleMacros(nodeState);
   clearPresetSelection();
 }
 
 /** Take the limiter's highest level. */
 export function handleLimiterCeiling(val: string | number): boolean {
-  const s = popup.tempState;
-  if (!s) return false;
-  s.ceiling = parseFloat(String(val));
+  const nodeState = popup.tempState;
+  if (!nodeState) return false;
+  nodeState.ceiling = parseFloat(String(val));
   clearPresetSelection();
   return true;
 }
 
 /** Choose how fast the limiter reacts. */
 export function setLimiterReaction(mode: string): boolean {
-  const s = popup.tempState;
-  if (!s) return false;
+  const nodeState = popup.tempState;
+  if (!nodeState) return false;
   const nextMode = mode === LimiterUiConstants.REACTION_SMOOTH ? LimiterUiConstants.REACTION_SMOOTH : LimiterUiConstants.REACTION_FAST;
   const timing = LimiterUiConstants.reactionTiming(nextMode);
-  s.release = timing.release;
-  s.lookahead = timing.lookahead;
-  s.holdMs = timing.holdMs;
+  nodeState.release = timing.release;
+  nodeState.lookahead = timing.lookahead;
+  nodeState.holdMs = timing.holdMs;
   return applyPopupToggle('reactionMode', nextMode);
 }
 
@@ -328,25 +328,25 @@ export function adoptInputDevice(newMic: string | null): boolean {
 /** OK in the dialog. */
 export function applyNodePopup(): void {
   closeHelp();
-  const s = popup.tempState;
+  const nodeState = popup.tempState;
   // A toggle the backend refuses must not be saved, so wait for open replies (KD-048).
-  whenTogglesSettled(s, () => {
-    if (s && popup.tempState === s) commitNodePopup();
+  whenTogglesSettled(nodeState, () => {
+    if (nodeState && popup.tempState === nodeState) commitNodePopup();
   });
 }
 
 /** Save what the dialog holds and close it. */
 function commitNodePopup(): void {
   const type = popup.nodeType;
-  const s = popup.tempState;
-  if (!type || !s) return;
+  const nodeState = popup.tempState;
+  if (!type || !nodeState) return;
   cancelNodePreview();
-  nodeStates[type] = deepCopy(s);
+  nodeStates[type] = deepCopy(nodeState);
   globalState.activeOverarching = 'custom';
-  void syncNodeParams(type, s, false);
-  if (type === 'input' && typeof s.dev === 'string' && s.dev) {
-    globalState.mic = s.dev;
-    void syncGlobalSettings({ active_overarching: 'custom', mic: s.dev, input_device_index: micDeviceIndex(s.dev), silent: true });
+  void syncNodeParams(type, nodeState, false);
+  if (type === 'input' && typeof nodeState.dev === 'string' && nodeState.dev) {
+    globalState.mic = nodeState.dev;
+    void syncGlobalSettings({ active_overarching: 'custom', mic: nodeState.dev, input_device_index: micDeviceIndex(nodeState.dev), silent: true });
   } else {
     void syncGlobalSettings({ active_overarching: 'custom', silent: true });
   }
@@ -358,13 +358,13 @@ export function cancelNodePopup(): void {
   closeHelp();
   const type = popup.nodeType;
   const snap = popup.snapshot;
-  const s = popup.tempState;
+  const nodeState = popup.tempState;
   cancelNodePreview();
   if (type && snap) {
-    const queue = s ? toggleQueues.get(s) : undefined;
+    const queue = nodeState ? toggleQueues.get(nodeState) : undefined;
     if (queue) queue.cancelled = true;
     void syncNodeParams(type, snap, true);
-    if (type === 'input' && s && snap.dev && snap.dev !== s.dev) {
+    if (type === 'input' && nodeState && snap.dev && snap.dev !== nodeState.dev) {
       globalState.mic = String(snap.dev);
       nodeStates.input.dev = snap.dev;
       const restoreBuf = inputPopupPriorBuffer ? parseInt(inputPopupPriorBuffer, 10) : undefined;

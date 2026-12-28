@@ -4,8 +4,8 @@ import { EQ_MAX_HZ, EQ_MIN_HZ, EQ_SPACING_HZ, MAX_BANDS, MIN_BANDS, NAMED_BANDS 
 /** A frequency in Hz, from 1000 on in k. */
 export function formatHz(hz: number): string {
   if (hz >= 1000) {
-    const k = hz / 1000;
-    return (k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)) + 'k';
+    const kilohertz = hz / 1000;
+    return (kilohertz % 1 === 0 ? kilohertz.toFixed(0) : kilohertz.toFixed(1)) + 'k';
   }
   return Math.round(hz).toString();
 }
@@ -35,21 +35,21 @@ export function typedFrequency(current: number, text: string): number {
 export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: number[]): number[] {
   if (oldFreqs.length === 0 || oldGains.length === 0) return new Array<number>(newFreqs.length).fill(0);
   const out: number[] = [];
-  for (const f of newFreqs) {
-    let g = 0;
-    if (f <= oldFreqs[0]) g = oldGains[0];
-    else if (f >= oldFreqs[oldFreqs.length - 1]) g = oldGains[oldGains.length - 1];
+  for (const frequency of newFreqs) {
+    let gainDb = 0;
+    if (frequency <= oldFreqs[0]) gainDb = oldGains[0];
+    else if (frequency >= oldFreqs[oldFreqs.length - 1]) gainDb = oldGains[oldGains.length - 1];
     else {
       for (let j = 0; j < oldFreqs.length - 1; j++) {
-        if (f >= oldFreqs[j] && f <= oldFreqs[j + 1]) {
+        if (frequency >= oldFreqs[j] && frequency <= oldFreqs[j + 1]) {
           const denom = Math.log10(oldFreqs[j + 1]) - Math.log10(oldFreqs[j]);
-          const t = Number.isFinite(denom) && denom !== 0 ? (Math.log10(f) - Math.log10(oldFreqs[j])) / denom : 0;
-          g = oldGains[j] + t * (oldGains[j + 1] - oldGains[j]);
+          const share = Number.isFinite(denom) && denom !== 0 ? (Math.log10(frequency) - Math.log10(oldFreqs[j])) / denom : 0;
+          gainDb = oldGains[j] + share * (oldGains[j + 1] - oldGains[j]);
           break;
         }
       }
     }
-    out.push(Math.round(g * 10) / 10);
+    out.push(Math.round(gainDb * 10) / 10);
   }
   return out;
 }

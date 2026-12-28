@@ -57,38 +57,38 @@ export class AecEchoTestBurstPlayer {
     if (this.audioCtx.state === 'suspended') {
       await this.audioCtx.resume();
     }
-    const sr = this.audioCtx.sampleRate || AecEchoTestBurstPlayer.SAMPLE_RATE;
-    const totalSamples = Math.floor(sr * AecEchoTestBurstPlayer.DURATION_SEC);
-    const buffer = this.audioCtx.createBuffer(1, totalSamples, sr);
-    const ch = buffer.getChannelData(0);
-    const chirpSamples = Math.floor(AecEchoTestBurstPlayer.CHIRP_SEC * sr);
+    const sampleRate = this.audioCtx.sampleRate || AecEchoTestBurstPlayer.SAMPLE_RATE;
+    const totalSamples = Math.floor(sampleRate * AecEchoTestBurstPlayer.DURATION_SEC);
+    const buffer = this.audioCtx.createBuffer(1, totalSamples, sampleRate);
+    const samples = buffer.getChannelData(0);
+    const chirpSamples = Math.floor(AecEchoTestBurstPlayer.CHIRP_SEC * sampleRate);
     for (let i = 0; i < totalSamples; i++) {
-      const t = i / sr;
+      const timeSec = i / sampleRate;
       if (i < chirpSamples) {
         const frac = i / Math.max(1, chirpSamples);
         const freq = AecEchoTestBurstPlayer.CHIRP_START_HZ + AecEchoTestBurstPlayer.CHIRP_SWEEP_HZ * frac;
         const env = Math.sin(Math.PI * frac);
-        ch[i] = AecEchoTestBurstPlayer.SIGNAL_LEVEL * env * Math.sin(2 * Math.PI * freq * t);
+        samples[i] = AecEchoTestBurstPlayer.SIGNAL_LEVEL * env * Math.sin(2 * Math.PI * freq * timeSec);
       } else {
         const cadence = AecEchoTestBurstPlayer.CADENCE_FLOOR
-          + AecEchoTestBurstPlayer.CADENCE_DEPTH * Math.max(0, Math.sin(2 * Math.PI * AecEchoTestBurstPlayer.CADENCE_HZ * t));
-        const edge = Math.min(1.0, (totalSamples - i) / (AecEchoTestBurstPlayer.FADE_OUT_SEC * sr));
-        ch[i] = (Math.random() * 2 - 1) * AecEchoTestBurstPlayer.SIGNAL_LEVEL * cadence * edge;
+          + AecEchoTestBurstPlayer.CADENCE_DEPTH * Math.max(0, Math.sin(2 * Math.PI * AecEchoTestBurstPlayer.CADENCE_HZ * timeSec));
+        const edge = Math.min(1.0, (totalSamples - i) / (AecEchoTestBurstPlayer.FADE_OUT_SEC * sampleRate));
+        samples[i] = (Math.random() * 2 - 1) * AecEchoTestBurstPlayer.SIGNAL_LEVEL * cadence * edge;
       }
     }
     const src = this.audioCtx.createBufferSource();
     src.buffer = buffer;
-    const hp = this.audioCtx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = AecEchoTestBurstPlayer.HIGHPASS_HZ;
-    const lp = this.audioCtx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = AecEchoTestBurstPlayer.LOWPASS_HZ;
+    const highPass = this.audioCtx.createBiquadFilter();
+    highPass.type = 'highpass';
+    highPass.frequency.value = AecEchoTestBurstPlayer.HIGHPASS_HZ;
+    const lowPass = this.audioCtx.createBiquadFilter();
+    lowPass.type = 'lowpass';
+    lowPass.frequency.value = AecEchoTestBurstPlayer.LOWPASS_HZ;
     const gain = this.audioCtx.createGain();
     gain.gain.value = AecEchoTestBurstPlayer.OUTPUT_GAIN;
-    src.connect(hp);
-    hp.connect(lp);
-    lp.connect(gain);
+    src.connect(highPass);
+    highPass.connect(lowPass);
+    lowPass.connect(gain);
     gain.connect(this.audioCtx.destination);
     this.sources = [src];
     this.active = true;
@@ -111,10 +111,10 @@ export class AecEchoTestBurstPlayer {
       this.stopTimerId = null;
     }
     this.active = false;
-    for (const s of this.sources) {
+    for (const source of this.sources) {
       try {
-        s.onended = null;
-        s.stop();
+        source.onended = null;
+        source.stop();
       } catch {
         /* ignore */
       }
