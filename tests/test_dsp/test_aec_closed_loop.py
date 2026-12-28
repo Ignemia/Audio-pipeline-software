@@ -11,7 +11,7 @@ from src.dsp_nodes.aec import DoubleTalkDetector, EchoCancellationNode
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
-from tests.test_dsp.utils import Aec_Make_Far_End_Signal
+from tests.support.sample_audio import SampleAudio
 
 
 class TestAecClosedLoopFeedback:
@@ -21,18 +21,7 @@ class TestAecClosedLoopFeedback:
         """Closed-loop monitor feedback with +5 dB mic trim must be killed by Gate + AEC."""
         try:
             sr = 48000
-            sample_path = Path("tests/samples/speaker_1_clean_48k.wav")
-            if sample_path.exists():
-                with wave.open(str(sample_path), "rb") as wf:
-                    raw = (
-                        np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(
-                            np.float32
-                        )
-                        / 32768.0
-                    )
-                speech = raw[int(0.5 * sr) : int(3.0 * sr)]
-            else:
-                speech = Aec_Make_Far_End_Signal(int(2.5 * sr), seed=77)
+            speech = SampleAudio.s_Named("speaker_1_clean", 3.0)[int(0.5 * sr) :]
             burst = np.concatenate([speech, np.zeros(int(3.0 * sr), dtype=np.float32)])
 
             rir_len = int(0.08 * sr)
@@ -134,19 +123,8 @@ class TestAecClosedLoopFeedback:
         """Continuous real speech + idle room tail preserves voice with zero divergence."""
         try:
             sr = 48000
-            vocal_path = Path("tests/samples/speaker_2_clean_48k.wav")
             room_path = Path("recordings/test_env/rec_20261201_152202_737_output_raw.wav")
-            if vocal_path.exists():
-                with wave.open(str(vocal_path), "rb") as wf:
-                    raw_v = (
-                        np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(
-                            np.float32
-                        )
-                        / 32768.0
-                    )
-                speech = raw_v[int(0.5 * sr) : int(7.5 * sr)]
-            else:
-                speech = Aec_Make_Far_End_Signal(int(7.0 * sr), seed=77)
+            speech = SampleAudio.s_Named("speaker_2_clean", 7.5)[int(0.5 * sr) :]
 
             if room_path.exists():
                 with wave.open(str(room_path), "rb") as wf:

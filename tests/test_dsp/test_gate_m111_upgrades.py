@@ -10,6 +10,7 @@ from src.dsp_core import StatusCode, TelemetryKeys
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.gate import GateParamKeys, GateState, GateTelemetryKeys, NoiseGateNode
 from tests.support.gate_signal_factory import GateSignalFactory
+from tests.support.sample_audio import SampleAudio
 
 
 class TestNoiseGateM111Upgrades:
@@ -195,32 +196,24 @@ class TestNoiseGateM111Upgrades:
             ):
                 assert k in custom
 
-            vocal_path = Path("tests/samples/speaker_2_clean_48k.wav")
-            if vocal_path.exists():
-                with wave.open(str(vocal_path), "rb") as wf:
-                    raw_v = (
-                        np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(
-                            np.float32
-                        )
-                        / 32768.0
-                    )
-                gate_v = NoiseGateNode()
-                gate_v.m_set_parameter(GateParamKeys.THRESH, -48.0)
-                gate_v.m_set_parameter(GateParamKeys.CLOSE_THRESH, -54.0)
-                out_v = np.zeros(len(raw_v) - (len(raw_v) % 256), dtype=np.float32)
-                for idx in range(0, len(out_v), 256):
-                    out_v[idx : idx + 256] = gate_v.m_process(raw_v[idx : idx + 256])
-                sp_corr = float(
-                    np.corrcoef(raw_v[48000 : 48000 * 7], out_v[48000 : 48000 * 7])[0, 1]
-                )
-                assert sp_corr >= 0.999, f"Real vocal correlation dropped to {sp_corr:.5f}"
-                tail_rms_db = DspUnitConverter.s_LinearToDb(
-                    float(
-                        np.sqrt(np.mean(np.square(out_v[int(48000 * 13.5) : int(48000 * 14.4)])))
-                    ),
-                    floor_db=-160.0,
-                )
-                assert tail_rms_db < -70.0
+            raw_v = SampleAudio.s_Named("speaker_2_clean", 14.4)
+            gate_v = NoiseGateNode()
+            gate_v.m_set_parameter(GateParamKeys.THRESH, -48.0)
+            gate_v.m_set_parameter(GateParamKeys.CLOSE_THRESH, -54.0)
+            out_v = np.zeros(len(raw_v) - (len(raw_v) % 256), dtype=np.float32)
+            for idx in range(0, len(out_v), 256):
+                out_v[idx : idx + 256] = gate_v.m_process(raw_v[idx : idx + 256])
+            sp_corr = float(
+                np.corrcoef(raw_v[48000 : 48000 * 7], out_v[48000 : 48000 * 7])[0, 1]
+            )
+            assert sp_corr >= 0.999, f"Real vocal correlation dropped to {sp_corr:.5f}"
+            tail_rms_db = DspUnitConverter.s_LinearToDb(
+                float(
+                    np.sqrt(np.mean(np.square(out_v[int(48000 * 13.5) : int(48000 * 14.4)])))
+                ),
+                floor_db=-160.0,
+            )
+            assert tail_rms_db < -70.0
         except Exception:
             raise
         finally:
