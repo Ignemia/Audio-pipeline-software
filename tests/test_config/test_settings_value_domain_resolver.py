@@ -49,6 +49,23 @@ class TestSettingsValueDomainResolver:
         finally:
             pass
 
+    def test_every_factory_default_lies_inside_its_import_domain(self) -> None:
+        """Verify an import of the factory defaults would neither refuse nor change a value."""
+        try:
+            outside: list[str] = []
+            for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items():
+                for key, default in params.items():
+                    domain = self.m_resolver.m_resolve_node_field(node_id, key)
+                    assert domain is not None, f"{node_id}.{key}"
+                    parsed = domain.m_parse(default)
+                    if parsed != default or not domain.m_is_in_domain(parsed):
+                        outside.append(f"{node_id}.{key}={default!r}")
+            assert outside == []
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_implemented_nodes_publish_their_own_bounds(self) -> None:
         """Verify implemented DSP nodes expose exact numerical bounds via resolver."""
         try:
