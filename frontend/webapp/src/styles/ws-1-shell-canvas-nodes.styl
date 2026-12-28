@@ -281,7 +281,7 @@ button, input, select, textarea {
 }
 
 .ra-wire-group:hover .ra-wire-path {
-  stroke: var(--status-red) !important;
+  stroke: var(--status-red);
   stroke-width: 3.5;
   filter: drop-shadow(token-mix('status-red', 60%) 0px 0px 8px);
 }
@@ -311,7 +311,7 @@ button, input, select, textarea {
 
 .ra-audio-node.is-dragging {
   cursor: grabbing !important;
-  z-index: var(--z-dragged-node) !important;
+  z-index: var(--z-dragged-node);
   box-shadow: 0 16px 40px #000000bf,0 0 0 2px var(--accent) !important;
   transform: scale(1.02);
 }
@@ -393,8 +393,8 @@ button, input, select, textarea {
 
 .ra-pin[class*="pin-dock-"].ra-pin-target-hover {
   scale: 1.5;
-  border-color: var(--status-green-bright) !important;
-  box-shadow: var(--status-green-bright) 0px 0px 14px !important;
+  border-color: var(--status-green-bright);
+  box-shadow: var(--status-green-bright) 0px 0px 14px;
 }
 
 @keyframes pinPulse {
