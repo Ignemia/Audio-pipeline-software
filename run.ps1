@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Start, stop and restart the ResonantAudio server in the background (Windows).
+    Start, stop and restart the Simply Voice server in the background (Windows).
 
 .DESCRIPTION
     Usage: .\run.ps1 [start|stop|restart|status|logs|install-inworld|remove-inworld|install-npu|remove-npu] [options] [-- extra main.py args]

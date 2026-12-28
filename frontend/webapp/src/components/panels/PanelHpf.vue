@@ -40,7 +40,7 @@ watch(() => props.s.cutoff, redraw);
 </script>
 
 <template>
-  <div v-if="!adv" style="display:flex; flex-direction:column; gap:14px;">
+  <div v-if="!adv" class="ra-param-stack">
     <div class="ra-param-card">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Desk Rumble &amp; Plosive Filter</span><HelpBtn k="hpf_cutoff" /></span>
@@ -54,11 +54,9 @@ watch(() => props.s.cutoff, redraw);
     </div>
   </div>
 
-  <div v-else style="display: flex; gap: 18px;">
-    <div style="flex: 1; height: 140px; background: #090b10; border-radius: 6px; border: 1px solid var(--border);">
-      <canvas id="hpf-canvas" ref="canvas" style="width: 100%; height: 100%; display: block;"></canvas>
-    </div>
-    <div style="width: 260px; display: flex; flex-direction: column; gap: 12px;">
+  <div v-else class="ra-param-stack">
+    <div class="ra-hpf-curve"><canvas id="hpf-canvas" ref="canvas"></canvas></div>
+    <div class="ra-param-grid">
       <div class="ra-param-card">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Cutoff Frequency</span><HelpBtn k="hpf_cutoff" /></span>
@@ -68,18 +66,18 @@ watch(() => props.s.cutoff, redraw);
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Filter Slope</span><HelpBtn k="hpf_slope" /></span>
-        </div>
-        <select class="ra-form-select" @change="s.slope = val($event)">
-          <option v-for="o in SLOPES" :key="o[0]" :value="o[0]" :selected="s.slope === o[0]">{{ o[1] }}</option>
-        </select>
-      </div>
-      <div class="ra-param-card">
-        <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Q Resonance Factor</span><HelpBtn k="hpf_q" /></span>
           <span id="val-hpf-q" class="ra-param-val">{{ Number(s.qFactor ?? 0.707).toFixed(3) }}</span>
         </div>
         <input type="range" class="ra-param-slider" min="0.5" max="2.0" step="0.05" :value="s.qFactor" @input="setQ(val($event))">
+      </div>
+      <div class="ra-param-card ra-param-card--wide">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Filter Slope</span><HelpBtn k="hpf_slope" /></span>
+        </div>
+        <select v-select-face class="ra-form-select" @change="s.slope = val($event)">
+          <option v-for="o in SLOPES" :key="o[0]" :value="o[0]" :selected="s.slope === o[0]">{{ o[1] }}</option>
+        </select>
       </div>
     </div>
   </div>

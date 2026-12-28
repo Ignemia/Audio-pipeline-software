@@ -37,7 +37,8 @@ export interface MilestoneTask {
 
 export interface MilestoneDetail {
   id: string;
-  number: number;
+  /** M07, or a name such as M-GUI. */
+  label: string;
   phase_id: string;
   title: string;
   focus: string;

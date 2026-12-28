@@ -81,6 +81,7 @@ class TestProfilesApi:
                 threading.RLock(),
             )
             listed = self.c_Send(router, HttpMethod.GET, "/api/profiles")[1]
+            assert "delay_ms" not in listed  # the page reads it from /api/state
             assert listed["current"] == "" and len(listed["profiles"]) == 6
             for item in listed["profiles"]:
                 status, _ = self.c_Send(router, HttpMethod.POST, APPLY, {"profile": item["id"]})

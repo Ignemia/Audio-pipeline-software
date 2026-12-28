@@ -1,0 +1,285 @@
+// Node settings in a small or low window: everything fits without scrolling. The live card is a tab of its own there.
+// `is-compact` comes from the app window, or from the dialog's overlay alone below TIGHT_DIALOG_BELOW.
+
+// Small window: the live card is a tab of its own, and a value is beside its name
+.is-compact .ra-node-overlay, .ra-node-overlay.is-compact {
+  padding: 6px;
+}
+
+.is-compact .ra-node-dialog .ra-modal-header {
+  height: 36px;
+}
+
+.is-compact .ra-node-dialog .ra-mode-tab {
+  height: 24px;
+}
+
+.is-compact .ra-node-dialog .ra-modal-body {
+  gap: 6px;
+  padding: 6px 12px;
+}
+
+.is-compact .ra-node-dialog .ra-modal-footer {
+  height: 38px;
+}
+
+.is-compact .ra-node-dialog .ra-node-preset-bar {
+  padding: 3px 3px 3px 14px;
+}
+
+.is-compact .ra-node-dialog .ra-param-grid {
+  gap: 6px;
+}
+
+.is-compact .ra-subtabs__tab {
+  min-width: 90px;
+  height: 26px;
+  padding: 0 14px;
+  font-size: 11px;
+}
+
+.is-compact .ra-subtabs__panel {
+  padding: 6px;
+}
+
+.is-compact .ra-node-dialog .ra-param-card {
+  position: relative;
+  padding: 6px 12px;
+}
+
+.is-compact .ra-node-dialog .ra-param-card > .ra-param-label-row > .ra-param-name-wrap {
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.is-compact .ra-node-dialog .ra-param-card > .ra-param-label-row > .ra-param-val:not(.ra-vout-status):not(.ra-param-val--below) {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  margin: 0;
+  padding: 0;
+  font-size: 10.5px;
+  line-height: 15px;
+}
+
+.is-compact .ra-node-dialog .ra-seg-opt-btn {
+  min-height: 26px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.is-compact .ra-node-dialog .ra-two-line {
+  min-height: 0;
+  gap: 1px;
+  padding: 4px 6px;
+  font-size: 10.5px;
+}
+
+.is-compact .ra-node-dialog .ra-param-select, .is-compact .ra-node-dialog .ra-form-select {
+  height: 28px;
+}
+
+.is-compact .ra-hpf-curve {
+  aspect-ratio: auto;
+  height: 110px;
+}
+
+.is-compact .ra-eq-main-title {
+  display: none;
+}
+
+.is-compact .ra-eq-preset-bar {
+  padding: 3px 12px;
+}
+
+// One line of presets: the notes are the list's tooltip, and the name field stands where the list is.
+.is-compact .ra-eq-preset-bar__note {
+  display: none;
+}
+
+.is-compact .ra-eq-preset-bar:has(.ra-eq-preset-name) .ra-eq-preset-bar__row {
+  display: none;
+}
+
+.is-compact .ra-eq-box-wrap {
+  gap: 6px;
+}
+
+.is-compact .ra-eq-faders-row {
+  padding: 6px 8px;
+}
+
+.is-compact .ra-fader-slider-v {
+  height: 40px;
+}
+
+.is-compact .ra-eq-top-controls-bar {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.is-compact .ra-eq-top-actions {
+  gap: 6px;
+}
+
+.is-compact .ra-eq-curve-select {
+  width: 116px;
+}
+
+.is-compact .ra-eq-band-label, .is-compact .ra-eq-curve-label, .is-compact .ra-eq-toggle-btn, .is-compact .ra-btn-adv-reset-log {
+  white-space: nowrap;
+}
+
+.is-compact .ra-eq-canvas-box {
+  height: 100px;
+}
+
+.is-compact .ra-fader-col {
+  gap: 1px;
+}
+
+// One line: the name, its state and the two choices
+.is-compact .ra-node-dialog .ra-param-card--accent {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  align-items: center;
+}
+
+.is-compact .ra-node-dialog .ra-param-card--accent > .ra-param-label-row > .ra-param-val {
+  display: none;
+}
+
+.is-compact .ra-node-dialog .ra-param-card--accent > .ra-form-hint {
+  grid-column: 1 / -1;
+}
+
+.is-compact .ra-gate-live-meter-card, .is-compact .ra-scream-guard-card, .is-compact .ra-dsp-live-card {
+  padding: 8px 12px;
+  gap: 6px;
+}
+
+.is-compact .ra-gate-live-meter-card .ra-aec-loop-warning {
+  margin-top: 0;
+}
+
+.is-compact .ra-node-dialog .ra-subtabs__panel {
+  row-gap: 6px;
+}
+
+.is-compact .ra-node-dialog .ra-param-card--accent > .ra-param-label-row > .ra-param-name-wrap {
+  align-self: center;
+  margin-bottom: 0;
+}
+
+// AI Denoise: the device list is in half a card, too narrow for why a device is not a good choice.
+.is-compact .ra-denoise-device-card > .ra-form-select:not(.ra-denoise-device-card__model)::picker(select) {
+  width: max-content;
+}
+
+// The singing hint on the Model tab: a line across it, the card keeps the full width.
+.is-compact .ra-subtabs__panel > .ra-sgate-singing-hint, .is-compact .ra-subtabs__panel > .ra-sgate-singing-hint + .ra-param-card {
+  grid-column: 1 / -1;
+}
+
+// Messages in the small window: the same shape, smaller
+.is-compact .ra-node-dialog .ra-aec-loop-warning {
+  min-height: 44px;
+  padding: 7px 12px 7px 46px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.is-compact .ra-node-dialog .ra-aec-loop-warning::before {
+  left: 10px;
+  top: 9px;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  line-height: 26px;
+}
+
+// The "keep echo cancelling" bar takes one line, so that the page below it still fits
+.is-compact .ra-node-dialog .ra-aec-solo-guard-bar {
+  box-sizing: border-box;
+  height: 19px;
+  padding: 0 10px;
+  font-size: 10px;
+  white-space: nowrap;
+
+  input[type=checkbox] {
+    transform: scale(0.75);
+  }
+}
+
+.is-compact .ra-node-dialog .ra-vout-row {
+  margin-top: 6px;
+}
+
+.is-compact .ra-node-dialog .ra-param-label-row--spaced > .ra-param-name-wrap {
+  margin-top: 5px;
+}
+
+// Device and model side by side, and "Use it" beside its text: the card with a suggestion still fits.
+.is-compact .ra-node-dialog .ra-denoise-device-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: row dense;
+  column-gap: 12px;
+
+  > * {
+    grid-column: 1 / -1;
+  }
+
+  > .ra-param-label-row, > select {
+    grid-column: 1;
+  }
+
+  > .ra-param-label-row--spaced, > .ra-denoise-device-card__model {
+    grid-column: 2;
+  }
+
+  > .ra-param-label-row:first-child, > .ra-param-label-row--spaced {
+    grid-row: 1;
+  }
+
+  > select {
+    grid-row: 2;
+  }
+
+  > .ra-param-label-row--spaced > .ra-param-name-wrap {
+    margin-top: 0;
+  }
+
+  .ra-denoise-device-card__tip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ra-denoise-use-btn {
+    margin-top: 0;
+    min-height: 26px;
+  }
+}
+
+.is-compact .ra-denoise-model-row > .ra-param-name-wrap {
+  font-size: 12px;
+  line-height: 15px;
+}
+
+// Small window: the download button stays beside the model's name
+.is-compact .ra-denoise-model-row.has-download {
+  flex-direction: row;
+  align-items: center;
+
+  .ra-denoise-download-btn {
+    min-height: 26px;
+  }
+}
+
+// The value is beside the name here: each of the three cards gets the width its own name and longest value need.
+.is-compact .ra-gate-sidechain-row {
+  grid-template-columns: 1.11fr 0.98fr 1fr;
+  gap: 6px;
+}

@@ -1,0 +1,140 @@
+// What OK and Cancel of the settings page send, also when the values changed while the page was open.
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { answers, requests, settle, writes } from './appHarness.ts';
+
+const { bridge, globalState, popup } = await import('../src/workstation/wsState.ts');
+const { loadInitialState, refreshDspHealth } = await import('../src/workstation/wsBridge.ts');
+const { askForUsage, discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
+const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning } = await import('../src/workstation/wsGlobalPopup.ts');
+const { applyProfile } = await import('../src/workstation/profilesApi.ts');
+const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
+
+const MICS = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
+const settingsWith = (mic: string): Record<string, unknown> => ({ global: { input_device_name: mic } });
+
+/** Press OK and return the bodies of the saved global settings. */
+async function okBodies(): Promise<Record<string, unknown>[]> {
+  requests.length = 0;
+  saveSettings();
+  await settle();
+  return writes().filter((request) => request.path === '/api/global').map((request) => request.body ?? {});
+}
+
+beforeEach(async () => {
+  discardSettings();
+  await settle();
+  bridge.online = true;
+  bridge.inputDevices = MICS;
+  globalState.mic = 'Old mic';
+  globalState.gameWarning = true;
+  answers['GET /api/devices'] = { data: { inputs: MICS } };
+});
+
+test('OK after another view saves the microphone that is in use now', async () => {
+  enterSettings();
+  globalState.mic = 'New mic';
+  enterSettings();
+  const [sent] = await okBodies();
+  assert.equal(sent.mic, 'New mic');
+  assert.equal(sent.input_device_index, 2);
+});
+
+test('OK after the app restarted keeps the settings of the new process', async () => {
+  answers['GET /api/state'] = { data: { instance: 1, settings: settingsWith('Old mic') } };
+  await loadInitialState();
+  enterSettings();
+  answers['GET /api/state'] = { data: { instance: 2, settings: settingsWith('New mic') } };
+  await refreshDspHealth();
+  await settle();
+  const [sent] = await okBodies();
+  assert.equal(sent.mic, 'New mic');
+});
+
+test('OK after an import saves the imported microphone', async () => {
+  answers['POST /api/settings/import'] = { data: { report: {}, settings: settingsWith('New mic') } };
+  enterSettings();
+  const file = { size: 2, text: async () => '{}' } as unknown as File;
+  assert.equal(await importSettingsFile(file), true);
+  const [sent] = await okBodies();
+  assert.equal(sent.mic, 'New mic');
+});
+
+test('OK after a profile was applied saves the profile values', async () => {
+  answers['POST /api/profiles/apply'] = { data: { settings: settingsWith('New mic') } };
+  enterSettings();
+  assert.equal(await applyProfile('gaming', false), true);
+  const [sent] = await okBodies();
+  assert.equal(sent.mic, 'New mic');
+});
+
+test('asking what the app is used for keeps the unsaved changes', async () => {
+  enterSettings();
+  onSelectGlobalMic('New mic');
+  askForUsage();
+  await settle();
+  enterSettings();
+  const [sent] = await okBodies();
+  assert.equal(sent.mic, 'New mic');
+});
+
+test('Cancel sends and changes nothing', async () => {
+  enterSettings();
+  const before = { ...globalState };
+  setGameWarning(false);
+  onSelectGlobalMic('New mic');
+  onSelectGlobalOverarching('far_quiet');
+  requests.length = 0;
+  discardSettings();
+  await settle();
+  assert.deepEqual(writes(), []);
+  assert.deepEqual({ ...globalState }, before);
+  enterSettings();
+  const [sent] = await okBodies();
+  assert.equal(sent.mic, 'Old mic');
+});
+
+test('OK sends the game warning once, and only when it was touched', async () => {
+  enterSettings();
+  requests.length = 0;
+  setGameWarning(false);
+  await settle();
+  assert.deepEqual(writes(), []);
+  const touched = await okBodies();
+  assert.deepEqual(touched.filter((body) => 'game_warning' in body).map((body) => body.game_warning), [false]);
+  enterSettings();
+  const untouched = await okBodies();
+  assert.equal(untouched.some((body) => 'game_warning' in body), false);
+});
+
+test('the game warning tick of a cancelled page is not sent later', async () => {
+  enterSettings();
+  setGameWarning(false);
+  discardSettings();
+  enterSettings();
+  const sent = await okBodies();
+  assert.equal(sent.some((body) => 'game_warning' in body), false);
+  assert.equal(globalState.gameWarning, true);
+});
+
+test('loading the state leaves an open node dialog on its tab', async () => {
+  answers['GET /api/state'] = { data: { settings: { global: { app_mode: 'basic' } } } };
+  popup.nodeType = 'gate';
+  popup.configMode = 'adv';
+  await loadInitialState();
+  assert.equal(popup.configMode, 'adv');
+  popup.nodeType = null;
+  await loadInitialState();
+  assert.equal(popup.configMode, 'basic');
+  delete answers['GET /api/state'];
+});
+
+test('the total delay is rounded, and a dash while no sound runs', async () => {
+  answers['GET /api/state'] = { data: { voice_delay_ms: 98.6 } };
+  await refreshDspHealth();
+  assert.equal(bridge.voiceDelayText, '99 ms');
+  answers['GET /api/state'] = { data: { voice_delay_ms: 0 } };
+  await refreshDspHealth();
+  assert.equal(bridge.voiceDelayText, '—');
+  delete answers['GET /api/state'];
+});

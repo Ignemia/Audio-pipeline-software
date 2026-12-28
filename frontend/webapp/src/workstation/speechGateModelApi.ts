@@ -1,5 +1,5 @@
 // Silero model status + explicit download (plan 13-001d) and the VAD hook client count (13-003 O3).
-import { reactive } from 'vue';
+import { computed, reactive } from 'vue';
 import { num } from './apiValues';
 import { fetchModelFile, requestModelDownload, type ModelFileStatus } from './modelsApi';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
@@ -14,6 +14,9 @@ export const speechGateModel = reactive({
   hookKnown: false,
   message: '',
 });
+
+/** The Silero model has to be downloaded first. */
+export const isModelMissing = computed(() => speechGateModel.known && !(speechGateModel.status.present && speechGateModel.status.sha256Ok));
 
 export async function fetchModelStatus(): Promise<boolean> {
   const status = await fetchModelFile(SILERO_MODEL_ID);

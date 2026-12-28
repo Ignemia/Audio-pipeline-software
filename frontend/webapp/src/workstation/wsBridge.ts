@@ -4,13 +4,17 @@ import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConst
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
+import { withMinusSign } from './minusSign';
 import { fetchDenoiseStatus } from './denoiseApi';
+import { NO_VALUE, voiceDelayText } from './statsView';
 import { syncAuditionStateFromServer } from './wsAudition';
+import { refillSettings } from './settingsSession';
 import { TelemetryStreamClient } from './telemetryStreamClient';
 import { setWindowSize } from './wsGraph';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import { applyMonitorOutput, initMonitorOutputWatcher } from './wsMonitorOutput';
 import { refreshOutputRouting } from './wsOutputRouting';
+import { refillNodePopup } from './wsPopup';
 import {
   activeNodes,
   ALL_CANVAS_NODES,
@@ -115,7 +119,7 @@ export function applyHydratedSettings(
     const g = (settings.global as Record<string, unknown>) || {};
     if (g.app_mode === 'adv' || g.app_mode === 'basic') {
       globalState.appMode = g.app_mode as ConfigMode;
-      popup.configMode = g.app_mode as ConfigMode;
+      if (popup.nodeType === null) popup.configMode = g.app_mode as ConfigMode; // an open dialog stays on its tab
     }
     if (typeof g.active_overarching === 'string' && g.active_overarching) globalState.activeOverarching = g.active_overarching;
     if (typeof g.hardware_tier === 'string' && ['budget', 'mid', 'high'].includes(g.hardware_tier)) {
@@ -238,6 +242,7 @@ export async function loadInitialState(): Promise<boolean> {
     if (aud && Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
     if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
     bridge.isRecording = Boolean(data.is_recording);
+    bridge.voiceDelayText = voiceDelayText(data.voice_delay_ms);
     applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
     updateTransportAfterStateLoad();
     return true;
@@ -291,7 +296,8 @@ async function reloadAfterRestart(): Promise<boolean> {
   try {
     await loadDevices();
     await refreshOutputRouting();
-    await loadInitialState();
+    if (await loadInitialState()) refillNodePopup();
+    refillSettings(true); // after a restart the user's unsaved changes still wait
     void fetchDenoiseStatus();
     showToast('The app restarted', 'success');
     return true;
@@ -304,7 +310,14 @@ async function reloadAfterRestart(): Promise<boolean> {
 async function applyHealthPoll(data: Record<string, unknown>): Promise<boolean> {
   noteEngineStatus(data.engine_status);
   noteGameWarning(data.settings);
+  bridge.voiceDelayText = voiceDelayText(data.voice_delay_ms);
   return noteServerInstance(data.instance) ? reloadAfterRestart() : false;
+}
+
+// Without an answer the last delay is no longer known to be true; it is typed into OBS.
+function forgetVoiceDelay(): boolean {
+  bridge.voiceDelayText = NO_VALUE;
+  return false;
 }
 
 export async function refreshDspHealth(): Promise<boolean> {
@@ -312,23 +325,25 @@ export async function refreshDspHealth(): Promise<boolean> {
   try {
     const res = await apiCall('GET', '/api/state');
     const data = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !data) return false;
+    if (!res.ok || !isSuccess(res) || !data) return forgetVoiceDelay();
     await applyHealthPoll(data);
     return applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
   } catch {
-    return false;
+    return forgetVoiceDelay();
   }
 }
 
 export function applyTelemetryPacket(d: Record<string, unknown>): boolean {
   bridge.latestTelemetry = d;
+  bridge.telemetryAtMs = performance.now();
   const peakDb = typeof d.output_peak_dbfs === 'number' ? d.output_peak_dbfs.toFixed(1) : '-120.0';
   const dspUs = typeof d.total_dsp_us === 'number' ? d.total_dsp_us : 0;
   const dspText = dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
   if (bridge.isRecording) bridge.backendDot = 'dot-recording';
   else if (bridge.monitorEnabled) bridge.backendDot = 'dot-running';
   else bridge.backendDot = 'dot-online';
-  bridge.telemetryText = `${peakDb} dB · ${dspText}`;
+  bridge.outputPeakText = withMinusSign(`${peakDb} dB`);
+  bridge.dspTimeText = dspText;
   return true;
 }
 

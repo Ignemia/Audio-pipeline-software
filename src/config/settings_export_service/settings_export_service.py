@@ -109,7 +109,7 @@ class SettingsExportService:
                 + SettingsExportConstants.JSON_SUFFIX
             )
         except Exception:
-            return "resonantaudio-settings.json"
+            return SettingsExportConstants.FALLBACK_FILENAME
         finally:
             pass
 

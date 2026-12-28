@@ -46,7 +46,8 @@ class TestEqSettings:
             res = SettingsSchemaMigrator.s_Migrate(doc)
             assert res.m_is_ok(), res.m_get_message()
             data: Any = res.m_get_data()
-            assert data[SettingsJsonKeys.SCHEMA_VERSION] == 8
+            version = data[SettingsJsonKeys.SCHEMA_VERSION]
+            assert version == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             return data[SettingsJsonKeys.NODES]["eq"][SettingsJsonKeys.PARAMS]
         except Exception:
             raise
@@ -66,10 +67,10 @@ class TestEqSettings:
         finally:
             pass
 
-    def test_schema_version_is_8(self) -> None:
-        """Versions 5 and 6 belong to M16; 8 adds the preset library."""
+    def test_schema_version_is_9(self) -> None:
+        """Versions 5 and 6 belong to M16; 8 adds the preset library; 9 spreads the card layout."""
         try:
-            assert SettingsSchemaConstants.CURRENT_SCHEMA_VERSION == 8
+            assert SettingsSchemaConstants.CURRENT_SCHEMA_VERSION == 9
         except Exception:
             raise
         finally:

@@ -1,6 +1,6 @@
 # DSP Research Dossier: WASAPI Loopback Synchronization, Asynchronous Clock-Drift Control & Adaptive Resampling
 
-> **Target ResonantAudio Subsystem**: `LoopbackReferenceService` + `WasapiLoopbackStream` + `WasapiSilentRenderKeeper` (`src/audio/loopback_reference_service/loopback_reference_service.py`) and `src/dsp_math/` ASRC/DLL Primitives (`ClockDriftConstants`, `PacketTimingDll`, `ClockDriftController`, `VariableRateResampler`) feeding `EchoCancellationNode` (`aec`) — **Milestone M11.2 (Step 1)**  
+> **Target Simply Voice Subsystem**: `LoopbackReferenceService` + `WasapiLoopbackStream` + `WasapiSilentRenderKeeper` (`src/audio/loopback_reference_service/loopback_reference_service.py`) and `src/dsp_math/` ASRC/DLL Primitives (`ClockDriftConstants`, `PacketTimingDll`, `ClockDriftController`, `VariableRateResampler`) feeding `EchoCancellationNode` (`aec`) — **Milestone M11.2 (Step 1)**  
 > **Status**: Complete · Imperative Reference for Implementation, Loopback Stability & Clock-Drift Immunity
 
 ---
@@ -61,7 +61,7 @@ At $\delta_{\text{clk}} = 100\text{ ppm}$ and $f = 4\text{ kHz}$, the echo path 
 
 Pawig, Enzner & Vary (2010) **[LB-1]**, Miyabe et al. (2015) **[LB-2]**, and Enzner et al. (2014) **[LB-3]** prove that **fractional asynchronous resampling (ASRC)** on one branch restores true time-invariant coherence so linear FDAF convergence recovers its full `30–40+ dB` ERLE ceiling.
 
-**Verified ResonantAudio Simulation (8 s pink voice-band noise `200–4000 Hz`, 20 ms room IR @ 15 ms delay, `+200 ppm` speaker skew, `EchoCancellationNode`)**:
+**Verified Simply Voice Simulation (8 s pink voice-band noise `200–4000 Hz`, 20 ms room IR @ 15 ms delay, `+200 ppm` speaker skew, `EchoCancellationNode`)**:
 
 | Loopback Architecture | True ERLE (4–8 s) | Telemetry ERLE | Divergence Resets | Estimated Delay |
 | :--- | :---: | :---: | :---: | :---: |
@@ -166,7 +166,7 @@ Unlike rational fixed-ratio polyphase resampling (`StreamingResampler`, rational
 
 ---
 
-## 5. Direct Mapping to ResonantAudio Classes, Modules & Architecture Rules
+## 5. Direct Mapping to Simply Voice Classes, Modules & Architecture Rules
 
 Strictly conforms to `tests/architecture/dependency_rules.py` (`src.dsp_math` imports only `src.dsp_core`) and `tests/architecture/test_module_layout.py` (strict one-class-per-file in `src/dsp_math/`, zero changes required to `LayoutRules.ALLOWED_MULTI_CLASS`):
 

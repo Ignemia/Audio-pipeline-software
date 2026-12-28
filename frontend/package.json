@@ -1,5 +1,5 @@
 {
-  "name": "resonant-audio-frontend",
+  "name": "simply-voice-frontend",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "version": "1.0.0",
@@ -12,6 +12,7 @@
   "scripts": {
     "check:standards": "python ../tools/check_frontend_standards/__init__.py",
     "typecheck": "npm --workspace=webapp run typecheck && npm --workspace=docs-deck run typecheck",
+    "test": "npm --workspace=webapp run test",
     "build": "npm --workspace=webapp run build && npm --workspace=docs-deck run build",
     "dev": "npm --workspace=webapp run dev",
     "dev:deck": "npm --workspace=docs-deck run dev"

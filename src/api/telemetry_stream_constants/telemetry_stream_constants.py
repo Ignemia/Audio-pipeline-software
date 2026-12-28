@@ -12,7 +12,7 @@ class TelemetryStreamConstants:
     EVENT_NAME: str = "telemetry"
     PACKET_VERSION: int = 1
     KEEPALIVE_COMMENT: str = "ping"
-    THREAD_NAME: str = "ResonantTelemetryStreamPublisher"
+    THREAD_NAME: str = "SimplyVoiceTelemetryStreamPublisher"
     HTTP_OK: int = 200
     HTTP_FORBIDDEN: int = 403
     HTTP_SERVICE_UNAVAILABLE: int = 503

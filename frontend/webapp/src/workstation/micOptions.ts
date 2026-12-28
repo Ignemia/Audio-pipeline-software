@@ -1,4 +1,4 @@
-// Microphone <option> labels shared by the Global Settings modal (#cfg-mic) and the Mic Input popup.
+// Microphone <option> labels shared by the Settings tab (#cfg-mic) and the Mic Input popup.
 import { LOW_QUALITY_MAX_HZ } from '../constants/micConstants';
 import type { AudioDeviceItem } from '../types/pipeline';
 

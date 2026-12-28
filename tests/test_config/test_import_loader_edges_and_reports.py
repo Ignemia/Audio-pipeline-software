@@ -11,6 +11,7 @@ from src.config import (
     SettingsImportConstants,
     SettingsImportReport,
     SettingsJsonKeys,
+    SettingsSchemaConstants,
     UserSettingsDocument,
 )
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
@@ -138,6 +139,29 @@ class TestTolerantImportEdgeAndReportMatrix:
             document = result.m_get_document()
             assert document is not None
             assert NodeIds.COMP in document.m_get_nodes()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_export_of_the_former_name_is_imported(self) -> None:
+        """A file exported as Resonant Audio merges like one of the current name."""
+        try:
+            result = self.__m_merge(
+                {
+                    "document_kind": "resonantaudio-settings",
+                    "exported_at_iso": "2026-11-01T10:00:00Z",
+                    "sections": ["nodes"],
+                    SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.SCHEMA_V8,
+                    SettingsJsonKeys.NODES: {
+                        NodeIds.GATE: {SettingsJsonKeys.PARAMS: {"thresh": -33.0}}
+                    },
+                }
+            )
+            assert result.m_result.m_is_ok()
+            assert result.m_get_params(NodeIds.GATE)["thresh"] == -33.0
+            assert result.m_get_count(ImportAction.REJECTED) == 0
+            assert "document_kind" in result.m_get_paths(ImportAction.SKIPPED)
         except Exception:
             raise
         finally:

@@ -1,6 +1,6 @@
 # DSP Research Dossier: Adaptive AEC Delay Re-Unlock & Echo-Path Shift Recovery
 
-> **Target ResonantAudio Subsystems**: `DelayLockSupervisor` (`src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py`), `BulkDelayEstimator` (`src/dsp_nodes/aec/bulk_delay_estimator/bulk_delay_estimator.py`), `AecConstants` (`src/dsp_nodes/aec/aec_constants/aec_constants.py`), and `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) — Milestone M11.2 (Step 2)  
+> **Target Simply Voice Subsystems**: `DelayLockSupervisor` (`src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py`), `BulkDelayEstimator` (`src/dsp_nodes/aec/bulk_delay_estimator/bulk_delay_estimator.py`), `AecConstants` (`src/dsp_nodes/aec/aec_constants/aec_constants.py`), and `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) — Milestone M11.2 (Step 2)  
 > **Status**: Complete · Imperative Reference for Implementation, Constants & Verification
 
 ---
@@ -38,7 +38,7 @@
   2. When a true delay shift occurs (hardware buffer jump, sample-rate change, speaker relocation, or out-of-tail reflection), ERLE collapses indefinitely ($< 2.5\text{ dB}$) and/or shadow divergence resets accumulate ($\Delta \text{div\_rst} \ge 1\text{–}2$) because no filter weight vector in the old window can model the shifted impulse response **[ADE-8]**.
 
 ### 2.3 WebRTC AEC3 Hierarchical Delay Hysteresis & Headroom Design — **[ADE-9]**
-- **Asymmetric Thresholds (`DelaySelectionThresholds`)**: WebRTC AEC3 (`echo_canceller3_config.h`, **[ADE-9]**) separates delay selection confidence into `.initial` (fast acquisition after startup/reset) vs. `.converged` (strict hysteresis once locked), analogous to ResonantAudio's `CORR_MIN_PSR / CORR_INIT_STREAK (4.5 / 2)` vs. `CORR_RELOCK_MIN_PSR / CORR_RELOCK_STREAK (5.5 / 3)`.
+- **Asymmetric Thresholds (`DelaySelectionThresholds`)**: WebRTC AEC3 (`echo_canceller3_config.h`, **[ADE-9]**) separates delay selection confidence into `.initial` (fast acquisition after startup/reset) vs. `.converged` (strict hysteresis once locked), analogous to Simply Voice's `CORR_MIN_PSR / CORR_INIT_STREAK (4.5 / 2)` vs. `CORR_RELOCK_MIN_PSR / CORR_RELOCK_STREAK (5.5 / 3)`.
 - **Downstream Health Feedback (`FilterAnalyzer` -> `RenderDelayController`)**: In AEC3 **[ADE-9]**, delay alignment is **not one-shot open-loop**; filter convergence and shadow/refined divergence feed back to allow matched-filter lag re-evaluation whenever filter consistency fails.
 - **Non-Destructive Alignment Continuity & Headroom (`delay_headroom_samples`)**: When re-unlocking to allow faster `.initial` acquisition sensitivity, the active delay line must **not** violently zero out `applied_delay` (which causes an audible jump and forces an immediate PBFDAF reset); instead it holds the current alignment until the next confirmed causal lag is locked, while leaving front headroom for late room reflections.
 
@@ -98,7 +98,7 @@ To resolve all 3 bugs while guaranteeing **zero** regression during genuine huma
 
 ---
 
-## 5. Direct Mapping to ResonantAudio Classes
+## 5. Direct Mapping to Simply Voice Classes
 
 - [`DelayLockSupervisor`](../../src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py) *(new single-class internal helper module, intentionally kept out of `aec/__init__.py` `__all__` to honor `LayoutRules.AEC_NAMES`)*: Encapsulates sample-rate-invariant hop conversion, dual-tier escalation `(allow_dtd_probe, trigger_unlock)`, healthy decay forgiveness, cooldown hysteresis, and in-tail confirmation reset (Rust 1:1 equivalent: `struct DelayLockSupervisor`).
 - [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): Declares all 9 Step 2 threshold/timing constants cleanly with zero inline magic numbers.

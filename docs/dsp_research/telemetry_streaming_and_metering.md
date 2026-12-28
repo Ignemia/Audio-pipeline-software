@@ -1,6 +1,6 @@
 # DSP Research Dossier: Telemetry Streaming (SSE) & Level Metering — Milestones 04 / 07
 
-> **Target ResonantAudio classes (planned, M04)**: `TelemetryStreamService`, `SseClientRegistry`, `SseClientChannel`, `SsePacketSerializer` in `src/api/`; consumer `frontend/webapp/src/workstation/wsBridge.ts`. Reused by the M13 VAD hook (13-003).
+> **Target Simply Voice classes (planned, M04)**: `TelemetryStreamService`, `SseClientRegistry`, `SseClientChannel`, `SsePacketSerializer` in `src/api/`; consumer `frontend/webapp/src/workstation/wsBridge.ts`. Reused by the M13 VAD hook (13-003).
 > **Status**: Streaming half complete (research for plan M04 v2). Metering/timing half (M07) added 2026-12-09 (section 5).
 > Full working dossier and source archive: `agent_memory/artifacts/dossiers/m04_telemetry_streaming/` (local, untracked).
 

@@ -2,6 +2,7 @@
 
 from typing import ClassVar
 
+from src import AppMetadata
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -61,7 +62,7 @@ class SettingsImportConstants:
         "File schema_version is not a whole number: parsed at the current version"
     )
     MSG_VERSION_FUTURE: str = (
-        "Settings file was created by a newer ResonantAudio schema version and was refused"
+        f"Settings file was created by a newer {AppMetadata.NAME} schema version and was refused"
     )
     MSG_MIGRATED: str = "File schema v{version} was upgraded to v{current} before merging"
     MSG_APPLIED: str = "Applied over the current value"

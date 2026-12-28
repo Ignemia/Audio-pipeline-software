@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { reactive } from 'vue';
 import { createPreset, fetchLibrary, parseLibrary, removePreset, updatePreset } from '../src/workstation/eqPresetApi.ts';
 import {
-  activePreset, builtinKey, curveFromState, curveOfKey, guardActivePreset, hiddenPresets, keyForOption, loadPreset, ownKey,
+  activePreset, builtinKey, curveFromState, curveOfKey, eqPresetName, guardActivePreset, hiddenPresets, keyForOption, loadPreset, ownKey,
   parsePresetKey, pitchesOf, pitchFor, pitchLabel, presetOptions, settleActivePreset,
 } from '../src/workstation/eqPresets.ts';
 import type { EqPresetCurve, EqPresetLibrary } from '../src/workstation/eqPresets.ts';
@@ -222,4 +222,15 @@ test('a refused or unreadable reply gives the backend\'s text, never a library',
     return fetchLibrary();
   });
   assert.equal((silent as { ok: boolean }).ok, false);
+});
+
+test('the graph card names the saved preset', () => {
+  const library = parseLibrary(reply())!;
+  const radio = library.presets.find((one) => one.id === 'radio')!;
+  const extreme = library.presets.find((one) => one.id === 'extreme')!;
+  assert.equal(eqPresetName(builtinKey(radio, 'low')), 'Radio');
+  assert.equal(eqPresetName(builtinKey(radio, null)), 'Radio');
+  assert.equal(eqPresetName(builtinKey(extreme, 'high')), 'Extreme');
+  assert.equal(eqPresetName(ownKey('mine')), 'My preset');
+  assert.equal(eqPresetName(undefined), 'Custom');
 });

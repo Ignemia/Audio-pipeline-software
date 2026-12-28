@@ -43,11 +43,15 @@ function slotsFor(count: number): number[] {
   return [50];
 }
 
+/**
+ * The pin's middle sits on the edge of the card, whatever size the style gives the pin. It is centred with
+ * `translate`, not `transform`: the pin states grow it with `scale`, which then leaves the middle in place.
+ */
 function dockStyle(side: DockSide, pct: number): Record<string, string> {
-  if (side === 'left') return { left: '-6px', top: `${pct}%`, transform: 'translateY(-50%)' };
-  if (side === 'right') return { right: '-6px', top: `${pct}%`, transform: 'translateY(-50%)' };
-  if (side === 'top') return { top: '-6px', left: `${pct}%`, transform: 'translateX(-50%)' };
-  return { bottom: '-6px', left: `${pct}%`, transform: 'translateX(-50%)' };
+  if (side === 'left') return { left: '0', top: `${pct}%`, translate: '-50% -50%' };
+  if (side === 'right') return { right: '0', top: `${pct}%`, translate: '50% -50%' };
+  if (side === 'top') return { top: '0', left: `${pct}%`, translate: '-50% -50%' };
+  return { bottom: '0', left: `${pct}%`, translate: '-50% 50%' };
 }
 
 // Legacy querySelector('.pin-in') on a 2-in node resolves to the main input element.

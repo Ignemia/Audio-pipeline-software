@@ -1,4 +1,4 @@
-"""ResonantAudio HTTP Control API & browser workstation serving subsystem."""
+"""Simply Voice HTTP Control API & browser workstation serving subsystem."""
 
 from src.api.api_package_info import ApiPackageInfo
 from src.api.api_response_keys import ApiResponseKeys
@@ -37,8 +37,8 @@ from src.api.output_routing_constants import OutputRoutingConstants
 from src.api.output_routing_controller import OutputRoutingController
 from src.api.profile_controller import ProfileController
 from src.api.recording_controller import RecordingController
-from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
 from src.api.settings_controller import SettingsController
+from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
 from src.api.spectrum_stream_constants import SpectrumStreamConstants
 from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.sse_client_channel import SseClientChannel
@@ -97,7 +97,7 @@ __all__ = [
     "OutputRoutingConstants",
     "OutputRoutingController",
     "RecordingController",
-    "ResonantHttpRequestHandler",
+    "SimplyVoiceHttpRequestHandler",
     "ProfileController",
     "SettingsController",
     "SpectrumStreamConstants",

@@ -1,21 +1,34 @@
-# ResonantAudio GUI Specification & Interaction Guide
+# Simply Voice GUI Specification & Interaction Guide
 
-This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **ResonantAudio**, establishing the reference specification for the **HTTP API-backed Vue 3 workstation GUI** (`frontend/webapp/`, ported from the archived `design/mockup_legacy/`) in the Python Proof of Concept and the production Rust implementation (`egui` / `egui_node_graph`).
+This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **Simply Voice**, establishing the reference specification for the **HTTP API-backed Vue 3 workstation GUI** (`frontend/webapp/`, ported from the archived `design/mockup_legacy/`) in the Python Proof of Concept and the production Rust implementation (`egui` / `egui_node_graph`).
 
 ---
 
 ## 1. Design Philosophy & Visual Language
 
-ResonantAudio adheres to a modern, dark, distraction-free Digital Audio Workstation (DAW) visual language inspired by Ableton Live, FL Studio Patcher, Blender Geometry Nodes, and DaVinci Resolve:
+Simply Voice adheres to a modern, dark, distraction-free Digital Audio Workstation (DAW) visual language inspired by Ableton Live, FL Studio Patcher, Blender Geometry Nodes, and DaVinci Resolve:
 
-- **Dark DAW Canvas**: Deep charcoal background (`#0c1017`) accented with a subtle dotted grid (`rgba(255, 255, 255, 0.05)`) providing precise spatial anchoring.
-- **Glassmorphic Paneling**: Frosted glass cards (`rgba(17, 24, 39, 0.85)` with `backdrop-filter: blur(12px)`) featuring subtle perimeter borders (`rgba(255, 255, 255, 0.08)`).
-- **Vibrant Audio Accents**:
-  - Master Audio Stream: Electric Indigo (`#5e72e4`) and Cyber Cyan (`#38bdf8`).
-  - Active Ambient Reference (ANC): Studio Amber (`#f59e0b`).
-  - Safe / Active Status: Emerald Green (`#10b981`).
-  - Dynamic Reduction / Warning / Disconnect: Crimson Red (`#ef4444`).
+- **Colours**: a dark violet background with pastel accents. Every colour, font and corner radius is a variable in `frontend/webapp/src/styles/sv-0-tokens.styl`; other style files use only these. Text on a pastel fill is dark (`--text-on-tile`).
+- **Font**: Roboto Mono everywhere, also on buttons and in lists. It ships with the app, so it works offline. In a small window the letters stand closer together, because each is equally wide. The game warning window is drawn by Windows and uses Segoe UI.
+- **Shapes**: single-line controls are pills (`--radius-pill`), setting cards and dialogs have large round corners.
+- **Dialogs**: title and a small close button on top, then Basic and Advanced as two tabs over the full width, the settings, and Cancel and OK at the bottom. A setting card shows its name on top and its value at the bottom right.
 - **Responsive Dynamic Scaling**: The layout natively scales from a compact minimum of $720 \times 480$ through standard $1280 \times 720$ up to $1600 \times 900+$ without clipping or control deformation.
+
+### Main views
+
+Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Compare**. The address keeps the open one (`#graph`, `#stats`, `#settings`, `#compare`), so reload and the back button work.
+
+- **Status bar** (every view): peak level of the monitored sound (`Output`), how long the filters need for one block of audio (`Filter time`), how much later the voice arrives than it was spoken (`Total delay`, see below), DSP health, and what the monitor plays. Clicking the last one returns to Master Output.
+- **Graph view**: round buttons add a node (bottom left), monitor and record (bottom right). A label appears above a button (in a small window beside it) only when it has something to say, for example the recording time.
+- **Total delay** is `voice_delay_ms` of `GET /api/state`, made by `VoiceDelayReporter`: the microphone stream's own delay (at least one block), the time the filters the sound runs through hold the voice back (a card that is not wired in or was switched off after a fault does not count; the Speech Gate keeps its lookahead even then), the computing time, and, while a virtual input is streaming, the sound waiting for it plus the delay of that device. The drivers report the device delays, so the real one can differ a little. No running sound, or no complete path to the virtual output, shows a dash. The first-start question gives the same number for OBS. The page reads it every 5 s, so the number follows a change after up to 5 seconds; it shows a dash while the app does not answer or cannot calculate it.
+- **Stats**: six tiles made from the live telemetry in `workstation/statsView.ts`. Every name with a dotted line explains itself when the mouse rests on it. A value nobody measured is a dash: the node is off or removed, no stream runs, the server is offline or no telemetry has arrived for two seconds. Below 670 px of height the tiles have the tight spacing of the small window, so that all rows stay inside their tile.
+- **Settings**: one page. Changes wait for **OK**; opening another view keeps the fields you changed (the others show the values in use), **Cancel** and Escape discard them. Escape never discards a node dialog that waits behind another view. Below 1100 x 800 the sections become tabs, so nothing scrolls.
+- **Compare** (`ComparePage.vue`): the saved takes on the left; play, A/B switch, both waveforms, measurements and the settings of the recording on the right. `#compare?id=<recording>` opens one take. `review.html?id=…`, the former page, forwards there. Below 1200 px width the measurements take three columns and the track heads show only the letter and the download sign.
+  - Space, A, B, T and L work only while Compare is open and no dialog is over it. Leaving it stops the playback and frees the sound device.
+  - The live monitor in the browser pauses while a take plays, then continues. A monitor played by the server keeps playing.
+  - **Compare ↗** in a node dialog opens Compare. The dialog waits with its unsaved changes until you return to the graph. An import, Reset Defaults, a profile or another application preset replaces the values of all nodes, so it closes the dialog without saving. A new detail level or microphone saved in Settings is taken into the dialog.
+  - In a small window or below 790 px of height the right side has the tabs **Sound** and **Details**. Only the list of takes scrolls.
+- **Test environment bar**: above the window and only with `--test-env`. It holds the window sizes, simulated PCs and the preset, mode and environment labels.
 
 ---
 
@@ -25,29 +38,76 @@ The processing pipeline is rendered as an interactive 2D node editor on an infin
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  ● Noise Gate                             [ ACTIVE ]    ✕  │  ◄ Header: Type, Status Pill, Close
+│ (🎧) Noise Gate                                   [ GATED ] │  ◄ Header in the category colour: monitor button, name, badge
 ├─────────────────────────────────────────────────────────────┤
-│  Threshold:                                -42.0 dB         │  ◄ Primary Readout / Slider
-│  Release:                                    120 ms         │  ◄ Secondary Parameter
-│  Gain Reduction:                           [████░░░]        │  ◄ Real-Time Activity Bar
+│  Threshold:                                       -40.3 dB  │  ◄ Up to three values
+│  Release:                                            90 ms  │
+│  ▬▬▬▬▬▬▬▬▬▬▬▬▬                                              │  ◄ Live bar (Mic Input, Virtual Output, Speech Gate)
 └─────────────────────────────────────────────────────────────┘
   [■ Input Pin (Square)]                 [● Output Pin (Circle)]
 ```
 
+Cards are 240 × 150 px. In a window below 960 × 580 px they are drawn at 150 × 92 px and closer together (`workstation/windowLayout.ts`), so the default graph fits 720 × 480 without scrolling. The saved places do not change.
+
+A filled monitor button means the node is heard in the monitor. `LOCKED` or a fault replaces the badge. A name is never cut off: beside a long badge it takes two lines, and a long value of a card with a free row does the same. Negative numbers on the cards, Stats, the status bar and the take numbers in Compare are written with the minus sign U+2212 (`workstation/minusSign.ts`).
+
 **Bypass (Task 10-002)**: the card shows the new state at once. For High-Pass, Noise Gate, Compressor, Limiter and Echo Cancellation the sound follows with a 20 ms fade; switching on can first wait for the node's delay to fill (at most 20 ms in the default chain, rounded up to whole audio blocks). The other nodes switch immediately.
 
-**As-built live strip (node card footer)**: the Mic Input (`input`) and Virtual Output (`output`) cards drop their bottom border and instead show a flush 3 px live peak-level strip along the bottom, clipped inside the card (overflow hidden, rounded corners) (same `peak_dbfs` source and -80…0 dBFS scale as the popup `IoLiveMeter`) that reveals a fixed green → yellow → red gradient from the left, so the visible colour tracks loudness. The Speech Gate (`speech_gate`) card shows the same clipped bottom strip in solid (non-gradient) colour: green when `speech_active` is true (gate open), red when false (gate closed), nothing drawn when no telemetry, green while bypassed (audio passes). Built in `nodeCardStats.ts` (`CardView.meter`) and `NodeCard.vue`.
+**Live bar**: Mic Input and Virtual Output show the peak level (`peak_dbfs`, -80 to 0 dBFS, the same as in their dialogs) as a 4 px bar that changes from green to yellow to red. Speech Gate shows a full bar: green when open or bypassed, red when closed, none without telemetry. Built in `nodeCardStats.ts` (`CardView.meter`) and `NodeCard.vue`.
 
 ### 2.1 Free 2D Node Drag-and-Drop
 - Every node card can be freely dragged across the 2D plane with immediate real-time cable repositioning.
 - Card coordinates are persisted in `nodePositions[nodeId]` and saved with workstation presets.
 - Cards maintain safe boundaries preventing placement beyond the visible canvas margins.
+- Default places are a grid of 4 columns (57, 340, 623, 906) and 3 rows (40, 234, 428), filled in signal order: the first row left to right, the second right to left. Older layouts are moved apart once (settings schema 9).
 
 ### 2.2 Interactive Cable Rewiring
-- **Drag-to-Connect**: Click and drag from an output pin; a live dashed wire follows the pointer. Hovering over a valid input socket highlights it in green (`#4ade80`). Releasing mouse connects the nodes.
+- **Drag-to-Connect**: Click and drag from an output pin; a live dashed wire follows the pointer. Hovering over a valid input socket highlights it in green. Releasing mouse connects the nodes.
 - **Click-to-Connect**: Click an output pin to enter connect mode; click any target input pin to finalize connection.
-- **Click-to-Disconnect**: Every cable features an expanded 20px transparent hitbox. Hovering turns the cable into warning crimson (`#ef4444`) with an interactive `✕ Click wire to disconnect` tooltip; clicking instantly tears down the link.
+- **Click-to-Disconnect**: Every cable features an expanded 20px transparent hitbox. Hovering turns the cable into the warning red with an interactive `✕ Click wire to disconnect` tooltip; clicking instantly tears down the link.
 - **Topological DAG Safety**: Feedback loops and recursive connections are blocked dynamically, maintaining strict Directed Acyclic Graph (DAG) integrity.
+
+### 2.3 Right-Click Menu (provisional)
+
+| Right click on | Actions |
+|---|---|
+| A node | Open settings, Turn off / Turn on, Add to monitor / Remove from monitor, Disconnect, Remove |
+| Empty canvas | Add node, Auto-Arrange, Reset Wires |
+
+- Mic Input and Virtual Output cannot be removed. Nodes locked by the test environment have no menu. **Disconnect** is missing when a node has no wires.
+- **Turn off** / **Turn on** is saved like the switch in the dialog and sets the application preset to Custom.
+- The menu closes on Escape, Tab, a click elsewhere, scrolling and a change of view. The arrow keys move through it.
+- It replaces the × button on the cards. `constants/contextMenu.ts` decides the entries, `workstation/contextMenu.ts` runs them and `ContextMenu.vue` only draws them, so the final design can replace it alone.
+
+### 2.4 Node Settings Dialog and Its Tabs
+
+`NodeModal.vue` shows the title, the **Basic** and **Advanced** tabs, the preset, the node's panel, and **Cancel** and **OK**. Every tab row of the app (`TabRow.vue`) moves with the arrow keys.
+Many panels group their cards in a second row of tabs (`SubTabs.vue`; the tabs are listed in `constants/nodeSubTabs.ts`):
+
+| Node | Basic | Advanced |
+|---|---|---|
+| Mic Input | Input, Signal | Input, Signal |
+| Noise Gate | no tabs | Levels, Timing, Detection |
+| Echo Cancellation | Echo, Reverb | Echo, Suppression, Reverb |
+| Speech Gate | Detection, Timing | Detection, Timing, Output |
+| AI Denoise | Processing, Models (Performance while the GPU priority box is shown) | Processing, Models, Performance |
+| Compressor | no tabs | Levels, Timing, Detection |
+| Peak Limiter | no tabs | Levels, Timing |
+| Virtual Output | no tabs | Routing, Levels |
+| ANC Mic Input | Source, Alignment | Device, Signal |
+| ANC Filter | Cancellation, Alignment | Algorithm, Tuning |
+
+High-Pass and Graphic EQ have no second row.
+
+- Live values are above the tabs. In a window below 960 px wide or 740 px high a node dialog has tight spacing and the live
+  values are the last tab, **Live**; the same where the pages would not fit. A node without tabs then gets **Settings** and
+  **Live**. No dialog scrolls at 1200 × 800 or 720 × 480. In the tight layout hidden equalizer presets are a list in the preset
+  row, a refused preset change is a message there, the reason a preset list did not load is the tooltip of the list,
+  and the command for the NPU download is on the **Models** tab of AI Denoise.
+- The speech detector's model card is at the top of Detection. In a small window, or while the model is not installed,
+  it is the tab **Model**.
+- The cards of a closed tab stay in the page, so their live values and element ids keep working. The left and right arrow keys
+  switch tabs. A node keeps its open tab until the page is reloaded.
 
 ---
 
@@ -55,8 +115,8 @@ The processing pipeline is rendered as an interactive 2D node editor on an infin
 
 ### 3.1 Geometric Shape Grammar
 To make signal flow universally identifiable at a glance without reading text labels:
-- **Input Sockets = Square ($\square$)**: $10\text{px} \times 10\text{px}$ square with subtle $2\text{px}$ beveled corners (`.pin-in`, `.pin-shape-square`). Symbolizes a receiving terminal / sink.
-- **Output Sockets = Circle ($\bigcirc$)**: $12\text{px} \times 12\text{px}$ circular jack (`.pin-out`, `.pin-shape-circle`). Symbolizes an emitting source / transmitter.
+- **Input Sockets = Square ($\square$)**: $12\text{px} \times 12\text{px}$ square with subtle $2\text{px}$ beveled corners (`.pin-in`, `.pin-shape-square`). Symbolizes a receiving terminal / sink.
+- **Output Sockets = Circle ($\bigcirc$)**: $14\text{px} \times 14\text{px}$ circular jack (`.pin-out`, `.pin-shape-circle`). Symbolizes an emitting source / transmitter.
 
 ### 3.2 Adaptive Multi-Edge Pin Docking
 Pins do not stay statically locked to the left and right edges. They dynamically adapt to the physical 2D layout of connected cards:
@@ -86,8 +146,8 @@ When multiple pins dock to the **same edge** of a node card (for example, Graphi
 - **Slot Distribution Formula**:
   - $1\text{ Pin}$: Centered at $50\%$.
   - $2\text{ Pins}$: Slot 1 at $28\%$, Slot 2 at $72\%$.
-    - On an $85\text{px}$ vertical edge: yields a **$37.4\text{px}$ clear vertical separation**.
-    - On a $210\text{px}$ horizontal edge: yields a **$92.4\text{px}$ clear horizontal separation**.
+    - On the $150\text{px}$ high side edge of a card: the two centres are **$66\text{px}$** apart.
+    - On the $240\text{px}$ wide top or bottom edge: the two centres are **$105.6\text{px}$** apart.
   - $3\text{ Pins}$ (e.g. ANC dual-in + out): Slots at $22\%$, $50\%$, $78\%$.
 - Prevents sockets from ever stacking on top of one another.
 
@@ -97,8 +157,8 @@ When multiple pins dock to the **same edge** of a node card (for example, Graphi
 - **Clamped Forward Tension**: For adjacent nodes ($\Delta x < 40\text{px}$), tension scales down proportionally ($T \le \Delta x \times 0.45$). This guarantees **zero pretzel knots or self-overlapping loops** between closely spaced nodes (e.g. Compressor $\to$ Graphic EQ).
 - **Inter-Row Channel Routing**: Multi-row wraps drop through the empty space between rows rather than slicing diagonally through other node cards.
 - **Color Coding**:
-  - Main Vocal Stream: Solid Electric Indigo (`#5e72e4`) with cyan glow.
-  - ANC Ambient Reference: Warm Studio Amber (`#f59e0b`) with animated dashed pattern (`6 3`).
+  - Main Vocal Stream: solid line in `--wire-color`.
+  - ANC Ambient Reference: `--status-amber` with animated dashed pattern (`6 3`).
 
 ---
 
@@ -112,7 +172,7 @@ Popup of node `eq`; layout as in the mockup. The signal behaviour is in `DSP_SPE
 - **Curve type (Advanced):** monotone spline (default), Catmull-Rom, B-spline, polyline, circular arcs, tangent
   handles. In the last, each point shows two opposite gray handles that set its slope. A handle ends before the
   neighbouring point and inside the plot; a press takes the closest point or handle.
-- **Faders:** thin track with a short line as the handle in the accent colour, red when the band is removed.
+- **Faders:** the same slider as everywhere else in the app, upright, red when the band is removed.
 - **Presets:** a preset is a complete curve of 15 bands; output gain and the locks stay. **Pitch configuration**
   (Low / General / High, or Very deep / Very high) fits some of them to the user's own voice. Any manual change of
   the curve selects "Custom", which can be saved under a name, renamed and deleted. Every preset except Flat can be
@@ -171,14 +231,14 @@ To eliminate volume jumps between soft whispers and loud gaming screams, the dyn
 
 ### 5.2 Compressor Popup (`#node-comp`, `frontend/webapp/src/components/panels/PanelComp.vue`)
 - **Basic Mode — "Dynamic Vocal Normalizer" card** (animated by `startCompAnimation()`): a three-zone lane (`Whispers` / `Target Window` / `Yells / Screams`) whose live bar tracks `node_metrics.comp.custom_metrics.output_dbfs` (falling back to the pipeline `output_rms_dbfs`), a `#norm-status-pill` seeded `● Uniform Output` and reading `● Compressing` when `gain_reduction_db < -0.3 dB` / `● Live Signal` otherwise, and four telemetry pills — **Whisper Lift** ← `whisper_boost_db`, **Scream Tamed** ← `gain_reduction_db`, **Target Vocal Level** ← `targetVol`, **Momentary Loudness** (`#telem-comp-lufs`) ← `momentary_lufs`. The LUFS pill renders `Silence` at or below the GUI display gate `CompressorUiConstants.LUFS_SILENCE_GATE = -70.0` and `-- LUFS` before the first snapshot (the backend `KWeightingLoudnessMeter` itself floors at `DspBaseConstants.SILENCE_DBFS = -120.0`).
-- **Basic Mode macros**: `🌙 Boost Whispers` (`whisperBoost`, `0–12 dB` in `0.5` steps; label tags `Gentle` < `4` ≤ `Moderate` < `8` ≤ `Heavy`), `🛡️ Limit Yells & Screams` (`yellTame`, `0–100 %` in `5` steps; `Balanced` < `45` ≤ `Heavy` < `75` ≤ `Iron Clamp`, with the readout echoing the resolved ratio as `x.x:1`), and `🔊 Target Output Volume` (`targetVol`, `-12 … +12 dB` in `0.5` steps with `Soft (-6 dB)` / `Discord / Stream (0 dB)` / `YouTube Loud (+3 dB)` / `Max Broadcast (+6 dB)` chips).
+- **Basic Mode macros**: `Boost Whispers` (`whisperBoost`, `0–12 dB` in `0.5` steps; label tags `Gentle` < `4` ≤ `Moderate` < `8` ≤ `Heavy`), `Limit Yells & Screams` (`yellTame`, `0–100 %` in `5` steps; `Balanced` < `45` ≤ `Heavy` < `75` ≤ `Iron Clamp`, with the readout echoing the resolved ratio as `x.x:1`), and `Target Output Volume` (`targetVol`, `-12 … +12 dB` in `0.5` steps with `Soft (-6 dB)` / `Discord / Stream (0 dB)` / `YouTube Loud (+3 dB)` / `Max Broadcast (+6 dB)` chips).
 - **GUI-side macro echo**: each macro drag recomputes `thresh` / `ratio` / `attack` / `makeup` through `applyCompSimpleMacros()` → `CompressorMacroUiMapper.resolveBasic()`, an exact port of the backend `CompressorMacroMapper.resolve_basic()` driven by the mirrored `CompressorConstants.BASIC_*` values: `thresh = -16 - 0.06 · yellTame`, `ratio = 2 + 2·ytₙ + 4·ytₙ²` (quadratic, `ytₙ = yellTame/100`), `attack = 22 - 18·ytₙ`, and `makeup = clamp(0.75·GR_nom + 1.5 + targetVol, 0, 18)` where `GR_nom` is the `SoftKneeGainComputer.compute_nominal_gr_db()` port evaluated at the `-18 dBFS` nominal speech anchor. `whisperBoost` drives only the upward engine and never the downward threshold, matching the backend; all four echoes are rounded to one decimal. Legacy states that carry Advanced DSP params without macros are back-filled by `deriveCompSimpleFromDsp()`, which inverts the quadratic ratio (`yellTameFromRatio()`). In Basic Mode the backend re-derives those four values from the macros every block, so the echoed numbers stay informational until the node is switched to Advanced Mode; each drag clears the preset dropdown selection (`clearPresetDropdownSelection()`).
 - **Advanced Mode grid**: `Threshold` (`-60 … 0 dB`, `0.1` step), `Ratio` (`1 … 20:1`, `0.1`), `Soft Knee Width` (`0 … 20 dB`, `0.5`), `Attack Time` (`0.5 … 100 ms`, `0.5`), `Release Time` (`10 … 1000 ms`, `5`), `Makeup Gain` (`-12 … 24 dB`, `0.5`), `Lookahead Buffer` (`0 … 5 ms`, `0.5`), plus the four previously unexposed backend parameters: `Level Detector Mode` (`detectMode`, segmented `RMS Envelope (Vocal Smooth)` / `Peak Detector (Transient Fast)`), `RMS Integration Window` (`rmsWindowMs`, `2 … 30 ms`, `0.5`), `Sidechain High-Pass` (`sidechainHpfHz`, `0 … 250 Hz`, `5`) and `Adaptive Release (PDR)` (`autoRelease`, segmented `On (Adaptive)` / `Off (Fixed)` via `applyPopupToggle`). Every range mirrors `CompressorConstants.MIN_*` / `MAX_*`.
 - **Advanced Mode live telemetry card** (`NodeLiveReadoutBuilder.compCard()`, `.dsp-live-card`): `Momentary Loudness (M)`, `Gain Reduction`, `Detector Input` ← `input_dbfs`, `Node Output` ← `output_dbfs` and `Effective Curve` ← `effective_thresh_db · effective_ratio`, behind a state LED cycling `COMPRESSING` / `WHISPER LIFT` / `TRACKING` from `is_compressing` / `is_boosting_whispers`. `NodeTelemetryReadoutPresenter.updateComp()` refreshes it from the `160 ms` `GET /api/telemetry/snapshot` poll (`Phase2WorkstationBridge.TELEMETRY_POLL_MS`), with `-- dB` / `-- dBFS` / `-- LUFS` / `--` placeholders while no reading exists.
 
 ### 5.3 Limiter Popup (`#node-limiter`, `frontend/webapp/src/components/panels/PanelLimiter.vue`)
 - **Basic Mode — "Brickwall Peak & Scream Guard" card** (animated by `startLimiterAnimation()`): a live peak bar and the `#scream-ceiling-marker` sharing **one** `-24 … 0 dBFS` lane scale (`LimiterUiConstants.METER_MIN_DB` / `METER_MAX_DB`, mapped by `dbToMeterPct()` and clamped to `2 – 99 %`), so the bar tip is directly comparable with the ceiling tag. The live peak prefers the node's own `output_true_peak_dbtp` and falls back to the pipeline `output_peak_dbfs`; the bar is clipped to the ceiling position. `#scream-blocked-badge` flips from `● Ceiling Protected` to `🛡️ Scream Blocked (-X.X dB)` when `node_metrics.limiter.custom_metrics.is_limiting` is set or the live peak comes within `0.1 dB` of the ceiling, showing `|gain_reduction_db|` when telemetry carries it and `peak - ceiling` otherwise. Telemetry pills: **Scream Ceiling** (`#telem-lim-ceil`), **Lookahead** (`x.x ms (Zero Clip)`), **Ear Protection** (`100% Guaranteed`).
-- **Basic Mode controls**: `🛑 Maximum Scream Ceiling` slider on the backend range `-12 … 0 dBFS` (`0.1` step, `LimiterUiConstants.MIN_CEILING_DB` / `MAX_CEILING_DB` from `LevelStageConstants.LIMITER_MIN_CEILING_DB`) with four chips built from the distinct preset ceilings, deepest first — `Headphones (-3.0)`, `Opus / Discord (-1.5)`, `Gamer / Broadcast (-1.0)`, `Loud Max (-0.3)` (`LimiterPresetUiCatalog.CEILING_CHIPS`) — and the `⚡ Yell Clamp Reaction & Recovery` segmented toggle (`⚡ Fast (Gaming / Screams)` = `Instant (35 ms)`, `🎙️ Smooth (Radio / Podcast)` = `Smooth (75 ms)`), each annotated with its recovery behaviour.
+- **Basic Mode controls**: `Maximum Scream Ceiling` slider on the backend range `-12 … 0 dBFS` (`0.1` step, `LimiterUiConstants.MIN_CEILING_DB` / `MAX_CEILING_DB` from `LevelStageConstants.LIMITER_MIN_CEILING_DB`) with four chips built from the distinct preset ceilings, deepest first — `Headphones (-3.0 dBFS)`, `Opus / Discord (-1.5 dBFS)`, `Gamer / Broadcast (-1.0 dBFS)`, `Loud Max (-0.3 dBFS)` (`LimiterPresetUiCatalog.CEILING_CHIPS`) — and the `Yell Clamp Reaction & Recovery` segmented toggle (`Fast (Gaming / Screams)` = `Instant (35 ms)`, `Smooth (Radio / Podcast)` = `Smooth (75 ms)`), each annotated with its recovery behaviour.
 - **Live limiter telemetry card** (`NodeLiveReadoutBuilder.limiterCard()`, rendered in **both** Basic and Advanced): input / output true peak in dBTP, `Headroom to 0 dBFS` in dB, gain reduction in dB and a `LIMITING` / `TRANSPARENT` LED, driven by `NodeTelemetryReadoutPresenter.updateLimiter()` from the same `160 ms` `GET /api/telemetry/snapshot` poll; absent metrics render `-- dBTP` / `-- dB`.
 - **Advanced Mode grid**: `Ceiling` (`-12 … 0 dBFS`, `0.1`), `Release Time` (`10 … 500 ms`, `5`), `Lookahead Buffer` (`0.5 … 5 ms`, `0.1` — the full backend span, no longer truncated at `3 ms`), `Peak Hold Time` (`holdMs`, `0 … 5 ms`, `0.05`), the `True-Peak 4× ISP Guard` segmented toggle (`True-Peak On` / `Off`) and `Adaptive Release (PDR)` (`autoRelease`, `On (Adaptive)` / `Off (Fixed)`), the last two wired through `applyPopupToggle(…, 'adv')`. `holdMs` and `autoRelease` are no longer preset-only.
 - **Reaction mode is a preset**: switching `fast` ↔ `smooth` applies the whole `release` / `lookahead` / `holdMs` triple from `LimiterUiConstants.reactionTiming()` (`fast` = `35 ms` / `1.5 ms` / `0.5 ms`, `smooth` = `75 ms` / `3.0 ms` / `1.0 ms`, mirroring `LimiterConstants.FAST_*` / `SMOOTH_*`) on the backend, and a full-state save that merely echoes the current timing values no longer blocks the switch (`PeakLimiterNode._is_timing_echo`).
@@ -188,7 +248,7 @@ When `window.phase2Bridge` is absent or offline, both dynamics cards fall back t
 
 ### 5.5 As-Built: DSP Health Display (M12 Task 12-002B **Part B**, shipped)
 `GET /api/state` returns `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}` (a node's circuit breaker auto-bypasses it after `8` consecutive failed blocks, and the limiter fails safe to a hard clamp instead of passing peaks through). `Phase2WorkstationBridge.init()` reads both keys during `loadInitialState()` and then refreshes them every `DSP_HEALTH_POLL_MS = 5000` ms via `refreshDspHealth()`, handing them to `DspHealthPresenter.apply()`:
-- **Global pill** (`#dsp-health-pill` with `#dsp-health-dot` / `#dsp-health-label`, next to the backend-live and environment pills): `DSP Healthy` (`.is-ok`, green), `DSP Faults: N` (`.is-warn`, amber, when `dsp_errors.count` > 0 but nothing is degraded; N is the total of contained node failures plus whole blocks dropped by an error no node contained) or `DSP Degraded (N)` (`.is-degraded`, red pulsing, counting auto-bypassed plus failing nodes), each carrying a multi-line tooltip with the affected node ids, consecutive worker errors, the DSP error total (`dsp_errors.count`) and `last_error`. Per-node state shows on the node badges (`RECOVERED` / `FAULT` / `AUTO-BYPASS`). Disabled nodes and nodes outside the active chain are never listed as bypassed or failing and show no badge; faults of the audition clones of the current selection are listed as `<node id> (audition)` and do not add to `dsp_errors.count`.
+- **Status bar text** (`#dsp-health-pill` with `#dsp-health-label`, coloured text in the status bar, no dot): `DSP Healthy` (`.is-ok`, green), `DSP Faults: N` (`.is-warn`, amber, when `dsp_errors.count` > 0 but nothing is degraded; N is the total of contained node failures plus whole blocks dropped by an error no node contained) or `DSP Degraded (N)` (`.is-degraded`, red pulsing, counting auto-bypassed plus failing nodes), each carrying a multi-line tooltip with the affected node ids, consecutive worker errors, the DSP error total (`dsp_errors.count`) and `last_error`. Per-node state shows on the node badges (`RECOVERED` / `FAULT` / `AUTO-BYPASS`). Disabled nodes and nodes outside the active chain are never listed as bypassed or failing and show no badge; faults of the audition clones of the current selection are listed as `<node id> (audition)` and do not add to `dsp_errors.count`.
 - **Per-node canvas badges**: `.node-fault-badge` on the affected `.audio-node` header reading `AUTO-BYPASS` (breaker open), `FAULT` (failing now, breaker not yet tripped) or `RECOVERED`, with an amber (`.node-faulted`) or red-and-dimmed (`.node-fault-bypassed`) card outline and a `last_error` tooltip including the node's `total_failures`. Node ids are resolved through `ALL_CANVAS_NODES` → `_toDomNodeId()`.
 - **Fail-safe**: `applyDspHealth(null, null)` on `file:` protocol, on a failed `/api/health` probe or on any `GET /api/state` error hides the pill and strips every badge, so a missing payload can never masquerade as a health verdict.
 
@@ -199,7 +259,7 @@ What remains open here is narrower: a hydration failure (`PUT /api/settings`, `P
 
 ## 6. Hardware Tier Environment Simulator & AI Denoise Panel
 
-The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) only changes preview hints. AI Denoise always uses the hardware that is really there.
+In the test environment bar, the **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) only changes preview hints. AI Denoise always uses the hardware that is really there.
 
 **AI Denoise popup** (`PanelDenoise.vue`, `DenoiseLiveCard.vue`, `DenoiseDeviceCard.vue`, `DenoiseModelCard.vue`; data from `GET /api/denoise/status`, polled every 2 s while open):
 
@@ -210,8 +270,8 @@ The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) 
 - The canvas card shows Engine, Status (Running, Resting, Starting, Paused: PC too slow, Not active, Problem, Off) and Strength.
 - While the speech gate is closed the status says **Resting while you are silent**. Without a speech gate before it, a hint explains what that would save.
 - Advanced adds: "When the PC can't keep up" (let the mic through / mute), extra stability buffer, processing time and late audio. Basic and Advanced show the Inworld row (installed, why it is unavailable, the install command) when Inworld can run on the chosen device.
-- **Prioritize denoise on GPU scheduler** (tick box, Basic and Advanced, only when noise removal runs on the card the game uses): on by default for Inworld and FastEnhancer-M, off for FastEnhancer-S. It explains why it is on or off and what each state means for the voice and the game.
-- Application Settings has **Warn me when a game starts…** (`game_warning`, on by default).
+- **Prioritize denoise on GPU scheduler** (tick box on the Performance tab, Basic and Advanced, only when noise removal runs on the card the game uses): on by default for Inworld and FastEnhancer-M, off for FastEnhancer-S. It explains why it is on or off and what each state means for the voice and the game.
+- The Settings tab has **Warn me when a game starts…** (`game_warning`, on by default).
 - Below the model select a line says that one model stays loaded and that another choice restarts the app once it is saved; it turns amber while such a choice is open. When a needed restart is refused or fails, the line says why instead. The page reloads its settings after the restart ("The app restarted").
 - If Windows refuses the GPU priority the panel says "Windows did not allow this, so your game goes first."
 
@@ -223,11 +283,11 @@ The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) 
 | Switch to a smaller model (purple) | Ctrl+Shift+F10 | saves FastEnhancer-S and restarts the app; the microphone pauses for a few seconds |
 | Don't show me this warning again (red) | Ctrl+Shift+F11 | turns `game_warning` off |
 
-The first two share a line, the red button fills the line below. `GameWarningPainter` draws the window (440 x 240 at 96 dpi, scaled to the screen) in the colours of `ws-1-shell-canvas-nodes.styl`. It never takes the keyboard focus and closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
+The first two share a line, the red button fills the line below. `GameWarningPainter` draws the window (440 x 240 at 96 dpi, scaled to the screen) in the colours of `sv-0-tokens.styl`. It never takes the keyboard focus and closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
 
 ### First-start question (`ProfilePicker.vue`)
 
-A new installation asks **What do you mostly do?** once. The answer sets up the whole chain with existing nodes and settings; sound devices, noise removal model and device stay. **Keep my settings** closes it for good. Application Settings opens it again with **Set up for what I do…**. People who already have saved settings are not asked.
+A new installation asks **What do you mostly do?** once. The answer sets up the whole chain with existing nodes and settings; sound devices, noise removal model and device stay. **Keep my settings** closes it for good. **Set up for what I do…** on the Settings tab opens it again. People who already have saved settings are not asked.
 
 | Choice | Chain between microphone and output |
 | :--- | :--- |
@@ -263,27 +323,28 @@ The workstation supports dual-microphone acoustic cancellation for high-noise en
   - Input 2 (`pin-in-anc`): Room noise reference stream.
   - Output (`pin-out`): Real-time acoustic phase subtraction clean vocal stream.
 - **Dependency Guard**: `ANC Filter` cannot be added to the canvas unless `ANC Mic Input` is active.
-- **Visual Cable Identity**: The ANC reference cable is rendered in glowing Studio Amber (`#f59e0b`) with animated dashed line styling.
+- **Visual Cable Identity**: The ANC reference cable is rendered in `--status-amber` with animated dashed line styling.
 
 ---
 
 ## 8. Dynamic Node Catalog & Canvas Toolbar
 
-A circular floating `+` button in the bottom-left canvas corner opens a glassmorphic drop-up catalog:
+A circular floating `+` button in the bottom-left canvas corner opens the add node menu (`constants/addNodeMenu.ts`):
 - **Audio Processing Nodes**: Categorized list of all available filters with active badges and one-click add/remove toggles.
+- **Not available**: nodes that cannot be added now, with the reason. The ANC Filter needs the ANC Mic Input; nodes locked by the test environment are here too.
 - **Canvas & Graph Tools**:
   - **`📐 Auto-Arrange`**: Automatically aligns nodes into clean, logical signal tiers with standardized spacing.
   - **`🔄 Reset Wires`**: Restores optimal default DAG patch cables with zero spaghetti crossing.
 
 ### 8.1 As-Built: Speech Gate (VAD) Node (M13 Task 13-001)
 
-- **Catalog entry**: `🗣️ Speech Gate (VAD)` in *Vocal Processing Chain*, directly after `Noise Gate`. Since 2026-12-08 it is **in the default chain** (user-requested base flow `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output`, `eq` since M14, default layout: top row input · gate · aec · hpf · speech gate, second row output · comp · limiter, read right to left, `eq` below them); when removed, `+ Add` splices it back after `hpf` (canonical order `… gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`). Card `#node-speech-gate`, default position `(975, 70)`, badge `VAD` / `OBSERVE` / `BYPASS`, switched live by telemetry to `SPEECH` / `SILENT` / `FAULT`; rows show the detector (Silero / Heuristic) and lookahead.
+- **Catalog entry**: `🗣️ Speech Gate (VAD)` in *Vocal Processing Chain*, directly after `Noise Gate`. Since 2026-12-08 it is **in the default chain** (user-requested base flow `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output`, `eq` since M14, default places in section 2.1); when removed, `+ Add` splices it back after `hpf` (canonical order `… gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`). Card `#node-speech-gate`, default position `(906, 234)`, badge `VAD` / `OBSERVE` / `BYPASS`, switched live by telemetry to `SPEECH` / `SILENT` / `FAULT`; rows show the detector (Silero / Heuristic) and lookahead.
 - **Popup (`PanelSpeechGate.vue`)**: the **"Singing Opens Gate"** toggle is the first card in both modes (Q5). Basic: live card, `Speech Sensitivity` 0–100, `Minimum Voice Level` (`minLevelDb`, −80 = Off … −10 dBFS, default −50) `Minimum Speech Time` (`onsetMs`, log-scaled 20 ms – 3 s, default 40 ms) and `Close Delay` (`hangoverMs`, 100–1500 ms; plan 13-001b, 2026-12-08). The card's Detector row shows the detector actually running (`vad_backend` telemetry), so a Silero → heuristic fallback is visible (mirrors the backend macro `on = 0.80 − 0.60·s/100`, `off = max(0.01, on − 0.15)`), `Mute Non-Speech` / `Detect Only (Pass Audio)` and `Lookahead (Pre-Roll)` as a log-scaled slider `20 ms – 4 s` applied on release (default `120 ms`, plan 13-001c). Advanced: detector backend, open/close probability (close capped at open − 0.05), the same lookahead slider (20 ms – 4 s), hangover, minimum hold, onset debounce, fade in/out, smoothing, closed floor, fail policy and push-to-talk release alignment. Editing a preset-owned value sets `preset: 'custom'`.
 - **Presets**: `Conversation`, `Noisy Desk`, `Whisper Sensitive`, `Fast Push-to-Talk`, a 1:1 mirror of `SpeechGatePresetCatalog`. `Whisper Sensitive` also sets `minLevelDb` back to `-50 dBFS`, because a raised level condition keeps whispers out (`KD-018`).
 - **Sending changes (all node popups)**: updates of one node go out in the order they were made. A refused option jumps back to the last accepted value without touching the others. OK waits for open replies; Cancel sends the state from when the popup was opened (`KD-048`, `KD-051`).
 - **Node card detector row**: shows the running detector; when the chosen detector's model is not loaded it reads `<detector> (fallback)` in amber (`KD-016`).
 - **Live card (`SpeechGateLiveCard.vue`)**: speech-probability bar with open/close markers, a second **Live Input Level** bar (−80…0 dBFS, `input_level_dbfs`) with the minimum-level marker, the stays-open marker 6 dB below it and a `LOUD ENOUGH` / `TOO QUIET` / `OFF` pill (`level_gate_open`), FSM state pill (`SILENT` / `ONSET` / `ACTIVE` / `HANGOVER` / `WARM-UP` / `FAULT`), backend, decision latency, inference time, and banners for a detector fault, a missing Silero model (heuristic fallback, with the `tools/model_fetcher` hint) and onset-clip risk. An in-panel "Download Silero model" button waits for the health/model API.
-- **Model & hook card (`SpeechGateModelCard.vue`, Tasks 13-001d / 13-003, 2026-12-17)**: below the live card in both modes. Detector Model (Silero) row: `Installed (2.1 MB)`, `Not installed`, `Hash mismatch` or `Downloading…` from `GET /api/models/silero` (polled every second only while a download runs). When the model is not installed an info text states that the heuristic detector is in use and that the MIT-licensed model (about 2 MB) is fetched from its official repository only on button press and SHA-256 verified; the button **Download Silero Model** (`#btn-sgate-model-download`, `Retry Download` after a failure, disabled while running) starts `POST /api/models/silero/download`; an error text (`#sgate-model-error`) shows the failure. After success the detector loads without a restart; when it cannot be used (for example `onnxruntime` is missing) the card says "Downloaded, but not in use yet" with the reason. The footer shows **Push-to-talk hook clients: N** (`#sgate-hook-clients`, polled from `GET /api/hooks/vad/status` every 3 s). Advanced mode offers a third backend button **ResonantVAD (Own CNN)** (`#btn-sgate-backend-cnn`, backend `resonant_cnn`); until trained weights exist the backend rejects the choice with a toast and the popup returns to the previous detector; the Singing toggle note points to this backend.
+- **Model & hook card (`SpeechGateModelCard.vue`, Tasks 13-001d / 13-003, 2026-12-17)**: at the top of Detection, or in its own tab (section 2.4), in both modes. Detector Model (Silero) row: `Installed (2.1 MB)`, `Not installed`, `Hash mismatch` or `Downloading…` from `GET /api/models/silero` (polled every second only while a download runs). When the model is not installed an info text states that the heuristic detector is in use and that the MIT-licensed model (about 2 MB) is fetched from its official repository only on button press and SHA-256 verified; the button **Download Silero Model** (`#btn-sgate-model-download`, `Retry Download` after a failure, disabled while running) starts `POST /api/models/silero/download`; an error text (`#sgate-model-error`) shows the failure. After success the detector loads without a restart; when it cannot be used (for example `onnxruntime` is missing) the card says "Downloaded, but not in use yet" with the reason. The footer shows **Push-to-talk hook clients: N** (`#sgate-hook-clients`, polled from `GET /api/hooks/vad/status` every 3 s). Advanced mode offers a third backend button **ResonantVAD (Own CNN)** (`#btn-sgate-backend-cnn`, backend `resonant_cnn`); until trained weights exist the backend rejects the choice with a toast and the popup returns to the previous detector; the Singing toggle note points to this backend.
 
 ---
 
@@ -293,11 +354,11 @@ Implemented across M08–M09 to turn the interactive mockup into a live hardware
 
 - **Per-Node Headphones Monitor Selection (`#mon-btn-*`) & Modal Soloing**:
   - Every node card header carries a clickable headphones toggle (`#mon-btn-input`, `#mon-btn-aec`, `#mon-btn-output`, etc.) that selects or deselects that node inside the ordered general monitor chain (`selectedMonitorIds`) as if unselected filters were skipped.
-  - Opening any node modal automatically solos that node downstream of `Mic Input` (`input -> ... -> node`) and offers an inline **`⏺ Rec Solo A/B`** + **`📊 Review ↗`** workflow (`/review.html`) without closing the modal.
+  - Opening any node modal automatically solos that node downstream of `Mic Input` (`input -> ... -> node`) and offers an inline **`Rec Solo A/B`** + **`Compare ↗`** workflow (the Compare tab) without closing the modal.
 - **Continuous 48 kHz `AudioWorklet` Monitor (`BrowserAudioMonitorPlayer`)**:
   - Live browser monitoring uses a 48 kHz `AudioContext` backed by an inline Blob `AudioWorklet` (`MonitorRingProcessor`, 65,536-sample circular buffer with prime/drift thresholds scaled dynamically to the active engine `buffer_size` and fractional-phase linear interpolation for 96 kHz OS devices, plus `AudioBufferSourceNode` fallback).
-  - The **Buffer Size (Latency)** control (`#cfg-buffer`) in ⚙ Application Settings (`#global-modal`) is an 8-step discrete slider spanning power-of-two presets `64, 128, 256, 512, 1024, 2048, 4096, 8192` samples (`1.33 ms`–`170.67 ms` at 48 kHz) with clickable step ticks and a per-value **Choose when / Avoid when** trade-off card (`bufferSizePresets.ts`).
-  - **Ad-hoc per-microphone buffer matching**: `GET /api/devices` exposes each input's `default_input_latency_ms` and `recommended_buffer_size` (smallest `BufferSizePreset` covering the microphone's native host period, e.g. `512` samples for a `10 ms` WASAPI mic). Selecting a different microphone in `#global-modal` (`#cfg-mic`) immediately snaps the slider to that mic's recommended buffer size with an inline *Auto-matched to microphone* note; switching the microphone from the **Mic Input** node popup (`PanelIo.vue`, `#input-mic-select`) auto-applies the recommended buffer size on `PUT /api/global` and reports it via toast. In both places, the user remains free to override the buffer size manually afterward (and cancelling the Mic Input popup restores both the previous mic and buffer size).
+  - The **Buffer Size (Latency)** control (`#cfg-buffer`) in the Settings tab (`#page-settings`) is an 8-step discrete slider spanning power-of-two presets `64, 128, 256, 512, 1024, 2048, 4096, 8192` samples (`1.33 ms`–`170.67 ms` at 48 kHz) with clickable step ticks and a per-value **Choose when / Avoid when** trade-off card (`bufferSizePresets.ts`).
+  - **Ad-hoc per-microphone buffer matching**: `GET /api/devices` exposes each input's `default_input_latency_ms` and `recommended_buffer_size` (smallest `BufferSizePreset` covering the microphone's native host period, e.g. `512` samples for a `10 ms` WASAPI mic). Selecting a different microphone in Settings (`#cfg-mic`) immediately snaps the slider to that mic's recommended buffer size with an inline *Auto-matched to microphone* note; switching the microphone from the **Mic Input** node popup (`PanelIo.vue`, `#input-mic-select`) auto-applies the recommended buffer size on `PUT /api/global` and reports it via toast. In both places, the user remains free to override the buffer size manually afterward (and cancelling the Mic Input popup restores both the previous mic and buffer size).
 - **Immediate Live Parameter Preview & Segmented Toggle Sync**:
   - Slider drags emit non-persisting `"preview": true` updates via `PUT /api/nodes/<id>`, while segmented toggle buttons call `applyPopupToggle()` for instant acoustic feedback; clicking **Cancel** restores the prior backend snapshot cleanly.
 - **Optional Echo Cancellation Card (`#node-aec` & `#mon-btn-aec`)**:
@@ -310,7 +371,7 @@ Implemented across M08–M09 to turn the interactive mockup into a live hardware
 
 ### 9.0 Monitor Output Target (`#cfg-phones`, Task 6-004)
 
-The **Monitor Output Target (Browser Web Audio)** dropdown in the ⚙ Application Settings popup (`#global-modal`) chooses where the live browser monitor plays.
+The **Monitor Output Target (Browser Web Audio)** dropdown on the Settings page (`#page-settings`) chooses where the live browser monitor plays.
 
 - **Options**: first `Browser Page Output (Active OS Output Device)` (value `MonitorOutputDeviceCatalog.DEFAULT_LABEL` = `Browser Page Output (OS Default)`, the server default), then every `audiooutput` device from `navigator.mediaDevices.enumerateDevices()` except Chromium's `default` / `communications` aliases. A saved device that is absent stays listed as `<name> (not connected)` or `<name> (names hidden)`.
 - **Device names**: Chromium hides output names until the page has microphone permission (the server, not the page, captures the mic). A `.ra-form-hint` note with a **Show device names** button then appears; the click calls `getUserMedia({ audio: true })` once and stops the tracks at once. The prompt never appears without that click.
@@ -323,21 +384,21 @@ The **Monitor Output Target (Browser Web Audio)** dropdown in the ⚙ Applicatio
 ### 9.0a Stream Into Virtual Input & Server Monitor (Task 21-002A)
 
 - **↻ Refresh devices (`#output-dest-refresh`, `KD-011`)**: next to the output list in the Output popup. It posts `POST /api/devices/refresh`; the server closes the microphone stream for the rescan and reopens it by name, so audio pauses for a moment. The microphone, playback and routing lists are updated afterwards and a toast says `Device list refreshed`. Disabled while it runs and while the server is offline.
-- **Output node → Stream Into Virtual Input** (`OutputDestinationPicker.vue`, `#output-dest-select`): `None (do not stream into a virtual input)` is the default, followed by every virtual input from `GET /api/output-routing` (`virtual_outputs`). Devices the user added show `(added by you)`, and a saved device that is gone shows `(not connected)`. The status text reads `Streaming · buffer <ms> · drift <ppm> · dropouts <n>` (underruns + hard skips), `Device not found: <name>` or the error (open failure, a recording device: *This is a recording device…*, a stream the device stopped: *The device stopped the stream…*), polled every 2 s while the panel is open. The server retries a failed open or a stopped stream on its own (every 2 s, backing off to 30 s), so the status returns to `Streaming` without user action once the device is usable again. A **↻ Reconnect** button (`#output-dest-reconnect`) retries the saved destination at once, and shows only when the sink status reports `retryable: true` (a failed open or a stream the device stopped); it is hidden while streaming, for `missing` and for a recording device, where retrying cannot help. Against a server that does not send `retryable`, it shows for any `error` except the recording-device one. A recording device shows its reason only. An imported destination that does not exist on this machine shows `Device not found`; when missing, a hint says nothing is being sent and that ResonantAudio only sees devices present when the server started, so the fix is to connect the device and restart ResonantAudio (the device list is not rescanned while running, KD-007). Added devices appear as chips with ✕ (un-flag).
+- **Output node → Stream Into Virtual Input** (`OutputDestinationPicker.vue`, `#output-dest-select`): `None (do not stream into a virtual input)` is the default, followed by every virtual input from `GET /api/output-routing` (`virtual_outputs`). Devices the user added show `(added by you)`, and a saved device that is gone shows `(not connected)`. The status text reads `Streaming · buffer <ms> · drift <ppm> · dropouts <n>` (underruns + hard skips), `Device not found: <name>` or the error (open failure, a recording device: *This is a recording device…*, a stream the device stopped: *The device stopped the stream…*), polled every 2 s while the panel is open. The server retries a failed open or a stopped stream on its own (every 2 s, backing off to 30 s), so the status returns to `Streaming` without user action once the device is usable again. A **↻ Reconnect** button (`#output-dest-reconnect`) retries the saved destination at once, and shows only when the sink status reports `retryable: true` (a failed open or a stream the device stopped); it is hidden while streaming, for `missing` and for a recording device, where retrying cannot help. Against a server that does not send `retryable`, it shows for any `error` except the recording-device one. A recording device shows its reason only. An imported destination that does not exist on this machine shows `Device not found`; when missing, a hint says nothing is being sent and that Simply Voice only sees devices present when the server started, so the fix is to connect the device and restart Simply Voice (the device list is not rescanned while running, KD-007). Added devices appear as chips with ✕ (un-flag).
 - **＋ Add a new virtual input…** opens `AddVirtualInputDialog.vue` (`#add-virtual-input-modal`). A large yellow notice explains that a "virtual input" is really a playback device whose audio reappears as a virtual microphone. **Playback devices** not already recognised are listed first; clicking one flags it (`user_virtual_outputs`) and selects it. **Recording devices** follow. Clicking one shows why it cannot receive audio and offers *I know what I'm doing, add it* (D1).
 - **Settings → Monitor Output Target** has two groups. *Through this browser page* covers the browser devices from §9.0. *Directly from the server (no browser needed)* lists `Server default output device` and every non-virtual server playback device. A server choice sends `PUT /api/output-routing { monitor_output_target: 'hardware', monitor_device_name }`. The 🎧 Monitor button then only toggles `POST /api/monitor` and shows `ON (SERVER)`.
 - **D6**: Rec A/B no longer mutes the monitor, and `MUTED (REC)` is gone. The output node card shows `Destination: <device>` / `None` with a `VIRTUAL IN` / `NOT CONNECTED` / `NO STREAM` badge.
 
 ### 9.1 Local Settings Storage Row — Export, Import & Import Report (M03 surface, Task 21-001A shipped)
 
-The **💾 Local Settings Storage** strip at the foot of the ⚙ Application Settings popup (`#global-modal`) carries
+The **Local Settings Storage** strip at the foot of the Settings page (`#page-settings`) carries
 the settings-file surface. It shows the resolved `settings.json` path in `#settings-storage-path`
 (`"Not connected (Mockup Mode)"` offline) and three buttons in a `.settings-io-actions` group:
 
 - **`↓ Export Settings`** (`#btn-export-settings`, `onclick="exportUserSettings()"`) — calls
   `Phase2WorkstationBridge.exportSettings()`, which `fetch`es `GET /api/settings/export` (`cache: 'no-store'`) and
   hands `data.document` to `_triggerBrowserDownload()` as a `Blob` named by the **server**
-  (`data.filename`, e.g. `resonantaudio-settings-v4-20261204.json`; `SettingsTransferConstants.FALLBACK_FILENAME`
+  (`data.filename`, e.g. `simplyvoice-settings-v9-20261204.json`; `SettingsTransferConstants.FALLBACK_FILENAME`
   only if the response omits it). Object URLs are revoked after `DOWNLOAD_REVOCATION_MS = 1000`. Success toast:
   `TOASTS.exported` (`↓ Exported {filename}`). The downloaded file is **audio-only** — no `ui`, no
   `graph.audition`, `exported_at_iso` instead of `saved_at_iso`.
@@ -406,17 +467,17 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the
 | Equalizer presets | `/api/eq/presets`, `/api/eq/presets/<id>` |
 | Live spectrum behind equalizer curve | `/api/spectrum/stream` (Server-Sent Events, 30 Hz; one `EventSource` while the equalizer popup is open and visible) |
 | First-start question and usage profiles | `/api/profiles`, `/api/profiles/apply` |
-| Dual-track A/B recording and review page | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |
+| Dual-track A/B recording and the Compare tab | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |
 | Persistence | `/api/settings`, `/api/settings/reset` |
 | Settings file transfer (Task 21-001A) | `/api/settings/export`, `/api/settings/import` |
 
 Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `eq`, `limiter`, `output`, `anc_input`, `anc_filter`) come from `NodeIds` in `src/dsp_core`; DOM ids such as `node-anc-input` are normalised by `NodeIdNormalizer` (`src/common`). Node availability, order and the implemented/stub flag come from the backend node registry.
 
-**Health & fault-containment keys**: `GET /api/state` also carries `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}`. `Phase2WorkstationBridge.loadInitialState()` consumes `engine_config`, `environment`, `settings`, `settings_status`, `audition`, `is_recording` **and both health keys**, and `refreshDspHealth()` re-polls `/api/state` every `5 s` to keep them current — see §5.5 (**Part B shipped**). Live node telemetry for the dynamics readout cards (§5.2–§5.3) comes separately from `GET /api/telemetry/snapshot`, which `mockup.js` polls every `160 ms`.
+**Health & fault-containment keys**: `GET /api/state` also carries `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}`. `Phase2WorkstationBridge.loadInitialState()` consumes `engine_config`, `environment`, `settings`, `settings_status`, `audition`, `is_recording` **and both health keys**, and `refreshDspHealth()` re-polls `/api/state` every `5 s` to keep them and the total delay (`voice_delay_ms`, left out when it cannot be calculated) current — see §5.5 (**Part B shipped**). Live node telemetry for the dynamics readout cards (§5.2–§5.3) comes separately from `GET /api/telemetry/snapshot`, which `mockup.js` polls every `160 ms`.
 
-**Write path, latency & failure semantics**: no mutating call is applied on the HTTP thread. `PUT /api/nodes/<id>` (including non-persisting `"preview": true` slider drags), `POST /api/graph/edges`, `POST /api/audition`, `POST /api/nodes/gate/calibrate` and the node/global propagation of `PUT /api/global` are queued to the DSP worker through `INodeCommandExecutor` and applied between audio blocks, so a response returns only after the live pipeline accepted the change (submitter bound `0.25 s` by default, `2.0 s` per step while settings hydrate). A stopped engine runs the same commands inline, so GUI behaviour is identical before `Start`. A rejected parameter batch rolls the node back by value and answers HTTP `400`; an executor timeout answers HTTP `500`. `PUT /api/settings` and `POST /api/settings/reset` persist the document *first* and then hydrate, so an HTTP `500` there means "document saved, runtime not applied" (`hydration.nodes_applied = false` plus `hydration.warnings`) and the client should retry rather than discard its state. `POST /api/settings/import` takes the **stricter** order (§9.1): `hydrate_runtime()` first, `replace_document()` only if the worker accepted — so an HTTP `500` from an import means nothing was written to disk and the store revision is unchanged, and the response still carries the per-field report for the user to read.
+**Write path, latency & failure semantics**: no mutating call is applied on the HTTP thread. `PUT /api/nodes/<id>` (including non-persisting `"preview": true` slider drags), `POST /api/graph/edges`, `POST /api/audition`, `POST /api/nodes/gate/calibrate` and the node/global propagation of `PUT /api/global` are queued to the DSP worker through `INodeCommandExecutor` and applied between audio blocks, so a response returns only after the live pipeline accepted the change (submitter bound `0.25 s` by default, `2.0 s` per step while settings hydrate). A stopped engine runs the same commands inline, so GUI behaviour is identical before `Start`. A rejected parameter batch rolls the node back by value and answers HTTP `400`; an executor timeout answers HTTP `500`. `PUT /api/settings` and `POST /api/settings/reset` persist the document *first* and then hydrate, so an HTTP `500` there means "document saved, runtime not applied" (`hydration.nodes_applied = false` plus `hydration.warnings`) and the client should retry rather than discard its state. `POST /api/settings/import` takes the **stricter** order (§9.1): `hydrate_runtime()` first, `replace_document()` only if the worker accepted — so an HTTP `500` from an import means nothing was written to disk and the store revision is unchanged, and the response still carries the per-field report for the user to read. When a change gets no answer at all, the page says "The app does not answer. Your change was not saved." and a changed wire goes back; for a preview (a slider drag, Cancel) it says only "The app does not answer.".
 
-**Implemented-only environment (Settings Schema V8)**: `environment.implemented_only`, `environment.implemented_nodes` and `environment.locked_nodes` from `GET /api/state` drive the canvas locks (`applyEnvironmentState()` / `isNodeLocked()`). Under `--test-env` / `--implemented-only` the default chain is `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output` (`eq` joined in M14; older V3 documents are migrated onto the V4 chain only when their saved graph still matches the untouched V3 test-env topology).
+**Implemented-only environment (Settings Schema V9)**: `environment.implemented_only`, `environment.implemented_nodes` and `environment.locked_nodes` from `GET /api/state` drive the canvas locks (`applyEnvironmentState()` / `isNodeLocked()`). Under `--test-env` / `--implemented-only` the default chain is `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output` (`eq` joined in M14; older V3 documents are migrated onto the V4 chain only when their saved graph still matches the untouched V3 test-env topology).
 
 **Guard**: `tests/test_api/test_gui_contract.py` scans `frontend/webapp/src` TS and Vue files for `/api/...` string literals and fails if any is not served by the backend routes. After editing the webapp, run `npm run check:standards`, `npm run typecheck` and `npm run build` in `frontend/`.
 

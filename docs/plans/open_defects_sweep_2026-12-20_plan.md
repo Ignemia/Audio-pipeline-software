@@ -94,7 +94,7 @@ The status line of each deferred or blocked entry is updated at the end, so that
 
 | Step | Change | Files |
 | :- | :--- | :--- |
-| 1 | Every API route, any verb, checks Host and Origin (403 otherwise), not only the debug, hook and model prefixes | `resonant_http_request_handler.py` |
+| 1 | Every API route, any verb, checks Host and Origin (403 otherwise), not only the debug, hook and model prefixes | `simply_voice_http_request_handler.py` |
 | 2 | The PCM monitor stream and the recording downloads check them too | same |
 | 3 | No `Access-Control-*` header is sent any more (JSON, static files, bytes, stream, OPTIONS). OPTIONS answers `200` with `Allow` only, so a pre-flight from another site fails in the browser | same |
 
@@ -133,7 +133,7 @@ The status line of each deferred or blocked entry is updated at the end, so that
 | 1 | `InputReconnectPass.m_run_refresh(fn_scan)`: if the engine runs, remember the mic name, stop the engine as `INPUT_LOST`, run the scan (the output sinks are closed and reopened around it, as before), and reopen the mic by name in the new list, also when the scan raised. Not running: only the scan | `input_reconnect_pass.py` |
 | 2 | The reopen part of `__m_try_reopen` is split out as `__m_reopen_lost` | same |
 | 3 | `DeviceController` gets this method as its refresh guard instead of the sinks-only one | `application_launcher.py` |
-| 4 | Webapp: `refreshDevices()` posts the refresh and updates the microphone, playback and routing lists; the output picker shows **↻ Refresh devices** (disabled while it runs) and no longer says "restart ResonantAudio" | `wsOutputRouting.ts`, `OutputDestinationPicker.vue` |
+| 4 | Webapp: `refreshDevices()` posts the refresh and updates the microphone, playback and routing lists; the output picker shows **↻ Refresh devices** (disabled while it runs) and no longer says "restart Simply Voice" | `wsOutputRouting.ts`, `OutputDestinationPicker.vue` |
 
 **Behaviour.** While refreshing, audio stops for a moment (the stream is closed and reopened). A mic that is gone after the scan leaves the engine in `INPUT_LOST`; the normal reconnect pass picks it up when it returns. An engine the user stopped stays stopped.
 

@@ -1,4 +1,4 @@
-"""ResonantAudio Model Context Protocol (MCP) external AI connector package."""
+"""Simply Voice Model Context Protocol (MCP) external AI connector package."""
 
 from src.mcp.mcp_package_info import McpPackageInfo
 

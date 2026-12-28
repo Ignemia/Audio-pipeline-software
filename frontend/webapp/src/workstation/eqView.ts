@@ -41,6 +41,11 @@ export function yToDb(y: number, height: number): number {
   return ((height / 2 - y) / height) * PLOT_SPAN_DB;
 }
 
+/** Baseline of a gain line's label; in a low plot the top one would lose its upper half without the lower bound. */
+export function gainLabelY(db: number, height: number, textHeight: number): number {
+  return Math.max(textHeight, dbToY(db, height) - 2); // no label stands higher than its own height
+}
+
 /** True for a list of finite numbers only. */
 const isFiniteList = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'number' && Number.isFinite(item));

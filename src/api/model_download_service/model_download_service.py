@@ -78,7 +78,7 @@ class ModelDownloadService:
                 self.__m_errors[model_id] = ""
                 self.__m_loaded.discard(model_id)
                 self.__m_thread = threading.Thread(
-                    target=self.__m_run, args=(spec,), name="ResonantModelDownload", daemon=True
+                    target=self.__m_run, args=(spec,), name="SimplyVoiceModelDownload", daemon=True
                 )
                 self.__m_thread.start()
             return ServiceResult.s_Ok(True, self.MSG_STARTED)

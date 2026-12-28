@@ -1,27 +1,16 @@
-// Faithful port of design/mockup_legacy styles (part 3/6); see classmap in docs
-.ra-help-popover-close:hover {
-  color: #fff;
-}
 
 .ra-help-popover-desc {
-  color: #cbd5e1;
-  margin-bottom: 8px;
+  color: var(--text-soft);
 }
 
 .ra-help-impact-box {
   background: rgba(0, 0, 0, 0.25);
-  border-radius: 5px;
-  padding: 6px 8px;
-  margin-bottom: 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 10.5px;
 }
 
 .ra-impact-row {
   display: flex;
-  gap: 5px;
 }
 
 .ra-impact-tag {
@@ -30,18 +19,16 @@
 }
 
 .ra-tag-high {
-  color: #fb6340;
+  color: var(--status-warning);
 }
 
 .ra-tag-low {
-  color: #11cdef;
+  color: var(--accent-cyan);
 }
 
 .ra-help-suggestions {
-  font-size: 10.5px;
   color: var(--text-muted);
   border-top: 1px dashed var(--border);
-  padding-top: 6px;
 }
 
 .ra-suggest-val {
@@ -76,7 +63,7 @@
 .ra-eq-main-title {
   font-size: 11.5px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text-on-accent);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -86,10 +73,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #111520;
+  background: var(--bg-panel);
   border: 1px solid var(--border);
   padding: 2px 8px;
-  border-radius: 5px;
 }
 
 .ra-eq-band-label {
@@ -102,8 +88,7 @@
   width: 38px;
   background: var(--bg-input);
   border: 1px solid var(--border-hover);
-  border-radius: 3px;
-  color: #fff;
+  color: var(--text-on-accent);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
@@ -135,20 +120,18 @@
   font-size: 10px;
   font-weight: 600;
   padding: 2px 5px;
-  border-radius: 3px;
   cursor: pointer;
   transition: all 0.12s;
 }
 
 .ra-eq-chip-btn:hover {
-  color: #fff;
+  color: var(--text-on-accent);
   border-color: var(--accent);
 }
 
 .ra-eq-chip-btn.is-active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
 }
 
 .ra-eq-top-actions {
@@ -158,13 +141,12 @@
 }
 
 .ra-btn-adv-reset-log {
-  background: #181f2f;
+  background: var(--bg-surface);
   border: 1px solid var(--border-hover);
   color: var(--text-main);
   font-size: 10.5px;
   font-weight: 600;
   padding: 3px 8px;
-  border-radius: 4px;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -172,27 +154,15 @@
 .ra-btn-adv-reset-log:hover {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
-}
-
-.ra-adv-spacing-badge {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--warning);
-  background: rgba(251, 99, 64, 0.12);
-  border: 1px solid rgba(251, 99, 64, 0.3);
-  padding: 2px 7px;
-  border-radius: 4px;
 }
 
 .ra-eq-curve-select-wrap {
   display: flex;
   align-items: center;
   gap: 5px;
-  background: #111520;
+  background: var(--bg-panel);
   border: 1px solid var(--border);
   padding: 2px 7px;
-  border-radius: 5px;
 }
 
 .ra-eq-curve-label {
@@ -208,8 +178,10 @@
   font-family: var(--font-sans);
   font-size: 10px;
   font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 3px;
+  box-sizing: border-box;
+  width: 190px;
+  height: 20px;
+  padding: 0 14px;
   outline: none;
   cursor: pointer;
 }
@@ -222,10 +194,9 @@
   display: flex;
   align-items: center;
   gap: 3px;
-  background: #111520;
+  background: var(--bg-panel);
   border: 1px solid var(--border);
   padding: 2px 4px;
-  border-radius: 5px;
 }
 
 .ra-eq-toggle-btn {
@@ -236,7 +207,6 @@
   font-size: 10px;
   font-weight: 700;
   padding: 2px 7px;
-  border-radius: 3px;
   cursor: pointer;
   transition: all 0.15s ease;
   display: inline-flex;
@@ -246,39 +216,39 @@
 }
 
 .ra-eq-toggle-btn:hover {
-  color: #fff;
+  color: var(--text-on-accent);
   border-color: var(--border-hover);
-  background: #192030;
+  background: var(--bg-control);
 }
 
 .ra-eq-toggle-btn.ra-locked {
-  background: rgba(251, 99, 64, 0.14);
-  border-color: rgba(251, 99, 64, 0.35);
-  color: #fb6340;
+  background: token-mix('status-warning', 14%);
+  border-color: token-mix('status-warning', 35%);
+  color: var(--status-warning);
 }
 
 .ra-eq-toggle-btn.ra-locked:hover {
-  background: rgba(251, 99, 64, 0.22);
-  border-color: #fb6340;
-  color: #fff;
+  background: token-mix('status-warning', 22%);
+  border-color: var(--status-warning);
+  color: var(--text-on-accent);
 }
 
 .ra-eq-toggle-btn.ra-unlocked {
-  background: rgba(45, 206, 137, 0.12);
-  border-color: rgba(45, 206, 137, 0.3);
-  color: #2dce89;
+  background: token-mix('status-success', 12%);
+  border-color: token-mix('status-success', 30%);
+  color: var(--status-success);
 }
 
 .ra-eq-toggle-btn.ra-unlocked:hover {
-  background: rgba(45, 206, 137, 0.2);
-  border-color: #2dce89;
-  color: #fff;
+  background: token-mix('status-success', 20%);
+  border-color: var(--status-success);
+  color: var(--text-on-accent);
 }
 
 .ra-eq-toggle-status-badge {
   font-size: 10px;
   font-weight: 700;
-  color: #fb6340;
+  color: var(--status-warning);
   padding: 2px 6px;
   display: inline-flex;
   align-items: center;
@@ -289,9 +259,8 @@
 .ra-eq-canvas-box {
   width: 100%;
   height: 155px;
-  background: #07090f;
+  background: var(--bg-inset);
   border: 1px solid var(--border);
-  border-radius: 6px;
   overflow: hidden;
   position: relative;
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
@@ -329,7 +298,6 @@
   justify-content: space-between;
   background: var(--bg-input);
   border: 1px solid var(--border);
-  border-radius: 6px;
   padding: 10px 12px;
   gap: 4px;
   overflow-x: auto;
@@ -373,20 +341,20 @@
 }
 
 .ra-fader-freq-input:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.25);
+  color: var(--text-on-accent);
+  background: token-mix('text-on-accent', 6%);
+  border-color: token-mix('text-on-accent', 25%);
 }
 
 .ra-fader-freq-input:focus {
-  color: #fff;
-  background: #1a202d;
+  color: var(--text-on-accent);
+  background: var(--bg-surface);
   border-color: var(--warning);
   box-shadow: 0 0 0 1px var(--warning);
 }
 
 .ra-fader-freq-input.ra-lbl-extreme {
-  color: #f5365c;
+  color: var(--status-danger);
 }
 
 /* Fader mode badge (LP / HP indicator at extreme ends) */
@@ -394,7 +362,7 @@
 .ra-fader-filter-badge {
   height: 14px;
   font-size: 8.5px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 1px 4px;
   border-radius: 3px;
   text-transform: uppercase;
@@ -407,17 +375,16 @@
 .ra-fader-filter-badge.ra-badge-lp {
   visibility: visible;
   opacity: 1;
-  background: rgba(245, 54, 92, 0.2);
-  color: #f5365c;
-  border: 1px solid rgba(245, 54, 92, 0.5);
-  box-shadow: 0 0 6px rgba(245, 54, 92, 0.3);
+  background: token-mix('status-danger', 24%);
+  color: var(--text-danger);
+  border: 1px solid transparent;
 }
 
 .ra-fader-val-input {
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 600;
-  color: var(--text-dim);
+  color: var(--text-secondary);
   background: transparent;
   border: 1px solid transparent;
   border-radius: 3px;
@@ -430,27 +397,26 @@
 }
 
 .ra-fader-val-input:hover {
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-on-accent);
+  border-color: token-mix('text-on-accent', 25%);
+  background: token-mix('text-on-accent', 6%);
 }
 
 .ra-fader-val-input:focus {
-  color: #fff;
-  background: #191f2c;
+  color: var(--text-on-accent);
+  background: var(--bg-surface);
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
   cursor: text;
 }
 
 .ra-fader-val-input.ra-val-extreme {
-  color: #f5365c;
-  font-weight: 700;
+  color: var(--text-dim);
 }
 
 .ra-fader-val-input.ra-val-extreme:focus {
-  border-color: #f5365c;
-  box-shadow: 0 0 0 1px #f5365c;
+  border-color: var(--status-danger);
+  box-shadow: var(--status-danger) 0px 0px 0px 1px;
 }
 
 .ra-fader-lbl {
@@ -461,7 +427,7 @@
 }
 
 .ra-fader-lbl.ra-lbl-extreme {
-  color: #f5365c;
+  color: var(--text-dim);
 }
 
 /* Form inputs for Device Settings */
@@ -479,12 +445,6 @@
 }
 
 .ra-form-select {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  color: #fff;
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: 12px;
   outline: none;
 }
 
@@ -507,7 +467,8 @@
 .ra-form-hint .ra-btn-secondary {
   display: block;
   margin-top: 6px;
-  padding: 3px 10px;
+  height: 22px;
+  padding: 0 12px;
   font-size: 11px;
 }
 
@@ -517,9 +478,7 @@
 
 .ra-vocal-normalizer-card {
   grid-column: span 2;
-  background: linear-gradient(180deg, #151a24 0%, #0e121a 100%);
   border: 1px solid var(--border-hover);
-  border-radius: 8px;
   padding: 12px 14px;
   position: relative;
   display: flex;
@@ -548,10 +507,9 @@
   font-size: 10px;
   font-weight: 700;
   padding: 2px 8px;
-  border-radius: 10px;
-  background: rgba(40, 167, 69, 0.2);
-  color: #4ade80;
-  border: 1px solid rgba(74, 222, 128, 0.35);
+  background: token-mix('status-success', 20%);
+  color: var(--status-green-bright);
+  border: 1px solid token-mix('status-green-bright', 35%);
   font-family: var(--font-mono);
 }
 
@@ -564,9 +522,8 @@
 .ra-normalizer-meter-lane {
   position: relative;
   height: 28px;
-  background: #090c12;
+  background: var(--bg-inset);
   border: 1px solid var(--border);
-  border-radius: 6px;
   overflow: hidden;
   display: flex;
 }
@@ -585,36 +542,23 @@
 
 .ra-zone-whisper {
   width: 32%;
-  background: rgba(54, 185, 204, 0.12);
-  color: #38bdf8;
-  border-right: 1px dashed rgba(56, 189, 248, 0.35);
+  background: token-mix('accent-cyan', 12%);
+  color: var(--accent-sky);
+  border-right: 1px dashed token-mix('accent-sky', 35%);
 }
 
 .ra-zone-target {
   width: 40%;
-  background: rgba(40, 167, 69, 0.16);
-  color: #4ade80;
-  border-right: 1px dashed rgba(245, 54, 92, 0.35);
-  box-shadow: inset 0 0 12px rgba(74, 222, 128, 0.15);
+  background: token-mix('status-success', 16%);
+  color: var(--status-green-bright);
+  border-right: 1px dashed token-mix('status-danger', 35%);
+  box-shadow: token-mix('status-green-bright', 15%) 0px 0px 12px inset;
 }
 
 .ra-zone-scream {
   width: 28%;
-  background: rgba(245, 54, 92, 0.12);
-  color: #f87171;
-}
-
-.ra-normalizer-live-bar {
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 0;
-  width: 45%;
-  background: linear-gradient(90deg, #38bdf8 0%, #4ade80 60%, #facc15 85%, #f87171 100%);
-  border-radius: 4px;
-  opacity: 0.85;
-  transition: width 0.06s ease;
-  pointer-events: none;
+  background: token-mix('status-danger', 12%);
+  color: var(--status-danger);
 }
 
 .ra-normalizer-target-marker {
@@ -623,10 +567,10 @@
   bottom: 0;
   left: 32%;
   width: 40%;
-  border: 2px solid rgba(74, 222, 128, 0.7);
+  border: 2px solid token-mix('status-green-bright', 70%);
   border-radius: 4px;
   pointer-events: none;
-  box-shadow: 0 0 10px rgba(74, 222, 128, 0.35);
+  box-shadow: token-mix('status-green-bright', 35%) 0px 0px 10px;
 }
 
 .ra-normalizer-telemetry-row {
@@ -640,59 +584,49 @@
 
 .ra-telem-pill {
   flex: 1;
-  background: #11151f;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 4px 8px;
+  background: var(--bg-panel);
   display: flex;
   justify-content: space-between;
-  align-items: center;
 }
 
 .ra-telem-pill.ra-pill-whisper {
-  border-color: rgba(56, 189, 248, 0.3);
-  color: #38bdf8;
+  border-color: token-mix('accent-sky', 30%);
 }
 
 .ra-telem-pill.ra-pill-scream {
-  border-color: rgba(248, 113, 113, 0.3);
-  color: #f87171;
+  border-color: token-mix('status-danger', 30%);
 }
 
 .ra-telem-pill.ra-pill-target {
-  border-color: rgba(74, 222, 128, 0.3);
-  color: #4ade80;
+  border-color: token-mix('status-green-bright', 30%);
 }
 
 .ra-target-vol-pills {
   display: flex;
-  gap: 6px;
-  margin-top: 6px;
 }
 
 .ra-target-vol-pill {
   flex: 1;
-  background: #151a24;
+  background: var(--bg-surface);
   border: 1px solid var(--border);
   color: var(--text-muted);
   font-size: 10.5px;
   padding: 4px 6px;
-  border-radius: 4px;
   cursor: pointer;
   text-align: center;
   transition: all 0.15s;
 }
 
 .ra-target-vol-pill:hover {
-  background: #1d2535;
-  color: #fff;
+  background: var(--bg-control);
+  color: var(--text-on-accent);
   border-color: var(--accent);
 }
 
 .ra-target-vol-pill.is-active {
-  background: rgba(69, 123, 247, 0.22);
+  background: token-mix('accent-sky', 22%);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
   font-weight: 700;
 }
 
@@ -700,9 +634,7 @@
 
 .ra-scream-guard-card {
   grid-column: span 2;
-  background: linear-gradient(180deg, #161c28 0%, #0d1118 100%);
   border: 1px solid var(--border-hover);
-  border-radius: 8px;
   padding: 12px 14px;
   display: flex;
   flex-direction: column;

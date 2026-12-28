@@ -1,9 +1,9 @@
-# ResonantAudio Proof of Concept (POC) — 21-Milestone Granular Development Plan
+# Simply Voice Proof of Concept (POC) — 22-Milestone Granular Development Plan
 
-> **Note**: *ResonantAudio* is a temporary, AI-generated placeholder name used for prototyping—an original name will be chosen during the Rust migration. The codebase is built via **agentic coding** (primarily Google Gemini, with occasional help from Claude and Qwen); this plan and the interactive UML/plan-review gates anchor hands-on developer oversight so the architecture stays structured and clean.
+> **Note**: *Simply Voice* is the name of the application; until December 2026 it used the placeholder name *ResonantAudio*. The codebase is built via **agentic coding** (primarily Google Gemini, with occasional help from Claude and Qwen); this plan and the interactive UML/plan-review gates anchor hands-on developer oversight so the architecture stays structured and clean.
 
 This document is the single source of truth for tracking implementation progress across sessions.
-Work is structured into **5 Phases (21 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python serving the Vue 3 + Vite + TypeScript + Stylus workstation frontend (`frontend/webapp/dist/`, migrated from the archived `design/mockup_legacy/`), turning it into a live GUI backed by a functional real-time Python audio and DSP implementation.
+Work is structured into **5 Phases (22 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python serving the Vue 3 + Vite + TypeScript + Stylus workstation frontend (`frontend/webapp/dist/`, migrated from the archived `design/mockup_legacy/`), turning it into a live GUI backed by a functional real-time Python audio and DSP implementation.
 
 Hierarchy:
 1. **Phases (`Phase 1` – `Phase 5`) & Milestones (`Milestone 01` – `Milestone 21`)**: Incremental, testable product stages.
@@ -22,6 +22,7 @@ Hierarchy:
 - **Implemented, done 2026-12-13, manual testing in backlog (code reviewed, automated gate green; Task 12-003 live-checked 2026-12-12; manual TC26 moved to [`BACKLOG.md`](./BACKLOG.md) "Finish testing compressor and limiter (M12)")**: M12 Tasks 12-000 to 12-003 (compressor, limiter, catalog/schema V4/UI sync, KD-004 residual hardening, plan [`docs/plans/m12_003_kd004_residual_plan.md`](./docs/plans/m12_003_kd004_residual_plan.md) v1.1).
 - **Finished 2026-12-12 (implemented 2026-12-10, code reviewed, automated gate green; manual TC22/TC24 and the TC17 restart leg moved to [`BACKLOG.md`](./BACKLOG.md) "Finish testing telemetry and logging")**: M04 Tasks 4-001/4-002 (plan v3.0 + Deviations, [`docs/plans/m04_telemetry_stream_plan.md`](./docs/plans/m04_telemetry_stream_plan.md)) and Task 4-003 static runtime log, DSP-layer logging and `--dev` / `--telemetry` debug probes (plan v1.2 + Deviations, [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md)). `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**.
 - **Implemented 2026-12-17 (as-built plans v2.0, code reviewed, automated gate green; manual TC21/TC23 in [`BACKLOG.md`](./BACKLOG.md))**: M13 Tasks 13-001d and 13-003; Task 13-002 infrastructure finished (runtime and toolchain); **the real training run and the acceptance benchmark T-13002-09 were skipped by the user on 2026-12-17 and live in [`BACKLOG.md`](./BACKLOG.md)** (Common Voice excluded, Git LFS deferred) ([`m13_001d_health_model_api_plan.md`](./docs/plans/m13_001d_health_model_api_plan.md), [`m13_002_causal_cnn_plan.md`](./docs/plans/m13_002_causal_cnn_plan.md), [`m13_003_vad_hook_plan.md`](./docs/plans/m13_003_vad_hook_plan.md)). Task 13-004 stays unscheduled.
+- **Implemented 2026-12-26, review pending**: M-GUI (new GUI and the name Simply Voice), branch `feature/M-GUI-simply_voice`.
 - **Active Phase 5 slice**: M21 Task 21-002A (virtual-input output) implemented, verification fixes and output-routing robustness landed 2026-12-09/10 (manual TC20 pending); 21-001A landed 2026-12-04; 21-001B–21-005 pending.
 - **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4); Rust stages S5/S6 are intentionally documentation only (`RUST_MIGRATION_GUIDE.md` section 6). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
 - **Test status**: `1180` passed / `4` skipped on `experimental` (2026-12-20, Windows Python 3.12; includes the nine review rounds of 2026-12-19/20); Ruff and Pyrefly clean; docs deck `--verify` in sync; golden vectors byte-identical (append-only). Every implemented Phase 1–3 plan lists only test files that exist (audit 2026-12-10).
@@ -48,7 +49,7 @@ Every deliverable follows a strict **SOLID OOP Microservices** design and an exp
 
 ---
 
-## 🗺️ 5-Phase / 21-Milestone Overview
+## 🗺️ 5-Phase / 22-Milestone Overview
 
 Plans (docs deck: `docs/plans/index.html`, build via `frontend/docs-deck`; markdown sources in `docs/plans/`, deck data in `docs/deck_data/plans/`):
 - **As-built plans**: [M01](./docs/plans/m01_scaffold_contracts_asbuilt.md) · [M02](./docs/plans/m02_http_server_asbuilt.md) · [M03](./docs/plans/m03_settings_store_asbuilt.md) · [M05](./docs/plans/m05_device_enumeration_asbuilt.md) · [M06 6-001..6-003](./docs/plans/m06_ring_buffer_monitor_asbuilt.md) · [M07](./docs/plans/m07_telemetry_meters_asbuilt.md) · [M08](./docs/plans/m08_dag_audition_recorder_asbuilt.md) · [M09](./docs/plans/m09_io_and_aec_asbuilt.md) · [M10](./docs/plans/m10_high_pass_filter_plan.md) · [M11](./docs/plans/m11_noise_gate_asbuilt.md) · [M11.1](./docs/plans/m11_1_idle_room_asbuilt.md) · [M11.2](./docs/plans/m11_2_loopback_aec_asbuilt.md) · [M12](./docs/plans/m12_dynamics_asbuilt.md) · [M13 13-001/b/c](./docs/plans/m13_neural_speech_gate_plan.md) · [M13 13-001c](./docs/plans/m13_001c_onset_protection_plan.md)
@@ -84,6 +85,7 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 4** | **15** | Live Vocal Spectrum | Measured spectrum before and after the equalizer, streamed behind its curve | 🟡 Implemented (code reviewed; manual TC30 and the load comparison on an idle computer in backlog) |
 | **Phase 4** | **16** | AI Denoise: DPDFNet, FastEnhancer & Inworld | DPDFNet on the processor, FastEnhancer and Inworld on graphics cards and NPUs, Inworld in its own process, late-frame fallback, settings & GUI | 🟢 Implemented |
 | **Phase 4** | **17** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
+| **Phase 4** | **M-GUI** | New GUI and the Name Simply Voice | New look after the Simply Voice design, tabs for Graph view, Stats, Settings and Compare, node settings in sub-tabs, rename with settings migration | 🟡 Implemented (automated gate green; code review, manual tests and the final right-click menu pending) |
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **18** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
 | **Phase 5** | **19** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
 | **Phase 5** | **20** | Embedded MCP Server Connector for AI Agent Control | Live Model Context Protocol server exposing graph, node params, and vocal telemetry | ⚪ Pending |
@@ -101,7 +103,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 | 4 | KD-001 / KD-002 open-speaker re-test, 1.5 s room calibration | M11.1 / 11-002D | MTP TC13 + TC14 step 7 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 5 | Speaker gain `0 dB` and `+10 dB` verification | M11.2 / 11-003 | live speakers | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 6 | HPF sweep (cutoff, Q, slope) | M10 / 10-001 | MTP TC18 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
-| 7 | comp / limiter Raw-vs-Filtered A/B on `/review.html`, `Scream Blocked` badge, KD-005 geometry re-test | M12 / 12-001, 12-002, 12-002B | MTP TC26 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
+| 7 | comp / limiter Raw-vs-Filtered A/B on the Compare tab, `Scream Blocked` badge, KD-005 geometry re-test | M12 / 12-001, 12-002, 12-002B | MTP TC26 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 8 | Monitor output device routing (KD-006) | M06 / 6-004 | MTP TC19 | ✅ verified live by the user 2026-12-12 |
 | 9 | Speech gate with real mic incl. T-LAT-1, model download, hook | M13 / 13-001, 13-001b, 13-001c, 13-001d, 13-003 | MTP TC21, TC23 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 10 | Virtual-input output stream | M21 / 21-002A | MTP TC20 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
@@ -185,7 +187,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 >   - `NodeController`: `get_node(node_id) -> ServiceResult[dict]`, `update_node(node_id, payload) -> ServiceResult[dict]`.
 >   - `GraphController`: `update_edges(payload) -> ServiceResult[dict]`, `set_audition(payload) -> ServiceResult[dict]`.
 >   - `PresetController`: `apply_preset(payload) -> ServiceResult[dict]`.
-> - Integration with `ResonantHttpRequestHandler`: Any path matching `/api/*` is dispatched through `ApiRouter` with CORS and JSON serialization.
+> - Integration with `SimplyVoiceHttpRequestHandler`: Any path matching `/api/*` is dispatched through `ApiRouter` with CORS and JSON serialization.
 
 ---
 
@@ -203,7 +205,7 @@ Everything below is **not** covered by automated tests and has no dated verified
     - [x] Black box testing
 
 ### Task 3-002: Local Atomic JSON Repository & Crash Recovery (`src/config/local_json_settings_repository/local_json_settings_repository.py`)
-- [x] Implement `SettingsPathResolver` (`--config-dir` > `RESONANT_AUDIO_CONFIG_DIR` > OS Local AppData), `ISettingsRepository`, `LocalJsonSettingsRepository` (atomic `.tmp` + `fsync` + `.bak` rotation + `.corrupt.*` quarantine), and `InMemorySettingsRepository`
+- [x] Implement `SettingsPathResolver` (`--config-dir` > `SIMPLY_VOICE_CONFIG_DIR` > OS Local AppData), `ISettingsRepository`, `LocalJsonSettingsRepository` (atomic `.tmp` + `fsync` + `.bak` rotation + `.corrupt.*` quarantine), and `InMemorySettingsRepository`
   - [x] Plan ([`docs/plans/_legacy/settings_storage_plan.html#s02-storage/overview`](./docs/plans/_legacy/settings_storage_plan.html))
   - [x] Plan review
   - [x] Implement
@@ -269,7 +271,7 @@ Everything below is **not** covered by automated tests and has no dated verified
     - [x] Manual testing *(deferred 2026-12-12 to [`BACKLOG.md`](./BACKLOG.md) "Finish testing telemetry and logging")* ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 22: live server-driven telemetry updates smoothly at 30–60 FPS; fallback to polling and stream resume)
 
 ### Task 4-003: Developer Debug Probes — Static Runtime Log, DSP-Layer Logging & Agent-Requested Sample Capture (`src/diagnostics/`, `src/dsp_core/dsp_log/`, `src/api/debug_controller/`, `src/app/diagnostics_bootstrapper/`; plan v1.2 [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md)) *(added to Phase 1 by the user 2026-12-10)*
-- [x] One static `RuntimeLog` facade (`s_Debug` / `s_Info` / `s_Warning` / `s_Error` / `s_Critical`) holding entries in RAM and writing them in the standard logging text format every 10 s (staging list during the write, batches sorted by time, final push at graceful exit) to the untracked `debug_probes/logs/` (`--debug-dir` / `RESONANT_AUDIO_DEBUG_DIR` override; 10 MB × 5). Without `--dev` only DEBUG/ERROR/CRITICAL with call stacks are kept; `--dev` keeps every severity and exposes `GET /api/debug/status`, `GET /api/debug/log/tail`, `POST /api/debug/mark`. The DSP libraries log through their own `DspLog` facade in `dsp_core`: control paths forward to `RuntimeLog` through a host-installed sink, and `m_process` may only push numeric events and caught exceptions into a preallocated real-time-safe ring that a host thread drains every 250 ms (full tracebacks, rate-limited; blocking log calls in the audio path fail the architecture tests). `--telemetry` (**EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**) adds a 10 Hz telemetry trace and agent-requested bit-exact float32 captures at any node (`POST /api/debug/samples`, 1–30 s, ≤ 8 taps, 500 MB retention). *Quality fixes after the first live run (2026-12-10)*: output-sink and device facts in the log, DSP deadline-miss counter (`deadline_miss_count`, `max_dsp_us`), gate edge events, UTC-offset timestamps, 30 s capture log pre-roll and capture completion entries, speech-gate edge events, a CPU/GC load probe and collision-free log fields (see `docs/plans/m04_003_debug_probes_plan.md`).
+- [x] One static `RuntimeLog` facade (`s_Debug` / `s_Info` / `s_Warning` / `s_Error` / `s_Critical`) holding entries in RAM and writing them in the standard logging text format every 10 s (staging list during the write, batches sorted by time, final push at graceful exit) to the untracked `debug_probes/logs/` (`--debug-dir` / `SIMPLY_VOICE_DEBUG_DIR` override; 10 MB × 5). Without `--dev` only DEBUG/ERROR/CRITICAL with call stacks are kept; `--dev` keeps every severity and exposes `GET /api/debug/status`, `GET /api/debug/log/tail`, `POST /api/debug/mark`. The DSP libraries log through their own `DspLog` facade in `dsp_core`: control paths forward to `RuntimeLog` through a host-installed sink, and `m_process` may only push numeric events and caught exceptions into a preallocated real-time-safe ring that a host thread drains every 250 ms (full tracebacks, rate-limited; blocking log calls in the audio path fail the architecture tests). `--telemetry` (**EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**) adds a 10 Hz telemetry trace and agent-requested bit-exact float32 captures at any node (`POST /api/debug/samples`, 1–30 s, ≤ 8 taps, 500 MB retention). *Quality fixes after the first live run (2026-12-10)*: output-sink and device facts in the log, DSP deadline-miss counter (`deadline_miss_count`, `max_dsp_us`), gate edge events, UTC-offset timestamps, 30 s capture log pre-roll and capture completion entries, speech-gate edge events, a CPU/GC load probe and collision-free log fields (see `docs/plans/m04_003_debug_probes_plan.md`).
   - [x] Plan *(v1.0 2026-12-10; v1.1 same day: static `RuntimeLog` design by the user, telemetry risk labelling; v1.2: DSP-layer logging, option B + C)*
   - [x] Plan review *(approved 2026-12-10: `./debug_probes`, caps, full payload values; logging redesign by the user)*
   - [x] Implement
@@ -651,7 +653,7 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [x] Research Dossier · [x] Plan · [x] Plan review · [x] Implement · [x] Implementation code review · [x] Write unit tests · [x] Testing *(automated; 32 tool tests incl. torch ones pass in the training venv)* · [x] Sync plan files
 - **Not done (skipped by the user 2026-12-17, "we just have the infrastructure ready")**: the real training run and the acceptance benchmark T-13002-09 (within 2 F1 points of Silero, better on whisper and yell). Tracked in [`BACKLOG.md`](./BACKLOG.md) "Train the ResonantVAD-CNN". Common Voice is excluded (O1), Git LFS comes with the first sample corpus (O3).
 
-### Task 13-003: VAD SSE / Push-to-Talk Hook (`src/api/{vad_hook_broadcaster_service,vad_hook_controller,vad_hook_constants,i_sse_stream_service}/`, `src/api/resonant_http_request_handler/`) *(implemented 2026-12-17)*
+### Task 13-003: VAD SSE / Push-to-Talk Hook (`src/api/{vad_hook_broadcaster_service,vad_hook_controller,vad_hook_constants,i_sse_stream_service}/`, `src/api/simply_voice_http_request_handler/`) *(implemented 2026-12-17)*
 - [x] Push-broadcast SSE (D11 rejected the pull model, entry 20261206-022) on `IVoiceActivitySource` and the shared M04 SSE layer: `GET /api/hooks/vad/stream` (snapshot, edges, 1 s keep-alive, 8 clients), `GET /api/hooks/vad/status`, `POST /api/hooks/vad/test`; fail-safe `active: false` on bypass/fault/stop/vanish/shutdown; Host/Origin guard; panel client count. `PttKeySender` not built (O2 decided). Plan [`docs/plans/m13_003_vad_hook_plan.md`](./docs/plans/m13_003_vad_hook_plan.md) v2.0 as-built
   - [x] Research Dossier · [x] Plan · [x] Plan review · [x] Implement · [x] Implementation code review · [x] Write unit tests · [x] Testing *(automated; manual TC23 deferred to [`BACKLOG.md`](./BACKLOG.md))* · [x] Sync plan files
 
@@ -842,6 +844,75 @@ Plan v2.3 for Tasks 16-004 to 16-007 (approved, implemented and automatically te
 
 ---
 
+## MILESTONE M-GUI: New GUI and the Name Simply Voice
+
+Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_voice_plan.md). Named instead of numbered by the user, 2026-12-26. The open manual tests are `MANUAL_TESTING_PLAN.md` Test Case 32.
+
+### Task GUI-001: Rename to Simply Voice and settings migration (`src/config/settings_folder_migrator/`)
+- [x] The app is called Simply Voice everywhere. Settings, presets and backups are copied from the old folder on the first start; the old folder, old variables and old export files keep working.
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [ ] Implementation code review
+  - [x] Write unit tests
+  - [ ] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [ ] Manual testing (start the app once with the real settings and compare them)
+
+### Task GUI-002: App frame, Stats and Settings (`frontend/webapp/src/components/`)
+- [x] Shared colours, fonts and controls after the Simply Voice design. Graph view, Stats, Settings and Compare are tabs with one status bar. Testing controls appear only with `--test-env`.
+- [x] The status bar shows "Filter time" and "Total delay" (user, 2026-12-28): `VoiceDelayReporter.m_get_total_ms` adds microphone, filters (`ChainDelayReporter.m_get_delay_ms`), computing time and virtual input, and `GET /api/state` sends it as `voice_delay_ms`. Streams report their delay with `IManagedAudioStream.m_get_latency_ms`, and Echo Cancellation now reports its own.
+  - [x] Plan
+  - [ ] Plan review (2026-12-26 scope approved; 2026-12-28 Filter time / Total delay post-Go addition pending user sign-off — see `docs/plans/new_gui_simply_voice_plan.md`)
+  - [x] Implement
+  - [ ] Implementation code review
+  - [x] Write unit tests
+  - [ ] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [ ] Manual testing (open each tab at the smallest, default and largest window)
+
+### Task GUI-003: Graph, menus and node settings (`src/config/canvas_layout_arranger/`, `frontend/webapp/src/components/panels/`)
+- [x] Larger node cards with settings schema 9, a provisional right-click menu, the add node menu, the small dialogs, and node settings in sub-tabs that fit 720 x 480 without scrolling.
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [ ] Implementation code review
+  - [x] Write unit tests
+  - [ ] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [ ] Manual testing (open every node in Basic and Advanced and use the right-click menu)
+
+### Task GUI-004: Compare as a tab (`frontend/webapp/src/components/ComparePage.vue`)
+- [x] Recordings are compared inside the app. `review.html` forwards to the tab, the browser monitor pauses while a take plays, and styles nothing used are removed.
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [ ] Implementation code review
+  - [x] Write unit tests
+  - [ ] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [ ] Manual testing (record a take with a real microphone and compare it)
+
+### Task GUI-005: Final right-click menu
+- [ ] The menu of GUI-003 in the user's own design. It is drawn by `ContextMenu.vue` alone, so nothing else has to change.
+  - [ ] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests
+  - [ ] Testing
+    - [ ] Manual testing
+
+---
+
 # PHASE 5: Extensibility, MCP Agent Control & Packaging
 
 ## MILESTONE 18: Multi-Instance Custom Node Spawning & Pipeline Reordering
@@ -881,7 +952,7 @@ Plan v2.3 for Tasks 16-004 to 16-007 (approved, implemented and automatically te
 ## MILESTONE 20: Embedded MCP Server Connector for AI Agent Control
 
 ### Task 20-001: Model Context Protocol (MCP) Server Service (`src/mcp/server.py`)
-- [ ] Implement an embedded MCP server exposing ResonantAudio's live state and controls as MCP Tools & Resources (`get_graph_topology`, `spawn_node`, `remove_node`, `connect_nodes`, `get_node_parameters`, `set_node_parameter`, `get_live_telemetry`, `create_custom_script_node`), synchronized with both the `AudioGraph` and the browser mockup GUI
+- [ ] Implement an embedded MCP server exposing Simply Voice's live state and controls as MCP Tools & Resources (`get_graph_topology`, `spawn_node`, `remove_node`, `connect_nodes`, `get_node_parameters`, `set_node_parameter`, `get_live_telemetry`, `create_custom_script_node`), synchronized with both the `AudioGraph` and the browser mockup GUI
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
@@ -903,7 +974,7 @@ Plan v2.3 for Tasks 16-004 to 16-007 (approved, implemented and automatically te
   - [x] Plan *(2-axis floating-island deck with interactive UML, data/enums, algorithms, decisions and verification lenses for both chunks; authored 2026-12-04 in `e9aac16`)*
   - [x] Plan review *(user decisions recorded 2026-12-04: audio-only export — `ui` / `graph.audition` / `saved_at_iso` never leave the machine; merge onto the **current** document, never onto factory defaults; clamp continuous numerics, reject discrete ones; apply-then-persist; export answers through the standard JSON envelope with the filename carried as data)*
   - [x] Implement *(2026-12-04, `7fdac30` on `main`)*
-    - `src/config/settings_export_service/` — `SettingsExportSections`, `SettingsExportConstants`, `SettingsExportService` (stateless audio-only projection of `UserSettingsDocument.to_dict()`, stamped with `document_kind` / `schema_version` / `app_version` / `exported_at_iso` / `sections`, plus the `resonantaudio-settings-v4-YYYYMMDD.json` filename and `Content-Disposition` value)
+    - `src/config/settings_export_service/` — `SettingsExportSections`, `SettingsExportConstants`, `SettingsExportService` (stateless audio-only projection of `UserSettingsDocument.to_dict()`, stamped with `document_kind` / `schema_version` / `app_version` / `exported_at_iso` / `sections`, plus the `simplyvoice-settings-v9-YYYYMMDD.json` filename and `Content-Disposition` value)
     - `src/config/settings_import_report/` — `ImportAction`, `ImportReportJsonKeys`, `ImportReportConstants`, `ReportValueFormatter`, `SettingsImportEntry`, `SettingsImportReport` (bounded to 200 entries, counts kept past truncation)
     - `src/config/settings_value_domain_resolver/` — `ImportFieldKind`, `ImportDomainMessages`, `ImportFieldDomain`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver` (bounds **named from** the owning node constants; stub nodes get type-only domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`)
     - `src/config/settings_import_service/` — `SettingsImportConstants`, `ImportReportPaths`, `ImportClassification`, `TolerantSettingsLoader`, `SettingsImportService` (migrate → merge → clamp/reject → report → apply → persist)

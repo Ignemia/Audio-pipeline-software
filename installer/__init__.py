@@ -1,4 +1,4 @@
-"""ResonantAudio bundled installer and packaging package."""
+"""Simply Voice bundled installer and packaging package."""
 
 from src import AppMetadata, PackageInfoBase, PackageStatus
 

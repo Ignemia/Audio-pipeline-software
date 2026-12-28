@@ -2,8 +2,7 @@
 import { watchEffect } from 'vue';
 import {
   BUILTIN_CURVE_TYPE, DEFAULT_PITCH_ORDER, EXTREME_PITCH_LABELS, EXTREME_PRESET_ID, OWN_PRESET_PREFIX, PITCH_LABELS,
-  PITCH_ORDER, PRESET_KEY_SEPARATOR, PRESET_MATCH_TOLERANCE_DB, PRESET_MATCH_TOLERANCE_HZ, type VoicePitch,
-} from '../constants/eqPresetConstants.ts';
+  PITCH_ORDER, PRESET_KEY_SEPARATOR, PRESET_MATCH_TOLERANCE_DB, PRESET_MATCH_TOLERANCE_HZ, type VoicePitch, PRESET_TEXT } from '../constants/eqPresetConstants.ts';
 import { DEFAULT_CURVE_TYPE, isEqCurveType, type EqCurveType } from '../constants/eqCurveTypes.ts';
 import type { NodeBaseState } from '../types/pipeline.ts';
 import { bandFrequencies, type EqBandLists } from './eqMath.ts';
@@ -89,6 +88,15 @@ export function keyForOption(library: EqPresetLibrary, value: string, chosen: Vo
   if (parsed.own) return library.own.some((one) => one.id === parsed.id) ? value : null;
   const preset = library.presets.find((one) => one.id === parsed.id);
   return preset ? builtinKey(preset, chosen) : null;
+}
+
+/** A short name of the saved preset for the graph card, which has no library at hand. */
+export function eqPresetName(key: unknown): string {
+  const parsed = parsePresetKey(key);
+  if (!parsed) return PRESET_TEXT.custom;
+  if (parsed.own) return PRESET_TEXT.ownCard;
+  const words = parsed.id.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** The preset a key names, or null when the library has no such curve. */

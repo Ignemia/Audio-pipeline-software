@@ -3,8 +3,7 @@
 from collections.abc import Callable
 from typing import ClassVar
 
-from src.config.canvas_layout_constants import CanvasLayoutConstants
-from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.canvas_layout_arranger import CanvasLayoutArranger
 from src.config.enums import OverarchingPresetId, UsageProfile
 from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -123,35 +122,13 @@ class UsageProfileService:
             ]
             output = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
             graph[SettingsJsonKeys.AUDITION] = output.m_to_dict()
-            places = UsageProfileService.c_Places(chain)
+            places = CanvasLayoutArranger.s_Arrange(chain)
             section(section(raw, SettingsJsonKeys.LAYOUT), SettingsJsonKeys.NODE_POSITIONS).update(
                 places
             )
             return True
         except Exception as exc:
             raise ValueError(f"Profile wiring failed: {exc}") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def c_Places(chain: list[str]) -> dict[str, dict[str, float]]:
-        """Return canvas positions: the chain on top, unused nodes in a row below."""
-        try:
-            layout = CanvasLayoutConstants
-            dom = DefaultSettingsFactory.s_ToDomNodeId
-            places = {
-                dom(node_id): {"x": x, "y": y}
-                for node_id, (x, y) in zip(chain, layout.CHAIN_PLACES, strict=False)
-            }
-            others = [
-                node for node in DefaultSettingsFactory.DEFAULT_NODE_PARAMS if node not in chain
-            ]
-            for index, node_id in enumerate(others):
-                x = layout.OTHER_PLACES_X + index * layout.OTHER_PLACES_STEP
-                places[dom(node_id)] = {"x": x, "y": layout.OTHER_PLACES_Y}
-            return places
-        except Exception:
-            return {}
         finally:
             pass
 

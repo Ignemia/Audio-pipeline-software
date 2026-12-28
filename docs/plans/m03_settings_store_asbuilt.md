@@ -146,7 +146,7 @@ Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs.
 ### `SettingsPathResolver` (config)
 Resolves OS-appropriate local user configuration paths with CLI & env overrides.
 
-- `s_ResolveConfigDir(override_dir: Path | None=None) -> Path` — Resolve config directory: override_dir > RESONANT_AUDIO_CONFIG_DIR > OS AppData.
+- `s_ResolveConfigDir(override_dir: Path | None=None) -> Path` — Resolve config directory: override_dir > SIMPLY_VOICE_CONFIG_DIR > OS AppData.
 - `s_ResolveSettingsFile(override_dir: Path | None=None) -> Path` — Resolve full path to settings.json.
 - `s_EnsureDirectoryExists(config_dir: Path) -> ServiceResult[Path]` — Create configuration directory tree if missing.
 

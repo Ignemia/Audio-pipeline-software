@@ -1,15 +1,15 @@
-"""How long the nodes in use hold the voice back, as the saved settings describe them."""
+"""How long the nodes the sound runs through hold the voice back."""
 
 from src.config import PipelineStateStoreService
-from src.dsp_core import DspBaseConstants, ILatencyReportingNode
+from src.dsp_core import DspBaseConstants, ILatencyReportingNode, ServiceResult
 from src.dsp_graph import AudioGraphService
 
 
 class ChainDelayReporter:
-    """Counts the enabled nodes of the active chain; sound devices are not included."""
+    """Counts the nodes of the running plan; sound devices are not included."""
 
     def __init__(self, graph: AudioGraphService, state_store: PipelineStateStoreService) -> None:
-        """Read the live nodes through graph and the active chain from state_store."""
+        """Read the running plan from graph and the sample rate from state_store."""
         try:
             self.__m_graph: AudioGraphService = graph
             self.__m_store: PipelineStateStoreService = state_store
@@ -18,18 +18,30 @@ class ChainDelayReporter:
         finally:
             pass
 
-    def m_get_delay_ms(self) -> float:
-        """Return the delay in ms, rounded to one decimal."""
+    def m_get_delay_ms(self) -> ServiceResult[float | None]:
+        """Return the delay in ms rounded to one decimal, or None without a complete path."""
         try:
+            plan = self.__m_graph.m_get_active_plan()
+            if not plan.m_has_complete_path():
+                return ServiceResult.s_Ok(None)
             document = self.__m_store.m_get_document_snapshot()
-            samples = 0
-            for node_id in document.m_get_active_nodes():
-                node = self.__m_graph.m_get_node(node_id).m_get_data()
-                if isinstance(node, ILatencyReportingNode) and node.m_is_enabled():
-                    samples += int(node.m_get_latency_samples())
-            rate = document.m_get_global_settings().m_sample_rate
-            return round(samples * 1000.0 / (rate or DspBaseConstants.DEFAULT_SAMPLE_RATE), 1)
-        except Exception:
-            return 0.0
+            store_rate = document.m_get_global_settings().m_sample_rate
+            fallback_rate = (
+                store_rate if store_rate > 0 else DspBaseConstants.DEFAULT_SAMPLE_RATE
+            )
+            delay_ms = 0.0
+            for node in plan.m_get_ordered_nodes():
+                if not isinstance(node, ILatencyReportingNode) or not node.m_is_enabled():
+                    continue
+                if (
+                    node.m_get_fault_state().m_is_tripped()
+                    and not node.m_keeps_delay_when_tripped()
+                ):
+                    continue
+                node_rate = node.m_sample_rate if node.m_sample_rate > 0 else fallback_rate
+                delay_ms += node.m_get_latency_samples() * 1000.0 / node_rate
+            return ServiceResult.s_Ok(round(delay_ms, 1))
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Filter delay unavailable: {exc}")
         finally:
             pass

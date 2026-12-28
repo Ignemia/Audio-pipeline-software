@@ -26,14 +26,14 @@ const milestone = computed(
   <div v-if="milestone" class="ra-ctrl-stack">
     <div class="ra-flex-row" style="justify-content: space-between">
       <select class="ra-field-input" style="max-width: 420px" :value="milestone.id" @change="emit('navigate', { page: 'milestone', m: ($event.target as HTMLSelectElement).value, tab: activeTab })">
-        <option v-for="ms in milestones" :key="ms.id" :value="ms.id">M{{ String(ms.number).padStart(2, '0') }}: {{ ms.title }}</option>
+        <option v-for="ms in milestones" :key="ms.id" :value="ms.id">{{ ms.label }}: {{ ms.title }}</option>
       </select>
       <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'milestones' })">All Milestones</button>
     </div>
 
     <section class="ra-deck-hero">
       <div>
-        <h2>Milestone {{ String(milestone.number).padStart(2, '0') }} — {{ milestone.title }}</h2>
+        <h2>Milestone {{ milestone.label }} — {{ milestone.title }}</h2>
         <p class="ra-text-dim" style="margin-top: 6px">{{ milestone.focus }}</p>
       </div>
       <RaPillBadge :label="`${milestone.done_tasks}/${milestone.total_tasks} Tasks Done`" :tone="milestone.status === 'done' ? 'ok' : milestone.status === 'in_progress' ? 'warn' : 'neutral'" />

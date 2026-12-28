@@ -4,6 +4,9 @@ export interface SnapshotNodeInfo {
   params?: Record<string, unknown>;
 }
 
+/** One of the two recorded tracks: the raw microphone or what came out of the filters. */
+export type ReviewTrack = 'raw' | 'proc';
+
 export interface RecordingTake {
   recording_id: string;
   created_iso?: string;

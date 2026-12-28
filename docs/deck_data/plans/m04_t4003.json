@@ -49,7 +49,7 @@
       "doc": "Flags, directory names, caps and rates of the debug probes.",
       "attributes": [
         "FLAG_DEV = '--dev', FLAG_TELEMETRY = '--telemetry', FLAG_DEBUG_DIR = '--debug-dir'",
-        "ENV_DEBUG_DIR = 'RESONANT_AUDIO_DEBUG_DIR', DEFAULT_DIR_NAME = 'debug_probes'",
+        "ENV_DEBUG_DIR = 'SIMPLY_VOICE_DEBUG_DIR', DEFAULT_DIR_NAME = 'debug_probes'",
         "LOGS_SUBDIR = 'logs', TELEMETRY_SUBDIR = 'telemetry', SAMPLES_SUBDIR = 'samples'",
         "TRACE_RATE_HZ = 10.0, TRACE_MAX_BYTES = 52_428_800, TRACE_RECENT_CAPACITY = 300",
         "CAPTURE_MIN_SECONDS = 1.0, CAPTURE_MAX_SECONDS = 30.0, CAPTURE_MAX_TAPS = 8, CAPTURE_RAW_TAP_ID = 'raw', CAPTURE_TIMEOUT_MARGIN_S = 5.0, CAPTURE_POLL_S = 0.05",
@@ -438,7 +438,7 @@
       "change": "new",
       "layer": "diagnostics",
       "module": "src/diagnostics/debug_directory_resolver/debug_directory_resolver.py",
-      "doc": "Resolves the probe root with the same priority as SettingsPathResolver: --debug-dir > RESONANT_AUDIO_DEBUG_DIR > <repo>/debug_probes; logs/ is created lazily by RuntimeLogFileWriter on the first write; telemetry/ and samples/ only with --telemetry.",
+      "doc": "Resolves the probe root with the same priority as SettingsPathResolver: --debug-dir > SIMPLY_VOICE_DEBUG_DIR > <repo>/debug_probes; logs/ is created lazily by RuntimeLogFileWriter on the first write; telemetry/ and samples/ only with --telemetry.",
       "attributes": [],
       "methods": [
         {
@@ -1038,11 +1038,11 @@
       ]
     },
     {
-      "name": "ResonantHttpRequestHandler",
+      "name": "SimplyVoiceHttpRequestHandler",
       "stereotype": "class",
       "change": "edit",
       "layer": "api",
-      "module": "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+      "module": "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
       "doc": "__m_handle_api_dispatch times each dispatch and calls RuntimeLog.s_Info('<METHOD> <path> <status> (<ms> ms)', category=RuntimeEventCategorizer.s_FromApiPath(path), body=..., message=...) when s_IsLogged; any 5xx also goes to RuntimeLog.s_Error (always written). /api/debug/* goes through HostOriginGuard (403). No new ClassVar: the log is static.",
       "attributes": [],
       "methods": []
@@ -1221,7 +1221,7 @@
       "label": ""
     },
     {
-      "src": "ResonantHttpRequestHandler",
+      "src": "SimplyVoiceHttpRequestHandler",
       "dst": "RuntimeEventCategorizer",
       "kind": "uses",
       "label": ""
@@ -1335,7 +1335,7 @@
       "label": ""
     },
     {
-      "src": "ResonantHttpRequestHandler",
+      "src": "SimplyVoiceHttpRequestHandler",
       "dst": "RuntimeLog",
       "kind": "uses",
       "label": "API actions"
@@ -1502,7 +1502,7 @@
       "id": "flush",
       "title": "Log sync every 10 s with staging",
       "participants": [
-        "ResonantHttpRequestHandler",
+        "SimplyVoiceHttpRequestHandler",
         "RuntimeLog",
         "RuntimeLogBuffer",
         "RuntimeLogFormatter",
@@ -1510,7 +1510,7 @@
       ],
       "messages": [
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "RuntimeLog",
           "text": "s_Info('PUT /api/nodes/gate 200 (1.8 ms)', NODE, body=...)",
           "note": "skipped without --dev"
@@ -1528,7 +1528,7 @@
           "note": "flush thread, every 10 s; writing = True"
         },
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "RuntimeLog",
           "text": "s_Error(...) during the write",
           "note": "goes to staging"
@@ -1726,7 +1726,7 @@
       "title": "Instrumentation: API action/5xx logging, engine status probe, bootstrapper + launcher (configure first, shutdown last)",
       "layer": "api + diagnostics + app",
       "files": [
-        "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+        "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
         "src/diagnostics/i_engine_status_view/i_engine_status_view.py",
         "src/diagnostics/engine_status_probe/engine_status_probe.py",
         "src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py",
@@ -2294,7 +2294,7 @@
     },
     {
       "id": "D2",
-      "text": "Location (user): <repo>/debug_probes/ (git- and docker-ignored, Docker volume), overridable with --debug-dir or RESONANT_AUDIO_DEBUG_DIR; logs/ is created on the first written entry."
+      "text": "Location (user): <repo>/debug_probes/ (git- and docker-ignored, Docker volume), overridable with --debug-dir or SIMPLY_VOICE_DEBUG_DIR; logs/ is created on the first written entry."
     },
     {
       "id": "D3",
@@ -2382,7 +2382,7 @@
     },
     {
       "id": "V10",
-      "text": "Deviation (implementation 2026-12-10): `StandardsConfig.SUPPORTING_FILENAMES` gained `conftest.py`; `tests/conftest.py` points `RESONANT_AUDIO_DEBUG_DIR` at a temporary directory so the suite never writes into the repository."
+      "text": "Deviation (implementation 2026-12-10): `StandardsConfig.SUPPORTING_FILENAMES` gained `conftest.py`; `tests/conftest.py` points `SIMPLY_VOICE_DEBUG_DIR` at a temporary directory so the suite never writes into the repository."
     },
     {
       "id": "V11",

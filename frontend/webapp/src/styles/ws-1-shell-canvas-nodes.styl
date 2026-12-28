@@ -1,29 +1,5 @@
 // Faithful port of design/mockup_legacy styles (part 1/6); see classmap in docs
-/* ResonantAudio — Minimalist Clean Workstation Mockup */
-
-:root {
-  --bg-app: #0e1117;
-  --bg-node: #161a23;
-  --bg-node-header: #12151d;
-  --bg-panel: #161b24;
-  --surface: #121620;
-  --bg-input: #1f2533;
-  --bg-tooltip: #1c2230;
-  --border: #262c3b;
-  --border-hover: #404b64;
-  --border-selected: #5e72e4;
-  --text-main: #e2e8f0;
-  --text-muted: #8a96a8;
-  --text-dim: #546074;
-  --accent: #5e72e4;
-  --accent-light: #7789f2;
-  --success: #2dce89;
-  --warning: #fb6340;
-  --danger: #f5365c;
-  --wire-color: #5e72e4;
-  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: "Cascadia Code", Consolas, monospace;
-}
+/* Simply Voice — Minimalist Clean Workstation Mockup */
 
 * {
   box-sizing: border-box;
@@ -33,7 +9,7 @@
 }
 
 body {
-  background-color: #06080d;
+  background-color: var(--bg-window);
   color: var(--text-main);
   font-family: var(--font-family);
   font-size: 13px;
@@ -44,6 +20,12 @@ body {
   padding: 0;
 }
 
+// Browsers give these a font and spacing of their own.
+button, input, select, textarea {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
 /* Desktop Simulation Workbench */
 
 .ra-desktop-workbench {
@@ -51,105 +33,8 @@ body {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: #06080d;
-  background-image: 
-    radial-gradient(circle at 50% 30%, rgba(94, 114, 228, 0.08) 0%, transparent 60%),
-    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-  background-size: 100% 100%, 32px 32px, 32px 32px;
+  background-color: var(--bg-inset);
   overflow: hidden;
-}
-
-/* Simulation Top Ribbon */
-
-.ra-desktop-ribbon {
-  height: 42px;
-  background: #0d1017;
-  border-bottom: 1px solid #1c2333;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 16px;
-  flex-shrink: 0;
-  z-index: 50;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-}
-
-.ra-ribbon-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ra-ribbon-icon {
-  font-size: 15px;
-}
-
-.ra-ribbon-title {
-  font-weight: 700;
-  font-size: 12.5px;
-  color: #fff;
-  letter-spacing: 0.3px;
-}
-
-.ra-ribbon-center {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ra-ribbon-label {
-  font-size: 11px;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.ra-ribbon-size-btn {
-  background: #161c28;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: var(--text-main);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 10px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.ra-ribbon-size-btn:hover {
-  border-color: var(--accent);
-  color: #fff;
-  background: #1c2436;
-}
-
-.ra-ribbon-size-btn.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  box-shadow: 0 0 10px rgba(94, 114, 228, 0.4);
-}
-
-.ra-ribbon-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.ra-ribbon-dim-badge {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--success);
-  background: rgba(45, 206, 137, 0.12);
-  border: 1px solid rgba(45, 206, 137, 0.3);
-  padding: 3px 8px;
-  border-radius: 4px;
-  letter-spacing: 0.5px;
-}
-
-.ra-ribbon-hint {
-  font-size: 11px;
-  color: var(--text-dim);
 }
 
 /* Desktop Viewport (Centers the Window) */
@@ -172,7 +57,7 @@ body {
   flex-direction: column;
   background: var(--bg-app);
   border-radius: 8px;
-  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  box-shadow: rgba(0, 0, 0, 0.85) 0px 25px 80px, token-mix('text-on-accent', 10%) 0px 0px 0px 1px;
   min-width: 720px;
   max-width: 1600px;
   min-height: 480px;
@@ -182,19 +67,17 @@ body {
 }
 
 .ra-app-window.is-resizing {
-  box-shadow: 0 25px 90px rgba(0, 0, 0, 0.95), 0 0 0 1px var(--accent), 0 0 16px rgba(94, 114, 228, 0.3);
+  box-shadow: 0 25px 90px #000000f2,0 0 0 1px var(--accent),0 0 16px token-mix('accent', 30%);
 }
 
 /* Window Chrome / Titlebar */
 
 .ra-window-titlebar {
   height: 34px;
-  background: #11151f;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
   border-top-left-radius: 8px;
   border-top-right-radius: 8px;
   flex-shrink: 0;
@@ -208,17 +91,11 @@ body {
 }
 
 .ra-win-app-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: linear-gradient(135deg, #5e72e4, #11cdef);
+  background: var(--accent);
 }
 
 .ra-win-app-title {
-  font-size: 11.5px;
   font-weight: 700;
-  color: #fff;
-  letter-spacing: 0.3px;
 }
 
 .ra-win-dim-pill {
@@ -226,7 +103,7 @@ body {
   font-size: 10px;
   font-weight: 600;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.06);
+  background: token-mix('text-on-accent', 6%);
   padding: 2px 6px;
   border-radius: 4px;
   margin-left: 4px;
@@ -235,7 +112,6 @@ body {
 .ra-win-controls {
   display: flex;
   align-items: center;
-  gap: 4px;
 }
 
 .ra-win-btn {
@@ -254,13 +130,13 @@ body {
 }
 
 .ra-win-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: token-mix('text-on-accent', 10%);
+  color: var(--text-on-accent);
 }
 
 .ra-win-btn-close:hover {
   background: var(--danger);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 /* Inner App Frame */
@@ -361,12 +237,12 @@ body {
 
 .ra-rh-t:hover,
 .ra-rh-b:hover {
-  background: rgba(94, 114, 228, 0.35);
+  background: token-mix('accent', 35%);
 }
 
 .ra-rh-l:hover,
 .ra-rh-r:hover {
-  background: rgba(94, 114, 228, 0.35);
+  background: token-mix('accent', 35%);
 }
 
 /* Subtle background grid pattern */
@@ -374,8 +250,7 @@ body {
 .ra-canvas-bg {
   position: absolute;
   inset: 0;
-  background-color: #0b0d13;
-  background-image: radial-gradient(circle, #212735 1px, transparent 1px);
+  background-color: var(--bg-inset);
   background-size: 24px 24px;
   overflow: auto;
   display: block;
@@ -390,8 +265,6 @@ body {
   left: 0;
   width: 100%;
   height: 100%;
-  min-width: 1100px;
-  min-height: 600px;
   pointer-events: none;
   z-index: 1;
 }
@@ -411,18 +284,16 @@ body {
 .ra-wire-path {
   fill: none;
   stroke: var(--wire-color);
-  stroke-width: 2.5;
   stroke-linecap: round;
   pointer-events: stroke;
   cursor: pointer;
-  filter: drop-shadow(0 0 4px rgba(94, 114, 228, 0.4));
   transition: stroke 0.15s, stroke-width 0.15s;
 }
 
 .ra-wire-group:hover .ra-wire-path {
-  stroke: #ef4444 !important;
+  stroke: var(--status-red) !important;
   stroke-width: 3.5;
-  filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.6));
+  filter: drop-shadow(token-mix('status-red', 60%) 0px 0px 8px);
 }
 
 /* Centered Nodes Flow Container (Absolute Canvas for Free Dragging) */
@@ -432,8 +303,6 @@ body {
   z-index: 2;
   width: 100%;
   height: 100%;
-  min-width: 1100px;
-  min-height: 600px;
   padding: 20px;
 }
 
@@ -441,11 +310,6 @@ body {
 
 .ra-audio-node {
   position: absolute;
-  width: 190px;
-  background: var(--bg-node);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -459,13 +323,12 @@ body {
 .ra-audio-node.is-dragging {
   cursor: grabbing !important;
   z-index: 90 !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75), 0 0 0 2px var(--accent) !important;
+  box-shadow: 0 16px 40px #000000bf,0 0 0 2px var(--accent) !important;
   transform: scale(1.02);
 }
 
 .ra-audio-node.is-selected {
-  border-color: var(--border-selected);
-  box-shadow: 0 0 0 2px rgba(94, 114, 228, 0.4), 0 10px 28px rgba(0, 0, 0, 0.6);
+  box-shadow: token-mix('accent', 40%) 0px 0px 0px 2px, rgba(0, 0, 0, 0.6) 0px 10px 28px;
 }
 
 .ra-audio-node.is-bypassed {
@@ -476,11 +339,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px 8px 15px;
   background: var(--bg-node-header);
   border-top-left-radius: 7px;
   border-top-right-radius: 7px;
-  border-bottom: 1px solid var(--border);
   font-size: 12px;
   font-weight: 700;
 }
@@ -488,39 +349,10 @@ body {
 .ra-node-title-group {
   display: flex;
   align-items: center;
-  gap: 7px;
-}
-
-.ra-node-icon-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.ra-dot-io {
-  background: #11cdef;
-}
-
-.ra-dot-dynamics {
-  background: #fb6340;
-}
-
-.ra-dot-filter {
-  background: #2dce89;
-}
-
-.ra-dot-ai {
-  background: #8965e0;
 }
 
 .ra-node-badge {
-  font-size: 9px;
-  font-weight: 700;
   text-transform: uppercase;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--bg-input);
-  color: var(--text-muted);
 }
 
 .ra-badge-active {
@@ -532,15 +364,12 @@ body {
 }
 
 .ra-node-body {
-  padding: 10px;
   font-size: 11px;
 }
 
 .ra-node-param-row {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 4px;
-  color: var(--text-muted);
 }
 
 .ra-node-param-row:last-child {
@@ -549,15 +378,12 @@ body {
 
 .ra-node-param-val {
   font-family: var(--font-mono);
-  color: #fff;
-  font-weight: 600;
 }
 
 /* Connection Pins Base */
 
 .ra-pin {
   position: absolute;
-  background: var(--bg-app);
   border: 2px solid var(--wire-color);
   z-index: 10;
   cursor: crosshair;
@@ -569,129 +395,49 @@ body {
 
 .ra-pin-in,
 .ra-pin-shape-square {
-  width: 10px;
-  height: 10px;
   border-radius: 2px;
 }
 
 .ra-pin-out,
 .ra-pin-shape-circle {
-  width: 12px;
-  height: 12px;
   border-radius: 50%;
 }
 
-/* Default un-docked fallback */
+/* Hover, Active & Snap Target States. The dock style of wireGeometry.ts places and centres a pin;
+   a state only grows it, with `scale`, so that its middle stays on the card edge. */
 
-.ra-pin-in:not([class*="pin-dock-"]) {
-  left: -6px;
-  top: 50%;
-  transform: translateY(-50%);
+.ra-pin[class*="pin-dock-"]:hover {
+  scale: 1.35;
+  border-color: var(--accent-sky);
+  box-shadow: var(--accent-sky) 0px 0px 10px;
 }
 
-.ra-pin-out:not([class*="pin-dock-"]) {
-  right: -6px;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-/* Adaptive Multi-Edge Pin Docking */
-
-.ra-pin.ra-pin-dock-left {
-  left: -6px;
-  right: auto;
-  top: 50%;
-  bottom: auto;
-  transform: translateY(-50%);
-}
-
-.ra-pin.ra-pin-dock-right {
-  right: -6px;
-  left: auto;
-  top: 50%;
-  bottom: auto;
-  transform: translateY(-50%);
-}
-
-.ra-pin.ra-pin-dock-top {
-  top: -6px;
-  bottom: auto;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-}
-
-.ra-pin.ra-pin-dock-bottom {
-  bottom: -6px;
-  top: auto;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-}
-
-/* Hover, Active & Snap Target States */
-
-.ra-pin.ra-pin-dock-left:hover,
-.ra-pin.ra-pin-dock-right:hover,
-.ra-pin-in:not([class*="pin-dock-"]):hover,
-.ra-pin-out:not([class*="pin-dock-"]):hover {
-  transform: translateY(-50%) scale(1.35) !important;
-  border-color: #38bdf8;
-  box-shadow: 0 0 10px #38bdf8;
-}
-
-.ra-pin.ra-pin-dock-top:hover,
-.ra-pin.ra-pin-dock-bottom:hover {
-  transform: translateX(-50%) scale(1.35) !important;
-  border-color: #38bdf8;
-  box-shadow: 0 0 10px #38bdf8;
-}
-
-.ra-pin.ra-pin-dock-left.ra-pin-active,
-.ra-pin.ra-pin-dock-right.ra-pin-active,
-.ra-pin:not([class*="pin-dock-"]).ra-pin-active {
-  transform: translateY(-50%) scale(1.4);
-  border-color: #38bdf8 !important;
-  box-shadow: 0 0 14px #38bdf8 !important;
+.ra-pin[class*="pin-dock-"].ra-pin-active {
+  scale: 1.4;
+  border-color: var(--accent-sky) !important;
+  box-shadow: var(--accent-sky) 0px 0px 14px !important;
   animation: pinPulse 0.8s infinite alternate;
 }
 
-.ra-pin.ra-pin-dock-top.ra-pin-active,
-.ra-pin.ra-pin-dock-bottom.ra-pin-active {
-  transform: translateX(-50%) scale(1.4);
-  border-color: #38bdf8 !important;
-  box-shadow: 0 0 14px #38bdf8 !important;
-  animation: pinPulse 0.8s infinite alternate;
-}
-
-.ra-pin.ra-pin-dock-left.ra-pin-target-hover,
-.ra-pin.ra-pin-dock-right.ra-pin-target-hover,
-.ra-pin:not([class*="pin-dock-"]).ra-pin-target-hover {
-  transform: translateY(-50%) scale(1.5) !important;
-  border-color: #4ade80 !important;
-  box-shadow: 0 0 14px #4ade80 !important;
-}
-
-.ra-pin.ra-pin-dock-top.ra-pin-target-hover,
-.ra-pin.ra-pin-dock-bottom.ra-pin-target-hover {
-  transform: translateX(-50%) scale(1.5) !important;
-  border-color: #4ade80 !important;
-  box-shadow: 0 0 14px #4ade80 !important;
+.ra-pin[class*="pin-dock-"].ra-pin-target-hover {
+  scale: 1.5;
+  border-color: var(--status-green-bright) !important;
+  box-shadow: var(--status-green-bright) 0px 0px 14px !important;
 }
 
 @keyframes pinPulse {
-  from { box-shadow: 0 0 6px #38bdf8; }
-  to { box-shadow: 0 0 16px #38bdf8; }
+  from { box-shadow: 0 0 6px var(--accent-sky); }
+  to { box-shadow: 0 0 16px var(--accent-sky); }
 }
 
 /* Temporary Live Wire on Drag / Click-Connect */
 
 .ra-wire-temp {
   fill: none;
-  stroke: #38bdf8;
+  stroke: var(--accent-sky);
   stroke-width: 2.5;
   stroke-dasharray: 6 3;
   pointer-events: none;
-  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.7));
+  filter: drop-shadow(token-mix('accent-sky', 70%) 0px 0px 8px);
   animation: wireDash 0.8s linear infinite;
 }

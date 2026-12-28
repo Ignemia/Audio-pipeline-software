@@ -26,7 +26,7 @@ debug_probes/
 ```
 Example entries:
 ```
-2026-12-10 21:04:05.123+0100 INFO     [http-7] NODE src.api.resonant_http_request_handler:118 __m_handle_api_dispatch - PUT /api/nodes/gate 200 (1.8 ms) | body={"thresh": -30.0}
+2026-12-10 21:04:05.123+0100 INFO     [http-7] NODE src.api.simply_voice_http_request_handler:118 __m_handle_api_dispatch - PUT /api/nodes/gate 200 (1.8 ms) | body={"thresh": -30.0}
 2026-12-10 21:04:07.990+0100 ERROR    [dsp-health] ENGINE src.diagnostics.engine_status_probe:96 m_poll_once - new DSP error in node 'gate' | count=3 last='ValueError: ...'
     File "src/diagnostics/engine_status_probe/engine_status_probe.py", line 96, in m_poll_once
     ...
@@ -94,7 +94,7 @@ Example: `2026-12-10 21:05:01.250+0100 ERROR    [dsp-health] DSP gate - exceptio
 | `DebugRetentionPolicy` | class | **new** | diagnostics | `src/diagnostics/debug_retention_policy/debug_retention_policy.py` |
 | `DebugSampleCaptureService` | class | **new** | diagnostics | `src/diagnostics/debug_sample_capture_service/debug_sample_capture_service.py` |
 | `DebugController` | class | **new** | api | `src/api/debug_controller/debug_controller.py` |
-| `ResonantHttpRequestHandler` | class | edit | api | `src/api/resonant_http_request_handler/resonant_http_request_handler.py` |
+| `SimplyVoiceHttpRequestHandler` | class | edit | api | `src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py` |
 | `AppLaunchOptions` | class | edit | app | `src/app/app_launch_options/app_launch_options.py` |
 | `CliArgumentParserService` | class | edit | app | `src/app/cli_argument_parser_service/cli_argument_parser_service.py` |
 | `DiagnosticsBootstrapper` | class | **new** | app | `src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py` |
@@ -140,7 +140,7 @@ classDiagram
   class DebugRetentionPolicy
   class DebugSampleCaptureService
   class DebugController
-  class ResonantHttpRequestHandler
+  class SimplyVoiceHttpRequestHandler
   class AppLaunchOptions
   class CliArgumentParserService
   class DiagnosticsBootstrapper
@@ -155,7 +155,7 @@ classDiagram
   DebugSampleCaptureService ..> RuntimeLogTailReader
   DebugController ..> DebugSampleCaptureService
   DebugController ..> RuntimeLogTailReader
-  ResonantHttpRequestHandler ..> RuntimeEventCategorizer
+  SimplyVoiceHttpRequestHandler ..> RuntimeEventCategorizer
   DebugSampleManifest ..> SampleCaptureState
   DebugDirectoryResolver ..> DiagnosticsConstants
   DiagnosticsBootstrapper *-- DiagnosticsOptions
@@ -174,7 +174,7 @@ classDiagram
   RuntimeLog ..> RuntimeEventCategory
   RuntimeLogBuffer *-- RuntimeLogRecord
   RuntimeLogFormatter ..> RuntimeLogRecord
-  ResonantHttpRequestHandler ..> RuntimeLog
+  SimplyVoiceHttpRequestHandler ..> RuntimeLog
   EngineStatusProbe ..> RuntimeLog
   DebugController ..> RuntimeLog
   DebugSampleCaptureService ..> RuntimeLog
@@ -207,7 +207,7 @@ classDiagram
 Flags, directory names, caps and rates of the debug probes.
 
 - FLAG_DEV = '--dev', FLAG_TELEMETRY = '--telemetry', FLAG_DEBUG_DIR = '--debug-dir'
-- ENV_DEBUG_DIR = 'RESONANT_AUDIO_DEBUG_DIR', DEFAULT_DIR_NAME = 'debug_probes'
+- ENV_DEBUG_DIR = 'SIMPLY_VOICE_DEBUG_DIR', DEFAULT_DIR_NAME = 'debug_probes'
 - LOGS_SUBDIR = 'logs', TELEMETRY_SUBDIR = 'telemetry', SAMPLES_SUBDIR = 'samples'
 - TRACE_RATE_HZ = 10.0, TRACE_MAX_BYTES = 52_428_800, TRACE_RECENT_CAPACITY = 3100 (was 300; capture limit plus 10 s, `KD-035`)
 - CAPTURE_MIN_SECONDS = 1.0, CAPTURE_MAX_SECONDS = 300.0 (was 30.0), CAPTURE_MAX_TAPS = 8, CAPTURE_RAW_TAP_ID = 'raw', CAPTURE_TIMEOUT_MARGIN_S = 5.0, CAPTURE_POLL_S = 0.05
@@ -339,7 +339,7 @@ Static logging facade for every DSP library (dsp_core, dsp_math, dsp_output_cont
 - `s_GetComponents() -> DspComponentRegistry`: Slot -> name for the drain.
 
 ### `DebugDirectoryResolver` (new, diagnostics)
-Resolves the probe root with the same priority as SettingsPathResolver: --debug-dir > RESONANT_AUDIO_DEBUG_DIR > <repo>/debug_probes; logs/ is created lazily by RuntimeLogFileWriter on the first write; telemetry/ and samples/ only with --telemetry.
+Resolves the probe root with the same priority as SettingsPathResolver: --debug-dir > SIMPLY_VOICE_DEBUG_DIR > <repo>/debug_probes; logs/ is created lazily by RuntimeLogFileWriter on the first write; telemetry/ and samples/ only with --telemetry.
 
 - `s_Resolve(cli_dir: Path | None, env: Mapping[str, str], repo_root: Path) -> Path`: Pick the root; no filesystem access.
 - `s_EnsureLayout(root: Path) -> ServiceResult[Path]`: mkdir the three subdirectories; ERROR result if not writable.
@@ -532,7 +532,7 @@ Registers /api/debug/* only for enabled probes (otherwise the router 404s). Buil
 - `m_list_captures() -> ServiceResult[dict[str, object]]`: 
 - `m_get_capture(capture_id: str) -> ServiceResult[dict[str, object]]`: 
 
-### `ResonantHttpRequestHandler` (edit, api)
+### `SimplyVoiceHttpRequestHandler` (edit, api)
 __m_handle_api_dispatch times each dispatch and calls RuntimeLog.s_Info('<METHOD> <path> <status> (<ms> ms)', category=RuntimeEventCategorizer.s_FromApiPath(path), body=..., message=...) when s_IsLogged; any 5xx also goes to RuntimeLog.s_Error (always written). /api/debug/* goes through HostOriginGuard (403). No new ClassVar: the log is static.
 
 
@@ -582,18 +582,18 @@ Constructs DiagnosticsBootstrapper first (so boot errors are logged), starts it 
 ## 6.1 Sequence: Log sync every 10 s with staging
 ```mermaid
 sequenceDiagram
-  participant ResonantHttpRequestHandler
+  participant SimplyVoiceHttpRequestHandler
   participant RuntimeLog
   participant RuntimeLogBuffer
   participant RuntimeLogFormatter
   participant RuntimeLogFileWriter
-  ResonantHttpRequestHandler->>RuntimeLog: s_Info('PUT /api/nodes/gate 200 (1.8 ms)', NODE, body=...)
+  SimplyVoiceHttpRequestHandler->>RuntimeLog: s_Info('PUT /api/nodes/gate 200 (1.8 ms)', NODE, body=...)
   Note over RuntimeLog: skipped without --dev
   RuntimeLog->>RuntimeLogBuffer: m_append(...)
   Note over RuntimeLogBuffer: stamp seq + time under lock -> main
   RuntimeLog->>RuntimeLogBuffer: m_begin_drain()
   Note over RuntimeLogBuffer: flush thread, every 10 s; writing = True
-  ResonantHttpRequestHandler->>RuntimeLog: s_Error(...) during the write
+  SimplyVoiceHttpRequestHandler->>RuntimeLog: s_Error(...) during the write
   Note over RuntimeLog: goes to staging
   RuntimeLog->>RuntimeLogFormatter: s_FormatBatch(sorted batch)
   Note over RuntimeLogFormatter: time order
@@ -655,7 +655,7 @@ sequenceDiagram
 | D1 | Constants, enums, directory resolver, options, CLI flags, ignore files | diagnostics + app | `src/diagnostics/diagnostics_constants/diagnostics_constants.py`, `src/diagnostics/enums.py`, `src/diagnostics/debug_directory_resolver/debug_directory_resolver.py`, `src/diagnostics/diagnostics_options/diagnostics_options.py`, `src/app/app_launch_options/app_launch_options.py`, `src/app/cli_argument_parser_service/cli_argument_parser_service.py`, `.gitignore`, `.dockerignore`, `tests/architecture/standards_validator/standards_config/standards_config.py` | T-4003-01, T-4003-02 | `pytest tests/test_diagnostics tests/test_api/test_cli_argument_parser_service.py -q; pytest tests/architecture -q` |
 | D2 | Static RuntimeLog: severity enum, record, RAM buffer with staging, formatter, lazy rotating writer, flush thread, exception hooks, categorizer, tail reader | diagnostics | `src/diagnostics/runtime_log/runtime_log.py`, `src/diagnostics/runtime_log_record/runtime_log_record.py`, `src/diagnostics/runtime_log_buffer/runtime_log_buffer.py`, `src/diagnostics/runtime_log_formatter/runtime_log_formatter.py`, `src/diagnostics/runtime_log_file_writer/runtime_log_file_writer.py`, `src/diagnostics/runtime_event_categorizer/runtime_event_categorizer.py`, `src/diagnostics/runtime_log_tail_reader/runtime_log_tail_reader.py` | T-4003-04, T-4003-05, T-4003-06, T-4003-19, T-4003-20, T-4003-21, T-4003-22, T-4003-23, T-4003-24 | `pytest tests/test_diagnostics -q` |
 | D2b | DSP lane B: DspLogSeverity, IDspLogSink, DspComponentRegistry, DspLog (sink part + real-time deferral hook), RuntimeLogDspSink | dsp_core + diagnostics | `src/dsp_core/enums.py`, `src/dsp_core/i_dsp_log_sink/i_dsp_log_sink.py`, `src/dsp_core/dsp_component_registry/dsp_component_registry.py`, `src/dsp_core/dsp_log/dsp_log.py`, `src/diagnostics/runtime_log_dsp_sink/runtime_log_dsp_sink.py` | T-4003-26, T-4003-27 | `pytest tests/test_dsp_core tests/test_diagnostics -q; pytest tests/architecture -q` |
-| D3 | Instrumentation: API action/5xx logging, engine status probe, bootstrapper + launcher (configure first, shutdown last) | api + diagnostics + app | `src/api/resonant_http_request_handler/resonant_http_request_handler.py`, `src/diagnostics/i_engine_status_view/i_engine_status_view.py`, `src/diagnostics/engine_status_probe/engine_status_probe.py`, `src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py`, `src/app/application_launcher/application_launcher.py` | T-4003-03, T-4003-07, T-4003-08 | `full gate; restart main.py` |
+| D3 | Instrumentation: API action/5xx logging, engine status probe, bootstrapper + launcher (configure first, shutdown last) | api + diagnostics + app | `src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py`, `src/diagnostics/i_engine_status_view/i_engine_status_view.py`, `src/diagnostics/engine_status_probe/engine_status_probe.py`, `src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py`, `src/app/application_launcher/application_launcher.py` | T-4003-03, T-4003-07, T-4003-08 | `full gate; restart main.py` |
 | D4 | Audio tap + capture: IAudioTapSink, pipeline hook, float WAV, manifest, retention, capture service | dsp_core + dsp_graph + audio + diagnostics | `src/dsp_core/i_audio_tap_sink/i_audio_tap_sink.py`, `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`, `src/dsp_graph/audio_pipeline_service/utils.py`, `src/audio/float32_wav_file_writer/float32_wav_file_writer.py`, `src/diagnostics/debug_sample_manifest/debug_sample_manifest.py`, `src/diagnostics/debug_retention_policy/debug_retention_policy.py`, `src/diagnostics/debug_sample_capture_service/debug_sample_capture_service.py` | T-4003-09, T-4003-10, T-4003-11, T-4003-12, T-4003-13, T-4003-17 | `full gate incl. golden vectors byte-identical` |
 | D4b | DSP lane C: event codes + catalog, event/object rings, DspLog real-time methods, AudioNode + ScratchBuffer + pipeline hooks, DspEventDrain, CLI sink, architecture rule | dsp_core + dsp_math + dsp_graph + diagnostics + dsp_cli + architecture | `src/dsp_core/dsp_event_catalog/dsp_event_catalog.py`, `src/dsp_core/dsp_event_ring/dsp_event_ring.py`, `src/dsp_core/dsp_object_ring/dsp_object_ring.py`, `src/dsp_core/dsp_log/dsp_log.py`, `src/dsp_core/audio_node/audio_node.py`, `src/dsp_math/scratch_buffer/scratch_buffer.py`, `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`, `src/diagnostics/dsp_event_drain/dsp_event_drain.py`, `src/diagnostics/engine_status_probe/engine_status_probe.py`, `src/dsp_cli/cli_dsp_log_sink/cli_dsp_log_sink.py`, `tests/architecture/standards_validator/rt_log_call_scanner/rt_log_call_scanner.py` | T-4003-28, T-4003-29, T-4003-30, T-4003-31, T-4003-32, T-4003-33, T-4003-34, T-4003-35, T-4003-36 | `full gate incl. golden vectors byte-identical; restart main.py` |
 | D5 | Telemetry trace + DebugController routes + capture/trace wiring + risk notice | diagnostics + api + app | `src/diagnostics/telemetry_trace_recorder/telemetry_trace_recorder.py`, `src/api/debug_controller/debug_controller.py`, `src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py`, `docker-compose.yml` | T-4003-14, T-4003-15, T-4003-16, T-4003-25 | `full gate; restart main.py with --dev --telemetry added only if the user runs it that way` |
@@ -703,7 +703,7 @@ sequenceDiagram
 
 ## 9. Decisions
 - **D1**: Flags (user, 2026-12-10, revised): logging is always on through the static RuntimeLog; --dev only widens it from DEBUG/ERROR/CRITICAL to every severity and enables /api/debug status/tail/mark. --telemetry = 10 Hz telemetry trace + on-request audio capture (agent's design, D10). Neither flag: a clean run writes nothing; errors and debug entries still go to the log. The M04 live stream is always on and unrelated to --telemetry.
-- **D2**: Location (user): <repo>/debug_probes/ (git- and docker-ignored, Docker volume), overridable with --debug-dir or RESONANT_AUDIO_DEBUG_DIR; logs/ is created on the first written entry.
+- **D2**: Location (user): <repo>/debug_probes/ (git- and docker-ignored, Docker volume), overridable with --debug-dir or SIMPLY_VOICE_DEBUG_DIR; logs/ is created on the first written entry.
 - **D3**: Caps (user): action log 10 MB x 5 files, samples 500 MB total (oldest capture deleted first), 30 s (raised to 300 s by the user on 2026-12-13, KD-018) and 8 taps per capture, one capture at a time; telemetry trace stops at 50 MB per run (agent addition).
 - **D4**: Payloads (user): full parameter values are logged; everything stays local and the app holds no secrets. Free-text fields are truncated at 4096 chars.
 - **D5**: Format (user, revised): the log uses the standard logging text layout (not JSON lines) with category, location, key=value fields and indented stacks; the telemetry trace stays JSON lines; captures are float32 WAV so they are bit-exact.
@@ -757,7 +757,7 @@ Set this plan to `done` and its tests to `written`; regenerate deck bundles; doc
 - **V7**: `ApiActionLogger` (extra class) keeps request logging out of the handler; 4xx are WARNING (dev only), 5xx always ERROR.
 - **V8**: `DiagnosticsBootstrapper` API is `__init__(options, repo_root, env)`, `m_configure()` (launcher constructor, so boot errors are logged), `m_attach_engine`, `m_attach_probes`, `m_start`, `m_stop` (launcher `finally`, always last) instead of one `m_build`.
 - **V9**: `IEngineStatusView` is a Protocol with abstract methods and `TYPE_CHECKING` imports (diagnostics never imports `src.audio` at run time).
-- **V10**: `StandardsConfig.SUPPORTING_FILENAMES` gained `conftest.py`; `tests/conftest.py` points `RESONANT_AUDIO_DEBUG_DIR` at a temporary directory so the suite never writes into the repository.
+- **V10**: `StandardsConfig.SUPPORTING_FILENAMES` gained `conftest.py`; `tests/conftest.py` points `SIMPLY_VOICE_DEBUG_DIR` at a temporary directory so the suite never writes into the repository.
 - **V11**: `DebugSampleCaptureService` receives the WAV writer as an injected function, exposes `m_set_providers` and `m_poll_once`, and takes its limits as constructor parameters.
 - **V12**: The input signal tap id is `DspBaseConstants.TAP_RAW_ID` (`raw`), offered once per armed block.
 - **V13**: The real-time thread is marked by the engine's DSP worker loop (set at start, cleared in `finally`), not per block in `AudioPipelineService`; the engine file compacts one import to stay under 500 lines.

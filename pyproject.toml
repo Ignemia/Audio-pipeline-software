@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "resonant-audio"
+name = "simply-voice"
 version = "0.1.0"
 description = "Real-Time Modular Microphone Audio Processing Pipeline"
 readme = "README.md"

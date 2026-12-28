@@ -1,23 +1,37 @@
-// Colours and font of the equalizer plot. A canvas cannot use CSS variables, so the first four repeat
-// the tokens of ws-1-shell-canvas-nodes.styl; tests/eqTheme.test.ts keeps them equal.
+// The canvas theme: colours and font of the equalizer, high-pass and Compare plots. A canvas cannot use
+// CSS variables, so these repeat the tokens of sv-0-tokens.styl; tests/eqTheme.test.ts keeps them equal.
 export const EQ_THEME = {
-  textMuted: '#8a96a8', // --text-muted
-  accent: '#5e72e4', // --accent
-  accentLight: '#7789f2', // --accent-light
-  danger: '#f5365c', // --danger
-  pointLabel: '#ffffff',
-  gridZero: '#263145',
-  gridDb: '#181f2c',
-  gridHz: '#141a27',
-  removedFill: 'rgba(245, 54, 92, 0.14)',
-  actualLine: 'rgba(45, 206, 137, 0.8)',
-  handleLine: 'rgba(138, 150, 168, 0.6)',
-  afterFill: 'rgba(56, 189, 248, 0.15)',
-  afterLine: 'rgba(56, 189, 248, 0.6)',
-  afterLabel: '#38bdf8',
-  beforeLine: 'rgba(176, 186, 204, 0.55)',
+  textMuted: '#b7b2cc', // --text-secondary
+  accent: '#c3b8ff', // --accent
+  accentLight: '#d5ceff', // --accent-light
+  danger: '#ffadb8', // --danger
+  pointLabel: '#f7f5ff',
+  gridZero: '#55516f',
+  gridDb: '#2b293c',
+  gridHz: '#252334',
+  removedFill: 'rgba(255, 173, 184, 0.14)',
+  actualLine: 'rgba(180, 231, 198, 0.8)',
+  handleLine: 'rgba(183, 178, 204, 0.6)',
+  afterFill: 'rgba(179, 221, 247, 0.15)',
+  afterLine: 'rgba(179, 221, 247, 0.6)',
+  afterLabel: '#b3ddf7',
+  beforeLine: 'rgba(170, 165, 194, 0.55)',
 } as const;
 
-const PLOT_FONT = 'Cascadia Code, Consolas, monospace';
-export const PLOT_SMALL_FONT = `8.5px ${PLOT_FONT}`;
+export const HPF_THEME = {
+  background: '#181623', // --bg-inset
+  curve: '#b4e7c6', // --status-success
+  cutoffLine: 'rgba(180, 231, 198, 0.4)', // --status-success
+} as const;
+
+export const WAVE_THEME = {
+  trackA: '#b3ddf7', // --accent-sky
+  trackB: '#b4e7c6', // --status-success
+  grid: '#3a374e', // --border-default
+  playhead: '#c3b8ff', // --accent
+} as const;
+
+const PLOT_FONT = '"Roboto Mono", ui-monospace, monospace';
+export const PLOT_SMALL_TEXT_PX = 8.5;
+export const PLOT_SMALL_FONT = `${PLOT_SMALL_TEXT_PX}px ${PLOT_FONT}`;
 export const PLOT_POINT_FONT = `bold 9.5px ${PLOT_FONT}`;

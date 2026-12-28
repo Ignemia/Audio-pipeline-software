@@ -2,7 +2,7 @@
 
 > **SUPERSEDED (2026-12-09)**: the standalone `vad_hook` node described below was never built. Voice-activity detection shipped as the `speech_gate` node (`src/dsp_nodes/speech_gate/`, research: [`neural_vad_gate.md`](./neural_vad_gate.md)). This file stays as the heuristic-runner / FSM / hangover bibliography (VAD-1..7); code paths below predate the one-class-per-directory refactor and are historical. The multi-client hook is planned as Task 13-003 (SSE layer shared with M04, see [`telemetry_streaming_and_metering.md`](./telemetry_streaming_and_metering.md)).
 
-> **Target ResonantAudio Node**: `VoiceActivityHookNode` (`vad_hook`, `src/dsp_nodes/vad_hook/node.py`) + `IVoiceActivitySource` (`src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`) + `VadHookBroadcasterService` (`src/api/vad_hook_stream.py`) — Milestone 13 (`Task 13-001`)  
+> **Target Simply Voice Node**: `VoiceActivityHookNode` (`vad_hook`, `src/dsp_nodes/vad_hook/node.py`) + `IVoiceActivitySource` (`src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`) + `VadHookBroadcasterService` (`src/api/vad_hook_stream.py`) — Milestone 13 (`Task 13-001`)  
 > **Status**: Complete · Imperative Reference for Implementation, Presets & Fail-Safe Broadcast Semantics
 
 ---
@@ -74,7 +74,7 @@ For triggering external button presses (e.g., holding a Push-to-Talk key in game
 | :--- | :--- | :--- |
 | **Stuck PTT Key on Node Bypass / Removal** | User disables or deletes `vad_hook` while `active == True`. | `VoiceActivityHookNode.set_enabled(False)` and `VadHookBroadcasterService` immediately emit `active: false` (`reason: "node_bypassed"` or `"node_removed"`). |
 | **Stuck PTT Key on Audio Engine Stop / Crash** | Audio stream stops or server shuts down while `active == True`. | `AudioEngineService.stop()` & `HttpControlServerService.stop()` invoke `broadcaster.force_inactive("engine_stopped")` before closing SSE sockets; clients also treat missing heartbeats (`> 2.5 × broadcastRateMs`) as `active = False`. |
-| **Nagle Buffering Latency (40–200 ms jitter)** | Default TCP Nagle algorithm coalesces small SSE JSON chunks. | `ResonantHttpRequestHandler` sets `socket.TCP_NODELAY = 1` on `/api/hooks/vad/stream` connections, delivering edge transitions in `< 5 ms`. |
+| **Nagle Buffering Latency (40–200 ms jitter)** | Default TCP Nagle algorithm coalesces small SSE JSON chunks. | `SimplyVoiceHttpRequestHandler` sets `socket.TCP_NODELAY = 1` on `/api/hooks/vad/stream` connections, delivering edge transitions in `< 5 ms`. |
 | **Slow / Hung Client Stalling DSP Thread** | A connected external script stops reading its HTTP socket. | Strictly decoupled: DSP writes to a lock-free latest-state / bounded ring; `VadHookBroadcasterService` fans out to per-client bounded queues (`maxsize = 32`, drop-oldest on overflow) on the HTTP server thread. Zero locks or I/O ever touch the audio thread. |
 | **Mechanical Keyboard Click False Triggers** | High-peak `5–18 ms` transients cross amplitude threshold. | `onsetMs = 40 ms` debounce + `300–3400 Hz` speech-band filter + `sfmThreshold` rejects broadband impulsive clicks. |
 | **Audition Shadow Clone Double-Broadcast** | Solo-auditioning `vad_hook` runs a shadow clone in `AuditionShadowPool`. | Only the **Master DAG primary instance** (`is_shadow = False`) is wired to `VadHookBroadcasterService`; shadow clones run in silent analysis mode (`broadcast_enabled = False`) so solo auditioning never double-fires external hooks. |
@@ -92,7 +92,7 @@ For triggering external button presses (e.g., holding a Push-to-Talk key in game
 
 ---
 
-## 5. Direct Mapping to ResonantAudio Classes
+## 5. Direct Mapping to Simply Voice Classes
 
 - **Contracts (`src/dsp_core/`)**:
   - `NodeIds.VAD_HOOK = "vad_hook"` (`src/dsp_core/node_ids/node_ids.py`)
@@ -107,4 +107,4 @@ For triggering external button presses (e.g., holding a Push-to-Talk key in game
 - **API Broadcast Microservice (`src/api/`)**:
   - `VadHookBroadcasterService` (`src/api/vad_hook_stream.py`) — multi-client SSE fan-out, `TCP_NODELAY`, heartbeat timer, fail-safe `force_inactive()`
   - `VadHookController` (`src/api/controllers.py`) — `GET /api/hooks/vad/status`, `POST /api/hooks/vad/test`
-  - `ResonantHttpRequestHandler` (`src/api/server.py`) — streams `GET /api/hooks/vad/stream` (`text/event-stream`)
+  - `SimplyVoiceHttpRequestHandler` (`src/api/server.py`) — streams `GET /api/hooks/vad/stream` (`text/event-stream`)

@@ -40,6 +40,7 @@ from src.config.report_value_formatter import ReportValueFormatter
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_export_service import SettingsExportService
+from src.config.settings_folder_migrator import SettingsFolderMigrator
 from src.config.settings_graph_merger import SettingsGraphMerger
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_entry import SettingsImportEntry
@@ -106,6 +107,7 @@ __all__ = [
     "StorageConstants",
     "SettingsLoadOutcome",
     "SettingsPathResolver",
+    "SettingsFolderMigrator",
     "ISettingsRepository",
     "LocalJsonSettingsRepository",
     "InMemorySettingsRepository",

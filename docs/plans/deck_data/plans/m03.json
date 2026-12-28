@@ -380,7 +380,7 @@
         {
           "name": "s_ResolveConfigDir",
           "signature": "(override_dir: Path | None=None) -> Path",
-          "doc": "Resolve config directory: override_dir > RESONANT_AUDIO_CONFIG_DIR > OS AppData."
+          "doc": "Resolve config directory: override_dir > SIMPLY_VOICE_CONFIG_DIR > OS AppData."
         },
         {
           "name": "s_ResolveSettingsFile",

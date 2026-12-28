@@ -1,5 +1,5 @@
 // Plain-language texts of the AI Denoise popup.
-import type { DenoiseDevice, DenoiseStatus } from '../../workstation/denoiseApi';
+import type { DenoiseDevice, DenoiseModel, DenoiseStatus } from '../../workstation/denoiseApi';
 import { denoiseEngineName } from '../../constants/denoiseConstants';
 
 /** The text with exactly one full stop at its end. */
@@ -40,6 +40,15 @@ export function recommendation(device: DenoiseDevice): string {
   return device.kind === 'npu'
     ? `This computer has an AI processor (${device.name}). It can remove noise without using your processor or graphics card.`
     : `${device.name} is not used by your games. It can run a noise remover without slowing them down.`;
+}
+
+/** The failed downloads, one line per reason with the models it stopped. */
+export function failedDownloads(models: DenoiseModel[]): string[] {
+  const byReason = new Map<string, string[]>();
+  for (const model of models.filter((item) => item.state === 'failed')) {
+    byReason.set(model.error, [...(byReason.get(model.error) ?? []), model.title]);
+  }
+  return [...byReason].map(([reason, titles]) => `${titles.join(', ')}: ${reason}`);
 }
 
 /** Whether Inworld is installed, and if not, why. */

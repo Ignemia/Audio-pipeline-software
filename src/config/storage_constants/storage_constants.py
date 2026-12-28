@@ -21,6 +21,23 @@ class StorageConstants:
     QUARANTINE_COUNTER_START: int = 1
     MEMORY_LOCATION: str = "memory://ephemeral"
 
+    FOLDER_COPIED_MARKER: str = "copied-from-former-name"
+    MSG_FOLDER_COPIED: str = "Your settings were copied from {old} to {new}"
+    MSG_FOLDER_MARK_FAILED: str = (
+        "The folder {new} could not be marked as copied, so deleting the settings in it "
+        "may bring the old ones back"
+    )
+    MSG_FOLDER_COPY_FAILED: str = (
+        "Your settings could not be copied, so this run keeps using {old}"
+    )
+    MSG_FOLDER_CHECK_FAILED: str = "The settings folder {new} could not be checked"
+    MSG_FOLDER_CLEANUP_FAILED: str = (
+        "The half-copied files {files} could not be removed from {new}. Delete them before the "
+        "next start, or it uses them instead of your settings"
+    )
+    MSG_FOLDER_FILE_TOO_LARGE: str = (
+        "Settings folder file '{name}' exceeds 2 MiB size limit"
+    )
     MSG_DIR_CREATED: str = "Settings directory ready"
     MSG_DIR_CREATE_ERR: str = "Unable to create config directory"
     MSG_READ_ERR: str = "Failed reading settings file"

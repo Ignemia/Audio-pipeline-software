@@ -16,5 +16,5 @@ class ToolchainConstants:
         "tool.mypy",
     )
     EXPECTED_PYTHON_REQ: str = f">={AppMetadata.MIN_PYTHON_MAJOR}.{AppMetadata.MIN_PYTHON_MINOR}"
-    EXPECTED_PROJECT_NAME: str = "resonant-audio"
+    EXPECTED_PROJECT_NAME: str = "simply-voice"
     EXPECTED_LINE_LENGTH: int = 100

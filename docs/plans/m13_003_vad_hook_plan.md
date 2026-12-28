@@ -28,7 +28,7 @@ The node already publishes edge events into a lock-free ring (`VadEdgePublisher`
 | `VadHookBroadcasterService` | class | **new** | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` |
 | `VadHookController` | class | **new** | api | `src/api/vad_hook_controller/vad_hook_controller.py` |
 | `HostOriginGuard` | class | **existing** | api | `src/api/host_origin_guard/host_origin_guard.py` |
-| `ResonantHttpRequestHandler` | class | **edit** | api | `src/api/resonant_http_request_handler/resonant_http_request_handler.py` |
+| `SimplyVoiceHttpRequestHandler` | class | **edit** | api | `src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py` |
 | `HttpControlServerService` | class | **edit** | api | `src/api/http_control_server_service/http_control_server_service.py` |
 | `AudioPipelineService` | class | **edit** | dsp_graph | `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py` |
 | `SpeechGateApiWiring` | class | **new** | app | `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` |
@@ -49,7 +49,7 @@ classDiagram
   class VadHookBroadcasterService
   class VadHookController
   class HostOriginGuard
-  class ResonantHttpRequestHandler
+  class SimplyVoiceHttpRequestHandler
   class HttpControlServerService
   class AudioPipelineService
   class SpeechGateApiWiring
@@ -60,8 +60,8 @@ classDiagram
   VadHookBroadcasterService ..> VadHookConstants
   VadHookBroadcasterService <|.. ISseStreamService
   VadHookController ..> VadHookBroadcasterService
-  ResonantHttpRequestHandler ..> ISseStreamService
-  ResonantHttpRequestHandler ..> HostOriginGuard
+  SimplyVoiceHttpRequestHandler ..> ISseStreamService
+  SimplyVoiceHttpRequestHandler ..> HostOriginGuard
   HttpControlServerService ..> VadHookBroadcasterService
   SpeechGateApiWiring ..> VadHookController
   VadEdgePublisher ..> SpeechGateEventRing
@@ -166,7 +166,7 @@ Hostname-only allow-list: loopback names plus the configured bind host.
 
 - `m_is_allowed(host: str | None, origin: str | None) -> bool`: Host must be allowed; Origin may be absent, otherwise its hostname must be allowed.
 
-### `ResonantHttpRequestHandler` (edit, api)
+### `SimplyVoiceHttpRequestHandler` (edit, api)
 One generic __m_stream_sse(stream, name) serves telemetry and the VAD hook (TCP_NODELAY, Host/Origin guard, 503 at the cap, keep-alive from the service); /api/hooks/* REST routes are guarded too.
 
 
@@ -215,12 +215,12 @@ sequenceDiagram
 ## 6. Sequence: Client connects with security checks
 ```mermaid
 sequenceDiagram
-  participant ResonantHttpRequestHandler
+  participant SimplyVoiceHttpRequestHandler
   participant HostOriginGuard
   participant VadHookBroadcasterService
-  ResonantHttpRequestHandler->>HostOriginGuard: m_is_allowed(Host, Origin)
-  ResonantHttpRequestHandler->>VadHookBroadcasterService: m_open_client()
-  VadHookBroadcasterService->>ResonantHttpRequestHandler: snapshot frame then edges
+  SimplyVoiceHttpRequestHandler->>HostOriginGuard: m_is_allowed(Host, Origin)
+  SimplyVoiceHttpRequestHandler->>VadHookBroadcasterService: m_open_client()
+  VadHookBroadcasterService->>SimplyVoiceHttpRequestHandler: snapshot frame then edges
 ```
 
 ## 7. Implementation Steps (bottom-up; gate after every step)
@@ -229,7 +229,7 @@ sequenceDiagram
 | S1 | VadHookConstants, SsePacketSerializer.s_VadFrame/s_VadSnapshotFrame, ISseStreamService, registry drain | api | `src/api/vad_hook_constants/vad_hook_constants.py`, `src/api/sse_packet_serializer/sse_packet_serializer.py`, `src/api/i_sse_stream_service/i_sse_stream_service.py`, `src/api/sse_client_registry/sse_client_registry.py` | `pytest tests/test_api/test_sse_packet_serializer.py tests/test_api/test_sse_client_registry.py -q` |
 | S2 | IVoiceActivitySource status/reload, AudioPipelineService sources, node bypass release | dsp_graph | `src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`, `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`, `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py` | `pytest tests/test_dsp_graph tests/test_dsp/test_speech_gate_hook_state.py -q` |
 | S3 | VadHookBroadcasterService (thread, forced release, snapshot, drain on stop) | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` | `pytest tests/test_api/test_vad_hook_broadcaster_service.py -q` |
-| S4 | VadHookController, generic SSE handler branch, /api/hooks guard, server + launcher wiring | api | `src/api/vad_hook_controller/vad_hook_controller.py`, `src/api/resonant_http_request_handler/resonant_http_request_handler.py`, `src/api/http_control_server_service/http_control_server_service.py`, `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` | `pytest tests/test_api/test_m13_vad_hook_api.py tests/test_api/test_vad_hook_security_api.py -q` |
+| S4 | VadHookController, generic SSE handler branch, /api/hooks guard, server + launcher wiring | api | `src/api/vad_hook_controller/vad_hook_controller.py`, `src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py`, `src/api/http_control_server_service/http_control_server_service.py`, `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` | `pytest tests/test_api/test_m13_vad_hook_api.py tests/test_api/test_vad_hook_security_api.py -q` |
 | S5 | Webapp: hook client count in the speech gate panel (O3) | webapp | `frontend/webapp/src/components/panels/SpeechGateModelCard.vue`, `frontend/webapp/src/workstation/speechGateModelApi.ts` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
 | S6 | Docs: DSP_SPECIFICATION 13, GUI hook-client count, MANUAL_TESTING_PLAN TC23 | docs | `DSP_SPECIFICATION.md`, `GUI_SPECIFICATION.md`, `MANUAL_TESTING_PLAN.md` | `py tools/docs_extractor/__init__.py --verify` |
 

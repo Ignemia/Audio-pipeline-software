@@ -13,12 +13,14 @@ class MimeTypeCatalog:
         ".js": "application/javascript; charset=utf-8",
         ".json": "application/json; charset=utf-8",
         ".svg": "image/svg+xml",
+        ".woff2": "font/woff2",
         ".png": "image/png",
         ".jpg": "image/jpeg",
         ".jpeg": "image/jpeg",
         ".ico": "image/x-icon",
         ".wasm": "application/wasm",
         ".wav": "audio/wav",
+        ".txt": "text/plain; charset=utf-8",
     }
     DEFAULT_MIME: str = "application/octet-stream"
 

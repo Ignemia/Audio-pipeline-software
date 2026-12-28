@@ -53,9 +53,9 @@ onBeforeUnmount(() => {
   <div class="ra-ctrl-stack">
     <section class="ra-deck-hero">
       <div>
-        <h2>ResonantAudio — 5-Phase Architecture & Planning Hub</h2>
+        <h2>Simply Voice — 5-Phase Architecture & Planning Hub</h2>
         <p class="ra-text-dim">
-          Live AST-synchronized documentation deck tracking Phases, 21 Milestones, Class UML, Function Flowcharts, and Module Data Flows.
+          Live AST-synchronized documentation deck tracking Phases, {{ metadata.milestone_count }} Milestones, Class UML, Function Flowcharts, and Module Data Flows.
         </p>
         <div class="ra-flex-row" style="margin-top: 10px">
           <RaPillBadge :label="`${metadata.phase_count} Phases`" tone="accent" />

@@ -124,6 +124,23 @@ def Aec_Apply_Validated_Param(
         pass
 
 
+def Aec_Held_Db(
+    pbfdaf: PbfdafEchoCanceller,
+    post: SpectralPostFilterService,
+    aec_on: bool,
+    derev_on: bool,
+) -> tuple[float, float]:
+    """Return the (ERLE, dereverb reduction) dB to show while a block completes no new hop."""
+    try:
+        erle_db = pbfdaf.m_get_erle_db() if aec_on else DspConstants.ZERO
+        derev_db = post.m_get_dereverb_reduction_db() if derev_on else DspConstants.ZERO
+        return (erle_db, derev_db)
+    except Exception:
+        return (DspConstants.ZERO, DspConstants.ZERO)
+    finally:
+        pass
+
+
 def Aec_Configure_Post_Filter(post: SpectralPostFilterService, cfg: AecParameterConfig) -> bool:
     """Push the residual-echo and dereverb settings of cfg into the STFT post-filter."""
     try:

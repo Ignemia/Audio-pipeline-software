@@ -1,1 +1,1 @@
-"""Test package for ResonantAudio telemetry and visualization services."""
+"""Test package for Simply Voice telemetry and visualization services."""

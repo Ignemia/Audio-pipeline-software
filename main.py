@@ -1,4 +1,4 @@
-"""ResonantAudio thin CLI entrypoint delegating to src.app."""
+"""Simply Voice thin CLI entrypoint delegating to src.app."""
 
 import sys
 
@@ -13,7 +13,7 @@ from src.app import (
 
 
 def App_Main(raw_argv: list[str] | None = None) -> int:
-    """Execute ResonantAudio CLI entrypoint cleanly."""
+    """Execute Simply Voice CLI entrypoint cleanly."""
     try:
         argv = sys.argv if raw_argv is None else raw_argv
         return MainEntryPoint.s_Execute(argv)

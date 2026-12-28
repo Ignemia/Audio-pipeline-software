@@ -1,6 +1,6 @@
 # DSP Research Dossier: Dynamic Range Compressor, Uniform Vocal Leveler & Lookahead True-Peak Limiter
 
-> **Target ResonantAudio Nodes**: Dynamic Range Compressor (`comp`) & Lookahead Brickwall Peak Limiter (`limiter`) — Milestone 12  
+> **Target Simply Voice Nodes**: Dynamic Range Compressor (`comp`) & Lookahead Brickwall Peak Limiter (`limiter`) — Milestone 12  
 > **Status**: Complete (Mathematics, Physics & Analog Mechanics) · Imperative Reference for M12 Architecture & Implementation  
 > **Scope Note**: Per M12 planning directive, this dossier strictly establishes peer-reviewed mathematics, acoustic physics, psychoacoustics, and analog circuit mechanics. Software class design and code implementation are intentionally omitted and deferred to the M12 Architecture/UML phase.
 
@@ -73,7 +73,7 @@ In the logarithmic (decibel) domain above threshold, let $G > 0$ be the sidechai
 | **Feed-Forward** | **Input** (pre-gain cell) | $\text{dB}_{\text{out}} = (1 - G)\,\text{dB}_{\text{in}}$ | $R_{\text{FF}} = \dfrac{1}{1 - G}$ | **Yes** | Unconditionally stable; reaches exact $\infty:1$ brickwall limiting as $G \to 1$. |
 | **Feedback** | **Output** (post-gain cell) | $\text{dB}_{\text{out}} = \text{dB}_{\text{in}} - G\,\text{dB}_{\text{out}} \implies \frac{\text{dB}_{\text{out}}}{\text{dB}_{\text{in}}} = \frac{1}{1 + G}$ | $R_{\text{FB}} = 1 + G$ | **No** | Ratio scales linearly with $G$ (cannot brickwall without $\infty$ loop gain); inherently self-softening and gentler on peaks. |
 
-**Engineering Verdict for ResonantAudio**: Both the **Compressor** and **Lookahead Peak Limiter** MUST use **Log-Domain Feed-Forward** control loops so ratio accuracy, brickwall limiting ($R \to \infty$), and lookahead transient anticipation remain exact and unconditionally stable, while importing analog smoothness via $C^1$ quadratic soft knees, sidechain filtering, and dual-RC program-dependent ballistics.
+**Engineering Verdict for Simply Voice**: Both the **Compressor** and **Lookahead Peak Limiter** MUST use **Log-Domain Feed-Forward** control loops so ratio accuracy, brickwall limiting ($R \to \infty$), and lookahead transient anticipation remain exact and unconditionally stable, while importing analog smoothness via $C^1$ quadratic soft knees, sidechain filtering, and dual-RC program-dependent ballistics.
 
 ### 2.4 Analog RC Ballistics Physics & Dual-Capacitor Program-Dependent Release (`[CL-1, CL-2, CL-7, CL-14]`)
 - **Single-RC Charge/Discharge Law**: An analog envelope capacitor $C$ charging/discharging through resistor $R$ obeys $V(t) = V_{\text{target}} + (V_0 - V_{\text{target}})e^{-t/\tau}$ with $\tau = RC$.
@@ -82,7 +82,7 @@ In the logarithmic (decibel) domain above threshold, let $G > 0$ be the sidechai
     $$\alpha = \exp\!\left(-\frac{1}{f_s \cdot \tau}\right)$$
   - **Analog Bench Settling Time ($10\%\text{–}90\%$ step transition, $T_{10\text{–}90} = \ln(9)\,\tau \approx 2.19722\,\tau$)**:
     $$\alpha = \exp\!\left(-\frac{\ln 9}{f_s \cdot T_{10\text{–}90}}\right) \approx \exp\!\left(-\frac{2.19722}{f_s \cdot T_{10\text{–}90}}\right)$$
-  - Resolving this `2.20×` convention difference explicitly is mandatory: using $\ln(9)$ when the UI specifies `10 ms` attack yields a `~2.2×` faster real settling time than `1 - 1/e` (or vice versa). ResonantAudio standardizes on the **Giannoulis et al. `[CL-1]` $1 - 1/e$ exponential $\tau$ convention** (`exp(-1 / (fs * tau))`) across all dynamics nodes (matching `NoiseGateNode` in M11/M11.1), while noting the `2.20×` mapping when comparing against analog hardware spec sheets.
+  - Resolving this `2.20×` convention difference explicitly is mandatory: using $\ln(9)$ when the UI specifies `10 ms` attack yields a `~2.2×` faster real settling time than `1 - 1/e` (or vice versa). Simply Voice standardizes on the **Giannoulis et al. `[CL-1]` $1 - 1/e$ exponential $\tau$ convention** (`exp(-1 / (fs * tau))`) across all dynamics nodes (matching `NoiseGateNode` in M11/M11.1), while noting the `2.20×` mapping when comparing against analog hardware spec sheets.
 - **Dual-RC Program-Dependent Release (SSL G-Bus Auto / Fairchild TC 5–6 / THAT DN114)**:
   - A single RC constant forces an impossible trade-off between **pumping/THD** on sustained notes (demanding slow release) and **recovery speed** after isolated plosives (demanding fast release).
   - The SSL G-Bus "Auto" circuit places a fast RC branch ($91\text{ k}\Omega \,/\, 6.8\;\mu\text{F}$) in parallel with a slow RC branch ($750\text{ k}\Omega \,/\, 0.47\;\mu\text{F}$). Short vocal transients charge only the fast capacitor and recover briskly before the next syllable; sustained loud speech charges the slow capacitor, automatically stretching release smoothly without abrupt slope kinks.
@@ -325,7 +325,7 @@ Across studio, broadcast, and streaming engineering literature, threshold preset
 
 ### 7.2 Critical Audit of Existing Mockup Presets & Basic Macro Math (`[CL-15, CL-16, CL-17]`)
 
-Auditing ResonantAudio's pre-research preset dictionary (`design/mockup/mockup.js`) against the gain-staging math and external standards above revealed **four concrete preset bugs** that must be corrected:
+Auditing Simply Voice's pre-research preset dictionary (`design/mockup/mockup.js`) against the gain-staging math and external standards above revealed **four concrete preset bugs** that must be corrected:
 
 1. **Makeup + Upward Whisper Boost Double-Counting & Dynamics Inversion (`whispers` & `uniform`)**:
    - *Bug*: The pre-research `whispers` preset set `thresh = -32.0 dBFS`, `ratio = 3.5:1`, `makeup = +8.5 dB`, and `whisperBoost = +11.0 dB`. For normal `-18.0 dBFS` speech, downward compression applied `-10.0 dB` GR, yielding `-28.0 + 8.5 = -19.5 dBFS` output. Meanwhile, a `-35.0 dBFS` whisper suffered `0 dB` downward GR and received both `+8.5 dB` static makeup AND up to `+11.0 dB` upward boost (`+19.5 dB` total!), pushing the whisper to `-15.5 dBFS` — **`4.0 dB` LOUDER than normal speech** while lifting `-48 dBFS` room breaths to `-28.5 dBFS`.
@@ -350,7 +350,7 @@ Auditing ResonantAudio's pre-research preset dictionary (`design/mockup/mockup.j
 
 ---
 
-### 7.3 Calibrated Compressor Node Presets (`6` ResonantAudio Presets)
+### 7.3 Calibrated Compressor Node Presets (`6` Simply Voice Presets)
 
 | Preset ID & Name | $T_{\text{down}}$ (dBFS) | $R_{\text{down}}$ | Knee $W$ | Attack $\tau_A$ | Release (Fast / Slow PDR) | SC-HPF $f_c$ | RMS Win | Makeup $G_{\text{mk}}$ | Upward Compression ($G_{\text{up,max}}$, $R_{\text{up}}$, $T_{\text{up}}$, Floor/Cut) | Basic Macros (`wb` / `yt` / `tv`) | Target LUFS & Audit Fix vs. Draft |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -363,7 +363,7 @@ Auditing ResonantAudio's pre-research preset dictionary (`design/mockup/mockup.j
 
 ---
 
-### 7.4 Calibrated Lookahead True-Peak Limiter Presets (`4` ResonantAudio Presets + Opus Codec Variant)
+### 7.4 Calibrated Lookahead True-Peak Limiter Presets (`4` Simply Voice Presets + Opus Codec Variant)
 
 | Preset ID & Name | Ceiling ($C$) | Lookahead Smooth ($L_{\text{sm}}$) | Hold ($N_{\text{hold}}$) | Release (Fast / Slow PDR) | Reaction Mode | 4× BS.1770 True-Peak | Total Latency @ `48 kHz` | Audit Fix & Rationale |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -402,9 +402,9 @@ Evaluated with the exact Section 3.4 & 3.6 static equations followed by the pair
 
 ---
 
-## 8. Direct Mapping to ResonantAudio S3/S4 Architecture
+## 8. Direct Mapping to Simply Voice S3/S4 Architecture
 
-This section maps the peer-reviewed mathematics and preset audits in Sections 2–7 onto ResonantAudio's layered S3/S4 library architecture (see [`docs/plans/m12_compressor_and_limiter_plan.html`](../plans/_legacy/m12_compressor_and_limiter_plan.html)):
+This section maps the peer-reviewed mathematics and preset audits in Sections 2–7 onto Simply Voice's layered S3/S4 library architecture (see [`docs/plans/m12_compressor_and_limiter_plan.html`](../plans/_legacy/m12_compressor_and_limiter_plan.html)):
 
 ### 8.1 Implementation Refinements Derived From Equations & Standards
 
@@ -417,7 +417,7 @@ This section maps the peer-reviewed mathematics and preset audits in Sections 2�
 
 ### 8.2 Layer-by-Layer Architecture Mapping
 
-| Research Spec (§) | ResonantAudio Library / Package | Class / Component | Key Contract / Constraint |
+| Research Spec (§) | Simply Voice Library / Package | Class / Component | Key Contract / Constraint |
 | :--- | :--- | :--- | :--- |
 | **§3.2 / §4.3** Log-lin arrays | `src/dsp_math/dsp_unit_converter/dsp_unit_converter.py` | `DspUnitConverter.db_to_linear_into()` | Single home for vectorized $10^{\text{dB}/20}$; uses `DspConstants` |
 | **§4.3** Lookahead min | `src/dsp_math/sliding_window_min/sliding_window_min.py` | `SlidingWindowMin` | Hybrid van Herk-Gil-Werman (`minimum_filter1d`) block fast path + Lemire $O(1)$ scalar ring-deque, distinct from STFT `SubWindowMinimum` |

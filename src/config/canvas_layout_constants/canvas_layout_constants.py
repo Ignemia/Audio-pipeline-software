@@ -4,34 +4,45 @@ from typing import ClassVar
 
 
 class CanvasLayoutConstants:
-    """Places of the default chain and of the chains a usage profile builds."""
+    """The card grid, the default places, and what older settings files used."""
 
+    CARD_WIDTH: float = 240.0
+    CARD_HEIGHT: float = 150.0
+    # Four cards in a row; every second row runs back, so the wires stay short.
+    GRID_PLACES: tuple[tuple[float, float], ...] = (
+        (57.0, 40.0),
+        (340.0, 40.0),
+        (623.0, 40.0),
+        (906.0, 40.0),
+        (906.0, 234.0),
+        (623.0, 234.0),
+        (340.0, 234.0),
+        (57.0, 234.0),
+        (57.0, 428.0),
+        (340.0, 428.0),
+        (623.0, 428.0),
+        (906.0, 428.0),
+    )
     DEFAULT_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
-        "node-input": (40.0, 70.0),
-        "node-gate": (300.0, 70.0),
-        "node-aec": (520.0, 70.0),
-        "node-hpf": (745.0, 70.0),
-        "node-speech-gate": (975.0, 70.0),
-        "node-denoise": (975.0, 235.0),
-        "node-limiter": (745.0, 235.0),
-        "node-comp": (520.0, 235.0),
-        "node-output": (300.0, 235.0),
-        "node-anc-input": (40.0, 390.0),
-        "node-anc-filter": (260.0, 390.0),
-        "node-eq": (860.0, 390.0),
+        "node-input": GRID_PLACES[0],
+        "node-gate": GRID_PLACES[1],
+        "node-aec": GRID_PLACES[2],
+        "node-hpf": GRID_PLACES[3],
+        "node-speech-gate": GRID_PLACES[4],
+        "node-denoise": GRID_PLACES[5],
+        "node-eq": GRID_PLACES[6],
+        "node-limiter": GRID_PLACES[7],
+        "node-comp": GRID_PLACES[8],
+        "node-output": GRID_PLACES[9],
+        "node-anc-input": GRID_PLACES[10],
+        "node-anc-filter": GRID_PLACES[11],
     }
 
-    # Profile chains: places in signal order, then a row for the nodes left over.
-    CHAIN_PLACES: tuple[tuple[float, float], ...] = (
-        (40.0, 70.0),
-        (270.0, 70.0),
-        (500.0, 70.0),
-        (730.0, 70.0),
-        (960.0, 70.0),
-        (960.0, 235.0),
-        (730.0, 235.0),
-        (500.0, 235.0),
-    )
-    OTHER_PLACES_X: float = 40.0
-    OTHER_PLACES_Y: float = 400.0
-    OTHER_PLACES_STEP: float = 200.0
+    # Before settings schema 9 the cards were 190 px wide and stood closer together.
+    LEGACY_GATE_PLACE: tuple[float, float] = (300.0, 70.0)
+    LEGACY_AEC_PLACE: tuple[float, float] = (520.0, 70.0)
+    LEGACY_ORIGIN: tuple[float, float] = (40.0, 70.0)
+    LEGACY_STEP: tuple[float, float] = (230.0, 165.0)
+    GRID_STEP: tuple[float, float] = (283.0, 194.0)
+    # The default window; a layout that needs more width is arranged anew.
+    FULL_WIDTH: float = 1200.0

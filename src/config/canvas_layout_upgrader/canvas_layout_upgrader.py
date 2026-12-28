@@ -1,0 +1,140 @@
+"""Moves saved card places to the larger cards of settings schema 9."""
+
+from itertools import combinations
+from typing import Any
+
+from src.config.canvas_layout_arranger import CanvasLayoutArranger
+from src.config.canvas_layout_constants import CanvasLayoutConstants
+from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.numeric_clamp_helper import NumericClampHelper
+from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.dsp_graph import GraphConstants, GraphJsonKeys
+
+
+class CanvasLayoutUpgrader:
+    """Upgrades the layout of a schema 8 document to schema 9."""
+
+    @staticmethod
+    def s_UpgradeV8ToV9(upgraded: dict[str, object]) -> bool:
+        """Spread a saved layout for the larger cards; arrange it anew if it no longer fits."""
+        try:
+            layout = upgraded.get(SettingsJsonKeys.LAYOUT)
+            saved = (
+                layout.get(SettingsJsonKeys.NODE_POSITIONS) if isinstance(layout, dict) else None
+            )
+            if isinstance(layout, dict) and isinstance(saved, dict):
+                chain = CanvasLayoutUpgrader.c_SignalOrder(upgraded.get(SettingsJsonKeys.GRAPH))
+                places = CanvasLayoutUpgrader.c_Spread(saved)
+                if not CanvasLayoutUpgrader.c_Fits(places, chain):
+                    arranged = CanvasLayoutArranger.s_Arrange(chain)
+                    CanvasLayoutUpgrader.c_DropRawAliases(places, arranged)
+                    CanvasLayoutUpgrader.c_DropRawAliases(saved, arranged)
+                    places.update(arranged)
+                saved.update(places)
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V9
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def c_DropRawAliases(
+        target: dict[str, Any],
+        arranged: dict[str, dict[str, float]],
+    ) -> bool:
+        """Remove raw node-id keys whose canonical DOM key is present in arranged."""
+        try:
+            to_dom_id = DefaultSettingsFactory.s_ToDomNodeId
+            stale_keys = [
+                key
+                for key in list(target)
+                if key != to_dom_id(key) and to_dom_id(key) in arranged
+            ]
+            for key in stale_keys:
+                target.pop(key, None)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def c_SignalOrder(graph: object) -> list[str]:
+        """Return the active nodes as the wires connect them, starting at the microphone."""
+        try:
+            if not isinstance(graph, dict):
+                return []
+            to_dom_id = DefaultSettingsFactory.s_ToDomNodeId
+            raw_active = graph.get(SettingsJsonKeys.ACTIVE_NODES)
+            raw_edges = graph.get(SettingsJsonKeys.EDGES)
+            if not isinstance(raw_active, list):
+                raw_active = []
+            if not isinstance(raw_edges, list):
+                raw_edges = []
+            active = [to_dom_id(node) for node in raw_active if isinstance(node, str)]
+            targets = {
+                to_dom_id(str(edge.get(GraphJsonKeys.SOURCE_ID))): to_dom_id(
+                    str(edge.get(GraphJsonKeys.TARGET_ID))
+                )
+                for edge in raw_edges
+                if isinstance(edge, dict)
+            }
+            order: list[str] = []
+            node: str | None = to_dom_id(GraphConstants.INPUT_NODE_ID)
+            while node is not None and node in active and node not in order:
+                order.append(node)
+                node = targets.get(node)
+            return [*order, *(other for other in active if other not in order)]
+        except Exception:
+            return []
+        finally:
+            pass
+
+    @staticmethod
+    def c_Spread(saved: dict[str, object]) -> dict[str, dict[str, float]]:
+        """Return the readable places, moved apart as much as the cards grew."""
+        try:
+            layout = CanvasLayoutConstants
+            places: dict[str, dict[str, float]] = {}
+            for key, place in saved.items():
+                if not isinstance(place, dict):
+                    continue
+                spread: dict[str, float] = {}
+                for index, axis in enumerate((SettingsJsonKeys.X, SettingsJsonKeys.Y)):
+                    value = NumericClampHelper.s_ParseFloat(place.get(axis))
+                    if value is None:
+                        break
+                    ratio = layout.GRID_STEP[index] / layout.LEGACY_STEP[index]
+                    offset = (value - layout.LEGACY_ORIGIN[index]) * ratio
+                    spread[axis] = round(max(0.0, layout.GRID_PLACES[0][index] + offset), 1)
+                else:
+                    places[key] = spread
+            return places
+        except Exception:
+            return {}
+        finally:
+            pass
+
+    @staticmethod
+    def c_Fits(places: dict[str, dict[str, float]], chain: list[str]) -> bool:
+        """Return True when the used cards are inside the default window and do not overlap."""
+        try:
+            layout = CanvasLayoutConstants
+            to_dom_id = DefaultSettingsFactory.s_ToDomNodeId
+            used = [
+                (place[SettingsJsonKeys.X], place[SettingsJsonKeys.Y])
+                for key, place in places.items()
+                if not chain or to_dom_id(key) in chain
+            ]
+            is_inside = all(pos_x + layout.CARD_WIDTH <= layout.FULL_WIDTH for pos_x, _ in used)
+            return is_inside and not any(
+                abs(first_x - second_x) < layout.CARD_WIDTH
+                and abs(first_y - second_y) < layout.CARD_HEIGHT
+                for (first_x, first_y), (second_x, second_y) in combinations(used, 2)
+            )
+        except Exception:
+            return False
+        finally:
+            pass

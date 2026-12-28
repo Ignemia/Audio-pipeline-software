@@ -9,7 +9,7 @@ class TestDebugDirectoryResolver:
     """T-4003-01: --debug-dir beats the env var beats <repo>/debug_probes."""
 
     def test_priority_cli_env_default(self, tmp_path: Path) -> None:
-        """Resolution order is CLI flag, then RESONANT_AUDIO_DEBUG_DIR, then the repo default."""
+        """Resolution order is CLI flag, then SIMPLY_VOICE_DEBUG_DIR, then the repo default."""
         try:
             repo = tmp_path / "repo"
             cli = tmp_path / "cli"
@@ -21,6 +21,22 @@ class TestDebugDirectoryResolver:
             assert default == repo / DiagnosticsConstants.DEFAULT_DIR_NAME
             blank = {DiagnosticsConstants.ENV_DEBUG_DIR: "  "}
             assert DebugDirectoryResolver.s_Resolve(None, blank, repo) == default
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_former_variable_counts_when_the_new_one_is_not_set(
+        self, tmp_path: Path
+    ) -> None:
+        """RESONANT_AUDIO_DEBUG_DIR is still read; SIMPLY_VOICE_DEBUG_DIR wins over it."""
+        try:
+            former = tmp_path / "former"
+            newer = tmp_path / "newer"
+            env = {DiagnosticsConstants.FORMER_ENV_DEBUG_DIR: str(former)}
+            assert DebugDirectoryResolver.s_Resolve(None, env, tmp_path) == former.resolve()
+            env[DiagnosticsConstants.ENV_DEBUG_DIR] = str(newer)
+            assert DebugDirectoryResolver.s_Resolve(None, env, tmp_path) == newer.resolve()
         except Exception:
             raise
         finally:

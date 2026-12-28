@@ -11,7 +11,7 @@ Tasks covered: `2-001/2-002`.
 | Class | Layer | File |
 |---|---|---|
 | `HttpControlServerService` | api | `src/api/http_control_server_service/http_control_server_service.py` |
-| `ResonantHttpRequestHandler` | api | `src/api/resonant_http_request_handler/resonant_http_request_handler.py` |
+| `SimplyVoiceHttpRequestHandler` | api | `src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py` |
 | `ApiRouter` | api | `src/api/api_router/api_router.py` |
 | `ApiRoute` | api | `src/api/api_route/api_route.py` |
 | `StaticAssetService` | api | `src/api/static_asset_service/static_asset_service.py` |
@@ -27,7 +27,7 @@ Tasks covered: `2-001/2-002`.
 ```mermaid
 classDiagram
   class HttpControlServerService
-  class ResonantHttpRequestHandler
+  class SimplyVoiceHttpRequestHandler
   class ApiRouter
   class ApiRoute
   class StaticAssetService
@@ -40,12 +40,12 @@ classDiagram
   class CliArgumentParserService
   BaseApiController <|-- HealthController
   BaseApiController <|-- EngineControlController
-  HttpControlServerService *-- ResonantHttpRequestHandler
-  ResonantHttpRequestHandler ..> ApiRouter
+  HttpControlServerService *-- SimplyVoiceHttpRequestHandler
+  SimplyVoiceHttpRequestHandler ..> ApiRouter
   ApiRouter *-- ApiRoute
-  ResonantHttpRequestHandler ..> StaticAssetService
+  SimplyVoiceHttpRequestHandler ..> StaticAssetService
   StaticAssetService ..> MimeTypeCatalog
-  ResonantHttpRequestHandler ..> HttpStatusMapper
+  SimplyVoiceHttpRequestHandler ..> HttpStatusMapper
   ApplicationLauncher ..> HttpControlServerService
   ApplicationLauncher ..> CliArgumentParserService
 ```
@@ -64,7 +64,7 @@ Microservice managing embedded HTTP server lifecycle, socket binding, and daemon
 - `m_start() -> ServiceResult[bool]` — Bind port, configure handler, and launch server on a background daemon thread.
 - `m_stop() -> ServiceResult[bool]` — Gracefully shut down server, abort active audio streams, and join daemon thread.
 
-### `ResonantHttpRequestHandler` (api)
+### `SimplyVoiceHttpRequestHandler` (api)
 HTTP request handler routing requests to static files, REST endpoints, and live PCM stream.
 
 - `m_send_bytes_response(status_code: int, content_type: str, data: bytes) -> bool` — Send a binary HTTP response with standard CORS and no-cache headers.
@@ -148,15 +148,15 @@ Parses and validates CLI arguments into an AppLaunchOptions container.
 ## 4. Sequence
 ```mermaid
 sequenceDiagram
-  participant ResonantHttpRequestHandler
+  participant SimplyVoiceHttpRequestHandler
   participant ApiRouter
   participant HealthController
   participant StaticAssetService
   participant HttpStatusMapper
-  ResonantHttpRequestHandler->>ApiRouter: match(method, path)
+  SimplyVoiceHttpRequestHandler->>ApiRouter: match(method, path)
   ApiRouter->>HealthController: handle(request)
-  ResonantHttpRequestHandler->>StaticAssetService: resolve(path)
-  ResonantHttpRequestHandler->>HttpStatusMapper: map(ServiceResult)
+  SimplyVoiceHttpRequestHandler->>StaticAssetService: resolve(path)
+  SimplyVoiceHttpRequestHandler->>HttpStatusMapper: map(ServiceResult)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)

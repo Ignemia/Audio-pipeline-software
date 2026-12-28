@@ -13,7 +13,7 @@ class AudioEngineConstants:
     FLOAT32_DTYPE: str = "float32"
     WORKER_IDLE_SLEEP_S: float = 0.0005
     STOP_JOIN_TIMEOUT_S: float = 2.0
-    WORKER_THREAD_NAME: str = "ResonantAudioDspWorkerThread"
+    WORKER_THREAD_NAME: str = "SimplyVoiceDspWorkerThread"
     MAX_DSP_ERROR_TEXT_CHARS: int = NodeFaultConstants.MAX_ERROR_TEXT_CHARS
     KEY_DEGRADED: str = "degraded"
     KEY_CONSECUTIVE: str = "consecutive_errors"

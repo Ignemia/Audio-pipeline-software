@@ -16,7 +16,7 @@ services:
     build:
       context: .
       target: test
-    image: resonant-audio:test
+    image: simply-voice:test
     profiles: ["test"]
     environment:
       PYTHONPATH: /app
@@ -32,7 +32,7 @@ services:
     build:
       context: .
       target: test
-    image: resonant-audio:test
+    image: simply-voice:test
     profiles: ["sca", "test"]
     environment:
       PYTHONPATH: /app
@@ -60,10 +60,10 @@ services:
     build:
       context: .
       target: runtime
-    image: resonant-audio:latest
+    image: simply-voice:latest
     restart: unless-stopped
     ports:
-      - "${RESONANT_HTTP_PORT:-8765}:8765"
+      - "${SIMPLY_VOICE_HTTP_PORT:-${RESONANT_HTTP_PORT:-8765}}:8765"
     volumes:
       - resonant-config:/data/config
       - resonant-recordings:/app/recordings
@@ -75,10 +75,10 @@ services:
     build:
       context: .
       target: runtime
-    image: resonant-audio:latest
+    image: simply-voice:latest
     profiles: ["test"]
     ports:
-      - "${RESONANT_TEST_ENV_HTTP_PORT:-8766}:8766"
+      - "${SIMPLY_VOICE_TEST_ENV_HTTP_PORT:-${RESONANT_TEST_ENV_HTTP_PORT:-8766}}:8766"
     volumes:
       - resonant-config-test:/data/config
       - ./debug_probes:/app/debug_probes
@@ -92,6 +92,7 @@ services:
       - "--config-dir"
       - "/data/config"
 
+# These names stay: a renamed volume would start empty, without the saved settings and recordings.
 volumes:
   resonant-config:
   resonant-recordings:

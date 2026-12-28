@@ -471,6 +471,9 @@ class HardwareOutputStreamService:
                 k.KEY_RETRYABLE: retryable,
                 k.KEY_DRIFT_PPM: round(self.__m_ctrl.m_get_drift_ppm(), 2),
                 k.KEY_FILL_MS: round(self.__m_ctrl.m_get_fill_ms(), 2),
+                k.KEY_DEVICE_LATENCY_MS: (
+                    round(stream.m_get_latency_ms(), 2) if stream is not None else DspConstants.ZERO
+                ),
                 k.KEY_UNDERRUNS: self.__m_ring.m_get_underrun_count(),
                 k.KEY_OVERRUNS: self.__m_ring.m_get_overrun_count(),
                 k.KEY_HARD_SKIPS: self.__m_hard_skips,

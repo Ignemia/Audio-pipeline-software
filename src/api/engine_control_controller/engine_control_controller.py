@@ -1,6 +1,7 @@
 """Global engine state, device/buffer reconfiguration, monitor, and loopback controller."""
 
 import os
+from collections.abc import Callable
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
@@ -47,9 +48,13 @@ class EngineControlController(BaseApiController):
         state_store: PipelineStateStoreService | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
         command_executor: INodeCommandExecutor | None = None,
+        get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = None,
     ) -> None:
-        """Bind audio engine, discovery, pipeline, recorder, stream, and settings dependencies."""
+        """Bind the services; get_voice_delay_ms returns the total delay of the voice."""
         try:
+            self.__m_get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = (
+                get_voice_delay_ms
+            )
             self.__m_engine: AudioEngineService = engine
             self.__m_executor: INodeCommandExecutor = (
                 command_executor
@@ -125,6 +130,10 @@ class EngineControlController(BaseApiController):
                     self.__m_pipeline.m_get_graph()
                 ),
             }
+            if self.__m_get_voice_delay_ms is not None:
+                delay = self.__m_get_voice_delay_ms()
+                if delay.m_is_ok():  # left out on an error: the page shows a dash
+                    result[ApiResponseKeys.VOICE_DELAY_MS] = delay.m_get_data()
             if self.__m_state_store is not None:
                 result[ApiResponseKeys.SETTINGS] = self.__m_state_store.m_get_state_dict()
                 result[ApiResponseKeys.SETTINGS_STATUS] = (

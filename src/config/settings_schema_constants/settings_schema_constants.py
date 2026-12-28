@@ -1,5 +1,6 @@
 """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
+from src import AppMetadata
 from src.dsp_core import NodeIds
 from src.dsp_nodes.eq import EqConstants
 
@@ -7,7 +8,7 @@ from src.dsp_nodes.eq import EqConstants
 class SettingsSchemaConstants:
     """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 8
+    CURRENT_SCHEMA_VERSION: int = 9
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
@@ -18,6 +19,7 @@ class SettingsSchemaConstants:
     SCHEMA_V6: int = 6
     SCHEMA_V7: int = 7
     SCHEMA_V8: int = 8
+    SCHEMA_V9: int = 9
     PARAM_MATCH_TOLERANCE: float = 1e-3
     # Moved bands keep a little more than the eq node requires (EQ-R13), as in the webapp.
     EQ_BAND_GAP_MARGIN_HZ: float = 0.01
@@ -36,12 +38,14 @@ class SettingsSchemaConstants:
     V2_AEC_DEFAULT_X: float = 480.0
     V2_AEC_DEFAULT_Y: float = 70.0
     COORD_ROUND_DIGITS: int = 2
-    APP_DIR_NAME: str = "ResonantAudio"
+    APP_DIR_NAME: str = "SimplyVoice"
+    FORMER_APP_DIR_NAME: str = "ResonantAudio"  # settings of earlier versions are copied from here
     SETTINGS_FILENAME: str = "settings.json"
     BACKUP_SUFFIX: str = ".bak"
     TEMP_SUFFIX: str = ".tmp"
     CORRUPT_SUFFIX_PREFIX: str = ".corrupt."
-    ENV_CONFIG_DIR: str = "RESONANT_AUDIO_CONFIG_DIR"
+    ENV_CONFIG_DIR: str = "SIMPLY_VOICE_CONFIG_DIR"
+    FORMER_ENV_CONFIG_DIR: str = "RESONANT_AUDIO_CONFIG_DIR"  # read when the new one is not set
     MAX_SETTINGS_FILE_BYTES: int = 2_097_152
     JSON_INDENT: int = 2
     AUTOSAVE_DEBOUNCE_SEC: float = 0.25
@@ -66,7 +70,7 @@ class SettingsSchemaConstants:
 
     MSG_INVALID_SCHEMA_VERSION: str = "Invalid settings schema_version"
     MSG_FUTURE_SCHEMA_VERSION: str = (
-        "Settings file was created by a newer ResonantAudio schema version"
+        f"Settings file was created by a newer {AppMetadata.NAME} schema version"
     )
     MSG_INVALID_ROOT: str = "Settings payload root must be a JSON object"
     MSG_INVALID_BUFFER: str = (

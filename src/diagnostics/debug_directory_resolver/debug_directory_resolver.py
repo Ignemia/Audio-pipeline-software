@@ -16,7 +16,10 @@ class DebugDirectoryResolver:
         try:
             if cli_dir is not None:
                 return cli_dir.expanduser().resolve()
-            env_value = env.get(DiagnosticsConstants.ENV_DEBUG_DIR, "").strip()
+            env_value = (
+                env.get(DiagnosticsConstants.ENV_DEBUG_DIR, "").strip()
+                or env.get(DiagnosticsConstants.FORMER_ENV_DEBUG_DIR, "").strip()
+            )
             if env_value:
                 return Path(env_value).expanduser().resolve()
             return repo_root / DiagnosticsConstants.DEFAULT_DIR_NAME

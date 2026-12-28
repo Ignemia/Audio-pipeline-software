@@ -12,13 +12,6 @@ export default defineConfig({
       '@': resolve(__dirname, './src'),
     },
   },
-  css: {
-    preprocessorOptions: {
-      stylus: {
-        imports: [resolve(__dirname, '../shared/src/styles/tokens.styl')],
-      },
-    },
-  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

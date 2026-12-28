@@ -1,5 +1,4 @@
-import { createApp } from 'vue';
-import AppReview from './AppReview.vue';
-import './styles/review-page.styl';
+// The address of the former comparison page. Old links and bookmarks open the same recording in the Compare tab.
+import { compareHash } from './constants/appTabs';
 
-createApp(AppReview).mount('#ra-review-root');
+window.location.replace(`index.html${compareHash(new URLSearchParams(window.location.search).get('id'))}`);

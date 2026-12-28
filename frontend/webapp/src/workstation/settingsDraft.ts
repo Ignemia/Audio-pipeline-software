@@ -1,0 +1,48 @@
+// The values on the Settings page before OK, and what survives looking at another view.
+import type { ConfigMode } from '../types/pipeline.ts';
+
+export interface SettingsDraft {
+  mode: ConfigMode;
+  overarching: string;
+  presetChanged: boolean;
+  mic: string;
+  phones: string;
+  /** 'browser|<label>' or 'server|<device name>' (Task 21-002A). */
+  monitorChoice: string;
+  buffer: string;
+  bufferAutoMatched: boolean;
+  bufferAutoNote: string;
+  /** The game warning tick as the user set it; null while it was not touched. */
+  gameWarning: boolean | null;
+}
+
+/** Fields the user edits one by one. The preset and the buffer have parts that belong together. */
+const SINGLE_FIELDS = ['mode', 'mic', 'monitorChoice', 'gameWarning'] as const;
+
+/**
+ * The draft for coming back to the page: what the user changed stays, everything else is read again.
+ * `base` holds the values the page was last filled with.
+ */
+export function keepEdits(edited: SettingsDraft, base: SettingsDraft, fresh: SettingsDraft): SettingsDraft {
+  const merged: SettingsDraft = { ...fresh };
+  for (const field of SINGLE_FIELDS) {
+    if (edited[field] !== base[field]) Object.assign(merged, { [field]: edited[field] });
+  }
+  if (edited.presetChanged) Object.assign(merged, { overarching: edited.overarching, presetChanged: true });
+  // A buffer matched to a chosen microphone is part of that choice, even when the number is the old one.
+  if (edited.buffer !== base.buffer || edited.bufferAutoMatched) {
+    const { buffer, bufferAutoMatched, bufferAutoNote } = edited;
+    Object.assign(merged, { buffer, bufferAutoMatched, bufferAutoNote });
+  }
+  return merged;
+}
+
+/** The tick to show: the user's own, else what the server has now (the hotkey can change it). */
+export function shownGameWarning(edit: boolean | null, live: boolean): boolean {
+  return edit ?? live;
+}
+
+/** A tick put back to the server's value is no change. */
+export function gameWarningEdit(ticked: boolean, live: boolean): boolean | null {
+  return ticked === live ? null : ticked;
+}

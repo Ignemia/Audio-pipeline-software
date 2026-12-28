@@ -16,7 +16,7 @@ registerHooks({
 });
 
 const { bridge, nodeStates, popup } = await import('../src/workstation/wsState.ts');
-const { choosePreset, deletePreset, eqPresetState, loadEqLibrary, loadVoicePreset, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
+const { choosePreset, deletePreset, eqPresetState, errorPlace, loadEqLibrary, loadVoicePreset, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
 
 const FREQS = [100, 1000, 8000];
 const CURVE = {
@@ -198,4 +198,11 @@ test('an earlier loadEqLibrary resolving after a mutation does not overwrite the
   finishLoad();
   assert.equal(await loading, false);
   assert.deepEqual(eqPresetState.library?.own.map((own) => own.id), ['p-old', 'p-new']);
+});
+
+test('an error has a line only where the dialog is not tight', () => {
+  assert.equal(errorPlace(false, true), 'line');
+  assert.equal(errorPlace(false, false), 'line');
+  assert.equal(errorPlace(true, true), 'message'); // a refused change
+  assert.equal(errorPlace(true, false), 'tooltip'); // a list that did not load
 });

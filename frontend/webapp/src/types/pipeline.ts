@@ -93,15 +93,17 @@ export interface DspHealthState {
 
 export type NodePinLayout = 'out' | 'in' | 'in-out' | 'two-in';
 
+/** Decides the colour of the card header. */
+export type NodeCategory = 'io' | 'dynamics' | 'echo' | 'filter' | 'ai';
+
 export interface NodeMeta {
   id: NodeId;
   domId: string;
   title: string;
   cardTitle: string;
-  dot: string;
+  category: NodeCategory;
   pins: NodePinLayout;
   removable: boolean;
-  removeTitle: string;
 }
 
 export interface SettingsImportReport {

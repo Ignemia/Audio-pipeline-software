@@ -34,7 +34,7 @@ The webapp polls `GET /api/telemetry/snapshot` every 160 ms (`TELEMETRY_POLL_MS`
 | `SseClientRegistry` | class | **new** | api | `src/api/sse_client_registry/sse_client_registry.py` |
 | `TelemetryStreamService` | class | **new** | api | `src/api/telemetry_stream_service/telemetry_stream_service.py` |
 | `HostOriginGuard` | class | **new** | api | `src/api/host_origin_guard/host_origin_guard.py` |
-| `ResonantHttpRequestHandler` | class | edit | api | `src/api/resonant_http_request_handler/resonant_http_request_handler.py` |
+| `SimplyVoiceHttpRequestHandler` | class | edit | api | `src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py` |
 | `HttpControlServerService` | class | edit | api | `src/api/http_control_server_service/http_control_server_service.py` |
 | `TelemetryController` | class | edit | api | `src/api/telemetry_controller/telemetry_controller.py` |
 | `ApplicationLauncher` | class | edit | app | `src/app/application_launcher/application_launcher.py` |
@@ -54,7 +54,7 @@ classDiagram
   class SseClientRegistry
   class TelemetryStreamService
   class HostOriginGuard
-  class ResonantHttpRequestHandler
+  class SimplyVoiceHttpRequestHandler
   class HttpControlServerService
   class TelemetryController
   class ApplicationLauncher
@@ -68,11 +68,11 @@ classDiagram
   SsePacketSerializer ..> TelemetryStreamPacketKeys
   SsePacketSerializer ..> PipelineTelemetryPacket
   SseClientRegistry *-- SseClientChannel
-  ResonantHttpRequestHandler ..> TelemetryStreamService
+  SimplyVoiceHttpRequestHandler ..> TelemetryStreamService
   HttpControlServerService *-- TelemetryStreamService
   TelemetryController ..> TelemetryStreamService
   WsBridge *-- TelemetryStreamClient
-  ResonantHttpRequestHandler ..> HostOriginGuard
+  SimplyVoiceHttpRequestHandler ..> HostOriginGuard
   HttpControlServerService ..> HostOriginGuard
   ApplicationLauncher *-- TelemetryStreamService
   ApplicationLauncher *-- HostOriginGuard
@@ -169,7 +169,7 @@ Allow-list check of the Host and Origin headers for the streaming and debug endp
 - `m_is_allowed(host: str | None, origin: str | None) -> bool`: Host must be present and allowed; Origin absent (curl, same-origin GET) or its hostname allowed.
 - `m_get_allowed_hosts() -> frozenset[str]`: For /api/telemetry/stream/status and the debug status.
 
-### `ResonantHttpRequestHandler` (edit, api)
+### `SimplyVoiceHttpRequestHandler` (edit, api)
 Adds ClassVars telemetry_stream and origin_guard and the SSE branch __m_stream_telemetry_sse, modelled on __m_stream_browser_monitor_pcm but without the wildcard CORS header and without chunked encoding (HTTP/1.0 response, Connection: close, EOF-delimited, which EventSource accepts).
 
 - telemetry_stream: ClassVar[TelemetryStreamService | None] = None
@@ -244,18 +244,18 @@ sequenceDiagram
 ## 6.2 Sequence: Client connects, streams, disconnects
 ```mermaid
 sequenceDiagram
-  participant ResonantHttpRequestHandler
+  participant SimplyVoiceHttpRequestHandler
   participant HostOriginGuard
   participant TelemetryStreamService
   participant SseClientChannel
-  ResonantHttpRequestHandler->>HostOriginGuard: m_is_allowed(Host, Origin)
+  SimplyVoiceHttpRequestHandler->>HostOriginGuard: m_is_allowed(Host, Origin)
   Note over HostOriginGuard: False -> 403
-  ResonantHttpRequestHandler->>TelemetryStreamService: m_open_client()
+  SimplyVoiceHttpRequestHandler->>TelemetryStreamService: m_open_client()
   Note over TelemetryStreamService: cap reached -> 503
   TelemetryStreamService->>SseClientChannel: retry preamble + latest packet
-  ResonantHttpRequestHandler->>SseClientChannel: m_pop(KEEPALIVE_S)
+  SimplyVoiceHttpRequestHandler->>SseClientChannel: m_pop(KEEPALIVE_S)
   Note over SseClientChannel: timeout -> ': ping'
-  ResonantHttpRequestHandler->>TelemetryStreamService: m_close_client(ch)
+  SimplyVoiceHttpRequestHandler->>TelemetryStreamService: m_close_client(ch)
   Note over TelemetryStreamService: finally
 ```
 
@@ -265,7 +265,7 @@ sequenceDiagram
 | S1 | Constants, packet keys, SsePacketSerializer, HostOriginGuard | api | `src/api/telemetry_stream_constants/telemetry_stream_constants.py`, `src/api/telemetry_stream_packet_keys/telemetry_stream_packet_keys.py`, `src/api/sse_packet_serializer/sse_packet_serializer.py`, `src/api/host_origin_guard/host_origin_guard.py` | T-M04-01, T-M04-13 | `pytest tests/test_api/test_sse_packet_serializer.py tests/test_api/test_host_origin_guard.py -q` |
 | S2 | SseClientChannel and SseClientRegistry | api | `src/api/sse_client_channel/sse_client_channel.py`, `src/api/sse_client_registry/sse_client_registry.py` | T-M04-02, T-M04-03, T-M04-04, T-M04-05 | `pytest tests/test_api/test_sse_client_registry.py -q` |
 | S3 | ITelemetryPacketSource and TelemetryStreamService (publisher thread) | visualizer + api | `src/visualizer/i_telemetry_packet_source/i_telemetry_packet_source.py`, `src/visualizer/telemetry_collector_service/telemetry_collector_service.py`, `src/api/telemetry_stream_service/telemetry_stream_service.py` | T-M04-06, T-M04-07 | `pytest tests/test_api/test_telemetry_stream_service.py -q` |
-| S4 | SSE route + guard in the handler, server and launcher wiring, status endpoint | api + app | `src/api/resonant_http_request_handler/resonant_http_request_handler.py`, `src/api/http_control_server_service/http_control_server_service.py`, `src/api/telemetry_controller/telemetry_controller.py`, `src/app/application_launcher/application_launcher.py` | T-M04-08, T-M04-09, T-M04-10, T-M04-11, T-M04-14, T-M04-15, T-M04-16 | `pytest tests/test_api/test_telemetry_stream_api.py -q; then full gate; restart main.py` |
+| S4 | SSE route + guard in the handler, server and launcher wiring, status endpoint | api + app | `src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py`, `src/api/http_control_server_service/http_control_server_service.py`, `src/api/telemetry_controller/telemetry_controller.py`, `src/app/application_launcher/application_launcher.py` | T-M04-08, T-M04-09, T-M04-10, T-M04-11, T-M04-14, T-M04-15, T-M04-16 | `pytest tests/test_api/test_telemetry_stream_api.py -q; then full gate; restart main.py` |
 | S5 | Webapp TelemetryStreamClient and bridge fallback | webapp | `frontend/webapp/src/workstation/telemetryStreamClient.ts`, `frontend/webapp/src/workstation/wsBridge.ts` | T-M04-12 | `npm run check:standards; npm run typecheck; npm run build (frontend/webapp); restart main.py` |
 | S6 | Docs sync (with Task 4-003 D6) | docs | `ARCHITECTURE.md`, `GUI_SPECIFICATION.md`, `MANUAL_TESTING_PLAN.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md` | T-M04-12 | `py tools/docs_extractor/__init__.py; py tools/docs_extractor/__init__.py --verify` |
 
@@ -315,7 +315,7 @@ Built strictly in this order, one step at a time (no parallel agents), each step
 ## 10. Implementation Notes From the Code Audit (2026-12-10)
 - `TelemetryCollectorService.m_pop_latest` (line 144) already peeks (`m_peek_latest() or __m_latest_packet`); S3 only adds `ITelemetryPacketSource` as its base class.
 - `/api/telemetry/snapshot` returns `PipelineTelemetryPacket.m_to_dict()`; the stream's `data` field is that same dict, so `applyTelemetryPacket` in `wsBridge.ts` is shared by stream and poll.
-- `ResonantHttpRequestHandler` is 332 lines; the SSE branch copies the structure of `__m_stream_browser_monitor_pcm` (lines 71-122) minus `Access-Control-Allow-Origin: *` and chunked framing. Budget after S4 + 4-003 D3: <= 450 lines; if it grows past that, extract an `SseResponseWriter` class.
+- `SimplyVoiceHttpRequestHandler` is 332 lines; the SSE branch copies the structure of `__m_stream_browser_monitor_pcm` (lines 71-122) minus `Access-Control-Allow-Origin: *` and chunked framing. Budget after S4 + 4-003 D3: <= 450 lines; if it grows past that, extract an `SseResponseWriter` class.
 - Dependencies reach the handler only as ClassVars injected by `HttpControlServerService.__m_create_bound_handler_class`; S4 adds `telemetry_stream` and `origin_guard` there (4-003 needs no ClassVar: its `RuntimeLog` is a static facade).
 - `ApiRouter.m_dispatch` strips the query string; the new status route takes no parameters.
 - `ApplicationLauncher` is 409 lines; S4 adds about 12. Debug-probe wiring goes through a separate `DiagnosticsBootstrapper` (4-003) to stay under 500.
@@ -339,7 +339,7 @@ Regenerate deck bundles (`py tools/docs_extractor/__init__.py`), set this plan t
 - **V5**: Stream refusals (403 foreign Host/Origin, 503 client cap) are written by `__m_send_stream_error` without any CORS header.
 - **V6**: Test helpers live in `tests/support/<name>/` (`FakeTelemetrySource`); `tests/test_api/test_gui_contract.py` now knows the stream routes.
 - **V7**: Webapp: stream packets are applied at most once per animation frame; the 160 ms poll stops on the first stream packet and is the fallback after 3 errors or a refused stream. Not browser-verified by the agent (manual TC22).
-- **V8**: `ResonantHttpRequestHandler` grew to about 470 lines (limit 500); no extraction was needed.
+- **V8**: `SimplyVoiceHttpRequestHandler` grew to about 470 lines (limit 500); no extraction was needed.
 
 - **V9** (addition 2026-12-10, debug quality fixes): the snapshot / stream packet gained `deadline_miss_count` (cumulative blocks slower than their deadline) and `max_dsp_us` (slowest block of the last 1-2 s); existing keys are unchanged.
 

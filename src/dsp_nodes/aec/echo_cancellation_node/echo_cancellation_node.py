@@ -5,6 +5,7 @@ import numpy as np
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    ILatencyReportingNode,
     ILoopbackConsumer,
     IReferenceAwareNode,
     NodeConfigMode,
@@ -27,6 +28,7 @@ from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.echo_cancellation_node.utils import (
     Aec_Apply_Validated_Param,
     Aec_Configure_Post_Filter,
+    Aec_Held_Db,
     Aec_Parse_Param,
     Aec_Publish_Active_Telemetry,
     Aec_Publish_Idle_Telemetry,
@@ -36,7 +38,9 @@ from src.dsp_nodes.aec.pbfdaf_echo_canceller import PbfdafEchoCanceller
 from src.dsp_nodes.aec.spectral_post_filter_service import SpectralPostFilterService
 
 
-class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
+class EchoCancellationNode(
+    AudioNode, IReferenceAwareNode, ILoopbackConsumer, ILatencyReportingNode
+):
     """Combined Speaker-to-Mic AEC (WASAPI Loopback PBFDAF) and toggleable Room Dereverb node."""
 
     def __init__(
@@ -67,13 +71,11 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             self.__m_post: SpectralPostFilterService = SpectralPostFilterService(
                 sample_rate=sample_rate
             )
-            self.__m_framer: AudioHopFramer = AudioHopFramer(
-                hop_size=AecConstants.PBFDAF_BLOCK_SIZE
-            )
-            self.__m_was_active: bool = False
-
             cap = AecConstants.INITIAL_SCRATCH_CAPACITY
             hop = AecConstants.PBFDAF_BLOCK_SIZE
+            self.__m_framer: AudioHopFramer = AudioHopFramer(hop_size=hop)
+            self.__m_was_active: bool = False
+            self.__m_is_framed: bool = True  # last block went through the hop FIFO
             self.__m_ref_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_ref_len: int = 0
             self.__m_ref_active: bool = False
@@ -88,20 +90,11 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             self.__m_hop_err: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_echo: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_out: np.ndarray = np.zeros(hop, dtype=np.float32)
-            if not self.__m_init_default_parameters():
+            self.__m_cfg.m_restore_defaults(self.m_parameters)
+            if not self.__m_sync_post_filter():
                 raise RuntimeError("Failed initializing EchoCancellationNode default parameters")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing EchoCancellationNode: {exc}") from exc
-        finally:
-            pass
-
-    def __m_init_default_parameters(self) -> bool:
-        """Populate default Basic + Advanced parameter dictionary cleanly."""
-        try:
-            self.__m_cfg.m_restore_defaults(self.m_parameters)
-            return self.__m_sync_post_filter()
-        except Exception:
-            return False
         finally:
             pass
 
@@ -228,6 +221,19 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         finally:
             pass
 
+    def m_get_latency_samples(self) -> int:
+        """Return how far the output is behind the input; 0 while the sound passes through."""
+        try:
+            aec_on = self.m_is_aec_effective()
+            if not aec_on and not self.m_is_dereverb_effective():
+                return 0
+            fifo = AecConstants.PBFDAF_BLOCK_SIZE if self.__m_is_framed else 0
+            return fifo + self.__m_post.m_get_latency_samples(aec_on)
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_apply_basic_macros(self) -> bool:
         """Derive effective stepSize, resDepthDb, and dtdSensitivity from Basic strength."""
         try:
@@ -287,6 +293,7 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             self.__m_ref_len = 0
             self.__m_ref_active = False
             self.__m_was_active = False
+            self.__m_is_framed = True
             return True
         except Exception:
             return False
@@ -444,7 +451,8 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             ref_slice = self.__m_ref_buf[:n]
 
             hop = AecConstants.PBFDAF_BLOCK_SIZE
-            if n == hop and self.__m_framer.m_is_clean_aligned():
+            self.__m_is_framed = n != hop or not self.__m_framer.m_is_clean_aligned()
+            if not self.__m_is_framed:
                 erle_db, derev_db = self.__m_run_128_hop_pipeline(
                     mic_128=self.__m_mic_clean[:hop],
                     ref_128=ref_slice[:hop],
@@ -456,12 +464,7 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
                 )
             else:
                 self.__m_framer.m_push_pair(self.__m_mic_clean, ref_slice, n)
-                erle_db = self.__m_pbfdaf.m_get_erle_db() if aec_on else DspConstants.ZERO
-                derev_db = (
-                    self.__m_post.m_get_dereverb_reduction_db()
-                    if derev_on
-                    else DspConstants.ZERO
-                )
+                erle_db, derev_db = Aec_Held_Db(self.__m_pbfdaf, self.__m_post, aec_on, derev_on)
                 while self.__m_framer.m_has_hop():
                     self.__m_framer.m_pop_hop_pair(self.__m_hop_mic, self.__m_hop_ref)
                     erle_db, derev_db = self.__m_run_128_hop_pipeline(

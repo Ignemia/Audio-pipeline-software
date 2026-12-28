@@ -14,7 +14,7 @@ const running = computed(() => status.value?.node.health === 'running');
     <div id="denoise-status-headline" class="ra-param-label-row">
       <span class="ra-param-name-wrap"><span>{{ statusHeadline(status, isMuted, denoiseStore.offline) }}</span></span>
     </div>
-    <div id="denoise-device-line" class="ra-form-hint">{{ deviceLine(status) }}</div>
+    <div v-if="deviceLine(status)" id="denoise-device-line" class="ra-form-hint">{{ deviceLine(status) }}</div>
     <div v-if="running && status?.node.message" id="denoise-why-line" class="ra-form-hint">{{ status.node.message }}</div>
     <div v-if="restLine(status)" id="denoise-rest-line" class="ra-form-hint">{{ restLine(status) }}</div>
     <div v-if="running && status" class="ra-gate-live-foot ra-denoise-stats">

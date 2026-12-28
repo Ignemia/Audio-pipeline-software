@@ -8,6 +8,14 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Try the new look by hand (M-GUI)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented; automated tests pass; code review in progress (2026-12-27).
+- **Covers:** the first start with your real settings (nothing lost in the move to the Simply Voice folder), every tab at the smallest, default and largest window, every node in Basic and Advanced with the right-click menu, and comparing a real recording on the **Compare** tab
+- **Manual tests:** Test Case 32
+- **Issues:** none
+
 ## Finish testing the visual equalizer (M14)
 
 - **Tag:** `Manual testing pending`
@@ -100,7 +108,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 - **Tag:** `Manual testing pending`
 - **Finished:** 2026-12-13, implemented and done, manual testing in backlog (Task 12-002B code review done, Task 12-003 implemented and live-checked 2026-12-12)
-- **Covers:** compressor Raw vs. Compressed and limiter Raw vs. Limited A/B captures on `/review.html`, the Basic-mode `Scream Blocked` badge against real peaks, and the `KD-005` re-test (changing limiter lookahead, hold and reaction mode while audio flows never exceeds the ceiling)
+- **Covers:** compressor Raw vs. Compressed and limiter Raw vs. Limited A/B captures, heard on the **Compare** tab, the Basic-mode `Scream Blocked` badge against real peaks, and the `KD-005` re-test (changing limiter lookahead, hold and reaction mode while audio flows never exceeds the ceiling)
 - **Manual tests:** Test Case 26
 - **Issues:** none
 
@@ -108,7 +116,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 - **Tag:** `Manual testing pending`
 - **Finished:** 2026-12-17 (Tasks 13-001, 13-001b, 13-001c, 13-001d and 13-003 implemented and code reviewed; Task 13-002 infrastructure finished; its training run is the next item)
-- **Covers:** the speech gate with a real microphone (onset not clipped, transients and distant voices rejected, T-LAT-1 take on `/review.html`), the in-panel **Download Silero Model** button (loads without a restart), the additive `vad` block of `GET /api/health`, and the push-to-talk hook for external clients (two-client edges, `hold_ms` test edge, forced release on bypass and shutdown, Host/Origin refusal, client count in the panel)
+- **Covers:** the speech gate with a real microphone (onset not clipped, transients and distant voices rejected, T-LAT-1 take on the **Compare** tab), the in-panel **Download Silero Model** button (loads without a restart), the additive `vad` block of `GET /api/health`, and the push-to-talk hook for external clients (two-client edges, `hold_ms` test edge, forced release on bypass and shutdown, Host/Origin refusal, client count in the panel)
 - **Manual tests:** Test Case 21 (steps 1-9) and Test Case 23 (steps 1-5)
 - **Issues:** none
 

@@ -1,0 +1,100 @@
+// The frame every dialog shares, its Basic/Advanced tabs and its notices.
+
+.ra-modal-window {
+  border-color: var(--border);
+  border-radius: var(--radius-window);
+  overflow: hidden;
+}
+
+.ra-modal-header {
+  flex: none;
+  border-radius: 0;
+}
+
+.ra-modal-title {
+  font-size: 16px;
+}
+
+.ra-modal-footer {
+  flex: none;
+  border-radius: 0;
+  border-top-color: var(--border);
+  background: var(--bg-panel);
+}
+
+.ra-dialog-close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: -8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--icon-window-controls);
+  cursor: pointer;
+}
+
+.ra-help-popover .ra-dialog-close {
+  margin-right: 0;
+}
+
+.ra-dialog-close:hover {
+  background: var(--bg-control);
+}
+
+// Basic and Advanced: one row over the full width, below the title
+.ra-mode-tabs {
+  display: flex;
+  flex: none;
+  background: var(--bg-panel);
+}
+
+// The shared tab look is in sv-1-shell.styl; this row has its own height, frame and font.
+.ra-mode-tab {
+  height: 30px;
+  border-width: 1px 0;
+  background: transparent;
+  font: 600 11px var(--font-ui);
+  cursor: pointer;
+}
+
+// Notices: a round mark beside the text
+.ra-vout-notice, .ra-vout-confirm, .ra-aec-loop-warning {
+  position: relative;
+  display: block;
+  padding: 14px 22px 14px 64px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ra-vout-notice::before, .ra-vout-confirm::before, .ra-aec-loop-warning::before {
+  content: "!";
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--tile-yellow);
+  color: var(--text-on-tile);
+  font: 700 16px/32px var(--font-ui);
+  text-align: center;
+}
+
+.ra-vout-notice b, .ra-vout-confirm b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.ra-mode-tab:hover {
+  color: var(--text-on-accent);
+}

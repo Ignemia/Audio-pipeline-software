@@ -19,7 +19,7 @@ class RecorderConstants:
     PROCESSED_SUFFIX: str = "_processed.wav"
     META_SUFFIX: str = "_meta.json"
     SAFE_ID_PATTERN: str = r"^[A-Za-z0-9_-]{3,80}$"
-    WRITER_THREAD_NAME: str = "ResonantAudioDualTrackWriter"
+    WRITER_THREAD_NAME: str = "SimplyVoiceDualTrackWriter"
     MSG_ALREADY_RECORDING: str = "Recording is already in progress"
     MSG_NOT_RECORDING: str = "No active recording to stop"
     MSG_NOT_FOUND: str = "Recording not found"

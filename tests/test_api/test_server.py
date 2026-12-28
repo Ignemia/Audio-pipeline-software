@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from src.api import HttpControlServerService, HttpServerStatus, ResonantHttpRequestHandler
+from src.api import HttpControlServerService, HttpServerStatus, SimplyVoiceHttpRequestHandler
 
 
 class TestHttpControlServerLifecycle:
@@ -74,7 +74,7 @@ class TestHttpControlServerLifecycle:
                 assert resp.status == 200
                 assert "text/html" in resp.headers.get("Content-Type", "")
                 body = resp.read().decode("utf-8")
-                assert "ResonantAudio — Clean Node Pipeline" in body
+                assert "Simply Voice — Clean Node Pipeline" in body
                 assert 'id="ra-workstation-root"' in body
 
             js_match = re.search(r'src="(/assets/[^"]+\.js)"', body)
@@ -195,7 +195,7 @@ class TestHttpControlServerLifecycle:
         """ConnectionAbortedError in handle_one_request and write failures close the socket."""
         try:
             initial_close: bool = False
-            handler = object.__new__(ResonantHttpRequestHandler)
+            handler = object.__new__(SimplyVoiceHttpRequestHandler)
             handler.close_connection = initial_close
             mock_rfile = MagicMock()
             mock_rfile.readline.side_effect = ConnectionAbortedError(
@@ -205,7 +205,7 @@ class TestHttpControlServerLifecycle:
             assert handler.handle_one_request() is False
             assert handler.close_connection is True
 
-            handler_w = object.__new__(ResonantHttpRequestHandler)
+            handler_w = object.__new__(SimplyVoiceHttpRequestHandler)
             handler_w.close_connection = initial_close
             handler_w.send_response = MagicMock()
             handler_w.send_header = MagicMock()

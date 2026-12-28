@@ -3,15 +3,19 @@
 import { TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { applyHydratedSettings, showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import { refillSettings } from './settingsSession';
 import { refreshOutputRouting } from './wsOutputRouting';
+import { closeReplacedNodePopup } from './wsPopup';
 import { bridge, ui } from './wsState';
+
+const NEWER_SCHEMA = /newer .*schema version/; // the refusal text of the server, whatever the app is called
 
 export class SettingsTransferConstants {
   static EXPORT_ENDPOINT = '/api/settings/export';
   static IMPORT_ENDPOINT = '/api/settings/import';
   static MAX_FILE_BYTES = 1048576;
   static MIME_JSON = 'application/json';
-  static FALLBACK_FILENAME = 'resonantaudio-settings.json';
+  static FALLBACK_FILENAME = 'simplyvoice-settings.json';
   static DOWNLOAD_REVOCATION_MS = 1000;
   static OFFLINE_HINT = 'Start the Python backend (python main.py) to export or import settings files.';
   static EXPORT_HINT = 'Saves the audio setup (global settings, node parameters, wiring, layout) as a JSON file';
@@ -174,14 +178,16 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     if (!res.ok || !isSuccess(res)) {
       const reason = messageOf(res, 'the settings file was refused');
       showToast(
-        reason.indexOf('newer ResonantAudio schema version') >= 0 ? T.refused : T.importFailed.replace('{reason}', reason),
+        NEWER_SCHEMA.test(reason) ? T.refused : T.importFailed.replace('{reason}', reason),
         'error',
         TOAST_LONG_MS
       );
       return false;
     }
+    closeReplacedNodePopup();
     applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
-    void refreshOutputRouting(); // an imported file may carry its own destination / server monitor
+    await refreshOutputRouting(); // an imported file may carry its own destination / server monitor
+    refillSettings();
     const summary = ((data.report as Record<string, unknown>)?.summary as Record<string, unknown>) || {};
     showToast(
       T.imported

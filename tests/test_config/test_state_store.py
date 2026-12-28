@@ -149,11 +149,11 @@ class TestStateStoreAndHydrator:
             assert reloaded.m_get_document_snapshot().m_get_ui().m_get_width() == 1600
             assert (
                 reloaded.m_get_document_snapshot().m_get_node_positions()["node-gate"].m_get_x()
-                == 300.0
+                == 340.0
             )
             assert (
                 reloaded.m_get_document_snapshot().m_get_node_positions()["node-aec"].m_get_x()
-                == 520.0
+                == 623.0
             )
         except Exception:
             raise

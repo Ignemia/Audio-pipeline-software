@@ -1,4 +1,4 @@
-"""ResonantAudio custom Python DSP scripting sandbox package."""
+"""Simply Voice custom Python DSP scripting sandbox package."""
 
 from src.scripting.scripting_package_info import ScriptingPackageInfo
 

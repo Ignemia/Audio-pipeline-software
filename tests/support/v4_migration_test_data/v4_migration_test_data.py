@@ -54,6 +54,13 @@ class V4MigrationTestData:
         "node-comp": {"x": 40.0, "y": 380.0},
         "node-gate": {"x": 480.0, "y": 70.0},
     }
+    # The same places, moved apart for the larger cards of schema 9.
+    SPREAD_LAYOUT: dict[str, dict[str, dict[str, float]]] = {
+        "node_positions": {
+            "node-comp": {"x": 57.0, "y": 404.5},
+            "node-gate": {"x": 598.4, "y": 40.0},
+        }
+    }
     COMP_DEFAULTS: dict[str, object] = DefaultSettingsFactory.DEFAULT_NODE_PARAMS["comp"]
     LIMITER_DEFAULTS: dict[str, object] = DefaultSettingsFactory.DEFAULT_NODE_PARAMS["limiter"]
     FUTURE_VERSION: int = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION + 1

@@ -1,0 +1,31 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { APP_TABS, type AppTab } from '../constants/appTabs';
+import { activeTab } from '../workstation/useAppTab';
+import { bridge, reviewHref } from '../workstation/wsState';
+
+/** Compare differs in three ways: its link opens the newest recording, it says what it is for and it counts the takes. */
+const tabs = computed(() =>
+  APP_TABS.map((tab) =>
+    tab.id === 'compare'
+      ? { ...tab, elementId: 'btn-review-ab', href: reviewHref.value, title: 'Compare a recording before and after the filters', hasCount: true }
+      : { ...tab, elementId: `tab-${tab.id}`, href: tab.hash, title: undefined, hasCount: false }
+  )
+);
+const ariaCurrentOf = (id: AppTab): 'page' | undefined => (activeTab.value === id ? 'page' : undefined);
+</script>
+
+<template>
+  <nav class="ra-app-tabs" aria-label="Main">
+    <a
+      v-for="tab in tabs"
+      :id="tab.elementId"
+      :key="tab.id"
+      class="ra-app-tab"
+      :class="{ 'is-active': activeTab === tab.id }"
+      :href="tab.href"
+      :title="tab.title"
+      :aria-current="ariaCurrentOf(tab.id)"
+    >{{ tab.label }} <span v-if="tab.hasCount" v-show="bridge.recCount > 0" id="live-rec-count" class="ra-app-tab__count">{{ bridge.recCount }}</span></a>
+  </nav>
+</template>

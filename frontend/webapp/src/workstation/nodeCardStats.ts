@@ -1,9 +1,12 @@
 // Port of legacy updateNodeCardStats + the static node-card markup: badge text/class and
 // parameter rows for each canvas node, derived from the committed node state.
-import { DENOISE_LIMIT_MAX_DB, denoiseEngineName } from '../constants/denoiseConstants';
+import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
+import { AecUiConstants } from '../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
 import { num } from './apiValues';
 import { denoiseStore, type DenoiseHealth } from './denoiseApi';
+import { eqPresetName } from './eqPresets';
+import { withMinusSign } from './minusSign';
 import { outputRouting } from './wsOutputRouting';
 
 export interface CardRow {
@@ -11,6 +14,8 @@ export interface CardRow {
   value: string;
   id?: string;
   color?: string;
+  /** Extra words after the value; the small window leaves them out. */
+  extra?: string;
 }
 
 // Bottom-of-card live strip: a peak level bar (input/output) or a solid gate open/closed bar.
@@ -36,7 +41,10 @@ function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): 
   return Math.max(0, Math.min(100, ((peakDb - LEVEL_FLOOR_DBFS) / -LEVEL_FLOOR_DBFS) * 100));
 }
 
-const signed = (v: number): string => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
+/** One decimal place, as shown on a card. */
+const fixed = (value: number): string => withMinusSign(value.toFixed(1));
+
+const signed = (v: number): string => `${v > 0 ? '+' : ''}${fixed(v)}`;
 
 function aecView(s: NodeBaseState): CardView {
   const loopOn = s.cancelSpeakerLoop !== false;
@@ -87,7 +95,7 @@ function denoiseView(nodeState: NodeBaseState): CardView {
     rows: [
       { label: 'Engine:', value: engine, id: 'stat-denoise-model' },
       { label: 'Status:', value: liveStatus ?? '--', id: 'stat-denoise-state' },
-      { label: 'Strength:', value: Number(nodeState.limit) >= DENOISE_LIMIT_MAX_DB ? 'Full' : `${nodeState.limit} dB`, id: 'stat-denoise-limit' },
+      { label: 'Strength:', value: denoiseStrengthText(nodeState.limit), id: 'stat-denoise-limit' },
     ],
   };
 }
@@ -115,7 +123,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
         badgeClass: 'ra-badge-anc',
         rows: [
           { label: 'Device:', value: `${dev.split(' ')[0]} ${dev.split(' ')[1] || ''}`, id: 'stat-ancin-dev' },
-          { label: 'Distance Delay:', value: `${delay.toFixed(1)} ms (~${Math.round(delay * 34.3)}cm)`, id: 'stat-ancin-delay' },
+          { label: 'Distance Delay:', value: `${fixed(delay)} ms`, extra: ` (~${Math.round(delay * 34.3)}cm)`, id: 'stat-ancin-delay' },
           { label: 'Trim:', value: `${signed(num(s.trim))} dB`, id: 'stat-ancin-trim' },
         ],
       };
@@ -125,8 +133,8 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
         badge: '2-IN · 1-OUT',
         badgeClass: 'ra-badge-anc-filter',
         rows: [
-          { label: 'Inputs:', value: 'Main + Ref', color: '#f59e0b' },
-          { label: 'Cancellation:', value: `${num(s.depthDb).toFixed(1)} dB`, id: 'stat-anc-depth' },
+          { label: 'Inputs:', value: 'Main + Ref', color: 'var(--status-amber)' },
+          { label: 'Cancellation:', value: `${fixed(num(s.depthDb))} dB`, id: 'stat-anc-depth' },
           { label: 'Phase Match:', value: `${Math.round(num(s.strength) * 0.95 + 4)}% Aligned`, id: 'stat-anc-match' },
         ],
       };
@@ -138,7 +146,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
         badgeClass: s.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
         badgeId: 'stat-gate-badge',
         rows: [
-          { label: 'Threshold:', value: `${num(s.thresh).toFixed(1)} dB`, id: 'stat-gate-thresh' },
+          { label: 'Threshold:', value: `${fixed(num(s.thresh))} dB`, id: 'stat-gate-thresh' },
           { label: 'Release:', value: `${s.release} ms`, id: 'stat-gate-rel' },
           { label: 'Pre-Open:', value: num(s.lookaheadMs) > 0 ? `${num(s.lookaheadMs)} ms` : 'Off', id: 'stat-gate-lookahead' },
         ],
@@ -172,8 +180,8 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
         badgeClass: 'ra-badge-active',
         badgeId: 'stat-comp-badge',
         rows: [
-          { label: 'Threshold:', value: `${num(s.thresh).toFixed(1)} dB`, id: 'stat-comp-thresh' },
-          { label: 'Makeup:', value: `+${num(s.makeup).toFixed(1)} dB`, id: 'stat-comp-makeup' },
+          { label: 'Threshold:', value: `${fixed(num(s.thresh))} dB`, id: 'stat-comp-thresh' },
+          { label: 'Makeup:', value: `+${fixed(num(s.makeup))} dB`, id: 'stat-comp-makeup' },
         ],
       };
     case 'eq': {
@@ -184,24 +192,24 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
         badgeId: 'stat-eq-badge',
         rows: [
           { label: 'Bands:', value: `${count} Bands`, id: 'stat-eq-bands' },
-          { label: 'Curve:', value: 'Vocal Boost' },
+          { label: 'Curve:', value: eqPresetName(s._activePreset) },
         ],
       };
     }
     case 'limiter':
       return {
-        badge: `${num(s.ceiling).toFixed(1)} dB`,
+        badge: `${fixed(num(s.ceiling))} dB`,
         badgeClass: '',
         badgeId: 'stat-lim-badge',
-        badgeColor: 'var(--danger)',
+        badgeColor: 'var(--text-danger)',
         rows: [
-          { label: 'Ceiling:', value: `${num(s.ceiling).toFixed(1)} dBFS`, id: 'stat-lim-ceil' },
+          { label: 'Ceiling:', value: `${fixed(num(s.ceiling))} dBFS`, id: 'stat-lim-ceil' },
           { label: 'Release:', value: `${s.release} ms`, id: 'stat-lim-rel' },
         ],
       };
     case 'output': {
       const outGain = typeof s.gain === 'number' ? s.gain : typeof s.trim === 'number' ? s.trim : 0.0;
-      const cap = typeof s.outputCap === 'number' && s.outputCap < 0 ? ` · Cap ${s.outputCap.toFixed(1)}` : '';
+      const cap = typeof s.outputCap === 'number' && s.outputCap < 0 ? ` · Cap ${fixed(s.outputCap)}` : '';
       const dest = outputRouting.masterDevice;
       const live = Boolean(dest) && outputRouting.master?.state === 'streaming';
       return {
@@ -225,11 +233,14 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseSt
   const metrics = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
   if (type === 'aec') {
     const custom = ((metrics.aec || {}).custom_metrics as Record<string, unknown>) || {};
-    const idle = !custom.loopback_active || custom.aec_state === 'IDLE_NO_REF';
+    const idle = !custom[AecUiConstants.TELEM_LOOPBACK_ACTIVE] || custom[AecUiConstants.TELEM_STATE] === AecUiConstants.STATE_IDLE;
     const erle = view.rows.find((r) => r.id === 'stat-aec-erle');
     if (erle) {
       if (idle) erle.value = 'Idle';
-      else if (typeof custom.erle_db === 'number') erle.value = `${custom.erle_db.toFixed(1)} dB`;
+      else {
+        const erleDb = custom[AecUiConstants.TELEM_ERLE_DB];
+        if (typeof erleDb === 'number') erle.value = `${fixed(erleDb)} dB`;
+      }
     }
   }
   if (type === 'gate' && metrics.gate) {
@@ -251,7 +262,7 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseSt
     // The chosen detector's model is missing and another one runs instead: say so (KD-016).
     if (detRow && active && s.backend !== 'heuristic' && custom.model_loaded === false) {
       detRow.value = `${detRow.value} (fallback)`;
-      detRow.color = '#f59e0b';
+      detRow.color = 'var(--status-amber)';
     }
     if (custom.vad_fault) view.badge = 'FAULT';
     else if (typeof custom.speech_active === 'boolean') view.badge = custom.speech_active ? 'SPEECH' : 'SILENT';

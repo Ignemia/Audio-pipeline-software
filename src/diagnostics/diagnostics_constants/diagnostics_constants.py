@@ -10,7 +10,8 @@ class DiagnosticsConstants:
     DEST_DEV: str = "dev"
     DEST_TELEMETRY: str = "telemetry"
     DEST_DEBUG_DIR: str = "debug_dir"
-    ENV_DEBUG_DIR: str = "RESONANT_AUDIO_DEBUG_DIR"
+    ENV_DEBUG_DIR: str = "SIMPLY_VOICE_DEBUG_DIR"
+    FORMER_ENV_DEBUG_DIR: str = "RESONANT_AUDIO_DEBUG_DIR"  # read when the new one is not set
     DEFAULT_DIR_NAME: str = "debug_probes"
     LOGS_SUBDIR: str = "logs"
     TELEMETRY_SUBDIR: str = "telemetry"

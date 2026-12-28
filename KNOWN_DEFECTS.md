@@ -1,4 +1,4 @@
-# ResonantAudio — Known Defects & Deferred Improvements
+# Simply Voice — Known Defects & Deferred Improvements
 
 This document tracks verified real-world defects, acoustic corner cases, and deferred quality-of-life improvements discovered during live hardware and integration testing. Each entry records reproduction conditions, engineering root-cause hypotheses, workarounds, and planned resolution milestones.
 
@@ -75,7 +75,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 #### Workaround
 - Use **headphones** whenever live browser monitoring is enabled.
-- When using open desktop speakers, keep live **Monitor OFF** and rely on **Dual-Track A/B Recording** (`⏺ Rec Solo A/B`) + A/B Review (`review.html`) to audition the true processed signal without acoustic feedback.
+- When using open desktop speakers, keep live **Monitor OFF** and rely on **Dual-Track A/B Recording** (**Rec Solo A/B** in a node dialog) + the **Compare** tab to audition the true processed signal without acoustic feedback.
 - Keep node popups closed during live speaker monitoring so audition stays on `Master Output`.
 
 #### Planned Resolution Path
@@ -346,7 +346,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 - **Status**: `Resolved (2026-12-10)`
 - **Severity**: `Low` (stderr noise and lingering idle worker threads; server process stayed up and continued serving new connections)
-- **Component**: `ResonantHttpRequestHandler` (`src/api/resonant_http_request_handler/resonant_http_request_handler.py`), `HttpControlServerService` (`src/api/http_control_server_service/http_control_server_service.py`), `HttpServerConstants` (`src/api/http_server_constants/http_server_constants.py`)
+- **Component**: `SimplyVoiceHttpRequestHandler` (`src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py`), `HttpControlServerService` (`src/api/http_control_server_service/http_control_server_service.py`), `HttpServerConstants` (`src/api/http_server_constants/http_server_constants.py`)
 - **Reported During**: Workbench PC live run (`main.py -w 8765 -hl --test-env`, Windows + Zen Browser, 2026-12-10)
 
 #### Observed Behavior
@@ -355,12 +355,12 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - `do_*` and `m_send_bytes_response` error handlers caught exceptions without setting `self.close_connection = True`, risking HTTP/1.1 keep-alive reuse of a broken/partially-written socket.
 
 #### Technical Root-Cause Hypotheses
-1. `ResonantHttpRequestHandler` sets `protocol_version = "HTTP/1.1"`, so `BaseHTTPRequestHandler` leaves `close_connection = False` and loops in `handle()` waiting on `rfile.readline(65537)` with `timeout = None`.
+1. `SimplyVoiceHttpRequestHandler` sets `protocol_version = "HTTP/1.1"`, so `BaseHTTPRequestHandler` leaves `close_connection = False` and loops in `handle()` waiting on `rfile.readline(65537)` with `timeout = None`.
 2. When a browser window closes abruptly, it tears down open loopback keep-alive sockets with TCP RST/abort (`WinError 10054`/`10053`). Stdlib `BaseHTTPRequestHandler.handle_one_request()` only catches `TimeoutError`, so `ConnectionError` propagates to `socketserver.BaseServer.handle_error()`.
 
 #### Resolution
-- Added `HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS = 15.0` and bound `timeout` (`ClassVar[float | None]`) on `ResonantHttpRequestHandler` and via `HttpControlServerService(keep_alive_timeout_s=...)` so idle keep-alive sockets close cleanly instead of parking threads indefinitely.
-- Overrode `ResonantHttpRequestHandler.handle_one_request()` (added `"handle_one_request"` to `StandardsConfig.EXEMPT_STDLIB_OVERRIDES`) to catch `(BrokenPipeError, ConnectionAbortedError, ConnectionResetError, TimeoutError)` and set `self.close_connection = True` silently.
+- Added `HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS = 15.0` and bound `timeout` (`ClassVar[float | None]`) on `SimplyVoiceHttpRequestHandler` and via `HttpControlServerService(keep_alive_timeout_s=...)` so idle keep-alive sockets close cleanly instead of parking threads indefinitely.
+- Overrode `SimplyVoiceHttpRequestHandler.handle_one_request()` (added `"handle_one_request"` to `StandardsConfig.EXEMPT_STDLIB_OVERRIDES`) to catch `(BrokenPipeError, ConnectionAbortedError, ConnectionResetError, TimeoutError)` and set `self.close_connection = True` silently.
 - Set `self.close_connection = True` on exception paths in `do_GET`, `do_POST`, `do_PUT`, `do_DELETE`, `do_HEAD`, `do_OPTIONS`, and `m_send_bytes_response`, and added `Cache-Control: no-cache, no-store, must-revalidate` to `do_HEAD`.
 - Verified by regression tests in `tests/test_api/test_server.py` (`test_abrupt_keep_alive_disconnect_emits_no_stderr_traceback`, `test_idle_keep_alive_connection_times_out_cleanly`, `test_handler_disconnect_and_write_failure_close_connection`, and `HEAD` no-store check).
 
@@ -368,7 +368,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 - **Status**: `Resolved` (2026-12-20; found while building M04 Task 4-001, where the new routes were made same-origin only and the older ones were left unchanged on purpose)
 - **Severity**: `Low` (loopback bind by default; matters when a browser page from another origin or a DNS-rebinding host talks to `127.0.0.1:8765`)
-- **Component**: `ResonantHttpRequestHandler` (`m_send_json_response`, `m_send_bytes_response`, `do_OPTIONS`, `__m_stream_browser_monitor_pcm`, recording WAV delivery)
+- **Component**: `SimplyVoiceHttpRequestHandler` (`m_send_json_response`, `m_send_bytes_response`, `do_OPTIONS`, `__m_stream_browser_monitor_pcm`, recording WAV delivery)
 - **Reported During**: M04 plan review, 2026-12-10 (`docs/plans/m04_telemetry_stream_plan.md` decision D7)
 
 #### Observed Behavior
@@ -389,7 +389,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - **Reported During**: Workbench PC live run (HyperX QuadCast, Windows 11, Ryzen 5 4600G, Python 3.11.9, `origin/main` `0d93de4`, 2026-12-10)
 
 #### Observed Behavior
-- The mic sounded clean in Teams and in the Windows "Listen to this device" test. In ResonantAudio it had a harsh hum or buzz, like faulty wiring, plus rhythmic crackle and choppy speech.
+- The mic sounded clean in Teams and in the Windows "Listen to this device" test. In Simply Voice it had a harsh hum or buzz, like faulty wiring, plus rhythmic crackle and choppy speech.
 - Telemetry at `buffer_size = 128` (deadline `2666.67 us`): median DSP time `3172 us`, p95 `5580 us`, **78%** of blocks over the deadline, and about **110 `in_ring` overruns per second**.
 - `raw.wav` showed 303 step discontinuities exactly at `idx % 128 == 127`.
 
@@ -1493,6 +1493,89 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - All five use `WorkerThread` (`src/common`), and so does `OutputReconnectSupervisor`, which had its own correct version. Test: `test_restart_while_the_publisher_is_busy_keeps_one_thread`.
+
+---
+
+### `KD-067` — The Total Delay Is Too Long, Mostly Because Silero Needs a Long Lookahead
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `High` (every user hears it as late voice or lips out of sync; the default chain is far above the agreed 80-160 ms)
+- **Component**: `src/dsp_nodes/speech_gate/` (`SileroVadRunner`, `VadInferenceWorker`, `SpeechDecisionEngine`), chain order in `DefaultSettingsFactory`, `src/dsp_nodes/denoise/`
+- **Reported During**: user report after the **Total delay** display was added, 2026-12-28
+
+#### Observed Behavior
+- The status bar showed about `226 ms` with the default chain (48 kHz, buffer 512). It did not count the `10.7 ms` of Echo Cancellation then, so the total of that run is about `237 ms`.
+- That was a test copy with silent stand-ins for the audio devices. Real devices come on top. A microphone counts with what its driver reports if that is more than one block (about `22 ms` measured for a WASAPI microphone, `DSP_SPECIFICATION.md` section 13). A virtual cable adds its output buffer (target `20 ms`) and the delay of the device.
+- The speech gate still warns that word starts may be clipped, although it holds the voice back for `120 ms`.
+
+#### Expected Behavior
+- `80-160 ms` from the microphone to the virtual input, and at most `80 ms` for all lookaheads together with the fastest options (user decision, 2026-12-08).
+- Word starts are not cut. A longer delay is better than a cut word (user decision, 2026-12-08).
+- Silero stays the detector until the in-house model (Task 13-002) is trained.
+
+#### Where the Delay Comes From
+
+| Part | Delay | Source |
+| :--- | ---: | :--- |
+| Microphone block | `10.7 ms` | 512 samples |
+| Noise gate lookahead | `20.0 ms` | default setting |
+| Echo Cancellation | `10.7 ms` | default settings: hop buffer `128` samples, overlap `384` |
+| **Speech gate lookahead** | **`120.0 ms`** | default setting |
+| **AI Denoise (DPDFNet)** | **`70.7 ms`** | model `50.0`, hop `10.0`, block `10.7` |
+| Limiter lookahead | `1.6 ms` | default setting |
+| Computing | about `3 ms` | varies |
+| **Total** | **about `237 ms`** | sum of the rows, with silent stand-ins |
+
+#### Technical Root Cause
+1. **Two waits run one after the other.** The default chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> ...`. The voice waits for the detector first, and only then enters the denoiser, where it waits again.
+2. **Silero decides only every `32 ms`.** The model accepts exactly 512 new samples at 16 kHz. A word that starts just after a step waits for a whole further step.
+3. **Minimum Speech Time is `40 ms`** (`onsetMs`), which costs one more step, `32 ms`, than `0`. The research note (`docs/dsp_research/neural_vad_gate.md`, C3) asked for `0` with neural detectors, but the user approved `40` on 2026-12-08 against finger snaps and key clicks (`DSP_SPECIFICATION.md` section 13).
+4. **Silero needs to hear part of the word.** Even without the two points above it is rarely sure within `60 ms`. No setting makes Silero alone work with a lookahead of `20-40 ms`.
+
+Computing time is not the cause: one Silero step takes `0.13-0.36 ms`.
+
+#### Measurements (2026-12-28, offline)
+278 word starts after at least `0.3 s` of silence (LibriSpeech dev-clean with word alignments), the same with MUSAN noise at `10 dB` SNR, and 31 minutes of MUSAN noise alone. The open threshold of each variant was raised until it opened on noise no more often than today (`1.0` per minute), so the rows are comparable.
+
+| How Silero runs | Threshold | Median reaction (clean / noisy) | In time at `80 ms` | at `100 ms` | at `120 ms` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **Today**: every `32 ms`, Minimum Speech Time `40` | `0.50` | `115 / 124 ms` | `2 / 1 %` | `18 / 12 %` | `64 / 48 %` |
+| Every `32 ms`, Minimum Speech Time `0` | `0.63` | `86 / 96 ms` | `42 / 28 %` | `76 / 60 %` | `90 / 80 %` |
+| Four staggered copies, one every `8 ms` | `0.74` | `78 / 84 ms` | `57 / 46 %` | `82 / 74 %` | `91 / 87 %` |
+| **One copy that also looks every `8 ms`** | `0.69` | `76 / 84 ms` | `63 / 46 %` | `84 / 74 %` | `92 / 87 %` |
+
+- The last variant keeps one running memory, updated every `32 ms`, and uses it for three extra looks at the newest 512 samples in between. It costs four steps instead of one per `32 ms`, about 2 to 5 % of one processor core.
+- Keyboard typing and mouse clicks (80 ESC-50 clips, 6.7 minutes) did not open these variants more often than today: 3 openings or fewer against 4. The sample is small.
+- Limits: the detector was measured alone, without the level condition, the probability smoothing (`smoothMs`, `20 ms`) and the noise gate, which can add delay. The word starts come from automatic alignments, which can lie before the first audible sound. Compare the rows with each other; do not read a row as the share of words that sound cut.
+
+#### Workaround
+- Lower **Lookahead** in the speech gate. Every millisecond comes straight off the total delay, but more word starts are cut.
+- Minimum Speech Time `20 ms`, the lowest value (with Silero it acts like `0`), with an open threshold of `0.63` allows about `90 ms` lookahead with nearly the same protection as today (`60 / 44 %` in time against `64 / 48 %`), which saves `30 ms`. Not yet tried with a real microphone; short noises (`KD-018`) must be listened for.
+
+#### Planned Resolution Path
+Nothing is approved yet. Each step needs its research note and an approved plan.
+
+| Step | Change | Expected total |
+| :--- | :--- | ---: |
+| 1 | **Let the waits overlap**: decide where the speech gate is now, but mute after AI Denoise. The denoiser's `70.7 ms` then count as lookahead. Protection stays the same with `50 ms` of own lookahead. | about `167 ms` |
+| 2 | **Ask Silero every `8 ms`**, without Minimum Speech Time and with a higher threshold. Lookahead `20 ms`; more word starts in time than today (`77 / 61 %` against `64 / 48 %`). | about `137 ms` |
+| 3 | **Check the noise gate's `20 ms`**: let the speech detector listen before it, so that this delay counts as lookahead too. | about `117 ms` |
+
+Each total includes the steps above it. They are calculated from the table above, not measured, and exclude the output buffer and device delay of the virtual cable, and what a real microphone takes above one block.
+
+Steps 1 and 2 are the recommended pair, but they may not be enough. With the `20 ms` output buffer they come to about `157 ms`, only `3 ms` under the limit of `160 ms`, before any device delay. With a microphone that takes `22 ms`, like the WASAPI one above, it is about `168 ms`, over the limit. Step 3 would bring that to about `148 ms`, still without the delay of the cable's device.
+
+Step 2 drops Minimum Speech Time and with it the protection of root cause 3. Typing and mouse clicks were measured (see above), finger snaps were not.
+
+To settle in the plan:
+- The denoiser rests while the speech gate before it is closed (`IUpstreamGateAware`). With the mute after it, it would either run all the time or need another way to rest and wake early enough.
+- Without AI Denoise in the chain there is nothing to overlap with. The gate then needs about `90 ms` of its own lookahead, with a total near `136 ms` before the output buffer.
+- Users can reorder the chain, so the gate has to work out its lookahead from the delay that really follows it.
+- Smoothing and hysteresis have to be tuned again for one decision every `8 ms`.
+
+Rejected: opening at once on any sound and closing when Silero disagrees. It needs no lookahead, but lets the start of every key press and click through, which the gate exists to stop.
+
+**Accepted when**: the default chain shows at most `160 ms` with a real virtual cable, no more word starts are cut than today on the recordings above and on the user's own voice, and typing, clicks and noise open the gate no more often than today.
 
 ---
 

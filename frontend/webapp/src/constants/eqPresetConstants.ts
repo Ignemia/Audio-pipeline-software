@@ -28,6 +28,7 @@ export const PRESET_MATCH_TOLERANCE_HZ = 0.05;
 
 export const PRESET_TEXT = {
   custom: 'Custom',
+  ownCard: 'My preset',
   pitchLabel: 'Pitch configuration',
   pitchHint: 'Pick what fits your own voice. It adapts the preset and does not change your pitch.',
   builtinGroup: 'Built-in',
@@ -41,5 +42,7 @@ export const PRESET_TEXT = {
   badReply: 'The app sent a preset list that cannot be read.',
   notSent: 'Not saved yet. Please try again.',
   hiddenActive: 'Hidden from the list. It stays loaded.',
+  hiddenCount: 'Hidden',
+  showHidden: 'Show a hidden preset again',
   chainLoadFailed: 'The equalizer kept its curve: the voice presets could not be loaded.',
 } as const;

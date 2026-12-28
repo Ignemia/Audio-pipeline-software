@@ -97,6 +97,15 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     lower: 'Snaps shut quickly. Eliminates background room noise, but can sound unnatural.',
     suggestions: 'Conversational speech: 100 – 150 ms (Default: 120 ms)'
   },
+  gate_auto_floor: {
+    title: 'Auto Floor Guard (Anti-Latch)',
+    desc: 'Keeps room noise from holding the gate open: it opens at least 6.5 dB above the measured noise of the room and closes at least 2.5 dB above it, even if your thresholds are lower.',
+    higher: 'The thresholds rise when the room gets louder. Recommended with open speakers or a noisy room.',
+    lower: 'Only your own thresholds count. A threshold below the room noise leaves the gate open.',
+    suggestions: 'On (Default)',
+    higherTag: 'On',
+    lowerTag: 'Off'
+  },
   gate_floor: {
     title: 'Floor Attenuation',
     desc: 'How much the audio is muted when the gate is closed.',
@@ -155,7 +164,7 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     suggestions: 'Conversational streaming: +5.0 to +7.0 dB | Late night whispers: +9.0 to +11.0 dB'
   },
   comp_yell_tame: {
-    title: 'Limit Yells & Screams (Ear Saver)',
+    title: 'Limit Yells (Ear Saver)',
     desc: 'Clamps down heavily on sudden screams, loud laughter, and shout spikes so they never blast listeners.',
     higher: 'Aggressive clamp (6:1 to 10:1 ratio); yelling stays at conversational volume.',
     lower: 'Natural dynamics (2:1 to 3:1 ratio); preserves louder expressive bursts.',

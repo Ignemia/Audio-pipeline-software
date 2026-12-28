@@ -65,5 +65,21 @@ export default defineConfig({
   build: {
     outDir: resolve(__dirname, '../../docs/plans'),
     emptyOutDir: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string): string | undefined {
+          if (id.includes('node_modules/three') || id.includes('node_modules\\three')) {
+            return 'three';
+          }
+          if (id.includes('node_modules/vue') || id.includes('node_modules\\vue')) {
+            return 'vue';
+          }
+          if (id.includes('node_modules/axios') || id.includes('node_modules\\axios')) {
+            return 'axios';
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

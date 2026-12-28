@@ -21,7 +21,7 @@ class VadHookConstants:
     TEST_HOLD_MAX_MS: int = 5000
     TEST_HOLD_DEFAULT_MS: int = 500
     DRAIN_TIMEOUT_S: float = 0.5
-    THREAD_NAME: str = "ResonantVadHookBroadcaster"
+    THREAD_NAME: str = "SimplyVoiceVadHookBroadcaster"
     KEY_ACTIVE: str = "active"
     KEY_HOLD_MS: str = "hold_ms"
     KEY_HOLD_MS_ALIAS: str = "holdMs"

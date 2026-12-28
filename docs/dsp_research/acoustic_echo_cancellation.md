@@ -1,6 +1,6 @@
 # DSP Research Dossier: Acoustic Echo Cancellation (AEC), Room Dereverberation & Howling Control
 
-> **Target ResonantAudio Node**: `EchoCancellationNode` (`aec`, `src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py` + `src/audio/loopback_reference_service/loopback_reference_service.py`) — Milestones 09 & 11.1  
+> **Target Simply Voice Node**: `EchoCancellationNode` (`aec`, `src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py` + `src/audio/loopback_reference_service/loopback_reference_service.py`) — Milestones 09 & 11.1  
 > **Status**: Complete · Imperative Reference for Implementation, Topology & Presets
 
 ---
@@ -96,7 +96,7 @@
 
 ### 2.7 Canonical Pipeline Ordering (`input -> aec -> gate` vs. `input -> gate -> aec`) — **[AEC-15]**
 - **Linear Time-Invariant (LTI) Principle**: Both WebRTC APM and SpeexDSP **[AEC-15]** place **AEC upstream of non-linear noise gating / suppression (`HPF -> AEC -> Gate/NS -> AGC`)**. Putting a time-varying non-linear Noise Gate *before* AEC multiplies speaker echo leaking into the mic by a jumping `g(t) in [floor, 1.0]`, breaking the LTI acoustic transfer-function assumption of PBFDAF whenever the gate modulates or chatters.
-- **Empirical 4-Scenario Lab Verification (ResonantAudio `Shure MV7` WAVs + Realistic `85 ms` Loop)**:
+- **Empirical 4-Scenario Lab Verification (Simply Voice `Shure MV7` WAVs + Realistic `85 ms` Loop)**:
 
 | Scenario | HEAD `2aa4654` (`gate -> aec`) | Proposed `gate -> aec` | Proposed **`aec -> gate`** (Recommended) |
 | :--- | :--- | :--- | :--- |
@@ -123,7 +123,7 @@
 
 ---
 
-## 4. Direct Mapping to ResonantAudio Classes (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py` & Control/UI Topology)
+## 4. Direct Mapping to Simply Voice Classes (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py` & Control/UI Topology)
 
 - `BulkDelayEstimator`: Implements **[AEC-4]** 32,768-pt GCC-PHAT with asymmetric PSR re-lock hysteresis (`4.5/2` unlocked, `5.5/3` locked), near-field `< 512 spl` zero-delay fast zone, and in-tail coverage protection.
 - `DoubleTalkDetector`: Implements **[AEC-5]** zero-lag gain-adaptive Geigel + normalized echo coherence DTD (`2aa4654` public contract preserved) for telemetry (`dtd_active`), cold-start path-gain seeding, and howl speech gating.

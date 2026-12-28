@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { NodeId, NodeMeta, NodePosition } from '../types/pipeline';
-import type { CardView } from '../workstation/nodeCardStats';
+import type { CardRow, CardView } from '../workstation/nodeCardStats';
 import type { NodeFaultState } from '../workstation/dspHealthSummary';
 import type { PinClass, PinDock } from '../workstation/wireGeometry';
 import { pinsForLayout } from '../workstation/wireGeometry';
@@ -28,9 +28,15 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'open', shiftKey: boolean): void;
   (e: 'toggle-monitor', id: NodeId): void;
-  (e: 'remove'): void;
   (e: 'pin-down', pin: PinClass, ev: PointerEvent): void;
 }>();
+
+/** Characters that fit one row in the normal size. */
+const LONG_ROW = 24;
+/** Rows a card has room for; a long value of a card with fewer rows breaks into a second line. The styles cap it. */
+const CARD_ROWS = 3;
+/** A badge with more characters is set tighter, so that the name of the node stays whole. */
+const WIDE_BADGE = 10;
 
 const PIN_TITLES: Record<string, Partial<Record<PinClass, string>>> = {
   anc_input: { 'pin-out': 'Ambient Reference Audio Stream' },
@@ -42,6 +48,14 @@ const PIN_TITLES: Record<string, Partial<Record<PinClass, string>>> = {
 };
 
 const pins = computed(() => pinsForLayout(props.meta.pins));
+
+/** How a row shows a value that is too long for one line. */
+function valueClasses(row: CardRow): Record<string, boolean> {
+  const shown = row.label.length + row.value.length;
+  const isLong = shown + (row.extra?.length ?? 0) > LONG_ROW;
+  const hasFreeRow = props.view.rows.length < CARD_ROWS;
+  return { 'is-long': isLong && !hasFreeRow, 'is-long-by-extra': shown <= LONG_ROW, 'is-wrapped': isLong && hasFreeRow };
+}
 
 function pinClasses(pin: PinClass): Record<string, boolean> {
   const dock = props.docks[pin];
@@ -66,7 +80,7 @@ const monitorTitle = computed(() => {
     : 'Not applied to monitor — Click to include in general monitor';
 });
 
-// Level bars reveal a fixed green-yellow-red gradient from the left, so colour tracks loudness.
+// The level bar is uncovered from the left as the sound gets louder.
 const meterFillStyle = computed((): Record<string, string> | undefined => {
   const m = props.view.meter;
   if (!m || m.kind !== 'level') return undefined;
@@ -117,42 +131,39 @@ function onCardClick(ev: MouseEvent): void {
       :style="docks[pin]?.style"
       @pointerdown="emit('pin-down', pin, $event)"
     />
-    <button
-      type="button"
-      class="ra-node-monitor-btn"
-      :class="{ 'is-monitored': monitored && !locked, 'is-locked': locked }"
-      :id="`mon-btn-${meta.id}`.replace(/_/g, '-')"
-      :data-node="meta.id"
-      :aria-pressed="monitored && !locked ? 'true' : 'false'"
-      :title="monitorTitle"
-      @pointerdown.stop
-      @click.stop="emit('toggle-monitor', meta.id)"
-    >
-      <svg class="ra-hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
-        stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
-        <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
-        <line class="ra-hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
-      </svg>
-    </button>
-    <button v-if="meta.removable" type="button" class="ra-node-remove-btn" :title="meta.removeTitle" @click.stop="emit('remove')">×</button>
-    <div class="ra-node-header">
+    <div class="ra-node-header" :class="`ra-node-header--${meta.category}`">
       <div class="ra-node-title-group">
-        <span class="ra-node-icon-dot" :class="`ra-${meta.dot}`"></span>
-        <span>{{ meta.cardTitle }}</span>
+        <button
+          type="button"
+          class="ra-node-monitor-btn"
+          :class="{ 'is-monitored': monitored && !locked, 'is-locked': locked }"
+          :id="`mon-btn-${meta.id}`.replace(/_/g, '-')"
+          :data-node="meta.id"
+          :aria-pressed="monitored && !locked ? 'true' : 'false'"
+          :title="monitorTitle"
+          @pointerdown.stop
+          @click.stop="emit('toggle-monitor', meta.id)"
+        >
+          <svg class="ra-hp-icon" viewBox="0 0 12 12" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1.4 7.3V5.6a4.6 4.6 0 0 1 9.2 0v1.7"></path>
+            <path class="ra-hp-cups" d="M1.4 6.7h2v4h-.6A1.4 1.4 0 0 1 1.4 9.3ZM10.6 6.7h-2v4h.6a1.4 1.4 0 0 0 1.4-1.4Z"></path>
+          </svg>
+        </button>
+        <span class="ra-node-title">{{ meta.cardTitle }}</span>
       </div>
+      <span v-if="locked" class="ra-node-locked-badge">LOCKED</span>
+      <span v-else-if="faultState !== 'ok'" class="ra-node-fault-badge" :class="[`is-${faultState}`, { 'is-wide': faultBadge.length > WIDE_BADGE }]" :title="faultTooltip">{{ faultBadge }}</span>
       <span
-        class="ra-node-badge"
-        :class="view.badgeClass"
+        v-show="!locked && faultState === 'ok'"
         :id="view.badgeId"
+        class="ra-node-badge"
+        :class="[view.badgeClass, { 'is-wide': view.badge.length > WIDE_BADGE }]"
         :style="view.badgeColor ? { color: view.badgeColor } : undefined"
       >{{ view.badge }}</span>
-      <span v-if="locked" class="ra-node-locked-badge">LOCKED</span>
-      <span v-if="faultState !== 'ok'" class="ra-node-fault-badge" :class="`is-${faultState}`" :title="faultTooltip">{{ faultBadge }}</span>
     </div>
     <div class="ra-node-body">
       <div v-for="row in view.rows" :key="row.label" class="ra-node-param-row">
-        <span>{{ row.label }}</span><span class="ra-node-param-val" :id="row.id" :style="row.color ? { color: row.color } : undefined">{{ row.value }}</span>
+        <span>{{ row.label }}</span><span :id="row.id" class="ra-node-param-val" :class="valueClasses(row)" :title="`${row.value}${row.extra ?? ''}`" :style="row.color ? { color: row.color } : undefined"><span class="ra-node-param-text">{{ row.value }}<span v-if="row.extra" class="ra-node-param-extra">{{ row.extra }}</span></span></span>
       </div>
     </div>
     <div

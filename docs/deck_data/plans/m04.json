@@ -307,11 +307,11 @@
       ]
     },
     {
-      "name": "ResonantHttpRequestHandler",
+      "name": "SimplyVoiceHttpRequestHandler",
       "stereotype": "class",
       "change": "edit",
       "layer": "api",
-      "module": "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+      "module": "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
       "doc": "Adds ClassVars telemetry_stream and origin_guard and the SSE branch __m_stream_telemetry_sse, modelled on __m_stream_browser_monitor_pcm but without the wildcard CORS header and without chunked encoding (HTTP/1.0 response, Connection: close, EOF-delimited, which EventSource accepts).",
       "attributes": [
         "telemetry_stream: ClassVar[TelemetryStreamService | None] = None",
@@ -483,7 +483,7 @@
       "label": ""
     },
     {
-      "src": "ResonantHttpRequestHandler",
+      "src": "SimplyVoiceHttpRequestHandler",
       "dst": "TelemetryStreamService",
       "kind": "uses",
       "label": ""
@@ -507,7 +507,7 @@
       "label": ""
     },
     {
-      "src": "ResonantHttpRequestHandler",
+      "src": "SimplyVoiceHttpRequestHandler",
       "dst": "HostOriginGuard",
       "kind": "uses",
       "label": "stream requests"
@@ -573,20 +573,20 @@
       "id": "connect",
       "title": "Client connects, streams, disconnects",
       "participants": [
-        "ResonantHttpRequestHandler",
+        "SimplyVoiceHttpRequestHandler",
         "HostOriginGuard",
         "TelemetryStreamService",
         "SseClientChannel"
       ],
       "messages": [
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "HostOriginGuard",
           "text": "m_is_allowed(Host, Origin)",
           "note": "False -> 403"
         },
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "TelemetryStreamService",
           "text": "m_open_client()",
           "note": "cap reached -> 503"
@@ -598,13 +598,13 @@
           "note": ""
         },
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "SseClientChannel",
           "text": "m_pop(KEEPALIVE_S)",
           "note": "timeout -> ': ping'"
         },
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "TelemetryStreamService",
           "text": "m_close_client(ch)",
           "note": "finally"
@@ -665,7 +665,7 @@
       "title": "SSE route + guard in the handler, server and launcher wiring, status endpoint",
       "layer": "api + app",
       "files": [
-        "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+        "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
         "src/api/http_control_server_service/http_control_server_service.py",
         "src/api/telemetry_controller/telemetry_controller.py",
         "src/app/application_launcher/application_launcher.py"
@@ -916,7 +916,7 @@
     },
     {
       "id": "V8",
-      "text": "Deviation (implementation 2026-12-10): `ResonantHttpRequestHandler` grew to about 470 lines (limit 500); no extraction was needed."
+      "text": "Deviation (implementation 2026-12-10): `SimplyVoiceHttpRequestHandler` grew to about 470 lines (limit 500); no extraction was needed."
     },
     {
       "id": "V9",

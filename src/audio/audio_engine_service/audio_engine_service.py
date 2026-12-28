@@ -94,7 +94,7 @@ class AudioEngineService:
             self.__m_scratch_ref: np.ndarray = np.zeros(
                 self.__m_config.m_get_buffer_size_samples() * 2, dtype=np.float32
             )
-            self.__m_input_stream: IManagedAudioStream | None = None
+            self.m_input_stream: IManagedAudioStream | None = None
             self.m_worker_thread: threading.Thread | None = None
             self.__m_stop_event: threading.Event = threading.Event()
             self.__m_blocks_processed: int = 0
@@ -338,7 +338,7 @@ class AudioEngineService:
 
                 new_worker: threading.Thread | None = None
                 try:
-                    self.__m_input_stream = stream_handle
+                    self.m_input_stream = stream_handle
                     self.__m_stop_event.clear()
                     new_worker = threading.Thread(
                         target=self.__m_dsp_worker_loop,
@@ -349,7 +349,7 @@ class AudioEngineService:
                     self.m_command_executor.m_attach_worker(new_worker)
                     self.__m_pipeline.m_start_async_workers()
                     new_worker.start()
-                    self.__m_input_stream.m_start()
+                    self.m_input_stream.m_start()
                     if self.__m_loopback_desired and not self.__m_loopback.m_is_enabled():
                         self.__m_loopback.m_set_target_device(
                             endpoint_id=self.__m_loopback_endpoint, enabled=True
@@ -361,8 +361,8 @@ class AudioEngineService:
                     if Audio_Retire_Worker(new_worker, self.m_command_executor, self.__m_pipeline):
                         self.m_worker_thread = None
                     with contextlib.suppress(Exception):
-                        Audio_Close_Stream_Handles(self.__m_input_stream)
-                    self.__m_input_stream = None
+                        Audio_Close_Stream_Handles(self.m_input_stream)
+                    self.m_input_stream = None
                     self.__m_status = AudioEngineStatus.ERROR
                     return ServiceResult.s_Err(
                         f"Failed to activate audio stream: {exc}", data=False
@@ -384,8 +384,8 @@ class AudioEngineService:
 
                 self.__m_status = AudioEngineStatus.STOPPING
                 self.__m_stop_event.set()
-                Audio_Close_Stream_Handles(self.__m_input_stream)
-                self.__m_input_stream = None
+                Audio_Close_Stream_Handles(self.m_input_stream)
+                self.m_input_stream = None
                 self.__m_negotiated_input_block_size = 0
                 retired = Audio_Retire_Worker(
                     self.m_worker_thread, self.m_command_executor, self.__m_pipeline
