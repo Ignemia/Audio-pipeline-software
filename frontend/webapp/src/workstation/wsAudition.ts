@@ -1,7 +1,9 @@
 // Audition and general monitor logic: master chain, solo, multi, echo canceller guard.
+import { computed } from 'vue';
+import { MASTER_AUDITION, MASTER_AUDITION_LABEL } from '../constants/auditionConstants';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { AUDITION_MODES } from '../types/pipeline';
-import type { AuditionMode, NodeId } from '../types/pipeline';
+import type { AuditionMode, AuditionState, NodeId } from '../types/pipeline';
 import { showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import {
@@ -13,7 +15,6 @@ import {
   nodeStates,
   popup,
   ui,
-  type AuditionSelection,
 } from './wsState';
 
 /** The nodes on the canvas that can be heard. */
@@ -116,7 +117,7 @@ function orderNodeIdsByGraph(nodeIds: string[]): string[] {
 
 /** The nodes that are heard now. */
 export function getAppliedMonitorNodeIds(): Set<string> {
-  const aud = bridge.activeAudition || { mode: 'output', selected_node_ids: ['output'] };
+  const aud = bridge.activeAudition || MASTER_AUDITION;
   const ids = Array.isArray(aud.selected_node_ids) ? aud.selected_node_ids : [];
   const mode = aud.mode || 'output';
   /** True for a node that can be heard. */
@@ -134,23 +135,25 @@ function displayName(nid: string): string {
 }
 
 /** What is heard, as text. */
-export function formatAuditionSelectionLabel(aud: AuditionSelection | null): string | null {
-  if (!aud || typeof aud !== 'object') return null;
+function formatAuditionSelectionLabel(aud: AuditionState): string {
   const ids = Array.isArray(aud.selected_node_ids) ? aud.selected_node_ids : [];
-  if (aud.mode === 'output') return 'Master Output';
+  if (aud.mode === 'output') return MASTER_AUDITION_LABEL;
   if (aud.mode === 'input') return 'Mic Input';
   if (aud.mode === 'solo' && ids.length === 1) return `Solo (Mic Input → ${displayName(ids[0])})`;
-  if (aud.mode === 'multi') {
-    if (ids.length === 0) return 'Raw Bypass (No Nodes)';
-    return `Chain (${ids.map(displayName).join(' → ')})`;
-  }
-  if (ids.length > 0) return `Chain (${ids.map(displayName).join(' → ')})`;
-  return typeof aud.label === 'string' ? aud.label : null;
+  if (ids.length === 0) return aud.mode === 'multi' ? 'Raw Bypass (No Nodes)' : MASTER_AUDITION_LABEL;
+  return `Chain (${ids.map(displayName).join(' → ')})`;
 }
 
-/** Show what is heard in the status bar. */
-function setPill(label: string | null): void {
-  bridge.auditionPillText = String(label || 'Master Output');
+/** What the status bar says is heard. */
+export const auditionPillText = computed((): string => {
+  const label = formatAuditionSelectionLabel(bridge.activeAudition);
+  return bridge.auditionGuarded ? `${label} (AEC Guard)` : label;
+});
+
+/** Note what is heard from now on, and whether the echo canceller guards it. */
+function select(selection: AuditionState, guarded = false): void {
+  bridge.activeAudition = selection;
+  bridge.auditionGuarded = guarded;
 }
 
 /** The mode an answer names, else the fallback. */
@@ -174,8 +177,6 @@ export async function syncAudition(nodeIds: string[], explicitMode: AuditionMode
         mode: auditionModeOf(data.mode, explicitMode || 'output'),
         selected_node_ids: Array.isArray(data.selected_node_ids) ? (data.selected_node_ids as string[]) : [],
       };
-      const formatted = formatAuditionSelectionLabel(bridge.activeAudition);
-      if (formatted) setPill(formatted);
     }
     return true;
   } catch {
@@ -185,8 +186,7 @@ export async function syncAudition(nodeIds: string[], explicitMode: AuditionMode
 
 /** Show the chosen nodes as the chain that is heard. */
 function showChain(ordered: string[]): void {
-  bridge.activeAudition = { mode: 'multi', selected_node_ids: ordered };
-  setPill(formatAuditionSelectionLabel(bridge.activeAudition) || 'Raw Bypass (No Nodes)');
+  select({ mode: 'multi', selected_node_ids: ordered });
 }
 
 /** Hear the chosen nodes as a chain. */
@@ -197,9 +197,8 @@ function hearChain(ordered: string[]): void {
 
 /** Hear the whole chain again. */
 function setMaster(): void {
-  bridge.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
-  setPill('Master Output');
-  void syncAudition(['output']);
+  select(MASTER_AUDITION);
+  void syncAudition(MASTER_AUDITION.selected_node_ids);
 }
 
 /** Add a node to what is monitored, or take it out. */
@@ -246,17 +245,13 @@ export function enterPopupAudition(type: NodeId): boolean {
   if (canGuardWithAec) {
     const guardedIds = type === 'input' ? ['input', 'aec'] : ['input', 'aec', type];
     const ordered = orderNodeIdsByGraph(guardedIds);
-    bridge.activeAudition = { mode: 'multi', selected_node_ids: ordered };
-    const label = formatAuditionSelectionLabel(bridge.activeAudition);
-    if (label) setPill(`${label} (AEC Guard)`);
+    select({ mode: 'multi', selected_node_ids: ordered }, true);
     void syncAudition(ordered, 'multi');
     return true;
   }
-  if (type === 'output') bridge.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
-  else if (type === 'input') bridge.activeAudition = { mode: 'input', selected_node_ids: ['input'] };
-  else bridge.activeAudition = { mode: 'solo', selected_node_ids: [type] };
-  const label = formatAuditionSelectionLabel(bridge.activeAudition);
-  if (label) setPill(label);
+  if (type === 'output') select(MASTER_AUDITION);
+  else if (type === 'input') select({ mode: 'input', selected_node_ids: ['input'] });
+  else select({ mode: 'solo', selected_node_ids: [type] });
   void syncAudition([type]);
   return true;
 }
@@ -310,14 +305,11 @@ export function syncAuditionStateFromServer(aud: Record<string, unknown>): boole
   if (aud.mode === 'multi') {
     bridge.generalMonitorCustom = true;
     for (const nid of ids) bridge.generalMonitorIds.add(nid);
-    bridge.activeAudition = { mode: 'multi', selected_node_ids: [...ids] };
+    select({ mode: 'multi', selected_node_ids: [...ids] });
   } else {
     bridge.generalMonitorCustom = false;
-    bridge.activeAudition = { mode: auditionModeOf(aud.mode, 'output'), selected_node_ids: [...ids] };
+    select({ mode: auditionModeOf(aud.mode, 'output'), selected_node_ids: [...ids] });
     if (aud.mode === 'solo' && ids.length === 1) ui.selectedNodeId = ids[0];
   }
-  const formatted = formatAuditionSelectionLabel(bridge.activeAudition);
-  if (formatted) setPill(formatted);
-  else if (typeof aud.label === 'string') setPill(aud.label);
   return true;
 }

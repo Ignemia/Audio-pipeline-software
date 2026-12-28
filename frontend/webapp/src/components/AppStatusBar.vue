@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { healthPillView, summarizeDspHealth } from '../workstation/dspHealthSummary';
 import { delayHelp } from '../workstation/statsView';
 import { filterTimeText, outputPeakText, voiceDelayText } from '../workstation/statusBarTexts';
-import { resetAuditionToMaster } from '../workstation/wsAudition';
+import { auditionPillText, resetAuditionToMaster } from '../workstation/wsAudition';
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
 
@@ -33,8 +33,8 @@ const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'stre
       id="audition-status"
       type="button"
       class="ra-app-status__monitoring"
-      :title="`Monitoring: ${bridge.auditionPillText}. Click to return to Master Output. Shift-Click any unlocked nodes (including Mic Input & Virtual Output) to monitor only those nodes in connection order.`"
+      :title="`Monitoring: ${auditionPillText}. Click to return to Master Output. Shift-Click any unlocked nodes (including Mic Input & Virtual Output) to monitor only those nodes in connection order.`"
       @click="resetAuditionToMaster()"
-    ><span class="ra-app-status__prefix">Monitoring: </span>{{ bridge.auditionPillText }}</button>
+    ><span class="ra-app-status__prefix">Monitoring: </span>{{ auditionPillText }}</button>
   </footer>
 </template>

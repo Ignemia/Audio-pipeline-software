@@ -2,6 +2,7 @@
 // positions, the popup working copy and the bridge fields.
 import { reactive, ref } from 'vue';
 import { compareHash } from '../constants/appTabs';
+import { MASTER_AUDITION } from '../constants/auditionConstants';
 import {
   DEFAULT_CHAIN,
   SETTINGS_SCHEMA_FALLBACK_VERSION,
@@ -12,8 +13,8 @@ import {
   createDefaultNodeStates,
 } from '../constants/pipelineDefaults';
 import type {
+  AuditionState,
   AudioDeviceItem,
-  AuditionMode,
   ConfigMode,
   EnvironmentState,
   GraphEdge,
@@ -21,13 +22,6 @@ import type {
   NodeId,
   NodePositionMap,
 } from '../types/pipeline';
-
-/** What is monitored: the mode and its nodes. */
-export interface AuditionSelection {
-  mode: AuditionMode;
-  selected_node_ids: string[];
-  label?: string;
-}
 
 /** How a toast looks; 'plain' has no colour of its own. */
 export type ToastVariant = 'plain' | 'success' | 'error';
@@ -98,8 +92,8 @@ export const bridge = reactive({
   generalMonitorCustom: false,
   generalMonitorIds: new Set<string>(),
   keepAecOnMonitor: true,
-  activeAudition: { mode: 'output', selected_node_ids: ['output'] } as AuditionSelection,
-  auditionPillText: 'Master Output',
+  activeAudition: MASTER_AUDITION as AuditionState,
+  auditionGuarded: false, // the echo canceller guards the node that is heard
   auditionRequestSeq: 0,
   burstPlaying: false,
   calibrating: false,
