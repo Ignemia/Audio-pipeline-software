@@ -272,14 +272,18 @@ Each node execution is wrapped in a high-resolution timing harness:
 
 $$\Delta t_{\text{node}} = t_{\text{end}} - t_{\text{start}} \quad (\text{via } \texttt{time.perf\_counter\_ns()})$$
 
-Every cycle produces a `PipelineTelemetry` packet:
-- `timestamp`: Monotonic cycle time.
-- `node_latencies`: Mapping of `NodeName -> execution_time_microseconds`.
-- `total_dsp_latency`: Cumulative processing time.
-- `buffer_headroom`: Remaining time before deadline ($T_{\text{deadline}} = \frac{N_{\text{samples}}}{f_s}$).
-- `underrun_count`: Cumulative count of buffer underruns.
+The collector publishes a `PipelineTelemetryPacket` every `TelemetryConstants.EMIT_INTERVAL_MS` (the field names are the constants of `PipelineTelemetryKeys`):
+- `timestamp_ns`: Monotonic time of the packet.
+- `total_dsp_us`: Processing time of the block.
+- `deadline_us`: Time the block may take ($T_{\text{deadline}} = \frac{N_{\text{samples}}}{f_s}$).
+- `headroom_pct`: Share of the deadline that is left, `0` to `100`.
+- `input_peak_dbfs`, `input_rms_dbfs`, `output_peak_dbfs`, `output_rms_dbfs`: The four levels of the pipeline.
+- `node_metrics`: Mapping of node id to that node's execution time, levels, bypass state and own metrics.
+- `overrun_count`, `underrun_count`: Cumulative counts of the ring buffers.
 - `deadline_miss_count`: Cumulative count of blocks whose DSP time exceeded their deadline (spikes between the 10 Hz trace samples are therefore never lost).
 - `max_dsp_us`: Slowest block of the last one to two seconds (tumbling 1 s windows, current and previous).
+- `audition_label`: What the monitor plays.
+- `dropped_packets`: Packets the full telemetry queue had to drop.
 
 ---
 
