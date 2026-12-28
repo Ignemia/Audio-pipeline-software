@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_math import DspUnitConverter
 from src.dsp_output_controls import ILevelStage, SafetyLimiter
@@ -186,6 +187,42 @@ class TestSafetyLimiter:
             loud_tone = (amp * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
             out_lowered = self.c_RunBlocks(lim_fixed, loud_tone, block=128)
             assert Limiter_True_Peak_Db(out_lowered[2048:]) <= -3.0 + 0.05
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(("rate", "latency"), [(44100, 72), (96000, 150), (192000, 294)])
+    def test_ceiling_latency_and_release_time_at_other_rates(
+        self, rate: int, latency: int
+    ) -> None:
+        """Look-ahead and release are times: their sample counts follow the rate."""
+        try:
+            limiter = SafetyLimiter(
+                sample_rate=rate, ceiling_db=-1.0, release_ms=35.0, auto_release=False
+            )
+            assert limiter.m_get_latency_samples() == latency
+            turns = 2.0 * math.pi * 3000.0 * np.arange(rate // 10) / rate
+            burst_end = turns.shape[0]
+            signal = np.concatenate(
+                [(4.0 * np.sin(turns)).astype(np.float32), np.full(rate // 4, 0.1, np.float32)]
+            )
+            out = self.c_RunBlocks(limiter, signal)
+            assert float(np.max(np.abs(out))) <= DspUnitConverter.s_DbToLinear(-1.0 + 0.02)
+            assert Limiter_True_Peak_Db(out) <= -1.0 + 0.05
+            # On the quiet tail the output is the delayed input times the recovering gain.
+            gain_db = 20.0 * np.log10(out[burst_end + latency :].astype(np.float64) / 0.1)
+            held_db = float(gain_db[0])
+            assert abs(held_db - (-1.0 - 20.0 * math.log10(4.0))) < 0.2
+            half = int(np.argmax(gain_db > held_db / 2.0))
+            eighth = int(np.argmax(gain_db > held_db / 8.0))
+            seconds = (eighth - half) / rate
+            assert abs(seconds - 0.035 * math.log(4.0)) < 0.001
+
+            quiet = (0.25 * np.sin(turns)).astype(np.float32)
+            assert limiter.m_reset()
+            passed = self.c_RunBlocks(limiter, quiet)
+            np.testing.assert_allclose(passed[latency:], quiet[:-latency], atol=1e-6)
         except Exception:
             raise
         finally:
