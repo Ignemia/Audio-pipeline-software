@@ -63,7 +63,7 @@ const snapshot = computed(() => {
       <div v-for="n in snapshot" :key="n.nodeId" class="ra-snap-node" :class="{ 'is-selected': n.isSelected }">
         <div class="ra-snap-node-head">
           <span>{{ n.title }}</span>
-          <span class="ra-snap-status" :class="{ 'ra-off': !n.isOn }">{{ n.isOn ? 'ON' : 'OFF' }}</span>
+          <span class="ra-snap-status" :class="{ 'is-off': !n.isOn }">{{ n.isOn ? 'ON' : 'OFF' }}</span>
         </div>
         <div class="ra-snap-params" :title="n.details">{{ n.text }}</div>
       </div>

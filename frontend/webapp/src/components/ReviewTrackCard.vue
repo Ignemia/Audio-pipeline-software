@@ -33,7 +33,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <article :id="`card-track-${info.letter}`" class="ra-track-card" :class="{ [`ra-listening-${info.letter}`]: isHeard }">
+  <article :id="`card-track-${info.letter}`" class="ra-track-card" :class="{ [`is-listening-${info.letter}`]: isHeard }">
     <div class="ra-track-head">
       <div class="ra-track-title-wrap">
         <span class="ra-track-badge" :class="`ra-badge-${info.letter}`"><span class="ra-compact-word">TRACK </span>{{ info.letter.toUpperCase() }}</span>

@@ -64,7 +64,7 @@ onBeforeUnmount(() => {
           v-for="entry in section.entries"
           :key="entry.id"
           class="ra-dropup-item"
-          :class="{ 'ra-disabled': badge(entry.id).disabled, 'ra-in-canvas': isNodeActive(entry.id) && !isNodeLocked(entry.id) }"
+          :class="{ 'is-disabled': badge(entry.id).disabled, 'is-in-canvas': isNodeActive(entry.id) && !isNodeLocked(entry.id) }"
           @click="toggleNode(entry.id)"
         >
           <div class="ra-dropup-item-left">

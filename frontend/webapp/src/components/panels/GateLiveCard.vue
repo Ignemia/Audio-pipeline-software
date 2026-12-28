@@ -40,10 +40,10 @@ const stateClasses = computed(() => {
   const l = live.value;
   if (!l) return {};
   return {
-    'ra-state-open': !l.calibrating && (l.state === 'OPEN' || l.state === 'ATTACK'),
-    'ra-state-hold': l.calibrating || l.state === 'HOLD',
-    'ra-state-release': !l.calibrating && l.state === 'RELEASE',
-    'ra-state-closed': !l.calibrating && l.state === 'CLOSED',
+    'is-open': !l.calibrating && (l.state === 'OPEN' || l.state === 'ATTACK'),
+    'is-hold': l.calibrating || l.state === 'HOLD',
+    'is-release': !l.calibrating && l.state === 'RELEASE',
+    'is-closed': !l.calibrating && l.state === 'CLOSED',
   };
 });
 </script>

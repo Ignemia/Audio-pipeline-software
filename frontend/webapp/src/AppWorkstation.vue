@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
           <ImportReportModal />
           <AddVirtualInputDialog />
           <ProfilePicker />
-          <div id="live-toast" class="ra-live-toast" :class="[{ 'is-visible': ui.toast.visible }, ui.toast.variant ? `ra-toast-${ui.toast.variant}` : '']">
+          <div id="live-toast" class="ra-live-toast" :class="[{ 'is-visible': ui.toast.visible }, ui.toast.variant ? `is-${ui.toast.variant}` : '']">
             {{ ui.toast.message }}<template v-if="ui.toast.link"> — <a :href="ui.toast.link.href">{{ ui.toast.link.text }}</a></template>
           </div>
         </div>

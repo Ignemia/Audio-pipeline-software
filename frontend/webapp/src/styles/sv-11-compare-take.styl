@@ -79,7 +79,7 @@
   color: var(--text-on-accent);
 }
 
-.ra-t-btn.ra-primary, .ra-t-btn.ra-primary:hover {
+.ra-t-btn.ra-t-btn--primary, .ra-t-btn.ra-t-btn--primary:hover {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--text-on-tile);
@@ -113,15 +113,15 @@
 }
 
 // The colour of each track: its button, its badge and the card that is heard. Each rule below is written once.
-.ra-active-a, .ra-listening-a, .ra-badge-a {
+.is-active-a, .is-listening-a, .ra-badge-a {
   --track-colour: var(--accent-sky);
 }
 
-.ra-active-b, .ra-listening-b, .ra-badge-b {
+.is-active-b, .is-listening-b, .ra-badge-b {
   --track-colour: var(--status-success);
 }
 
-.ra-ab-btn.ra-active-a, .ra-ab-btn.ra-active-b {
+.ra-ab-btn.is-active-a, .ra-ab-btn.is-active-b {
   background: var(--track-colour);
   color: var(--text-on-tile);
 }
@@ -158,7 +158,7 @@
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.ra-track-card.ra-listening-a, .ra-track-card.ra-listening-b {
+.ra-track-card.is-listening-a, .ra-track-card.is-listening-b {
   border-color: var(--track-colour);
   box-shadow: token-mix('track-colour', 30%) 0px 0px 0px 1px, var(--shadow-compare-card);
 }
@@ -373,7 +373,7 @@
   color: var(--status-success);
 }
 
-.ra-snap-status.ra-off {
+.ra-snap-status.is-off {
   color: var(--text-dim);
 }
 

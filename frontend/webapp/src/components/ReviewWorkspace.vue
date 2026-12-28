@@ -43,7 +43,7 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
 
       <section v-show="shows('sound')" id="review-panel-transport" class="ra-transport-bar" v-bind="panelOf('sound')">
         <div class="ra-transport-controls">
-          <button id="btn-play" type="button" class="ra-t-btn ra-primary" @click="togglePlay()">
+          <button id="btn-play" type="button" class="ra-t-btn ra-t-btn--primary" @click="togglePlay()">
             <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path :d="review.isPlaying ? 'M2 1h2v8H2zM6 1h2v8H6z' : 'M2 1l7 4-7 4z'"></path></svg><span>{{ review.isPlaying ? 'Pause' : 'Play' }}</span>
           </button>
           <button id="btn-stop" type="button" class="ra-t-btn" @click="stopPlayback(true)">
@@ -55,8 +55,8 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
         </div>
 
         <div class="ra-ab-switcher">
-          <button id="btn-listen-a" type="button" class="ra-ab-btn" :class="{ 'ra-active-a': isA }" :aria-pressed="isA" @click="setActiveTrack(ReviewConstants.TRACK_A)">A · Raw Mic Input</button>
-          <button id="btn-listen-b" type="button" class="ra-ab-btn" :class="{ 'ra-active-b': !isA }" :aria-pressed="!isA" :title="target" @click="setActiveTrack(ReviewConstants.TRACK_B)">B · {{ target }}</button>
+          <button id="btn-listen-a" type="button" class="ra-ab-btn" :class="{ 'is-active-a': isA }" :aria-pressed="isA" @click="setActiveTrack(ReviewConstants.TRACK_A)">A · Raw Mic Input</button>
+          <button id="btn-listen-b" type="button" class="ra-ab-btn" :class="{ 'is-active-b': !isA }" :aria-pressed="!isA" :title="target" @click="setActiveTrack(ReviewConstants.TRACK_B)">B · {{ target }}</button>
         </div>
 
         <label class="ra-vol-wrap">

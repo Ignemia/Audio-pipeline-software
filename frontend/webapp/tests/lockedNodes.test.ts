@@ -28,6 +28,6 @@ test('no style changes a locked card or its button under the pointer', () => {
   const stylus = createRequire(import.meta.url)('stylus');
   const file = new URL('../src/styles/workstation.styl', import.meta.url);
   const css: string = stylus(readFileSync(file, 'utf8')).set('filename', fileURLToPath(file)).render();
-  assert.match(css, /ra-node-locked/);
-  assert.doesNotMatch(css, /(ra-node-locked|\.is-locked)[^,{}\n]*:hover/);
+  assert.match(css, /\.ra-audio-node\.is-locked/);
+  assert.doesNotMatch(css, /\.(ra-audio-node|ra-node-monitor-btn)\.is-locked[^,{}\n]*:hover/);
 });

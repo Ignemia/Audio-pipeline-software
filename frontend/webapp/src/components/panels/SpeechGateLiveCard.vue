@@ -41,10 +41,10 @@ const stateClasses = computed(() => {
   const l = live.value;
   if (!l) return {};
   return {
-    'ra-state-open': !l.fault && l.state === 'ACTIVE',
-    'ra-state-hold': !l.fault && l.state === 'ONSET_DEBOUNCE',
-    'ra-state-release': !l.fault && l.state === 'HANGOVER',
-    'ra-state-closed': l.fault || l.state === 'SILENT',
+    'is-open': !l.fault && l.state === 'ACTIVE',
+    'is-hold': !l.fault && l.state === 'ONSET_DEBOUNCE',
+    'is-release': !l.fault && l.state === 'HANGOVER',
+    'is-closed': l.fault || l.state === 'SILENT',
   };
 });
 
@@ -76,7 +76,7 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
       <span>Live Input Level</span>
       <span id="sgate-live-level" class="ra-live-value">{{ live && live.levelDb !== null ? `${live.levelDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
       <span class="ra-live-value">{{ levelOn ? `min ${Math.round(minLevel)} dBFS` : 'level check off' }}</span>
-      <span id="sgate-live-level-state" class="ra-gate-state-pill" :class="live && levelOn && live.levelOpen !== null ? (live.levelOpen ? 'ra-state-open' : 'ra-state-closed') : {}">
+      <span id="sgate-live-level-state" class="ra-gate-state-pill" :class="live && levelOn && live.levelOpen !== null ? (live.levelOpen ? 'is-open' : 'is-closed') : {}">
         {{ !live || live.levelOpen === null ? 'NO DATA' : !levelOn ? 'OFF' : live.levelOpen ? 'LOUD ENOUGH' : 'TOO QUIET' }}
       </span>
     </div>

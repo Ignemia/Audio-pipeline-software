@@ -67,8 +67,8 @@ function pinClasses(pin: PinClass): Record<string, boolean> {
     'ra-pin-in-anc': pin === 'pin-in-anc',
     'ra-pin-out': pin === 'pin-out',
     [`ra-pin-dock-${dock ? dock.side : isIn ? 'left' : 'right'}`]: true,
-    'ra-pin-active': props.activePin === pin,
-    'ra-pin-target-hover': props.hoverPin === pin,
+    'is-active': props.activePin === pin,
+    'is-target-hover': props.hoverPin === pin,
   };
 }
 
@@ -106,13 +106,13 @@ function onCardClick(ev: MouseEvent): void {
     :class="{
       'ra-node-two-in': meta.pins === 'two-in',
       'is-hidden': hidden,
-      'ra-node-locked': locked,
+      'is-locked': locked,
       'is-selected': selected,
       'ra-multi-selected': multiSelected,
       'is-bypassed': bypassed,
       'is-dragging': dragging,
-      'ra-node-faulted': faultState !== 'ok',
-      'ra-node-fault-bypassed': faultState === 'bypassed',
+      'is-faulted': faultState !== 'ok',
+      'is-fault-bypassed': faultState === 'bypassed',
       'has-meter': Boolean(view.meter),
     }"
     :data-name="meta.title"
