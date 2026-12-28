@@ -675,7 +675,8 @@
         "src/api/settings_controller/settings_controller.py"
       ],
       "tests": [
-        "T-M03-04"
+        "T-M03-04",
+        "T-M03-05"
       ],
       "gate": "pytest tests/test_api/test_settings_api.py -q"
     }
@@ -684,7 +685,7 @@
     {
       "id": "T-M03-01",
       "file": "tests/test_config/test_schema.py",
-      "name": "test_schema",
+      "name": "test_schema_migration_preset_cleanup_and_future_version_guard",
       "verifies": "Schema and migration",
       "threshold": "",
       "status": "written"
@@ -692,7 +693,7 @@
     {
       "id": "T-M03-02",
       "file": "tests/test_config/test_storage.py",
-      "name": "test_storage",
+      "name": "test_corrupt_and_nan_primary_quarantine_and_backup_recovery",
       "verifies": "Atomic storage and recovery",
       "threshold": "",
       "status": "written"
@@ -700,7 +701,7 @@
     {
       "id": "T-M03-03",
       "file": "tests/test_config/test_state_store.py",
-      "name": "test_state_store",
+      "name": "test_global_vs_local_mode_propagation_and_preset_clearing",
       "verifies": "State store",
       "threshold": "",
       "status": "written"
@@ -708,7 +709,7 @@
     {
       "id": "T-M03-04",
       "file": "tests/test_api/test_settings_api.py",
-      "name": "test_settings_api",
+      "name": "test_http_mutations_persist_across_full_server_restart",
       "verifies": "Settings REST API",
       "threshold": "",
       "status": "written"
@@ -716,7 +717,7 @@
     {
       "id": "T-M03-05",
       "file": "tests/test_config/test_environment.py",
-      "name": "test_environment",
+      "name": "test_implemented_only_blocks_stub_nodes_edges_and_audition",
       "verifies": "Environment policy",
       "threshold": "",
       "status": "written"

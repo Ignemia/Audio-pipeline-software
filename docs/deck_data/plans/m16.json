@@ -789,7 +789,7 @@
     {
       "id": "T-16001-01",
       "file": "tests/architecture/test_dependencies.py",
-      "name": "test_dsp_inference_layer",
+      "name": "test_all_edges_allowed",
       "verifies": "The new library imports only dsp_core and dsp_math; speech_gate and denoise do not import each other.",
       "threshold": "",
       "status": "written"

@@ -708,7 +708,7 @@
     {
       "id": "T-M12-01",
       "file": "tests/test_dsp/test_compressor.py",
-      "name": "test_compressor",
+      "name": "test_soft_knee_c1_continuity_and_boundary_guards",
       "verifies": "Compressor",
       "threshold": "",
       "status": "written"
@@ -716,7 +716,7 @@
     {
       "id": "T-M12-02",
       "file": "tests/test_dsp/test_limiter.py",
-      "name": "test_limiter",
+      "name": "test_all_five_presets_zero_overshoot_on_impulse_and_isp",
       "verifies": "Limiter",
       "threshold": "",
       "status": "written"
@@ -724,7 +724,7 @@
     {
       "id": "T-M12-03",
       "file": "tests/test_dsp_output_controls/test_safety_limiter.py",
-      "name": "test_safety_limiter",
+      "name": "test_zero_overshoot_on_impulse_nyquist_and_12khz_isp",
       "verifies": "SafetyLimiter",
       "threshold": "",
       "status": "written"
@@ -732,7 +732,7 @@
     {
       "id": "T-M12-04",
       "file": "tests/test_dsp_output_controls/test_geometry_fade.py",
-      "name": "test_geometry_fade",
+      "name": "test_request_transition_ramps_down_to_an_exact_null",
       "verifies": "Geometry fade",
       "threshold": "",
       "status": "written"
@@ -740,7 +740,7 @@
     {
       "id": "T-M12-05",
       "file": "tests/test_dsp_output_controls/test_safety_limiter_live_geometry.py",
-      "name": "test_safety_limiter_live_geometry",
+      "name": "test_live_lookahead_change_holds_the_ceiling",
       "verifies": "Live geometry change (KD-005)",
       "threshold": "",
       "status": "written"
@@ -748,7 +748,7 @@
     {
       "id": "T-M12-06",
       "file": "tests/test_api/test_m12_comp_and_limiter_api.py",
-      "name": "test_m12_comp_and_limiter_api",
+      "name": "test_comp_valid_advanced_batch_and_invalid_payload_rollback",
       "verifies": "Comp/limiter API",
       "threshold": "",
       "status": "written"
@@ -756,7 +756,7 @@
     {
       "id": "T-M12-07",
       "file": "tests/test_api/test_m12_limiter_contract_api.py",
-      "name": "test_m12_limiter_contract_api",
+      "name": "test_limiter_ceiling_and_lookahead_bounds_are_enforced",
       "verifies": "Limiter contract API",
       "threshold": "",
       "status": "written"
@@ -764,7 +764,7 @@
     {
       "id": "T-M12-08",
       "file": "tests/test_dsp/test_limiter_fail_safe.py",
-      "name": "test_limiter_fail_safe",
+      "name": "test_faulted_limiter_output_is_finite_and_within_full_scale",
       "verifies": "Limiter fail-safe",
       "threshold": "",
       "status": "written"

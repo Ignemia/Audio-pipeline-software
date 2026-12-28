@@ -887,7 +887,7 @@
     {
       "id": "T-14001-01",
       "file": "tests/test_dsp_math/test_eq_section_designer.py",
-      "name": "EQ-R4 matched sections",
+      "name": "test_matched_bell_follows_the_analog_prototype",
       "verifies": "EQ-R4 matched sections",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -895,7 +895,7 @@
     {
       "id": "T-14001-02",
       "file": "tests/test_dsp_math/test_sos_response_evaluator.py",
-      "name": "response evaluation",
+      "name": "test_matches_scipy",
       "verifies": "response evaluation",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -903,7 +903,7 @@
     {
       "id": "T-14001-03",
       "file": "tests/test_dsp_math/test_curve_interpolators.py",
-      "name": "EQ-R10 curve types",
+      "name": "test_passes_through_its_points",
       "verifies": "EQ-R10 curve types",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -911,7 +911,7 @@
     {
       "id": "T-14001-04",
       "file": "tests/test_dsp/test_eq_response_spec.py",
-      "name": "EQ-R2 R3 R4 R6 R11",
+      "name": "test_r3_follows_the_drawn_curve",
       "verifies": "EQ-R2 R3 R4 R6 R11",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -919,7 +919,7 @@
     {
       "id": "T-14001-05",
       "file": "tests/test_dsp/test_eq_removal_spec.py",
-      "name": "EQ-R7 R8 R9",
+      "name": "test_r7_removed_band_is_48_db_down",
       "verifies": "EQ-R7 R8 R9",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -927,7 +927,7 @@
     {
       "id": "T-14001-06",
       "file": "tests/test_dsp/test_eq_node_spec.py",
-      "name": "EQ-R1 R5 R13 R16",
+      "name": "test_r1_flat_is_bit_identical",
       "verifies": "EQ-R1 R5 R13 R16",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -935,7 +935,7 @@
     {
       "id": "T-14001-07",
       "file": "tests/test_dsp/test_eq_realtime_spec.py",
-      "name": "EQ-R12",
+      "name": "test_r12_no_click_and_settles_in_60_ms",
       "verifies": "EQ-R12",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -943,7 +943,7 @@
     {
       "id": "T-14001-08",
       "file": "tests/test_config/test_eq_settings.py",
-      "name": "EQ-R14 R15",
+      "name": "test_r14_default_is_flat",
       "verifies": "EQ-R14 R15",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -951,7 +951,7 @@
     {
       "id": "T-14001-09",
       "file": "tests/test_api/test_eq_api.py",
-      "name": "reported response over HTTP",
+      "name": "test_node_is_available_and_reports_its_response",
       "verifies": "reported response over HTTP",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"

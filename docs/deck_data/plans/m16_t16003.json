@@ -1265,7 +1265,8 @@
         "T-16003-12",
         "T-16003-13",
         "T-16003-14",
-        "T-16003-15"
+        "T-16003-15",
+        "T-16003-24"
       ],
       "gate": "full gate; ruff, pyrefly, architecture at 0"
     },
@@ -1282,7 +1283,8 @@
         "T-16003-19",
         "T-16003-20",
         "T-16003-21",
-        "T-16003-22"
+        "T-16003-22",
+        "T-16003-23"
       ],
       "gate": "pytest tests/test_app -q"
     },
@@ -1409,8 +1411,8 @@
     },
     {
       "id": "T-16003-14",
-      "file": "tests/golden/golden_vector_suite/golden_vector_suite.py",
-      "name": "denoise_identity vectors",
+      "file": "tests/test_golden/test_golden_vectors.py",
+      "name": "test_all_cases_match_baseline",
       "verifies": "Golden vectors for the node with the synthetic engine (append only).",
       "threshold": "",
       "status": "written"

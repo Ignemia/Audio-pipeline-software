@@ -350,7 +350,8 @@
       ],
       "tests": [
         "T-M12-003-01",
-        "T-M12-003-02"
+        "T-M12-003-02",
+        "T-M12-003-05"
       ],
       "gate": "pytest tests/test_dsp/test_parameter_batch_atomicity_contract.py -q"
     },

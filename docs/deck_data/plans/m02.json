@@ -540,7 +540,7 @@
     {
       "id": "T-M02-01",
       "file": "tests/test_api/test_http_server_status_and_mime.py",
-      "name": "test_http_server_status_and_mime",
+      "name": "test_mime_type_resolution",
       "verifies": "Status codes and MIME mapping",
       "threshold": "",
       "status": "written"
@@ -548,7 +548,7 @@
     {
       "id": "T-M02-02",
       "file": "tests/test_api/test_static_asset_service.py",
-      "name": "test_static_asset_service",
+      "name": "test_path_traversal_attack_prevention",
       "verifies": "Static assets and traversal guard",
       "threshold": "",
       "status": "written"
@@ -556,7 +556,7 @@
     {
       "id": "T-M02-03",
       "file": "tests/test_api/test_server.py",
-      "name": "test_server",
+      "name": "test_server_live_lifecycle_and_static_serving",
       "verifies": "Server lifecycle and routes",
       "threshold": "",
       "status": "written"
@@ -564,7 +564,7 @@
     {
       "id": "T-M02-04",
       "file": "tests/test_api/test_cli_argument_parser_service.py",
-      "name": "test_cli_argument_parser_service",
+      "name": "test_default_cli_options",
       "verifies": "CLI flags",
       "threshold": "",
       "status": "written"

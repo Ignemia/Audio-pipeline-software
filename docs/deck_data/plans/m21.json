@@ -918,7 +918,19 @@
         "T-HOS-10",
         "T-HOS-11",
         "T-HOS-12",
-        "T-FLD-01"
+        "T-FLD-01",
+        "T-CPF-01",
+        "T-CPF-02",
+        "T-CPF-03",
+        "T-HOS-13",
+        "T-HOS-14",
+        "T-HOS-15",
+        "T-HOS-16",
+        "T-HOS-17",
+        "T-HOS-18",
+        "T-HOS-19",
+        "T-HOS-20",
+        "T-ORR-04"
       ],
       "gate": "pytest tests/test_audio -q"
     },
@@ -958,7 +970,15 @@
         "T-API-04",
         "T-API-05",
         "T-API-06",
-        "T-API-07"
+        "T-API-07",
+        "T-ORR-01",
+        "T-ORR-02",
+        "T-ORR-03",
+        "T-ORR-05",
+        "T-ORR-06",
+        "T-ORR-07",
+        "T-ORR-08",
+        "T-ORR-09"
       ],
       "gate": "pytest tests/test_api tests/test_config -q"
     },
@@ -997,7 +1017,7 @@
     {
       "id": "T-VCD-01",
       "file": "tests/test_audio/test_virtual_cable_detector.py",
-      "name": "t-vcd-01",
+      "name": "test_known_virtual_inputs_are_auto_detected",
       "verifies": "VB-Audio names -> AUTO; speakers / CABLE Output -> not virtual",
       "threshold": "",
       "status": "written"
@@ -1005,7 +1025,7 @@
     {
       "id": "T-VCD-02",
       "file": "tests/test_audio/test_virtual_cable_detector.py",
-      "name": "t-vcd-02",
+      "name": "test_user_flags_mark_devices_and_auto_wins",
       "verifies": "user flags -> USER; auto wins",
       "threshold": "",
       "status": "written"
@@ -1013,7 +1033,7 @@
     {
       "id": "T-HOS-01",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-01",
+      "name": "test_open_requests_stereo_at_engine_rate",
       "verifies": "m_open asks for stereo at the engine rate/block; failed open -> error; close/missing states",
       "threshold": "",
       "status": "written"
@@ -1021,7 +1041,7 @@
     {
       "id": "T-HOS-02",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-02",
+      "name": "test_callback_silent_until_primed_then_duplicates_mono",
       "verifies": "mono duplicated to both channels",
       "threshold": "",
       "status": "written"
@@ -1029,7 +1049,7 @@
     {
       "id": "T-HOS-03",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-03",
+      "name": "test_tracks_device_clock_skew",
       "verifies": "device clock +/-200 ppm (480-frame callbacks): no xruns, fill within 5 ms of 20 ms, drift estimate tracks; PI law also in test_fill_level_drift_controller.py",
       "threshold": "",
       "status": "written"
@@ -1037,7 +1057,7 @@
     {
       "id": "T-HOS-04",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-04",
+      "name": "test_underrun_counts_and_reprimes",
       "verifies": "underrun zero-fill / overflow drop-oldest counted; callback never raises",
       "threshold": "",
       "status": "written"
@@ -1045,7 +1065,7 @@
     {
       "id": "T-HOS-05",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-05",
+      "name": "test_callback_allocates_no_audio_buffers",
       "verifies": "no allocation in the device callback after warm-up",
       "threshold": "",
       "status": "written"
@@ -1053,7 +1073,7 @@
     {
       "id": "T-ENG-01",
       "file": "tests/test_audio/test_engine_master_output.py",
-      "name": "t-eng-01",
+      "name": "test_hardware_monitor_and_master_during_recording",
       "verifies": "master (not audition) pushed every block, incl. recording",
       "threshold": "",
       "status": "written"
@@ -1061,7 +1081,7 @@
     {
       "id": "T-API-01",
       "file": "tests/test_api/test_output_routing_api.py",
-      "name": "t-api-01",
+      "name": "test_defaults_none_destination_and_lists_auto_virtual",
       "verifies": "/api/devices flags; absent user entries; AEC list excludes virtual",
       "threshold": "",
       "status": "written"
@@ -1069,7 +1089,7 @@
     {
       "id": "T-API-02",
       "file": "tests/test_api/test_output_routing_api.py",
-      "name": "t-api-02",
+      "name": "test_master_destination_opens_persists_and_clears",
       "verifies": "user_virtual_outputs persist/dedupe/cap; dest opens/closes sink",
       "threshold": "",
       "status": "written"
@@ -1077,7 +1097,7 @@
     {
       "id": "T-API-03",
       "file": "tests/test_api/test_output_routing_api.py",
-      "name": "t-api-03",
+      "name": "test_missing_device_and_legacy_default",
       "verifies": "legacy 'VB-Cable In' hydrates as None",
       "threshold": "",
       "status": "written"
@@ -1085,7 +1105,7 @@
     {
       "id": "T-SMK-01",
       "file": "tests/smoke/test_smoke_master_output.py",
-      "name": "t-smk-01",
+      "name": "test_vocal_reaches_virtual_input_sink",
       "verifies": "engine + dest + 1 s blocks + stop on mock backend",
       "threshold": "",
       "status": "written"
@@ -1101,7 +1121,7 @@
     {
       "id": "T-ENG-02",
       "file": "tests/test_audio/test_engine_master_output.py",
-      "name": "t-eng-02",
+      "name": "test_browser_monitor_keeps_playing_while_recording",
       "verifies": "recording + monitor + cable all receive every block (D6)",
       "threshold": "",
       "status": "written"
@@ -1109,7 +1129,7 @@
     {
       "id": "T-HOS-06",
       "file": "tests/test_audio/test_engine_master_output.py",
-      "name": "t-hos-06",
+      "name": "test_hardware_monitor_and_master_during_recording",
       "verifies": "monitor sink gets monitor buffer, cable sink gets master, same block",
       "threshold": "",
       "status": "written"
@@ -1117,7 +1137,7 @@
     {
       "id": "T-API-04",
       "file": "tests/test_api/test_output_routing_api.py",
-      "name": "t-api-04",
+      "name": "test_server_monitor_routes_engine_to_hardware",
       "verifies": "monitor_target hardware + POST /api/monitor opens server sink; browser closes it",
       "threshold": "",
       "status": "written"
@@ -1125,7 +1145,7 @@
     {
       "id": "T-HOS-07",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-07",
+      "name": "test_long_blocks_from_low_rate_mic_stream_without_xruns",
       "verifies": "16 kHz / 8 kHz mic -> 384/768-sample blocks into a sink opened at 64-256: no xruns, fill held",
       "threshold": "",
       "status": "written"
@@ -1133,7 +1153,7 @@
     {
       "id": "T-HOS-08",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-08",
+      "name": "test_stopped_device_stream_reports_error",
       "verifies": "m_is_open_on(index, rate); device-stopped stream -> error MSG_STREAM_STOPPED; m_set_error reason",
       "threshold": "",
       "status": "written"
@@ -1141,7 +1161,7 @@
     {
       "id": "T-API-05",
       "file": "tests/test_api/test_output_routing_sync.py",
-      "name": "t-api-05",
+      "name": "test_recording_device_destination_reports_error_reason",
       "verifies": "D1 recording device -> error MSG_RECORDING_DEVICE; re-apply keeps open streams",
       "threshold": "",
       "status": "written"
@@ -1149,7 +1169,7 @@
     {
       "id": "T-API-06",
       "file": "tests/test_api/test_output_routing_sync.py",
-      "name": "t-api-06",
+      "name": "test_device_refresh_closes_before_reinit_and_reopens_after",
       "verifies": "POST /api/devices/refresh closes sinks before PortAudio re-init and reopens after",
       "threshold": "",
       "status": "written"
@@ -1157,7 +1177,7 @@
     {
       "id": "T-API-07",
       "file": "tests/test_api/test_output_routing_sync.py",
-      "name": "t-api-07",
+      "name": "test_settings_replace_without_routing_keys_keeps_routing",
       "verifies": "PUT /api/settings without routing keys keeps routing; reset clears it and closes sinks; import applies it live",
       "threshold": "",
       "status": "written"
@@ -1237,16 +1257,16 @@
     {
       "id": "T-ORR-05",
       "file": "tests/test_api/test_output_routing_robustness.py",
-      "name": "test_retry_pass_reopens_stopped_sink_only / test_failed_open_is_retried_until_it_succeeds",
-      "verifies": "reconnect re-opens stopped sinks and failed opens; recording devices never retried (stop confirmed on the second pass)",
+      "name": "test_retry_pass_reopens_stopped_sink_only",
+      "verifies": "reconnect re-opens stopped sinks and failed opens; recording devices never retried (stop confirmed on the second pass) (also test_failed_open_is_retried_until_it_succeeds)",
       "threshold": "attempt counts 1 then 0; states as listed",
       "status": "written"
     },
     {
       "id": "T-ORR-06",
       "file": "tests/test_api/test_output_reconnect_supervisor.py",
-      "name": "test_backoff_doubles_to_max_and_resets / test_failing_pass_backs_off / test_thread_runs_passes_and_stops",
-      "verifies": "backoff doubles after a pass with attempts (to 30 s) and resets after a quiet pass; thread start/stop",
+      "name": "test_backoff_doubles_to_max_and_resets",
+      "verifies": "backoff doubles after a pass with attempts (to 30 s) and resets after a quiet pass; thread start/stop (also test_failing_pass_backs_off, test_thread_runs_passes_and_stops)",
       "threshold": "waits [4,8,16,30,30,30,2,4]; stop joins within 2 s",
       "status": "written"
     },

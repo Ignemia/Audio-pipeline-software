@@ -1667,7 +1667,8 @@
       ],
       "tests": [
         "T-4003-01",
-        "T-4003-02"
+        "T-4003-02",
+        "T-4003-40"
       ],
       "gate": "pytest tests/test_diagnostics tests/test_api/test_cli_argument_parser_service.py -q; pytest tests/architecture -q"
     },
@@ -1693,7 +1694,10 @@
         "T-4003-21",
         "T-4003-22",
         "T-4003-23",
-        "T-4003-24"
+        "T-4003-24",
+        "T-4003-37",
+        "T-4003-38",
+        "T-4003-50"
       ],
       "gate": "pytest tests/test_diagnostics -q"
     },
@@ -1710,7 +1714,8 @@
       ],
       "tests": [
         "T-4003-26",
-        "T-4003-27"
+        "T-4003-27",
+        "T-4003-51"
       ],
       "gate": "pytest tests/test_dsp_core tests/test_diagnostics -q; pytest tests/architecture -q"
     },
@@ -1728,7 +1733,9 @@
       "tests": [
         "T-4003-03",
         "T-4003-07",
-        "T-4003-08"
+        "T-4003-08",
+        "T-4003-39",
+        "T-4003-45"
       ],
       "gate": "full gate; restart main.py"
     },
@@ -1751,7 +1758,8 @@
         "T-4003-11",
         "T-4003-12",
         "T-4003-13",
-        "T-4003-17"
+        "T-4003-17",
+        "T-4003-48"
       ],
       "gate": "full gate incl. golden vectors byte-identical"
     },
@@ -1781,7 +1789,12 @@
         "T-4003-33",
         "T-4003-34",
         "T-4003-35",
-        "T-4003-36"
+        "T-4003-36",
+        "T-4003-41",
+        "T-4003-47",
+        "T-4003-49",
+        "T-4003-52",
+        "T-4003-57"
       ],
       "gate": "full gate incl. golden vectors byte-identical; restart main.py"
     },
@@ -1799,7 +1812,15 @@
         "T-4003-14",
         "T-4003-15",
         "T-4003-16",
-        "T-4003-25"
+        "T-4003-25",
+        "T-4003-42",
+        "T-4003-43",
+        "T-4003-44",
+        "T-4003-46",
+        "T-4003-53",
+        "T-4003-54",
+        "T-4003-55",
+        "T-4003-56"
       ],
       "gate": "full gate; restart main.py with --dev --telemetry added only if the user runs it that way"
     },

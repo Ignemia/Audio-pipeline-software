@@ -826,7 +826,7 @@
     {
       "id": "T-M09-01",
       "file": "tests/test_dsp/test_io_nodes.py",
-      "name": "test_io_nodes",
+      "name": "test_mic_input_trim_dc_blocker_phase_invert_and_reset",
       "verifies": "Mic input / virtual output nodes",
       "threshold": "",
       "status": "written"
@@ -834,7 +834,7 @@
     {
       "id": "T-M09-02",
       "file": "tests/test_dsp/test_aec.py",
-      "name": "test_aec",
+      "name": "test_synthetic_delayed_rir_convergence_and_gcc_phat_lock",
       "verifies": "AEC node",
       "threshold": "",
       "status": "written"
@@ -842,7 +842,7 @@
     {
       "id": "T-M09-03",
       "file": "tests/test_api/test_m09_io_and_aec_api.py",
-      "name": "test_m09_io_and_aec_api",
+      "name": "test_devices_and_loopback_endpoint_and_state",
       "verifies": "I/O and AEC API",
       "threshold": "",
       "status": "written"
@@ -850,7 +850,7 @@
     {
       "id": "T-M09-04",
       "file": "tests/test_audio/test_loopback.py",
-      "name": "test_loopback",
+      "name": "test_nonblocking_silent_fallback_and_drift_regulation",
       "verifies": "Loopback reference",
       "threshold": "",
       "status": "written"
@@ -858,7 +858,7 @@
     {
       "id": "T-M09-05",
       "file": "tests/test_api/test_phase3_env_and_recording.py",
-      "name": "test_phase3_env_and_recording",
+      "name": "test_ab_recording_in_test_env_tags_manifest_and_preserves_wavs",
       "verifies": "Test env and recording",
       "threshold": "",
       "status": "written"
@@ -866,7 +866,7 @@
     {
       "id": "T-M09-06",
       "file": "tests/test_api/test_m09_aec_lifecycle_api.py",
-      "name": "test_m09_aec_lifecycle_api",
+      "name": "test_engine_reconfigure_and_restart_preserves_armed_loopback",
       "verifies": "AEC lifecycle API",
       "threshold": "",
       "status": "written"
