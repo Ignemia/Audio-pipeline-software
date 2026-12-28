@@ -39,9 +39,11 @@ jobs:
         run: ruff check .
       - name: Pyrefly check (0 errors / 0 warnings)
         run: |
-          pyrefly check --python-interpreter-path "$(command -v python)" --enabled-ignores pyre --output-format min-text -o pyrefly_findings.txt .
+          pyrefly_rc=0
+          pyrefly check --python-interpreter-path "$(command -v python)" --enabled-ignores pyre --output-format min-text -o pyrefly_findings.txt . || pyrefly_rc=$?
           cat pyrefly_findings.txt
-          if grep -qE "^(ERROR|WARN) " pyrefly_findings.txt; then exit 1; fi
+          if grep -qE "^(ERROR|WARN) " pyrefly_findings.txt; then pyrefly_rc=1; fi
+          exit "$pyrefly_rc"
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})
