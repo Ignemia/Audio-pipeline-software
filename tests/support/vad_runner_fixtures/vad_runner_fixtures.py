@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from tests.support.m13_plan_loader import M13PlanLoader
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 
 class VadRunnerFixtures:
@@ -15,9 +15,14 @@ class VadRunnerFixtures:
     def s_Make(backend: str, model_path: str = "") -> Any:
         """Create a runner through VadRunnerFactory or skip (absent code / model / onnxruntime)."""
         try:
-            factory = M13PlanLoader.s_Require(K.MODULE_NODES, "VadRunnerFactory")
-            ids = M13PlanLoader.s_Require(K.MODULE_NODES, "VadBackendId")
-            if backend == K.BACKEND_SILERO and importlib.util.find_spec("onnxruntime") is None:
+            factory = M13PlanLoader.s_Require(
+                SpeechGateTestConstants.MODULE_NODES, "VadRunnerFactory"
+            )
+            ids = M13PlanLoader.s_Require(SpeechGateTestConstants.MODULE_NODES, "VadBackendId")
+            if (
+                backend == SpeechGateTestConstants.BACKEND_SILERO
+                and importlib.util.find_spec("onnxruntime") is None
+            ):
                 pytest.skip("onnxruntime not installed")
             res = factory.s_Create(ids.s_TryFromStr(backend), model_path)
             if res.m_is_err():
@@ -29,7 +34,9 @@ class VadRunnerFixtures:
             pass
 
     @staticmethod
-    def s_Speechlike(seconds: float = 3.0, rate: int = K.MODEL_RATE, seed: int = 7) -> np.ndarray:
+    def s_Speechlike(
+        seconds: float = 3.0, rate: int = SpeechGateTestConstants.MODEL_RATE, seed: int = 7
+    ) -> np.ndarray:
         """Harmonic (f0 = 140 Hz, 20 harmonics) source with 4 Hz syllabic modulation + formant."""
         try:
             rng = np.random.default_rng(seed)
@@ -46,7 +53,7 @@ class VadRunnerFixtures:
 
     @staticmethod
     def s_NoiseAndClicks(
-        seconds: float = 3.0, rate: int = K.MODEL_RATE, seed: int = 11
+        seconds: float = 3.0, rate: int = SpeechGateTestConstants.MODEL_RATE, seed: int = 11
     ) -> np.ndarray:
         """Broadband noise at -35 dBFS with 12 ms keyboard-like clicks every 250 ms."""
         try:

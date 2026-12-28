@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 
 from tests.support.m13_plan_loader import M13PlanLoader
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 
 class SpeechGateHarness:
@@ -15,18 +15,22 @@ class SpeechGateHarness:
     def s_NodeClass() -> Any:
         """Return SpeechGateNode or skip."""
         try:
-            return M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
+            return M13PlanLoader.s_Require(SpeechGateTestConstants.MODULE_NODES, "SpeechGateNode")
         except Exception:
             raise
         finally:
             pass
 
     @staticmethod
-    def s_Make(runner: Any, params: dict[str, Any] | None = None, rate: int = K.RATE) -> Any:
+    def s_Make(
+        runner: Any, params: dict[str, Any] | None = None, rate: int = SpeechGateTestConstants.RATE
+    ) -> Any:
         """Build a SYNCHRONOUS node around runner and apply params (asserts they commit)."""
         try:
             node_cls = SpeechGateHarness.s_NodeClass()
-            mode_cls = M13PlanLoader.s_Require(K.MODULE_NODES, "VadExecutionMode")
+            mode_cls = M13PlanLoader.s_Require(
+                SpeechGateTestConstants.MODULE_NODES, "VadExecutionMode"
+            )
             node = node_cls(sample_rate=rate, runner=runner, execution_mode=mode_cls.SYNCHRONOUS)
             if params:
                 res = node.m_apply_parameter_batch(params)
@@ -38,7 +42,9 @@ class SpeechGateHarness:
             pass
 
     @staticmethod
-    def s_Run(node: Any, signal: np.ndarray, block: int = K.BLOCK) -> np.ndarray:
+    def s_Run(
+        node: Any, signal: np.ndarray, block: int = SpeechGateTestConstants.BLOCK
+    ) -> np.ndarray:
         """Process signal block by block and return the concatenated (copied) output."""
         try:
             out = np.zeros_like(signal)
@@ -63,7 +69,10 @@ class SpeechGateHarness:
 
     @staticmethod
     def s_Tone(
-        seconds: float, rate: int = K.RATE, amp: float = 0.3, hz: float = 220.0
+        seconds: float,
+        rate: int = SpeechGateTestConstants.RATE,
+        amp: float = 0.3,
+        hz: float = 220.0,
     ) -> np.ndarray:
         """Constant-amplitude sine used as a gain probe (content is irrelevant to scripted."""
         try:
