@@ -77,16 +77,6 @@ class SseClientChannel:
         finally:
             pass
 
-    def m_is_closed(self) -> bool:
-        """Return True after m_close."""
-        try:
-            with self.__m_cond:
-                return self.__m_closed
-        except Exception:
-            return True
-        finally:
-            pass
-
     def m_get_dropped_count(self) -> int:
         """Return frames discarded by overflow."""
         try:

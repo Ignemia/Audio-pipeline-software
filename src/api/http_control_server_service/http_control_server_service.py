@@ -71,24 +71,6 @@ class HttpControlServerService:
         finally:
             pass
 
-    def m_get_host(self) -> str:
-        """Return server host IP."""
-        try:
-            return self.__m_host
-        except Exception:
-            return HttpServerConstants.DEFAULT_HOST
-        finally:
-            pass
-
-    def m_get_port(self) -> int:
-        """Return server listening port."""
-        try:
-            return self.__m_port
-        except Exception:
-            return HttpServerConstants.DEFAULT_PORT
-        finally:
-            pass
-
     def m_get_status(self) -> HttpServerStatus:
         """Return current server lifecycle status."""
         try:
@@ -113,15 +95,6 @@ class HttpControlServerService:
             return f"http://{self.__m_host}:{self.__m_port}"
         except Exception:
             return ""
-        finally:
-            pass
-
-    def m_get_static_service(self) -> StaticAssetService:
-        """Return static asset service."""
-        try:
-            return self.__m_static_service
-        except Exception:
-            return self.__m_static_service
         finally:
             pass
 

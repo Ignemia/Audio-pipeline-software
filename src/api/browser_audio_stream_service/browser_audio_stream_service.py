@@ -37,7 +37,6 @@ class BrowserAudioStreamService:
             self.__m_flush_mark: int = 0  # ring write cursor at the latest flush request
             self.__m_overrun_base: int = 0  # counter values at the last applied flush
             self.__m_underrun_base: int = 0
-            self.__m_active_clients: int = 0
             self.__m_session_generation: int = 0
             self.__m_client_lock: threading.Lock = threading.Lock()
         except Exception:
@@ -100,7 +99,6 @@ class BrowserAudioStreamService:
         try:
             with self.__m_client_lock:
                 self.__m_session_generation += 1
-                self.__m_active_clients += 1
                 self.__m_request_flush()
                 return self.__m_session_generation
         except Exception:
@@ -124,40 +122,6 @@ class BrowserAudioStreamService:
             with self.__m_client_lock:
                 self.__m_session_generation += 1
                 return self.__m_session_generation
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_register_client(self) -> int:
-        """Track a newly connected browser Web Audio listener and return active count."""
-        try:
-            with self.__m_client_lock:
-                self.__m_active_clients += 1
-                if self.__m_active_clients == 1:
-                    self.__m_request_flush()
-                return self.__m_active_clients
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_unregister_client(self) -> int:
-        """Decrement active listener count on disconnect and return remaining count."""
-        try:
-            with self.__m_client_lock:
-                self.__m_active_clients = max(0, self.__m_active_clients - 1)
-                return self.__m_active_clients
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_get_active_clients(self) -> int:
-        """Return count of currently connected browser monitor stream clients."""
-        try:
-            with self.__m_client_lock:
-                return self.__m_active_clients
         except Exception:
             return 0
         finally:

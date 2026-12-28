@@ -50,7 +50,11 @@ class TestInputReconnectPass:
         try:
             assert self.s_LoseMic(rig)
             assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
-            assert rig.m_pass.m_get_lost_device_name() == MicReconnectRig.MIC_NAME
+            assert rig.m_pass.m_run() == 1  # reopens the microphone it remembered
+            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            assert index is not None
+            device = rig.m_discovery.m_find_device_by_index(index).m_get_data()
+            assert device is not None and device.m_get_name() == MicReconnectRig.MIC_NAME
         except Exception:
             raise
         finally:
@@ -83,7 +87,6 @@ class TestInputReconnectPass:
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
             assert rig.m_engine.m_get_config().m_get_input_device_index() == new_idx
-            assert rig.m_pass.m_get_lost_device_name() == ""
             assert rig.m_feed_block()
             assert rig.m_pass.m_run() == 0
         except Exception:
@@ -141,7 +144,6 @@ class TestInputReconnectPass:
             assert rig.m_engine.m_reconfigure(cfg).m_is_ok()
             assert rig.m_feed_block()
             assert rig.m_pass.m_run() == 0
-            assert rig.m_pass.m_get_lost_device_name() == ""
             rig.m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_is_running()
@@ -175,7 +177,6 @@ class TestInputReconnectPass:
             if already_lost:
                 rig.m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
                 assert rig.m_pass.m_run() == 1
-                assert rig.m_pass.m_get_lost_device_name() == MicReconnectRig.MIC_NAME
             other = next(
                 d
                 for d in rig.m_discovery.m_get_input_devices()

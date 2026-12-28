@@ -43,9 +43,7 @@ class TestSseClientRegistry:
         """After m_close the pop result is ERROR and pushes are rejected."""
         try:
             ch = SseClientChannel(2)
-            assert not ch.m_is_closed()
             assert ch.m_close()
-            assert ch.m_is_closed()
             assert not ch.m_push(b"x")
             res = ch.m_pop(0.05)
             assert res.m_is_err()
@@ -78,7 +76,7 @@ class TestSseClientRegistry:
             assert a is not None and b is not None
             assert reg.m_broadcast(b"f") == 2
             assert reg.m_unregister(a)
-            assert a.m_is_closed()
+            assert not a.m_push(b"x")
             assert reg.m_unregister(a)
             assert reg.m_get_client_count() == 1
             assert reg.m_broadcast(b"g") == 1

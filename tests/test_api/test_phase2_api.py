@@ -144,11 +144,9 @@ class TestPhase2LiveHttpApi:
             assert len(raw2) == 256 * 4
             assert float(np.max(np.abs(np.frombuffer(raw2, dtype="<f4")))) > 0.2
             assert h.m_request_json("POST", "/api/monitor", {"enabled": False})[0] == 200
-            deadline = time.monotonic() + 2.0
-            while h.m_browser_stream.m_get_active_clients() > 0 and time.monotonic() < deadline:
-                time.sleep(0.01)
+            resp2.read()  # returns only when the server ends the stream
+            assert resp2.isclosed()
             conn2.close()
-            assert h.m_browser_stream.m_get_active_clients() == 0
         except Exception:
             raise
         finally:

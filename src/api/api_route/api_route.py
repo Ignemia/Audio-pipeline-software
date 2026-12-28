@@ -56,15 +56,6 @@ class ApiRoute:
         finally:
             pass
 
-    def m_get_method(self) -> HttpMethod:
-        """Return HTTP verb."""
-        try:
-            return self.__m_method
-        except Exception:
-            return HttpMethod.GET
-        finally:
-            pass
-
     def m_get_template(self) -> str:
         """Return route template string."""
         try:

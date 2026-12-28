@@ -68,7 +68,7 @@ class TestTelemetryStreamService:
             t0 = time.perf_counter()
             assert svc.m_stop()
             assert time.perf_counter() - t0 < 1.0
-            assert channel.m_is_closed()
+            assert not channel.m_push(b"x")
             names = [t.name for t in threading.enumerate()]
             assert TelemetryStreamConstants.THREAD_NAME not in names
             assert svc.m_get_status_dict()["clients"] == 0

@@ -95,7 +95,6 @@ class TestSettingsTransferApi:
             templates = TransferApiProbe.s_RouteTemplates(harness.m_router)
             assert templates.count(ApiRouteConstants.ROUTE_SETTINGS_EXPORT) == 1
             assert templates.count(ApiRouteConstants.ROUTE_SETTINGS_IMPORT) == 1
-            assert harness.m_router.m_get_route_count() == len(templates)
         except Exception:
             raise
         finally:

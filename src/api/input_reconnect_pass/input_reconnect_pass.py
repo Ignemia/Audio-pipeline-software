@@ -53,15 +53,6 @@ class InputReconnectPass:
         finally:
             pass
 
-    def m_get_lost_device_name(self) -> str:
-        """Return the name of the microphone being waited for ('' when none is lost)."""
-        try:
-            return self.__m_lost_name
-        except Exception:
-            return ""
-        finally:
-            pass
-
     def m_run(self) -> int:
         """Run one pass; return 1 when it declared the mic lost or tried to reopen it, else 0."""
         try:

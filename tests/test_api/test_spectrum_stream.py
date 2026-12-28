@@ -151,7 +151,7 @@ class TestSpectrumStream:
             channel = service.m_open_client().m_get_data()
             assert channel is not None
             assert service.m_stop()
-            assert channel.m_is_closed()
+            assert not channel.m_push(b"x")
             assert source.m_stops == 1 and self.c_Publishers() == 0
             assert service.m_open_client().m_is_err()
             assert service.m_close_client(channel)

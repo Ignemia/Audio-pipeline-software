@@ -169,7 +169,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return True
         finally:
-            stream_svc.m_unregister_client()
+            pass
 
     def __m_is_origin_allowed(self) -> bool:
         """Return True when no guard is bound or the Host/Origin headers pass the allow-list."""

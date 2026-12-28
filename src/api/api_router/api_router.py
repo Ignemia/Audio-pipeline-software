@@ -31,24 +31,6 @@ class ApiRouter:
         finally:
             pass
 
-    def m_get_routes(self) -> list[ApiRoute]:
-        """Return shallow copy of registered ApiRoute entries."""
-        try:
-            return list(self.m_routes)
-        except Exception:
-            return []
-        finally:
-            pass
-
-    def m_get_route_count(self) -> int:
-        """Return number of registered API routes."""
-        try:
-            return len(self.m_routes)
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_has_path(self, clean_path: str) -> bool:
         """Return True if any registered route matches clean_path under any HTTP method."""
         try:

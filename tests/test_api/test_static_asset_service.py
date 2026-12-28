@@ -28,7 +28,6 @@ class TestStaticAssetService:
             resolved = self.m_static_service.m_resolve_asset_path("/")
             assert resolved is not None
             assert resolved.name == "index.html"
-            assert self.m_static_service.m_asset_exists("/")
         except Exception:
             raise
         finally:
