@@ -73,6 +73,17 @@ class TestWindowsMlCatalog:
         finally:
             pass
 
+    def test_looking_for_a_part_changes_nothing(self) -> None:
+        """A part that is here is reported without being made ready for this process."""
+        try:
+            with pytest.MonkeyPatch.context() as patch:
+                catalog = self.m_make(patch, "ready")
+                assert catalog.m_find(PART).m_is_ok() and self.m_downloads == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_part_is_registered_once(self) -> None:
         """onnxruntime refuses a second registration of the same name."""
         try:
