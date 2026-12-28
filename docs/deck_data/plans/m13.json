@@ -87,27 +87,27 @@
       "methods": [
         {
           "name": "m_configure_rate",
-          "signature": "(sample_rate: int, cfg: SpeechGateParameterConfig) -> bool",
+          "signature": "(sample_rate: int, config: SpeechGateParameterConfig) -> bool",
           "doc": "Point the worker resampler at sample_rate (worker restarted if running)."
         },
         {
           "name": "m_configure",
-          "signature": "(cfg: SpeechGateParameterConfig) -> bool",
+          "signature": "(config: SpeechGateParameterConfig) -> bool",
           "doc": "Push thresholds, timers, smoothing and the singing toggle."
         },
         {
           "name": "m_install_runner",
-          "signature": "(runner: Any, cfg: SpeechGateParameterConfig) -> bool",
+          "signature": "(runner: Any, config: SpeechGateParameterConfig) -> bool",
           "doc": "Swap the backend; the detector restarts (warm-up) and the worker is restarted."
         },
         {
           "name": "m_switch_backend",
-          "signature": "(key: str, value: object, cfg: SpeechGateParameterConfig) -> ServiceResult[bool]",
+          "signature": "(key: str, value: object, config: SpeechGateParameterConfig) -> ServiceResult[bool]",
           "doc": "Build the backend for a backend/modelPath edit; errors keep the old runner (G6)."
         },
         {
           "name": "m_rebuild_if_changed",
-          "signature": "(previous: tuple[VadBackendId, str], cfg: SpeechGateParameterConfig) -> bool",
+          "signature": "(previous: tuple[VadBackendId, str], config: SpeechGateParameterConfig) -> bool",
           "doc": "After a defaults restore, rebuild an unpinned runner whose backend/path changed."
         },
         {
@@ -230,7 +230,7 @@
         },
         {
           "name": "m_step",
-          "signature": "(p_raw: float) -> float",
+          "signature": "(raw_probability: float) -> float",
           "doc": "Advance one hop; non-finite input keeps the previous value; output in [0, 1]."
         },
         {
@@ -474,9 +474,9 @@
       "name": "OnnxSessionHost",
       "stereotype": "class",
       "change": "existing",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/speech_gate/onnx_session_host/onnx_session_host.py",
-      "doc": "Single-threaded CPU inference session loaded on demand via importlib.",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/onnx_session_host/onnx_session_host.py",
+      "doc": "Single-threaded inference session loaded on demand via importlib; the CPU unless a device is given.",
       "attributes": [],
       "methods": [
         {
@@ -486,8 +486,8 @@
         },
         {
           "name": "m_load",
-          "signature": "(model_path: str) -> ServiceResult[bool]",
-          "doc": "Create a 1-thread sequential CPU session; errors are returned, never raised."
+          "signature": "(model_path: str, device: InferenceDeviceInfo | None) -> ServiceResult[bool]",
+          "doc": "Create a 1-thread sequential session; errors are returned, never raised."
         },
         {
           "name": "m_is_loaded",
@@ -515,24 +515,14 @@
       "name": "ModelAssetLocator",
       "stereotype": "class",
       "change": "existing",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/speech_gate/model_asset_locator/model_asset_locator.py",
-      "doc": "Path override or the git-ignored assets/models default, checked against the pin.",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/model_asset_locator/model_asset_locator.py",
+      "doc": "A user's model file, or the pinned download under assets/models, checked against its hash.",
       "attributes": [],
       "methods": [
         {
-          "name": "s_DefaultModelPath",
-          "signature": "() -> str",
-          "doc": "Return <repo>/assets/models/silero_vad.onnx (repo = folder with pyproject.toml)."
-        },
-        {
-          "name": "s_Sha256",
-          "signature": "(path: str) -> str",
-          "doc": "Return the upper-case SHA-256 hex digest of a file."
-        },
-        {
           "name": "m_resolve",
-          "signature": "(model_path: str) -> ServiceResult[str]",
+          "signature": "(spec: ModelAssetSpec, override: str) -> ServiceResult[str]",
           "doc": "Return the verified absolute model path, or an error (missing / hash mismatch)."
         }
       ]
@@ -638,11 +628,6 @@
       "doc": "Downloads one pinned file, verifies SHA-256 and writes it atomically into dest_dir.",
       "attributes": [],
       "methods": [
-        {
-          "name": "s_UrlOpen",
-          "signature": "(url: str) -> bytes",
-          "doc": "HTTP GET with a timeout (urllib imported lazily: no network at import)."
-        },
         {
           "name": "m_fetch",
           "signature": "(dest_dir: str | Path) -> ServiceResult[str]",

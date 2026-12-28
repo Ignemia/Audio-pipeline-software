@@ -55,12 +55,12 @@
       "attributes": [],
       "methods": [
         {
-          "name": "s_HzToMel",
+          "name": "c_HzToMel",
           "signature": "(hz: float) -> float",
           "doc": "HTK mel value of a frequency in Hz."
         },
         {
-          "name": "s_MelToHz",
+          "name": "c_MelToHz",
           "signature": "(mel: np.ndarray) -> np.ndarray",
           "doc": "Inverse HTK mapping for an array of mel values."
         },
@@ -182,8 +182,8 @@
       "name": "OnnxSessionHost",
       "stereotype": "class",
       "change": "edit",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/speech_gate/onnx_session_host/onnx_session_host.py",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/onnx_session_host/onnx_session_host.py",
       "doc": "Single-threaded CPU inference session loaded on demand via importlib.",
       "attributes": [],
       "methods": [
