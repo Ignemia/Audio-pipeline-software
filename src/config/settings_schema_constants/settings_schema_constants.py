@@ -44,6 +44,7 @@ class SettingsSchemaConstants:
     FORMER_APP_DIR_NAME: str = "ResonantAudio"  # settings of earlier versions are copied from here
     SETTINGS_FILENAME: str = "settings.json"
     BACKUP_SUFFIX: str = ".bak"
+    BACKUP_FILENAME: str = f"{SETTINGS_FILENAME}{BACKUP_SUFFIX}"
     TEMP_SUFFIX: str = ".tmp"
     CORRUPT_SUFFIX_PREFIX: str = ".corrupt."
     ENV_CONFIG_DIR: str = "SIMPLY_VOICE_CONFIG_DIR"

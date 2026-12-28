@@ -84,8 +84,7 @@ class SettingsFolderMigrator:
             new_dir.mkdir(parents=True, exist_ok=True)
             primary_names = (
                 SettingsSchemaConstants.SETTINGS_FILENAME,
-                f"{SettingsSchemaConstants.SETTINGS_FILENAME}"
-                f"{SettingsSchemaConstants.BACKUP_SUFFIX}",
+                SettingsSchemaConstants.BACKUP_FILENAME,
             )
             for source in sources:
                 target = new_dir / source.name
@@ -134,7 +133,7 @@ class SettingsFolderMigrator:
         """
         try:
             name = SettingsSchemaConstants.SETTINGS_FILENAME
-            backup = f"{name}{SettingsSchemaConstants.BACKUP_SUFFIX}"
+            backup = SettingsSchemaConstants.BACKUP_FILENAME
             return SettingsFolderMigrator.c_IsFile(
                 folder / name
             ) or SettingsFolderMigrator.c_IsFile(folder / backup)
@@ -210,7 +209,7 @@ class SettingsFolderMigrator:
         """List the kept older files first, then the settings file, then its backup."""
         try:
             name = SettingsSchemaConstants.SETTINGS_FILENAME
-            last = (name, f"{name}{SettingsSchemaConstants.BACKUP_SUFFIX}")
+            last = (name, SettingsSchemaConstants.BACKUP_FILENAME)
             files = [
                 path
                 for path in folder.iterdir()
