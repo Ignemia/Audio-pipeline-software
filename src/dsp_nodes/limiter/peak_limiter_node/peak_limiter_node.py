@@ -89,22 +89,15 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
             pass
 
     def __m_apply_reaction_mode_defaults(self, mode: LimiterReactionMode) -> bool:
-        """Apply FAST or SMOOTH timing triple to SafetyLimiter and parameter store."""
+        """Apply the timing triple of the mode to SafetyLimiter and parameter store."""
         try:
-            if mode == LimiterReactionMode.SMOOTH:
-                rel = LimiterConstants.SMOOTH_RELEASE_MS
-                la = LimiterConstants.SMOOTH_LOOKAHEAD_MS
-                hold = LimiterConstants.SMOOTH_HOLD_MS
-            else:
-                rel = LimiterConstants.FAST_RELEASE_MS
-                la = LimiterConstants.FAST_LOOKAHEAD_MS
-                hold = LimiterConstants.FAST_HOLD_MS
-            self.__m_safety_limiter.m_set_release_ms(rel)
-            self.__m_safety_limiter.m_set_lookahead_ms(la)
-            self.__m_safety_limiter.m_set_hold_ms(hold)
-            self.m_parameters[LimiterParamKeys.RELEASE] = rel
-            self.m_parameters[LimiterParamKeys.LOOKAHEAD] = la
-            self.m_parameters[LimiterParamKeys.HOLD_MS] = hold
+            timing = LimiterConstants.TIMINGS[mode]
+            self.__m_safety_limiter.m_set_release_ms(timing.m_release_ms)
+            self.__m_safety_limiter.m_set_lookahead_ms(timing.m_lookahead_ms)
+            self.__m_safety_limiter.m_set_hold_ms(timing.m_hold_ms)
+            self.m_parameters[LimiterParamKeys.RELEASE] = timing.m_release_ms
+            self.m_parameters[LimiterParamKeys.LOOKAHEAD] = timing.m_lookahead_ms
+            self.m_parameters[LimiterParamKeys.HOLD_MS] = timing.m_hold_ms
             return True
         except Exception:
             return False

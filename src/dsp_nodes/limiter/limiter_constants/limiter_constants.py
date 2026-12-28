@@ -5,7 +5,11 @@ References:
 - docs/dsp_research/limiter_node_validation.md (§1-§3)
 """
 
+from typing import ClassVar
+
 from src.dsp_core import DspBaseConstants
+from src.dsp_nodes.limiter.enums import LimiterReactionMode
+from src.dsp_nodes.limiter.limiter_timing import LimiterTiming
 from src.dsp_output_controls import SafetyLimiterConstants
 
 
@@ -39,6 +43,13 @@ class LimiterConstants:
     SMOOTH_RELEASE_MS: float = 75.0
     SMOOTH_LOOKAHEAD_MS: float = 3.0
     SMOOTH_HOLD_MS: float = 1.0
+
+    TIMINGS: ClassVar[dict[LimiterReactionMode, LimiterTiming]] = {
+        LimiterReactionMode.FAST: LimiterTiming(FAST_RELEASE_MS, FAST_LOOKAHEAD_MS, FAST_HOLD_MS),
+        LimiterReactionMode.SMOOTH: LimiterTiming(
+            SMOOTH_RELEASE_MS, SMOOTH_LOOKAHEAD_MS, SMOOTH_HOLD_MS
+        ),
+    }
 
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
 
