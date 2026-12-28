@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { addNodeSections } from '../constants/addNodeMenu';
+import { GRAPH_TOOL_LABELS } from '../constants/contextMenu';
 import type { NodeId } from '../types/pipeline';
 import { autoArrangeNodes, resetDefaultWiring, toggleNode } from '../workstation/wsGraph';
 import { isNodeActive, isNodeLocked, ui } from '../workstation/wsState';
@@ -80,8 +81,8 @@ onBeforeUnmount(() => {
 
       <div class="ra-dropup-section-label">Canvas &amp; Graph Tools</div>
       <div class="ra-dropup-tools">
-        <button type="button" class="ra-dropup-tool-btn" @click="autoArrangeNodes()">📐 Auto-Arrange</button>
-        <button type="button" class="ra-dropup-tool-btn" @click="resetDefaultWiring()">🔄 Reset Wires</button>
+        <button type="button" class="ra-dropup-tool-btn" @click="autoArrangeNodes()">📐 {{ GRAPH_TOOL_LABELS.arrange }}</button>
+        <button type="button" class="ra-dropup-tool-btn" @click="resetDefaultWiring()">🔄 {{ GRAPH_TOOL_LABELS.resetWiring }}</button>
       </div>
     </div>
   </div>

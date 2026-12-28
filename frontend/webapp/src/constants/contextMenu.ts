@@ -19,10 +19,13 @@ export interface NodeMenuFacts {
   isLocked: boolean;
 }
 
+/** Shared with the tool buttons of the add-node menu. */
+export const GRAPH_TOOL_LABELS = { arrange: 'Auto-Arrange', resetWiring: 'Reset Wires' } as const;
+
 const CANVAS_ITEMS: readonly MenuItem[] = [
   { action: 'add', label: 'Add node' },
-  { action: 'arrange', label: 'Auto-Arrange' },
-  { action: 'resetWiring', label: 'Reset Wires' },
+  { action: 'arrange', label: GRAPH_TOOL_LABELS.arrange },
+  { action: 'resetWiring', label: GRAPH_TOOL_LABELS.resetWiring },
 ];
 
 /** The entries for a node; null stands for the empty canvas. */
