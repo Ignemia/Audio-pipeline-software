@@ -16,6 +16,7 @@ recordings
 debug_probes
 user_data
 debug.log
+.run
 Dockerfile
 docker-compose.yml
 .dockerignore

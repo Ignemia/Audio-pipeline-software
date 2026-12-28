@@ -65,6 +65,7 @@ reports/
 assets/models/*.onnx
 assets/models/LICENSE-*
 assets/models/inworld-mlx/
+assets/models/npu-cache/
 
 # VAD training datasets (Task 13-002)
 data/vad/
