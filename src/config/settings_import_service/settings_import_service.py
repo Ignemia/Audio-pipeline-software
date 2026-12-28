@@ -37,7 +37,7 @@ class SettingsImportService:
         self,
         payload: dict[str, object],
         current_doc: UserSettingsDocument,
-        persist_and_apply: Callable[[UserSettingsDocument], ServiceResult[dict[str, object]]],
+        apply_and_persist: Callable[[UserSettingsDocument], ServiceResult[dict[str, object]]],
     ) -> ServiceResult[dict[str, object]]:
         """Merge a file onto the current document, then apply live and persist via callback."""
         try:
@@ -53,7 +53,7 @@ class SettingsImportService:
             if report.m_is_empty():
                 report.m_add_note(SettingsImportConstants.MSG_IMPORT_EMPTY)
 
-            apply_res = persist_and_apply(merged)
+            apply_res = apply_and_persist(merged)
             applied = apply_res.m_get_data()
             callback_data = applied if isinstance(applied, dict) else {}
             if apply_res.m_is_err():

@@ -150,7 +150,7 @@ modules, one responsibility each:
 | `TolerantSettingsLoader`, `SettingsImportService`, `SettingsImportConstants`, `ImportReportPaths`, `ImportClassification` | `src/config/import_service.py` | Migrate (`SettingsSchemaMigrator`) → deep-merge onto the **current** document → per-field clamp / reject → report → hand the merged document to an injected callback. The loader is side-effect-free; the service never imports the repository, the graph or the worker. |
 
 **The apply-then-persist boundary is a seam, not a dependency.** `SettingsImportService.import_payload(payload,
-current_doc, persist_and_apply)` receives `SettingsController.apply_imported_document` as its callback, so
+current_doc, apply_and_persist)` receives `SettingsController.apply_imported_document` as its callback, so
 `hydrate_runtime()` runs first and `PipelineStateStoreService.replace_document()` second *inside the API layer* —
 `src/config` keeps zero knowledge of the DSP worker (DIP). The controller's handler chain is
 `export_settings` / `import_settings` / `apply_imported_document`, registered as
