@@ -9,6 +9,7 @@ import type {
   PhaseSummary,
   RawUmlBundle,
 } from '../types/deck';
+import { classCfgPath, DECK_DATA_PATHS, DECK_DATA_ROOT } from './deckDataPaths';
 
 export interface StandardizedDeckEnvelope {
   metadata: DeckMetadata;
@@ -50,7 +51,7 @@ async function getDeckJson<T>(path: string, isValid: (body: unknown) => boolean)
   const body: unknown = await sharedHttpClient.get<unknown>(path);
   if (!isValid(body)) {
     const kind = typeof body === 'string' ? 'text/HTML instead of JSON' : 'JSON with an unexpected shape';
-    throw new Error(`${path} returned ${kind}; the server must expose docs/deck_data at ./deck_data/`);
+    throw new Error(`${path} returned ${kind}; the server must expose docs/deck_data at ${DECK_DATA_ROOT}`);
   }
   return body as T;
 }
@@ -61,14 +62,14 @@ function isRecord(body: unknown): body is Record<string, unknown> {
 
 export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
   const [metadata, phases, milestones, rawUml, modDoc] = await Promise.all([
-    getDeckJson<DeckMetadata>('./deck_data/metadata.json', isRecord),
-    getDeckJson<PhaseSummary[]>('./deck_data/phases.json', Array.isArray),
-    getDeckJson<MilestoneDetail[]>('./deck_data/milestones.json', Array.isArray),
+    getDeckJson<DeckMetadata>(DECK_DATA_PATHS.metadata, isRecord),
+    getDeckJson<PhaseSummary[]>(DECK_DATA_PATHS.phases, Array.isArray),
+    getDeckJson<MilestoneDetail[]>(DECK_DATA_PATHS.milestones, Array.isArray),
     getDeckJson<RawUmlBundle>(
-      './deck_data/uml.bundle.json',
+      DECK_DATA_PATHS.umlBundle,
       (b) => isRecord(b) && Array.isArray(b.strings) && Array.isArray(b.classes) && Array.isArray(b.edges),
     ),
-    getDeckJson<{ modules: ModuleEntry[] }>('./deck_data/modules.bundle.json', (b) => isRecord(b) && Array.isArray(b.modules)),
+    getDeckJson<{ modules: ModuleEntry[] }>(DECK_DATA_PATHS.modulesBundle, (b) => isRecord(b) && Array.isArray(b.modules)),
   ]);
   const decoded = decodeUmlBundle(rawUml);
   return {
@@ -84,7 +85,7 @@ export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
 export async function loadClassCfgLazy(classId: number): Promise<ClassCfgBundle> {
   const hit = cfgCache.get(classId);
   if (hit) return hit;
-  const loaded = await sharedHttpClient.get<ClassCfgBundle>(`./deck_data/cfg/${classId}.json`);
+  const loaded = await sharedHttpClient.get<ClassCfgBundle>(classCfgPath(classId));
   cfgCache.set(classId, loaded);
   return loaded;
 }

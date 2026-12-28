@@ -6,12 +6,13 @@ import vue from '@vitejs/plugin-vue';
 
 const DECK_DATA_DIR = resolve(__dirname, '../../docs/deck_data');
 const DECK_DATA_PREFIX = '/deck_data/';
+const DECK_OUT_DIR = resolve(__dirname, '../../docs/plans');
 
 function copyDeckDataPlugin(): Plugin {
   return {
     name: 'copy-deck-data',
     closeBundle() {
-      const dst = resolve(__dirname, '../../docs/plans/deck_data');
+      const dst = resolve(DECK_OUT_DIR, 'deck_data');
       if (existsSync(DECK_DATA_DIR)) {
         mkdirSync(dst, { recursive: true });
         cpSync(DECK_DATA_DIR, dst, { recursive: true });
@@ -63,7 +64,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: resolve(__dirname, '../../docs/plans'),
+    outDir: DECK_OUT_DIR,
     emptyOutDir: false,
     rollupOptions: {
       output: {
