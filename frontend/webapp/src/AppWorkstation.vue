@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
         id="app-window"
         class="ra-app-window"
         :class="{ 'is-compact': isCompact, 'is-resizing': isResizing }"
-        :style="{ width: `${windowSize.width}px`, height: `${windowSize.height}px` }"
+        :style="{ width: `${windowSize.width}px`, height: `${windowSize.height}px`, minWidth: `${WIN_BOUNDS.MIN_W}px` }"
       >
         <div id="window-titlebar" class="ra-window-titlebar">
           <div class="ra-win-title-left">
