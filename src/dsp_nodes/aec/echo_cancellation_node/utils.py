@@ -237,7 +237,7 @@ def Aec_Publish_Active_Telemetry(
             AecTelemetryKeys.DIVERGENCE_RESETS,
             float(pbfdaf.m_get_divergence_resets()),
         )
-        aec_state = AecOperatingState.from_runtime_flags(
+        aec_state = AecOperatingState.c_FromRuntimeFlags(
             has_ref=(aec_effective and ref_active),
             locked=locked,
             dtd=is_dtd,

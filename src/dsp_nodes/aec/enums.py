@@ -19,7 +19,7 @@ class AecOperatingState(Enum):
     DOUBLE_TALK = "DOUBLE_TALK"
 
     @classmethod
-    def from_runtime_flags(
+    def c_FromRuntimeFlags(
         cls,
         has_ref: bool,
         locked: bool,
