@@ -260,7 +260,7 @@ sequenceDiagram
 | T-13005-11 | `tests/test_api/test_ptt_scanner_api.py` | `test_off_by_default_guarded_and_validated` | Scanner is off at start, foreign Host/Origin gets 403, bad keys get 400. |  | pending |
 | T-13005-12 | `tests/integration/test_ptt_scanner_integration.py` | `test_press_during_live_engine_saves_one_labeled_clip` | Mock microphone plus scripted key: WAV and labels land in the folder, the debug capture still works. |  | pending |
 | T-13005-13 | `tests/test_labeling/test_setup_advisor.py` | `test_proposals_follow_measured_levels` | Stage B: known noise and speech levels give the expected proposal; too few clips give no proposal. |  | pending |
-| T-13005-14 | `MANUAL_TESTING_PLAN.md` | `TC27 push-to-talk scanner with a real key and a game in focus` | Manual: key works while another app has focus, clip timing by ear, delete, submit. |  | pending |
+| T-13005-14 | `MANUAL_TESTING_PLAN.md` | `Push-to-talk scanner with a real key and a game in focus` (test case: next free number) | Manual: key works while another app has focus, clip timing by ear, delete, submit. |  | pending |
 
 ## 9. Decisions & Open Questions
 - **D1**: Nothing leaves the machine without a click on the button labeled exactly: "submit labeled audio recording for better speech detection, categorization and preset optimization" (user, 20261217-005). No background upload, no reminder, no telemetry about clips.
@@ -283,9 +283,9 @@ sequenceDiagram
 
 ## 10. Risks
 - Recording people who did not agree: the page explains the 10 s lead-in before the first use, shows a permanent sign while listening, and offers delete and playback before any submission.
-- Anti-cheat software may dislike programs that read keys. Polling one key is the least intrusive way, but it must be tried with real games (TC27).
+- Anti-cheat software may dislike programs that read keys. Polling one key is the least intrusive way, but it must be tried with real games (the manual test case above).
 - Press labels are weak speech labels (D5). Wrong use in training would teach the network to ignore real speech.
 - The debug capture and the scanner share the tap; T-13005-12 covers both running together.
 
 ## 11. Sync After Implementation
-Regenerate the deck, update `DSP_SPECIFICATION.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md`, `MANUAL_TESTING_PLAN.md` (TC27), `POC_DEVELOPMENT_PLAN.md` and `CHANGELOG.md`.
+Regenerate the deck, update `DSP_SPECIFICATION.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md`, `MANUAL_TESTING_PLAN.md` (test case with the next free number), `POC_DEVELOPMENT_PLAN.md` and `CHANGELOG.md`.
