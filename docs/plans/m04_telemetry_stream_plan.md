@@ -342,6 +342,7 @@ Regenerate deck bundles (`py tools/docs_extractor/__init__.py`), set this plan t
 - **V8**: `SimplyVoiceHttpRequestHandler` grew to about 470 lines (limit 500); no extraction was needed.
 
 - **V9** (addition 2026-12-10, debug quality fixes): the snapshot / stream packet gained `deadline_miss_count` (cumulative blocks slower than their deadline) and `max_dsp_us` (slowest block of the last 1-2 s); existing keys are unchanged.
+- **V10** (names as the code has them now, sections 3 to 7): `CONTENT_TYPE`, `RETRY_MS`, `KEEPALIVE_S` and `CHANNEL_CAPACITY` are in `SseStreamConstants`, not `TelemetryStreamConstants`; `m_get_stream_headers` is defined on `BaseSseStreamService`, the base class of `TelemetryStreamService`, and returns `Connection: close`; the handler method is `__m_stream_sse(stream, name)`, shared by all streams, not `__m_stream_telemetry_sse`; `WsBridge` is the module `wsBridge.ts`, not a class.
 
 ## References
 - TS-1: [WHATWG HTML: Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)
