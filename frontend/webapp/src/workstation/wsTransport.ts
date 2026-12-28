@@ -160,7 +160,6 @@ export async function toggleRecord(): Promise<boolean> {
     syncPlayerFlag();
     const d = dataOf(res);
     if (res.ok && isSuccess(res) && d) {
-      bridge.latestRecordingId = typeof d.recording_id === 'string' ? d.recording_id : null;
       const href = compareHash(String(d.recording_id));
       reviewHref.value = href;
       showToast(`✓ Saved ${String(d.audition_label)} (${Number(d.duration_sec).toFixed(1)}s)`, 'success', TOAST_RECORDING_LINK_MS, {

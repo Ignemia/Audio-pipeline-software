@@ -141,7 +141,6 @@ export function createDefaultGlobalState(): GlobalState {
     hardwareTier: 'high',
     gameWarning: true,
     mic: '',
-    inputDeviceIndex: null,
     phones: MONITOR_DEFAULT_LABEL,
     buffer: '128',
   };

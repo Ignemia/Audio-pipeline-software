@@ -322,7 +322,6 @@ function commitNodePopup(): void {
   void syncNodeParams(type, s, false);
   if (type === 'input' && typeof s.dev === 'string' && s.dev) {
     globalState.mic = s.dev;
-    globalState.inputDeviceIndex = micDeviceIndex(s.dev);
     void syncGlobalSettings({ active_overarching: 'custom', mic: s.dev, input_device_index: micDeviceIndex(s.dev), silent: true });
   } else {
     void syncGlobalSettings({ active_overarching: 'custom', silent: true });
@@ -342,7 +341,6 @@ export function cancelNodePopup(): void {
     void syncNodeParams(type, snap, true);
     if (type === 'input' && s && snap.dev && snap.dev !== s.dev) {
       globalState.mic = String(snap.dev);
-      globalState.inputDeviceIndex = micDeviceIndex(globalState.mic);
       nodeStates.input.dev = snap.dev;
       const restoreBuf = inputPopupPriorBuffer ? parseInt(inputPopupPriorBuffer, 10) : undefined;
       if (restoreBuf) {
@@ -364,7 +362,6 @@ export function cancelNodePopup(): void {
 export function handleInputMicChange(micName: string): void {
   if (popup.tempState) popup.tempState.dev = micName;
   globalState.mic = micName;
-  globalState.inputDeviceIndex = micDeviceIndex(micName);
   nodeStates.input.dev = micName;
   void syncGlobalSettings({ mic: micName, input_device_index: micDeviceIndex(micName), silent: false });
   if (popup.tempState) void syncNodeParams('input', popup.tempState, true);

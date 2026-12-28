@@ -9,7 +9,6 @@ import { bridge } from './wsState';
 const ROUTE = '/api/output-routing';
 
 export const outputRouting = reactive({
-  loaded: false,
   masterDevice: '', // '' = None (default, D5)
   monitorTarget: 'browser' as MonitorTarget,
   monitorDevice: '',
@@ -39,7 +38,6 @@ function applyRouting(data: Record<string, unknown>): boolean {
   const status = (data.status as Record<string, unknown> | undefined) || {};
   outputRouting.master = asSink(status.master);
   outputRouting.monitor = asSink(status.monitor);
-  outputRouting.loaded = true;
   return true;
 }
 

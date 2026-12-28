@@ -32,7 +32,6 @@ export interface GlobalState {
   hardwareTier: HardwareTier;
   gameWarning: boolean;
   mic: string;
-  inputDeviceIndex: number | null;
   phones: string;
   buffer: string;
 }

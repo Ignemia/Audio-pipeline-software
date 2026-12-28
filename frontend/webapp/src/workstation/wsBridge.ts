@@ -103,7 +103,6 @@ function resolveHydratedMic(g: Record<string, unknown>, engineInputIndex: number
   if (!match) match = pickDefaultInputDevice(devices);
   if (!match) return;
   globalState.mic = match.name;
-  globalState.inputDeviceIndex = match.index;
   nodeStates.input.dev = match.name;
 }
 
@@ -200,7 +199,6 @@ export async function loadDevices(): Promise<boolean> {
     const active = pickDefaultInputDevice(inputs);
     if (!active) return false;
     globalState.mic = active.name;
-    globalState.inputDeviceIndex = active.index;
     nodeStates.input.dev = active.name;
     return true;
   } catch {

@@ -18,7 +18,6 @@ export const globalTemp = reactive<SettingsDraft>({
   overarching: 'close_balanced',
   presetChanged: false,
   mic: '',
-  phones: '',
   monitorChoice: '',
   buffer: '128',
   bufferAutoMatched: false,
@@ -36,7 +35,6 @@ function currentSettings(): SettingsDraft {
     overarching: globalState.activeOverarching,
     presetChanged: false,
     mic: globalState.mic,
-    phones: globalState.phones,
     monitorChoice: monitorChoiceOf(outputRouting.monitorTarget === 'hardware', globalState.phones),
     buffer: globalState.buffer,
     bufferAutoMatched: false,
@@ -153,15 +151,13 @@ export function applyGlobalPopup(): void {
   applyGameWarning();
 
   globalState.mic = globalTemp.mic;
-  globalState.inputDeviceIndex = micDeviceIndex(globalTemp.mic);
   nodeStates.input.dev = globalState.mic;
   globalState.buffer = globalTemp.buffer;
   player.setEngineBufferSize(parseInt(globalState.buffer, 10));
-  const choice = globalTemp.monitorChoice || monitorChoiceOf(false, globalTemp.phones);
   const equalizer = shouldApplyPreset && preset?.eqPreset
     ? loadChainEqualizer(preset.eqPreset, serial)
     : Promise.resolve(true);
-  void Promise.allSettled([applyMonitorChoice(choice), equalizer]).then(() => {
+  void Promise.allSettled([applyMonitorChoice(globalTemp.monitorChoice), equalizer]).then(() => {
     if (serial !== globalApplySerial) return;
     const syncFull = pendingFullSnapshot;
     pendingFullSnapshot = false;

@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import { gameWarningEdit, keepEdits, shownGameWarning, type SettingsDraft } from '../src/workstation/settingsDraft.ts';
 
 const FIRST: SettingsDraft = {
-  mode: 'basic', overarching: 'close_balanced', presetChanged: false, mic: 'Old mic', phones: 'Speakers',
+  mode: 'basic', overarching: 'close_balanced', presetChanged: false, mic: 'Old mic',
   monitorChoice: 'browser|Speakers', buffer: '128', bufferAutoMatched: false, bufferAutoNote: '', gameWarning: null,
 };
-const LATER: SettingsDraft = { ...FIRST, overarching: 'custom', mic: 'New mic', monitorChoice: 'browser|Headset', phones: 'Headset', buffer: '256' };
+const LATER: SettingsDraft = { ...FIRST, overarching: 'custom', mic: 'New mic', monitorChoice: 'browser|Headset', buffer: '256' };
 
 test('a page left without edits shows the values in use now', () => {
   assert.deepEqual(keepEdits({ ...FIRST }, FIRST, LATER), LATER);

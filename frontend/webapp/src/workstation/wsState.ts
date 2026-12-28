@@ -69,12 +69,10 @@ export const bridge = reactive({
   isHydrating: false,
   monitorEnabled: false,
   playerPlaying: false,
-  wasMonitorBeforeRec: false,
   isRecording: false,
   recStartEpochMs: 0,
   recLabel: '',
   recCount: 0,
-  latestRecordingId: null as string | null,
   isOffline: true, // until the first packet of the app
   offlineText: 'Offline',
   outputPeakText: '',

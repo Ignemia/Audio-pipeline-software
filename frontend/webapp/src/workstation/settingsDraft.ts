@@ -6,7 +6,6 @@ export interface SettingsDraft {
   overarching: string;
   presetChanged: boolean;
   mic: string;
-  phones: string;
   /** 'browser|<label>' or 'server|<device name>' (Task 21-002A). */
   monitorChoice: string;
   buffer: string;

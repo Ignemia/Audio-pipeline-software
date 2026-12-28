@@ -71,7 +71,7 @@ test('Cancel in Mic Input puts the microphone and the buffer size back', async (
   requests.length = 0;
   cancelNodePopup();
   await settle();
-  assert.deepEqual([globalState.mic, globalState.inputDeviceIndex, globalState.buffer, nodeStates.input.dev], ['Old mic', 1, '256', 'Old mic']);
+  assert.deepEqual([globalState.mic, globalState.buffer, nodeStates.input.dev], ['Old mic', '256', 'Old mic']);
   const [saved] = writes().filter((request) => request.path === '/api/global');
   assert.deepEqual([saved.body?.mic, saved.body?.input_device_index, saved.body?.buffer], ['Old mic', 1, 256]);
   assert.equal(popup.nodeType, null);
