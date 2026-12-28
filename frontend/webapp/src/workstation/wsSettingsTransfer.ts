@@ -10,6 +10,10 @@ import { bridge, ui } from './wsState';
 
 const NEWER_SCHEMA = /newer .*schema version/; // the refusal text of the server, whatever the app is called
 
+/** What an import did with a field, in the order of the report; mirrors ImportAction of the app. */
+export const IMPORT_ACTIONS = ['applied', 'clamped', 'rejected', 'skipped'] as const;
+export type ImportAction = (typeof IMPORT_ACTIONS)[number];
+
 export class SettingsTransferConstants {
   static EXPORT_ENDPOINT = '/api/settings/export';
   static IMPORT_ENDPOINT = '/api/settings/import';
@@ -19,8 +23,7 @@ export class SettingsTransferConstants {
   static DOWNLOAD_REVOCATION_MS = 1000;
   static OFFLINE_HINT = APP_NOT_RUNNING_TOAST.replace('{action}', 'export or import settings');
   static EXPORT_HINT = 'Saves the audio setup (global settings, node parameters, wiring, layout) as a JSON file';
-  static ACTION_ORDER = ['applied', 'clamped', 'rejected', 'skipped'];
-  static ACTION_LABELS: Record<string, string> = { applied: 'Applied', clamped: 'Clamped', rejected: 'Rejected', skipped: 'Skipped' };
+  static ACTION_LABELS: Record<ImportAction, string> = { applied: 'Applied', clamped: 'Clamped', rejected: 'Rejected', skipped: 'Skipped' };
   static SECTION_LABELS: Record<string, string> = {
     global: 'Global audio settings',
     nodes: 'Node parameters',
@@ -64,9 +67,9 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
-export function buildReportChips(report: Record<string, unknown> | null): Array<{ action: string; label: string; count: number }> {
+export function buildReportChips(report: Record<string, unknown> | null): Array<{ action: ImportAction; label: string; count: number }> {
   const counts = ((report && report.summary) as Record<string, unknown>) || {};
-  return SettingsTransferConstants.ACTION_ORDER.map((action) => ({
+  return IMPORT_ACTIONS.map((action) => ({
     action,
     label: SettingsTransferConstants.ACTION_LABELS[action],
     count: Number(counts[action] || 0),
