@@ -39,6 +39,12 @@ $WingetVcRedistId = 'Microsoft.VCRedist.2015+.x64'
 $VcRedistUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
 $WingetOptions = @('--accept-package-agreements', '--accept-source-agreements')
 
+$Options = @('--dev', '--rebuild')
+$unknown = @($args | Where-Object { $Options -notcontains $_ })
+if ($unknown.Count -gt 0) {
+    Write-Host "Unknown option: $($unknown -join ' '). Valid: $($Options -join ', ')" -ForegroundColor Red
+    exit 2
+}
 $WantDev = $args -contains '--dev'
 $WantRebuild = $args -contains '--rebuild'
 

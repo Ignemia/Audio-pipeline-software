@@ -38,7 +38,7 @@ for arg in "$@"; do
     case "$arg" in
         --dev) WANT_DEV=1 ;;
         --rebuild) WANT_REBUILD=1 ;;
-        *) echo "Unknown option: $arg" >&2; exit 2 ;;
+        *) echo "Unknown option: $arg. Valid: --dev, --rebuild" >&2; exit 2 ;;
     esac
 done
 

@@ -68,6 +68,10 @@ while ($index -lt $args.Count) {
     elseif ($argument -eq '--port') { $index++; $Port = [int]$args[$index] }
     elseif ($argument -eq '--setup') { $ForceSetup = $true }
     elseif ($argument -eq '--follow') { $Follow = $true }
+    elseif ($index -eq 0 -and $argument -notlike '-*') {
+        Write-Bad "run.ps1: unknown command '$argument'. Commands: $($Commands -join ', ')"
+        exit 1
+    }
     elseif ($argument -ne '--') { $Extra.Add($argument) }
     $index++
 }

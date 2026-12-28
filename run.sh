@@ -55,6 +55,11 @@ venv_python() {
 COMMAND=start
 case "${1:-}" in
     start|stop|restart|status|logs) COMMAND=$1; shift ;;
+    install-inworld|remove-inworld)
+        die "'$1' is not a run.sh command. Use: .venv/bin/python tools/inworld_runtime/__init__.py ${1%-inworld}" ;;
+    install-npu|remove-npu) die "'$1' works on Windows only: run.ps1 $1" ;;
+    ""|-*) ;;
+    *) die "unknown command '$1'. Commands: start, stop, restart, status, logs" ;;
 esac
 PORT=""
 TEST_ENV=0
