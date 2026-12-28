@@ -40,11 +40,16 @@ export const eqResponse = ref<EqResponse | null>(null);
 export const eqResponseFailed = ref(false);
 export const EQ_DRAG_INTERVAL_MS = 40;
 
-/** Say that a request failed, so there is no reply with a reason. Only a save is said to be lost. */
-function tellNoAnswer(isSave = true): false {
-  // A preview that fails beside a save must not take the save's message away.
-  if (!isSave && ui.toast.visible && ui.toast.message === NO_ANSWER_TOAST) return false;
-  showToast(isSave ? NO_ANSWER_TOAST : NO_ANSWER_PREVIEW_TOAST, 'error', TOAST_LONG_MS);
+/** Say that a save got no answer, so the change is lost. */
+function tellChangeLost(): false {
+  showToast(NO_ANSWER_TOAST, 'error', TOAST_LONG_MS);
+  return false;
+}
+
+/** Say that a preview got no answer; the message about a lost change stays. */
+function tellPreviewUnanswered(): false {
+  if (ui.toast.visible && ui.toast.message === NO_ANSWER_TOAST) return false;
+  showToast(NO_ANSWER_PREVIEW_TOAST, 'error', TOAST_LONG_MS);
   return false;
 }
 
@@ -126,7 +131,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
     }
     return true;
   } catch {
-    return tellNoAnswer();
+    return tellChangeLost();
   }
 }
 
@@ -203,7 +208,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
     showToast(`Preset & settings saved (${globalState.buffer} samples)`, 'success', TOAST_BRIEF_MS);
     return true;
   } catch {
-    return tellNoAnswer();
+    return tellChangeLost();
   }
 }
 
@@ -255,7 +260,7 @@ export async function syncGraphEdges(
       showToast(`Graph rejected: ${messageOf(res, 'Cycle detected')}`, 'error');
       return false;
     } catch {
-      return tellNoAnswer();
+      return tellChangeLost();
     }
   };
   return restoreUnlessSaved(send, () => {
@@ -283,7 +288,7 @@ async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Pro
     if (nodeId === 'eq') takeEqResponse(dataOf(res));
     return true;
   } catch {
-    return tellNoAnswer(!body.preview);
+    return body.preview ? tellPreviewUnanswered() : tellChangeLost();
   }
 }
 
@@ -368,7 +373,7 @@ export async function syncLoopbackDevice(deviceId: string, enabled = true): Prom
     }
     return true;
   } catch {
-    return tellNoAnswer();
+    return tellChangeLost();
   }
 }
 
