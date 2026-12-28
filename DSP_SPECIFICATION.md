@@ -64,12 +64,18 @@ The noise gate silences background ambient sound (keyboard clicks, computer fans
 
 | Parameter | Unit | Range | Default (Basic) | Default (Advanced) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Threshold** | dBFS | $[-80, 0]$ | $-42.0\text{ dB}$ | $-42.0\text{ dB}$ (Open) |
-| **Close Threshold (Hysteresis)** | dBFS | $[-80, 0]$ | *(Auto = Threshold)* | $-48.0\text{ dB}$ |
-| **Attack Time** | ms | $[0.5, 50.0]$ | $2.0\text{ ms}$ | $2.0\text{ ms}$ |
-| **Hold Time** | ms | $[0, 500]$ | $20.0\text{ ms}$ | $60.0\text{ ms}$ |
-| **Release Time** | ms | $[10, 1000]$ | $120.0\text{ ms}$ | $150.0\text{ ms}$ |
-| **Floor (Attenuation)** | dB | $[-96, 0]$ | $-80.0\text{ dB}$ (Silence) | $-60.0\text{ dB}$ (Natural) |
+| **Threshold** (`thresh`) | dBFS | $[-80, 0]$ | $-48.0\text{ dB}$ | $-48.0\text{ dB}$ (Open) |
+| **Close Threshold (Hysteresis)** (`closeThresh`) | dBFS | $[-80, 0]$ | $-54.0\text{ dB}$ *(Auto = Threshold − 6 dB)* | $-54.0\text{ dB}$ |
+| **Attack Time** (`attack`) | ms | $[0.5, 50.0]$ | $2.0\text{ ms}$ | $2.0\text{ ms}$ |
+| **Hold Time** (`hold`) | ms | $[0, 500]$ | $150.0\text{ ms}$ | $150.0\text{ ms}$ |
+| **Release Time** (`release`) | ms | $[10, 1000]$ | $200.0\text{ ms}$ | $200.0\text{ ms}$ |
+| **Floor (Attenuation)** (`floor`) | dB | $[-96, 0]$ | $-40.0\text{ dB}$ (Clean Room) | $-40.0\text{ dB}$ |
+| **Detector** (`detectMode`) | Enum | `RMS` \| `Peak` | always `RMS` | `RMS` |
+| **RMS Window** (`rmsWindowMs`) | ms | $[2, 50]$ | $15.0\text{ ms}$ | $15.0\text{ ms}$ |
+| **Sidechain Filter** (`sidechainEnabled`) | bool | `True` \| `False` | `True` | `True` |
+| **Sidechain High-Pass** (`sidechainHpfHz`) | Hz | $[20, 500]$ | $250\text{ Hz}$ | $250\text{ Hz}$ |
+| **Sidechain Low-Pass** (`sidechainLpfHz`) | Hz | $[1500, 20000]$ | $4500\text{ Hz}$ | $4500\text{ Hz}$ |
+| **Noise Floor Margin** (`autoFloorMargin`) | bool | `True` \| `False` | `True` | `True` |
 | **Pre-Open / Lookahead (`lookaheadMs`, plan 13-001c)** | ms | $[0, 50]$ | Off / 5 / 10 / 20 / 40 | slider, step 0.5 |
 
 **Look-ahead (pre-open), plan 13-001c (2026-12-08)**: detector, sidechain filter, floor tracker and FSM run on the undelayed input; the gain multiplies the input delayed by $D = \mathrm{round}(L \cdot f_s / 1000)$ samples (`CircularDelayLine`, pre-allocated at `50 ms`), so the gate is open $D$ samples before the first above-threshold sample reaches the output and the quiet syllable build-up is kept. The FSM uses an effective hold of `hold + lookaheadMs` so the delayed tail is not released early. Node constant default `0 ms` (bit-identical, no `latency_samples` key, golden parity); `DefaultSettingsFactory` and the webapp default to `20 ms` (`GateConstants.CHAIN_DEFAULT_LOOKAHEAD_MS`). `latency_samples` is published once a look-ahead has been set. Research: `docs/dsp_research/noise_gate.md` addendum.
