@@ -13,6 +13,7 @@ from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
+from src.audio.output_sink_status import OutputSinkStatus
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math import (
     ConsumerPhaseFillEstimator,
@@ -258,9 +259,7 @@ class HardwareOutputStreamService:
                     return False
                 self.__m_stop_checks = 0
                 self.__m_close_locked()
-                self.__m_state = OutputSinkState.ERROR
-                self.__m_message = MasterOutputConstants.MSG_STREAM_STOPPED
-                self.__m_retryable = True
+                self.__m_fail_locked(MasterOutputConstants.MSG_STREAM_STOPPED)
                 return True
         except Exception:
             return False
@@ -455,7 +454,16 @@ class HardwareOutputStreamService:
             pass
 
     def m_get_status_dict(self) -> dict[str, Any]:
-        """Return device, state, drift, fill, xrun counters and retryable for the API.
+        """Return m_get_status() as the API's dictionary."""
+        try:
+            return self.m_get_status().m_to_dict()
+        except Exception:
+            return {OutputSinkJsonKeys.STATE: OutputSinkState.ERROR.value}
+        finally:
+            pass
+
+    def m_get_status(self) -> OutputSinkStatus:
+        """Return device, state, drift, fill, xrun counters and retryable.
 
         Read-only: a streaming sink whose stream reads inactive is reported as error /
         MSG_STREAM_STOPPED and retryable, but stays open until the reconnect pass confirms the
@@ -470,23 +478,23 @@ class HardwareOutputStreamService:
                 state = OutputSinkState.ERROR
                 message = MasterOutputConstants.MSG_STREAM_STOPPED
                 retryable = True
-            return {
-                OutputSinkJsonKeys.DEVICE: self.__m_device_name,
-                OutputSinkJsonKeys.DEVICE_INDEX: self.__m_device_index,
-                OutputSinkJsonKeys.STATE: state.value,
-                OutputSinkJsonKeys.MESSAGE: message,
-                OutputSinkJsonKeys.RETRYABLE: retryable,
-                OutputSinkJsonKeys.DRIFT_PPM: round(self.__m_ctrl.m_get_drift_ppm(), 2),
-                OutputSinkJsonKeys.FILL_MS: round(self.__m_ctrl.m_get_fill_ms(), 2),
-                OutputSinkJsonKeys.DEVICE_LATENCY_MS: (
+            return OutputSinkStatus(
+                m_state=state,
+                m_device=self.__m_device_name,
+                m_device_index=self.__m_device_index,
+                m_message=message,
+                m_retryable=retryable,
+                m_drift_ppm=round(self.__m_ctrl.m_get_drift_ppm(), 2),
+                m_fill_ms=round(self.__m_ctrl.m_get_fill_ms(), 2),
+                m_device_latency_ms=(
                     round(stream.m_get_latency_ms(), 2) if stream is not None else DspConstants.ZERO
                 ),
-                OutputSinkJsonKeys.UNDERRUNS: self.__m_ring.m_get_underrun_count(),
-                OutputSinkJsonKeys.OVERRUNS: self.__m_ring.m_get_overrun_count(),
-                OutputSinkJsonKeys.HARD_SKIPS: self.__m_hard_skips,
-                OutputSinkJsonKeys.DROPPED_BLOCKS: self.__m_dropped_blocks,
-            }
+                m_underruns=self.__m_ring.m_get_underrun_count(),
+                m_overruns=self.__m_ring.m_get_overrun_count(),
+                m_hard_skips=self.__m_hard_skips,
+                m_dropped_blocks=self.__m_dropped_blocks,
+            )
         except Exception:
-            return {OutputSinkJsonKeys.STATE: OutputSinkState.ERROR.value}
+            return OutputSinkStatus(m_state=OutputSinkState.ERROR)
         finally:
             pass

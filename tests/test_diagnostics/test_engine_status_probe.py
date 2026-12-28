@@ -1,9 +1,10 @@
 """Unit tests for EngineStatusProbe (audio-side visibility through public engine getters)."""
 
 import gc
+from dataclasses import replace
 from pathlib import Path
 
-from src.audio import AudioEngineStatus, OutputSinkState
+from src.audio import AudioEngineStatus, OutputSinkState, OutputSinkStatus
 from src.diagnostics import EngineStatusProbe, ProcessLoadProbe, RuntimeLog
 from tests.support.fake_engine_status_view import FakeEngineStatusView
 from tests.support.fake_telemetry_source import FakeTelemetrySource
@@ -62,10 +63,11 @@ class TestEngineStatusProbe:
         finally:
             RuntimeLog.s_Shutdown()
 
-    def test_error_state_of_an_output_is_the_audio_packages_value(self) -> None:
-        """The probe may not import src.audio, so its copy of the state is compared here."""
+    def test_only_the_error_state_of_an_output_counts_as_failed(self) -> None:
+        """The probe asks the status itself, so that it holds no copy of a state value."""
         try:
-            assert OutputSinkState.ERROR.value == EngineStatusProbe.OUT_STATE_ERROR
+            for state in OutputSinkState:
+                assert OutputSinkStatus(state).m_is_failed() == (state == OutputSinkState.ERROR)
         except Exception:
             raise
         finally:
@@ -91,30 +93,28 @@ class TestEngineStatusProbe:
         try:
             logs = tmp_path / "logs"
             RuntimeLog.s_Configure(True, logs, flush_interval_s=300.0)
-            sinks: dict[str, dict[str, object]] = {
-                "master": {
-                    "device": "CABLE Input",
-                    "state": "streaming",
-                    "underruns": 0,
-                    "overruns": 0,
-                    "hard_skips": 0,
-                    "dropped_blocks": 0,
-                    "fill_ms": 20.0,
-                    "drift_ppm": 1.5,
-                    "message": "",
-                }
+            sinks = {
+                "master": OutputSinkStatus(
+                    OutputSinkState.STREAMING,
+                    m_device="CABLE Input",
+                    m_fill_ms=20.0,
+                    m_drift_ppm=1.5,
+                )
             }
             facts: dict[str, object] = {"input_device_name": "Mic A", "buffer_size": 256}
             telemetry = FakeTelemetrySource(fresh=True)
             probe = EngineStatusProbe(FakeEngineStatusView())
-            probe.m_set_output_status(lambda: {k: dict(v) for k, v in sinks.items()})
+            probe.m_set_output_status(lambda: dict(sinks))
             probe.m_set_facts_provider(lambda: dict(facts))
             probe.m_set_telemetry_source(telemetry)
             assert probe.m_poll_once() == 0
-            sinks["master"]["underruns"] = 3
-            sinks["master"]["dropped_blocks"] = 2
-            sinks["master"]["state"] = "error"
-            sinks["master"]["message"] = "stream stopped"
+            sinks["master"] = replace(
+                sinks["master"],
+                m_underruns=3,
+                m_dropped_blocks=2,
+                m_state=OutputSinkState.ERROR,
+                m_message="stream stopped",
+            )
             facts["input_device_name"] = "Mic B"
             telemetry.m_misses = 4
             assert probe.m_poll_once() == 5

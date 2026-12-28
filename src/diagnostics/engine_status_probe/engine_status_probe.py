@@ -1,7 +1,9 @@
 """Polls engine getters every ENGINE_PROBE_INTERVAL_S; logs transitions, device facts and faults."""
 
+from __future__ import annotations
+
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from src.common import WorkerThread
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
@@ -11,6 +13,9 @@ from src.diagnostics.i_engine_status_view import IEngineStatusView
 from src.diagnostics.process_load_probe import ProcessLoadProbe
 from src.diagnostics.runtime_log import RuntimeLog
 from src.visualizer import ITelemetryPacketSource
+
+if TYPE_CHECKING:
+    from src.audio import OutputSinkStatus
 
 
 class EngineStatusProbe:
@@ -25,9 +30,6 @@ class EngineStatusProbe:
     THREAD_NAME: str = "EngineStatusProbe"
     JOIN_TIMEOUT_S: float = 1.0
     STATUS_ERROR: str = "ERROR"
-    OUT_STATE_ERROR: str = "error"
-    OUT_COUNTERS: tuple[str, ...] = ("underruns", "overruns", "hard_skips", "dropped_blocks")
-    OUT_DETAIL_KEYS: tuple[str, ...] = ("device", "fill_ms", "drift_ppm")
 
     def __init__(
         self,
@@ -47,8 +49,8 @@ class EngineStatusProbe:
             self.__m_errors: int = 0
             self.__m_loopback: bool = False
             self.__m_rings: dict[str, tuple[int, int]] = {}
-            self.__m_output_status: Callable[[], dict[str, Any]] | None = None
-            self.__m_outputs: dict[str, dict[str, Any]] = {}
+            self.__m_output_status: Callable[[], dict[str, OutputSinkStatus]] | None = None
+            self.__m_outputs: dict[str, OutputSinkStatus] = {}
             self.__m_telemetry: ITelemetryPacketSource | None = None
             self.__m_misses: int = 0
             self.__m_facts_provider: Callable[[], dict[str, Any]] | None = None
@@ -60,8 +62,10 @@ class EngineStatusProbe:
         finally:
             pass
 
-    def m_set_output_status(self, provider: Callable[[], dict[str, Any]] | None) -> bool:
-        """Install the output-sink status source (HardwareOutputBus.m_get_status_dict)."""
+    def m_set_output_status(
+        self, provider: Callable[[], dict[str, OutputSinkStatus]] | None
+    ) -> bool:
+        """Install the output-sink status source (HardwareOutputBus.m_get_statuses)."""
         try:
             self.__m_output_status = provider
             return True
@@ -134,13 +138,12 @@ class EngineStatusProbe:
         finally:
             pass
 
-    def __m_read_outputs(self) -> dict[str, dict[str, Any]]:
-        """Return the current per-sink status dictionaries (empty without a provider)."""
+    def __m_read_outputs(self) -> dict[str, OutputSinkStatus]:
+        """Return the current state of each sink (empty without a provider)."""
         try:
             if self.__m_output_status is None:
                 return {}
-            raw = self.__m_output_status()
-            return {k: dict(v) for k, v in raw.items() if isinstance(v, dict)}
+            return dict(self.__m_output_status())
         except Exception:
             return {}
         finally:
@@ -156,7 +159,7 @@ class EngineStatusProbe:
             pass
 
     def __m_log_baseline(
-        self, status: str, config: dict[str, Any], outputs: dict[str, dict[str, Any]]
+        self, status: str, config: dict[str, Any], outputs: dict[str, OutputSinkStatus]
     ) -> bool:
         """Log what the engine, the output sinks and the audio devices looked like at start."""
         try:
@@ -165,44 +168,60 @@ class EngineStatusProbe:
             if self.__m_facts:
                 RuntimeLog.s_Info("audio devices", RuntimeEventCategory.DEVICE, **self.__m_facts)
             for name, sink in outputs.items():
-                details = {k: sink.get(k) for k in ("device", "state", "fill_ms")}
-                details["reason"] = sink.get("message")
-                RuntimeLog.s_Info(f"output sink {name}", RuntimeEventCategory.DEVICE, **details)
+                RuntimeLog.s_Info(
+                    f"output sink {name}",
+                    RuntimeEventCategory.DEVICE,
+                    device=sink.m_device,
+                    state=sink.m_state.value,
+                    fill_ms=sink.m_fill_ms,
+                    reason=sink.m_message,
+                )
             return True
         except Exception:
             return False
         finally:
             pass
 
-    def __m_poll_outputs(self, outputs: dict[str, dict[str, Any]]) -> int:
+    def __m_poll_outputs(self, outputs: dict[str, OutputSinkStatus]) -> int:
         """Log new underruns, overruns, hard skips, dropped blocks and state changes per sink."""
         try:
             logged = 0
             device = RuntimeEventCategory.DEVICE
             for name, cur in outputs.items():
-                prev = self.__m_outputs.get(name, {})
-                detail = {k: cur.get(k) for k in self.OUT_DETAIL_KEYS}
-                detail["reason"] = cur.get("message")
-                for counter in self.OUT_COUNTERS:
-                    delta = int(cur.get(counter, 0)) - int(prev.get(counter, 0))
-                    if prev and delta > 0:
+                prev = self.__m_outputs.get(name)
+                if prev is None:
+                    continue
+                detail = {
+                    "device": cur.m_device,
+                    "fill_ms": cur.m_fill_ms,
+                    "drift_ppm": cur.m_drift_ppm,
+                    "reason": cur.m_message,
+                }
+                for counter, total, before in (
+                    ("underruns", cur.m_underruns, prev.m_underruns),
+                    ("overruns", cur.m_overruns, prev.m_overruns),
+                    ("hard_skips", cur.m_hard_skips, prev.m_hard_skips),
+                    ("dropped_blocks", cur.m_dropped_blocks, prev.m_dropped_blocks),
+                ):
+                    if total > before:
                         RuntimeLog.s_Warning(
-                            f"output {name} {counter} +{delta}",
+                            f"output {name} {counter} +{total - before}",
                             device,
                             sink=name,
-                            total=cur.get(counter),
+                            total=total,
                             **detail,
                         )
                         logged += 1
-                state, old_state = cur.get("state"), prev.get("state")
-                if prev and state != old_state:
-                    if state == self.OUT_STATE_ERROR:
+                if cur.m_state != prev.m_state:
+                    if cur.m_is_failed():
                         RuntimeLog.s_Error(
-                            f"output {name} error: {cur.get('message')}", device, **detail
+                            f"output {name} error: {cur.m_message}", device, **detail
                         )
                     else:
                         RuntimeLog.s_Info(
-                            f"output {name} state {old_state} -> {state}", device, **detail
+                            f"output {name} state {prev.m_state.value} -> {cur.m_state.value}",
+                            device,
+                            **detail,
                         )
                     logged += 1
             return logged

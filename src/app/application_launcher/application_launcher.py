@@ -125,7 +125,7 @@ class ApplicationLauncher:
             )
             self.__m_diagnostics.m_attach_engine(
                 self.__m_engine,
-                self.__m_engine.m_output_bus.m_get_status_dict,
+                self.__m_engine.m_output_bus.m_get_statuses,
                 lambda: App_Read_Device_Facts(self.__m_state_store),
             )
             self.__m_settings_repo: ISettingsRepository = storage.m_create_settings_repository()

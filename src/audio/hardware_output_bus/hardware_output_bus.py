@@ -7,6 +7,7 @@ import numpy as np
 from src.audio.hardware_output_stream_service import HardwareOutputStreamService
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
+from src.audio.output_sink_status import OutputSinkStatus
 
 
 class HardwareOutputBus:
@@ -68,13 +69,22 @@ class HardwareOutputBus:
         finally:
             pass
 
+    def m_get_statuses(self) -> dict[str, OutputSinkStatus]:
+        """Return both sinks' states under their payload names."""
+        try:
+            return {
+                OutputSinkJsonKeys.MASTER: self.__m_master.m_get_status(),
+                OutputSinkJsonKeys.MONITOR: self.__m_monitor.m_get_status(),
+            }
+        except Exception:
+            return {}
+        finally:
+            pass
+
     def m_get_status_dict(self) -> dict[str, Any]:
         """Return both sinks' status dictionaries."""
         try:
-            return {
-                OutputSinkJsonKeys.MASTER: self.__m_master.m_get_status_dict(),
-                OutputSinkJsonKeys.MONITOR: self.__m_monitor.m_get_status_dict(),
-            }
+            return {name: sink.m_to_dict() for name, sink in self.m_get_statuses().items()}
         except Exception:
             return {}
         finally:

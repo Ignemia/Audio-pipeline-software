@@ -44,6 +44,7 @@ from src.audio.loopback_target import LoopbackTarget
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
+from src.audio.output_sink_status import OutputSinkStatus
 from src.audio.packet_timing_snapshot import PacketTimingSnapshot
 from src.audio.pending_command import PendingCommand
 from src.audio.port_audio_library import PortAudioLibrary
@@ -81,6 +82,7 @@ from src.dsp_math import (
 __all__ = [
     "LoopbackClientHandles",
     "OutputSinkState",
+    "OutputSinkStatus",
     "TrackLevels",
     "AudioEngineJsonKeys",
     "LoopbackSyncConstants",

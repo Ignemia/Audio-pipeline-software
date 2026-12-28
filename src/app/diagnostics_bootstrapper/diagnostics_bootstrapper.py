@@ -12,7 +12,7 @@ from src import AppMetadata
 from src.api import ApiRouter, DebugController, HostOriginGuard
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.launcher_constants import LauncherConstants
-from src.audio import Float32WavFileWriter
+from src.audio import Float32WavFileWriter, OutputSinkStatus
 from src.diagnostics import (
     DebugDirectoryResolver,
     DebugSampleCaptureService,
@@ -93,7 +93,7 @@ class DiagnosticsBootstrapper:
     def m_attach_engine(
         self,
         view: IEngineStatusView,
-        read_output_status: Callable[[], dict[str, Any]] | None = None,
+        read_output_status: Callable[[], dict[str, OutputSinkStatus]] | None = None,
         read_device_facts: Callable[[], dict[str, Any]] | None = None,
     ) -> bool:
         """Create the engine status probe (always on, it only logs through RuntimeLog)."""
