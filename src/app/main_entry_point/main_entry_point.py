@@ -4,6 +4,8 @@ from src.app.application_launcher import ApplicationLauncher
 from src.app.cli_argument_parser_service import CliArgumentParserService
 from src.app.denoise_supervisor import DenoiseSupervisor
 from src.app.enums import AppExitCode
+from src.app.launcher_constants import LauncherConstants
+from src.app.start_failure_reporter import StartFailureReporter
 
 
 class MainEntryPoint:
@@ -24,7 +26,9 @@ class MainEntryPoint:
 
             launcher = ApplicationLauncher(options=options)
             supervisor = DenoiseSupervisor(launcher, not options.m_is_no_persist())
-            supervisor.m_start()
+            StartFailureReporter.s_Check(
+                supervisor.m_start(), LauncherConstants.PART_DENOISE_SUPERVISOR
+            )
             return launcher.m_run_blocking()
         except Exception:
             return AppExitCode.FAILED

@@ -39,6 +39,7 @@ from src.app.launcher_constants import LauncherConstants
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.spectrum_bootstrapper import SpectrumBootstrapper
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
+from src.app.start_failure_reporter import StartFailureReporter
 from src.app.voice_delay_reporter import VoiceDelayReporter
 from src.audio import (
     AudioEngineConfig,
@@ -348,8 +349,10 @@ class ApplicationLauncher:
     def m_start(self) -> ServiceResult[bool]:
         """Scan devices, hydrate saved settings, apply routing, start the engine and HTTP server."""
         try:
-            self.__m_diagnostics.m_start()
-            self.__m_discovery.m_scan_devices()
+            report = StartFailureReporter.s_Check
+            report(self.__m_diagnostics.m_start(), LauncherConstants.PART_DIAGNOSTICS)
+            scanned = self.__m_discovery.m_scan_devices().m_is_ok()
+            report(scanned, LauncherConstants.PART_DEVICE_SCAN)
             init_res = self.__m_state_store.m_initialize()
             if init_res.m_is_err():
                 warn_msg = (
@@ -368,11 +371,11 @@ class ApplicationLauncher:
                 if isinstance(raw_warnings, list):
                     for warn in raw_warnings:
                         self.__m_state_store.m_add_warning(str(warn))
-            self.__m_output_routing.m_apply_saved()
-            self.__m_reconnect.m_start()
+            report(self.__m_output_routing.m_apply_saved(), LauncherConstants.PART_OUTPUT_ROUTING)
+            report(self.__m_reconnect.m_start(), LauncherConstants.PART_OUTPUT_RECONNECT)
             App_Freeze_Startup_Heap()  # before the microphone starts
             self.__m_start_engine()
-            self.__m_input_reconnect.m_start()
+            report(self.__m_input_reconnect.m_start(), LauncherConstants.PART_INPUT_RECONNECT)
             storage_loc = self.__m_settings_repo.m_get_location_descriptor()
             print(
                 f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}"

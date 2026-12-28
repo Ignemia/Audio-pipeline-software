@@ -12,6 +12,7 @@ from src import AppMetadata
 from src.api import ApiRouter, DebugController, HostOriginGuard
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.launcher_constants import LauncherConstants
+from src.app.start_failure_reporter import StartFailureReporter
 from src.audio import Float32WavFileWriter, OutputSinkStatus
 from src.diagnostics import (
     DebugDirectoryResolver,
@@ -203,7 +204,10 @@ class DiagnosticsBootstrapper:
                     self.__m_capture.m_set_providers(
                         self.__m_trace.m_get_recent_packets, self.c_LogWindow
                     )
-                    pipeline.m_add_tap_sink(self.__m_capture)
+                    StartFailureReporter.s_Check(
+                        pipeline.m_add_tap_sink(self.__m_capture),
+                        LauncherConstants.PART_CAPTURE_TAP,
+                    )
                     self.__m_pipeline = pipeline
                     self.__m_print_telemetry_banner()
                     RuntimeLog.s_Debug(
@@ -241,15 +245,16 @@ class DiagnosticsBootstrapper:
         try:
             if self.__m_started:
                 return True
-            RuntimeLog.s_Start()
+            report = StartFailureReporter.s_Check
+            report(RuntimeLog.s_Start(), LauncherConstants.PART_LOG_SYNC)
             if self.__m_diag.m_is_any_enabled():
-                self.__m_load.m_start()
+                report(self.__m_load.m_start(), LauncherConstants.PART_LOAD_PROBE)
             if self.__m_probe is not None:
-                self.__m_probe.m_start()
+                report(self.__m_probe.m_start(), LauncherConstants.PART_ENGINE_PROBE)
             if self.__m_capture is not None:
-                self.__m_capture.m_start()
+                report(self.__m_capture.m_start(), LauncherConstants.PART_CAPTURE_WRITER)
             if self.__m_trace is not None:
-                self.__m_trace.m_start()
+                report(self.__m_trace.m_start(), LauncherConstants.PART_TRACE_RECORDER)
             RuntimeLog.s_Info(
                 "boot",
                 RuntimeEventCategory.LIFECYCLE,

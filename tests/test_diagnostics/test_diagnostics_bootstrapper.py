@@ -8,7 +8,7 @@ import pytest
 
 from src.api import ApiRouter, HostOriginGuard
 from src.app import AppLaunchOptions, DiagnosticsBootstrapper
-from src.diagnostics import DiagnosticsConstants, RuntimeLog
+from src.diagnostics import DiagnosticsConstants, RuntimeLog, TelemetryTraceRecorder
 from src.dsp_core import DspLog, DspLogSeverity
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from tests.support.dummy_gain_node import DummyGainNode
@@ -135,6 +135,42 @@ class TestDiagnosticsBootstrapper:
             logs = probes / DiagnosticsConstants.LOGS_SUBDIR
             assert [p.name for p in logs.glob("run-*.log")] == ["run-first.log"]
             assert [p.name for p in traces.glob("*.jsonl")] == ["run-first.jsonl"]
+        except Exception:
+            raise
+        finally:
+            boot.m_stop()
+            RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)
+
+    def test_parts_that_do_not_start_are_logged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A refused capture tap and a trace thread that does not start leave an error entry."""
+        monkeypatch.setattr(AudioPipelineService, "m_add_tap_sink", lambda _self, _sink: False)
+        monkeypatch.setattr(TelemetryTraceRecorder, "m_start", lambda _self: False)
+        probes = tmp_path / "probes"
+        options = AppLaunchOptions(telemetry_trace=True, debug_dir=probes)
+        boot = DiagnosticsBootstrapper(options, tmp_path, {})
+        try:
+            pipeline = AudioPipelineService(
+                graph_service=AudioGraphService(), sample_rate=48000, buffer_size=64
+            )
+            assert boot.m_configure().m_is_ok()
+            assert boot.m_attach_probes(
+                FakeTelemetrySource(fresh=True),
+                pipeline,
+                lambda: {},
+                lambda: 48000,
+                ApiRouter(),
+                None,
+            )
+            assert boot.m_start()
+            assert boot.m_stop()
+            log = next((probes / DiagnosticsConstants.LOGS_SUBDIR).glob("run-*.log"))
+            text = log.read_text(encoding="utf-8")
+            assert "Did not start: the audio tap of the captures" in text
+            assert "Did not start: the telemetry trace" in text
+            assert "Did not start: the writer of audio captures" not in text
         except Exception:
             raise
         finally:
