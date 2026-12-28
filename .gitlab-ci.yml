@@ -30,7 +30,7 @@ sca:ruff-and-pyrefly:
 test:pytest:
   stage: test
   before_script:
-    - apt-get update && apt-get install -y --no-install-recommends libportaudio2 libsndfile1
+    - apt-get update && apt-get install -y --no-install-recommends libportaudio2
     - python -m pip install --upgrade pip
     - python -m pip install -r requirements-ci.txt
   script:

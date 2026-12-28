@@ -14,9 +14,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:$PATH"
 
-# PortAudio is required by the `sounddevice` wheel; libsndfile for audio file helpers.
+# PortAudio is required by the `sounddevice` wheel.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libportaudio2 libsndfile1 \
+    && apt-get install -y --no-install-recommends libportaudio2 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
