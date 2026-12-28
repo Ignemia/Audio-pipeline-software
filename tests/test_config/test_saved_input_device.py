@@ -1,0 +1,83 @@
+"""Which microphone a saved name and audio system resolve to."""
+
+import pytest
+
+from src.audio import DeviceDiscoveryService
+from src.config import GlobalSettingsModel, StateStoreConstants
+from src.config.settings_runtime_hydrator.utils import Config_Resolve_Saved_Input_Device
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+
+NAME = "Shure MV7"
+
+
+class TestSavedInputDevice:
+    """A scripted backend; no audio device is opened."""
+
+    @pytest.mark.parametrize(
+        ("saved_api", "index"),
+        [("MME", 0), ("Windows DirectSound", 1), ("Core Audio", 0), ("", 0)],
+    )
+    def test_the_audio_system_picks_between_two_microphones_of_one_name(
+        self, saved_api: str, index: int
+    ) -> None:
+        """The saved system wins; an unknown or unsaved one takes the first of that name."""
+        try:
+            backend = MockAudioBackendProvider()
+            # Without WASAPI the devices of every audio system are listed.
+            backend.m_host_apis = [{"name": "MME"}, {"name": "Windows DirectSound"}]
+            backend.m_devices = [
+                {"name": NAME, "hostapi": host_api, "max_input_channels": 1}
+                for host_api in (0, 1)
+            ]
+            saved = GlobalSettingsModel(input_device_name=NAME, input_device_host_api=saved_api)
+
+            found, _rate, warning = Config_Resolve_Saved_Input_Device(
+                DeviceDiscoveryService(backend=backend), saved
+            )
+
+            assert found == index
+            assert warning is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_name_saved_under_a_hidden_audio_system_finds_the_listed_one(self) -> None:
+        """With WASAPI present, a microphone saved under MME is the WASAPI one of that name."""
+        try:
+            saved = GlobalSettingsModel(input_device_name=NAME, input_device_host_api="MME")
+
+            found, _rate, warning = Config_Resolve_Saved_Input_Device(
+                DeviceDiscoveryService(backend=MockAudioBackendProvider()), saved
+            )
+
+            assert found == 1
+            assert warning is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("saved_name", [NAME, ""])
+    def test_no_microphone_at_all_resolves_to_none(self, saved_name: str) -> None:
+        """Only a saved name is reported as missing."""
+        try:
+            backend = MockAudioBackendProvider()
+            backend.m_devices = []
+            saved = GlobalSettingsModel(input_device_name=saved_name, input_device_index=0)
+
+            found, rate, warning = Config_Resolve_Saved_Input_Device(
+                DeviceDiscoveryService(backend=backend), saved
+            )
+
+            assert found is None
+            assert rate == saved.m_get_sample_rate()
+            if saved_name:
+                assert warning is not None
+                assert warning.startswith(StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX)
+            else:
+                assert warning is None
+        except Exception:
+            raise
+        finally:
+            pass
