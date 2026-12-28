@@ -37,4 +37,5 @@ class SafetyLimiterConstants:
     MSG_INVALID_LOOKAHEAD: str = (
         f"lookahead_ms must be finite within [{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
     )
+    MSG_INVALID_SWITCH: str = "Expected a strict boolean flag"
     MSG_INVALID_HOLD: str = f"hold_ms must be finite within [{MIN_HOLD_MS}, {MAX_HOLD_MS}]"

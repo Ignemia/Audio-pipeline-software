@@ -13,7 +13,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspUnitConverter, DspValueValidator, ScratchBuffer
+from src.dsp_math import BypassCrossfader, DspUnitConverter, ScratchBuffer
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
@@ -216,6 +216,8 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                 LimiterParamKeys.RELEASE: self.__m_safety_limiter.m_set_release_ms,
                 LimiterParamKeys.LOOKAHEAD: self.__m_safety_limiter.m_set_lookahead_ms,
                 LimiterParamKeys.HOLD_MS: self.__m_safety_limiter.m_set_hold_ms,
+                LimiterParamKeys.TRUE_PEAK: self.__m_safety_limiter.m_set_true_peak,
+                LimiterParamKeys.AUTO_RELEASE: self.__m_safety_limiter.m_set_auto_release,
             }
             if param_name in scalar_map:
                 res = scalar_map[param_name](value)
@@ -238,19 +240,6 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                     self.__m_apply_reaction_mode_defaults(parsed_mode)
                     self.__m_reaction_mode = parsed_mode
                 return super().m_set_parameter(param_name, parsed_mode.value)
-
-            if param_name in (LimiterParamKeys.TRUE_PEAK, LimiterParamKeys.AUTO_RELEASE):
-                parsed = DspValueValidator.s_ParseBool(value, LimiterConstants.MSG_INVALID_BOOL)
-                flag = parsed.m_get_data()
-                if parsed.m_is_err() or flag is None:
-                    return ServiceResult.s_Err(
-                        parsed.m_get_message(), code=parsed.m_get_code(), data=False
-                    )
-                if param_name == LimiterParamKeys.TRUE_PEAK:
-                    self.__m_safety_limiter.m_set_true_peak(flag)
-                else:
-                    self.__m_safety_limiter.m_set_auto_release(flag)
-                return super().m_set_parameter(param_name, flag)
 
             return super().m_set_parameter(param_name, value)
         except Exception as exc:

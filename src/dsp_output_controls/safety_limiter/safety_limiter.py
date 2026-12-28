@@ -198,33 +198,33 @@ class SafetyLimiter(ILevelStage):
         finally:
             pass
 
-    def m_set_true_peak(self, flag: object) -> bool:
+    def m_set_true_peak(self, flag: object) -> ServiceResult[bool]:
         """Enable or disable 4x True-Peak detection."""
         try:
-            parsed = DspValueValidator.s_ParseBool(flag)
+            parsed = DspValueValidator.s_ParseBool(flag, SafetyLimiterConstants.MSG_INVALID_SWITCH)
             enabled = parsed.m_get_data()
             if parsed.m_is_err() or enabled is None:
-                return False
+                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             if enabled != self.__m_geom.m_true_peak:
                 self.__m_geom.m_true_peak = enabled
                 self.__m_apply_geometry()
-            return True
-        except Exception:
-            return False
+            return ServiceResult.s_Ok(enabled)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc))
         finally:
             pass
 
-    def m_set_auto_release(self, flag: object) -> bool:
+    def m_set_auto_release(self, flag: object) -> ServiceResult[bool]:
         """Enable or disable dual-stage Program-Dependent Release."""
         try:
-            parsed = DspValueValidator.s_ParseBool(flag)
+            parsed = DspValueValidator.s_ParseBool(flag, SafetyLimiterConstants.MSG_INVALID_SWITCH)
             enabled = parsed.m_get_data()
             if parsed.m_is_err() or enabled is None:
-                return False
+                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             self.__m_auto_release = enabled
-            return True
-        except Exception:
-            return False
+            return ServiceResult.s_Ok(enabled)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc))
         finally:
             pass
 

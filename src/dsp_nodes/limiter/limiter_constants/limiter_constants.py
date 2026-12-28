@@ -42,5 +42,5 @@ class LimiterConstants:
     INITIAL_SCRATCH_CAPACITY: int = 1024
 
     MSG_INVALID_REACTION_MODE: str = "reactionMode must be 'fast' or 'smooth'"
-    MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
+    MSG_INVALID_BOOL: str = SafetyLimiterConstants.MSG_INVALID_SWITCH
 

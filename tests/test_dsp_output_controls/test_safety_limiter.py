@@ -131,8 +131,8 @@ class TestSafetyLimiter:
             assert limiter.m_set_release_ms(2.0).m_is_err()
             assert limiter.m_set_lookahead_ms(0.1).m_is_err()
             assert limiter.m_set_hold_ms(10.0).m_is_err()
-            assert limiter.m_set_true_peak("yes") is False
-            assert limiter.m_set_auto_release(1) is False
+            assert limiter.m_set_true_peak("yes").m_is_err()
+            assert limiter.m_set_auto_release(1).m_is_err()
             assert limiter.m_configure(0) is False
 
             dirty = np.array(
