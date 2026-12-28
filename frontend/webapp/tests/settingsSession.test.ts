@@ -1,7 +1,7 @@
 // What OK and Cancel of the settings page send, also when the values changed while the page was open.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, requests, settle, writes } from './appHarness.ts';
+import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
 
 const { bridge, globalState, popup } = await import('../src/workstation/wsState.ts');
 const { loadInitialState, refreshDspHealth } = await import('../src/workstation/wsBridge.ts');
@@ -24,6 +24,7 @@ async function okBodies(): Promise<Record<string, unknown>[]> {
 beforeEach(async () => {
   discardSettings();
   await settle();
+  resetPage();
   bridge.online = true;
   bridge.inputDevices = MICS;
   globalState.mic = 'Old mic';
@@ -126,7 +127,6 @@ test('loading the state leaves an open node dialog on its tab', async () => {
   popup.nodeType = null;
   await loadInitialState();
   assert.equal(popup.configMode, 'basic');
-  delete answers['GET /api/state'];
 });
 
 test('the total delay is rounded, and a dash while no sound runs', async () => {
@@ -136,5 +136,4 @@ test('the total delay is rounded, and a dash while no sound runs', async () => {
   answers['GET /api/state'] = { data: { voice_delay_ms: 0 } };
   await refreshDspHealth();
   assert.equal(bridge.voiceDelayText, '—');
-  delete answers['GET /api/state'];
 });

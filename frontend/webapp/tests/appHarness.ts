@@ -47,6 +47,25 @@ export async function settle(): Promise<boolean> {
   return true;
 }
 
+/** Records the request and gives the answer prepared for it. */
+async function fakeServer(path: string, init: { method: string; body?: string }) {
+  requests.push({ method: init.method, path, body: init.body ? JSON.parse(init.body) : null });
+  const answer = answers[`${init.method} ${path}`] ?? {};
+  const isAccepted = !answer.isRefused;
+  return {
+    ok: isAccepted,
+    status: isAccepted ? 200 : 400,
+    json: async () => ({ success: isAccepted, data: answer.data ?? {} }),
+  };
+}
+
+/** For the start of a test: nothing sent, no prepared answer, and the fake server answers again. */
+export function resetPage(): void {
+  requests.length = 0;
+  for (const key of Object.keys(answers)) delete answers[key];
+  globalThis.fetch = fakeServer as unknown as typeof fetch;
+}
+
 /** A toast's timer must not keep the test process alive. */
 function later(run: () => void, delayMs: number): NodeJS.Timeout {
   return setTimeout(run, delayMs).unref();
@@ -55,14 +74,5 @@ function later(run: () => void, delayMs: number): NodeJS.Timeout {
 Object.assign(globalThis, {
   window: { location: { hash: '' }, setTimeout: later, clearTimeout, setInterval: () => 0, clearInterval: () => {} },
   document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
-  fetch: async (path: string, init: { method: string; body?: string }) => {
-    requests.push({ method: init.method, path, body: init.body ? JSON.parse(init.body) : null });
-    const answer = answers[`${init.method} ${path}`] ?? {};
-    const isAccepted = !answer.isRefused;
-    return {
-      ok: isAccepted,
-      status: isAccepted ? 200 : 400,
-      json: async () => ({ success: isAccepted, data: answer.data ?? {} }),
-    };
-  },
+  fetch: fakeServer,
 });

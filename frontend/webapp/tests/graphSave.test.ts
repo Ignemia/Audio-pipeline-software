@@ -1,7 +1,7 @@
 // The graph follows the server: what it refuses does not stay on screen, what it takes leaves the preset.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, requests, settle, writes } from './appHarness.ts';
+import { answers, resetPage, settle, writes } from './appHarness.ts';
 
 const { activeNodes, bridge, globalState, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
 const { addNode, disconnectNode, removeNode, resetDefaultWiring, setNodeBypassed } = await import('../src/workstation/wsGraph.ts');
@@ -11,8 +11,7 @@ beforeEach(async () => {
   bridge.online = true;
   globalState.activeOverarching = 'close_balanced';
   nodeStates.gate.bypassed = false;
-  for (const key of Object.keys(answers)) delete answers[key];
-  requests.length = 0;
+  resetPage();
 });
 
 test('a node switched off leaves the application preset', async () => {

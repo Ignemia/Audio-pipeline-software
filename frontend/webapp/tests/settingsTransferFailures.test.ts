@@ -1,11 +1,10 @@
 // Every way an export or an import can fail ends in a message that says what happened.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import './appHarness.ts';
+import { resetPage } from './appHarness.ts';
 
 const { bridge, ui } = await import('../src/workstation/wsState.ts');
 const { exportSettings, importSettingsFile, buildReportChips, buildReportGroups, buildReportNotes } = await import('../src/workstation/wsSettingsTransfer.ts');
-const realFetch = globalThis.fetch;
 const realDocument = globalThis.document;
 
 /** A chosen file with this content; size is its length unless a test says otherwise. */
@@ -28,6 +27,7 @@ function serverIsGone(): void {
 const toast = (): [string, string] => [ui.toast.message, ui.toast.variant];
 
 beforeEach(() => {
+  resetPage();
   bridge.online = true;
   ui.importReport = null;
   ui.importReportOpen = false;
@@ -35,7 +35,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  globalThis.fetch = realFetch;
   globalThis.document = realDocument;
 });
 

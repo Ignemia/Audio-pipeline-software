@@ -1,21 +1,17 @@
 // What the panels learn about model files: their state, a download that cannot start, a server that is gone.
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
-import { answers, requests } from './appHarness.ts';
+import { beforeEach, test } from 'node:test';
+import { answers, requests, resetPage } from './appHarness.ts';
 
 const { downloadStateOf, fetchModelFile, fetchModelFiles, modelSize, requestModelDownload } = await import('../src/workstation/modelsApi.ts');
 const { denoiseStore, fetchDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseApi.ts');
 const { fetchModelStatus, isModelMissing, speechGateModel, startModelDownload } = await import('../src/workstation/speechGateModelApi.ts');
-const realFetch = globalThis.fetch;
 
 function serverIsGone(): void {
   globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
 }
 
-afterEach(() => {
-  globalThis.fetch = realFetch;
-  for (const key of Object.keys(answers)) delete answers[key];
-});
+beforeEach(resetPage);
 
 test('a model file is read with safe values', async () => {
   answers['GET /api/models/silero'] = { data: { state: 'failed', present: true, sha256_ok: false, size_bytes: 2097152, error: 'No network' } };
@@ -59,7 +55,7 @@ test('the denoise models carry the state of their files, and a lost server is ma
   assert.equal(await fetchDenoiseStatus(), true);
   assert.deepEqual([denoiseStore.status?.models[0].state, denoiseStore.status?.models[0].error], ['failed', 'Disk full']);
   answers['POST /api/models/dpdfnet2/download'] = { isRefused: true };
-  requests.length = 0;
+  requests.length = 0; // only what the download sends
   assert.equal(await startDenoiseDownload('dpdfnet2'), false);
   assert.equal(denoiseStore.message, 'The download could not start');
   assert.equal(requests[0].path, '/api/models/dpdfnet2/download');

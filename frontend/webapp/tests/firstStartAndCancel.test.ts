@@ -1,19 +1,17 @@
 // The first-start question, the settings notice, Cancel after a new microphone and the room calibration.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { answers, requests, settle, writes } from './appHarness.ts';
+import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
 
 const { bridge, globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { askOnFirstStart, closeProfiles, profileStore } = await import('../src/workstation/profilesApi.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { cancelNodePopup, handleInputMicChange, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { calibrateGateRoomFloor } = await import('../src/workstation/wsSync.ts');
-const realFetch = globalThis.fetch;
 const realTimeout = window.setTimeout;
 
 beforeEach(() => {
-  for (const key of Object.keys(answers)) delete answers[key];
-  requests.length = 0;
+  resetPage();
   bridge.online = true;
   profileStore.open = false;
   profileStore.current = '';
@@ -21,7 +19,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  globalThis.fetch = realFetch;
   window.setTimeout = realTimeout;
 });
 

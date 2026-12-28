@@ -2,7 +2,7 @@
 // neither its OK nor its Cancel may write the old values back.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, requests, settle, writes, type SentRequest } from './appHarness.ts';
+import { answers, requests, resetPage, settle, writes, type SentRequest } from './appHarness.ts';
 
 const { bridge, globalState, nodeStates, popup } = await import('../src/workstation/wsState.ts');
 const { loadInitialState, refreshDspHealth } = await import('../src/workstation/wsBridge.ts');
@@ -77,6 +77,7 @@ beforeEach(async () => {
   cancelNodePopup();
   discardSettings();
   await settle();
+  resetPage();
   bridge.online = true;
   bridge.inputDevices = MICS;
   globalState.mic = 'Old mic';
@@ -135,12 +136,11 @@ for (const [name, button] of BUTTONS) {
   });
 
   test(`${name} after the app restarted sends the new values, and the dialog keeps its tab`, async () => {
-    const instance = name === 'OK' ? 10 : 20;
-    answers['GET /api/state'] = { data: { instance } };
+    answers['GET /api/state'] = { data: { instance: 1 } };
     await loadInitialState();
     leaveGateDialogWaiting();
     setNodeConfigMode('adv');
-    answers['GET /api/state'] = { data: { instance: instance + 1, settings: REPLACED } };
+    answers['GET /api/state'] = { data: { instance: 2, settings: REPLACED } };
     await refreshDspHealth();
     await settle();
     delete answers['GET /api/state'];
