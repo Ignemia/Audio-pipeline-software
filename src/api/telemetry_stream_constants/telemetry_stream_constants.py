@@ -1,5 +1,7 @@
 """Route, event names, timing and capacity constants of the SSE telemetry stream."""
 
+from http import HTTPStatus
+
 
 class TelemetryStreamConstants:
     """Route, event names, timing and capacity constants of the SSE telemetry stream."""
@@ -13,9 +15,9 @@ class TelemetryStreamConstants:
     PACKET_VERSION: int = 1
     KEEPALIVE_COMMENT: str = "ping"
     THREAD_NAME: str = "SimplyVoiceTelemetryStreamPublisher"
-    HTTP_OK: int = 200
-    HTTP_FORBIDDEN: int = 403
-    HTTP_SERVICE_UNAVAILABLE: int = 503
+    HTTP_OK: int = HTTPStatus.OK
+    HTTP_FORBIDDEN: int = HTTPStatus.FORBIDDEN
+    HTTP_SERVICE_UNAVAILABLE: int = HTTPStatus.SERVICE_UNAVAILABLE
     MSG_FORBIDDEN: str = "Host or Origin not allowed for streaming endpoints"
     MSG_CAPACITY: str = "Telemetry stream client limit reached"
     MSG_CLOSED: str = "Telemetry stream channel closed"

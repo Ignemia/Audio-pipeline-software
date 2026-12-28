@@ -1,17 +1,19 @@
 """Encapsulated route paths, status codes, body size limits, and error strings."""
 
+from http import HTTPStatus
+
 
 class ApiRouteConstants:
     """Encapsulated route paths, status codes, body size limits, and error strings."""
 
     API_PREFIX: str = "/api/"
     MAX_BODY_BYTES: int = 1_048_576
-    HTTP_OK: int = 200
-    HTTP_BAD_REQUEST: int = 400
-    HTTP_NOT_FOUND: int = 404
-    HTTP_CONFLICT: int = 409
-    HTTP_METHOD_NOT_ALLOWED: int = 405
-    HTTP_INTERNAL_ERROR: int = 500
+    HTTP_OK: int = HTTPStatus.OK
+    HTTP_BAD_REQUEST: int = HTTPStatus.BAD_REQUEST
+    HTTP_NOT_FOUND: int = HTTPStatus.NOT_FOUND
+    HTTP_CONFLICT: int = HTTPStatus.CONFLICT
+    HTTP_METHOD_NOT_ALLOWED: int = HTTPStatus.METHOD_NOT_ALLOWED
+    HTTP_INTERNAL_ERROR: int = HTTPStatus.INTERNAL_SERVER_ERROR
     ROUTE_HEALTH: str = "/api/health"
     ROUTE_STATE: str = "/api/state"
     ROUTE_GLOBAL: str = "/api/global"

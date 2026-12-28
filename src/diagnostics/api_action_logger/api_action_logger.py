@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Mapping
+from http import HTTPStatus
 
 from src.diagnostics.enums import RuntimeLogSeverity
 from src.diagnostics.runtime_event_categorizer import RuntimeEventCategorizer
@@ -11,8 +12,8 @@ from src.diagnostics.runtime_log import RuntimeLog
 class ApiActionLogger:
     """Keeps the HTTP handler small: all request logging decisions live here."""
 
-    HTTP_SERVER_ERROR: int = 500
-    HTTP_CLIENT_ERROR: int = 400
+    HTTP_SERVER_ERROR: int = HTTPStatus.INTERNAL_SERVER_ERROR
+    HTTP_CLIENT_ERROR: int = HTTPStatus.BAD_REQUEST
     MS_FORMAT: str = ".1f"
 
     @staticmethod
