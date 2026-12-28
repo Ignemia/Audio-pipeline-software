@@ -623,6 +623,76 @@
         "\".txt\": \"text/plain; charset=utf-8\""
       ],
       "methods": []
+    },
+    {
+      "name": "AppTabs",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/AppTabs.vue",
+      "doc": "The main tabs: Graph view, Stats, Settings and Compare.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "StatsPage",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/StatsPage.vue",
+      "doc": "The Stats tab: tiles with the live numbers, blank when the server stops answering.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SettingsPage",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/SettingsPage.vue",
+      "doc": "The Settings tab; a small window shows one section at a time.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "AppStatusBar",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/AppStatusBar.vue",
+      "doc": "The one status bar: health, output peak, filter time and total delay.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ContextMenu",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/ContextMenu.vue",
+      "doc": "Draws the entries it is given and reports the chosen one.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SubTabs",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/panels/SubTabs.vue",
+      "doc": "The cards of a node in tabs, one slot per tab.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ComparePage",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/ComparePage.vue",
+      "doc": "The Compare tab: listen to a recording before and after the filters.",
+      "attributes": [],
+      "methods": []
     }
   ],
   "relations": [
@@ -811,7 +881,8 @@
       "files": [
         "frontend/webapp/src/components/AppTabs.vue",
         "frontend/webapp/src/components/StatsPage.vue",
-        "frontend/webapp/src/components/SettingsPage.vue"
+        "frontend/webapp/src/components/SettingsPage.vue",
+        "frontend/webapp/src/components/AppStatusBar.vue"
       ],
       "tests": [
         "T-GUI-06",
