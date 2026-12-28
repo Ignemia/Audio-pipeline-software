@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { HpfUiConstants } from '../../constants/dspUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
 import { setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
@@ -62,7 +63,7 @@ watch(() => props.s.cutoff, redraw);
           <span class="ra-param-name-wrap"><span>Cutoff Frequency</span><HelpBtn k="hpf_cutoff" /></span>
           <span id="val-hpf-cut" class="ra-param-val">{{ s.cutoff }} Hz</span>
         </div>
-        <input type="range" class="ra-param-slider" min="20" max="300" step="5" :value="s.cutoff" @input="s.cutoff = parseInt(val($event))">
+        <input type="range" class="ra-param-slider" :min="HpfUiConstants.MIN_CUTOFF_HZ" :max="HpfUiConstants.MAX_CUTOFF_HZ" step="5" :value="s.cutoff" @input="s.cutoff = parseInt(val($event))">
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">

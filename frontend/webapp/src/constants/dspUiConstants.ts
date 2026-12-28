@@ -39,6 +39,21 @@ export class AecUiConstants {
  *   DSP health : src/audio/engine.py AudioEngineService.get_dsp_health(),
  *                src/dsp_core/node_fault_state.py NodeFaultState.to_dict()
  * ========================================================================= */
+/** High-pass popup: the cutoff slider and the curve sketch (pixel values) share these. */
+export class HpfUiConstants {
+  static MIN_CUTOFF_HZ = 20;
+  static MAX_CUTOFF_HZ = 300;
+  static DEFAULT_CUTOFF_HZ = 85;
+
+  static CURVE_WIDTH_SHARE = 0.7;
+  static CURVE_LEFT_PX = 20;
+  static CURVE_LINE_PX = 2.5;
+  static STOP_BAND_BOTTOM_PX = 8;
+  static KNEE_BOTTOM_PX = 10;
+  static PASS_BAND_TOP_PX = 30;
+  static CUTOFF_DASH_PX = 3;
+}
+
 export class CompressorUiConstants {
   // Parameter ranges (CompressorConstants MIN_*/MAX_*)
   static MIN_THRESH_DB = -60.0;

@@ -1,7 +1,8 @@
 // High-pass popup curve sketch.
+import { HpfUiConstants } from '../constants/dspUiConstants.ts';
 import { HPF_THEME } from './eqTheme.ts';
 
-export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff = 85): void {
+export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff = HpfUiConstants.DEFAULT_CUTOFF_HZ): void {
   const parent = canvas ? canvas.parentElement : null;
   const ctx = canvas ? canvas.getContext('2d') : null;
   if (!canvas || !parent || !ctx) return;
@@ -11,16 +12,17 @@ export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff = 85): voi
   canvas.height = h;
   ctx.fillStyle = HPF_THEME.background;
   ctx.fillRect(0, 0, w, h);
-  const cx = (cutoff / 300) * (w * 0.7) + 20;
+  const cx = (cutoff / HpfUiConstants.MAX_CUTOFF_HZ) * (w * HpfUiConstants.CURVE_WIDTH_SHARE) + HpfUiConstants.CURVE_LEFT_PX;
+  const top = HpfUiConstants.PASS_BAND_TOP_PX;
   ctx.strokeStyle = HPF_THEME.curve;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = HpfUiConstants.CURVE_LINE_PX;
   ctx.beginPath();
-  ctx.moveTo(0, h - 8);
-  ctx.quadraticCurveTo(cx - 20, h - 10, cx, 30);
-  ctx.lineTo(w, 30);
+  ctx.moveTo(0, h - HpfUiConstants.STOP_BAND_BOTTOM_PX);
+  ctx.quadraticCurveTo(cx - HpfUiConstants.CURVE_LEFT_PX, h - HpfUiConstants.KNEE_BOTTOM_PX, cx, top);
+  ctx.lineTo(w, top);
   ctx.stroke();
   ctx.strokeStyle = HPF_THEME.cutoffLine;
-  ctx.setLineDash([3, 3]);
+  ctx.setLineDash([HpfUiConstants.CUTOFF_DASH_PX, HpfUiConstants.CUTOFF_DASH_PX]);
   ctx.beginPath();
   ctx.moveTo(cx, 0);
   ctx.lineTo(cx, h);
