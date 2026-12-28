@@ -10,10 +10,8 @@
 
 .ra-review-content {
   display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
+  ra-fill-column()
   gap: 12px;
-  min-height: 0;
 }
 
 .ra-empty-state {
@@ -110,9 +108,7 @@
   background: transparent;
   color: var(--text-muted);
   font: 700 11px/1 var(--font-ui);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  ra-ellipsis()
   cursor: pointer;
 }
 
@@ -208,9 +204,7 @@
   font-size: 14px;
   font-weight: 700;
   color: var(--text-on-accent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  ra-ellipsis()
 }
 
 .ra-dl-link {
@@ -309,18 +303,14 @@
   color: var(--text-muted);
   margin-bottom: 5px;
   font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  ra-ellipsis()
 }
 
 .ra-kpi-val {
   font-size: 14px;
   font-weight: 700;
   color: var(--text-on-accent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  ra-ellipsis()
 }
 
 // Names are longer than numbers
@@ -397,9 +387,7 @@
 .ra-snap-params {
   font-size: 10.5px;
   color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  ra-ellipsis()
 }
 
 // A narrower window: three numbers in a row, and the track heads drop their words so the names fit.

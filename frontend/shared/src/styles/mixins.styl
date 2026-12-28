@@ -36,3 +36,17 @@ ra-mono-readout() {
   font-family: var(--ra-font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+// One line that ends in dots where the room ends
+ra-ellipsis() {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// A column that takes what its column parent leaves and lets its own content scroll or shrink
+ra-fill-column() {
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}

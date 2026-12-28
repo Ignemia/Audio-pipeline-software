@@ -89,9 +89,7 @@ $list-min-height = 168px
     font: inherit;
     letter-spacing: inherit;
     text-align: left;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    ra-ellipsis()
   }
 
   // :root: the open box wins over a screen's own border colour.
@@ -171,9 +169,7 @@ $list-min-height = 168px
   select option {
     display: block;
     flex: none;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    ra-ellipsis()
     min-height: 28px;
     padding: 0 $option-pad;
     border-radius: 0;

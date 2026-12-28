@@ -2,9 +2,7 @@
 
 .ra-compare-page {
   display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-height: 0;
+  ra-fill-column()
   background: var(--bg-window);
 }
 
@@ -104,10 +102,8 @@
 // Only this list grows without end, so only it scrolls.
 .ra-takes-list {
   display: flex;
-  flex-direction: column;
+  ra-fill-column()
   gap: 8px;
-  flex: 1 1 0;
-  min-height: 0;
   overflow-y: auto;
   margin: 0 -6px 0 0;
   padding: 1px 6px 1px 1px;
@@ -161,9 +157,7 @@
   font-size: 12.5px;
   font-weight: 700;
   color: var(--text-on-accent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  ra-ellipsis()
 }
 
 .ra-take-delete-btn {
@@ -201,9 +195,7 @@
   font-size: 10px;
   color: var(--text-dim);
   margin-top: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  ra-ellipsis()
 }
 
 // --text-dim is too faint on the tint of the selected take
