@@ -136,13 +136,9 @@ This document provides step-by-step manual testing verification procedures cover
 **Objective**: Verify the server blocks directory traversal attempts and returns HTTP 404.
 
 ### Steps:
-In PowerShell, execute requests attempting to escape `frontend/webapp/dist/`:
+In PowerShell, send a request that tries to escape `frontend/webapp/dist/`. Use `curl.exe --path-as-is`: `Invoke-WebRequest` shortens `/../../pyproject.toml` to `/pyproject.toml` before it sends it, so the guard would never see it.
 ```powershell
-try {
-    Invoke-WebRequest -Uri "http://127.0.0.1:9090/../../pyproject.toml"
-} catch {
-    $_.Exception.Response.StatusCode.value__
-}
+curl.exe --path-as-is -s -o NUL -w "%{http_code}" "http://127.0.0.1:9090/../../pyproject.toml"
 ```
 
 ### Expected Results:
