@@ -103,9 +103,10 @@ class DspEventDrain:
                 if not batch:
                     break
                 events.extend(batch)
-            for code, slot, a, b, t_ns in events:
-                is_exception = code == DspEventCode.NODE_EXCEPTION and b >= 0
-                exc_obj = DspLog.s_GetObjectRing().m_take(int(b)) if is_exception else None
+            for code, slot, first_value, second_value, t_ns in events:
+                is_exception = code == DspEventCode.NODE_EXCEPTION and second_value >= 0
+                exception_slot = int(second_value) if is_exception else -1
+                exc_obj = DspLog.s_GetObjectRing().m_take(exception_slot) if is_exception else None
                 exc = exc_obj if isinstance(exc_obj, BaseException) else None
                 key = (code, slot)
                 window = self.__m_windows.get(key)
@@ -121,7 +122,7 @@ class DspEventDrain:
                 window[self.WINDOW_EMITTED_IDX] += 1
                 severity, template = DspEventCatalog.s_Get(code)
                 name = DspLog.s_GetComponents().m_get_name(slot)
-                text = template.format(a=a, b=b, code=code)
+                text = template.format(a=first_value, b=second_value, code=code)
                 if self.__m_emit(int(severity), f"{name}: {text}", name, exc, t_ns):
                     written += 1
                 self.__m_drained += 1

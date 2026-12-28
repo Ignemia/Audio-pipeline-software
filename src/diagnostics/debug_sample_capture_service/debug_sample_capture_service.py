@@ -109,11 +109,11 @@ class DebugSampleCaptureService(IAudioTapSink):
                 return False
             buf = self.__m_buffers[slot]
             pos = self.__m_positions[slot]
-            n = min(block.shape[0], buf.shape[0] - pos)
-            if n <= 0:
+            copy_count = min(block.shape[0], buf.shape[0] - pos)
+            if copy_count <= 0:
                 return False
-            buf[pos : pos + n] = block[:n]
-            self.__m_positions[slot] = pos + n
+            buf[pos : pos + copy_count] = block[:copy_count]
+            self.__m_positions[slot] = pos + copy_count
             return True
         except Exception:
             return False
