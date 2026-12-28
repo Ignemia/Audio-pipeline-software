@@ -48,7 +48,8 @@ class SettingsSchemaConstants:
     CORRUPT_SUFFIX_PREFIX: str = ".corrupt."
     ENV_CONFIG_DIR: str = "SIMPLY_VOICE_CONFIG_DIR"
     FORMER_ENV_CONFIG_DIR: str = "RESONANT_AUDIO_CONFIG_DIR"  # read when the new one is not set
-    MAX_SETTINGS_FILE_BYTES: int = 2_097_152
+    MAX_SETTINGS_FILE_MIB: int = 2
+    MAX_SETTINGS_FILE_BYTES: int = MAX_SETTINGS_FILE_MIB * 1_048_576
     JSON_INDENT: int = 2
     AUTOSAVE_DEBOUNCE_SEC: float = 0.25
 

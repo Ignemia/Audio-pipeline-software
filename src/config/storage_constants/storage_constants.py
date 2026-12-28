@@ -1,5 +1,7 @@
 """OS environment keys, file encoding, retry policy, and storage diagnostic messages."""
 
+from src.config.settings_schema_constants import SettingsSchemaConstants
+
 
 class StorageConstants:
     """OS environment keys, file encoding, retry policy, and storage diagnostic messages."""
@@ -37,7 +39,8 @@ class StorageConstants:
         "next start, or it uses them instead of your settings"
     )
     MSG_FOLDER_FILE_TOO_LARGE: str = (
-        "Settings folder file '{name}' exceeds 2 MiB size limit"
+        "Settings folder file '{name}' exceeds "
+        f"{SettingsSchemaConstants.MAX_SETTINGS_FILE_MIB} MiB size limit"
     )
     MSG_DIR_CREATED: str = "Settings directory ready"
     MSG_DIR_CREATE_ERR: str = "Unable to create config directory"
@@ -79,7 +82,9 @@ class StorageConstants:
     MSG_SAVED_OK: str = "Settings saved atomically to local storage"
     MSG_DELETED_OK: str = "Settings files deleted"
     MSG_DELETE_ERR: str = "Failed deleting settings files"
-    MSG_FILE_TOO_LARGE: str = "Settings file exceeds 2 MiB size limit"
+    MSG_FILE_TOO_LARGE: str = (
+        f"Settings file exceeds {SettingsSchemaConstants.MAX_SETTINGS_FILE_MIB} MiB size limit"
+    )
     MSG_INVALID_JSON: str = "Settings file is not valid JSON"
     MSG_NON_FINITE_JSON: str = "Settings file contains unsupported NaN or Infinity token"
     MSG_SET_ASIDE_FAILED: str = "The settings file of a newer version could not be renamed"
