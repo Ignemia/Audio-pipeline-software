@@ -40,7 +40,7 @@ def Save_Old_Settings(user_folder: Path) -> Path:
 def User_Folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Send every per-user folder of the operating system to a temporary one."""
     try:
-        monkeypatch.setattr(sys, "platform", StorageConstants.PLATFORM_WIN32)
+        monkeypatch.setattr(sys, "platform", "win32")
         monkeypatch.setenv(StorageConstants.ENV_LOCALAPPDATA, str(tmp_path))
         monkeypatch.delenv(SettingsSchemaConstants.ENV_CONFIG_DIR, raising=False)
         monkeypatch.delenv(SettingsSchemaConstants.FORMER_ENV_CONFIG_DIR, raising=False)

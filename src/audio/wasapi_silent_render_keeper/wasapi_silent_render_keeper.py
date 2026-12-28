@@ -8,7 +8,7 @@ from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_silent_render_keeper.utils import Audio_Resolve_Render_Client
 from src.dsp_core import ServiceResult
-from src.win32 import ComGuardConstants, WindowsComApartmentScope
+from src.win32 import WindowsComApartmentScope
 
 
 class WasapiSilentRenderKeeper:
@@ -41,7 +41,7 @@ class WasapiSilentRenderKeeper:
     def m_start(self) -> ServiceResult[bool]:
         """Initialize and start shared-mode silent render client on target render endpoint."""
         try:
-            if sys.platform != ComGuardConstants.PLATFORM_WIN32:
+            if sys.platform != "win32":
                 return ServiceResult.s_Err(
                     WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
                 )

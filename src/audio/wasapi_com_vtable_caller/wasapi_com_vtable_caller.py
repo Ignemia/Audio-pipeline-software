@@ -5,7 +5,7 @@ import sys
 
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.dsp_core import ServiceResult, StatusCode
-from src.win32 import ComGuardConstants, ComMethodCaller, GuidStruct
+from src.win32 import ComMethodCaller, GuidStruct
 
 
 class WasapiComVtableCaller(ComMethodCaller):
@@ -25,7 +25,7 @@ class WasapiComVtableCaller(ComMethodCaller):
     def s_CreateDeviceEnumerator() -> ServiceResult[ctypes.c_void_p]:
         """CoCreateInstance(CLSID_MMDeviceEnumerator, IID_IMMDeviceEnumerator)."""
         try:
-            if sys.platform != ComGuardConstants.PLATFORM_WIN32:
+            if sys.platform != "win32":
                 return ServiceResult.s_Err(
                     WasapiLoopbackConstants.MSG_WINDOWS_ONLY, code=StatusCode.ERROR
                 )

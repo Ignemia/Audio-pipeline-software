@@ -28,7 +28,7 @@ class SettingsPathResolver:
             if chosen is not None:
                 return chosen
             name = SettingsSchemaConstants.APP_DIR_NAME
-            if sys.platform == StorageConstants.PLATFORM_WIN32:
+            if sys.platform == "win32":
                 return SettingsPathResolver.c_PlatformDir(name)
             return (Path.home() / f"{StorageConstants.HOME_DIR_PREFIX}{name}").resolve()
         except Exception as exc:
@@ -47,7 +47,7 @@ class SettingsPathResolver:
             former = SettingsPathResolver.c_PlatformDir(
                 SettingsSchemaConstants.FORMER_APP_DIR_NAME
             )
-            if sys.platform == StorageConstants.PLATFORM_WIN32:
+            if sys.platform == "win32":
                 return (former,)
             current = SettingsPathResolver.c_PlatformDir(SettingsSchemaConstants.APP_DIR_NAME)
             return (current, former)
@@ -77,7 +77,7 @@ class SettingsPathResolver:
     def c_PlatformDir(app_dir_name: str) -> Path:
         """Return the folder the operating system's own convention gives this application name."""
         try:
-            if sys.platform == StorageConstants.PLATFORM_WIN32:
+            if sys.platform == "win32":
                 base_str = (
                     os.environ.get(StorageConstants.ENV_LOCALAPPDATA, "").strip()
                     or os.environ.get(StorageConstants.ENV_APPDATA, "").strip()

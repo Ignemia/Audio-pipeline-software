@@ -13,7 +13,7 @@ from src.audio.wasapi_loopback_enumerator.utils import (
     Audio_Read_Friendly_Name,
 )
 from src.dsp_core import ServiceResult
-from src.win32 import ComGuardConstants, WindowsComApartmentScope
+from src.win32 import WindowsComApartmentScope
 
 
 class WasapiLoopbackEnumerator:
@@ -22,7 +22,7 @@ class WasapiLoopbackEnumerator:
     def m_enumerate_render_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
         """Query active Windows render endpoints safely inside WindowsComApartmentScope."""
         try:
-            if sys.platform != ComGuardConstants.PLATFORM_WIN32:
+            if sys.platform != "win32":
                 return ServiceResult.s_Ok([])
 
             with WindowsComApartmentScope():
@@ -101,7 +101,7 @@ class WasapiLoopbackEnumerator:
     def m_get_default_endpoint_id(self) -> str:
         """Return the ID of the default speaker without scanning the others ('' if unknown)."""
         try:
-            if sys.platform != ComGuardConstants.PLATFORM_WIN32:
+            if sys.platform != "win32":
                 return ""
             with WindowsComApartmentScope():
                 enum_ptr = WasapiComVtableCaller.s_CreateDeviceEnumerator().m_get_data()

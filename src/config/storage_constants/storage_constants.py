@@ -9,7 +9,6 @@ class StorageConstants:
     ENV_LOCALAPPDATA: str = "LOCALAPPDATA"
     ENV_APPDATA: str = "APPDATA"
     ENV_XDG_CONFIG_HOME: str = "XDG_CONFIG_HOME"
-    PLATFORM_WIN32: str = "win32"
     PLATFORM_DARWIN: str = "darwin"
     MACOS_DIR_LIBRARY: str = "Library"
     MACOS_DIR_APP_SUPPORT: str = "Application Support"

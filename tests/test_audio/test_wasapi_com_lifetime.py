@@ -18,7 +18,6 @@ from src.audio.wasapi_loopback_stream import utils as stream_utils
 from src.audio.wasapi_loopback_stream import wasapi_loopback_stream as stream_mod
 from src.audio.wasapi_silent_render_keeper import wasapi_silent_render_keeper as keeper_mod
 from src.dsp_core import ServiceResult
-from src.win32 import ComGuardConstants
 
 
 class TestWasapiComLifetime:
@@ -47,7 +46,7 @@ class TestWasapiComLifetime:
                     events.append(f"release:{ptr.value}")
                 return True
 
-            monkeypatch.setattr(stream_mod.sys, "platform", ComGuardConstants.PLATFORM_WIN32)
+            monkeypatch.setattr(stream_mod.sys, "platform", "win32")
             monkeypatch.setattr(stream_mod, "WindowsComApartmentScope", _fake_scope)
             monkeypatch.setattr(
                 WasapiComVtableCaller,
@@ -97,7 +96,7 @@ class TestWasapiComLifetime:
                 """Return a failing HRESULT to short-circuit enumeration."""
                 return -1
 
-            monkeypatch.setattr(enum_mod.sys, "platform", ComGuardConstants.PLATFORM_WIN32)
+            monkeypatch.setattr(enum_mod.sys, "platform", "win32")
             monkeypatch.setattr(enum_mod, "WindowsComApartmentScope", _fake_scope)
             monkeypatch.setattr(
                 WasapiComVtableCaller,
@@ -147,7 +146,7 @@ class TestWasapiComLifetime:
                     events.append(f"release:{ptr.value}")
                 return True
 
-            monkeypatch.setattr(keeper_mod.sys, "platform", ComGuardConstants.PLATFORM_WIN32)
+            monkeypatch.setattr(keeper_mod.sys, "platform", "win32")
             monkeypatch.setattr(keeper_mod, "WindowsComApartmentScope", _fake_scope)
             monkeypatch.setattr(
                 WasapiComVtableCaller,

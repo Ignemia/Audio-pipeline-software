@@ -24,7 +24,7 @@ from src.audio.wasapi_loopback_stream.utils import (
 )
 from src.audio.wasapi_silent_render_keeper import WasapiSilentRenderKeeper
 from src.dsp_core import DspBaseConstants, ServiceResult
-from src.win32 import ComGuardConstants, WindowsComApartmentScope
+from src.win32 import WindowsComApartmentScope
 
 
 class WasapiLoopbackStream(ILoopbackStream):
@@ -88,7 +88,7 @@ class WasapiLoopbackStream(ILoopbackStream):
     def m_open(self) -> ServiceResult[bool]:
         """Initialize shared-mode WASAPI loopback with fallback and QPC period probe."""
         try:
-            if sys.platform != ComGuardConstants.PLATFORM_WIN32:
+            if sys.platform != "win32":
                 return ServiceResult.s_Err(
                     WasapiLoopbackConstants.MSG_LOOPBACK_NON_WIN, data=False
                 )
