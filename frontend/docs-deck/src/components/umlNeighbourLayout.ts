@@ -28,6 +28,8 @@ export interface UmlLink {
   x2: number;
   y2: number;
   kind: ClassEdgeKind;
+  /** The relation in words, shown when the pointer rests on the line. */
+  title: string;
 }
 
 export interface UmlColumnHead {
@@ -66,6 +68,7 @@ function linkBetween(source: UmlBox, target: UmlBox, kind: ClassEdgeKind): UmlLi
     x2: target.x + (rightwards ? 0 : UML_BOX_W),
     y2: target.y + UML_BOX_H / 2,
     kind,
+    title: `${source.cls.name} ${kind === 'inherits' ? 'builds on' : 'uses'} ${target.cls.name}`,
   };
 }
 

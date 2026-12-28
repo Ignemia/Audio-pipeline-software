@@ -134,8 +134,8 @@ watch(
 
 onMounted(async () => {
   await nextTick();
+  // without a named module the map stays at full size, where its names can be read
   if (props.selectedMod && !unknownMod.value) await focusModule(props.selectedMod);
-  else fitAll();
 });
 </script>
 
@@ -143,7 +143,7 @@ onMounted(async () => {
   <section class="ra-modcanvas">
     <div class="ra-modcanvas__toolbar">
       <strong>Module Flow</strong>
-      <span class="ra-text-dim">{{ visibleModules.length }} modules · drag to pan · scroll to zoom · click a module to see its classes</span>
+      <span class="ra-text-dim">{{ visibleModules.length }} modules · drag to pan · scroll to zoom · Fit shows all · click a module to see its classes</span>
       <span class="ra-modcanvas__spacer" />
       <input
         v-model="search"

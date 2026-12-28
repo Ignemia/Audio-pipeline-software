@@ -20,6 +20,7 @@ const BOX_NAME_Y = 18;
 const BOX_META_Y = 34;
 const BOX_NAME_CHARS = 22;
 const HEAD_Y = 16;
+const ARROW_KINDS = ['inherits', 'uses'] as const;
 
 const showAll = ref(false);
 watch(
@@ -52,6 +53,21 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
     :start-fitted="!showAll"
     wheel-needs-ctrl
   >
+    <defs>
+      <marker
+        v-for="kind in ARROW_KINDS"
+        :id="`ra-uml-arrow-${kind}`"
+        :key="kind"
+        viewBox="0 0 10 10"
+        refX="9"
+        refY="5"
+        markerWidth="6"
+        markerHeight="6"
+        orient="auto"
+      >
+        <path d="M 0 0 L 10 5 L 0 10 z" class="ra-uml-arrow" :class="`is-${kind}`" />
+      </marker>
+    </defs>
     <text v-for="head in picture.heads" :key="head.label" :x="head.x" :y="HEAD_Y" class="ra-uml-box__meta">
       {{ head.label }}
     </text>
@@ -64,7 +80,10 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
       :y2="link.y2"
       class="ra-uml-link"
       :class="`is-${link.kind}`"
-    />
+      :marker-end="`url(#ra-uml-arrow-${link.kind})`"
+    >
+      <title>{{ link.title }}</title>
+    </line>
     <g
       v-for="node in picture.nodes"
       :key="node.cls.id"
@@ -77,6 +96,7 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
       @keydown.enter="openNeighbour(node.cls, false)"
       @keydown.space.prevent="openNeighbour(node.cls, false)"
     >
+      <title>{{ node.cls.name }}{{ node.cls.doc ? `: ${node.cls.doc}` : '' }}</title>
       <rect :x="node.x" :y="node.y" :width="UML_BOX_W" :height="UML_BOX_H" rx="7" />
       <text :x="node.x + BOX_TEXT_X" :y="node.y + BOX_NAME_Y" class="ra-uml-box__name">
         {{ truncate(node.cls.name, BOX_NAME_CHARS) }}
@@ -87,5 +107,6 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
   <div class="ra-legend">
     <span class="ra-legend__item is-inherits">builds on (inherits)</span>
     <span class="ra-legend__item is-uses">uses (dashed)</span>
+    <span>an arrow points to the class that is used or built on</span>
   </div>
 </template>

@@ -16,6 +16,9 @@ const BEND_INSET = 20;
 const SAME_COL_BEND = 18;
 const LABEL_GAP = 4;
 const SIDE_ROOM = 40;
+/** How close a line between two columns may pass a box, and how far parallel ones are apart. */
+const CHANNEL_CLEARANCE = 4;
+const CHANNEL_SPREAD = 3;
 export const PLAN_VIEW_MAX_H = 560;
 const CHANGE_RANK: Record<string, number> = { new: 0, edit: 1, existing: 2 };
 
@@ -60,6 +63,45 @@ function layerIndex(layer: string, order: readonly string[]): number {
   return idx >= 0 ? idx : order.length;
 }
 
+/** The height nearest to `wanted` at which a line crosses these boxes without touching one. */
+function freeHeightNear(crossed: PlanBox[], wanted: number): number {
+  /** True when a line at this height stays clear of every crossed box. */
+  const isFree = (height: number): boolean =>
+    crossed.every((box) => height < box.y - CHANNEL_CLEARANCE || height > box.y + box.h + CHANNEL_CLEARANCE);
+  const beside = crossed.flatMap((box) => [box.y - ROW_GAP / 2, box.y + box.h + ROW_GAP / 2]);
+  const free = [wanted, ...beside].filter(isFree);
+  return free.sort((left, right) => Math.abs(left - wanted) - Math.abs(right - wanted))[0] ?? wanted;
+}
+
+/**
+ * The path of one relation: out of the source, up or down in the gap between columns, into the
+ * target. Across further columns it runs through a gap between their boxes.
+ */
+function routeRelation(rel: PlanRelation, index: number, boxes: ReadonlyMap<string, PlanBox>): PlanEdgePath | null {
+  const sourceBox = boxes.get(rel.src);
+  const targetBox = boxes.get(rel.dst);
+  if (!sourceBox || !targetBox) return null;
+  const lane = (index % LANES) * LANE_STEP;
+  const sourceY = sourceBox.y + sourceBox.h / 2;
+  const targetY = targetBox.y + targetBox.h / 2;
+  const side = Math.sign(targetBox.x - sourceBox.x);
+  const startX = sourceBox.x + (side < 0 ? 0 : sourceBox.w);
+  const endX = targetBox.x + (side > 0 ? 0 : targetBox.w);
+  const bend = side === 0 ? SAME_COL_BEND + lane : side * (COL_GAP / 2 - BEND_INSET + lane);
+  const bendX = startX + bend;
+  let path = `M${startX},${sourceY} H${bendX}`;
+  let turnY = targetY;
+  if (Math.abs(targetBox.x - sourceBox.x) > COL_WIDTH + COL_GAP) {
+    const low = Math.min(sourceBox.x, targetBox.x);
+    const high = Math.max(sourceBox.x, targetBox.x);
+    const crossed = [...boxes.values()].filter((box) => box.x > low && box.x < high);
+    turnY = freeHeightNear(crossed, targetY) + ((index % 3) - 1) * CHANNEL_SPREAD;
+    path += ` V${turnY} H${endX - bend}`;
+  }
+  path += ` V${targetY} H${endX}`;
+  return { rel, d: path, labelX: bendX + LABEL_GAP, labelY: (sourceY + turnY) / 2, kind: rel.kind };
+}
+
 /** Places the planned classes in one column per layer and routes their relations. */
 export function layoutPlanDiagram(
   classes: PlanClass[],
@@ -89,34 +131,9 @@ export function layoutPlanDiagram(
     }
     height = Math.max(height, y);
   }
-  const edges: PlanEdgePath[] = [];
-  relations.forEach((rel, i) => {
-    const sourceBox = boxes.get(rel.src);
-    const targetBox = boxes.get(rel.dst);
-    if (!sourceBox || !targetBox) return;
-    const lane = (i % LANES) * LANE_STEP;
-    const sourceY = sourceBox.y + sourceBox.h / 2;
-    const targetY = targetBox.y + targetBox.h / 2;
-    let path: string;
-    let labelX: number;
-    if (targetBox.x > sourceBox.x) {
-      const startX = sourceBox.x + sourceBox.w;
-      const bendX = startX + COL_GAP / 2 - BEND_INSET + lane;
-      path = `M${startX},${sourceY} H${bendX} V${targetY} H${targetBox.x}`;
-      labelX = bendX + LABEL_GAP;
-    } else if (targetBox.x < sourceBox.x) {
-      const startX = sourceBox.x;
-      const bendX = startX - COL_GAP / 2 + BEND_INSET - lane;
-      path = `M${startX},${sourceY} H${bendX} V${targetY} H${targetBox.x + targetBox.w}`;
-      labelX = bendX + LABEL_GAP;
-    } else {
-      const startX = sourceBox.x + sourceBox.w;
-      const bendX = startX + SAME_COL_BEND + lane;
-      path = `M${startX},${sourceY} H${bendX} V${targetY} H${targetBox.x + targetBox.w}`;
-      labelX = bendX + LABEL_GAP;
-    }
-    edges.push({ rel, d: path, labelX, labelY: (sourceY + targetY) / 2, kind: rel.kind });
-  });
+  const edges = relations
+    .map((rel, index) => routeRelation(rel, index, boxes))
+    .filter((edge): edge is PlanEdgePath => Boolean(edge));
   const width = PAD * 2 + columns.length * COL_WIDTH + Math.max(0, columns.length - 1) * COL_GAP + SIDE_ROOM;
   return { boxes: [...boxes.values()], edges, columns, width, height: height + PAD };
 }
