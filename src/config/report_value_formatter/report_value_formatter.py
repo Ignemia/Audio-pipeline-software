@@ -21,7 +21,7 @@ class ReportValueFormatter:
 
     @staticmethod
     def s_DescribeShape(raw: object) -> str:
-        """Name the JSON shape actually present instead of dumping a nested payload."""
+        """Name the shape of an object, array, boolean or null; cut a text or number to length."""
         try:
             if raw is None:
                 return ImportReportConstants.NULL_LABEL
@@ -49,7 +49,10 @@ class ReportValueFormatter:
 
     @staticmethod
     def s_DescribeDirection(parsed: object, clamped: object) -> str:
-        """Return whether a numeric value was raised up to or pushed down to its bound."""
+        """Return "below" when the value was under its clamped one, otherwise "above".
+
+        "above" is also the answer for equal or unreadable values.
+        """
         try:
             parsed_num = NumericClampHelper.s_ParseFloat(parsed)
             clamped_num = NumericClampHelper.s_ParseFloat(clamped)

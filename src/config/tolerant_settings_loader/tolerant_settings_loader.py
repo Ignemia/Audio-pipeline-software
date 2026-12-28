@@ -61,7 +61,7 @@ class TolerantSettingsLoader:
         current: UserSettingsDocument,
         report: SettingsImportReport,
     ) -> ServiceResult[UserSettingsDocument]:
-        """Migrate, merge, clamp and report; only a future schema_version refuses the file."""
+        """Migrate, merge, clamp, report; refuse a non-object root or a newer schema_version."""
         try:
             if not isinstance(raw, dict):
                 report.m_record(

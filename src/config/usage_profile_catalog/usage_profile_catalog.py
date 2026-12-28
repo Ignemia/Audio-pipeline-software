@@ -79,7 +79,7 @@ class UsageProfileCatalog:
 
     @staticmethod
     def c_Denoise(preset: DenoisePresetId) -> dict[str, object]:
-        """Return the strength of a preset."""
+        """Return the limit and the name of a denoise preset."""
         try:
             return {
                 DenoiseParamKeys.LIMIT: DenoisePresetCatalog.LIMITS_DB[preset],

@@ -80,7 +80,7 @@ class ImportFieldDomain:
 
     @staticmethod
     def s_Text(allows_none: bool = False) -> "ImportFieldDomain":
-        """Build a text domain, optionally nullable as active_preset and device index are."""
+        """Build a text domain, optionally nullable as active_preset is."""
         try:
             return ImportFieldDomain(kind=ImportFieldKind.STRING, allows_none=allows_none)
         except Exception as exc:
