@@ -462,27 +462,39 @@ simply-voice/
 ├── RUST_MIGRATION_GUIDE.md     # Rust blueprint (documentation only)
 ├── AGENTS.md                   # Binding agent/architecture rules
 ├── CONTRIBUTING.md
-├── requirements*.txt           # runtime, dev, CI, training
+├── BACKLOG.md                  # Finished work whose manual tests were deferred
+├── LICENSE                     # AGPL-3.0-or-later
+├── LICENSING.md
+├── THIRD_PARTY_NOTICES.md
+├── requirements*.txt           # runtime, dev, CI, training, Intel NPU
+├── setup.ps1 / setup.sh        # .venv, dependencies and model downloads
+├── run.ps1 / run.sh            # Start, restart, status and logs of the background server
+├── stop.ps1 / stop.sh
 ├── pyproject.toml              # Ruff / Pyrefly / pytest config
 ├── Dockerfile                  # base -> test / runtime stages
 ├── docker-compose.yml          # app, app-test-env, tests, sca services
 ├── docker-compose.wslg.yml     # opt-in WSLg PulseAudio bridge (PULSE_SERVER + /mnt/wslg)
 ├── .github/workflows/tests.yml # CI: lint, Windows py3.12–3.14 required (3.15 + Ubuntu informational), docs drift, frontend
 ├── .gitlab-ci.yml              # SCA + test stages
+├── .githooks/                  # pre-commit gate, switched on by setup --dev
+├── docker/                     # entrypoint and PulseAudio settings of the image
 ├── main.py                     # Entry point (starts the audio engine and the HTTP server)
 ├── frontend/
-│   ├── shared/                 # Shared Stylus tokens/mixins and UI primitives
-│   ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation; built dist/ is served by main.py
-│   └── docs-deck/              # 6-page documentation deck; builds into docs/plans/
+│   ├── shared/                 # @simply-voice/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
+│   ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation UI + A/B review -> dist/ (HTTP static root)
+│   └── docs-deck/              # 6-page Vue 3 architecture/UML/CFG/module deck -> docs/plans/; the Milestone page has
+│                               #   a Plan tab rendering docs/deck_data/plans/<milestone>.json
 ├── design/
 │   └── mockup_legacy/          # Archived original HTML/JS mockup (reference only, not served)
 ├── docs/
 │   ├── plans/                  # Plan documents (*.md), built docs deck (index.html, assets/), _legacy/ HTML decks
 │   ├── deck_data/              # Generated UML/module bundles, per-method CFGs, phases/milestones JSON, plans/<id>.json
 │   ├── dsp_research/           # Research grounding (DOIs/URLs) required before a DSP plan
+│   ├── releases/               # Release notes
+│   ├── USER_STORIES.md         # Who the app is for
 │   └── reviews/                # Code/plan review briefings
 ├── tools/
-│   ├── docs_extractor/         # AST/CFG + roadmap extractor for the docs deck (--verify drift gate)
+│   ├── docs_extractor/         # Strict-Python AST + per-function CFG extractor -> docs/deck_data/ (--verify CI gate)
 │   ├── check_frontend_standards/ # NPM check:standards bridge
 │   ├── model_fetcher/          # Explicit model downloads with pinned SHA-256 (PinnedModelFetcher, SileroModelFetcher)
 │   ├── inworld_runtime/        # Installs the optional Inworld runtime (CUDA on Windows, MLX on a Mac)
@@ -494,6 +506,7 @@ simply-voice/
 │   ├── smoke/                  # Per-library smoke tests on tests/samples/speaker_1_clean_48k.wav
 │   ├── integration/            # Pipeline, CLI-chain equivalence, app-settings acceptance
 │   ├── architecture/           # Standards validator: layering, one class per file, naming, returns, line limits
+│   ├── validation/             # Opt-in tests that need real models or a graphics card
 │   ├── support/                # Shared helpers (sample audio loader, API harnesses)
 │   └── test_*/                 # Per-library unit tests (dsp_core, dsp_math, dsp_output_controls, dsp_graph, dsp_cli, ...)
 ├── installer/                  # Packaging placeholder (M21)
@@ -533,28 +546,31 @@ simply-voice/
     │   wasapi_loopback_stream, wasapi_loopback_stream_factory, wasapi_prop_variant_struct, wasapi_property_key_struct,
     │   wasapi_silent_render_keeper, wav_track_writer, wave_format_ex_struct, wave_format_extensible_struct,
     │   worker_command_executor
-    ├── dsp_core/               # Contracts: StatusCode, ServiceResult, AudioNode, NodeTelemetry, capability interfaces,
-    │   │                       #   NodeRegistry, NodeIds, NodeMeta, NodeFaultState circuit breaker (no dependencies)
-    │   │                       #   IAsyncWorkerNode, IFixedModelNode, IDenoiseStatusSource, ILatencyReportingNode,
-    │   │                       #   IGateStateSource, IUpstreamGateAware, IResponseCurveNode
-    │   │                       #   IBypassTransition, HardBypassSwitch (node bypass)
-    │   │                       #   DspLog facade, IDspLogSink, DspEventRing, DspObjectRing, DspEventCatalog,
-    │   │                       #   DspComponentRegistry, IAudioTapSink (logging lanes and debug tap, section 6c)
-    │   └── (one class per directory: audio_node/, service_result/, node_registry/, i_calibratable/,
-    │       node_fault_state/, node_fault_constants/, dsp_error_text/, ...)
-    ├── dsp_math/               # Single source of DSP math: constants, unit conversion, LevelMeter, one-pole blend,
-    │   │                       #   ParameterSmoother, DC blocker, SOS cascade + Butterworth design, FFT/STFT, resampler,
-    │   │                       #   delay line, hop framer, SpscRingBuffer, RingBufferMetrics, SubWindowMinimum, ScratchBuffer, ScratchBufferSet, SlidingWindowMin,
-    │   │                       #   CascadedBoxSmoother, TruePeakOversampler, KWeightingLoudnessMeter, HighPassSosDesigner,
-    │   │                       #   SmoothedHighPassCascade, HighPassSlopeCrossfader, ParametricCrossfader, BypassCrossfader,
-    │   │                       #   SwitchableSosFilter, DryWetMixer, SilenceSleepController, LateHopMonitor
-    │   │                       #   Equalizer: CurveKnots, ICurveInterpolator, CurveInterpolatorFactory,
-    │   │                       #   MonotoneSplineInterpolator, CatmullRomInterpolator, BSplineInterpolator,
-    │   │                       #   PolylineInterpolator, CircularArcInterpolator, HandleSplineInterpolator,
-    │   │                       #   EqGainFitter, EqSectionDesigner, SosResponseEvaluator
-    │   │                       #   Spectrum: BandPowerAnalyzer, BlendedBandAnalyzer, DecayBallistics
-    │   │                       #   (depends on dsp_core)
-    │   └── (one class per directory)
+    ├── dsp_core/               # one class per directory (39): contracts (AudioNode, ServiceResult, capability interfaces), NodeRegistry,
+    │                           #   the fault circuit breaker, node bypass and the logging lanes and debug tap of section 6c (depends on nothing)
+    │   audio_node, calibration_result, dsp_base_constants, dsp_component_registry, dsp_error_text, dsp_event,
+    │   dsp_event_catalog, dsp_event_ring, dsp_log, dsp_object_ring, float_param_spec, hard_bypass_switch,
+    │   i_async_worker_node, i_audio_tap_sink, i_bypass_transition, i_calibratable, i_denoise_status_source,
+    │   i_dsp_log_sink, i_fixed_model_node, i_gate_state_source, i_latency_reporting_node, i_loopback_consumer,
+    │   i_node_factory, i_reference_aware_node, i_response_curve_node, i_upstream_gate_aware, i_voice_activity_source,
+    │   node_fault_constants, node_fault_state, node_ids, node_meta, node_registry, node_registry_constants,
+    │   node_telemetry, service_result, service_result_keys, telemetry_keys, vad_status_keys, voice_activity_event
+    ├── dsp_math/               # one class per directory (62): the single source of DSP math: constants and conversions, level meter and
+    │                           #   smoothing, filters, FFT/STFT, resampling and drift control, ring buffer, dynamics, bypass fade,
+    │                           #   equalizer and spectrum maths (depends on dsp_core)
+    │   audio_format_adapter, audio_hop_framer, b_spline_interpolator, band_power_analyzer, biquad_designer,
+    │   biquad_sos_cascade, blended_band_analyzer, bypass_crossfader, cascaded_box_smoother, catmull_rom_interpolator,
+    │   circular_arc_interpolator, circular_delay_line, clock_drift_constants, clock_drift_controller,
+    │   consumer_phase_fill_estimator, curve_interpolator_factory, curve_knots, dc_blocker_filter, decay_ballistics,
+    │   dry_wet_mixer, dsp_constants, dsp_primitive_constants, dsp_unit_converter, dsp_value_validator,
+    │   eq_gain_fitter, eq_section_designer, fft_engine, fill_level_drift_controller, handle_spline_interpolator,
+    │   high_pass_slope_crossfader, high_pass_sos_designer, i_curve_interpolator, k_weighting_loudness_meter,
+    │   late_hop_monitor, latest_value_slot, level_meter, mel_filterbank, mono_hop_framer,
+    │   monotone_spline_interpolator, one_pole_smoother, packet_timing_dll, parameter_smoother, parametric_crossfader,
+    │   polyline_interpolator, resampler_constants, ring_buffer_constants, ring_buffer_keys, ring_buffer_metrics,
+    │   scratch_buffer, scratch_buffer_set, silence_sleep_controller, sliding_window_min, smoothed_high_pass_cascade,
+    │   sos_response_evaluator, spsc_ring_buffer, stft_frame_processor, streaming_resampler, sub_window_minimum,
+    │   switchable_sos_filter, true_peak_oversampler, variable_rate_resampler, window_factory
     ├── dsp_inference/          # one class per directory (25): Model inference shared by nodes (section 10); no dsp_math, loads without SciPy
     │   delayed_hop_handler, gpu_adapter_info, gpu_adapter_probe, gpu_bus_locator, gpu_scheduling_priority,
     │   i_hop_handler, i_inworld_runtime_locator, inference_constants, inference_device_catalog,
@@ -568,7 +584,10 @@ simply-voice/
     │   audio_thread_priority, com_guard_constants, com_method_caller, d3dkmt_open_adapter_struct,
     │   d3dkmt_query_adapter_struct, dxgi_adapter_desc_struct, graphics_kernel, guid_struct,
     │   named_event, process_handle, windows_com_apartment_scope
-    ├── dsp_output_controls/    # Level stages: GainStage, CeilingCap, HeadroomMeter, SafetyLimiter behind ILevelStage
+    ├── dsp_output_controls/    # one class per directory (12): level stages behind ILevelStage: gain, ceiling cap, headroom meter and safety limiter
+    │   ceiling_cap, gain_stage, gain_stage_config, geometry_fade_sequencer, headroom_meter, i_level_stage,
+    │   level_stage_constants, limiter_geometry_coordinator, limiter_scratch_bank, safety_limiter,
+    │   safety_limiter_constants, smoothed_level_target
     ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI); one class per sub-directory
     │   ├── aec/            # aec_constants, aec_param_keys, aec_parameter_config, aec_preset_catalog, aec_scratch_bank,
     │   │                          aec_telemetry_keys, bulk_delay_estimator, closed_loop_howl_suppressor,
@@ -583,7 +602,7 @@ simply-voice/
     │   │                          compressor_sidechain_filter, compressor_telemetry_keys,
     │   │                          effective_compressor_profile, soft_knee_gain_computer
     │   ├── limiter/        # limiter_constants, limiter_param_keys, limiter_preset_catalog,
-    │   │                          limiter_telemetry_keys, peak_limiter_node
+    │   │                          limiter_telemetry_keys, limiter_timing, peak_limiter_node
     │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
     │   │                          hpf_preset_catalog, hpf_telemetry_keys
     │   ├── speech_gate/    gate_fade_envelope, gate_scratch_buffers, heuristic_vad_runner, resonant_cnn_constants, resonant_cnn_runner,
@@ -613,18 +632,26 @@ simply-voice/
     │   │                          eq_removal_designer, eq_response_reporter, eq_settings, eq_telemetry_keys,
     │   │                          eq_voice_preset
     │   └── (planned: anc_input/, anc_filter/, custom_node/)
-    ├── dsp_graph/              # AudioGraphService (DAG, Kahn sort), AudioPipelineService (audition, crossfade),
-    │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state),
-    │   │                       #   AudioTapFanOut (one tap for several listeners)
-    │   └── (one class per directory)
-    ├── dsp_cli/                # Offline per-node runner (arguments, settings loader, WAV I/O, block renderer, report writer)
-    ├── diagnostics/            # one class per directory: RuntimeLog (static, RAM buffer, 10 s sync), RuntimeLogBuffer/Record/
-    │                           #   Formatter/FileWriter/TailReader, ApiActionLogger, EngineStatusProbe,
-    │                           #   DspEventDrain, RuntimeLogDspSink, DebugDirectoryResolver, DiagnosticsOptions,
-    │                           #   TelemetryTraceRecorder, DebugSampleCaptureService, DebugSampleManifest, DebugRetentionPolicy
-    │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
+    ├── dsp_graph/              # one class per directory (14): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
+    │                           #   per-node circuit-breaker roll-up for /api/state and one audio tap for several listeners
+    │   audio_graph_service, audio_pipeline_service, audio_tap_fan_out, audition_constants, audition_selection,
+    │   audition_shadow_pool, compiled_execution_plan, dsp_package_info, graph_constants, graph_edge, graph_json_keys,
+    │   pipeline_block_output, pipeline_fault_summary, shadow_slot
+    ├── dsp_cli/                # one class per directory (16): offline per-node runner (arguments, settings loader, WAV I/O, block renderer,
+    │                           #   report writer)
+    │   argparse_exit_error, audio_clip, cli_argument_parser, cli_constants, cli_dsp_log_sink, cli_report_writer,
+    │   cli_request, configured_node_factory, level_summary, node_cli_runner, node_settings, node_settings_loader,
+    │   non_exiting_argument_parser, offline_block_renderer, render_result, wav_file_io
+    ├── diagnostics/            # one class per directory (20): runtime log, probes, telemetry trace and debug captures (section 6c;
+    │                           #   docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
+    │   api_action_logger, debug_directory_resolver, debug_retention_policy, debug_sample_capture_service,
+    │   debug_sample_manifest, diagnostics_constants, diagnostics_options, diagnostics_package_info, dsp_event_drain,
+    │   engine_status_probe, i_engine_status_view, process_load_probe, runtime_log, runtime_log_buffer,
+    │   runtime_log_dsp_sink, runtime_log_file_writer, runtime_log_formatter, runtime_log_record,
+    │   runtime_log_tail_reader, telemetry_trace_recorder
     ├── hardware/, scripting/, mcp/  # placeholders that hold only package information (planned: profiler,
-    │                           #   sandbox API, MCP server)
+    │                           #   sandbox API, MCP server): hardware_package_info/, scripting_package_info/,
+    │                           #   mcp_package_info/
     ├── app/                    # one class per directory (31): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, default_pipeline_catalog, denoise_api_wiring, denoise_supervisor,
@@ -650,20 +677,6 @@ simply-voice/
     │   storage_constants, storage_json_keys, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,
     │   usage_profile_service, user_settings_document
     └── visualizer/             # i_spectrum_audio_reader, i_spectrum_source, i_telemetry_packet_source, meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, spectrum_analyzer_service, spectrum_constants, spectrum_frame, spectrum_tap, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue, visualizer_package_info
-
-frontend/
-    ├── shared/                 # @simply-voice/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
-    ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation UI + A/B review -> dist/ (HTTP static root)
-    └── docs-deck/              # 6-page Vue 3 architecture/UML/CFG/module deck -> docs/plans/; the Milestone page has a
-                                #   Plan tab rendering docs/deck_data/plans/<milestone>.json (planned UML, sequences, steps, TDD tests)
-
-tools/
-    ├── check_frontend_standards/ # NPM check:standards bridge to FrontendStandardsScanner
-    ├── docs_extractor/         # Strict-Python AST + per-function CFG extractor -> docs/deck_data/ (--verify CI gate)
-    ├── model_fetcher/          # PinnedModelFetcher, SileroModelFetcher
-    ├── inworld_runtime/        # IRuntimeInstaller, InworldRuntimeCli and the CUDA and Mac installers
-    ├── npu_runtime/            # NpuRuntimeInstaller
-    └── vad_training/           # ResonantVAD-CNN training toolchain
 ```
 
 > **Enforced Structure (2026 Standards Overhaul)**: Every class across `src/`, `tools/`, and `tests/support/` lives in its own `<class_snake_case>/<class_snake_case>.py` package (`500` lines hard / `250` soft), uses Extended Hungarian notation (`s_Upper`, `c_Upper`, `m_snake`, `__m_snake`), returns explicit non-`None` typed outputs, and enforces `docstring` + `try...except...finally` guards. Frontend code strictly allows `vue`, `lodash`/`lodash-es`, `three`, and `axios`, with `.ra-*` / `.is-*` / `.has-*` BEM Stylus classes (`#id` selectors forbidden in `.styl`). Validated continuously by `tests/architecture/` (`test_dependencies.py`, `test_module_layout.py`, `test_standards.py`, `test_docs_sync.py`).
