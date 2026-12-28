@@ -315,10 +315,10 @@ Run the DSP contract test suite:
 
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
-2. Confirm the canvas boots with **at least 4 active nodes** (the current default chain also contains `hpf`, `speech_gate`, `denoise`, `eq`, `limiter`, `comp`; only the first four are checked here) in exact order: **`Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`**.
+2. Confirm the canvas boots with the **10 nodes** of the default chain ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), starting **`Mic Input → Noise Gate → Echo Cancellation`** and ending **`Virtual Cable`**.
 3. Turn on **Monitor** (round headphones button) and click **`Noise Gate`** (`#node-gate`) to open its modal (auto-soloing `input → gate`).
 4. **Basic Mode & Dual-Threshold Live Meter**:
-   - Stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`-80.0 dB`**.
+   - Stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`GR: 40.0 dB`** (the default floor of `-40 dB`).
    - Drag **Noise Sensitivity (`thresh`)** in Basic mode and confirm both the solid **Open Threshold** marker (`#gate-live-thresh-marker`) and dashed **Close Hysteresis** marker (`#gate-live-close-marker`) move together with a `6.0 dB` gap.
    - Speak normally and pause: observe `#gate-live-bar` cross the Open marker (`OPEN`, `0.0 dB` GR), hold briefly after speech ends (`HOLD`), and fade smoothly back to `CLOSED` without chattering.
    - Switch **Muting Style** (`Natural Broadcast -18 dB`, `Clean Room -40 dB`, `Hard Mute -80 dB`) and verify immediate live preview; click **Cancel** to verify rollback or **OK** to persist.
@@ -326,15 +326,15 @@ Run the DSP contract test suite:
    - Switch to **Advanced** mode inside the modal and independently adjust **Close Hysteresis (`closeThresh`)** and **Floor Attenuation (`-96..0 dB`)** on the **Levels** tab, **Attack (`0.5–50 ms`)**, **Hold (`0–500 ms`)** and **Release (`10–1000 ms`)** on the **Timing** tab, and **Level Detector Mode (`RMS` ↔ `Peak`)** on the **Detection** tab.
    - Set **Floor** to `-96 dB` and verify bit-exact digital silence when closed.
 6. **Optional Remove & Rank-Ordered Re-Add**:
-   - Right-click **`Noise Gate`** → **Remove**: confirm the chain auto-bridges to `Mic Input → Echo Cancellation → Virtual Cable`.
-   - Click the round **+** button → **`+ Add`** on **Noise Gate**: confirm it re-splices cleanly back to `Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`.
-   - Repeat **Remove** and `+ Add` on **`Echo Cancellation`** to confirm `Mic Input → Noise Gate → Virtual Cable` bridging and restoration.
+   - Right-click **`Noise Gate`** → **Remove**: confirm the chain auto-bridges to `Mic Input → Echo Cancellation → High-Pass Filter → …`.
+   - Click the round **+** button → **`+ Add`** on **Noise Gate**: confirm it re-splices cleanly back to `Mic Input → Noise Gate → Echo Cancellation → …`.
+   - Repeat **Remove** and `+ Add` on **`Echo Cancellation`** to confirm `Mic Input → Noise Gate → High-Pass Filter` bridging and restoration.
 7. **`KD-001` Idle Ambient Feedback Check**:
    - Click **`Virtual Cable`** (`output`) to monitor the full default chain (`input → gate → aec → …`) over open speakers and gradually raise `Mic Input` trim above `-8.0 dB` while silent.
-   - Verify idle room noise stays clamped at `-80 dB` when `Noise Gate` is `CLOSED` without self-oscillating, and that speaking + speaker echo playback still cancels cleanly without AEC weight washout.
+   - Verify idle room noise stays `40 dB` down (`GR: 40.0 dB`; `80 dB` with **Hard Mute**) when `Noise Gate` is `CLOSED` without self-oscillating, and that speaking + speaker echo playback still cancels cleanly without AEC weight washout.
 
 ### Expected Results:
-- Default `--test-env` boots cleanly with `input → aec → gate → output`.
+- Default `--test-env` boots cleanly with the 10-node chain `input → gate → aec → … → output`.
 - Live popup meter and `#stat-gate-badge` track `CLOSED / ATTACK / OPEN / HOLD / RELEASE` smoothly with zero audio clicks or UI stalls.
 - Removing and re-adding either `gate` or `aec` preserves unbroken wiring in canonical order.
 - Idle ambient feedback (`KD-001`) is broken while `Noise Gate` is closed; record live hardware outcome in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
