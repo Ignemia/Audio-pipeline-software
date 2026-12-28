@@ -67,8 +67,7 @@ class RuntimeLog:
             RuntimeLog.s_Shutdown()
             with RuntimeLog.__c_state_lock:
                 stamp = run_stamp or RuntimeLog.s_MakeStamp()
-                writer = RuntimeLogFileWriter()
-                writer.m_configure(logs_dir, stamp)
+                writer = RuntimeLogFileWriter(logs_dir, stamp)
                 RuntimeLog.__c_writer = writer
                 RuntimeLog.__c_buffer = RuntimeLogBuffer()
                 RuntimeLog.__c_dev = dev_mode
@@ -76,10 +75,7 @@ class RuntimeLog:
                 RuntimeLog.__c_interval_s = max(0.01, flush_interval_s)
                 RuntimeLog.__c_wake = threading.Event()
                 RuntimeLog.__c_stop = threading.Event()
-                planned = writer.m_get_planned_path()
-                if planned is None:
-                    return ServiceResult.s_Err("Runtime log path could not be resolved")
-                return ServiceResult.s_Ok(planned)
+                return ServiceResult.s_Ok(writer.m_get_planned_path())
         except Exception as exc:
             return ServiceResult.s_Err(f"Runtime log configure failed: {exc}")
         finally:

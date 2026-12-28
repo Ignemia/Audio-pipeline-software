@@ -12,8 +12,7 @@ class TestRuntimeLogFileWriter:
         """Nothing is created until the first non-empty batch; rotation caps parts and size."""
         try:
             logs = tmp_path / "logs"
-            writer = RuntimeLogFileWriter(max_bytes=4096, backup_count=4)
-            assert writer.m_configure(logs, "20261210-120000")
+            writer = RuntimeLogFileWriter(logs, "20261210-120000", max_bytes=4096, backup_count=4)
             assert not logs.exists()
             assert writer.m_get_path() is None
             assert writer.m_write_batch("").m_is_ok()
@@ -38,8 +37,7 @@ class TestRuntimeLogFileWriter:
         try:
             blocker = tmp_path / "file.txt"
             blocker.write_text("x", encoding="utf-8")
-            writer = RuntimeLogFileWriter(max_bytes=4096, backup_count=4)
-            assert writer.m_configure(blocker / "logs", "s")
+            writer = RuntimeLogFileWriter(blocker / "logs", "s", max_bytes=4096, backup_count=4)
             assert writer.m_write_batch("line\n").m_is_err()
         except Exception:
             raise

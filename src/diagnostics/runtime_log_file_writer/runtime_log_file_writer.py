@@ -15,39 +15,32 @@ class RuntimeLogFileWriter:
 
     def __init__(
         self,
+        logs_dir: Path,
+        run_stamp: str,
         max_bytes: int = DiagnosticsConstants.LOG_MAX_BYTES,
         backup_count: int = DiagnosticsConstants.LOG_BACKUP_COUNT,
     ) -> None:
-        """Set the per-file size cap and the number of rotated parts to keep."""
+        """Name run-<stamp>.log in logs_dir, with its size cap and the rotated parts to keep.
+
+        Touches no filesystem: folder and file come with the first batch.
+        """
         try:
             self.__m_max_bytes: int = max(1024, max_bytes)
             self.__m_backup_count: int = max(0, backup_count)
-            self.__m_dir: Path | None = None
-            self.__m_path: Path | None = None
+            self.__m_dir: Path = logs_dir
+            self.__m_path: Path = logs_dir / f"run-{run_stamp}.log"
             self.__m_written: bool = False
         except Exception:
             raise
         finally:
             pass
 
-    def m_configure(self, logs_dir: Path, run_stamp: str) -> bool:
-        """Remember the target directory and run stamp; touches no filesystem."""
-        try:
-            self.__m_dir = logs_dir
-            self.__m_path = logs_dir / f"run-{run_stamp}.log"
-            self.__m_written = False
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_get_planned_path(self) -> Path | None:
+    def m_get_planned_path(self) -> Path:
         """Return the path the log will use (it may not exist yet)."""
         try:
             return self.__m_path
-        except Exception:
-            return None
+        except Exception as exc:
+            raise RuntimeError(f"Runtime log path unavailable: {exc}") from exc
         finally:
             pass
 
@@ -82,8 +75,6 @@ class RuntimeLogFileWriter:
         """Append the batch (entry-aligned rotation), flush and fsync; bytes written."""
         try:
             path = self.__m_path
-            if path is None or self.__m_dir is None:
-                return ServiceResult.s_Err("Runtime log writer is not configured")
             if not text:
                 return ServiceResult.s_Ok(0)
             self.__m_dir.mkdir(parents=True, exist_ok=True)
