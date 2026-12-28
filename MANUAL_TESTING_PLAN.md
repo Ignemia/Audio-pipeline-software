@@ -256,7 +256,7 @@ Run the DSP contract test suite:
 
 ### Expected Results:
 - The bar above the window shows **Implemented-Only Test Env**; unimplemented cards show **`LOCKED`**, and in the add node menu they are listed under **Not available** with a **Locked** button.
-- Only currently implemented nodes (`input → output` at baseline; auto-unlocking as M09–M13 nodes ship) can be wired, opened, or auditioned, and takes are saved cleanly under `recordings/test_env/` with a **Test Env** badge in the **Compare** tab.
+- Only currently implemented nodes (all nodes except `ANC Mic Input` and `ANC Filter`) can be wired, opened, or auditioned, and takes are saved cleanly under `recordings/test_env/` with a **Test Env** badge in the **Compare** tab.
 - Dragging a slider updates live DSP immediately (`preview: true`) without dirtying `settings.json`, while clicking **Cancel** restores the previous DSP state cleanly.
 - Inline **Rec Solo A/B** stays in Solo Audition throughout recording without closing the node modal.
 
@@ -283,13 +283,13 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 13: Optional Echo Cancellation (`+ Add Filter`), Speaker Loopback Test Burst & Room Dereverb (M09)
 
-**Objective**: Verify the optional **`Echo Cancellation`** node (`aec`) stays hidden by default, unlocks in `--test-env`, captures real Windows speaker playback via pure-`ctypes` WASAPI loopback, displays live ERLE/Delay/DTD telemetry, suppresses speaker acoustic feedback & room echo, and supports A/B comparison in the **Compare** tab.
+**Objective**: Verify the optional **`Echo Cancellation`** node (`aec`) is in the default chain, can be removed and added again, is unlocked in `--test-env`, captures real Windows speaker playback via pure-`ctypes` WASAPI loopback, displays live ERLE/Delay/DTD telemetry, suppresses speaker acoustic feedback & room echo, and supports A/B comparison in the **Compare** tab.
 
 ### Steps:
-1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`. *(Note 2026-12-09: this step describes the original M09 environment with only `Mic Input → Virtual Cable`; the current default chain already contains `Echo Cancellation`, so if it is visible skip the add steps 2-3 and start at step 4.)*
+1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`. The default chain already contains **Echo Cancellation**: right-click its card and choose **Remove**, so that the next two steps add it again.
 2. Click the round **+** button (bottom left) and confirm **`Echo Cancellation`** is unlocked (`+ Add`), while unimplemented nodes (e.g. `ANC Filter`) are listed under **Not available** as `Locked`.
-3. Click **`+ Add`** on **Echo Cancellation**: confirm the `#node-aec` card appears and auto-splices downstream of `Mic Input` (`Mic Input → Echo Cancellation → Virtual Cable`), and notice its top-left **Headphones** toggle button (`#mon-btn-aec`).
-4. Open **`Echo Cancellation`** (auto-soloing `input → aec`). The live card is above the tabs, or on the **Live** tab.
+3. Click **`+ Add`** on **Echo Cancellation**: confirm the `#node-aec` card appears and auto-splices back between the Noise Gate and the High-Pass Filter (`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → …`), and notice its top-left **Headphones** toggle button (`#mon-btn-aec`).
+4. Open **`Echo Cancellation`** (auto-soloing the chain up to `aec`). The live card is above the tabs, or on the **Live** tab.
 5. In **Basic** mode (tabs **Echo** and **Reverb**):
    - Confirm **Cancel Speakers Feedback Loop** is **ON** and select your active Windows speakers in **Speaker Loopback Reference Device** (or leave on `Windows Default Playback Speakers (Auto)`).
    - Turn on your desktop speakers (not headphones) or click **Play Speaker Echo Test Burst** inside the **Live Speaker Loopback & Echo Telemetry** card (or play music/speech out of speakers while recording).
@@ -301,7 +301,7 @@ Run the DSP contract test suite:
 ### Expected Results:
 - WASAPI loopback starts automatically without crashing or blocking the mic stream even when speakers are completely silent.
 - Playing the built-in **Speaker Echo Test Burst** or external speaker audio light ups **`LOOP ACTIVE`**, locks **Auto Delay (ms)**, and raises **ERLE (dB)** while suppressing speaker bleed in Track B (processed) vs. Track A (`Raw Microphone Input`) in the **Compare** tab.
-- Removing `Echo Cancellation` (right-click → **Remove**) cleanly bridges `Mic Input → Virtual Cable` again.
+- Removing `Echo Cancellation` (right-click → **Remove**) cleanly bridges `Noise Gate → High-Pass Filter` again.
 
 ### Observed Hardware Verification Notes (`2026-11-29`) & Known Defect (`KD-001`)
 - **Live Result**: `Mic Input → Echo Cancellation` was verified on real Windows hardware and works decently across normal operating trim (`<= -8 dB`), continuous `AudioWorklet` monitoring (`MonitorRingProcessor`), and `44.1 kHz` / `96 kHz` audio endpoints.
