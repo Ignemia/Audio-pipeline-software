@@ -73,16 +73,15 @@ class EchoCancellationNode(
             )
             cap = AecConstants.INITIAL_SCRATCH_CAPACITY
             hop = AecConstants.PBFDAF_BLOCK_SIZE
-            self.__m_framer: AudioHopFramer = AudioHopFramer(hop_size=hop)
+            self.__m_framer: AudioHopFramer = AudioHopFramer(
+                hop_size=hop, capacity=AecConstants.HOP_QUEUE_CAPACITY
+            )
             self.__m_was_active: bool = False
             self.__m_is_framed: bool = True  # last block went through the hop FIFO
             self.__m_ref_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_ref_len: int = 0
             self.__m_ref_active: bool = False
             self.__m_mic_clean: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_ref_aligned: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_err_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.__m_echo_est: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_out_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_hop_mic: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_ref: np.ndarray = np.zeros(hop, dtype=np.float32)
@@ -112,9 +111,6 @@ class EchoCancellationNode(
         try:
             self.__m_ref_buf = ScratchBuffer.s_Ensure(self.__m_ref_buf, n)
             self.__m_mic_clean = ScratchBuffer.s_Ensure(self.__m_mic_clean, n)
-            self.__m_ref_aligned = ScratchBuffer.s_Ensure(self.__m_ref_aligned, n)
-            self.__m_err_buf = ScratchBuffer.s_Ensure(self.__m_err_buf, n)
-            self.__m_echo_est = ScratchBuffer.s_Ensure(self.__m_echo_est, n)
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n)
             return True
         except Exception:
@@ -289,7 +285,6 @@ class EchoCancellationNode(
             self.__m_post.m_reset()
             self.__m_framer.m_reset()
             self.__m_hop_echo.fill(DspConstants.ZERO)
-            self.__m_echo_est.fill(DspConstants.ZERO)
             self.__m_ref_len = 0
             self.__m_ref_active = False
             self.__m_was_active = False
@@ -440,7 +435,6 @@ class EchoCancellationNode(
                 self.__m_framer.m_reset()
                 self.__m_post.m_reset()
                 self.__m_hop_echo.fill(DspConstants.ZERO)
-                self.__m_echo_est.fill(DspConstants.ZERO)
                 self.__m_was_active = True
 
             if not self.__m_ensure_scratch_capacity(n):
@@ -456,28 +450,36 @@ class EchoCancellationNode(
                 erle_db, derev_db = self.__m_run_128_hop_pipeline(
                     mic_128=self.__m_mic_clean[:hop],
                     ref_128=ref_slice[:hop],
-                    aligned_128=self.__m_ref_aligned[:hop],
-                    err_128=self.__m_err_buf[:hop],
-                    echo_128=self.__m_echo_est[:hop],
+                    aligned_128=self.__m_hop_aligned,
+                    err_128=self.__m_hop_err,
+                    echo_128=self.__m_hop_echo,
                     out_128=self.__m_out_buf[:hop],
                     aec_on=aec_on,
                 )
             else:
-                self.__m_framer.m_push_pair(self.__m_mic_clean, ref_slice, n)
                 erle_db, derev_db = Aec_Held_Db(self.__m_pbfdaf, self.__m_post, aec_on, derev_on)
-                while self.__m_framer.m_has_hop():
-                    self.__m_framer.m_pop_hop_pair(self.__m_hop_mic, self.__m_hop_ref)
-                    erle_db, derev_db = self.__m_run_128_hop_pipeline(
-                        mic_128=self.__m_hop_mic,
-                        ref_128=self.__m_hop_ref,
-                        aligned_128=self.__m_hop_aligned,
-                        err_128=self.__m_hop_err,
-                        echo_128=self.__m_hop_echo,
-                        out_128=self.__m_hop_out,
-                        aec_on=aec_on,
+                for start in range(0, n, AecConstants.HOP_QUEUE_STEP_SAMPLES):
+                    count = min(AecConstants.HOP_QUEUE_STEP_SAMPLES, n - start)
+                    stop = start + count
+                    pushed = self.__m_framer.m_push_pair(
+                        self.__m_mic_clean[start:stop], ref_slice[start:stop], count
                     )
-                    self.__m_framer.m_push_output_hop(self.__m_hop_out)
-                self.__m_framer.m_pop_output(self.__m_out_buf, n)
+                    while self.__m_framer.m_has_hop():
+                        self.__m_framer.m_pop_hop_pair(self.__m_hop_mic, self.__m_hop_ref)
+                        erle_db, derev_db = self.__m_run_128_hop_pipeline(
+                            mic_128=self.__m_hop_mic,
+                            ref_128=self.__m_hop_ref,
+                            aligned_128=self.__m_hop_aligned,
+                            err_128=self.__m_hop_err,
+                            echo_128=self.__m_hop_echo,
+                            out_128=self.__m_hop_out,
+                            aec_on=aec_on,
+                        )
+                        if self.__m_framer.m_push_output_hop(self.__m_hop_out) != hop:
+                            raise RuntimeError(AecConstants.MSG_HOP_QUEUE_LOSS)
+                    popped = self.__m_framer.m_pop_output(self.__m_out_buf[start:stop], count)
+                    if pushed != count or popped != count:
+                        raise RuntimeError(AecConstants.MSG_HOP_QUEUE_LOSS)
 
             Aec_Publish_Active_Telemetry(
                 self.m_telemetry,

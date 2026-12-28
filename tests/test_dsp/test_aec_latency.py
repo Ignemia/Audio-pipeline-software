@@ -49,7 +49,7 @@ class TestEchoCancellationLatency:
         finally:
             pass
 
-    @pytest.mark.parametrize("block", [64, 128, 256, 480, 512, 1024])
+    @pytest.mark.parametrize("block", [64, 128, 256, 480, 512, 1024, 2048, 4096, 8192])
     @pytest.mark.parametrize(
         ("cancel", "depth_db", "dereverb", "has_overlap", "is_active"),
         [

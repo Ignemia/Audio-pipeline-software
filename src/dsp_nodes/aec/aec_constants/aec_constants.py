@@ -7,6 +7,9 @@ class AecConstants:
     PBFDAF_BLOCK_SIZE: int = 128
     PBFDAF_FFT_SIZE: int = 256
     PBFDAF_BINS: int = 129
+    # Larger blocks go through the hop queue in steps; the queue holds one step plus one hop.
+    HOP_QUEUE_STEP_SAMPLES: int = 1024
+    HOP_QUEUE_CAPACITY: int = 2048
     # Hop FIFO and STFT overlap (up to 512 samples) plus one hop: output is complete after this.
     RESUME_WARMUP_SAMPLES: int = 640
     MIN_PARTITIONS: int = 12
@@ -187,6 +190,7 @@ class AecConstants:
     PERCENT_DIVISOR: float = 100.0
     INITIAL_SCRATCH_CAPACITY: int = 1024
 
+    MSG_HOP_QUEUE_LOSS: str = "Hop queue could not take or deliver every sample of the block"
     MSG_INVALID_BOOL: str = "Boolean flag expected for Echo Cancellation parameter"
     MSG_INVALID_REF_DEVICE: str = "Loopback device identifier must be a string"
     MSG_INVALID_TAIL: str = "AEC tail length must be in [32.0, 256.0] ms"
