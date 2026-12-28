@@ -16,9 +16,10 @@ from src.visualizer import ITelemetryPacketSource
 class EngineStatusProbe:
     """Gives audio-thread visibility without any logging code on the audio thread.
 
-    New DSP errors are logged as ERROR (always written); everything else is INFO/WARNING (written
-    only with --dev): engine status, configuration, ring and loopback changes, output-sink
-    underruns/overruns/state, DSP deadline misses and changes of the audio devices.
+    New DSP errors, the engine status ERROR, a failed output and a failed poll are logged as ERROR
+    (always written); everything else is INFO/WARNING (written only with --dev): engine status,
+    configuration, ring and loopback changes, output-sink underruns/overruns/state, DSP deadline
+    misses and changes of the audio devices.
     """
 
     THREAD_NAME: str = "EngineStatusProbe"

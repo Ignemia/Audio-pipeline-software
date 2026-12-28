@@ -1,4 +1,4 @@
-"""Read-only view over the audio engine's public getters (keeps the engine file untouched)."""
+"""What the diagnostics read from the engine."""
 
 from __future__ import annotations
 

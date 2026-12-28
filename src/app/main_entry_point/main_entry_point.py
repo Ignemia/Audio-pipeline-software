@@ -6,7 +6,7 @@ from src.app.denoise_supervisor import DenoiseSupervisor
 
 
 class MainEntryPoint:
-    """Main execution class ensuring zero procedural top-level logic."""
+    """Reads the command line, runs the app and returns the exit code."""
 
     @staticmethod
     def s_Execute(raw_argv: list[str]) -> int:
