@@ -441,7 +441,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 **Rules enforced by tests** (`tests/architecture/`): the import table above, no node package importing another node package (only `io_common` is shared, by `mic_input`, `virtual_output` and `passthrough`), one class per file except an explicit allow-list of small bundles, unchanged public names of the `aec` and `gate` packages. Host code reaches nodes only through `NodeRegistry` and capability interfaces (`LoopbackTargetResolver` decides loopback capture; `ICalibratable` powers `/api/nodes/gate/calibrate`).
 
-**Adding a node**: add one `CatalogEntry` in `src/dsp_nodes/default_node_catalog/default_node_catalog.py` (id from `NodeIds`, metadata, `*ParamKeys` class), create `src/dsp_nodes/<node>/` with `__init__.py` (re-exports plus the guarded CLI entry), add golden-vector cases, a smoke test and unit tests; no other file needs editing.
+**Adding a node** touches the catalog, the settings and the web app: the checklist is in [`CONTRIBUTING.md`](./CONTRIBUTING.md#add-a-node).
 
 **Testing layers**: unit tests per class, golden vectors (`tests/golden`; the cases are in `tests/golden/golden_vector_suite/`; add new ones with `python -m tests.golden.golden_recorder_cli --append`, and regenerate with `--record` only on an intentional behaviour change), per-library smoke tests (`pytest -m smoke`), integration smokes (`pytest -m integration`), architecture guards, HTTP API tests, and a GUI contract test (`tests/test_api/test_gui_contract.py`) asserting every `/api/...` path used by `frontend/webapp/src` is served by the backend.
 

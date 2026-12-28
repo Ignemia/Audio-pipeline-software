@@ -113,10 +113,20 @@ npm --prefix frontend run build
 | A helper without audio (background thread, file, download, command, reading options and numbers) | `src/common/`; Windows calls go to `src/win32/`. In the web app: `workstation/apiValues.ts`, `polling.ts`, `modelsApi.ts` |
 | A shared formula, filter, window, or conversion | `src/dsp_math/` (one class per file; never re-implement `log10`, FFT, window or filter design elsewhere: `tests/architecture/test_no_ad_hoc_math_guard.py` fails if you do) |
 | A gain, ceiling, or level-staging step | `src/dsp_output_controls/` |
-| A new node or filter | `src/dsp_nodes/<node>/` plus one `CatalogEntry` in `default_node_catalog/default_node_catalog.py` and a `NodeIds` constant; add the `__init__.py` CLI entry so it runs offline |
+| A new node or filter | `src/dsp_nodes/<node>/`, then every step under *Add a node* below |
 | A new contract or capability interface | `src/dsp_core/` |
 | Graph or pipeline behaviour | `src/dsp_graph/` |
 | HTTP, device, settings, telemetry code | host packages; they must depend on capability interfaces, never on concrete node classes |
+
+### Add a node
+
+A node is finished only when all of these are done:
+
+1. **The node**: `src/dsp_nodes/<node>/`, one class per directory, with an `__init__.py` that re-exports and has the guarded CLI entry, so that it runs offline.
+2. **Its name**: an id in `NodeIds` (`src/dsp_core/node_ids/`) and one `CatalogEntry` in `src/dsp_nodes/default_node_catalog/default_node_catalog.py` (metadata, `*ParamKeys` class).
+3. **Its settings**: factory defaults in `DefaultSettingsFactory` (parameters, `DEFAULT_ACTIVE_NODE_IDS`, and `DEFAULT_EDGE_CHAIN` if it joins the default chain), its card place in `CanvasLayoutConstants`, and the range of every parameter in `SettingsValueDomainConstants`.
+4. **The web app** (`frontend/webapp/src/`): `types/pipeline.ts`, `constants/pipelineDefaults.ts`, `constants/addNodeMenu.ts`, `workstation/nodeCardStats.ts`, and a panel in `components/panels/` that `components/NodeModal.vue` opens. Built-in presets go in `constants/nodePresets.ts`, and the rows the Compare tab shows in `constants/reviewSnapshot.ts`.
+5. **Its tests**: everything listed for a new node under *Writing Tests*, and the bypass contract below.
 
 ### Make a node's bypass click-free
 
