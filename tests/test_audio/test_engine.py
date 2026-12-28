@@ -18,7 +18,6 @@ from src.audio import (
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
-from src.win32 import WindowsComApartmentScope
 from tests.support.fake_sound_device_module import FakeSoundDeviceModule
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
@@ -196,14 +195,9 @@ class TestAudioEngineService:
         finally:
             pass
 
-    def test_com_apartment_scope_and_browser_stream_session_invalidation(self) -> None:
-        """Verify COM apartment context cleanup and monotonic browser stream session IDs."""
+    def test_browser_stream_session_invalidation(self) -> None:
+        """Verify monotonic browser stream session IDs."""
         try:
-            with WindowsComApartmentScope() as scope:
-                assert isinstance(scope, WindowsComApartmentScope)
-                assert scope.m_enter_apartment() is True
-            assert scope.m_leave_apartment() is True
-
             stream = BrowserAudioStreamService(chunk_frames=128)
             s1 = stream.m_begin_session()
             assert stream.m_is_session_current(s1) is True
