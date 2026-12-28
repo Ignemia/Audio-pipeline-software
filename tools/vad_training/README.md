@@ -23,6 +23,8 @@ Datasets are downloaded to `data/vad/` (git-ignored; never committed).
 
 ```powershell
 py -m venv .venv-train
+# Only for --device cuda, before the requirements: the CUDA build of PyTorch comes from its own index
+.\.venv-train\Scripts\pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
 .\.venv-train\Scripts\pip install -r requirements-training.txt
 .\.venv-train\Scripts\python tools\vad_training\__init__.py smoke                         # synthetic end-to-end check (CPU, ~10 s)
 .\.venv-train\Scripts\python tools\vad_training\__init__.py attribution --manifest data\vad\manifest.json
@@ -31,7 +33,7 @@ py -m venv .venv-train
 .\.venv-train\Scripts\python tools\vad_training\__init__.py benchmark --model assets\models\resonant_vad_cnn.onnx --manifest data\vad\manifest.json
 ```
 
-`train` and `benchmark` use Silero as the teacher (needs `onnxruntime` and the downloaded model). The manifest JSON lists clips with `path, source, licence, role, speaker_id`; only CC0 / CC-BY clips are used for release weights (`DatasetManifest`). The exported ONNX is picked up by backend `resonant_cnn` (Advanced mode of the speech gate) and cannot be selected while the file is missing. `benchmark` exits 0 when the acceptance gate is met, 3 when it is not, 1 on errors. Optional manifest field `style` (`normal`, `whisper`, `yell`) groups the scores; the gate needs whisper and yell clips.
+`train` and `benchmark` use Silero as the teacher (needs `onnxruntime` and the downloaded model). The manifest JSON lists clips with `path, source, licence, role, speaker_id, attribution`; only CC0 / CC-BY clips are used for release weights (`DatasetManifest`). `attribution` is the author credit of a CC-BY clip: the `attribution` command writes every one of them into the credits. The exported ONNX is picked up by backend `resonant_cnn` (Advanced mode of the speech gate) and cannot be selected while the file is missing. `benchmark` exits 0 when the acceptance gate is met, 3 when it is not, 1 on errors. Optional manifest field `style` (`normal`, `whisper`, `yell`) groups the scores; the gate needs whisper and yell clips.
 
 ## Layout (as built)
 One directory per class (`tools/` is a STRICT root): `torch_module_host/`, `manifest_entry/`, `dataset_manifest/`, `vad_dataset/`, `vad_augmenter/`, `teacher_labeler/`,
@@ -40,5 +42,5 @@ Explicit return types, Hungarian notation, try/except/finally - same rules as `s
 `torch` is reached only through a lazy-import `torch_module_host/` facade (Q3). Sample data (`data/vad/`) is excluded from scans
 and will move to Git LFS (CC0/CC-BY clips with attribution only; never NC/NC-SA sources).
 
-Licence/label rules (plan v2.1): FSD50K clips CC0 + CC-BY only; voice classes never used as negatives; MUSAN vocal music and FSD50K Singing
+Licence/label rules (plan v2.0): FSD50K clips CC0 + CC-BY only; voice classes never used as negatives; MUSAN vocal music and FSD50K Singing
 are kept and labelled **singing** (two-head net, UI toggle `singingOpensGate`).

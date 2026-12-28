@@ -76,7 +76,7 @@ The rules of the codebase (one class per directory and file, where module-level 
 | **Audio In Callback** | Pulls frames directly from hardware mic buffer. Writes to input ring buffer (sized dynamically to `max(4096, 4 × block_size)` so every `BufferSizePreset` from `64` to `8192` runs without starvation or deadlock). | **CRITICAL** (Hard real-time) | Device cadence (`64`–`8192` samples, auto-matched to mic native period on device change; user-overridable) |
 | **DSP Worker** | Pops frames from ring buffer, runs sequential DSP node chain, pushes to output ring buffer, pushes telemetry. Drains the node command queue between blocks (single writer of live DSP state) and survives a failing block by counting it (reported as `dsp_errors`). | **CRITICAL** (Soft real-time) | Matches buffer cadence |
 | **Audio Out Callback**| `HardwareOutputStreamService.m_audio_callback` (one per open sink in `HardwareOutputBus`: master → virtual input, optional server monitor). Copies drift-corrected mono from its SPSC ring into every device channel. One call per WASAPI period (`blocksize` 0); silent until primed at 20 ms + half a period and push (excess trimmed), and a ring over-filled by a stall is trimmed back (hard skip). No allocation, no locks (Task 21-002A). | **CRITICAL** (Hard real-time) | Device clock (WASAPI shared) |
-| **HTTP API & GUI Server Thread** | Serves `frontend/webapp/dist/` (the Vue workstation) as the live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and serves telemetry snapshots (`GET /api/telemetry/snapshot`, polled by the webapp every 160 ms as the fallback, and the SSE stream `GET /api/telemetry/stream`, 30 Hz, max 8 clients, same-origin only behind `HostOriginGuard`; see section 6a and `docs/plans/m04_telemetry_stream_plan.md`). It never mutates live nodes directly: it submits commands through `INodeCommandExecutor` (`src/audio/i_node_command_executor/i_node_command_executor.py`), which the DSP worker applies between blocks (inline when the engine is stopped). | Non-critical | On-demand REST + 30–60 FPS telemetry stream |
+| **HTTP API & GUI Server Thread** | Serves `frontend/webapp/dist/` (the Vue workstation) as the live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and serves telemetry snapshots (`GET /api/telemetry/snapshot`, polled by the webapp every 160 ms as the fallback, and the SSE stream `GET /api/telemetry/stream`, 30 Hz, max 8 clients, same-origin only behind `HostOriginGuard`; see section 6a and `docs/plans/m04_telemetry_stream_plan.md`). It never mutates live nodes directly: it submits commands through `INodeCommandExecutor` (`src/audio/i_node_command_executor/i_node_command_executor.py`), which the DSP worker applies between blocks (inline when the engine is stopped). | Non-critical | On-demand REST + 30 Hz telemetry stream |
 
 The threads that carry audio (DSP worker, speaker capture, speech detector and denoise worker) ask Windows for the "Pro Audio" class (`AudioThreadPriority`, `src/win32`); the web and telemetry threads run at normal priority (`KD-068`). Before audio starts, the launcher collects garbage once and calls `gc.freeze()`, so later full collections do not walk the start-up objects.
 
@@ -178,7 +178,7 @@ A misbehaving node costs at most one block of audio, never the worker thread:
 
 To avoid audio dropouts (glitches, pops, xruns), data moving between threads uses **Single-Producer Single-Consumer (SPSC)** ring buffers.
 
-- In Python: Implemented using pre-allocated `numpy` arrays with atomic read/write pointers (using `threading.Lock` only as a fallback, or lock-free memory views).
+- In Python: `SpscRingBuffer` (`src/dsp_math/spsc_ring_buffer/`, which `src/audio` uses), a pre-allocated `numpy` array with one read and one write position and no locks.
 - In Rust: Directly mapped to `rtrb::RingBuffer` or `crossbeam-channel`.
 - **Zero-Allocation in Loop**: Buffers are allocated once during audio initialization. No memory allocation occurs in the processing loop.
 
@@ -298,22 +298,6 @@ The collector publishes a `PipelineTelemetryPacket` every `TelemetryConstants.EM
 
 ---
 
-## 6c. Logging and Debug Probes (Task 4-003)
-
-Two logging lanes, one log. Nothing in `src/` used `logging` before this task.
-
-| Layer | API | Rules |
-| :--- | :--- | :--- |
-| Host (`src/api`, `src/audio`, `src/config`, `src/app`, `main.py`) | `RuntimeLog.s_Debug / s_Info / s_Warning / s_Error / s_Critical` (static, `src/diagnostics`) | Never from audio callbacks or `m_process` (short lock, allocates). |
-| DSP libraries, control paths (parameter changes, reset, design maths, workers, CLI) | `DspLog.s_Debug..s_Critical` (`src/dsp_core`) forwarding to an `IDspLogSink` installed by the host (`RuntimeLogDspSink`), silent without a sink | A call that lands on the marked real-time thread is parked and delivered by the drain, without a stack. |
-| DSP libraries, audio path (`m_process`, `m_process_core` and their `self.` helpers) | `DspLog.s_RtEvent(code, slot, a, b)` / `s_RtException(slot, exc)` into preallocated rings (`DspEventRing`, `DspObjectRing`) | No locks, formatting or allocation; `tests/architecture/test_rt_logging_rule.py` (`RtLogCallScanner`) fails the build otherwise. |
-
-`RuntimeLog` keeps entries in RAM (`RuntimeLogBuffer`, main list plus a staging list while a write runs), writes them in the standard logging text layout every 10 s from a daemon thread (`RuntimeLogFileWriter`, `debug_probes/logs/run-<utc>.log`, 10 MB x 5, created lazily), sorts each batch by time added, and makes the final push at graceful exit (`ApplicationLauncher.m_stop`, last). Without `--dev` only DEBUG, ERROR and CRITICAL are kept (with call stacks); `--dev` keeps everything and enables `/api/debug` status, log tail and mark. `EngineStatusProbe` (every 250 ms) and `DspEventDrain` turn audio-thread problems (node exceptions with full tracebacks, breaker trips, scratch reallocations, gate and speech-gate open/close edges) into log entries, each stamped with the time the event happened (not the drain time), rate-limited per (event, node). The probe also logs the engine and audio-device baseline at start (`engine baseline`, `audio devices`, `output sink <name>`), device changes, every output-sink underrun / overrun / hard skip / state change of the `HardwareOutputBus`, ring overruns and DSP deadline misses (count, worst block, headroom). Log timestamps carry the UTC offset (`2026-12-10 16:52:29.116+0100`) so they line up with the UTC `t` of the trace and the manifests, and the boot entry lists the library versions. Capture manifests include 30 s of log before the request and every capture writes a completion entry. `message`, `category` (and `component` for `DspLog`) are positional-only, so any field name is accepted except `exc`. With `--dev` or `--telemetry`, `ProcessLoadProbe` adds the process CPU share and garbage-collector pauses (a pause above 2 ms is logged because it can cause a deadline miss) and every trace line carries a `load` block.
-
-`--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds a 10 Hz telemetry trace and agent-requested bit-exact float32 captures (`DebugSampleCaptureService`, an `IAudioTapSink` offered the master-chain outputs; one allocation-free slice copy per tapped node while a capture is armed). Captures are your voice and room, stored unencrypted in the untracked `debug_probes/samples/`. See `CONTRIBUTING.md` (debugging with probes) and `docs/plans/m04_003_debug_probes_plan.md`.
-
----
-
 ## 6b. Live Spectrum (M15)
 
 The data path of the live spectrum behind the equalizer curve:
@@ -336,6 +320,22 @@ audio thread
 - **Stale**: after the longer of 0.25 s and two blocks: a block can last 1 s at 8 kHz.
 - **Failure**: when the picture cannot be computed, no message is sent and the error is logged once; it is not shown as silence.
 - **Shared by all streams**: `BaseSseStreamService` and `SseStreamConstants` hold the headers, timing and queue size.
+
+---
+
+## 6c. Logging and Debug Probes (Task 4-003)
+
+Two logging lanes, one log. Nothing in `src/` used `logging` before this task.
+
+| Layer | API | Rules |
+| :--- | :--- | :--- |
+| Host (`src/api`, `src/audio`, `src/config`, `src/app`, `main.py`) | `RuntimeLog.s_Debug / s_Info / s_Warning / s_Error / s_Critical` (static, `src/diagnostics`) | Never from audio callbacks or `m_process` (short lock, allocates). |
+| DSP libraries, control paths (parameter changes, reset, design maths, workers, CLI) | `DspLog.s_Debug..s_Critical` (`src/dsp_core`) forwarding to an `IDspLogSink` installed by the host (`RuntimeLogDspSink`), silent without a sink | A call that lands on the marked real-time thread is parked and delivered by the drain, without a stack. |
+| DSP libraries, audio path (`m_process`, `m_process_core` and their `self.` helpers) | `DspLog.s_RtEvent(code, slot, a, b)` / `s_RtException(slot, exc)` into preallocated rings (`DspEventRing`, `DspObjectRing`) | No locks, formatting or allocation; `tests/architecture/test_rt_logging_rule.py` (`RtLogCallScanner`) fails the build otherwise. |
+
+`RuntimeLog` keeps entries in RAM (`RuntimeLogBuffer`, main list plus a staging list while a write runs), writes them in the standard logging text layout every 10 s from a daemon thread (`RuntimeLogFileWriter`, `debug_probes/logs/run-<utc>.log`, 10 MB x 5, created lazily), sorts each batch by time added, and makes the final push at graceful exit (`ApplicationLauncher.m_stop`, last). Without `--dev` only DEBUG, ERROR and CRITICAL are kept (with call stacks); `--dev` keeps everything and enables `/api/debug` status, log tail and mark. `EngineStatusProbe` (every 250 ms) and `DspEventDrain` turn audio-thread problems (node exceptions with full tracebacks, breaker trips, scratch reallocations, gate and speech-gate open/close edges) into log entries, each stamped with the time the event happened (not the drain time), rate-limited per (event, node). The probe also logs the engine and audio-device baseline at start (`engine baseline`, `audio devices`, `output sink <name>`), device changes, every output-sink underrun / overrun / hard skip / state change of the `HardwareOutputBus`, ring overruns and DSP deadline misses (count, worst block, headroom). Log timestamps carry the UTC offset (`2026-12-10 16:52:29.116+0100`) so they line up with the UTC `t` of the trace and the manifests, and the boot entry lists the library versions. Capture manifests include 30 s of log before the request and every capture writes a completion entry. `message`, `category` (and `component` for `DspLog`) are positional-only, so any field name is accepted except `exc`. With `--dev` or `--telemetry`, `ProcessLoadProbe` adds the process CPU share and garbage-collector pauses (a pause above 2 ms is logged because it can cause a deadline miss) and every trace line carries a `load` block.
+
+`--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds a 10 Hz telemetry trace and agent-requested bit-exact float32 captures (`DebugSampleCaptureService`, an `IAudioTapSink` offered the master-chain outputs; one allocation-free slice copy per tapped node while a capture is armed). Captures are your voice and room, stored unencrypted in the untracked `debug_probes/samples/`. See `CONTRIBUTING.md` (debugging with probes) and `docs/plans/m04_003_debug_probes_plan.md`.
 
 ---
 
