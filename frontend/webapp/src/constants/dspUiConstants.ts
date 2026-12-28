@@ -50,6 +50,7 @@ export class HpfUiConstants {
   static CURVE_LINE_PX = 2.5;
   static STOP_BAND_BOTTOM_PX = 8;
   static KNEE_BOTTOM_PX = 10;
+  static KNEE_WIDTH_PX = 20;
   static PASS_BAND_TOP_PX = 30;
   static CUTOFF_DASH_PX = 3;
 }

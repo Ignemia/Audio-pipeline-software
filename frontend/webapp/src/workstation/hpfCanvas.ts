@@ -18,7 +18,7 @@ export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff = HpfUiCon
   ctx.lineWidth = HpfUiConstants.CURVE_LINE_PX;
   ctx.beginPath();
   ctx.moveTo(0, h - HpfUiConstants.STOP_BAND_BOTTOM_PX);
-  ctx.quadraticCurveTo(cx - HpfUiConstants.CURVE_LEFT_PX, h - HpfUiConstants.KNEE_BOTTOM_PX, cx, top);
+  ctx.quadraticCurveTo(cx - HpfUiConstants.KNEE_WIDTH_PX, h - HpfUiConstants.KNEE_BOTTOM_PX, cx, top);
   ctx.lineTo(w, top);
   ctx.stroke();
   ctx.strokeStyle = HPF_THEME.cutoffLine;
