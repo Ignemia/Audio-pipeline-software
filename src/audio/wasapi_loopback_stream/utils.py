@@ -205,6 +205,21 @@ def Audio_Init_Event_Or_Polling_Client(
         pass
 
 
+def Audio_Resolve_Packet_Qpc_Ns(flags: int, qpc_position: int) -> int:
+    """Return the capture time of a packet in ns; 0 when Windows marks it as invalid.
+
+    A packet without a time is stamped with its arrival time instead.
+    """
+    try:
+        if flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR:
+            return 0
+        return qpc_position * WasapiLoopbackConstants.HNS_TO_NS
+    except Exception:
+        return 0
+    finally:
+        pass
+
+
 def Audio_Drain_Capture_Packets(
     capture_client: ctypes.c_void_p,
     max_frames: int,
@@ -272,7 +287,7 @@ def Audio_Drain_Capture_Packets(
                 if n_frames > 0:
                     if not have_timing:
                         first_dev_pos = dev_pos.value
-                        first_qpc_ns = qpc_pos.value * WasapiLoopbackConstants.HNS_TO_NS
+                        first_qpc_ns = Audio_Resolve_Packet_Qpc_Ns(pkt_flags, qpc_pos.value)
                         have_timing = True
                     if pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY:
                         any_discontinuity = True

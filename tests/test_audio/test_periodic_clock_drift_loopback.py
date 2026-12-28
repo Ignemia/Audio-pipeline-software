@@ -91,7 +91,7 @@ class TestPeriodicClockDriftLoopbackAndAec:
                     pkt_seq += 1
                     svc.m_pkt_seq = pkt_seq
                     qpc_ts = next_pkt_t + float(rng.uniform(-1.5e-5, 1.5e-5))
-                    svc.m_latest_pkt_snap = (pkt_seq, pkt_frames, qpc_ts, False)
+                    svc.m_latest_pkt_snap = (pkt_seq, pkt_seq * pkt_frames, qpc_ts, 0)
                     pkt_idx += 1
                     next_pkt_t = float(pkt_idx + 1) * true_pkt_period_s
                     next_wake = max(
@@ -128,7 +128,12 @@ class TestPeriodicClockDriftLoopbackAndAec:
             )
 
             svc.m_pkt_seq += 1
-            svc.m_latest_pkt_snap = (svc.m_pkt_seq, pkt_frames, t_cons + 0.01, True)
+            svc.m_latest_pkt_snap = (
+                svc.m_pkt_seq,
+                svc.m_pkt_seq * pkt_frames,
+                t_cons + 0.01,
+                1,
+            )
             svc.m_ring.m_reset()
             assert (
                 svc.m_read_aligned_block(ref_buf[:blk_len], blk_len, now_s=t_cons + 0.02) is False

@@ -78,8 +78,8 @@ class LoopbackReferenceService:
             self.__m_packet_frames: int = block_size
             self.__m_drift_unit_frames: int = block_size
             self.m_pkt_seq: int = 0
-            self.__m_consumed_pkt_seq: int = 0
-            self.m_latest_pkt_snap: tuple[int, int, float, bool] = (0, 0, DspConstants.ZERO, False)
+            self.__m_consumed_pkt: tuple[int, int, int] = (0, 0, 0)  # seq, frames, breaks
+            self.m_latest_pkt_snap: tuple[int, int, float, int] = (0, 0, DspConstants.ZERO, 0)
             self.__m_qpc_offset_anchored: bool = False
             self.__m_qpc_to_local_offset_s: float = DspConstants.ZERO
             self.__m_underrun_count: int = 0
@@ -156,8 +156,8 @@ class LoopbackReferenceService:
             self.__m_packet_frames = period_frames if period_frames > 0 else self.__m_block_size
             self.__m_drift_unit_frames = self.__m_block_size
             self.m_pkt_seq = 0
-            self.__m_consumed_pkt_seq = 0
-            self.m_latest_pkt_snap = (0, 0, DspConstants.ZERO, False)
+            self.__m_consumed_pkt = (0, 0, 0)
+            self.m_latest_pkt_snap = (0, 0, DspConstants.ZERO, 0)
             self.__m_qpc_offset_anchored = False
             self.__m_qpc_to_local_offset_s = DspConstants.ZERO
             self.__m_underrun_count = 0
@@ -320,7 +320,9 @@ class LoopbackReferenceService:
             )
             self.m_pkt_seq += 1
             is_disc = packet.m_is_discontinuity and self.m_pkt_seq > 1
-            self.m_latest_pkt_snap = (self.m_pkt_seq, packet.m_frame_count(), ts_s, is_disc)
+            _, frames, _, breaks = self.m_latest_pkt_snap  # this thread is the only writer
+            frames += packet.m_frame_count()  # running totals: the worker may skip packets
+            self.m_latest_pkt_snap = (self.m_pkt_seq, frames, ts_s, breaks + int(is_disc))
             peak = LevelMeter.s_Peak(packet.m_samples)
             is_loud = peak > WasapiLoopbackConstants.SIGNAL_PEAK_THRESHOLD
             self.__m_has_signal = is_loud and not packet.m_is_silent
@@ -333,13 +335,13 @@ class LoopbackReferenceService:
     def __m_ingest_producer_timing(self) -> int:
         """Consume any new producer timing snapshot safely on the DSP worker thread."""
         try:
-            snap_seq, n_frames, ts_s, is_disc = self.m_latest_pkt_snap
-            if snap_seq != self.__m_consumed_pkt_seq and n_frames > 0:
-                self.__m_consumed_pkt_seq = snap_seq
-                if is_disc:
-                    self.__m_discontinuity_count += 1
+            seq, frames, ts_s, breaks = self.m_latest_pkt_snap  # one tuple: never torn
+            last_seq, last_frames, last_breaks = self.__m_consumed_pkt
+            if seq > last_seq and frames > last_frames:
+                self.__m_consumed_pkt = (seq, frames, breaks)
+                self.__m_discontinuity_count += breaks - last_breaks
                 self.__m_timing_dll.m_update(
-                    timestamp_s=ts_s, packet_frames=n_frames, discontinuity=is_disc
+                    ts_s, frames - last_frames, breaks > last_breaks, packets=seq - last_seq
                 )
                 return 1
             return 0

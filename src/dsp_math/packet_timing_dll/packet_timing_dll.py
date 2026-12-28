@@ -110,11 +110,17 @@ class PacketTimingDll:
         timestamp_s: float,
         packet_frames: int,
         discontinuity: bool = False,
+        packets: int = 1,
     ) -> float:
-        """Update DLL state on packet receipt and return filtered period estimate in s."""
+        """Update DLL state on packet receipt and return filtered period estimate in s.
+
+        packet_frames are all frames of the packets received since the last call, timestamp_s
+        is the time of the newest one. The estimate stays the duration of ONE packet.
+        """
         try:
             ts = float(timestamp_s)
-            p_frames = max(1, packet_frames)
+            count = max(1, packets)
+            p_frames = max(1, round(packet_frames / count))
             if p_frames != self.__m_packet_frames:
                 self.__m_packet_frames = p_frames
                 self.__m_recompute_loop_coefficients()
@@ -122,15 +128,17 @@ class PacketTimingDll:
                 self.m_reset_phase(ts)
                 return self.__m_e2
             max_gap = ClockDriftConstants.DLL_MAX_GAP_MULTIPLIER * self.__m_nominal_period_s
-            if discontinuity or ts < self.__m_t0 or (ts - self.__m_t1) > max_gap:
+            due = self.__m_t1 + (count - 1) * self.__m_e2  # prediction for the newest packet
+            if discontinuity or ts < self.__m_t0 or (ts - due) > max_gap:
                 self.m_reset_phase(ts)
                 return self.__m_e2
-            err_t = ts - self.__m_t1
-            self.__m_t0 = self.__m_t1
-            self.__m_t1 = self.__m_t1 + self.__m_b * err_t + self.__m_e2
+            err_t = ts - due
+            self.__m_t0 = due
+            # One update stands for `count` periods, so both loop gains grow with it.
+            self.__m_t1 = due + min(DspConstants.UNITY, self.__m_b * count) * err_t + self.__m_e2
             self.__m_e2 = max(
                 ClockDriftConstants.DLL_MIN_PERIOD_S,
-                self.__m_e2 + self.__m_c * err_t,
+                self.__m_e2 + min(DspConstants.UNITY, self.__m_c * count) * err_t,
             )
             return self.__m_e2
         except Exception:
