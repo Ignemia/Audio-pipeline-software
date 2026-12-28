@@ -27,3 +27,10 @@ test('the menu is no taller than the room above its button, in both window sizes
     assert.match(body, new RegExp(`max-height: min\\(\\d+px, calc\\(100% - ${lift}\\)\\);`), selector);
   }
 });
+
+test('the button of a node on the canvas turns red under the pointer and has no edge', () => {
+  assert.match(rule('.ra-dropup-item.ra-in-canvas .ra-dropup-action-btn:hover'), /status-red/);
+  // An edge of its own would make this button larger than "Add".
+  const older = readFileSync(new URL('../src/styles/ws-5-live-monitor-aec.styl', import.meta.url), 'utf8');
+  assert.doesNotMatch(older, /ra-btn-remove/);
+});
