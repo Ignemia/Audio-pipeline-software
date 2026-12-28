@@ -661,7 +661,7 @@ sequenceDiagram
 | D5 | Telemetry trace + DebugController routes + capture/trace wiring + risk notice | diagnostics + api + app | `src/diagnostics/telemetry_trace_recorder/telemetry_trace_recorder.py`, `src/api/debug_controller/debug_controller.py`, `src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py`, `docker-compose.yml` | T-4003-14, T-4003-15, T-4003-16, T-4003-25 | `full gate; restart main.py with --dev --telemetry added only if the user runs it that way` |
 | D6 | Docs sync with M04 S6 (CONTRIBUTING 'Debugging with probes', AGENTS.md agent workflow line, TC24) | docs | `CONTRIBUTING.md`, `AGENTS.md`, `ARCHITECTURE.md`, `MANUAL_TESTING_PLAN.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md`, `README.md` | T-4003-18 | `py tools/docs_extractor/__init__.py --verify` |
 
-## 8. TDD Test Contract (pending; each step writes its tests before its code)
+## 8. TDD Test Contract (all written)
 | Id | File | Test | Verifies | Threshold |
 |---|---|---|---|---|
 | T-4003-01 | `tests/test_diagnostics/test_debug_directory_resolver.py` | `test_priority_cli_env_default` | --debug-dir beats the env var beats <repo>/debug_probes; s_EnsureLayout creates logs/telemetry/samples. |  |

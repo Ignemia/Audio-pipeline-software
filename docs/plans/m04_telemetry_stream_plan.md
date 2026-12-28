@@ -279,7 +279,7 @@ Built strictly in this order, one step at a time (no parallel agents), each step
 5. `/code-review` of the M04 range, fix findings.
 6. User runs TC22 (stream), TC24 (probes) and the TC17 restart leg (checklist #1); then Phase 1 is marked complete.
 
-## 8. TDD Test Contract (pending; each step writes its tests before its code)
+## 8. TDD Test Contract (all written)
 | Id | File | Test | Verifies | Threshold |
 |---|---|---|---|---|
 | T-M04-01 | `tests/test_api/test_sse_packet_serializer.py` | `test_frame_has_id_event_data_and_blank_line` | SSE frame bytes are WHATWG-valid; multi-line JSON becomes multiple data lines; comment and retry frames. |  |
