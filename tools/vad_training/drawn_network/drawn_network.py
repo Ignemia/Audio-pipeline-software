@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.app_log import AppLog
+from tools.vad_training.chip_estimate import ChipEstimate
 from tools.vad_training.favourite_button import FavouriteButton
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -140,7 +141,8 @@ class DrawnNetwork:
         """Show the best network of a training: its model file, and values measured before."""
         try:
             if genome is not None and model:  # older trainings did not count its wiring
-                size = {**(size or {}), **Population_Size(genome)}
+                size = {**(size or {}), **Population_Size(genome),
+                        "chip": ChipEstimate.s_Whole(genome)}
             self.m_stats.m_show(column, goals, values, size)
             view = Network_From_Model(model) if model else None
             if view is not None and genome is not None:  # with its own neuron numbers

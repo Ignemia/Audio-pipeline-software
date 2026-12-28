@@ -2,7 +2,9 @@
 
 from typing import Any
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.app_log import AppLog
+from tools.vad_training.gene_gates import GeneGates
 
 
 class ChipEstimate:
@@ -27,6 +29,21 @@ class ChipEstimate:
     LINK_BYTES: int = 6
     WEIGHT_BYTES: int = 4
     NEURON_BYTES: int = 20
+
+    @staticmethod
+    def s_Whole(genome: Any) -> dict[str, Any]:
+        """Return all that one pass of an evolved network calculates.
+
+        Trait neurons cost the rating nothing, but the chip has to calculate them.
+        """
+        try:
+            links = sum(
+                GeneGates.s_Count(link) for link in genome.connections.values() if link.enabled)
+            return {"neurons": len(genome.nodes) - N.OUTPUT_COUNT, "links": links, "wiring": ()}
+        except (AttributeError, TypeError) as exc:
+            raise ValueError(f"this is not an evolved network: {exc}") from exc
+        finally:
+            pass
 
     @staticmethod
     def s_Milliseconds(size: dict[str, Any] | None) -> float | None:
@@ -66,6 +83,7 @@ class ChipEstimate:
     def s_Words(size: dict[str, Any] | None) -> str:
         """Return the time as a text; one that is too slow or too large says so."""
         try:
+            size = (size or {}).get("chip") or size  # with what the rating does not count
             time = ChipEstimate.s_Milliseconds(size)
             if size is None or time is None:
                 return ""

@@ -131,7 +131,7 @@ class NetworkStats:
                 size, kept = Run_Network_Size(network), network.get(CandidateLog.HOME)
                 network = Path(kept) if kept else None
             elif network is not None:
-                size = Population_Size(network)
+                size = {**Population_Size(network), "chip": ChipEstimate.s_Whole(network)}
             if network is None:
                 return not self.m_show(column, entry["goals"], {}, size, self.NOT)
             self.__m_asked = column, entry["goals"], Path(entry["folder"]), network, size
