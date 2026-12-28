@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 
+from src.dsp_math import CurveInterpolatorFactory, MonotoneSplineInterpolator
 from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 X = np.array([5.0, 6.0, 7.5, 8.0, 10.0, 12.0, 14.0])
@@ -186,6 +187,33 @@ class TestCurveInterpolators:
             np.testing.assert_allclose(
                 self.c_Curve("handles", FINE), PchipInterpolator(X, Y)(FINE), atol=1e-9
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("name", TYPES)
+    @pytest.mark.parametrize(("points", "level"), [(0, 0.0), (1, -4.5)])
+    def test_fewer_than_two_points_give_a_flat_curve(
+        self, name: str, points: int, level: float
+    ) -> None:
+        """No point draws 0 dB, a single point draws its own gain."""
+        try:
+            x = np.full(points, 9.0)
+            y = np.full(points, level)
+            query = np.array([5.0, 9.0, 14.0])
+            np.testing.assert_array_equal(self.c_Curve(name, query, x, y), np.full(3, level))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("unknown", [None, "spiral"])
+    def test_unknown_type_draws_the_monotone_spline(self, unknown: Any) -> None:
+        """Anything that is not a CurveType member falls back to the monotone spline."""
+        try:
+            curve = CurveInterpolatorFactory.s_Create(unknown)
+            assert isinstance(curve, MonotoneSplineInterpolator)
         except Exception:
             raise
         finally:

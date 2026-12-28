@@ -3,9 +3,10 @@
 from typing import Any
 
 import numpy as np
+import pytest
 from scipy import signal
 
-from src.dsp_math import SosResponseEvaluator
+from src.dsp_math import HighPassSosDesigner, SosResponseEvaluator
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
 from tests.support.milestone_plan_loader import MilestonePlanLoader
 
@@ -155,6 +156,35 @@ class TestHighPassSosDesigner:
             freqs = np.geomspace(K.MIN_CUTOFF_HZ, 20000.0, 512)
             got = SosResponseEvaluator.s_MagnitudeDb(sos, freqs, K.FS)
             assert np.max(np.abs(got - self.c_MagDb(sos, freqs))) < 1e-9
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("cutoff_hz", "order", "q_eff", "sample_rate"),
+        [
+            (80.0, 0, 0.707, 48000),
+            (80.0, 5, 0.707, 48000),
+            (80.0, 2, 0.0, 48000),
+            (80.0, 2, -1.0, 48000),
+            (0.0, 2, 0.707, 48000),
+            (-10.0, 2, 0.707, 48000),
+            (80.0, 2, 0.707, 0),
+        ],
+    )
+    def test_refused_request_gives_pass_through(
+        self, cutoff_hz: float, order: int, q_eff: float, sample_rate: int
+    ) -> None:
+        """A bad order, Q, cutoff or rate leaves the buffer alone and answers pass-through."""
+        try:
+            buf = np.full((2, 6), 7.0, dtype=np.float64)
+            assert not HighPassSosDesigner.s_BuildSosMatrixInto(
+                cutoff_hz, order, q_eff, sample_rate, buf
+            )
+            assert np.all(buf == 7.0)
+            sos = HighPassSosDesigner.s_BuildSosMatrix(cutoff_hz, order, q_eff, sample_rate)
+            np.testing.assert_array_equal(sos, [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]] * 2)
         except Exception:
             raise
         finally:
