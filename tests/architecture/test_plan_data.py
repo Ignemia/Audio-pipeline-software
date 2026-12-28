@@ -26,8 +26,24 @@ class TestPlanData:
         """Verify every indexed plan validates with zero errors."""
         try:
             result = PlanDataValidator(self.REPO_ROOT).m_validate_all()
-            assert result.m_is_ok(), result.m_get_message()
-            assert result.m_get_data() == []
+            assert result.m_is_ok(), (result.m_get_message(), result.m_get_data())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_broken_or_missing_plan_data_is_an_error_result(self, tmp_path: Path) -> None:
+        """Errors in a plan and a missing index both make the result fail."""
+        try:
+            missing = PlanDataValidator(tmp_path).m_validate_all()
+            assert missing.m_is_err() and "plan index missing" in missing.m_get_message()
+            plans = tmp_path / "docs" / "deck_data" / "plans"
+            plans.mkdir(parents=True)
+            index = {"schema": 1, "plans": [{"milestone_id": "m01", "file": "plans/gone.json"}]}
+            (plans / "index.json").write_text(json.dumps(index), encoding="utf-8")
+            broken = PlanDataValidator(tmp_path).m_validate_all()
+            assert broken.m_is_err()
+            assert broken.m_get_data() == ["index.json: missing plan file 'plans/gone.json'"]
         except Exception:
             raise
         finally:

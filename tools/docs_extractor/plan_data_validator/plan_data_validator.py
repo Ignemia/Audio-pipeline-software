@@ -48,13 +48,14 @@ class PlanDataValidator:
             pass
 
     def m_validate_all(self) -> ServiceResult[list[str]]:
-        """Validate the index and each listed plan; data is the list of errors (empty = valid)."""
+        """Validate the index and each listed plan; an error result carries the errors as data."""
         try:
             deck_dir = self.__m_root / ExtractorConstants.DECK_DATA_REL
             index_name = ExtractorConstants.PLANS_INDEX_FILE
             index_path = deck_dir / ExtractorConstants.PLANS_SUBDIR / index_name
             if not index_path.is_file():
-                return ServiceResult.s_Ok([])
+                missing = f"plan index missing: {index_path.as_posix()}"
+                return ServiceResult.s_Err(missing, StatusCode.ERROR, [])
             index = json.loads(index_path.read_text(encoding="utf-8"))
             errors: list[str] = []
             if index.get("schema") != self.SCHEMA_VERSION:
@@ -78,6 +79,9 @@ class PlanDataValidator:
                     errors.append(f"{rel}: duplicate plan for {task_key[0]} task {task_key[1]}")
                 seen_tasks.add(task_key)
                 errors.extend(f"{rel}: {err}" for err in self.m_validate_doc(doc))
+            if errors:
+                invalid = f"plan data invalid: {len(errors)} errors"
+                return ServiceResult.s_Err(invalid, StatusCode.ERROR, errors)
             return ServiceResult.s_Ok(errors)
         except Exception as exc:
             return ServiceResult.s_Err(f"plan data unreadable: {exc}", StatusCode.ERROR, [])

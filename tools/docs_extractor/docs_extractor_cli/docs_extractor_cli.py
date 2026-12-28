@@ -39,9 +39,8 @@ class DocsExtractorCli:
             drifts.extend(writer.m_verify_plan_sync(plan_data, ast_data))
             drifts.extend(DeckDataMirror(repo_root).m_verify())
             plan_check = PlanDataValidator(repo_root).m_validate_all()
-            drifts.extend(plan_check.m_get_data() or [])
             if not plan_check.m_is_ok():
-                drifts.append(plan_check.m_get_message())
+                drifts.extend(plan_check.m_get_data() or [plan_check.m_get_message()])
             if drifts:
                 print("Documentation deck drift detected:", file=sys.stderr)
                 for line in DocsExtractorCli.c_ReportLines(drifts):
