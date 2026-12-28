@@ -132,8 +132,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Transfer-Encoding", "chunked")
             self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
             self.send_header("Connection", "close")
-            for header_k, header_v in stream_svc.m_get_stream_headers().items():
-                self.send_header(header_k, header_v)
+            for header_name, header_value in stream_svc.m_get_stream_headers().items():
+                self.send_header(header_name, header_value)
             self.end_headers()
             self.close_connection = True
 
@@ -225,8 +225,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                     open_res.m_get_message() or stream.m_get_capacity_message(),
                 )
             self.send_response(TelemetryStreamConstants.HTTP_OK)
-            for header_k, header_v in stream.m_get_stream_headers().items():
-                self.send_header(header_k, header_v)
+            for header_name, header_value in stream.m_get_stream_headers().items():
+                self.send_header(header_name, header_value)
             self.end_headers()
             self.close_connection = True
             self.connection.settimeout(TelemetryStreamConstants.SLOW_CLIENT_TIMEOUT_S)

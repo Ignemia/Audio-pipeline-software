@@ -68,15 +68,15 @@ def Api_Extract_Preset_Patch(
         preset_val: str | None = None
         clear_preset = False
         if SettingsJsonKeys.ACTIVE_PRESET in payload:
-            raw_p = payload[SettingsJsonKeys.ACTIVE_PRESET]
-            if isinstance(raw_p, str) and raw_p.strip():
-                preset_val = raw_p.strip()
+            raw_preset = payload[SettingsJsonKeys.ACTIVE_PRESET]
+            if isinstance(raw_preset, str) and raw_preset.strip():
+                preset_val = raw_preset.strip()
             else:
                 clear_preset = True
         elif isinstance(raw_params, dict) and SettingsJsonKeys.ACTIVE_PRESET_LEGACY in raw_params:
-            raw_lp = raw_params[SettingsJsonKeys.ACTIVE_PRESET_LEGACY]
-            if isinstance(raw_lp, str) and raw_lp.strip():
-                preset_val = raw_lp.strip()
+            raw_legacy_preset = raw_params[SettingsJsonKeys.ACTIVE_PRESET_LEGACY]
+            if isinstance(raw_legacy_preset, str) and raw_legacy_preset.strip():
+                preset_val = raw_legacy_preset.strip()
             else:
                 clear_preset = True
         return (preset_val, clear_preset)

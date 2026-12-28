@@ -200,33 +200,35 @@ class SettingsController(BaseApiController):
             raw_doc = Api_Keep_Omitted_Global(raw_doc, saved_doc.m_get_global_settings())
             raw_doc = Api_Keep_Omitted_Presets(raw_doc, saved_doc.m_get_eq_presets())
 
-            val_res = Api_Validate_Document_Against_Graph(
+            validation = Api_Validate_Document_Against_Graph(
                 self.__m_graph, self.__m_env_policy, raw_doc
             )
-            if val_res.m_is_err():
-                return ServiceResult.s_Err(val_res.m_get_message(), code=val_res.m_get_code())
+            if validation.m_is_err():
+                return ServiceResult.s_Err(validation.m_get_message(), code=validation.m_get_code())
 
-            rep_res = self.__m_state_store.m_replace_document(raw_doc, strict=True)
-            doc = rep_res.m_get_data()
-            if rep_res.m_is_err() or doc is None:
-                return ServiceResult.s_Err(rep_res.m_get_message(), code=rep_res.m_get_code())
+            replacement = self.__m_state_store.m_replace_document(raw_doc, strict=True)
+            doc = replacement.m_get_data()
+            if replacement.m_is_err() or doc is None:
+                return ServiceResult.s_Err(
+                    replacement.m_get_message(), code=replacement.m_get_code()
+                )
 
-            hyd_res = self.__m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True)
+            hydration = self.__m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True)
             self.__m_notify_hydrated()
             replace_data: dict[str, object] = {
                 ApiResponseKeys.SETTINGS: doc.m_to_dict(),
                 ApiResponseKeys.SETTINGS_STATUS: (
                     self.__m_state_store.m_get_sync_status().m_to_dict()
                 ),
-                ApiResponseKeys.HYDRATION: hyd_res.m_get_data(),
+                ApiResponseKeys.HYDRATION: hydration.m_get_data(),
             }
-            if hyd_res.m_is_err():
+            if hydration.m_is_err():
                 return ServiceResult.s_Err(
-                    hyd_res.m_get_message(),
-                    code=hyd_res.m_get_code(),
+                    hydration.m_get_message(),
+                    code=hydration.m_get_code(),
                     data=replace_data,
                 )
-            return ServiceResult.s_Ok(replace_data, rep_res.m_get_message())
+            return ServiceResult.s_Ok(replace_data, replacement.m_get_message())
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings replace failed: {exc}")
         finally:
@@ -285,19 +287,19 @@ class SettingsController(BaseApiController):
                     reset_res.m_get_message(), code=reset_res.m_get_code()
                 )
 
-            hyd_res = self.__m_hydrator.m_hydrate_runtime(fresh_doc, preserve_monitor=False)
+            hydration = self.__m_hydrator.m_hydrate_runtime(fresh_doc, preserve_monitor=False)
             self.__m_notify_hydrated()
             reset_data: dict[str, object] = {
                 ApiResponseKeys.SETTINGS: fresh_doc.m_to_dict(),
                 ApiResponseKeys.SETTINGS_STATUS: (
                     self.__m_state_store.m_get_sync_status().m_to_dict()
                 ),
-                ApiResponseKeys.HYDRATION: hyd_res.m_get_data(),
+                ApiResponseKeys.HYDRATION: hydration.m_get_data(),
             }
-            if hyd_res.m_is_err():
+            if hydration.m_is_err():
                 return ServiceResult.s_Err(
-                    hyd_res.m_get_message(),
-                    code=hyd_res.m_get_code(),
+                    hydration.m_get_message(),
+                    code=hydration.m_get_code(),
                     data=reset_data,
                 )
             return ServiceResult.s_Ok(reset_data, reset_res.m_get_message())
