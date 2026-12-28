@@ -210,8 +210,8 @@ The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 w
      - 2 pins: Slot 1 at $28\%$, Slot 2 at $72\%$ ($37.4\text{px}$ vertical gap or $92.4\text{px}$ horizontal gap).
      - 3 pins: Slots at $22\%$, $50\%$, $78\%$.
    - Prevents sockets and cables from ever stacking directly on top of each other.
-4. **Multi-Input / Multi-Output Nodes (ANC Architecture)**:
-   - Simply Voice supports multi-input nodes: the **`ANC Filter`** is a 2-Input, 1-Output DSP node taking Input 1 (`pin-in-main`) from the primary microphone and Input 2 (`pin-in-anc`) from the secondary room noise reference mic.
+4. **Multi-Input / Multi-Output Nodes (ANC Architecture)**: Planned (M17), not built. The `ANC Filter` is a passthrough stub.
+   - In the design the **`ANC Filter`** is a 2-Input, 1-Output DSP node taking Input 1 (`pin-in-main`) from the primary microphone and Input 2 (`pin-in-anc`) from the secondary room noise reference mic.
    - Dynamic dependency guard: `ANC Filter` requires an active `ANC Mic Input` node in the DAG topology.
    - Both ANC nodes are locked until M17 builds them (see below); the diagram and this section describe the design.
 5. **Topological Execution Graph**:
@@ -229,12 +229,12 @@ The application provides two operational tiers: **Basic Mode** (safe, constraine
 - **Global Scope (Settings page)**: When the user picks the mode on the Settings page and presses **OK**, it acts as a global master switch and applies to **all nodes across the entire pipeline**.
 - **Local Scope (Individual Node Settings Dialog)**: If a user toggles the mode toggle inside an individual node's settings popup, that change applies **strictly and exclusively to that specific node instance**. Other nodes retain their existing individual or global mode configuration.
 
-### 4.2 Hardware Tier Profiling Service (`IHardwareProfilingService`)
+### 4.2 Hardware Tier Profiling Service (`IHardwareProfilingService`): Planned (M17-M21), not built
 
-To ensure real-time audio safety and eliminate gaming framerate degradation, the application includes a dedicated hardware profiling microservice:
+`src/hardware` holds only a package description, and nothing profiles the computer. Today the tier is a saved setting (`global.hardware_tier`) that the test environment bar sets.
+
 - **Tiers**: `Budget PC` (low-TDP / integrated GPU), `Mid-Tier PC` (mid-range multi-core), `High-Tier Rig` (high-core count, discrete RTX GPU).
-- **AI Denoise device and model**: chosen from what the computer really has (`InferenceDeviceCatalog`, `DenoiseHardwareAdvisor`), not from this tier; see `DSP_SPECIFICATION.md` section 4.
-- Can be manually overridden in the test environment bar.
+- **AI Denoise device and model** (built, M16): chosen from what the computer really has (`InferenceDeviceCatalog`, `DenoiseHardwareAdvisor`), not from this tier; see `DSP_SPECIFICATION.md` section 4.
 
 ---
 
@@ -368,25 +368,26 @@ Two logging lanes, one log. Nothing in `src/` used `logging` before this task.
 
 ## 7. Virtual Audio Device Integration (Windows POC)
 
-### Automated Bundling Strategy
+Built today (Task 21-002A): Simply Voice finds the virtual inputs that are already installed (`VirtualCableDetector`, section 2) and streams the processed `Hardware Microphone` audio into the one the user chooses. No output is chosen until then (`OutputRoutingSettings`). The user sets the matching virtual device (for VB-Audio Cable: `CABLE Output`) as the microphone in Discord / OBS / games.
+
+### Automated Bundling Strategy: Planned (M21), not built
 To satisfy the requirement that users should **not need to manually download or configure external software**:
 1. **Bundled Driver Installer**: Package VB-Audio Cable's official silent driver setup executable (`VBCABLE_Setup_x64.exe -i -h`).
-2. **Auto-Detection**: On startup, Simply Voice scans audio devices via PortAudio/WASAPI.
-   - If `"CABLE Input (VB-Audio Virtual Cable)"` is found, it automatically selects it as the default output destination.
-   - If not found, it prompts the user with a single-click "Install Virtual Audio Driver" button that runs the bundled installer elevated (`runas`).
-3. **Audio Routing**:
-   - Simply Voice captures: `Hardware Microphone` $\rightarrow$ Processes audio $\rightarrow$ Outputs to `CABLE Input`.
-   - User configures Discord / OBS / Game mic input as: `CABLE Output`.
+2. **Auto-Detection**: On startup the app looks for `"CABLE Input (VB-Audio Virtual Cable)"`.
+   - If it is found, it is selected as the default output destination.
+   - If not, a single-click "Install Virtual Audio Driver" button runs the bundled installer elevated (`runas`).
 
 ---
 
-## 8. Multi-Instance Nodes & Custom Programmable Node API
+## 8. Multi-Instance Nodes & Custom Programmable Node API: Planned (M18, M19), not built
+
+Today each node exists once, and `src/scripting` holds only a package description. The design:
 
 ### Multi-Instance Node Spawning
 - Users are not restricted to a fixed single instance of each effect. Any number of existing nodes (e.g., two separate Graphic EQs, pre- and post-compressors, or multiple gates) can be spawned from the canvas context menu or toolbar.
 - Each node receives a unique `node_id` (e.g., `eq_01`, `eq_02`) with isolated filter state histories and its own dedicated Node Settings Editor view.
 
-### Custom Programmable Node API (`src/scripting/api.py`)
+### Custom Programmable Node API (`src/scripting/`)
 Power users can write custom Python DSP nodes directly inside the application:
 - **DSP Primitives Exposure**: User scripts receive access to pre-built, real-time safe DSP building blocks (`BiquadFilter`, `EnvelopeFollower`, `DelayLine`, `RfftAnalyzer`, `LevelDetector`).
 - **Declarative UI Controls**: Scripts can declare UI controls in `setup(ctx)` (e.g. `ctx.add_slider("drive_db", 0.0, 24.0, 6.0)`), which automatically populate the node's Settings Editor tab.
@@ -394,9 +395,9 @@ Power users can write custom Python DSP nodes directly inside the application:
 
 ---
 
-## 9. Model Context Protocol (MCP) Connector (`src/mcp/server.py`)
+## 9. Model Context Protocol (MCP) Connector (`src/mcp/`): Planned (M20), not built
 
-Simply Voice includes a built-in **MCP Server** allowing external AI assistants (Claude, Cursor, Antigravity, etc.) to inspect and control the audio pipeline in real time:
+`src/mcp` holds only a package description. In the design Simply Voice has a built-in **MCP Server** that allows external AI assistants (Claude, Cursor, Antigravity, etc.) to inspect and control the audio pipeline in real time:
 - **Tools**:
   - Graph manipulation: `get_graph_topology`, `spawn_node`, `remove_node`, `connect_nodes`, `set_audition_selection`.
   - Parameter tuning: `get_node_parameters`, `set_node_parameter`.
