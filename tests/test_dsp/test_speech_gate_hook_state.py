@@ -102,7 +102,7 @@ class TestSpeechGateHookState:
         """m_get_vad_status carries node, state, backend, model and fault flags."""
         try:
             node = self.c_SpeakingNode()
-            status = node.m_get_vad_status()
+            status = node.m_get_vad_status().m_to_dict()
             for key in (
                 "node_id",
                 "active",

@@ -94,7 +94,7 @@ class TestDenoiseSpeedCheck:
                 patch.setattr(DenoiseSpeedCheck, "m_measure", lambda *_: next(times))
                 node = DenoiseHarness.s_Make(factory, {"model": model})
             status = node.m_publish_denoise_status()
-            assert status["engine"] == "dpdfnet2" and "DPDFNet-8" in str(status["message"])
+            assert status.m_engine == "dpdfnet2" and "DPDFNet-8" in str(status.m_message)
         except Exception:
             raise
         finally:

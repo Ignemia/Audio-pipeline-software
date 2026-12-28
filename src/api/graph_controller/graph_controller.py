@@ -360,7 +360,7 @@ class GraphController(BaseApiController):
                 cal = node.m_consume_calibration_result()
                 if cal is not None and self.__m_state_store is not None:
                     self.__m_state_store.m_update_node_settings(
-                        node_id=node_id, params=cal.m_get_params()
+                        node_id=node_id, params=dict(cal.m_get_params())
                     )
             return ServiceResult.s_Ok(
                 Api_Serialize_Node_State(node), ControllerConstants.MSG_NODE_RETRIEVED

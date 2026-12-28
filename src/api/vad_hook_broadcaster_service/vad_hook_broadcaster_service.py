@@ -340,7 +340,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
             clients = self.__m_registry.m_get_client_count()
             nodes: list[dict[str, object]] = []
             for source in self.__m_provider():
-                entry = source.m_get_vad_status()
+                entry = source.m_get_vad_status().m_to_dict()
                 entry[VadHookConstants.KEY_CLIENTS] = clients
                 nodes.append(entry)
             with self.__m_lock:

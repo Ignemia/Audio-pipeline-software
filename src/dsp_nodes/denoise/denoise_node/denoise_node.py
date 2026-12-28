@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    DenoiseStatus,
     DspBaseConstants,
     IAsyncWorkerNode,
     IDenoiseStatusSource,
@@ -453,7 +454,7 @@ class DenoiseNode(
         finally:
             pass
 
-    def m_publish_denoise_status(self) -> dict[str, object]:
+    def m_publish_denoise_status(self) -> DenoiseStatus:
         """Return what runs, how hard it works and whether a restart is needed.
 
         The simple values are also copied into the telemetry.
@@ -464,13 +465,13 @@ class DenoiseNode(
                 DspBaseConstants.MS_PER_SEC * self.m_get_latency_samples() / self.m_sample_rate,
                 self.__m_stream.m_get_reduction_db(),
             )
-            status["restart_required"] = self.m_is_restart_required()
-            status["asleep"] = self.__m_rest.m_get_state() == SleepState.ASLEEP
-            status["speech_gate_first"] = self.__m_rest.m_is_gate_first()
+            status.m_restart_required = self.m_is_restart_required()
+            status.m_asleep = self.__m_rest.m_get_state() == SleepState.ASLEEP
+            status.m_speech_gate_first = self.__m_rest.m_is_gate_first()
             if not self.m_enabled:  # the loader's message is about a node in use
-                status["message"] = DenoiseConstants.MSG_OFF
+                status.m_message = DenoiseConstants.MSG_OFF
             return self.__m_reporter.m_publish(self.m_telemetry, status)
         except Exception:
-            return {"health": DenoiseHealth.FAULT.value, "message": ""}
+            return DenoiseStatus(DenoiseHealth.FAULT.value)
         finally:
             pass

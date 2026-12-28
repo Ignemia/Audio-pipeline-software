@@ -15,6 +15,7 @@ from src.dsp_core import (
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
+    VadStatus,
     VoiceActivityEvent,
     VoiceActivityReason,
 )
@@ -325,12 +326,12 @@ class SpeechGateNode(
         finally:
             pass
 
-    def m_get_vad_status(self) -> dict[str, object]:
+    def m_get_vad_status(self) -> VadStatus:
         """Return the hook state merged with model_loaded / vad_fault telemetry."""
         try:
             return Sgate_Build_Vad_Status(self.m_telemetry, self.m_get_vad_snapshot())
         except Exception:
-            return {}
+            return VadStatus()
         finally:
             pass
 

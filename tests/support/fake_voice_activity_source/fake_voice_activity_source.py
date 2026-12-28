@@ -2,6 +2,7 @@
 
 from src.dsp_core import (
     IVoiceActivitySource,
+    VadStatus,
     VoiceActivityEvent,
     VoiceActivityReason,
     VoiceActivityState,
@@ -115,18 +116,17 @@ class FakeVoiceActivitySource(IVoiceActivitySource):
         finally:
             pass
 
-    def m_get_vad_status(self) -> dict[str, object]:
-        """Return the documented status keys."""
+    def m_get_vad_status(self) -> VadStatus:
+        """Return the documented status."""
         try:
-            return {
-                "node_id": self.m_node_id,
-                "active": self.m_active,
-                "probability": 0.0,
-                "state": "SILENT",
-                "backend": "fake",
-                "model_loaded": True,
-                "vad_fault": self.m_fault,
-            }
+            return VadStatus(
+                node_id=self.m_node_id,
+                active=self.m_active,
+                state="SILENT",
+                backend="fake",
+                model_loaded=True,
+                vad_fault=self.m_fault,
+            )
         except Exception:
             raise
         finally:

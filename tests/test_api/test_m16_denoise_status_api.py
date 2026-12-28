@@ -112,7 +112,7 @@ class TestDenoiseStatusApi:
             router = ApiRouter()
             probe = self.c_Probe("NVIDIA GeForce RTX 5070", GpuVendor.NVIDIA, 12000)
             controller = DenoiseController(
-                probe, InworldRuntimeState, node.m_publish_denoise_status
+                probe, InworldRuntimeState, lambda: node.m_publish_denoise_status().m_to_dict()
             )
             assert controller.m_register_routes(router)
             DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(3.0), 480)

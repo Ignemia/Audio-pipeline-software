@@ -2,6 +2,8 @@
 
 from abc import ABC, abstractmethod
 
+from src.dsp_core.denoise_status import DenoiseStatus
+
 
 class IDenoiseStatusSource(ABC):
     """Answers GET /api/denoise/status for the live node."""
@@ -12,7 +14,7 @@ class IDenoiseStatusSource(ABC):
         ...
 
     @abstractmethod
-    def m_publish_denoise_status(self) -> dict[str, object]:
+    def m_publish_denoise_status(self) -> DenoiseStatus:
         """Return what runs and whether a restart is needed; copy it into the telemetry."""
         ...
 

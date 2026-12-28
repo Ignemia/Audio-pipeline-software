@@ -178,7 +178,7 @@ class TestSpeechGateReload:
             broken = ScriptedVadRunner(H.s_Flat(10, 0.9), hop_samples=0)
             prepared = (VadBackendId.HEURISTIC, "", broken)
             assert node.m_reload_vad_model(prepared) is False
-            assert node.m_get_vad_status()["backend"] in ("", "heuristic")
+            assert node.m_get_vad_status().m_backend in ("", "heuristic")
             out = H.s_Run(node, H.s_Tone(0.2))
             assert np.isfinite(out).all()
             assert node.m_reload_vad_model(node.m_prepare_vad_model(K.BACKEND_HEURISTIC))
@@ -217,7 +217,7 @@ class TestSpeechGateReload:
             assert same is clone
             H.s_Run(clone, H.s_Tone(0.1))
             H.s_Run(node, H.s_Tone(0.1))
-            backends = {n.m_get_vad_status()["backend"] for n in (node, clone)}
+            backends = {n.m_get_vad_status().m_backend for n in (node, clone)}
             assert len(backends) == 1 and "heuristic" not in backends
         except Exception:
             raise
@@ -241,7 +241,7 @@ class TestSpeechGateReload:
             assert node.m_apply_parameter_batch(batch, enabled=False).m_is_ok()
             assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
             assert not node.m_is_enabled()
-            assert node.m_get_vad_status()["backend"] != K.BACKEND_RESONANT
+            assert node.m_get_vad_status().m_backend != K.BACKEND_RESONANT
             clone = node.m_create_audition_clone()
             assert clone.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
         except Exception:
@@ -291,12 +291,12 @@ class TestSpeechGateReload:
             node = self.c_Node()
             assert node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_ok()
             H.s_Run(node, H.s_Tone(0.1))
-            assert node.m_get_vad_status()["backend"] == "heuristic"
+            assert node.m_get_vad_status().m_backend == "heuristic"
             installed[0] = download_works
             assert node.m_reload_vad_model(node.m_prepare_vad_model(SILERO)) is download_works
             H.s_Run(node, H.s_Tone(0.1))
             expected = SILERO if download_works else "heuristic"
-            assert node.m_get_vad_status()["backend"] == expected
+            assert node.m_get_vad_status().m_backend == expected
             assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_RESONANT
         except Exception:
             raise

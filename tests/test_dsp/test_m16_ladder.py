@@ -40,7 +40,7 @@ class TestDenoiseFixedModel:
             DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(1.0), 512)
             assert factory.m_planned == ["auto@auto"]
             assert factory.m_created == [DenoiseEngineId.DPDFNET_2]
-            assert node.m_publish_denoise_status()["engine"] == "dpdfnet2"
+            assert node.m_publish_denoise_status().m_engine == "dpdfnet2"
         except Exception:
             raise
         finally:
@@ -74,19 +74,19 @@ class TestDenoiseFixedModel:
             node = DenoiseHarness.s_Make(factory)
             tone = DenoiseHarness.s_Tone(1.0)
             DenoiseHarness.s_Run(node, tone, 480)
-            assert node.m_publish_denoise_status()["health"] == DenoiseHealth.RUNNING.value
+            assert node.m_publish_denoise_status().m_health == DenoiseHealth.RUNNING.value
             engine.m_late = True
             for _ in range(10):
                 DenoiseHarness.s_Run(node, tone, 480)
             status = node.m_publish_denoise_status()
-            assert status["health"] == DenoiseHealth.DRY.value and status["engine"] == "dpdfnet8"
-            assert float(str(status["late_percent"])) > 90.0
+            assert status.m_health == DenoiseHealth.DRY.value and status.m_engine == "dpdfnet8"
+            assert status.m_late_percent > 90.0
             engine.m_late = False
             for _ in range(3):
                 DenoiseHarness.s_Run(node, tone, 480)
             status = node.m_publish_denoise_status()
             assert (
-                status["health"] == DenoiseHealth.RUNNING.value and status["engine"] == "dpdfnet8"
+                status.m_health == DenoiseHealth.RUNNING.value and status.m_engine == "dpdfnet8"
             )
             assert len(factory.m_created) == 1 and engine.m_starts == 1
         except Exception:
@@ -107,7 +107,7 @@ class TestDenoiseFixedModel:
                 assert node.m_set_parameter(key, other).m_is_ok()
                 assert node.m_is_restart_required() is True
                 DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(0.2), 480)
-                assert node.m_publish_denoise_status()["engine"] == "dpdfnet8"
+                assert node.m_publish_denoise_status().m_engine == "dpdfnet8"
                 assert node.m_set_parameter(key, "auto").m_is_ok()
                 assert node.m_is_restart_required() is False
             for key, value in (

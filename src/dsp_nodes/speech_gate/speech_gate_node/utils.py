@@ -8,7 +8,7 @@ from src.dsp_core import (
     DspLog,
     NodeTelemetry,
     TelemetryKeys,
-    VadStatusKeys,
+    VadStatus,
     VoiceActivityEvent,
     VoiceActivityReason,
     VoiceActivityState,
@@ -174,24 +174,21 @@ def Sgate_Publish_Block(
         pass
 
 
-def Sgate_Build_Vad_Status(
-    telemetry: NodeTelemetry, event: VoiceActivityEvent
-) -> dict[str, object]:
+def Sgate_Build_Vad_Status(telemetry: NodeTelemetry, event: VoiceActivityEvent) -> VadStatus:
     """Merge the published hook state with the node's model and fault telemetry."""
     try:
         custom = telemetry.m_to_dict().get(TelemetryKeys.CUSTOM_METRICS, {})
-        status = event.m_to_dict()
-        return {
-            VadStatusKeys.NODE_ID: status["node_id"],
-            VadStatusKeys.ACTIVE: status["active"],
-            VadStatusKeys.PROBABILITY: status["probability"],
-            VadStatusKeys.STATE: status["state"],
-            VadStatusKeys.BACKEND: status["backend"],
-            VadStatusKeys.MODEL_LOADED: bool(custom.get(T.MODEL_LOADED, False)),
-            VadStatusKeys.VAD_FAULT: bool(custom.get(T.VAD_FAULT, False)),
-        }
+        return VadStatus(
+            node_id=event.m_node_id,
+            active=event.m_active,
+            probability=round(event.m_probability, DspBaseConstants.PROBABILITY_DECIMALS),
+            state=event.m_state.value,
+            backend=event.m_backend,
+            model_loaded=bool(custom.get(T.MODEL_LOADED, False)),
+            vad_fault=bool(custom.get(T.VAD_FAULT, False)),
+        )
     except Exception:
-        return {}
+        return VadStatus()
     finally:
         pass
 

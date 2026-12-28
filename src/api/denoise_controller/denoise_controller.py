@@ -8,7 +8,7 @@ from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
 from src.diagnostics import RuntimeEventCategory
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DenoiseStatus, ServiceResult, StatusCode
 from src.dsp_inference import (
     InferenceConstants,
     InferenceDevice,
@@ -120,7 +120,7 @@ class DenoiseController(BaseApiController):
         try:
             return self.__m_read_node_status()
         except Exception:
-            return {"health": DenoiseHealth.FAULT.value, "message": ""}
+            return DenoiseStatus(DenoiseHealth.FAULT.value).m_to_dict()
         finally:
             pass
 

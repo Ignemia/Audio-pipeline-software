@@ -1,7 +1,7 @@
 """Composition helper registering the denoise status route."""
 
 from src.api import ApiRouter, DenoiseController
-from src.dsp_core import IDenoiseStatusSource, NodeIds
+from src.dsp_core import DenoiseStatus, IDenoiseStatusSource, NodeIds
 from src.dsp_graph import AudioGraphService
 from src.dsp_inference import InferenceDeviceCatalog, InworldRuntimeProbe
 from src.dsp_nodes.denoise import DenoiseConstants, DenoiseHealth
@@ -16,14 +16,13 @@ class DenoiseApiWiring:
         try:
             node = graph.m_get_node(NodeIds.DENOISE).m_get_data()
             if not isinstance(node, IDenoiseStatusSource):
-                return {
-                    "health": DenoiseHealth.NOT_BUILT.value,
-                    "message": DenoiseConstants.MSG_NOT_BUILT,
-                }
+                return DenoiseStatus(
+                    DenoiseHealth.NOT_BUILT.value, DenoiseConstants.MSG_NOT_BUILT
+                ).m_to_dict()
             node.m_retry_load_after_download()
-            return node.m_publish_denoise_status()
+            return node.m_publish_denoise_status().m_to_dict()
         except Exception:
-            return {"health": DenoiseHealth.FAULT.value, "message": ""}
+            return DenoiseStatus(DenoiseHealth.FAULT.value).m_to_dict()
         finally:
             pass
 

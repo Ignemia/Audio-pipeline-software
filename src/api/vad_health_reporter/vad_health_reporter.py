@@ -36,7 +36,7 @@ class VadHealthReporter:
         try:
             nodes: list[dict[str, object]] = []
             for source in self.__m_provider():
-                status = source.m_get_vad_status()
+                status = source.m_get_vad_status().m_to_dict()
                 nodes.append({key: status.get(key) for key in self.HEALTH_NODE_KEYS})
             return {
                 "nodes": nodes,

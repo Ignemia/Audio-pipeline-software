@@ -3,6 +3,8 @@
 from src.dsp_core.audio_node import AudioNode
 from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.calibration_result import CalibrationResult
+from src.dsp_core.denoise_status import DenoiseStatus
+from src.dsp_core.denoise_status_keys import DenoiseStatusKeys
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.dsp_component_registry import DspComponentRegistry
 from src.dsp_core.dsp_deferred_log_queue import DspDeferredLogQueue
@@ -52,6 +54,7 @@ from src.dsp_core.response_curve import ResponseCurve
 from src.dsp_core.service_result import ServiceResult
 from src.dsp_core.service_result_keys import ServiceResultKeys
 from src.dsp_core.telemetry_keys import TelemetryKeys
+from src.dsp_core.vad_status import VadStatus
 from src.dsp_core.vad_status_keys import VadStatusKeys
 from src.dsp_core.voice_activity_event import VoiceActivityEvent
 
@@ -108,4 +111,7 @@ __all__ = [
     "VoiceActivityEvent",
     "VoiceActivityReason",
     "VoiceActivityState",
+    "DenoiseStatus",
+    "DenoiseStatusKeys",
+    "VadStatus",
 ]

@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from src.dsp_core.enums import VoiceActivityReason
+from src.dsp_core.vad_status import VadStatus
 from src.dsp_core.voice_activity_event import VoiceActivityEvent
 
 
@@ -41,6 +42,6 @@ class IVoiceActivitySource(ABC):
         ...
 
     @abstractmethod
-    def m_get_vad_status(self) -> dict[str, object]:
-        """Return node_id, active, probability, state, backend, model_loaded and vad_fault."""
+    def m_get_vad_status(self) -> VadStatus:
+        """Return the latest decision with the state of the model."""
         ...
