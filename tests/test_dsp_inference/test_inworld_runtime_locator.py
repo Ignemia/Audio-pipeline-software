@@ -55,6 +55,22 @@ class TestInworldRuntimeLocator:
         finally:
             pass
 
+    def test_damaged_stamp_keeps_the_install_command(self, tmp_path: Path) -> None:
+        """A stamp that cannot be read means "install again", not "no NVIDIA card"."""
+        try:
+            runtime = tmp_path / InferenceConstants.INWORLD_RUNTIME_DIR
+            python = InworldRuntimeLocator(str(runtime)).m_python_path()
+            python.parent.mkdir(parents=True)
+            python.write_bytes(b"")
+            (runtime / InferenceConstants.INWORLD_STAMP_FILE).write_text("{", encoding="utf-8")
+            report = self.c_Report(runtime)
+            assert report["reason"] == InferenceConstants.MSG_INWORLD_BROKEN
+            assert report["install_command"] == InferenceConstants.INWORLD_INSTALL_COMMAND
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_remove_only_touches_its_own_folder(self, tmp_path: Path) -> None:
         """A folder that is not a runtime is left alone."""
         try:

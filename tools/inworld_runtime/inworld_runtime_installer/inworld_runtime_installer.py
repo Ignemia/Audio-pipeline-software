@@ -5,7 +5,12 @@ import shutil
 import sys
 from collections.abc import Callable
 
-from src.common import FileDigest, VerifiedFileFetcher, VisibleCommandRunner
+from src.common import (
+    AtomicFileWriter,
+    FileDigest,
+    VerifiedFileFetcher,
+    VisibleCommandRunner,
+)
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, InworldRuntimeLocator
 from src.dsp_inference.inworld_child_main import InworldChildMain
@@ -123,9 +128,8 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             licences = self.m_save_licences()
             if licences.m_is_err():
                 return licences
-            stamp.write_text(
-                json.dumps(InworldRuntimeLocator.s_ExpectedStamp(), indent=2), encoding="utf-8"
-            )
+            expected = json.dumps(InworldRuntimeLocator.s_ExpectedStamp(), indent=2)
+            AtomicFileWriter.s_Write(stamp, expected.encode("utf-8"))
             verified = self.m_verify()
             note = "" if verified.m_is_ok() else self.MSG_CHECK_LATER
             return ServiceResult.s_Ok(True, self.MSG_INSTALLED + note)

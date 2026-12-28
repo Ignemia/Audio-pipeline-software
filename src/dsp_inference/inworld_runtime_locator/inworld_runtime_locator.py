@@ -75,12 +75,15 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
             pass
 
     def m_probe(self) -> ServiceResult[InworldRuntimeState]:
-        """Return installed, reason, version and the install command."""
+        """Return installed, reason, version and the install command.
+
+        An installation that cannot be read is reported as broken, with the command to redo it.
+        """
+        report = InworldRuntimeState(
+            reason=InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
+            install_command=InferenceConstants.INWORLD_INSTALL_COMMAND,
+        )
         try:
-            report = InworldRuntimeState(
-                reason=InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
-                install_command=InferenceConstants.INWORLD_INSTALL_COMMAND,
-            )
             if not self.__m_dir.is_dir() or not self.m_python_path().is_file():
                 return ServiceResult.s_Ok(report, "")
             stamp_path = self.__m_dir / InferenceConstants.INWORLD_STAMP_FILE
@@ -97,8 +100,9 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
             report.m_version = InferenceConstants.INWORLD_COMMIT[:7]
             return ServiceResult.s_Ok(report, "")
         except Exception as exc:
+            report.m_reason = InferenceConstants.MSG_INWORLD_BROKEN
             return ServiceResult.s_Err(
-                f"{InferenceConstants.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR
+                f"{InferenceConstants.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR, report
             )
         finally:
             pass
