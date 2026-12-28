@@ -2,7 +2,7 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "13-001/13-001b/13-001c",
-  "version": "1.0",
+  "version": "3.0",
   "status": "done",
   "title": "Neural Speech Gate `speech_gate` (As-Built: 13-001 core, 13-001b level gate, 13-001c onset protection)",
   "summary": "Speech_gate node in the default chain: Silero v5 ONNX and heuristic runners on an async worker, probability smoother, 5-state gate with click-free fades, minLevelDb level gate (-50 dBFS, 6 dB hysteresis), close delay, onsetMs and lookahead 20-4000 ms (default 120), VadEdgePublisher/SpeechGateEventRing ready for the hook. Not built: 13-001d health/model API, 13-002 CNN, 13-003 hook (separate plans).",

@@ -2,7 +2,7 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "13-001d",
-  "version": "2.1 (as-built)",
+  "version": "2.0 (as-built)",
   "status": "done",
   "title": "Speech Gate Health Block, Model Status & Explicit Model Download",
   "summary": "As built: additive 'vad' health block (per-node backend/model_loaded/vad_fault, any_fault, model_present), GET /api/models/silero status and an explicit single-flight POST download (hash-verified, atomic, reloads the detectors without restart), the webapp model card, and heuristic-runner golden vectors appended to the archive.",
