@@ -83,7 +83,7 @@ class TestPortAudioRefresh:
             assert discovery.m_scan_devices().m_is_ok()
             names = [device.m_get_name() for device in discovery.m_get_cached_devices()]
             monkeypatch.setattr(backend, broken_call, list)
-            assert discovery.m_scan_devices(force_refresh=True).m_is_err()
+            assert discovery.m_restart_backend_and_scan().m_is_err()
             assert [device.m_get_name() for device in discovery.m_get_cached_devices()] == names
         except Exception:
             raise

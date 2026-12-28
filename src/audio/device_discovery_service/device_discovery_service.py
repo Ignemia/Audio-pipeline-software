@@ -75,15 +75,26 @@ class DeviceDiscoveryService:
         finally:
             pass
 
-    def m_scan_devices(self, force_refresh: bool = False) -> ServiceResult[list[AudioDeviceInfo]]:
-        """Query backend, filter to preferred host API, probe sample rates, and cache.
+    def m_restart_backend_and_scan(self) -> ServiceResult[list[AudioDeviceInfo]]:
+        """Restart PortAudio, which kills every open stream, then scan the devices.
 
-        The cached list stays as it is when the backend cannot be refreshed or does not answer.
+        The cached list stays as it is when the backend cannot be restarted.
         """
         try:
-            if force_refresh and not self.__m_backend.m_refresh_backend():
+            if not self.__m_backend.m_refresh_backend():
                 return ServiceResult.s_Err(DeviceConstants.MSG_REFRESH_FAILED)
+            return self.m_scan_devices()
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Device refresh failed: {exc}")
+        finally:
+            pass
 
+    def m_scan_devices(self) -> ServiceResult[list[AudioDeviceInfo]]:
+        """Query backend, filter to preferred host API, probe sample rates, and cache.
+
+        The cached list stays as it is when the backend does not answer.
+        """
+        try:
             host_apis = self.__m_backend.m_query_host_apis()
             if not host_apis:
                 return ServiceResult.s_Err(DeviceConstants.MSG_NO_BACKEND)

@@ -241,7 +241,7 @@ class HardwareOutputStreamService:
         finally:
             pass
 
-    def m_check_stream(self) -> bool:
+    def m_close_if_stopped(self) -> bool:
         """Turn a stream the device stopped on its own into a retryable error; True if it did.
 
         Only a confirmed stop counts: the stream must read inactive on STOPPED_CONFIRM_CHECKS
@@ -466,7 +466,7 @@ class HardwareOutputStreamService:
 
         Read-only: a streaming sink whose stream reads inactive is reported as error /
         MSG_STREAM_STOPPED and retryable, but stays open until the reconnect pass confirms the
-        stop (m_check_stream), so one failed device query never closes a healthy stream.
+        stop (m_close_if_stopped), so one failed device query never closes a healthy stream.
         """
         try:
             state, message, retryable = self.__m_state, self.__m_message, self.__m_retryable

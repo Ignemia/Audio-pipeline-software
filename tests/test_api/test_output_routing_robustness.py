@@ -150,10 +150,10 @@ class TestOutputRoutingRobustness:
                 stream.m_stop()
                 sink = rig.m_engine.m_output_bus.m_get_master()
                 for _ in range(K.STOPPED_CONFIRM_CHECKS - 1):
-                    assert not sink.m_check_stream()
+                    assert not sink.m_close_if_stopped()
                     assert not stream.m_closed and not sink.m_is_retryable()
-                assert sink.m_check_stream()
-                assert not sink.m_check_stream()
+                assert sink.m_close_if_stopped()
+                assert not sink.m_close_if_stopped()
                 assert stream.m_closed
                 assert sink.m_is_retryable()
                 master = self.s_Master(rig)

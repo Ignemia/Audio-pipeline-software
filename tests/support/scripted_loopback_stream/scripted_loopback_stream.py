@@ -16,6 +16,7 @@ class ScriptedLoopbackStream(ILoopbackStream):
             self.m_packets: deque[LoopbackPacket] = deque()
             self.m_is_dead: bool = False
             self.m_is_closed: bool = False
+            self.m_awake_calls: int = 0
             self.__m_period_frames: int = period_frames
             self.__m_can_start: bool = can_start
         except Exception:
@@ -45,6 +46,16 @@ class ScriptedLoopbackStream(ILoopbackStream):
         """Remember that the stream was released."""
         try:
             self.m_is_closed = True
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_keep_speakers_awake(self) -> bool:
+        """Count how often the capture loop asks for the speakers to be kept awake."""
+        try:
+            self.m_awake_calls += 1
             return True
         except Exception:
             raise

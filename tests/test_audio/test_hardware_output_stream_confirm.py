@@ -65,9 +65,9 @@ class TestHardwareOutputStreamConfirm:
             for _ in range(4):
                 stream.m_stop()
                 for _ in range(K.STOPPED_CONFIRM_CHECKS - 1):
-                    assert not svc.m_check_stream()
+                    assert not svc.m_close_if_stopped()
                 stream.m_start()
-                assert not svc.m_check_stream()
+                assert not svc.m_close_if_stopped()
             assert not stream.m_closed and not svc.m_is_retryable()
             assert svc.m_push_block(np.zeros(BLOCK, dtype=np.float32)) > 0
         except Exception:
@@ -80,7 +80,7 @@ class TestHardwareOutputStreamConfirm:
         try:
             svc, stream = self.s_Open()
             stream.m_stop()
-            results = [svc.m_check_stream() for _ in range(K.STOPPED_CONFIRM_CHECKS + 2)]
+            results = [svc.m_close_if_stopped() for _ in range(K.STOPPED_CONFIRM_CHECKS + 2)]
             assert results.count(True) == 1
             assert results[K.STOPPED_CONFIRM_CHECKS - 1]
             assert stream.m_closed and svc.m_is_retryable()

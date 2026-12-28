@@ -287,13 +287,21 @@ class WasapiLoopbackStream(ILoopbackStream):
         finally:
             pass
 
+    def m_keep_speakers_awake(self) -> bool:
+        """Write silence to the speakers so that their clock, and the capture, keep running."""
+        try:
+            keeper = self.__m_silent_keeper
+            return keeper is not None and keeper.m_pump_silence()
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_wait_for_packet(
         self, timeout_ms: int = WasapiLoopbackConstants.EVENT_WAIT_TIMEOUT_MS
     ) -> bool:
-        """Wait for next event-driven packet signal and keep silent render clock topped up."""
+        """Wait for the next event-driven packet signal."""
         try:
-            if self.__m_silent_keeper is not None:
-                self.__m_silent_keeper.m_pump_silence()
             if (
                 not self.__m_event_driven
                 or self.__m_event_handle is None
@@ -306,8 +314,6 @@ class WasapiLoopbackStream(ILoopbackStream):
                     max(1, timeout_ms),
                 )
             )
-            if self.__m_silent_keeper is not None:
-                self.__m_silent_keeper.m_pump_silence()
             return wait_res == WasapiLoopbackConstants.WAIT_OBJECT_0
         except Exception:
             return False
@@ -317,8 +323,6 @@ class WasapiLoopbackStream(ILoopbackStream):
     def m_read_packet(self, max_frames: int) -> LoopbackPacket:
         """Pull queued WASAPI loopback packets up to max_frames with QPC metadata."""
         try:
-            if self.__m_silent_keeper is not None:
-                self.__m_silent_keeper.m_pump_silence()
             if self.__m_capture_client is None or not self.__m_started:
                 return LoopbackPacket(
                     samples=np.zeros(0, dtype=np.float32),

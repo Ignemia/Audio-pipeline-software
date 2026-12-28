@@ -167,7 +167,7 @@ class InputReconnectPass:
                 self.__m_remember_lost_mic()  # another mic was saved while waiting (KD-047)
             if not self.__m_lost_name:
                 return 1  # no name to look for; keep waiting with backoff
-            self.__m_run_refresh(lambda: self.__m_discovery.m_scan_devices(force_refresh=True))
+            self.__m_run_refresh(lambda: self.__m_discovery.m_restart_backend_and_scan())
             self.__m_reopen_lost()
             return 1
         except Exception:

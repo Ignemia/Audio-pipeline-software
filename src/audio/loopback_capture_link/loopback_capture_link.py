@@ -156,6 +156,7 @@ class LoopbackCaptureLink:
             is_event_driven = stream.m_is_event_driven()
             if is_event_driven:
                 stream.m_wait_for_packet(WasapiLoopbackConstants.EVENT_WAIT_TIMEOUT_MS)
+            stream.m_keep_speakers_awake()
             packet = stream.m_read_packet(WasapiLoopbackConstants.MAX_PACKET_FRAMES)
             self.__m_read_errors = self.__m_read_errors + 1 if packet.m_is_error else 0
             if packet.m_frame_count() > 0:

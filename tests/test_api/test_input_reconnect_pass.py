@@ -213,7 +213,7 @@ class TestInputReconnectPass:
                     rig.m_replug_shifted()
                 elif change == "crash":
                     raise OSError("scan failed")
-                return rig.m_discovery.m_scan_devices(force_refresh=True)
+                return rig.m_discovery.m_restart_backend_and_scan()
 
             return scan
         except Exception:

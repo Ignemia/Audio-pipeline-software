@@ -143,7 +143,7 @@ class DeviceController(BaseApiController):
         """Scan devices if cache is empty and return API payload."""
         try:
             if not self.__m_discovery.m_get_cached_devices():
-                self.__m_discovery.m_scan_devices(force_refresh=False)
+                self.__m_discovery.m_scan_devices()
             return ServiceResult.s_Ok(
                 self.__m_build_device_payload(),
                 ControllerConstants.MSG_DEVICES_LISTED,
@@ -164,7 +164,7 @@ class DeviceController(BaseApiController):
 
             def scan_devices() -> object:
                 """Force a PortAudio device rescan."""
-                return discovery.m_scan_devices(force_refresh=True)
+                return discovery.m_restart_backend_and_scan()
 
             guard = self.__m_refresh_guard
             scan_res = guard(scan_devices) if guard is not None else scan_devices()

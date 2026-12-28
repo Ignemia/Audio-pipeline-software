@@ -26,7 +26,7 @@ class MicReconnectRig:
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(
                 backend=self.m_backend
             )
-            self.m_discovery.m_scan_devices(force_refresh=False)
+            self.m_discovery.m_scan_devices()
             self.m_store: PipelineStateStoreService = PipelineStateStoreService(
                 repository=InMemorySettingsRepository(), graph=AudioGraphService()
             )

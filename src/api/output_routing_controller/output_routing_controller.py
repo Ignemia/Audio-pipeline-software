@@ -97,7 +97,7 @@ class OutputRoutingController(BaseApiController):
         """Return (index, name) for every discovered output, scanning once if needed."""
         try:
             if not self.__m_discovery.m_get_cached_devices():
-                self.__m_discovery.m_scan_devices(force_refresh=False)
+                self.__m_discovery.m_scan_devices()
             return [
                 (device.m_get_index(), device.m_get_name())
                 for device in self.__m_discovery.m_get_output_devices()
@@ -266,7 +266,7 @@ class OutputRoutingController(BaseApiController):
                     (bus.m_get_monitor(), self.m_apply_monitor),
                 )
                 for sink, apply_sink in pairs:
-                    sink.m_check_stream()
+                    sink.m_close_if_stopped()
                     if sink.m_is_retryable():
                         attempted += 1
                         apply_sink()

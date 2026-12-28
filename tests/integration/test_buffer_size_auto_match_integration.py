@@ -65,7 +65,7 @@ class TestBufferSizeAutoMatchIntegration:
         """Compose discovery, default 8-node graph, engine, store, and hydrator."""
         try:
             discovery = DeviceDiscoveryService(backend=backend)
-            discovery.m_scan_devices(force_refresh=False)
+            discovery.m_scan_devices()
             graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
             pipeline = AudioPipelineService(graph_service=graph)
             telemetry = TelemetryCollectorService()

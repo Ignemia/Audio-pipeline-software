@@ -718,7 +718,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Root Cause
 - Nothing watches the input stream. `AudioEngineService` opens the mic once in `m_start()` and never checks it again. The reconnect pass added for the output sinks (`OutputRoutingController.m_retry_failed`) covers only the master and monitor outputs.
-- The engine config stores only the PortAudio **device index**. After a replug, PortAudio's device list is stale until it is re-initialised (`m_scan_devices(force_refresh=True)`), and the index can change, so reopening the same index would not find the mic either.
+- The engine config stores only the PortAudio **device index**. After a replug, PortAudio's device list is stale until it is re-initialised (`m_restart_backend_and_scan()`), and the index can change, so reopening the same index would not find the mic either.
 
 #### Resolution / Planned Direction
 - Watch the input: a stream that reads inactive, or delivers no callbacks for a timeout, counts as lost. The engine status should report that the mic is lost instead of `RUNNING`.

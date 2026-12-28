@@ -41,7 +41,7 @@ class TestHardwareOutputStreamLock:
                     pass
 
             monkeypatch.setattr(stream, "m_is_active", push_while_asked)
-            assert not svc.m_check_stream()
+            assert not svc.m_close_if_stopped()
             state = svc.m_get_status_dict()[OutputSinkJsonKeys.STATE]
             assert state == OutputSinkState.STREAMING.value
             assert len(queued) == 2 and min(queued) > 0, queued
@@ -71,7 +71,7 @@ class TestHardwareOutputStreamLock:
                 finally:
                     pass
 
-            for ask in (svc.m_check_stream, svc.m_get_status_dict, svc.m_check_stream):
+            for ask in (svc.m_close_if_stopped, svc.m_get_status_dict, svc.m_close_if_stopped):
                 old_stream = fac.m_last_output_stream
                 assert old_stream is not None
                 monkeypatch.setattr(old_stream, "m_is_active", reopen_while_asked)

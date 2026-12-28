@@ -76,6 +76,15 @@ class ILoopbackStream(ABC):
         finally:
             pass
 
+    def m_keep_speakers_awake(self) -> bool:
+        """Write silence to the speakers; False for a stream that needs none."""
+        try:
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_wait_for_packet(self, timeout_ms: int) -> bool:
         """Wait up to timeout_ms for next event-driven packet (False for polling streams)."""
         try:

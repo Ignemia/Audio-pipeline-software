@@ -348,7 +348,7 @@ class ApplicationLauncher:
         """Scan devices, hydrate saved settings, apply routing, start the engine and HTTP server."""
         try:
             self.__m_diagnostics.m_start()
-            self.__m_discovery.m_scan_devices(force_refresh=False)
+            self.__m_discovery.m_scan_devices()
             init_res = self.__m_state_store.m_initialize()
             if init_res.m_is_err():
                 warn_msg = (

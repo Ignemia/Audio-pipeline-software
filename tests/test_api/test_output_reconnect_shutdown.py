@@ -47,7 +47,7 @@ class TestOutputReconnectShutdown:
         try:
             sink = rig.m_engine.m_output_bus.m_get_master()
             for _ in range(MAX_STOP_CHECKS):
-                if sink.m_check_stream():
+                if sink.m_close_if_stopped():
                     break
             return sink.m_is_retryable()
         except Exception:

@@ -56,7 +56,7 @@ class PersistentApiHarness:
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(
                 backend=self.m_backend
             )
-            self.m_discovery.m_scan_devices(force_refresh=False)
+            self.m_discovery.m_scan_devices()
             self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildDefaultGraph()
             self.m_pipeline: AudioPipelineService = AudioPipelineService(
                 graph_service=self.m_graph

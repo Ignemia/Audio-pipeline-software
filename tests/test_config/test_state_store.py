@@ -207,7 +207,7 @@ class TestStateStoreAndHydrator:
         """Verify device matching, stale index guard, stale param wipe, and cycle fallback."""
         try:
             discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
-            discovery.m_scan_devices(force_refresh=False)
+            discovery.m_scan_devices()
             graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
             pipeline = AudioPipelineService(graph_service=graph)
             engine = AudioEngineService(
@@ -288,7 +288,7 @@ class TestStateStoreAndHydrator:
         """Verify offline AEC hydration arms loopback lazily without COM startup."""
         try:
             discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
-            discovery.m_scan_devices(force_refresh=False)
+            discovery.m_scan_devices()
             graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
             pipeline = AudioPipelineService(graph_service=graph)
             engine = AudioEngineService(
@@ -355,7 +355,7 @@ class TestStateStoreAndHydrator:
             ]
             backend.m_default_indices = (0, -1)
             discovery = DeviceDiscoveryService(backend=backend)
-            discovery.m_scan_devices(force_refresh=False)
+            discovery.m_scan_devices()
             graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
             pipeline = AudioPipelineService(graph_service=graph)
             engine = AudioEngineService(

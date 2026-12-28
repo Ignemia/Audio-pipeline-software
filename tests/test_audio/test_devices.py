@@ -12,7 +12,7 @@ class TestDeviceDiscoveryService:
         try:
             backend = MockAudioBackendProvider()
             svc = DeviceDiscoveryService(backend=backend)
-            res = svc.m_scan_devices(force_refresh=False)
+            res = svc.m_scan_devices()
 
             assert res.m_is_ok()
             devices = res.m_get_data()
@@ -45,7 +45,7 @@ class TestDeviceDiscoveryService:
         try:
             backend = MockAudioBackendProvider()
             svc = DeviceDiscoveryService(backend=backend)
-            svc.m_scan_devices(force_refresh=True)
+            svc.m_restart_backend_and_scan()
             assert backend.m_refresh_calls == 1
 
             def_in = svc.m_get_default_input().m_get_data()
@@ -99,7 +99,7 @@ class TestDeviceDiscoveryService:
             backend.m_default_indices = (0, 3)
 
             svc = DeviceDiscoveryService(backend=backend)
-            res = svc.m_scan_devices(force_refresh=False)
+            res = svc.m_scan_devices()
             assert res.m_is_ok()
 
             def_in = svc.m_get_default_input().m_get_data()
@@ -156,7 +156,7 @@ class TestDeviceDiscoveryService:
             backend.m_default_indices = (1, -1)
 
             svc = DeviceDiscoveryService(backend=backend)
-            assert svc.m_scan_devices(force_refresh=False).m_is_ok()
+            assert svc.m_scan_devices().m_is_ok()
             def_in = svc.m_get_default_input().m_get_data()
             assert def_in is not None
             assert def_in.m_get_index() == 2
@@ -192,7 +192,7 @@ class TestDeviceDiscoveryService:
             backend.m_default_indices = (1, -1)
 
             svc = DeviceDiscoveryService(backend=backend)
-            assert svc.m_scan_devices(force_refresh=False).m_is_ok()
+            assert svc.m_scan_devices().m_is_ok()
             def_in = svc.m_get_default_input().m_get_data()
             assert def_in is not None
             assert def_in.m_get_index() == 1

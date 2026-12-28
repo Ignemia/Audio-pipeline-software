@@ -117,6 +117,7 @@ class TestLoopbackReopen:
         try:
             assert m_service.m_set_target_device(Speakers.HEADSET).m_is_ok()
             assert self.c_CanHear(m_service, m_speakers)
+            assert self.c_WaitFor(lambda: m_speakers.m_streams[0].m_awake_calls > 0)
 
             m_speakers.m_is_plugged_in = False
             m_speakers.m_streams[0].m_is_dead = True
