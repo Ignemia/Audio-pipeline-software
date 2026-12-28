@@ -23,15 +23,15 @@ class GpuSchedulingPriority:
     ) -> None:
         """setter and getter replace the Windows calls in tests."""
         try:
-            self.__m_set: Callable[[int, int], int] = setter or GpuSchedulingPriority.s_WindowsSet
-            self.__m_get: Callable[[int], int] = getter or GpuSchedulingPriority.s_WindowsGet
+            self.__m_set: Callable[[int, int], int] = setter or GpuSchedulingPriority.c_WindowsSet
+            self.__m_get: Callable[[int], int] = getter or GpuSchedulingPriority.c_WindowsGet
         except Exception as exc:
             raise RuntimeError("Failed to initialize GpuSchedulingPriority") from exc
         finally:
             pass
 
     @staticmethod
-    def s_WindowsSet(handle: int, level: int) -> int:
+    def c_WindowsSet(handle: int, level: int) -> int:
         """Call D3DKMTSetProcessSchedulingPriorityClass; 0 is success."""
         try:
             if sys.platform != "win32":
@@ -45,7 +45,7 @@ class GpuSchedulingPriority:
             pass
 
     @staticmethod
-    def s_WindowsGet(handle: int) -> int:
+    def c_WindowsGet(handle: int) -> int:
         """Call D3DKMTGetProcessSchedulingPriorityClass."""
         try:
             if sys.platform != "win32":

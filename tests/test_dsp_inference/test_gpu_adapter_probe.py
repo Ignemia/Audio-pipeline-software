@@ -10,9 +10,9 @@ class TestGpuAdapterProbe:
     def test_vendors_and_listing(self) -> None:
         """Known PCI ids map to their vendor; listing never raises."""
         try:
-            assert GpuAdapterProbe.s_VendorFromPciId(0x10DE) == GpuVendor.NVIDIA
-            assert GpuAdapterProbe.s_VendorFromPciId(0x1002) == GpuVendor.AMD
-            assert GpuAdapterProbe.s_VendorFromPciId(0x1234) == GpuVendor.OTHER
+            assert GpuAdapterProbe.c_VendorFromPciId(0x10DE) == GpuVendor.NVIDIA
+            assert GpuAdapterProbe.c_VendorFromPciId(0x1002) == GpuVendor.AMD
+            assert GpuAdapterProbe.c_VendorFromPciId(0x1234) == GpuVendor.OTHER
             assert isinstance(GpuAdapterProbe().m_list_adapters(), tuple)
         except Exception:
             raise
@@ -27,16 +27,16 @@ class TestGpuAdapterProbe:
                 """Return an NVIDIA card with this name in this slot."""
                 return GpuAdapterInfo(0, name, GpuVendor.NVIDIA, 8000, bus=bus)
 
-            same = GpuAdapterProbe.s_IsSameCard
+            same = GpuAdapterProbe.c_IsSameCard
             assert same(card("A", (1, 0, 0)), card("A", (1, 0, 0)))
             assert not same(card("A", (1, 0, 0)), card("A", (2, 0, 0)))
             assert same(card("A", None), card("A", (2, 0, 0)))
             assert not same(card("A", None), card("B", None))
             # A virtual display (SuperDisplay) copies the card's name but has no slot.
-            assert GpuBusLocator.s_ToSlot(0, 0xFFFF, 0xFFFF) is None
+            assert GpuBusLocator.c_ToSlot(0, 0xFFFF, 0xFFFF) is None
             real, twin, copy = card("A", (1, 0, 0)), card("A", (2, 0, 0)), card("A", None)
-            assert GpuAdapterProbe.s_WithoutCopies([copy, real]) == (real,)
-            assert GpuAdapterProbe.s_WithoutCopies([real, copy, twin]) == (real, twin)
+            assert GpuAdapterProbe.c_WithoutCopies([copy, real]) == (real,)
+            assert GpuAdapterProbe.c_WithoutCopies([real, copy, twin]) == (real, twin)
         except Exception:
             raise
         finally:

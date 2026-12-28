@@ -14,7 +14,7 @@ class NpuProbe:
         """reader replaces the registry in tests: (name, hardware id) of each NPU."""
         try:
             self.__m_reader: Callable[[], tuple[tuple[str, str], ...]] = (
-                reader or NpuProbe.s_ReadRegistry
+                reader or NpuProbe.c_ReadRegistry
             )
         except Exception as exc:
             raise RuntimeError("Failed to initialize NpuProbe") from exc
@@ -22,7 +22,7 @@ class NpuProbe:
             pass
 
     @staticmethod
-    def s_ReadRegistry() -> tuple[tuple[str, str], ...]:
+    def c_ReadRegistry() -> tuple[tuple[str, str], ...]:
         """Return the devices of the Windows class "Neural processors"."""
         found: list[tuple[str, str]] = []
         try:

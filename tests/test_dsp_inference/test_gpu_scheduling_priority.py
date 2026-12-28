@@ -40,8 +40,8 @@ class TestGpuSchedulingPriority:
         try:
             this = priority.THIS_PROCESS
             applied = priority.m_apply(True)
-            assert priority.s_WindowsGet(this) == (HIGH if applied.m_is_ok() else NORMAL)
-            assert priority.m_apply(False).m_is_ok() and priority.s_WindowsGet(this) == NORMAL
+            assert priority.c_WindowsGet(this) == (HIGH if applied.m_is_ok() else NORMAL)
+            assert priority.m_apply(False).m_is_ok() and priority.c_WindowsGet(this) == NORMAL
         except Exception:
             raise
         finally:

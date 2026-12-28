@@ -36,7 +36,7 @@ class PinnedModelFetcher:
             pass
 
     @staticmethod
-    def s_LicensePath(spec: ModelAssetSpec, dest_dir: str | Path) -> Path:
+    def c_LicensePath(spec: ModelAssetSpec, dest_dir: str | Path) -> Path:
         """Return where the licence text of a model is saved."""
         try:
             if spec.m_model_id == ModelAssetId.SILERO:
@@ -56,7 +56,7 @@ class PinnedModelFetcher:
         as failed.
         """
         try:
-            text = PinnedModelFetcher.s_LicensePath(spec, dest_dir)
+            text = PinnedModelFetcher.c_LicensePath(spec, dest_dir)
             licence = self.__m_fetcher.m_fetch(spec.m_license_url, "", text)
             if licence.m_is_err():
                 return ServiceResult.s_Err(licence.m_get_message(), StatusCode.ERROR, "")
@@ -77,7 +77,7 @@ class PinnedModelFetcher:
             fetched = self.__m_fetcher.m_fetch(spec.m_url, spec.m_sha256, model)
             if fetched.m_is_err():
                 return fetched
-            text = PinnedModelFetcher.s_LicensePath(spec, dest_dir)
+            text = PinnedModelFetcher.c_LicensePath(spec, dest_dir)
             licence = self.__m_fetcher.m_fetch(spec.m_license_url, "", text)
             if licence.m_is_err():
                 note = f"{self.MSG_LICENSE_MISSING}: {licence.m_get_message()}"

@@ -18,7 +18,7 @@ class GpuAdapterProbe:
     SLOT_GET_DESC1: int = 10
 
     @staticmethod
-    def s_VendorFromPciId(vendor_id: int) -> GpuVendor:
+    def c_VendorFromPciId(vendor_id: int) -> GpuVendor:
         """Map a PCI vendor id."""
         try:
             known = {
@@ -71,7 +71,7 @@ class GpuAdapterProbe:
             return GpuAdapterInfo(
                 index,
                 str(desc.Description).strip(),
-                GpuAdapterProbe.s_VendorFromPciId(desc.VendorId),
+                GpuAdapterProbe.c_VendorFromPciId(desc.VendorId),
                 int(desc.DedicatedVideoMemory // InferenceConstants.BYTES_PER_MB),
                 f"{desc.VendorId:04x}-{desc.DeviceId:04x}-{desc.SubSysId:08x}",
                 GpuBusLocator.s_Locate(desc.LuidLow, desc.LuidHigh),
@@ -82,7 +82,7 @@ class GpuAdapterProbe:
             pass
 
     @staticmethod
-    def s_IsSameCard(one: GpuAdapterInfo, other: GpuAdapterInfo) -> bool:
+    def c_IsSameCard(one: GpuAdapterInfo, other: GpuAdapterInfo) -> bool:
         """Return True for one card listed twice; two equal cards sit in different slots."""
         try:
             if (one.m_name, one.m_vram_mb) != (other.m_name, other.m_vram_mb):
@@ -94,12 +94,12 @@ class GpuAdapterProbe:
             pass
 
     @staticmethod
-    def s_WithoutCopies(listed: list[GpuAdapterInfo]) -> tuple[GpuAdapterInfo, ...]:
+    def c_WithoutCopies(listed: list[GpuAdapterInfo]) -> tuple[GpuAdapterInfo, ...]:
         """Drop second listings of a card, keeping the entry whose slot is known."""
         try:
             kept: list[GpuAdapterInfo] = []
             for card in sorted(listed, key=lambda item: item.m_bus is None):
-                if not any(GpuAdapterProbe.s_IsSameCard(card, seen) for seen in kept):
+                if not any(GpuAdapterProbe.c_IsSameCard(card, seen) for seen in kept):
                     kept.append(card)
             return tuple(sorted(kept, key=lambda item: item.m_index))
         except Exception:
@@ -132,8 +132,8 @@ class GpuAdapterProbe:
                 ComMethodCaller.s_ReleaseCom(adapter)
                 if info is not None:
                     found.append(info)
-            return GpuAdapterProbe.s_WithoutCopies(found)
+            return GpuAdapterProbe.c_WithoutCopies(found)
         except Exception:
-            return GpuAdapterProbe.s_WithoutCopies(found)
+            return GpuAdapterProbe.c_WithoutCopies(found)
         finally:
             ComMethodCaller.s_ReleaseCom(factory)

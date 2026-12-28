@@ -11,7 +11,7 @@ class GpuBusLocator:
     NO_SLOT: int = 0xFFFF
 
     @staticmethod
-    def s_ToSlot(bus: int, device: int, function: int) -> tuple[int, int, int] | None:
+    def c_ToSlot(bus: int, device: int, function: int) -> tuple[int, int, int] | None:
         """Virtual displays copy a card's name but have no slot: they give None."""
         try:
             if GpuBusLocator.NO_SLOT in (device, function):
@@ -62,7 +62,7 @@ class GpuBusLocator:
             status = gdi.D3DKMTQueryAdapterInfo(ctypes.byref(query))
             closing = ctypes.c_uint(opening.Handle)
             gdi.D3DKMTCloseAdapter(ctypes.byref(closing))
-            return GpuBusLocator.s_ToSlot(*address) if status == 0 else None
+            return GpuBusLocator.c_ToSlot(*address) if status == 0 else None
         except Exception:
             return None
         finally:

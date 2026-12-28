@@ -97,7 +97,7 @@ class TestSileroModelFetcher:
         try:
             spec = ModelAssetCatalog.s_Get(ModelAssetId.SILERO).m_get_data()
             assert spec is not None
-            path = PinnedModelFetcher.s_LicensePath(spec, tmp_path)
+            path = PinnedModelFetcher.c_LicensePath(spec, tmp_path)
             assert path == tmp_path / "LICENSE-silero-vad"
         except Exception:
             raise

@@ -29,7 +29,7 @@ class MlxHopHandler(DelayedHopHandler):
         try:
             super().__init__()
             self.__m_locator: MlxRuntimeLocator = locator or MlxRuntimeLocator()
-            self.__m_load_code: Callable[[Path], Any] = load_code or MlxHopHandler.s_LoadCode
+            self.__m_load_code: Callable[[Path], Any] = load_code or MlxHopHandler.c_LoadCode
             self.__m_model: Any = None
             self.__m_stream: Any = None
         except Exception as exc:
@@ -38,7 +38,7 @@ class MlxHopHandler(DelayedHopHandler):
             pass
 
     @staticmethod
-    def s_LoadCode(path: Path) -> Any:
+    def c_LoadCode(path: Path) -> Any:
         """Import the program file that belongs to the weights; its hash was checked before."""
         try:
             spec = importlib.util.spec_from_file_location(InferenceConstants.MLX_MODULE_NAME, path)
