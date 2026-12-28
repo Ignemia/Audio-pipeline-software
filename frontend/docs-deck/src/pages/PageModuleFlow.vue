@@ -139,6 +139,7 @@ onMounted(async () => {
         class="ra-modcanvas__search"
         list="ra-modcanvas-modules"
         placeholder="Find module…"
+        aria-label="Find module"
         @keydown.enter="onSearch"
         @change="onSearch"
       />
@@ -151,7 +152,7 @@ onMounted(async () => {
     <div v-if="unknownMod" class="ra-modcanvas__legend">There is no module "{{ selectedMod }}".</div>
     <div v-if="missedSearch" class="ra-modcanvas__legend" role="status">No module found for "{{ missedSearch }}".</div>
 
-    <PanZoomCanvas ref="canvas" class="ra-panzoom--fill" svg-class="ra-modcanvas__svg" :content="layout.bounds">
+    <PanZoomCanvas ref="canvas" class="ra-panzoom--fill" svg-class="ra-modcanvas__svg" label="Module map" :content="layout.bounds">
       <template #defs>
         <defs>
           <marker id="ra-mc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">

@@ -37,6 +37,7 @@ const milestone = computed(() =>
     <div class="ra-flex-row ra-flex-row--between">
       <select
         class="ra-field-input ra-deck-select"
+        aria-label="Milestone"
         :value="milestone.id"
         @change="emit('navigate', { page: 'milestone', m: ($event.target as HTMLSelectElement).value, tab: activeTab })"
       >

@@ -6,6 +6,8 @@ import type { Rect } from './svgGeometry';
 const props = defineProps<{
   /** The area of the drawing that "Fit" brings into view. */
   content: Rect;
+  /** What the drawing shows, for screen readers. */
+  label: string;
   svgClass?: string;
   height?: number;
   /** In a page that scrolls, the plain wheel scrolls the page and Ctrl + wheel zooms. */
@@ -17,7 +19,8 @@ const props = defineProps<{
 }>();
 
 const svgRef = ref<SVGSVGElement | null>(null);
-const { transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy, reset } = useCanvasPanZoom(svgRef);
+const { transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy, reset, forgetDrag } =
+  useCanvasPanZoom(svgRef);
 
 /** Bring the whole drawing into view. */
 function fit(): void {
@@ -53,6 +56,9 @@ defineExpose({ fitTo, wasDrag });
       class="ra-panzoom__svg"
       :class="svgClass"
       :height="height"
+      role="group"
+      :aria-label="label"
+      @keydown.capture="forgetDrag"
       @wheel="zoomOnWheel"
       @pointerdown="onPointerDown"
     >
@@ -63,9 +69,9 @@ defineExpose({ fitTo, wasDrag });
     </svg>
     <div class="ra-panzoom__buttons">
       <span v-if="wheelNeedsCtrl" class="ra-panzoom__hint">drag to move · Ctrl + wheel zooms</span>
-      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(ZOOM_STEP)">+</button>
-      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(1 / ZOOM_STEP)">−</button>
-      <button type="button" class="ra-btn ra-btn--sm" @click="fit">Fit</button>
+      <button type="button" class="ra-btn ra-btn--sm" aria-label="Zoom in" @click="zoomBy(ZOOM_STEP)">+</button>
+      <button type="button" class="ra-btn ra-btn--sm" aria-label="Zoom out" @click="zoomBy(1 / ZOOM_STEP)">−</button>
+      <button type="button" class="ra-btn ra-btn--sm" aria-label="Show the whole drawing" @click="fit">Fit</button>
     </div>
   </div>
 </template>

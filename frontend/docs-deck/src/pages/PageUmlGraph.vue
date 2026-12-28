@@ -13,6 +13,7 @@ import {
   UML_VIEW_W,
 } from '../components/umlNeighbourLayout';
 import { useClassCfg } from '../composables/useClassCfg';
+import { encodeNavHash } from '../composables/useDeckRouter';
 import type { DecodedClass, DecodedEdge, DeckPageId } from '../types/deck';
 
 const props = defineProps<{
@@ -66,9 +67,14 @@ const filterText = computed(() => {
   return parts.filter(Boolean).map((part) => `"${part}"`).join(' in ');
 });
 
+/** The address of a class page: its first function is the one shown. */
+function classTarget(cls: DecodedClass): { page: DeckPageId; cls: number; fn?: string } {
+  return { page: 'uml', cls: cls.id, fn: cls.methods[0]?.name };
+}
+
 /** Show another class of the picture, unless the click only ended a drag. */
 function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
-  if (!wasDrag) emit('navigate', { page: 'uml', cls: cls.id, fn: cls.methods[0]?.name });
+  if (!wasDrag) emit('navigate', classTarget(cls));
 }
 </script>
 
@@ -76,23 +82,25 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
   <div class="ra-uml-split">
     <aside class="ra-uml-sidebar">
       <strong>Classes ({{ filteredClasses.length }} / {{ classes.length }})</strong>
-      <input v-model="search" class="ra-field-input" placeholder="Filter class or module..." />
-      <select v-model="moduleFilter" class="ra-field-input">
+      <input v-model="search" class="ra-field-input" placeholder="Filter class or module..." aria-label="Filter class or module" />
+      <select v-model="moduleFilter" class="ra-field-input" aria-label="Module">
         <option value="all">All Modules ({{ allModules.length }})</option>
         <option v-for="m in allModules" :key="m" :value="m">{{ m }}</option>
       </select>
 
       <p v-if="filteredClasses.length === 0">No class found for {{ filterText }}.</p>
-      <div
+      <a
         v-for="cls in filteredClasses"
         :key="cls.id"
         class="ra-uml-list-item"
         :class="{ 'is-selected': activeClass?.id === cls.id }"
-        @click="emit('navigate', { page: 'uml', cls: cls.id, fn: cls.methods[0]?.name })"
+        :aria-current="activeClass?.id === cls.id ? 'true' : undefined"
+        :href="encodeNavHash(classTarget(cls))"
+        @click.exact.prevent="emit('navigate', classTarget(cls))"
       >
         <strong>{{ cls.name }}</strong>
         <span class="ra-text-dim ra-mono">{{ cls.module }}</span>
-      </div>
+      </a>
     </aside>
 
     <section v-if="activeClass" class="ra-uml-canvas-wrap">
@@ -112,6 +120,7 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
       <PanZoomCanvas
         v-slot="{ wasDrag }"
         svg-class="ra-uml-svg"
+        :label="`Classes related to ${activeClass.name}`"
         :content="UML_CONTENT"
         :reset-key="activeClass.id"
         wheel-needs-ctrl
@@ -132,7 +141,12 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
           :key="node.cls.id"
           class="ra-uml-box"
           :class="{ 'is-center': node.center }"
+          role="button"
+          tabindex="0"
+          :aria-label="`Open class ${node.cls.name}`"
           @click="openNeighbour(node.cls, wasDrag())"
+          @keydown.enter="openNeighbour(node.cls, false)"
+          @keydown.space.prevent="openNeighbour(node.cls, false)"
         >
           <rect
             :x="node.x"

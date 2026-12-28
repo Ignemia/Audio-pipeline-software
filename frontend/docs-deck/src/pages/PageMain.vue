@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RaPillBadge, type PillTone } from '@shared/index';
 import DeckProgressBar from '../components/DeckProgressBar.vue';
+import { encodeNavHash } from '../composables/useDeckRouter';
 import { DECK_TITLE } from '../deckTitle';
 import type { DeckMetadata, DeckPageId, PhaseSummary } from '../types/deck';
 
@@ -41,11 +42,12 @@ function phaseTone(phase: PhaseSummary): PillTone {
     </section>
 
     <section class="ra-deck-grid">
-      <article
+      <a
         v-for="phase in phases"
         :key="phase.id"
         class="ra-deck-card is-clickable"
-        @click="emit('navigate', { page: 'phase', p: phase.id })"
+        :href="encodeNavHash({ page: 'phase', p: phase.id })"
+        @click.exact.prevent="emit('navigate', { page: 'phase', p: phase.id })"
       >
         <div class="ra-flex-row ra-flex-row--between">
           <strong>Phase {{ phase.number }}</strong>
@@ -57,7 +59,7 @@ function phaseTone(phase: PhaseSummary): PillTone {
         <h3>{{ phase.title }}</h3>
         <p class="ra-text-dim">{{ phase.goal }}</p>
         <DeckProgressBar :done="phase.done_count" :total="phase.total_count" />
-      </article>
+      </a>
     </section>
   </div>
 </template>

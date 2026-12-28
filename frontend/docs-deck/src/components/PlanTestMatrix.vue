@@ -27,7 +27,7 @@ const writtenCount = computed(() => props.tests.filter((t) => t.status === 'writ
   <div class="ra-ctrl-stack">
     <div class="ra-flex-row ra-flex-row--between">
       <span class="ra-text-dim">{{ writtenCount }}/{{ tests.length }} tests written{{ activeStep ? ` · filtered by ${activeStep}` : '' }}</span>
-      <select class="ra-field-input ra-deck-select ra-deck-select--short" :value="activeStep ?? ''" @change="emit('select-step', ($event.target as HTMLSelectElement).value || undefined)">
+      <select class="ra-field-input ra-deck-select ra-deck-select--short" aria-label="Show the tests of one step" :value="activeStep ?? ''" @change="emit('select-step', ($event.target as HTMLSelectElement).value || undefined)">
         <option value="">All steps</option>
         <option v-for="s in steps" :key="s.id" :value="s.id">{{ s.id }}</option>
       </select>

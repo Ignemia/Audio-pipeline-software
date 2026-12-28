@@ -38,6 +38,7 @@ function isLinked(src: string, dst: string): boolean {
   <PanZoomCanvas
     v-slot="{ wasDrag }"
     class="ra-plan-diagram"
+    label="Class diagram of the plan"
     :content="{ x: 0, y: 0, w: diagram.width, h: diagram.height }"
     :height="viewHeight"
     :reset-key="diagram.boxes.map((box) => box.cls.name).join()"
@@ -63,7 +64,13 @@ function isLinked(src: string, dst: string): boolean {
         v-for="box in diagram.boxes"
         :key="box.cls.name"
         :class="['ra-plan-box', `is-${box.cls.change}`, { 'is-selected': selected === box.cls.name }]"
+        role="button"
+        tabindex="0"
+        :aria-label="`Show ${box.cls.name}`"
+        :aria-pressed="selected === box.cls.name"
         @click="selectBox(box.cls.name, wasDrag())"
+        @keydown.enter="emit('select', box.cls.name)"
+        @keydown.space.prevent="emit('select', box.cls.name)"
       >
         <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="6" />
         <text :x="box.x + 10" :y="box.y + 17" class="ra-plan-box-name">{{ box.cls.name }}</text>

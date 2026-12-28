@@ -25,7 +25,12 @@ const emit = defineEmits<{
       v-for="box in classes"
       :key="box.cls.id"
       class="ra-modcanvas-uml__class"
+      role="button"
+      tabindex="0"
+      :aria-label="`Open class ${box.cls.name}`"
       @click.stop="emit('open-class', box.cls.id)"
+      @keydown.enter="emit('open-class', box.cls.id)"
+      @keydown.space.prevent="emit('open-class', box.cls.id)"
     >
       <title>{{ box.cls.name }}{{ box.cls.bases.length ? ` (${box.cls.bases.join(', ')})` : '' }} — open its flowcharts</title>
       <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="6" class="ra-modcanvas-uml__box" />

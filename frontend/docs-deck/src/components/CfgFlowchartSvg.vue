@@ -38,6 +38,7 @@ const layout = computed(() => layoutCfg(props.cfg));
   </div>
   <PanZoomCanvas
     svg-class="ra-cfg-svg"
+    :label="`Flowchart of ${cfg.fn}`"
     :content="{ x: 0, y: 0, w: layout.width, h: layout.height }"
     :height="CFG_VIEW_H"
     :reset-key="cfg.fn + cfg.start_line"

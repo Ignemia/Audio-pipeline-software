@@ -34,7 +34,7 @@ const rows = computed(() =>
 
 <template>
   <div class="ra-plan-diagram">
-    <svg :viewBox="`0 0 ${width} ${height}`" :width="width" :height="height">
+    <svg :viewBox="`0 0 ${width} ${height}`" :width="width" :height="height" role="img" :aria-label="`Sequence: ${sequence.title}`">
       <defs>
         <marker id="ra-plan-seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
           <path d="M0,0 L10,5 L0,10 Z" class="ra-plan-marker-solid" />

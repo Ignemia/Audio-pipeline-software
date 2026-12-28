@@ -72,6 +72,11 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
     return dragMoved;
   }
 
+  /** A key press is never the end of a drag. */
+  function forgetDrag(): void {
+    dragMoved = false;
+  }
+
   function fitTo(r: Rect, pad = 40, maxK = 1.1): void {
     const { w, h } = viewportSize();
     const k = clamp(Math.min((w - pad * 2) / r.w, (h - pad * 2) / r.h, maxK), MIN_ZOOM, MAX_ZOOM);
@@ -92,5 +97,5 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
 
   onBeforeUnmount(endDrag);
 
-  return { view, transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy, reset };
+  return { view, transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy, reset, forgetDrag };
 }

@@ -2,7 +2,7 @@
 import { RaPillBadge } from '@shared/index';
 import type { PlanStep } from '../types/plan';
 
-defineProps<{
+const props = defineProps<{
   steps: PlanStep[];
   activeStep?: string;
   done: boolean;
@@ -11,6 +11,11 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'select-step', id: string | undefined): void;
 }>();
+
+/** Choose a step, or show all again when the chosen one is picked a second time. */
+function toggleStep(stepId: string): void {
+  emit('select-step', props.activeStep === stepId ? undefined : stepId);
+}
 </script>
 
 <template>
@@ -20,7 +25,12 @@ const emit = defineEmits<{
       :key="step.id"
       class="ra-deck-card is-clickable"
       :class="{ 'is-selected': activeStep === step.id }"
-      @click="emit('select-step', activeStep === step.id ? undefined : step.id)"
+      role="button"
+      tabindex="0"
+      :aria-pressed="activeStep === step.id"
+      @click="toggleStep(step.id)"
+      @keydown.enter="toggleStep(step.id)"
+      @keydown.space.prevent="toggleStep(step.id)"
     >
       <div class="ra-flex-row ra-flex-row--between">
         <strong>{{ step.id }} · {{ step.title }}</strong>

@@ -26,7 +26,7 @@ const phaseMilestones = computed(() =>
 <template>
   <div v-if="phase" class="ra-ctrl-stack">
     <div class="ra-flex-row ra-flex-row--between">
-      <select class="ra-field-input ra-deck-select" :value="phase.id" @change="emit('navigate', { page: 'phase', p: ($event.target as HTMLSelectElement).value })">
+      <select class="ra-field-input ra-deck-select" aria-label="Phase" :value="phase.id" @change="emit('navigate', { page: 'phase', p: ($event.target as HTMLSelectElement).value })">
         <option v-for="ph in phases" :key="ph.id" :value="ph.id">Phase {{ ph.number }}: {{ ph.title }}</option>
       </select>
       <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'main' })">Back to Main Hub</button>

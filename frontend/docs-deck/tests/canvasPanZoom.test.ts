@@ -41,3 +41,13 @@ test('a second pointer neither takes over nor ends the drag', () => {
   assert.equal(view.x, 20);
   page.dispatchEvent(pointer('pointerup', 1, 20));
 });
+
+test('a key press after a drag counts as a click again', () => {
+  const { onPointerDown, wasDrag, forgetDrag } = canvas();
+  onPointerDown(pointer('pointerdown', 1, 0));
+  page.dispatchEvent(pointer('pointermove', 1, 30));
+  page.dispatchEvent(pointer('pointerup', 1, 30));
+  assert.equal(wasDrag(), true);
+  forgetDrag();
+  assert.equal(wasDrag(), false);
+});

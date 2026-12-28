@@ -27,7 +27,16 @@ const displayName = computed(() => truncate(props.box.mod.module, 30));
     @mouseleave="emit('hover', null)"
   >
     <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="10" class="ra-modcanvas-node__frame" />
-    <g class="ra-modcanvas-node__header" @click.stop="emit('toggle', box.mod.module)">
+    <g
+      class="ra-modcanvas-node__header"
+      role="button"
+      tabindex="0"
+      :aria-label="`Module ${box.mod.module}`"
+      :aria-expanded="box.expanded"
+      @click.stop="emit('toggle', box.mod.module)"
+      @keydown.enter="emit('toggle', box.mod.module)"
+      @keydown.space.prevent="emit('toggle', box.mod.module)"
+    >
       <title>{{ box.mod.module }} — click to {{ box.expanded ? 'collapse' : 'show its classes' }}</title>
       <rect :x="box.x" :y="box.y" :width="box.w" :height="box.expanded ? 40 : box.h" rx="10" class="ra-modcanvas-node__hit" />
       <text :x="box.x + 12" :y="box.y + 23" class="ra-modcanvas-node__name">{{ displayName }}</text>
