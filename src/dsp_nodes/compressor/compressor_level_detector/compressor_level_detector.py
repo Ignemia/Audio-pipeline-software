@@ -103,7 +103,14 @@ class CompressorLevelDetector:
                 return 0
             work = self.__m_work_f64[:count]
             np.copyto(work, sidechain[:count], casting="unsafe")
+            np.square(work, out=work)
+            # Fed in Peak mode too, so that going back to RMS does not bring back old energy.
+            power, final_state = signal.lfilter(
+                self.__m_b_down, self.__m_a_down, work, zi=self.__m_zi_down
+            )
+            self.__m_zi_down[:] = final_state
             if self.__m_mode == CompressorDetectMode.PEAK:
+                np.copyto(work, sidechain[:count], casting="unsafe")
                 if not DspUnitConverter.s_AmpToDbInto(
                     work,
                     out_db[:count],
@@ -113,11 +120,6 @@ class CompressorLevelDetector:
                 ):
                     raise RuntimeError("peak level conversion failed")
                 return count
-            np.square(work, out=work)
-            power, final_state = signal.lfilter(
-                self.__m_b_down, self.__m_a_down, work, zi=self.__m_zi_down
-            )
-            self.__m_zi_down[:] = final_state
             if not DspUnitConverter.s_PowerToDbInto(
                 power,
                 DspPrimitiveConstants.EPSILON,
