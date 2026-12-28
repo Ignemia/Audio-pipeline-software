@@ -175,11 +175,32 @@ class TestHighPassReview:
     def test_t_rev_11_a_dsp_failure_is_reported(
         self, method: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """T-REV-11: a slope the DSP could not apply is an error, not a silent success."""
+        """T-REV-11: a slope the DSP could not apply is an error and is not stored."""
         try:
             node = HighPassFilterNode(sample_rate=K.FS)
+            slope = node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data()
             monkeypatch.setattr(HighPassSlopeCrossfader, method, lambda *_args: False)
             assert node.m_set_parameter(HpfParamKeys.SLOPE, "24 dB/oct").m_is_err()
+            assert node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data() == slope
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_t_rev_11_a_refused_slope_order_is_not_heard(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """T-REV-11: the old slope keeps filtering, also after the next accepted change."""
+        try:
+            node = HighPassFilterNode(sample_rate=K.FS)
+            cutoff = float(str(node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data()))
+            before = self.c_Gain(node, cutoff / 2.0)
+            with monkeypatch.context() as patch:
+                patch.setattr(HighPassSlopeCrossfader, "m_request_order", lambda *_args: False)
+                assert node.m_set_parameter(HpfParamKeys.SLOPE, "24 dB/oct").m_is_err()
+            assert abs(self.c_Gain(node, cutoff / 2.0) - before) < K.STEADY_TOL_DB
+            assert node.m_set_parameter(HpfParamKeys.CUTOFF, cutoff).m_is_ok()
+            assert abs(self.c_Gain(node, cutoff / 2.0) - before) < K.STEADY_TOL_DB
         except Exception:
             raise
         finally:
