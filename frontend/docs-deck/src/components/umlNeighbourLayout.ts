@@ -1,5 +1,5 @@
 import { uniq } from 'lodash-es';
-import type { DecodedClass, DecodedEdge } from '../types/deck';
+import type { ClassEdgeKind, DecodedClass, DecodedEdge } from '../types/deck';
 
 export const UML_VIEW_W = 800;
 export const UML_VIEW_H = 420;
@@ -23,7 +23,7 @@ export interface UmlLink {
   y1: number;
   x2: number;
   y2: number;
-  kind: string;
+  kind: ClassEdgeKind;
 }
 
 export interface UmlPicture {

@@ -1,4 +1,4 @@
-import type { DecodedClass, DecodedEdge, ModuleEntry } from '../types/deck';
+import type { ClassEdgeKind, DecodedClass, DecodedEdge, ModuleEntry } from '../types/deck';
 import { truncate, type Rect } from './svgGeometry';
 
 const DSP_NODES_PREFIX = 'src.dsp_nodes';
@@ -34,7 +34,7 @@ export interface ClassBox extends Rect {
 export interface InnerLink {
   key: string;
   d: string;
-  kind: string;
+  kind: ClassEdgeKind;
 }
 
 export interface ModuleBox extends Rect {

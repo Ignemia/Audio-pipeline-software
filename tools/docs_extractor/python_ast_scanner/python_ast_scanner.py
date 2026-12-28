@@ -4,6 +4,7 @@ import ast
 from pathlib import Path
 
 from tools.docs_extractor.cfg_builder import CfgBuilder
+from tools.docs_extractor.enums import ClassEdgeKind
 from tools.docs_extractor.extractor_constants import ExtractorConstants
 from tools.docs_extractor.string_interner import StringInterner
 
@@ -240,8 +241,8 @@ class PythonAstScanner:
         """Build deduplicated inheritance and import-uses class edges."""
         edges: list[list[int]] = []
         seen: set[tuple[int, int, int]] = set()
-        inherits_idx = strings.m_intern("inherits")
-        uses_idx = strings.m_intern("uses")
+        inherits_idx = strings.m_intern(ClassEdgeKind.INHERITS)
+        uses_idx = strings.m_intern(ClassEdgeKind.USES)
         try:
             for rec in class_records:
                 src_id = int(str(rec["id"]))

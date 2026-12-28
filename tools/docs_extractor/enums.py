@@ -3,6 +3,28 @@
 from enum import StrEnum
 
 
+class CfgNodeKind(StrEnum):
+    """What kind of step a flowchart box stands for."""
+
+    ENTRY = "entry"
+    STMT = "stmt"
+    BRANCH = "branch"
+    LOOP = "loop"
+    TRY = "try"
+    EXCEPT = "except"
+    FINALLY = "finally"
+    RETURN = "return"
+    RAISE = "raise"
+    EXIT = "exit"
+
+
+class ClassEdgeKind(StrEnum):
+    """How one class of the code is related to another."""
+
+    INHERITS = "inherits"
+    USES = "uses"
+
+
 class MilestoneStatus(StrEnum):
     """How far a milestone of the roadmap is."""
 

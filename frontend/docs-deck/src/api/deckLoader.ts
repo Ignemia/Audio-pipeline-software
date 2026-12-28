@@ -1,5 +1,6 @@
 import type {
   ClassCfgBundle,
+  ClassEdgeKind,
   DecodedClass,
   DecodedEdge,
   DeckMetadata,
@@ -49,7 +50,7 @@ function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: D
   const edges: DecodedEdge[] = raw.edges.map(([srcId, dstId, kindIdx]) => ({
     srcId,
     dstId,
-    kind: strings[kindIdx] ?? 'uses',
+    kind: (strings[kindIdx] ?? 'uses') as ClassEdgeKind,
   }));
   return { classes, edges };
 }

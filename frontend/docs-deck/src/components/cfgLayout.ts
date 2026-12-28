@@ -1,4 +1,4 @@
-import type { CfgMethodDoc } from '../types/deck';
+import type { CfgMethodDoc, CfgNodeKind } from '../types/deck';
 
 export const CFG_NODE_W = 200;
 export const CFG_NODE_H = 34;
@@ -17,7 +17,7 @@ const EDGE_LABEL_GAP = 6;
 export interface CfgBox {
   x: number;
   y: number;
-  kind: string;
+  kind: CfgNodeKind;
   label: string;
 }
 

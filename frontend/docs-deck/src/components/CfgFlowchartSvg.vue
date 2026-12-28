@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { CfgMethodDoc } from '../types/deck';
+import type { CfgMethodDoc, CfgNodeKind } from '../types/deck';
 import { CFG_LABEL_CHARS, CFG_NODE_H, CFG_NODE_W, CFG_VIEW_H, layoutCfg } from './cfgLayout';
 import PanZoomCanvas from './PanZoomCanvas.vue';
 import { truncate } from './svgGeometry';
@@ -10,7 +10,7 @@ const props = defineProps<{
 }>();
 
 /** What each kind of step is called, in the order of the legend. */
-const KIND_WORDS: Record<string, string> = {
+const KIND_WORDS: Record<CfgNodeKind, string> = {
   entry: 'Start',
   stmt: 'Step',
   branch: 'Check',
@@ -73,7 +73,7 @@ const layout = computed(() => layoutCfg(props.cfg));
         rx="6"
       />
       <text :x="pos.x + TEXT_X" :y="pos.y + KIND_Y" class="ra-cfg-node__kind">
-        {{ KIND_WORDS[pos.kind] ?? pos.kind }}
+        {{ KIND_WORDS[pos.kind] }}
       </text>
       <text :x="pos.x + TEXT_X" :y="pos.y + LABEL_Y" class="ra-cfg-node__label">
         {{ truncate(pos.label, CFG_LABEL_CHARS) }}

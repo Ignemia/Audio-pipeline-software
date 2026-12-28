@@ -86,10 +86,24 @@ export interface DecodedClass {
   methods: DecodedMethodMeta[];
 }
 
+export type ClassEdgeKind = 'inherits' | 'uses';
+
+export type CfgNodeKind =
+  | 'entry'
+  | 'stmt'
+  | 'branch'
+  | 'loop'
+  | 'try'
+  | 'except'
+  | 'finally'
+  | 'return'
+  | 'raise'
+  | 'exit';
+
 export interface DecodedEdge {
   srcId: number;
   dstId: number;
-  kind: string;
+  kind: ClassEdgeKind;
 }
 
 export interface ModuleEntry {
@@ -111,7 +125,7 @@ export interface ModulesBundle {
 
 export interface CfgMethodDoc {
   fn: string;
-  nodes: Array<[number, string, string]>;
+  nodes: Array<[number, CfgNodeKind, string]>;
   edges: Array<[number, number, string]>;
 }
 

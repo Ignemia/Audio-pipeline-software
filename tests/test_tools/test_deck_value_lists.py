@@ -5,6 +5,8 @@ from enum import StrEnum
 from pathlib import Path
 
 from tools.docs_extractor.enums import (
+    CfgNodeKind,
+    ClassEdgeKind,
     MilestoneStatus,
     PlanChange,
     PlanRelationKind,
@@ -32,11 +34,13 @@ class TestDeckValueLists:
         finally:
             pass
 
-    def test_the_milestone_statuses_match_the_page(self) -> None:
-        """MilestoneStatus holds exactly the values of its union in deck.ts."""
+    def test_the_deck_value_lists_match_the_page(self) -> None:
+        """Each enum of the generated data holds exactly the values of its union in deck.ts."""
         try:
-            values = [member.value for member in MilestoneStatus]
-            assert self.c_UnionValues("deck.ts", "MilestoneStatus") == values
+            pairs: tuple[type[StrEnum], ...] = (CfgNodeKind, ClassEdgeKind, MilestoneStatus)
+            for enum_type in pairs:
+                values = [member.value for member in enum_type]
+                assert self.c_UnionValues("deck.ts", enum_type.__name__) == values
         except Exception:
             raise
         finally:
