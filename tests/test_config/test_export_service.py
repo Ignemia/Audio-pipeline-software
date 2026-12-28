@@ -191,15 +191,9 @@ class TestSettingsExportService:
         """Verify custom export filename suffix sanitizes slashes and enforces length cap."""
         try:
             filename = self.m_service.m_build_filename(
-                ExportProbeConstants.FIXED_INSTANT, " live/setup! "
+                ExportProbeConstants.FIXED_INSTANT, ExportProbeConstants.RAW_SUFFIX
             )
-            assert filename.startswith(
-                ExportProbeConstants.EXPECTED_FILENAME.removesuffix(".json")
-            )
-            assert len(filename) <= len(ExportProbeConstants.EXPECTED_FILENAME) + (
-                SettingsExportConstants.MAX_FILENAME_SUFFIX_CHARS + 1
-            )
-            assert "../" not in filename
+            assert filename == ExportProbeConstants.EXPECTED_SUFFIXED_FILENAME
         except Exception:
             raise
         finally:
