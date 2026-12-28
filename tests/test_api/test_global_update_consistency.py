@@ -110,3 +110,32 @@ class TestGlobalUpdateConsistency:
             raise
         finally:
             g.m_harness.m_shutdown()
+
+    def test_moved_index_opens_the_named_microphone(self, tmp_path: Path) -> None:
+        """The page's index is from an older scan: the picked name decides, not that index."""
+        g = GlobalConsistencyHarness(tmp_path, None)
+        try:
+            by_index = {
+                dev.m_get_index(): dev.m_get_name()
+                for dev in g.m_harness.m_discovery.m_get_input_devices()
+            }
+            for picked in by_index:
+                for stale in by_index:
+                    res = g.m_put_global(
+                        {
+                            SettingsJsonKeys.MIC_ALIAS: by_index[picked],
+                            SettingsJsonKeys.INPUT_DEVICE_INDEX: stale,
+                        }
+                    )
+
+                    assert res.m_is_ok(), res.m_get_message()
+                    opened = g.m_harness.m_engine.m_get_config().m_get_input_device_index()
+                    assert opened is not None
+                    assert by_index[opened] == by_index[picked]
+                    assert g.m_persisted_device_name() == by_index[picked]
+                    if by_index[stale] == by_index[picked]:
+                        assert opened == stale
+        except Exception:
+            raise
+        finally:
+            g.m_harness.m_shutdown()

@@ -16,7 +16,10 @@ def Api_Resolve_Input_Device(
     current_cfg: AudioEngineConfig,
     payload: dict[str, object],
 ) -> tuple[int | None, int, str | None, str | None, BufferSizePreset | None]:
-    """Resolve input device index, sample rate, name, host API, and recommended buffer size."""
+    """Resolve input device index, sample rate, name, host API, and recommended buffer size.
+
+    The name decides; the index counts without a name or to tell equal names apart.
+    """
     dev_idx = current_cfg.m_get_input_device_index()
     in_rate = current_cfg.m_get_input_sample_rate()
     try:
@@ -33,36 +36,33 @@ def Api_Resolve_Input_Device(
             SettingsJsonKeys.INPUT_DEVICE_NAME
         )
 
-        if raw_idx is not None:
-            dev_idx = raw_idx
-            found = discovery.m_find_device_by_index(raw_idx).m_get_data()
-            if found is not None:
-                dev_name = found.m_get_name()
-                host_api = found.m_get_host_api().value
-                recommended_buf = found.m_get_recommended_buffer_size(std_rate)
-                if found.m_get_supported_rates():
-                    in_rate = (
-                        std_rate
-                        if found.m_supports_rate(std_rate)
-                        else found.m_get_supported_rates()[0]
-                    )
-        elif isinstance(raw_mic_name, str) and raw_mic_name.strip():
+        mic_name = raw_mic_name.strip() if isinstance(raw_mic_name, str) else ""
+        found = (
+            discovery.m_find_device_by_index(raw_idx).m_get_data()
+            if raw_idx is not None
+            else None
+        )
+        if mic_name and (found is None or found.m_get_name().lower() != mic_name.lower()):
+            # Indices move with every rescan: only the name says which microphone was picked.
             found = discovery.m_find_device_by_name(
-                raw_mic_name, AudioDeviceDirection.INPUT
+                mic_name, AudioDeviceDirection.INPUT
             ).m_get_data()
-            if found is not None:
-                dev_idx = found.m_get_index()
-                dev_name = found.m_get_name()
-                host_api = found.m_get_host_api().value
-                recommended_buf = found.m_get_recommended_buffer_size(std_rate)
-                if found.m_get_supported_rates():
-                    in_rate = (
-                        std_rate
-                        if found.m_supports_rate(std_rate)
-                        else found.m_get_supported_rates()[0]
-                    )
-            else:
-                dev_name = raw_mic_name.strip()
+
+        if found is not None:
+            dev_idx = found.m_get_index()
+            dev_name = found.m_get_name()
+            host_api = found.m_get_host_api().value
+            recommended_buf = found.m_get_recommended_buffer_size(std_rate)
+            if found.m_get_supported_rates():
+                in_rate = (
+                    std_rate
+                    if found.m_supports_rate(std_rate)
+                    else found.m_get_supported_rates()[0]
+                )
+        elif mic_name:
+            dev_name = mic_name
+        elif raw_idx is not None:
+            dev_idx = raw_idx
 
         return (dev_idx, in_rate, dev_name, host_api, recommended_buf)
     except Exception:
