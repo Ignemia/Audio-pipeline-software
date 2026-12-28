@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { resolve, sep } from 'path';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { DECK_TITLE } from './src/deckTitle';
 
 const DECK_DATA_DIR = resolve(__dirname, '../../docs/deck_data');
 const DECK_DATA_PREFIX = '/deck_data/';
@@ -18,6 +19,13 @@ function copyDeckDataPlugin(): Plugin {
         cpSync(DECK_DATA_DIR, dst, { recursive: true });
       }
     },
+  };
+}
+
+function deckTitlePlugin(): Plugin {
+  return {
+    name: 'deck-title',
+    transformIndexHtml: (html) => html.replace('%DECK_TITLE%', DECK_TITLE),
   };
 }
 
@@ -48,7 +56,7 @@ function serveDeckDataPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), copyDeckDataPlugin(), serveDeckDataPlugin()],
+  plugins: [vue(), copyDeckDataPlugin(), serveDeckDataPlugin(), deckTitlePlugin()],
   base: './',
   resolve: {
     alias: {

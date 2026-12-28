@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue';
 import { loadDeckEnvelope, type StandardizedDeckEnvelope } from './api/deckLoader';
 import { useDeckRouter } from './composables/useDeckRouter';
+import { DECK_TITLE } from './deckTitle';
 import PageMain from './pages/PageMain.vue';
 import PageMilestoneDetail from './pages/PageMilestoneDetail.vue';
 import PageMilestones from './pages/PageMilestones.vue';
@@ -36,7 +37,7 @@ onMounted(async () => {
   <div class="ra-app-root ra-deck-shell">
     <nav class="ra-deck-nav">
       <div class="ra-flex-row">
-        <strong>Simply Voice Architecture Deck</strong>
+        <strong>{{ DECK_TITLE }}</strong>
       </div>
       <div class="ra-deck-tabs">
         <button
@@ -58,7 +59,7 @@ onMounted(async () => {
       <template v-else>
         <PageMain v-if="nav.page === 'main'" :phases="envelope.phases" :metadata="envelope.metadata" @navigate="navigate" />
         <PagePhaseDetail v-else-if="nav.page === 'phase'" :phases="envelope.phases" :milestones="envelope.milestones" :selected-phase-id="nav.p" @navigate="navigate" />
-        <PageMilestones v-else-if="nav.page === 'milestones'" :milestones="envelope.milestones" @navigate="navigate" />
+        <PageMilestones v-else-if="nav.page === 'milestones'" :milestones="envelope.milestones" :phase-count="envelope.metadata.phase_count" @navigate="navigate" />
         <PageMilestoneDetail v-else-if="nav.page === 'milestone'" :milestones="envelope.milestones" :selected-id="nav.m" :tab="nav.tab" :classes="envelope.classes" @navigate="navigate" />
         <PageUmlGraph v-else-if="nav.page === 'uml'" :classes="envelope.classes" :edges="envelope.edges" :selected-class-id="nav.cls" :selected-fn-name="nav.fn" @navigate="navigate" />
         <PageModuleFlow v-else :modules="envelope.modules" :classes="envelope.classes" :edges="envelope.edges" :selected-mod="nav.mod" @navigate="navigate" />

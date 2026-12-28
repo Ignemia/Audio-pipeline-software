@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import * as THREE from 'three';
 import { RaPillBadge } from '@shared/index';
+import { DECK_TITLE } from '../deckTitle';
 import type { DeckMetadata, DeckPageId, PhaseSummary } from '../types/deck';
 
 defineProps<{
@@ -53,9 +54,9 @@ onBeforeUnmount(() => {
   <div class="ra-ctrl-stack">
     <section class="ra-deck-hero">
       <div>
-        <h2>Simply Voice — 5-Phase Architecture & Planning Hub</h2>
+        <h2>{{ DECK_TITLE }}</h2>
         <p class="ra-text-dim">
-          Live AST-synchronized documentation deck tracking Phases, {{ metadata.milestone_count }} Milestones, Class UML, Function Flowcharts, and Module Data Flows.
+          Live AST-synchronized documentation deck tracking {{ metadata.phase_count }} Phases, {{ metadata.milestone_count }} Milestones, Class UML, Function Flowcharts, and Module Data Flows.
         </p>
         <div class="ra-flex-row" style="margin-top: 10px">
           <RaPillBadge :label="`${metadata.phase_count} Phases`" tone="accent" />

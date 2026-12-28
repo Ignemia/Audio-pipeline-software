@@ -6,6 +6,7 @@ import type { DeckPageId, MilestoneDetail } from '../types/deck';
 
 const props = defineProps<{
   milestones: MilestoneDetail[];
+  phaseCount: number;
 }>();
 
 const emit = defineEmits<{
@@ -25,7 +26,7 @@ const filtered = computed(() =>
     <div class="ra-deck-hero">
       <div>
         <h2>Milestone Overview (All {{ milestones.length }})</h2>
-        <p class="ra-text-dim">Vertical-slice progression across Phases 1–5.</p>
+        <p class="ra-text-dim">Vertical-slice progression across Phases 1–{{ phaseCount }}.</p>
       </div>
       <div class="ra-flex-row">
         <button type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': statusFilter === 'all' }" @click="statusFilter = 'all'">All</button>
