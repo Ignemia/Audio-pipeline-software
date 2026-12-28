@@ -33,9 +33,7 @@ class WasapiLoopbackStream(ILoopbackStream):
     def __init__(self, endpoint_id: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID) -> None:
         """Bind stream instance to render endpoint ID without opening hardware yet."""
         try:
-            self.__m_endpoint_id: str = (
-                endpoint_id or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
-            )
+            self.__m_endpoint_id: str = endpoint_id
             self.m_sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
             self.__m_channels: int = WasapiLoopbackConstants.FALLBACK_CHANNELS
             self.__m_bits_per_sample: int = WasapiLoopbackConstants.BITS_32

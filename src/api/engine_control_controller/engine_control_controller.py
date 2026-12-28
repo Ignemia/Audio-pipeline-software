@@ -391,9 +391,7 @@ class EngineControlController(BaseApiController):
                     ControllerConstants.MSG_MONITOR_FLAG_REQ,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            res = self.__m_engine.m_set_loopback_target(
-                raw_dev.strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, raw_enabled
-            )
+            res = self.__m_engine.m_set_loopback_target(raw_dev, raw_enabled)
             if res.m_is_err():
                 return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
             return ServiceResult.s_Ok(

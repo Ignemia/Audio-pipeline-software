@@ -17,7 +17,6 @@ from src.audio.loopback_reference_service import LoopbackReferenceService
 from src.audio.ring_buffer_constants import RingBufferConstants
 from src.audio.ring_buffer_metrics import RingBufferMetrics
 from src.audio.spsc_ring_buffer import SpscRingBuffer
-from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.worker_command_executor import WorkerCommandExecutor
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
@@ -103,20 +102,6 @@ def Audio_Run_At_Audio_Priority(run_loop: Callable[[], int]) -> int:
         return 0
     finally:
         priority.m_restore()
-
-
-def Audio_Clean_Endpoint_Id(endpoint_id: str) -> str:
-    """Normalize speaker loopback endpoint identifier, falling back to 'default'."""
-    try:
-        return (
-            endpoint_id.strip()
-            if endpoint_id and endpoint_id.strip()
-            else WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
-        )
-    except Exception:
-        return WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
-    finally:
-        pass
 
 
 def Audio_Build_Dsp_Health_Dict(

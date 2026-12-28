@@ -17,9 +17,7 @@ class WasapiSilentRenderKeeper:
     def __init__(self, endpoint_id: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID) -> None:
         """Bind companion keeper to a render endpoint ID or OS default endpoint."""
         try:
-            self.__m_endpoint_id: str = (
-                endpoint_id or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
-            )
+            self.__m_endpoint_id: str = endpoint_id
             self.__m_audio_client: ctypes.c_void_p | None = None
             self.__m_render_client: ctypes.c_void_p | None = None
             self.__m_buffer_frames: int = 0

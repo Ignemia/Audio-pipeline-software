@@ -11,7 +11,7 @@ def Audio_Resolve_Device_Ptr(enum_ptr: ctypes.c_void_p, endpoint_id: str) -> cty
     """Resolve IMMDevice COM pointer for explicit endpoint ID or OS default render."""
     try:
         dev_ptr = ctypes.c_void_p()
-        if endpoint_id in ("", WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID):
+        if endpoint_id == WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID:
             hr_dev = WasapiComVtableCaller.s_CallHr(
                 enum_ptr,
                 WasapiLoopbackConstants.SLOT_GET_DEFAULT_ENDPOINT,

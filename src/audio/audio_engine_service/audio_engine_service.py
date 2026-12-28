@@ -12,7 +12,6 @@ from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_service.utils import (
     Audio_Build_Dsp_Health_Dict,
-    Audio_Clean_Endpoint_Id,
     Audio_Close_Stream_Handles,
     Audio_Ensure_Input_Ring,
     Audio_Is_Worker_Alive,
@@ -224,8 +223,7 @@ class AudioEngineService:
             with self.__m_lifecycle_lock:
                 if self.m_is_running():
                     return self.m_set_loopback_target(endpoint_id=endpoint_id, enabled=enabled)
-                clean_id = Audio_Clean_Endpoint_Id(endpoint_id)
-                self.__m_loopback_endpoint = clean_id
+                self.__m_loopback_endpoint = endpoint_id  # the loopback service cleans it
                 self.__m_loopback_desired = enabled
                 if not enabled:
                     self.__m_loopback.m_stop()
@@ -239,9 +237,8 @@ class AudioEngineService:
         """Switch or toggle speaker loopback capture target cleanly."""
         try:
             with self.__m_lifecycle_lock:
-                clean_id = Audio_Clean_Endpoint_Id(endpoint_id)
-                self.__m_loopback_endpoint = clean_id
-                res = self.__m_loopback.m_set_target_device(endpoint_id=clean_id, enabled=enabled)
+                self.__m_loopback_endpoint = endpoint_id
+                res = self.__m_loopback.m_set_target_device(endpoint_id, enabled=enabled)
                 self.__m_loopback_desired = enabled  # kept on failure: it is retried
                 return res
         except Exception as exc:
