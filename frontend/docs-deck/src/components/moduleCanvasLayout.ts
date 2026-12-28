@@ -1,4 +1,5 @@
 import type { DecodedClass, DecodedEdge, ModuleEntry } from '../types/deck';
+import { truncate, type Rect } from './svgGeometry';
 
 /** Left-to-right architecture columns of the module canvas (dependencies flow rightwards). */
 export const MODULE_COLUMNS: readonly string[] = [
@@ -48,13 +49,6 @@ const EXP_HEAD = 46;
 const MAX_GRID_COLS = 5;
 const GROUP_PAD = 16;
 
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 export interface ClassBox extends Rect {
   cls: DecodedClass;
   title: string;
@@ -95,10 +89,6 @@ export interface CanvasLayout {
   labels: ColumnLabel[];
   group: Rect | null;
   bounds: Rect;
-}
-
-export function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 /** Package modules with no classes only re-export; they are folded into their dependencies. */

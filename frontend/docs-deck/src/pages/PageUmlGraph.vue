@@ -4,6 +4,7 @@ import { uniq } from 'lodash-es';
 import { RaPillBadge } from '@shared/index';
 import { loadClassCfgLazy } from '../api/deckLoader';
 import CfgFlowchartSvg from '../components/CfgFlowchartSvg.vue';
+import { truncate } from '../components/svgGeometry';
 import type { ClassCfgBundle, DecodedClass, DecodedEdge, DeckPageId } from '../types/deck';
 
 const props = defineProps<{
@@ -154,7 +155,7 @@ watch(
             :stroke="node.center ? '#38bdf8' : '#262c3b'"
             stroke-width="2"
           />
-          <text :x="node.x + 10" :y="node.y + 18" fill="#e2e8f0" font-size="11" font-weight="700">{{ node.cls.name.slice(0, 22) }}</text>
+          <text :x="node.x + 10" :y="node.y + 18" fill="#e2e8f0" font-size="11" font-weight="700">{{ truncate(node.cls.name, 22) }}</text>
           <text :x="node.x + 10" :y="node.y + 34" fill="#8a96a8" font-size="9" font-family="monospace">{{ node.cls.methods.length }} methods</text>
         </g>
       </svg>

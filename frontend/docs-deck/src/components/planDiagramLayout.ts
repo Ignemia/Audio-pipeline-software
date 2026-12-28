@@ -1,4 +1,5 @@
 import type { PlanClass, PlanRelation, PlanRelationKind } from '../types/plan';
+import type { Rect } from './svgGeometry';
 
 export const PLAN_LAYER_ORDER: readonly string[] = [
   'dsp_core',
@@ -23,12 +24,8 @@ const ROW_GAP = 16;
 const LANE_STEP = 6;
 const CHANGE_RANK: Record<string, number> = { new: 0, edit: 1, existing: 2 };
 
-export interface PlanBox {
+export interface PlanBox extends Rect {
   cls: PlanClass;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
   lines: string[];
 }
 

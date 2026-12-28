@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { CfgMethodDoc } from '../types/deck';
+import { truncate } from './svgGeometry';
 
 const props = defineProps<{
   cfg: CfgMethodDoc;
@@ -109,7 +110,7 @@ const svgWidth = computed(() => {
         {{ pos.kind.toUpperCase() }}
       </text>
       <text :x="pos.x + 8" :y="pos.y + 26" fill="#e2e8f0" font-size="10" font-family="monospace">
-        {{ pos.label.slice(0, 27) }}
+        {{ truncate(pos.label, 27) }}
       </text>
     </g>
   </svg>

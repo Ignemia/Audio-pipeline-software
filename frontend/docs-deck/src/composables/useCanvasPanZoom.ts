@@ -1,11 +1,5 @@
 import { computed, onBeforeUnmount, reactive, type Ref } from 'vue';
-
-export interface CanvasRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+import type { Rect } from '../components/svgGeometry';
 
 const MIN_ZOOM = 0.06;
 const MAX_ZOOM = 3;
@@ -70,7 +64,7 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
     return dragMoved;
   }
 
-  function fitTo(r: CanvasRect, pad = 40, maxK = 1.1): void {
+  function fitTo(r: Rect, pad = 40, maxK = 1.1): void {
     const { w, h } = viewportSize();
     const k = clamp(Math.min((w - pad * 2) / r.w, (h - pad * 2) / r.h, maxK), MIN_ZOOM, MAX_ZOOM);
     view.k = k;

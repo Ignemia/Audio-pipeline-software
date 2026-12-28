@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import ModuleClassUml from './ModuleClassUml.vue';
-import { truncate, type ModuleBox } from './moduleCanvasLayout';
+import type { ModuleBox } from './moduleCanvasLayout';
+import { truncate } from './svgGeometry';
 
 const props = defineProps<{
   box: ModuleBox;
