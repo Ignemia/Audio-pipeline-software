@@ -20,7 +20,6 @@ class DspPrimitiveConstants:
     MIN_DC_HZ: float = 1.0
     MAX_DC_HZ: float = 40.0
     DEFAULT_DELAY_BLOCK_CAPACITY: int = 1024
-    DEFAULT_MAX_DELAY_SAMPLES: int = 12000
     DEFAULT_FRAMER_CAPACITY: int = 2048
     MIN_FRAMER_CAPACITY: int = 512
     MIN_HOP_SIZE: int = 16

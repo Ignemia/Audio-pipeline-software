@@ -11,7 +11,7 @@ class CircularDelayLine:
 
     def __init__(
         self,
-        max_delay_samples: int = DspPrimitiveConstants.DEFAULT_MAX_DELAY_SAMPLES,
+        max_delay_samples: int,
     ) -> None:
         """Initialize circular delay ring buffer."""
         try:
