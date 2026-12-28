@@ -2,6 +2,7 @@
 
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.enums import VoiceActivityReason, VoiceActivityState
+from src.dsp_core.vad_status_keys import VadStatusKeys
 
 
 class VoiceActivityEvent:
@@ -51,15 +52,17 @@ class VoiceActivityEvent:
         """Serialize to the JSON-safe hook payload."""
         try:
             return {
-                "active": self.m_active,
-                "probability": round(self.m_probability, DspBaseConstants.PROBABILITY_DECIMALS),
-                "seq": self.m_seq,
-                "state": self.m_state.value,
-                "reason": self.m_reason.value,
-                "backend": self.m_backend,
-                "timestamp_ns": self.m_timestamp_ns,
-                "node_id": self.m_node_id,
-                "speaker_id": self.m_speaker_id,
+                VadStatusKeys.ACTIVE: self.m_active,
+                VadStatusKeys.PROBABILITY: round(
+                    self.m_probability, DspBaseConstants.PROBABILITY_DECIMALS
+                ),
+                VadStatusKeys.SEQ: self.m_seq,
+                VadStatusKeys.STATE: self.m_state.value,
+                VadStatusKeys.REASON: self.m_reason.value,
+                VadStatusKeys.BACKEND: self.m_backend,
+                VadStatusKeys.TIMESTAMP_NS: self.m_timestamp_ns,
+                VadStatusKeys.NODE_ID: self.m_node_id,
+                VadStatusKeys.SPEAKER_ID: self.m_speaker_id,
             }
         except Exception:
             return {}

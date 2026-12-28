@@ -11,3 +11,7 @@ class VadStatusKeys:
     BACKEND: str = "backend"
     MODEL_LOADED: str = "model_loaded"
     VAD_FAULT: str = "vad_fault"
+    SEQ: str = "seq"
+    REASON: str = "reason"
+    TIMESTAMP_NS: str = "timestamp_ns"
+    SPEAKER_ID: str = "speaker_id"
