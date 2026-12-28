@@ -33,10 +33,10 @@ class FakeGameWarningWindow:
             pass
 
     def m_close(self) -> bool:
-        """Close."""
+        """Close without calling on_action; True when a window was open."""
         try:
-            self.m_is_open = False
-            return True
+            was_open, self.m_is_open = self.m_is_open, False
+            return was_open
         except Exception:
             raise
         finally:
