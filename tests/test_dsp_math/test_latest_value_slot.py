@@ -1,6 +1,8 @@
 """LatestValueSlot: single-producer / single-consumer latest (p, seq) mailbox."""
 
+import sys
 import threading
+import time
 
 from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -27,6 +29,7 @@ class TestLatestValueSlot:
         try:
             slot = M13PlanLoader.s_Require(K.MODULE_MATH, "LatestValueSlot")()
             stop = threading.Event()
+            published = threading.Event()
 
             def writer() -> int:
                 """Publish consistent pairs until stopped."""
@@ -34,17 +37,28 @@ class TestLatestValueSlot:
                 while not stop.is_set():
                     i += 1
                     slot.m_publish(i / 1000.0, i)
+                    published.set()
                 return i
 
             th = threading.Thread(target=writer, daemon=True)
-            th.start()
+            previous_interval = sys.getswitchinterval()
+            seen: set[int] = set()
             try:
-                for _ in range(20000):
+                # Switch threads far more often, so reader and writer really interleave.
+                sys.setswitchinterval(1e-6)
+                th.start()
+                assert published.wait(10.0)
+                # Only a guard against hanging: 100 values normally take milliseconds.
+                give_up = time.monotonic() + 60.0
+                while len(seen) < 100 and time.monotonic() < give_up:
                     p, seq = slot.m_read()
                     assert abs(p - seq / 1000.0) < 1e-9
+                    seen.add(seq)
             finally:
                 stop.set()
+                sys.setswitchinterval(previous_interval)
                 th.join(timeout=2.0)
+            assert len(seen) >= 100
         except Exception:
             raise
         finally:
