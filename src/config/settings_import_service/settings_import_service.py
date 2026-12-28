@@ -45,10 +45,15 @@ class SettingsImportService:
             load_res = self.__m_loader.m_load(payload, current_doc, report)
             merged = load_res.m_get_data()
             if load_res.m_is_err() or merged is None:
+                refused = self.__m_build_data(report, {}, apply_res=None)
+                if load_res.m_get_message() == SettingsImportConstants.MSG_VERSION_FUTURE:
+                    refused[SettingsImportConstants.REFUSAL] = (
+                        SettingsImportConstants.REFUSAL_NEWER_SCHEMA
+                    )
                 return ServiceResult.s_Err(
                     load_res.m_get_message(),
                     code=load_res.m_get_code(),
-                    data=self.__m_build_data(report, {}, apply_res=None),
+                    data=refused,
                 )
             if report.m_is_empty():
                 report.m_add_note(SettingsImportConstants.MSG_IMPORT_EMPTY)

@@ -57,7 +57,7 @@ test('a file that cannot be a settings file is refused before anything is sent',
 
 test('a file of a newer app is refused with its report', async () => {
   const report = { summary: { rejected: 1 } };
-  serverAnswers({ success: false, message: 'Settings file was created by a newer Simply Voice schema version and was refused', data: { report } }, false);
+  serverAnswers({ success: false, message: 'Any wording of the app', data: { report, refusal: 'newer_schema' } }, false);
   assert.equal(await importSettingsFile(chosen('{}')), false);
   assert.deepEqual(toast(), ['↑ Import refused: this file was written by a newer settings version.', 'error']);
   assert.equal(ui.importReportOpen, true);

@@ -14,6 +14,9 @@ class SettingsImportConstants:
     REPORT: str = "report"
     LIVE_APPLIED: str = "live_applied"
     PERSISTED: str = "persisted"
+    # Why a whole file was refused, for a client that explains it in its own words.
+    REFUSAL: str = "refusal"
+    REFUSAL_NEWER_SCHEMA: str = "newer_schema"
 
     PATH_SEPARATOR: str = "."
     INDEX_OPEN: str = "["

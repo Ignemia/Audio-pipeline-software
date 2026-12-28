@@ -8,8 +8,6 @@ import { refreshOutputRouting } from './wsOutputRouting';
 import { closeReplacedNodePopup } from './wsPopup';
 import { bridge, ui } from './wsState';
 
-const NEWER_SCHEMA = /newer .*schema version/; // the refusal text of the server, whatever the app is called
-
 /** What an import did with a field, in the order of the report; mirrors ImportAction of the app. */
 export const IMPORT_ACTIONS = ['applied', 'clamped', 'rejected', 'skipped'] as const;
 /** One result of an imported field. */
@@ -19,6 +17,7 @@ export type ImportAction = (typeof IMPORT_ACTIONS)[number];
 export class SettingsTransferConstants {
   static EXPORT_ENDPOINT = '/api/settings/export';
   static IMPORT_ENDPOINT = '/api/settings/import';
+  static REFUSAL_NEWER_SCHEMA = 'newer_schema';
   static MAX_FILE_BYTES = 1048576;
   static MIME_JSON = 'application/json';
   static FALLBACK_FILENAME = 'simplyvoice-settings.json';
@@ -190,7 +189,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     if (!res.ok || !isSuccess(res)) {
       const reason = messageOf(res, 'the settings file was refused');
       showToast(
-        NEWER_SCHEMA.test(reason) ? SettingsTransferConstants.TOASTS.refused : SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', reason),
+        data.refusal === SettingsTransferConstants.REFUSAL_NEWER_SCHEMA ? SettingsTransferConstants.TOASTS.refused : SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', reason),
         'error',
         TOAST_LONG_MS
       );
