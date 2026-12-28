@@ -203,7 +203,7 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return newest-first list of saved dual-track recording manifests."""
         try:
-            manifests = [m.m_to_dict() for m in self.__m_recorder.m_list_recordings()]
+            manifests = [manifest.m_to_dict() for manifest in self.__m_recorder.m_list_recordings()]
             return ServiceResult.s_Ok(
                 {
                     ApiResponseKeys.RECORDINGS: manifests,

@@ -99,7 +99,8 @@ class OutputRoutingController(BaseApiController):
             if not self.__m_discovery.m_get_cached_devices():
                 self.__m_discovery.m_scan_devices(force_refresh=False)
             return [
-                (d.m_get_index(), d.m_get_name()) for d in self.__m_discovery.m_get_output_devices()
+                (device.m_get_index(), device.m_get_name())
+                for device in self.__m_discovery.m_get_output_devices()
             ]
         except Exception:
             return []
@@ -127,8 +128,8 @@ class OutputRoutingController(BaseApiController):
     def __m_is_recording_device(self, name: str) -> bool:
         """Return True when name is a capture-only endpoint (D1: cannot receive audio)."""
         try:
-            outputs = {d.m_get_name() for d in self.__m_discovery.m_get_output_devices()}
-            inputs = {d.m_get_name() for d in self.__m_discovery.m_get_input_devices()}
+            outputs = {device.m_get_name() for device in self.__m_discovery.m_get_output_devices()}
+            inputs = {device.m_get_name() for device in self.__m_discovery.m_get_input_devices()}
             return bool(name) and name in inputs and name not in outputs
         except Exception:
             return False
@@ -152,7 +153,9 @@ class OutputRoutingController(BaseApiController):
             rate, block = cfg.m_get_sample_rate(), cfg.m_get_buffer_size_samples()
             if sink.m_is_open_on(idx, rate, block):
                 return True
-            label = next((n for i, n in self.__m_output_names() if i == idx), name)
+            label = next(
+                (label for index, label in self.__m_output_names() if index == idx), name
+            )
             return sink.m_open(idx, label, rate, block).m_is_ok()
         except Exception:
             return False
@@ -359,7 +362,7 @@ class OutputRoutingController(BaseApiController):
                 SettingsJsonKeys.MONITOR_DEVICE_NAME,
                 SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
             )
-            patch = {k: payload[k] for k in keys if k in payload}
+            patch = {key: payload[key] for key in keys if key in payload}
             if not patch:
                 return ServiceResult.s_Err(
                     OutputRoutingConstants.MSG_EMPTY_PATCH, code=StatusCode.INVALID_PARAMETER

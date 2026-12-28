@@ -93,7 +93,7 @@ class DebugController(BaseApiController):
         """Reduce a manifest to the listing fields (no telemetry or log excerpt)."""
         try:
             keys = ("capture_id", "label", "state", "created_utc", "seconds", "taps", "error")
-            return {k: manifest_dict.get(k) for k in keys}
+            return {key: manifest_dict.get(key) for key in keys}
         except Exception:
             return {}
         finally:
@@ -117,7 +117,10 @@ class DebugController(BaseApiController):
                     else None
                 ),
                 "captures": (
-                    [self.c_Summary(m.m_to_dict()) for m in self.__m_capture.m_list_captures()[:5]]
+                    [
+                        self.c_Summary(manifest.m_to_dict())
+                        for manifest in self.__m_capture.m_list_captures()[:5]
+                    ]
                     if self.__m_capture is not None
                     else None
                 ),
@@ -189,7 +192,7 @@ class DebugController(BaseApiController):
             if self.__m_capture is None:
                 return ServiceResult.s_Err("Captures are not enabled")
             taps = payload.get("taps")
-            if not isinstance(taps, list) or not all(isinstance(t, str) for t in taps):
+            if not isinstance(taps, list) or not all(isinstance(tap, str) for tap in taps):
                 return ServiceResult.s_Err(
                     DebugRouteConstants.MSG_TAPS_REQUIRED, code=StatusCode.INVALID_PARAMETER
                 )
@@ -231,7 +234,10 @@ class DebugController(BaseApiController):
         try:
             if self.__m_capture is None:
                 return ServiceResult.s_Err("Captures are not enabled")
-            items = [self.c_Summary(m.m_to_dict()) for m in self.__m_capture.m_list_captures()]
+            items = [
+                self.c_Summary(manifest.m_to_dict())
+                for manifest in self.__m_capture.m_list_captures()
+            ]
             return ServiceResult.s_Ok({"captures": items}, "Captures")
         except Exception as exc:
             return ServiceResult.s_Err(f"Capture listing failed: {exc}")

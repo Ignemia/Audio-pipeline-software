@@ -35,9 +35,11 @@ class SsePacketSerializer:
             if isinstance(value, float):
                 return value if math.isfinite(value) else None
             if isinstance(value, dict):
-                return {k: SsePacketSerializer.c_Sanitize(v) for k, v in value.items()}
+                return {
+                    key: SsePacketSerializer.c_Sanitize(item) for key, item in value.items()
+                }
             if isinstance(value, (list, tuple)):
-                return [SsePacketSerializer.c_Sanitize(v) for v in value]
+                return [SsePacketSerializer.c_Sanitize(item) for item in value]
             return value
         except Exception:
             return None
@@ -157,7 +159,9 @@ class SsePacketSerializer:
     def s_VadSnapshotFrame(events: list[VoiceActivityEvent]) -> bytes:
         """Render the connect-time state of every source as one 'event: snapshot' frame."""
         try:
-            body = {"nodes": [SsePacketSerializer.c_Sanitize(e.m_to_dict()) for e in events]}
+            body = {
+                "nodes": [SsePacketSerializer.c_Sanitize(event.m_to_dict()) for event in events]
+            }
             data_json = json.dumps(body, separators=(",", ":"), allow_nan=False)
             return SsePacketSerializer.s_Frame(
                 VadHookConstants.SNAPSHOT_EVENT_NAME, data_json, None
