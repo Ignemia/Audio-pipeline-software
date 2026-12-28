@@ -247,14 +247,18 @@ function sortColumn(list: ModuleEntry[]): ModuleEntry[] {
   });
 }
 
-/** Positions every visible module (collapsed card or expanded class grid) and all dependency links. */
-export function buildModuleCanvasLayout(
+interface PlacedColumns {
+  boxes: ModuleBox[];
+  labels: ColumnLabel[];
+}
+
+/** Sorts the visible modules into their columns and places a box for each, left to right. */
+function placeColumns(
   modules: ModuleEntry[],
   classes: DecodedClass[],
   edges: DecodedEdge[],
   expanded: ReadonlySet<string>
-): CanvasLayout {
-  const byName = new Map(modules.map((m) => [m.module, m]));
+): PlacedColumns {
   const byId = new Map(classes.map((c) => [c.id, c]));
   const byCol = new Map<number, ModuleEntry[]>();
   for (const mod of modules) {
@@ -284,7 +288,12 @@ export function buildModuleCanvasLayout(
     labels.push({ label, x, y: TOP - 30 });
     x += colW + COL_GAP;
   });
+  return { boxes, labels };
+}
 
+/** One path for every import between two placed modules. */
+function routeLinks(boxes: ModuleBox[], modules: ModuleEntry[]): ModuleLink[] {
+  const byName = new Map(modules.map((m) => [m.module, m]));
   const boxMap = new Map(boxes.map((b) => [b.mod.module, b]));
   const links: ModuleLink[] = [];
   for (const box of boxes) {
@@ -294,17 +303,32 @@ export function buildModuleCanvasLayout(
       links.push({ key: `${dep}->${box.mod.module}`, from: dep, to: box.mod.module, d: moduleLinkPath(src, box) });
     }
   }
+  return links;
+}
 
+/** The frame around the DSP node modules, or null when there are none. */
+function frameNodeGroup(boxes: ModuleBox[]): Rect | null {
   const nodeBoxes = boxes.filter((b) => b.col === COL_DSP_NODES);
-  const nodeBounds = nodeBoxes.length > 0 ? boundsOf(nodeBoxes) : null;
-  const group = nodeBounds
-    ? {
-        x: nodeBounds.x - GROUP_PAD,
-        y: nodeBounds.y - GROUP_PAD,
-        w: nodeBounds.w + GROUP_PAD * 2,
-        h: nodeBounds.h + GROUP_PAD * 2,
-      }
-    : null;
+  if (nodeBoxes.length === 0) return null;
+  const nodeBounds = boundsOf(nodeBoxes);
+  return {
+    x: nodeBounds.x - GROUP_PAD,
+    y: nodeBounds.y - GROUP_PAD,
+    w: nodeBounds.w + GROUP_PAD * 2,
+    h: nodeBounds.h + GROUP_PAD * 2,
+  };
+}
+
+/** Positions every visible module (collapsed card or expanded class grid) and all dependency links. */
+export function buildModuleCanvasLayout(
+  modules: ModuleEntry[],
+  classes: DecodedClass[],
+  edges: DecodedEdge[],
+  expanded: ReadonlySet<string>
+): CanvasLayout {
+  const { boxes, labels } = placeColumns(modules, classes, edges, expanded);
+  const links = routeLinks(boxes, modules);
+  const group = frameNodeGroup(boxes);
   const labelRects = labels.map((l) => ({ x: l.x, y: l.y - 16, w: MOD_W, h: 20 }));
   const bounds = boundsOf([...boxes, ...labelRects, ...(group ? [group] : [])]);
   return { boxes, links, labels, group, bounds };
