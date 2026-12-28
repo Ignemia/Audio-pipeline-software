@@ -47,13 +47,11 @@ class DenoiseEngine(ABC):
     def m_warm_up(self) -> ServiceResult[bool]:
         """Run a freshly loaded model on silence; it is closed again when that fails."""
         try:
-            self.m_reset()
-            if not self.m_run_silence():
+            if not (self.m_reset() and self.m_run_silence() and self.m_reset()):
                 self.m_close()
                 return ServiceResult.s_Err(
                     DenoiseConstants.MSG_WARMUP_FAILED, StatusCode.ERROR, False
                 )
-            self.m_reset()
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)

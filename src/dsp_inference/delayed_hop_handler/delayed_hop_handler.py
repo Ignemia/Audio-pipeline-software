@@ -53,7 +53,10 @@ class DelayedHopHandler(IHopHandler):
     def m_measure(self, blocks: int) -> ServiceResult[list[float]]:
         """Warm up on noise, learn the delay, and leave a fresh stream; data is ms per block."""
         try:
-            self.m_open_stream()
+            if not self.m_open_stream():
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_START_FAILED, StatusCode.ERROR
+                )
             noise = np.random.default_rng(InferenceConstants.INWORLD_WARMUP_NOISE_SEED)
             produced = 0
             shortfall = 0

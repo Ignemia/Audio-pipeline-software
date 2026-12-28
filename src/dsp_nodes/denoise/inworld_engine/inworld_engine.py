@@ -38,8 +38,11 @@ class InworldEngine(PairedHopEngine):
         """Start the process and begin a fresh stream."""
         try:
             started = self.__m_child.m_start()
-            if started.m_is_ok():
-                self.m_reset()
+            if started.m_is_ok() and not self.m_reset():
+                self.m_close()
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_START_FAILED, StatusCode.ERROR, False
+                )
             return started
         except Exception as exc:
             self.m_close()

@@ -122,7 +122,10 @@ class SharedHopChannel:
             size = self.HEADER_BYTES + 2 * self.__m_hop * self.SAMPLE_BYTES
             memory = shared_memory.SharedMemory(self.__m_name, create=True, size=size)
             self.__m_owner = True
-            self.__m_map(memory)
+            if not self.__m_map(memory):
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_CHANNEL_FAILED, StatusCode.ERROR, ""
+                )
             self.__m_words.fill(0)
             request_name = self.__m_name + InferenceConstants.CHANNEL_REQUEST_SUFFIX
             reply_name = self.__m_name + InferenceConstants.CHANNEL_REPLY_SUFFIX
@@ -145,7 +148,10 @@ class SharedHopChannel:
         try:
             self.__m_kernel = self.__m_load_kernel()
             self.__m_name = name
-            self.__m_map(shared_memory.SharedMemory(name))
+            if not self.__m_map(shared_memory.SharedMemory(name)):
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_CHANNEL_FAILED, StatusCode.ERROR, False
+                )
             request_name = name + InferenceConstants.CHANNEL_REQUEST_SUFFIX
             reply_name = name + InferenceConstants.CHANNEL_REPLY_SUFFIX
             self.__m_request = self.__m_kernel.OpenEventW(self.EVENT_ACCESS, 0, request_name)

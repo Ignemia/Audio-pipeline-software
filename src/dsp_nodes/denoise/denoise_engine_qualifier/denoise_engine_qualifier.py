@@ -39,10 +39,11 @@ class DenoiseEngineQualifier:
                 problem = self.__m_check_speed(engine)
             if not problem and choice.m_device.m_kind == InferenceDevice.NPU:
                 problem = self.__m_check_output(engine, choice)
+            if not problem and not engine.m_reset():
+                problem = DenoiseConstants.MSG_UNSTABLE
             if problem:
                 engine.m_close()
                 return ServiceResult.s_Err(problem, StatusCode.ERROR)
-            engine.m_reset()
             return ServiceResult.s_Ok(engine, "")
         except Exception as exc:
             if engine is not None:
