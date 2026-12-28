@@ -237,7 +237,10 @@ export async function resetAllSettings(): Promise<boolean> {
   }
 }
 
-export async function syncGraphEdges(previousEdges: GraphEdge[] | null): Promise<boolean> {
+export async function syncGraphEdges(
+  previousEdges: GraphEdge[] | null,
+  previousActiveNodes: NodeId[] | null = null,
+): Promise<boolean> {
   onGraphTopologyChanged();
   if (!bridge.online) return false;
   const send = async (): Promise<boolean> => {
@@ -254,9 +257,17 @@ export async function syncGraphEdges(previousEdges: GraphEdge[] | null): Promise
     }
   };
   return restoreUnlessSaved(send, () => {
-    if (!Array.isArray(previousEdges)) return;
-    graphEdges.value = previousEdges;
-    onGraphTopologyChanged();
+    let restored = false;
+    if (Array.isArray(previousEdges)) {
+      graphEdges.value = previousEdges;
+      restored = true;
+    }
+    if (Array.isArray(previousActiveNodes)) {
+      activeNodes.clear();
+      for (const nodeId of previousActiveNodes) activeNodes.add(nodeId);
+      restored = true;
+    }
+    if (restored) onGraphTopologyChanged();
   });
 }
 
@@ -319,6 +330,9 @@ export function cancelNodePreview(): boolean {
   if (previewTimerId) window.clearTimeout(previewTimerId);
   previewTimerId = null;
   eqThrottle.cancel();
+  for (const [nodeId, serial] of previewSerials) {
+    previewSerials.set(nodeId, serial + 1);
+  }
   return true;
 }
 

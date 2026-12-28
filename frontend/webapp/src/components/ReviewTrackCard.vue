@@ -4,7 +4,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { ReviewConstants as RC } from '../review/ReviewConstants';
 import { getDurationSec, renderWaveforms, review, reviewCanvases, seekTo } from '../review/reviewController';
 import { formatTime } from '../review/reviewFormat';
-import { compareHash } from '../constants/appTabs';
 import type { ReviewTrack } from '../types/review';
 import { withMinusSign } from '../workstation/minusSign';
 
@@ -40,7 +39,16 @@ onBeforeUnmount(() => {
         <span class="ra-track-badge" :class="`ra-badge-${info.letter}`"><span class="ra-compact-word">TRACK </span>{{ info.letter.toUpperCase() }}</span>
         <span :id="info.titleId" class="ra-track-name" :title="name">{{ name }}</span>
       </div>
-      <a :id="`dl-${track}`" class="ra-dl-link" :href="url || compareHash()" title="Download WAV" download>⬇<span class="ra-compact-word"> WAV</span></a>
+      <a
+        :id="`dl-${track}`"
+        class="ra-dl-link"
+        :class="{ 'is-disabled': !url }"
+        :href="url || undefined"
+        :download="url ? '' : undefined"
+        :aria-disabled="!url ? 'true' : undefined"
+        :aria-label="`Download ${name} WAV`"
+        title="Download WAV"
+      >⬇<span class="ra-compact-word"> WAV</span></a>
     </div>
     <div :id="`wrap-${track}`" class="ra-wave-wrap">
       <canvas :id="`wave-${track}`" ref="canvas" @click="onSeek"></canvas>

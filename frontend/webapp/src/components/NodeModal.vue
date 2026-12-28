@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import type { ConfigMode, NodeId } from '../types/pipeline';
 import { eqPresetState } from '../workstation/eqPresetStore';
@@ -43,6 +43,11 @@ const PANELS: Record<NodeId, Component> = {
 
 const panel = computed(() => (popup.nodeType ? PANELS[popup.nodeType] : null));
 const isAdv = computed(() => popup.configMode === 'adv');
+const isOpen = computed(() => Boolean(popup.nodeType) && showsGraph(activeTab.value));
+const dialog = ref<HTMLElement | null>(null);
+watch(isOpen, (open) => {
+  if (open) void nextTick(() => dialog.value?.focus());
+});
 const MODE_TABS: readonly TabItem<ConfigMode>[] = [
   { id: 'basic', label: 'Basic', elementId: 'btn-mode-basic', controls: 'popup-node-body' },
   { id: 'adv', label: 'Advanced', elementId: 'btn-mode-adv', controls: 'popup-node-body' },
@@ -50,8 +55,8 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
 </script>
 
 <template>
-  <div id="node-modal" class="ra-modal-overlay ra-node-overlay" :class="{ 'is-open': popup.nodeType && showsGraph(activeTab), 'is-compact': isTightDialog }">
-    <div id="node-modal-window" class="ra-modal-window ra-node-dialog" :class="{ 'ra-modal-window-wide': popup.nodeType === 'eq' }">
+  <div id="node-modal" class="ra-modal-overlay ra-node-overlay" :class="{ 'is-open': isOpen, 'is-compact': isTightDialog }">
+    <div id="node-modal-window" ref="dialog" class="ra-modal-window ra-node-dialog" :class="{ 'ra-modal-window-wide': popup.nodeType === 'eq' }" role="dialog" aria-modal="true" aria-labelledby="popup-node-title" tabindex="-1">
       <div class="ra-modal-header" :class="{ 'has-spectrum-switch': popup.nodeType === 'eq' }">
         <div class="ra-modal-title-left">
           <span id="popup-node-title" class="ra-modal-title">{{ popupTitle() }}</span>

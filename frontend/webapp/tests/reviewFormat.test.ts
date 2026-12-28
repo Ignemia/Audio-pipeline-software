@@ -7,6 +7,10 @@ test('a time never shows 60 seconds', () => {
   assert.equal(formatTime(4.84), '0:04.84');
   assert.equal(formatTime(59.999), '1:00.00');
   assert.equal(formatTime(75.5), '1:15.50');
+  assert.equal(formatTime(-5), '0:00.00');
+  assert.equal(formatTime(Number.NaN), '0:00.00');
+  assert.equal(formatTime(Number.POSITIVE_INFINITY), '0:00.00');
+  assert.equal(formatTime(Number.NEGATIVE_INFINITY), '0:00.00');
 });
 
 test('recent takes say today and yesterday', () => {

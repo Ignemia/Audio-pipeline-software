@@ -192,7 +192,7 @@
 .ra-track-badge {
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 2px 8px;
   flex: none;
 }
@@ -228,9 +228,14 @@
   white-space: nowrap;
 }
 
-.ra-dl-link:hover {
+.ra-dl-link:hover:not(.is-disabled) {
   border-color: var(--border-hover);
   color: var(--text-on-accent);
+}
+
+.ra-dl-link.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ra-wave-wrap {
@@ -318,7 +323,7 @@
 .ra-kpi-val {
   font-family: var(--font-mono);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-on-accent);
   white-space: nowrap;
   overflow: hidden;
@@ -350,7 +355,7 @@
 
 .ra-snapshot-title {
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--text-muted);
@@ -434,4 +439,20 @@
 
 .is-narrow .ra-compact-word {
   display: none;
+}
+
+// Below 790 px of height Sound and Details are two tabs so the snapshot card never scrolls inside.
+.is-split .ra-review-content .ra-subtabs__row {
+  flex: none;
+}
+
+.is-split .ra-tracks-grid {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.is-split .ra-wave-wrap {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
 }

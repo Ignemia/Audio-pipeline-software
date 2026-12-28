@@ -3,7 +3,7 @@
 > **Note**: *Simply Voice* is the name of the application; until December 2026 it used the placeholder name *ResonantAudio*. The codebase is built via **agentic coding** (primarily Google Gemini, with occasional help from Claude and Qwen); this plan and the interactive UML/plan-review gates anchor hands-on developer oversight so the architecture stays structured and clean.
 
 This document is the single source of truth for tracking implementation progress across sessions.
-Work is structured into **5 Phases (21 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python serving the Vue 3 + Vite + TypeScript + Stylus workstation frontend (`frontend/webapp/dist/`, migrated from the archived `design/mockup_legacy/`), turning it into a live GUI backed by a functional real-time Python audio and DSP implementation.
+Work is structured into **5 Phases (22 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python serving the Vue 3 + Vite + TypeScript + Stylus workstation frontend (`frontend/webapp/dist/`, migrated from the archived `design/mockup_legacy/`), turning it into a live GUI backed by a functional real-time Python audio and DSP implementation.
 
 Hierarchy:
 1. **Phases (`Phase 1` – `Phase 5`) & Milestones (`Milestone 01` – `Milestone 21`)**: Incremental, testable product stages.
@@ -865,7 +865,7 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
 - [x] Shared colours, fonts and controls after the Simply Voice design. Graph view, Stats, Settings and Compare are tabs with one status bar. Testing controls appear only with `--test-env`.
 - [x] The status bar shows "Filter time" and "Total delay" (user, 2026-12-28): `VoiceDelayReporter.m_get_total_ms` adds microphone, filters (`ChainDelayReporter.m_get_delay_ms`), computing time and virtual input, and `GET /api/state` sends it as `voice_delay_ms`. Streams report their delay with `IManagedAudioStream.m_get_latency_ms`, and Echo Cancellation now reports its own.
   - [x] Plan
-  - [x] Plan review
+  - [ ] Plan review (2026-12-26 scope approved; 2026-12-28 Filter time / Total delay post-Go addition pending user sign-off — see `docs/plans/new_gui_simply_voice_plan.md`)
   - [x] Implement
   - [ ] Implementation code review
   - [x] Write unit tests

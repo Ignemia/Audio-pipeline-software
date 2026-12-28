@@ -60,9 +60,13 @@ export async function askOnFirstStart(): Promise<boolean> {
 export async function closeProfiles(): Promise<boolean> {
   profileStore.open = false;
   if (profileStore.current !== '') return true;
-  const res = await apiCall('POST', `${PROFILES_URL}/apply`, { profile: PROFILE_SKIPPED });
-  if (isSuccess(res)) profileStore.current = PROFILE_SKIPPED;
-  return isSuccess(res);
+  try {
+    const res = await apiCall('POST', `${PROFILES_URL}/apply`, { profile: PROFILE_SKIPPED });
+    if (isSuccess(res)) profileStore.current = PROFILE_SKIPPED;
+    return isSuccess(res);
+  } catch {
+    return false;
+  }
 }
 
 /** Apply a profile and show the settings it brought. */

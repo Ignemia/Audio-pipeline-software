@@ -10,11 +10,11 @@ The AGPL licence of Simply Voice does not replace the licences below. Each part 
 | FastEnhancer-S, FastEnhancer-M | MIT, Copyright (c) 2025 AHN Sung Hwan | `LICENSE-fastenhancer_s`, `LICENSE-fastenhancer_m` | https://github.com/aask1357/fastenhancer |
 | Silero VAD | MIT, Copyright (c) 2020-present Silero Team | `LICENSE-silero-vad` | https://github.com/snakers4/silero-vad |
 
-## Bundled fonts (`frontend/webapp/src/assets/fonts/`)
+## Bundled fonts (`frontend/webapp/public/RobotoMono-OFL.txt`, shipped to `frontend/webapp/dist/RobotoMono-OFL.txt`)
 
 | Font | Licence | Text | Source |
 |---|---|---|---|
-| Roboto Mono | SIL Open Font License 1.1 | `RobotoMono-OFL.txt` | https://github.com/googlefonts/robotomono |
+| Roboto Mono | SIL Open Font License 1.1, Copyright 2015 The Roboto Mono Project Authors | `RobotoMono-OFL.txt` | https://github.com/googlefonts/robotomono |
 
 ## Test audio (`tests/samples/`)
 

@@ -20,6 +20,7 @@ class MimeTypeCatalog:
         ".ico": "image/x-icon",
         ".wasm": "application/wasm",
         ".wav": "audio/wav",
+        ".txt": "text/plain; charset=utf-8",
     }
     DEFAULT_MIME: str = "application/octet-stream"
 

@@ -279,7 +279,10 @@ export function refillNodePopup(): boolean {
   dropWaitingSends();
   popup.snapshot = deepCopy(nodeStates[type]);
   popup.tempState = { ...deepCopy(nodeStates[type]), mode: popup.configMode };
-  if (type === 'eq') void refreshEqResponse();
+  if (type === 'eq') {
+    void refreshEqResponse();
+    void loadEqLibrary();
+  }
   rerender();
   return true;
 }

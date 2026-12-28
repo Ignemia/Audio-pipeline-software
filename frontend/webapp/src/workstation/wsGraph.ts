@@ -77,6 +77,8 @@ export function autoArrangeNodes(): void {
 }
 
 export function resetDefaultWiring(): void {
+  const previousEdges = cloneEdges();
+  const previousActiveNodes = Array.from(activeNodes);
   const implOnly = Boolean(bridge.environment && bridge.environment.implemented_only);
   const isAvailable = (nid: NodeId): boolean => isNodeActive(nid) && (!implOnly || !isNodeLocked(nid));
   const chain = CANONICAL_MAIN_CHAIN.filter(isAvailable);
@@ -89,7 +91,7 @@ export function resetDefaultWiring(): void {
     rebuilt.push(edge('e-anc-ref', 'anc_input', 'anc_filter', 'pin-in-anc', true));
   }
   graphEdges.value = rebuilt;
-  void syncGraphEdges(null);
+  void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
 function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
@@ -143,14 +145,18 @@ export function addNode(type: NodeId): void {
     showToast('Add the ANC Mic Input first. The ANC Filter needs it to hear the room noise.', 'error');
     return;
   }
+  const previousEdges = cloneEdges();
+  const previousActiveNodes = Array.from(activeNodes);
   activeNodes.add(type);
   if (type === 'anc_filter') graphEdges.value = addAncFilterWiring([...graphEdges.value]);
   else if (type !== 'anc_input') graphEdges.value = addChainNodeWiring(type, [...graphEdges.value]);
-  void syncGraphEdges(null);
+  void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
 export function removeNode(type: NodeId): void {
   if (type === 'input' || type === 'output') return;
+  const previousEdges = cloneEdges();
+  const previousActiveNodes = Array.from(activeNodes);
   activeNodes.delete(type);
   let bridgeFrom: GraphEdge | null = null;
   let bridgeTo: GraphEdge | null = null;
@@ -177,7 +183,7 @@ export function removeNode(type: NodeId): void {
     if (isNodeActive('input') && !next.some((e) => e.fromNode === 'input')) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
   }
   graphEdges.value = next;
-  void syncGraphEdges(null);
+  void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
 export function toggleNode(type: NodeId): void {

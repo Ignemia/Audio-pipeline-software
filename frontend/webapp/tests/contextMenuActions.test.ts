@@ -1,10 +1,15 @@
 // What the entries of the right-click menu do to a node.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { requests, settle, writes } from './appHarness.ts';
 
 const { activeNodes, bridge, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
 const { contextMenu, openContextMenu, runMenuAction } = await import('../src/workstation/contextMenu.ts');
+
+const originalEnvironment = bridge.environment;
+afterEach(() => {
+  bridge.environment = originalEnvironment;
+});
 
 async function choose(action: 'power' | 'disconnect' | 'remove'): Promise<boolean> {
   openContextMenu({ kind: 'node', id: 'gate' }, 0, 0);

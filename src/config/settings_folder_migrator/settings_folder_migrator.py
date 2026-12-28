@@ -21,18 +21,27 @@ class SettingsFolderMigrator:
 
         The backup comes last: a stop halfway leaves no settings file and is repeated next time,
         or leaves the complete settings file without its backup. A failed copy removes the files
-        this run created, so the next start tries again. A folder or file that cannot be read is a
-        failed copy, except an unreadable old folder when the new one has settings of its own.
+        this run created, so the next start tries again. Pre-existing non-primary files in the new
+        folder are left untouched. On error, data is True when the caller should keep using
+        old_dir to preserve existing or unreadable old settings, and False when old_dir has none.
         """
         created: list[Path] = []
+        preserve_old = False
         try:
-            if SettingsFolderMigrator.c_IsFile(new_dir / StorageConstants.FOLDER_COPIED_MARKER):
-                return ServiceResult.s_Ok(False)
-            has_own = SettingsFolderMigrator.c_HasSettings(new_dir)
+            try:
+                if SettingsFolderMigrator.c_IsFile(
+                    new_dir / StorageConstants.FOLDER_COPIED_MARKER
+                ):
+                    return ServiceResult.s_Ok(False)
+                has_own = SettingsFolderMigrator.c_HasSettings(new_dir)
+            except OSError:
+                preserve_old = SettingsFolderMigrator.c_OldHasSettings(old_dir)
+                raise
             try:
                 has_old = SettingsFolderMigrator.c_HasSettings(old_dir)
             except OSError:
                 if not has_own:
+                    preserve_old = True
                     raise
                 has_old = False  # nothing would be copied; the next start looks again
             if not has_old:
@@ -42,27 +51,53 @@ class SettingsFolderMigrator:
                 if marked.m_is_err():
                     return SettingsFolderMigrator.c_Warn(False, marked.m_get_message())
                 return ServiceResult.s_Ok(False)
+            preserve_old = True
+            sources = SettingsFolderMigrator.c_FilesInOrder(old_dir)
+            for source in sources:
+                if source.lstat().st_size > SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES:
+                    raise ValueError(
+                        StorageConstants.MSG_FOLDER_FILE_TOO_LARGE.format(name=source.name)
+                    )
             new_dir.mkdir(parents=True, exist_ok=True)
-            for source in SettingsFolderMigrator.c_FilesInOrder(old_dir):
+            primary_names = (
+                SettingsSchemaConstants.SETTINGS_FILENAME,
+                f"{SettingsSchemaConstants.SETTINGS_FILENAME}"
+                f"{SettingsSchemaConstants.BACKUP_SUFFIX}",
+            )
+            for source in sources:
                 target = new_dir / source.name
-                temp = Path(f"{target}{SettingsSchemaConstants.TEMP_SUFFIX}")
-                is_new = not target.exists()
-                AtomicFileWriter.s_Write(target, source.read_bytes(), temp)
-                if is_new:
-                    created.append(target)
+                if SettingsFolderMigrator.c_PathExists(target):
+                    if source.name in primary_names:
+                        raise FileExistsError(f"Unexpected entry already exists: {target}")
+                    continue
+                AtomicFileWriter.s_Write(target, source.read_bytes(), None)
+                created.append(target)
             message = StorageConstants.MSG_FOLDER_COPIED.format(old=old_dir, new=new_dir)
             marked = SettingsFolderMigrator.c_Mark(new_dir)
             if marked.m_is_err():
                 return SettingsFolderMigrator.c_Warn(True, f"{message}. {marked.m_get_message()}")
             return ServiceResult.s_Ok(True, message)
         except Exception as exc:
-            message = f"{StorageConstants.MSG_FOLDER_COPY_FAILED.format(old=old_dir)}: {exc}"
+            if preserve_old:
+                message = f"{StorageConstants.MSG_FOLDER_COPY_FAILED.format(old=old_dir)}: {exc}"
+            else:
+                message = f"{StorageConstants.MSG_FOLDER_CHECK_FAILED.format(new=new_dir)}: {exc}"
             left = SettingsFolderMigrator.c_Remove(created)
             if left:
                 message += ". " + StorageConstants.MSG_FOLDER_CLEANUP_FAILED.format(
                     files=", ".join(left), new=new_dir
                 )
-            return ServiceResult.s_Err(message, code=StatusCode.ERROR)
+            return ServiceResult.s_Err(message, code=StatusCode.ERROR, data=preserve_old)
+        finally:
+            pass
+
+    @staticmethod
+    def c_OldHasSettings(folder: Path) -> bool:
+        """Return True when folder holds readable old settings; False when absent or unreadable."""
+        try:
+            return SettingsFolderMigrator.c_HasSettings(folder)
+        except OSError:
+            return False
         finally:
             pass
 
@@ -84,13 +119,24 @@ class SettingsFolderMigrator:
             pass
 
     @staticmethod
-    def c_IsFile(path: Path) -> bool:
-        """Return True for a file, False when there is none; raise OSError when it is unreadable.
+    def c_PathExists(path: Path) -> bool:
+        """Return True when a directory entry exists at path; raise OSError when unreadable."""
+        try:
+            path.lstat()
+            return True
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        finally:
+            pass
 
-        Path.is_file is not used: from Python 3.14 on it answers False for an unreadable path.
+    @staticmethod
+    def c_IsFile(path: Path) -> bool:
+        """Return True for a regular non-symlink file; raise OSError if unreadable.
+
+        Uses lstat so symlinks are never followed and Python 3.14+ Path.is_file masking is avoided.
         """
         try:
-            return stat.S_ISREG(path.stat().st_mode)
+            return stat.S_ISREG(path.lstat().st_mode)
         except (FileNotFoundError, NotADirectoryError):
             return False
         finally:
@@ -104,8 +150,7 @@ class SettingsFolderMigrator:
         """
         try:
             marker = new_dir / StorageConstants.FOLDER_COPIED_MARKER
-            temp = Path(f"{marker}{SettingsSchemaConstants.TEMP_SUFFIX}")
-            AtomicFileWriter.s_Write(marker, b"", temp)
+            AtomicFileWriter.s_Write(marker, b"", None)
             return ServiceResult.s_Ok(True)
         except OSError as exc:
             message = StorageConstants.MSG_FOLDER_MARK_FAILED.format(new=new_dir)
@@ -145,6 +190,7 @@ class SettingsFolderMigrator:
                 path
                 for path in folder.iterdir()
                 if path.suffix != SettingsSchemaConstants.TEMP_SUFFIX
+                and not path.name.startswith(AtomicFileWriter.TEMP_PREFIX)
                 and SettingsFolderMigrator.c_IsFile(path)
             ]
             return sorted(

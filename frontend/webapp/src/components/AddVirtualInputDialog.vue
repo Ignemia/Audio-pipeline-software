@@ -2,12 +2,15 @@
 // Task 21-002A: list every device not already recognised so the user can flag one as a virtual input.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { ServerAudioDevice } from '../types/outputRouting';
+import { activeTab } from '../workstation/useAppTab';
+import { showsGraph } from '../workstation/viewRules';
 import { flagVirtualInput, loadServerDevices, outputRouting } from '../workstation/wsOutputRouting';
 import DialogCloseButton from './DialogCloseButton.vue';
 
 const pendingInput = ref<ServerAudioDevice | null>(null);
 const busy = ref(false);
 const warningRef = ref<HTMLElement | null>(null);
+const dialog = ref<HTMLElement | null>(null);
 
 const playback = computed(() => outputRouting.serverOutputs.filter((d) => !d.is_virtual));
 const recording = computed(() => outputRouting.serverInputs);
@@ -16,7 +19,10 @@ watch(
   () => outputRouting.addOpen,
   (open) => {
     pendingInput.value = null;
-    if (open) void loadServerDevices();
+    if (open) {
+      void loadServerDevices();
+      void nextTick(() => dialog.value?.focus());
+    }
   }
 );
 
@@ -44,10 +50,10 @@ function close(): void {
 </script>
 
 <template>
-  <div id="add-virtual-input-modal" class="ra-modal-overlay" :class="{ 'is-open': outputRouting.addOpen }">
-    <div class="ra-modal-window ra-modal-window-wide">
+  <div id="add-virtual-input-modal" class="ra-modal-overlay" :class="{ 'is-open': outputRouting.addOpen && showsGraph(activeTab) }">
+    <div ref="dialog" class="ra-modal-window ra-modal-window-wide" role="dialog" aria-modal="true" aria-labelledby="ra-add-virtual-input-title" tabindex="-1">
       <div class="ra-modal-header">
-        <div class="ra-modal-title">＋ Add a New Virtual Input</div>
+        <div id="ra-add-virtual-input-title" class="ra-modal-title">＋ Add a New Virtual Input</div>
         <DialogCloseButton title="Close" @click="close" />
       </div>
       <div class="ra-modal-body">

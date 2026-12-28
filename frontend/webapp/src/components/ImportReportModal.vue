@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { buildReportChips, buildReportGroups, buildReportNotes, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
 import { ui } from '../workstation/wsState';
 import DialogCloseButton from './DialogCloseButton.vue';
@@ -8,6 +8,12 @@ const chips = computed(() => buildReportChips(ui.importReport));
 const notes = computed(() => buildReportNotes(ui.importReport));
 const groups = computed(() => buildReportGroups(ui.importReport));
 
+const dialog = ref<HTMLElement | null>(null);
+
+watch(() => ui.importReportOpen, (open) => {
+  if (open) void nextTick(() => dialog.value?.focus());
+});
+
 function close(): void {
   ui.importReportOpen = false;
 }
@@ -15,9 +21,9 @@ function close(): void {
 
 <template>
   <div id="import-report-modal" class="ra-modal-overlay" :class="{ 'is-open': ui.importReportOpen }">
-    <div class="ra-modal-window">
+    <div ref="dialog" class="ra-modal-window" role="dialog" aria-modal="true" aria-labelledby="ra-import-report-title" tabindex="-1">
       <div class="ra-modal-header">
-        <div class="ra-modal-title">📥 Settings Import Report</div>
+        <div id="ra-import-report-title" class="ra-modal-title">📥 Settings Import Report</div>
         <DialogCloseButton title="Close" @click="close" />
       </div>
       <div class="ra-modal-body">

@@ -21,12 +21,22 @@
         {
           "name": "s_Migrate",
           "signature": "(old_dir: Path, new_dir: Path) -> ServiceResult[bool]",
-          "doc": "True when copied, False when nothing was due."
+          "doc": "True when copied, False when nothing was due; on error, data is True only when old_dir has settings to preserve."
         },
         {
-          "name": "s_HasSettings",
+          "name": "c_OldHasSettings",
+          "signature": "(folder: Path) -> bool",
+          "doc": "True when old_dir has readable settings; False when absent or unreadable."
+        },
+        {
+          "name": "c_HasSettings",
           "signature": "(folder: Path) -> bool",
           "doc": "A settings file or its backup exists; OSError when that cannot be told."
+        },
+        {
+          "name": "c_PathExists",
+          "signature": "(path: Path) -> bool",
+          "doc": "True when a directory entry exists via lstat; OSError when unreadable."
         },
         {
           "name": "c_IsFile",
@@ -35,8 +45,13 @@
         },
         {
           "name": "c_Mark",
-          "signature": "(new_dir: Path) -> str",
-          "doc": "Note that the copy happened; \"\" or why it could not."
+          "signature": "(new_dir: Path) -> ServiceResult[bool]",
+          "doc": "Note that the copy happened; error result says why it could not."
+        },
+        {
+          "name": "c_Warn",
+          "signature": "(copied: bool, message: str) -> ServiceResult[bool]",
+          "doc": "Build a warning result for the caller to log."
         },
         {
           "name": "c_Remove",
@@ -133,6 +148,11 @@
           "doc": "Spread a saved layout, or arrange it anew."
         },
         {
+          "name": "c_DropRawAliases",
+          "signature": "(target: dict[str, Any], arranged: dict[str, dict[str, float]]) -> bool",
+          "doc": "Remove raw node-id keys whose canonical DOM key is in arranged."
+        },
+        {
           "name": "c_SignalOrder",
           "signature": "(graph: object) -> list[str]",
           "doc": "Active nodes as the wires connect them."
@@ -182,9 +202,19 @@
           "doc": "Bind the three sources."
         },
         {
+          "name": "c_IsValidMs",
+          "signature": "(value: float) -> bool",
+          "doc": "True when value is finite and non-negative."
+        },
+        {
           "name": "m_get_total_ms",
-          "signature": "() -> float",
-          "doc": "The sum, rounded to one decimal."
+          "signature": "() -> ServiceResult[float]",
+          "doc": "The sum, rounded to one decimal, or an error when any part cannot be read or is invalid."
+        },
+        {
+          "name": "__m_fail",
+          "signature": "(reason: str) -> ServiceResult[float]",
+          "doc": "Log the first failure and return the error result."
         },
         {
           "name": "__m_get_input_ms",
@@ -208,14 +238,9 @@
       "attributes": [],
       "methods": [
         {
-          "name": "m_has_complete_path",
-          "signature": "() -> bool",
-          "doc": "Microphone wired through to the output."
-        },
-        {
           "name": "m_get_delay_ms",
-          "signature": "() -> float",
-          "doc": "One decimal; 0.0 without a complete path."
+          "signature": "() -> ServiceResult[float | None]",
+          "doc": "One decimal; None without a complete path; error on plan or store failure."
         }
       ]
     },
@@ -301,13 +326,13 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/engine_control_controller/engine_control_controller.py",
-      "doc": "GET /api/state also answers voice_delay_ms when a delay source is given.",
+      "doc": "GET /api/state also answers voice_delay_ms when a delay source is given and returns OK.",
       "attributes": [],
       "methods": [
         {
           "name": "__init__",
-          "signature": "(engine: AudioEngineService, discovery: DeviceDiscoveryService, pipeline: AudioPipelineService, recorder: DualTrackRecorderService, browser_stream: BrowserAudioStreamService, state_store: PipelineStateStoreService | None = None, env_policy: RuntimeEnvironmentPolicy | None = None, command_executor: INodeCommandExecutor | None = None, get_voice_delay_ms: Callable[[], float] | None = None) -> None",
-          "doc": "get_voice_delay_ms returns the total delay."
+          "signature": "(engine: AudioEngineService, discovery: DeviceDiscoveryService, pipeline: AudioPipelineService, recorder: DualTrackRecorderService, browser_stream: BrowserAudioStreamService, state_store: PipelineStateStoreService | None = None, env_policy: RuntimeEnvironmentPolicy | None = None, command_executor: INodeCommandExecutor | None = None, get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = None) -> None",
+          "doc": "get_voice_delay_ms returns the total delay as a ServiceResult."
         }
       ]
     },
@@ -317,13 +342,13 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/profile_controller/profile_controller.py",
-      "doc": "GET /api/profiles answers delay_ms, now the total delay of the voice.",
+      "doc": "GET /api/profiles answers the choices and saved answer; the profile dialog reads voice_delay_ms from GET /api/state.",
       "attributes": [],
       "methods": [
         {
           "name": "__init__",
-          "signature": "(service: UsageProfileService, get_voice_delay_ms: Callable[[], float], write_lock: threading.RLock | None = None) -> None",
-          "doc": "get_voice_delay_ms returns the total delay."
+          "signature": "(service: UsageProfileService, write_lock: threading.RLock | None = None) -> None",
+          "doc": "Bind the profile service and shared settings write lock."
         }
       ]
     },
@@ -333,12 +358,12 @@
       "change": "edit",
       "layer": "app",
       "module": "src/app/settings_api_wiring/settings_api_wiring.py",
-      "doc": "Hands the total delay to the profile routes.",
+      "doc": "Registers the settings, profile and EQ preset controllers.",
       "attributes": [],
       "methods": [
         {
           "name": "s_Register",
-          "signature": "(router: ApiRouter, state_store: PipelineStateStoreService, hydrator: SettingsRuntimeHydrator, graph: AudioGraphService, env_policy: RuntimeEnvironmentPolicy, on_hydrated: Callable[[], bool], write_lock: threading.RLock, get_voice_delay_ms: Callable[[], float]) -> bool",
+          "signature": "(router: ApiRouter, state_store: PipelineStateStoreService, hydrator: SettingsRuntimeHydrator, graph: AudioGraphService, env_policy: RuntimeEnvironmentPolicy, on_hydrated: Callable[[], bool], write_lock: threading.RLock) -> bool",
           "doc": "Register the three controllers."
         }
       ]
@@ -349,7 +374,7 @@
       "change": "edit",
       "layer": "app",
       "module": "src/app/application_launcher/application_launcher.py",
-      "doc": "Builds VoiceDelayReporter and passes m_get_total_ms to the state and profile routes.",
+      "doc": "Builds VoiceDelayReporter and passes m_get_total_ms to the state route.",
       "attributes": [],
       "methods": []
     },
@@ -521,6 +546,8 @@
         "MSG_FOLDER_COPIED: str",
         "MSG_FOLDER_MARK_FAILED: str",
         "MSG_FOLDER_COPY_FAILED: str",
+        "MSG_FOLDER_CHECK_FAILED: str",
+        "MSG_FOLDER_FILE_TOO_LARGE: str",
         "MSG_FOLDER_CLEANUP_FAILED: str"
       ],
       "methods": []
@@ -590,9 +617,10 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/mime_type_catalog/mime_type_catalog.py",
-      "doc": "Serves the font files.",
+      "doc": "Serves the font and license text files.",
       "attributes": [
-        "\".woff2\": \"font/woff2\""
+        "\".woff2\": \"font/woff2\"",
+        "\".txt\": \"text/plain; charset=utf-8\""
       ],
       "methods": []
     }
@@ -728,7 +756,7 @@
         {
           "from": "VoiceDelayReporter",
           "to": "ChainDelayReporter",
-          "text": "m_has_complete_path(), m_get_delay_ms()",
+          "text": "m_get_delay_ms()",
           "note": ""
         },
         {
@@ -1092,7 +1120,7 @@
     },
     {
       "id": "D9",
-      "text": "Decided by the user (2026-12-28): Tab keeps switching A/B in Compare."
+      "text": "Decided by the user (2026-12-28): Tab keeps switching A/B in Compare (superseded during PR #7 review H-03: switched to T so Tab preserves keyboard focus navigation across the shared tabbed workstation)."
     },
     {
       "id": "D10",

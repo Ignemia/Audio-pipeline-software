@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, requests, settle, writes } from './appHarness.ts';
 
-const { bridge, globalState, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
-const { disconnectNode, setNodeBypassed } = await import('../src/workstation/wsGraph.ts');
+const { activeNodes, bridge, globalState, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
+const { addNode, disconnectNode, removeNode, resetDefaultWiring, setNodeBypassed } = await import('../src/workstation/wsGraph.ts');
 
 beforeEach(async () => {
   await settle();
@@ -40,4 +40,34 @@ test('refused wires come back', async () => {
   assert.ok(graphEdges.value.length < before.length);
   await settle();
   assert.deepEqual(graphEdges.value.map((wire) => wire.id), before);
+});
+
+test('refused addNode, removeNode and resetDefaultWiring restore both activeNodes and edges', async () => {
+  answers['POST /api/graph/edges'] = { isRefused: true };
+
+  activeNodes.delete('hpf');
+  const beforeAddNodes = Array.from(activeNodes);
+  const beforeAddEdges = graphEdges.value.map((wire) => ({ ...wire }));
+  addNode('hpf');
+  assert.equal(activeNodes.has('hpf'), true);
+  await settle();
+  assert.deepEqual(Array.from(activeNodes), beforeAddNodes);
+  assert.deepEqual(graphEdges.value, beforeAddEdges);
+
+  activeNodes.add('gate');
+  const beforeRemoveNodes = Array.from(activeNodes);
+  const beforeRemoveEdges = graphEdges.value.map((wire) => ({ ...wire }));
+  removeNode('gate');
+  assert.equal(activeNodes.has('gate'), false);
+  await settle();
+  assert.deepEqual(Array.from(activeNodes), beforeRemoveNodes);
+  assert.deepEqual(graphEdges.value, beforeRemoveEdges);
+
+  const customEdges = graphEdges.value.slice(0, 1);
+  graphEdges.value = customEdges;
+  const beforeResetNodes = Array.from(activeNodes);
+  resetDefaultWiring();
+  await settle();
+  assert.deepEqual(Array.from(activeNodes), beforeResetNodes);
+  assert.deepEqual(graphEdges.value, customEdges);
 });

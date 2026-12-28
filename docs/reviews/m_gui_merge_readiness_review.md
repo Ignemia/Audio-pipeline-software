@@ -1,6 +1,6 @@
 # M-GUI, Simply Voice redesign: merge readiness review
 
-Branch `feature/IMPLEMENT-new_gui` against `dev` (merge base `fc99e23b`), started 2026-12-27.
+Branch `feature/IMPLEMENT-new_gui` (pre-squash; renamed and squashed to `feature/M-GUI-simply_voice` on 2026-12-28 — commit hashes in this report refer to the pre-squash branch) against `dev` (merge base `fc99e23b`), started 2026-12-27.
 Main question (user): does every window, warning, message, node and setting look like the Claude design,
 unless that was overridden later or is not in the design?
 

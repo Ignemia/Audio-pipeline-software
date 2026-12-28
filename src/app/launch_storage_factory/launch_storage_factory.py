@@ -72,7 +72,7 @@ class LaunchStorageFactory:
                     RuntimeLog.s_Warning(copied.m_get_message())
                 else:
                     RuntimeLog.s_Info(copied.m_get_message())
-            return former if copied.m_is_err() else current
+            return former if copied.m_is_err() and copied.m_get_data() is True else current
         except Exception as exc:
             raise RuntimeError(f"No settings folder: {exc}") from exc
         finally:

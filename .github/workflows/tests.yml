@@ -122,12 +122,13 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Frontend standards, typecheck, and build (Windows)
+      - name: Frontend standards, typecheck, tests, and build (Windows)
         if: runner.os == 'Windows' && matrix.python == '3.12'
         run: |
           npm --prefix frontend ci
           npm --prefix frontend run check:standards
           npm --prefix frontend run typecheck
+          npm --prefix frontend test
           npm --prefix frontend run build
 
       - name: Architecture & coding standards checks

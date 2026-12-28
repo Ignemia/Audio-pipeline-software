@@ -14,7 +14,7 @@ class SettingsPathResolver:
 
     @staticmethod
     def s_ResolveConfigDir(override_dir: Path | None = None) -> Path:
-        """Resolve config directory: override_dir > SIMPLY_VOICE_CONFIG_DIR > OS AppData."""
+        """Resolve config dir: override > SIMPLY_VOICE_CONFIG_DIR > RESONANT_AUDIO_CONFIG_DIR."""
         try:
             if override_dir is not None:
                 return override_dir.expanduser().resolve()

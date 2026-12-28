@@ -11,7 +11,9 @@ const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await
 const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import(
   '../src/workstation/wsPopup.ts'
 );
-const { PREVIEW_DEBOUNCE_MS, resetAllSettings } = await import('../src/workstation/wsSync.ts');
+const { PREVIEW_DEBOUNCE_MS, resetAllSettings, syncNodeParams } = await import('../src/workstation/wsSync.ts');
+const { eqPresetState } = await import('../src/workstation/eqPresetStore.ts');
+const { EQ_PRESETS_PATH } = await import('../src/constants/eqPresetConstants.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 const { applyProfile } = await import('../src/workstation/profilesApi.ts');
 
@@ -148,3 +150,88 @@ for (const [name, button] of BUTTONS) {
     assert.equal((params as Record<string, unknown>).thresh, NEW_THRESH);
   });
 }
+
+test('cancelNodePreview supersedes an already-queued preview in nodeSends', async () => {
+  const realFetch = globalThis.fetch;
+  let releaseInFlight = (): void => {};
+  let blockFirstGateWrite = true;
+  globalThis.fetch = (async (path: string, init: { method: string; body?: string }) => {
+    const response = await realFetch(path as never, init as never);
+    if (init.method === 'PUT' && path === '/api/nodes/gate' && blockFirstGateWrite) {
+      blockFirstGateWrite = false;
+      await new Promise<void>((resolve) => { releaseInFlight = resolve; });
+    }
+    return response;
+  }) as typeof fetch;
+  try {
+    leaveGateDialogWaiting();
+    const inFlight = syncNodeParams('gate', { ...nodeStates.gate, thresh: OLD_THRESH }, true);
+    onPopupBodyMutated(); // fires debounce and queues a preview behind inFlight
+    await new Promise((done) => setTimeout(done, PREVIEW_DEBOUNCE_MS * 2));
+    requests.length = 0;
+    answers['POST /api/settings/reset'] = { data: { settings: REPLACED } };
+    await resetAllSettings();
+    releaseInFlight();
+    await inFlight;
+    await settle();
+    assert.equal(valueWrites().some((request) => request.path === '/api/nodes/gate'), false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('refillNodePopup reloads the EQ library after a restart so curve edits still clear _activePreset', async () => {
+  const eqLibrary = {
+    frequencies: [100, 1000, 8000],
+    presets: [{ id: 'flat', title: 'Flat', note: '', hidden: false, curves: { general: [0, 0, 0] } }],
+    own: [],
+  };
+  answers[`GET ${EQ_PRESETS_PATH}`] = { data: eqLibrary };
+  answers['GET /api/state'] = { data: { instance: 30 } };
+  await loadInitialState();
+  nodeStates.eq = {
+    bypassed: false,
+    bandCount: 3,
+    frequencies: [100, 1000, 8000],
+    gains: [0, 0, 0],
+    slopes: [0, 0, 0],
+    slopeManual: [0, 0, 0],
+    curveType: 'pchip',
+    outGain: 0,
+    _activePreset: 'flat',
+  };
+  openNodePopup('eq');
+  await settle();
+  requests.length = 0;
+  answers['GET /api/state'] = {
+    data: {
+      instance: 31,
+      settings: {
+        nodes: {
+          eq: {
+            params: {
+              bandCount: 3,
+              frequencies: [100, 1000, 8000],
+              gains: [0, 0, 0],
+              slopes: [0, 0, 0],
+              slopeManual: [0, 0, 0],
+              curveType: 'pchip',
+              outGain: 0,
+            },
+            mode: 'basic',
+            active_preset: 'flat',
+          },
+        },
+      },
+    },
+  };
+  await refreshDspHealth();
+  await settle();
+  delete answers['GET /api/state'];
+  assert.equal(requests.some((request) => request.method === 'GET' && request.path === EQ_PRESETS_PATH), true);
+  assert.ok(eqPresetState.library);
+  assert.equal(popup.tempState?._activePreset, 'flat');
+  (popup.tempState!.gains as number[])[0] = 6;
+  await settle();
+  assert.equal(popup.tempState?._activePreset, null);
+});

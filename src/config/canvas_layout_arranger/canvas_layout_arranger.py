@@ -12,10 +12,13 @@ class CanvasLayoutArranger:
     def s_Arrange(chain: list[str]) -> dict[str, dict[str, float]]:
         """Place the chain along the grid in signal order, then the unused nodes."""
         try:
-            used = [DefaultSettingsFactory.s_ToDomNodeId(node_id) for node_id in chain]
-            unused = [
-                dom for dom in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS if dom not in used
-            ]
+            known = CanvasLayoutConstants.DEFAULT_NODE_POSITIONS
+            used: list[str] = []
+            for node_id in chain:
+                dom = DefaultSettingsFactory.s_ToDomNodeId(node_id)
+                if dom in known and dom not in used:
+                    used.append(dom)
+            unused = [dom for dom in known if dom not in used]
             return {
                 dom: {SettingsJsonKeys.X: x, SettingsJsonKeys.Y: y}
                 for dom, (x, y) in zip(

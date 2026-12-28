@@ -55,6 +55,7 @@ const clickConnect = ref<ConnectState | null>(null);
 const draggingId = ref<NodeId | null>(null);
 let resizeObs: ResizeObserver | null = null;
 let drawQueued = false;
+let stopActivePointer: (() => void) | null = null;
 
 const nodePinMap = computed(() => {
   const out: Partial<Record<NodeId, PinClass[]>> = {};
@@ -182,6 +183,7 @@ function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
     return;
   }
   if (pin === 'pin-out') {
+    stopActivePointer?.();
     const isAnc = nodeId === 'anc_input';
     const startX = ev.clientX;
     const startY = ev.clientY;
@@ -191,10 +193,20 @@ function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
       if (!hasMoved && Math.hypot(m.clientX - startX, m.clientY - startY) > 4) hasMoved = true;
       updateTempWire(nodeId, isAnc, m.clientX, m.clientY);
     };
-    const onUp = (u: PointerEvent): void => {
+    const cleanup = (): void => {
+      stopActivePointer = null;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
       hoverPin.value = null;
+    };
+    const onCancel = (): void => {
+      cleanup();
+      activePin.value = null;
+      tempWire.value = null;
+    };
+    const onUp = (u: PointerEvent): void => {
+      cleanup();
       if (hasMoved) {
         const target = pinFromPoint(u.clientX, u.clientY, nodeId);
         if (target) connectNodes(nodeId, 'pin-out', target.node, target.pin as GraphEdge['toPin']);
@@ -206,8 +218,10 @@ function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
         enterClickConnect(nodeId, isAnc);
       }
     };
+    stopActivePointer = onCancel;
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
     return;
   }
   if (clickConnect.value) {
@@ -225,6 +239,7 @@ function onContainerPointerDown(ev: PointerEvent): void {
   if (target.closest('.ra-pin') || target.closest('button') || target.closest('input')) return;
   const node = target.closest<HTMLElement>('.ra-audio-node');
   if (!node) return;
+  stopActivePointer?.();
   const nodeId = node.dataset.nodeId as NodeId;
   const startX = ev.clientX;
   const startY = ev.clientY;
@@ -241,19 +256,25 @@ function onContainerPointerDown(ev: PointerEvent): void {
     }
     if (hasMoved) nodePositions[nodeId] = { x: Math.max(10, initX + dx / scale.x), y: Math.max(10, initY + dy / scale.y) };
   };
-  const onUp = (): void => {
+  const cleanup = (persist: boolean): void => {
+    stopActivePointer = null;
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
     if (!hasMoved) return;
     draggingId.value = null;
     ui.justDraggedNode = true;
     window.setTimeout(() => {
       ui.justDraggedNode = false;
     }, 80);
-    if (!bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
+    if (persist && !bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
   };
+  const onUp = (): void => cleanup(true);
+  const onCancel = (): void => cleanup(false);
+  stopActivePointer = onCancel;
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onCancel);
 }
 
 function onCardOpen(id: NodeId, shiftKey: boolean): void {
@@ -303,6 +324,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  stopActivePointer?.();
   window.removeEventListener('resize', scheduleDraw);
   document.removeEventListener('pointerdown', onDocumentPointerDown);
   document.removeEventListener('keydown', onKey);

@@ -6,20 +6,23 @@ export function showsGraph(tab: AppTab): boolean {
   return tab === 'graph';
 }
 
-export type EscapeTarget = 'help' | 'profiles' | 'graph' | 'settings' | 'nothing';
+export type EscapeTarget = 'help' | 'profiles' | 'addVirtualInput' | 'importReport' | 'graph' | 'settings' | 'nothing';
 
 export interface EscapeFacts {
   tab: AppTab;
   hasHelp: boolean;
   hasProfiles: boolean;
+  hasAddVirtualInput: boolean;
   hasImportReport: boolean;
 }
 
 /** One press discards one thing: what is on top, never something that waits behind another view. */
-export function escapeTarget({ tab, hasHelp, hasProfiles, hasImportReport }: EscapeFacts): EscapeTarget {
+export function escapeTarget({ tab, hasHelp, hasProfiles, hasAddVirtualInput, hasImportReport }: EscapeFacts): EscapeTarget {
   if (hasHelp) return 'help';
   if (hasProfiles) return 'profiles';
+  if (showsGraph(tab) && hasAddVirtualInput) return 'addVirtualInput';
+  if (hasImportReport) return 'importReport';
   if (showsGraph(tab)) return 'graph';
-  if (tab === 'settings' && !hasImportReport) return 'settings';
+  if (tab === 'settings') return 'settings';
   return 'nothing';
 }

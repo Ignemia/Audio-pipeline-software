@@ -62,6 +62,8 @@ function onValKeydown(ev: KeyboardEvent, i: number): void {
   const el = target(ev);
   if (ev.key === 'Enter') el.blur();
   else if (ev.key === 'Escape') {
+    ev.stopPropagation();
+    ev.preventDefault();
     el.value = fmtGain(gainAt(i));
     el.blur();
   }
@@ -82,8 +84,10 @@ function onFreqKeydown(ev: KeyboardEvent, i: number): void {
   const el = target(ev);
   const f = props.s.frequencies as number[] | undefined;
   if (ev.key === 'Enter') el.blur();
-  else if (ev.key === 'Escape' && f) {
-    el.value = formatHz(f[i]);
+  else if (ev.key === 'Escape') {
+    ev.stopPropagation();
+    ev.preventDefault();
+    if (f) el.value = formatHz(f[i]);
     el.blur();
   }
 }

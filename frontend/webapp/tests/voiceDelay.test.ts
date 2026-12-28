@@ -1,7 +1,12 @@
 // The total delay is typed into OBS, so an old number must not stay when the app stops answering.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import './appHarness.ts';
+
+const originalFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
 
 const { bridge } = await import('../src/workstation/wsState.ts');
 const { refreshDspHealth } = await import('../src/workstation/wsBridge.ts');

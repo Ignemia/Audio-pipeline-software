@@ -18,22 +18,18 @@ class ChainDelayReporter:
         finally:
             pass
 
-    def m_has_complete_path(self) -> bool:
-        """Return True if the microphone is wired through to the virtual output."""
-        try:
-            return self.__m_graph.m_get_active_plan().m_has_complete_path()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_get_delay_ms(self) -> ServiceResult[float]:
-        """Return the delay in ms, rounded to one decimal; 0.0 without a complete path."""
+    def m_get_delay_ms(self) -> ServiceResult[float | None]:
+        """Return the delay in ms rounded to one decimal, or None without a complete path."""
         try:
             plan = self.__m_graph.m_get_active_plan()
             if not plan.m_has_complete_path():
-                return ServiceResult.s_Ok(0.0)
-            samples = 0
+                return ServiceResult.s_Ok(None)
+            document = self.__m_store.m_get_document_snapshot()
+            store_rate = document.m_get_global_settings().m_sample_rate
+            fallback_rate = (
+                store_rate if store_rate > 0 else DspBaseConstants.DEFAULT_SAMPLE_RATE
+            )
+            delay_ms = 0.0
             for node in plan.m_get_ordered_nodes():
                 if not isinstance(node, ILatencyReportingNode) or not node.m_is_enabled():
                     continue
@@ -42,10 +38,8 @@ class ChainDelayReporter:
                     and not node.m_keeps_delay_when_tripped()
                 ):
                     continue
-                samples += node.m_get_latency_samples()
-            document = self.__m_store.m_get_document_snapshot()
-            rate = document.m_get_global_settings().m_sample_rate
-            delay_ms = samples * 1000.0 / (rate or DspBaseConstants.DEFAULT_SAMPLE_RATE)
+                node_rate = node.m_sample_rate if node.m_sample_rate > 0 else fallback_rate
+                delay_ms += node.m_get_latency_samples() * 1000.0 / node_rate
             return ServiceResult.s_Ok(round(delay_ms, 1))
         except Exception as exc:
             return ServiceResult.s_Err(f"Filter delay unavailable: {exc}")

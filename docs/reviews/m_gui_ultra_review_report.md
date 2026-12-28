@@ -1,6 +1,6 @@
 # Ultra review report: new GUI and Simply Voice rename (M-GUI)
 
-Report date: 2026-12-27. Branch: `feature/IMPLEMENT-new_gui`.
+Report date: 2026-12-27. Branch: `feature/IMPLEMENT-new_gui` (pre-squash; renamed and squashed to `feature/M-GUI-simply_voice` on 2026-12-28 — commit hashes in this report refer to the pre-squash branch).
 
 ## 1. Bottom line
 

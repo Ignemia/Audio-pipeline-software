@@ -1,5 +1,6 @@
 """Concrete IManagedAudioStream wrapper around sounddevice.InputStream."""
 
+import math
 from typing import Any
 
 from src.audio.i_managed_audio_stream import IManagedAudioStream
@@ -65,7 +66,13 @@ class SoundDeviceManagedStream(IManagedAudioStream):
     def m_get_latency_ms(self) -> float:
         """Return the delay PortAudio reports for the open stream (0.0 if unreported)."""
         try:
-            return max(0.0, float(self.__m_stream.latency) * DspConstants.MS_PER_SEC)
+            latency_s = float(self.__m_stream.latency)  # type: ignore[attr-defined]
+            if not math.isfinite(latency_s) or latency_s < 0.0:
+                return 0.0
+            latency_ms = latency_s * DspConstants.MS_PER_SEC
+            if not math.isfinite(latency_ms) or latency_ms < 0.0:
+                return 0.0
+            return latency_ms
         except Exception:
             return 0.0
         finally:

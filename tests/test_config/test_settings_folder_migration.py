@@ -48,21 +48,32 @@ def Read_Files(folder: Path) -> dict[str, bytes]:
 def Deny_Reading(patch: pytest.MonkeyPatch, denied: Path) -> bool:
     """Make the path and everything below it unreadable, as the operating system would.
 
-    stat raises; os.path.isfile, which Path.is_file uses from Python 3.14 on, answers False.
+    stat and lstat raise; os.path.isfile, which Path.is_file uses from Python 3.14 on,
+    answers False.
     """
     try:
         read_stat = Path.stat
+        read_lstat = Path.lstat
         is_file = os.path.isfile
 
         def Stat(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+            """Raise PermissionError for paths under denied; delegate all others."""
             if path.is_relative_to(denied):
                 raise PermissionError(f"Access is denied: {path}")
             return read_stat(path, follow_symlinks=follow_symlinks)
 
+        def Lstat(path: Path) -> os.stat_result:
+            """Raise PermissionError for paths under denied during lstat; delegate all others."""
+            if path.is_relative_to(denied):
+                raise PermissionError(f"Access is denied: {path}")
+            return read_lstat(path)
+
         def Is_File(path: str | Path) -> bool:
+            """Return False for paths under denied; delegate all others."""
             return not Path(path).is_relative_to(denied) and is_file(path)
 
         patch.setattr(Path, "stat", Stat)
+        patch.setattr(Path, "lstat", Lstat)
         patch.setattr(os.path, "isfile", Is_File)
         return True
     except Exception:
@@ -143,6 +154,7 @@ class TestSettingsFolderMigrator:
             write = AtomicFileWriter.s_Write
 
             def Fail_On_Marker(target: Path, payload: bytes, temp: Path | None = None) -> bool:
+                """Fail only when writing the copied-folder marker."""
                 if target.name == StorageConstants.FOLDER_COPIED_MARKER:
                     raise OSError("locked")
                 return write(target, payload, temp)
@@ -185,6 +197,7 @@ class TestSettingsFolderMigrator:
             write = AtomicFileWriter.s_Write
 
             def Fail_On_Settings(target: Path, payload: bytes, temp: Path | None = None) -> bool:
+                """Fail only when writing the primary settings file."""
                 if target.name == SETTINGS:
                     raise OSError("disk full")
                 return write(target, payload, temp)
@@ -212,6 +225,7 @@ class TestSettingsFolderMigrator:
             written: list[str] = []
 
             def Fail_Once(target: Path, payload: bytes, temp: Path | None = None) -> bool:
+                """Fail on the N-th write call to simulate a mid-copy disk failure."""
                 written.append(target.name)
                 if len(written) == failing_write:
                     raise OSError("disk full")
@@ -238,12 +252,18 @@ class TestSettingsFolderMigrator:
             write = AtomicFileWriter.s_Write
 
             def Fail_On_Backup(target: Path, payload: bytes, temp: Path | None = None) -> bool:
+                """Fail when writing the backup file."""
                 if target.name == BACKUP:
                     raise OSError("locked")
                 return write(target, payload, temp)
 
+            def Fail_Remove(target_path: Path) -> bool:
+                """Simulate a failed cleanup removal."""
+                _ = target_path
+                return False
+
             monkeypatch.setattr(AtomicFileWriter, "s_Write", staticmethod(Fail_On_Backup))
-            monkeypatch.setattr(AtomicFileWriter, "s_Remove", staticmethod(lambda _path: False))
+            monkeypatch.setattr(AtomicFileWriter, "s_Remove", staticmethod(Fail_Remove))
             result = SettingsFolderMigrator.s_Migrate(old, tmp_path / "new")
             assert result.m_is_err()
             assert "could not be removed" in result.m_get_message()
@@ -302,6 +322,178 @@ class TestSettingsFolderMigrator:
                 result = SettingsFolderMigrator.s_Migrate(old, new)
             assert result.m_is_ok() and result.m_get_data() is False
             assert Read_Files(new) == {SETTINGS: b"mine"}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_unreadable_new_folder_without_old_settings_does_not_request_fallback(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """When old_dir has no settings, an unreadable new_dir reports data=False (no fallback)."""
+        try:
+            old = tmp_path / "old"
+            new = Write_Files(tmp_path / "new", {SETTINGS: b"mine"})
+            with monkeypatch.context() as patch:
+                Deny_Reading(patch, new)
+                result = SettingsFolderMigrator.s_Migrate(old, new)
+            assert result.m_is_err()
+            assert result.m_get_data() is False
+            assert "keeps using" not in result.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_preexisting_non_primary_file_is_not_overwritten_and_staging_is_unique(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Colliding non-primary files in new_dir stay intact and staging uses temp=None."""
+        try:
+            old = Write_Files(tmp_path / "old", FILES)
+            new = Write_Files(tmp_path / "new", {"settings.v4.json": b"newer-local"})
+            seen_temps: list[Path | None] = []
+            original_write = AtomicFileWriter.s_Write
+
+            def Record_Write(target: Path, payload: bytes, temp: Path | None = None) -> bool:
+                """Capture temp staging argument passed to AtomicFileWriter.s_Write."""
+                try:
+                    seen_temps.append(temp)
+                    return original_write(target, payload, temp)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            with monkeypatch.context() as patch:
+                patch.setattr(AtomicFileWriter, "s_Write", staticmethod(Record_Write))
+                result = SettingsFolderMigrator.s_Migrate(old, new)
+            assert result.m_is_ok() and result.m_get_data() is True
+            assert all(temp_path is None for temp_path in seen_temps)
+            assert Read_Files(new) == {**FILES, "settings.v4.json": b"newer-local", **MARKER}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_lstat_permission_error_on_target_aborts_and_rolls_back(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An unreadable target path during copy raises via lstat instead of returning False."""
+        try:
+            old = Write_Files(tmp_path / "old", FILES)
+            new = tmp_path / "new"
+            original_lstat = Path.lstat
+
+            def Deny_Settings_Lstat(path: Path) -> os.stat_result:
+                """Raise PermissionError when checking target settings.json during copy."""
+                try:
+                    if path == new / SETTINGS and new.exists():
+                        raise PermissionError("Access is denied")
+                    return original_lstat(path)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            with monkeypatch.context() as patch:
+                patch.setattr(Path, "lstat", Deny_Settings_Lstat)
+                result = SettingsFolderMigrator.s_Migrate(old, new)
+            assert result.m_is_err()
+            assert result.m_get_data() is True
+            assert Read_Files(new) == {}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_unreadable_old_dir_listing_does_not_create_empty_new_dir(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """If listing old_dir fails, new_dir is not created before the error is returned."""
+        try:
+            old = Write_Files(tmp_path / "old", FILES)
+            new = tmp_path / "new"
+            original_iterdir = Path.iterdir
+
+            def Fail_Old_Iterdir(path: Path) -> object:
+                """Raise PermissionError when iterating old_dir."""
+                if path == old:
+                    raise PermissionError("Access is denied")
+                return original_iterdir(path)
+
+            with monkeypatch.context() as patch:
+                patch.setattr(Path, "iterdir", Fail_Old_Iterdir)
+                result = SettingsFolderMigrator.s_Migrate(old, new)
+            assert result.m_is_err()
+            assert result.m_get_data() is True
+            assert not new.exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_symlinks_in_old_dir_are_skipped(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Symlink entries are ignored by c_IsFile/c_FilesInOrder and never copied."""
+        try:
+            old = Write_Files(tmp_path / "old", {SETTINGS: b'{"a": 1}', "link.json": b"target"})
+            new = tmp_path / "new"
+            link_path = old / "link.json"
+            original_lstat = Path.lstat
+
+            class FakeSymlinkStat:
+                """Minimal stat result reporting symlink mode bits."""
+
+                st_mode: int = 0o120777
+                st_size: int = 6
+
+            def Pretend_Symlink(path: Path) -> object:
+                """Report symlink mode for link_path and real lstat for everything else."""
+                if path == link_path:
+                    return FakeSymlinkStat()
+                return original_lstat(path)
+
+            with monkeypatch.context() as patch:
+                patch.setattr(Path, "lstat", Pretend_Symlink)
+                result = SettingsFolderMigrator.s_Migrate(old, new)
+            assert result.m_is_ok() and result.m_get_data() is True
+            assert Read_Files(new) == {SETTINGS: b'{"a": 1}', **MARKER}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_oversized_file_aborts_without_creating_new_dir(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A file exceeding MAX_SETTINGS_FILE_BYTES fails cleanly before reading or mkdir."""
+        try:
+            old = Write_Files(tmp_path / "old", {SETTINGS: b'{"a": 1}', "huge.json": b"x"})
+            new = tmp_path / "new"
+            huge_path = old / "huge.json"
+            original_lstat = Path.lstat
+
+            class FakeHugeStat:
+                """Minimal stat result reporting a regular file larger than 2 MiB."""
+
+                st_mode: int = 0o100644
+                st_size: int = SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES + 1
+
+            def Pretend_Huge(path: Path) -> object:
+                """Report oversized st_size for huge_path and real lstat for everything else."""
+                if path == huge_path:
+                    return FakeHugeStat()
+                return original_lstat(path)
+
+            with monkeypatch.context() as patch:
+                patch.setattr(Path, "lstat", Pretend_Huge)
+                result = SettingsFolderMigrator.s_Migrate(old, new)
+            assert result.m_is_err()
+            assert result.m_get_data() is True
+            assert "size limit" in result.m_get_message()
+            assert not new.exists()
         except Exception:
             raise
         finally:

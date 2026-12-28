@@ -460,7 +460,7 @@ simply-voice/
 ├── ARCHITECTURE.md
 ├── DSP_SPECIFICATION.md
 ├── POC_DEVELOPMENT_PLAN.md
-├── MANUAL_TESTING_PLAN.md      # Hardware test cases TC1–TC23 + --test-env guide
+├── MANUAL_TESTING_PLAN.md      # Hardware test cases TC1–TC32 + --test-env guide
 ├── KNOWN_DEFECTS.md            # Defect register (KD-001 … KD-067) & deferred improvements
 ├── CHANGELOG.md
 ├── RUST_MIGRATION_GUIDE.md     # Rust blueprint (documentation only)

@@ -5,14 +5,13 @@ import { parseAppHash, takeIdOf } from '../constants/appTabs';
 import { onReviewKeydown, refreshTakes, releaseAudio, review } from '../review/reviewController';
 import { useListener } from '../workstation/listener';
 import { profileStore } from '../workstation/profilesApi';
-import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge, ui } from '../workstation/wsState';
 import { shareSpeakers } from '../workstation/wsTransport';
 import ReviewSidebar from './ReviewSidebar.vue';
 import ReviewWorkspace from './ReviewWorkspace.vue';
 
 const KEYS = [
-  { key: 'Space', does: 'Play/Pause' }, { key: 'A', does: 'Raw' }, { key: 'B', does: 'Filter' }, { key: 'Tab', does: 'Toggle A/B' }, { key: 'L', does: 'Loop' },
+  { key: 'Space', does: 'Play/Pause' }, { key: 'A', does: 'Raw' }, { key: 'B', does: 'Filter' }, { key: 'T', does: 'Toggle A/B' }, { key: 'L', does: 'Loop' },
 ];
 function openTakeOfAddress(): void {
   const { hash } = window.location;
@@ -20,7 +19,7 @@ function openTakeOfAddress(): void {
 }
 
 function onKeydown(ev: KeyboardEvent): void {
-  onReviewKeydown(ev, profileStore.open || ui.importReportOpen || outputRouting.addOpen);
+  onReviewKeydown(ev, profileStore.open || ui.importReportOpen || Boolean(ui.help));
 }
 
 // At once, because leaving the page ends the playback and the watcher together.

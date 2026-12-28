@@ -6,7 +6,7 @@ import { ReviewConstants as RC } from '../review/ReviewConstants';
 import { review, setActiveTrack, setVolume, stopPlayback, toggleLoop, togglePlay } from '../review/reviewController';
 import { isTestTake } from '../review/reviewFormat';
 import { tabPanelAttrs } from '../workstation/tabStep';
-import { isCompact, isNarrowCompare } from '../workstation/windowLayout';
+import { isNarrowCompare, isSplitCompare } from '../workstation/windowLayout';
 import { hashOf } from '../constants/appTabs';
 import ReviewDetails from './ReviewDetails.vue';
 import ReviewTrackCard from './ReviewTrackCard.vue';
@@ -22,12 +22,12 @@ const take = computed(() => review.selectedTake);
 const isA = computed(() => review.activeTrack === RC.TRACK_A);
 const target = computed(() => take.value?.audition_label || 'Selected Filter');
 const trackBName = computed(() => `${take.value?.audition_label || 'Selected Monitor Output'}${take.value && isTestTake(take.value) ? ' · [Test Env]' : ''}`);
-const shows = (id: ReviewPart): boolean => !isCompact.value || part.value === id;
-const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isCompact.value, `review-tab-${id}`);
+const shows = (id: ReviewPart): boolean => !isSplitCompare.value || part.value === id;
+const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSplitCompare.value, `review-tab-${id}`);
 </script>
 
 <template>
-  <div id="workspace" class="ra-workspace" :class="{ 'is-narrow': isNarrowCompare }">
+  <div id="workspace" class="ra-workspace" :class="{ 'is-narrow': isNarrowCompare, 'is-split': isSplitCompare }">
     <div v-if="!take" id="empty-state" class="ra-empty-state">
       <h2>No Dual-Track Recordings Yet</h2>
       <p>
@@ -39,7 +39,7 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isComp
     </div>
 
     <div v-else id="review-content" class="ra-review-content">
-      <TabRow v-if="isCompact" class="ra-subtabs__row" :tabs="PARTS" :active="part" tab-class="ra-subtabs__tab" @select="part = $event" />
+      <TabRow v-if="isSplitCompare" class="ra-subtabs__row" :tabs="PARTS" :active="part" tab-class="ra-subtabs__tab" @select="part = $event" />
 
       <section v-show="shows('sound')" id="review-panel-transport" class="ra-transport-bar" v-bind="panelOf('sound')">
         <div class="ra-transport-controls">

@@ -15,6 +15,9 @@ class TestSoundDeviceManagedStream:
         [
             (SimpleNamespace(latency=0.012), 12.0),
             (SimpleNamespace(latency=-0.5), 0.0),
+            (SimpleNamespace(latency=float("inf")), 0.0),
+            (SimpleNamespace(latency=float("-inf")), 0.0),
+            (SimpleNamespace(latency=float("nan")), 0.0),
             (SimpleNamespace(), 0.0),
         ],
     )

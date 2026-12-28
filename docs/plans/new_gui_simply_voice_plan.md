@@ -1,6 +1,6 @@
 # M-GUI: New GUI and rename to Simply Voice, implementation plan
 
-Status: **implemented, in merge review, revision 3**. Milestone M-GUI in Phase 4. Go given on 2026-12-26 with the condition that all old settings migrate. Branch `feature/M-GUI-simply_voice`, based on `origin/dev` fc99e23b (EQ included). On GitHub up to 3001a099; later commits are local only.
+Status: **implemented, in merge review, revision 3**. Milestone M-GUI in Phase 4. Go given on 2026-12-26 with the condition that all old settings migrate. Branch `feature/M-GUI-simply_voice`, based on `origin/dev` fc99e23b (EQ included).
 Design: "Simply Voice app" artifact, version `1798294447-4405`. Re-check the version before each screen, because the design may still change.
 
 ## 1. Rules
@@ -90,7 +90,7 @@ Changed: `AppWorkstation`, `NodeModal`, `NodeCard`, `PipelineCanvas`, `AddNodeDr
 
 Asked for by the user on 2026-12-28, after the Go. These signatures, and those of the two subsections below, were written down as built; they have had no plan review of their own.
 
-The status bar shows "Filter time" (computing time of one block) and "Total delay" (`#voice-delay`). `GET /api/state` sends the total as `voice_delay_ms`; `delay_ms` of `GET /api/profiles` (the usage question) is the same total.
+The status bar shows "Filter time" (computing time of one block) and "Total delay" (`#voice-delay`). `GET /api/state` sends the total as `voice_delay_ms`; the usage-profile dialog reads the same value from `GET /api/state` (`GET /api/profiles` returns only the choices and saved answer).
 
 Total = microphone + filters + computing time of one block + virtual input. It is 0.0, shown as a dash, while no sound runs or the wires are incomplete.
 
@@ -100,13 +100,14 @@ Total = microphone + filters + computing time of one block + virtual input. It i
 
 | Class or file | Signatures and constants |
 |---|---|
-| `VoiceDelayReporter` (new, `src/app`) | `US_PER_MS = 1000.0`; `__init__(chain: ChainDelayReporter, engine: AudioEngineService, telemetry: ITelemetryPacketSource)`; `m_get_total_ms() -> float` |
-| `ChainDelayReporter` | `m_has_complete_path() -> bool`; `m_get_delay_ms() -> float` |
+| `VoiceDelayReporter` (new, `src/app`) | `US_PER_MS = 1000.0`; `__init__(chain: ChainDelayReporter, engine: AudioEngineService, telemetry: ITelemetryPacketSource)`; `c_IsValidMs(value: float) -> bool`; `m_get_total_ms() -> ServiceResult[float]` |
+| `ChainDelayReporter` | `m_get_delay_ms() -> ServiceResult[float \| None]` (`None` without a complete path; error on plan/store failure) |
 | `IManagedAudioStream`, `SoundDeviceManagedStream` | `m_get_latency_ms() -> float` |
 | `AudioEngineService` | public `m_input_stream: IManagedAudioStream \| None` |
 | `HardwareOutputStreamService` | the output status has `device_latency_ms` (`MasterOutputConstants.KEY_DEVICE_LATENCY_MS`) |
 | `ApiResponseKeys` | `VOICE_DELAY_MS = "voice_delay_ms"` |
-| `EngineControlController`, `ProfileController`, `SettingsApiWiring.s_Register` | new parameter `get_voice_delay_ms: Callable[[], float]` (optional for the first) |
+| `EngineControlController` | new optional parameter `get_voice_delay_ms: Callable[[], ServiceResult[float]] \| None = None` |
+| `ProfileController`, `SettingsApiWiring.s_Register` | `ProfileController(service, write_lock=None)` and `SettingsApiWiring.s_Register(..., write_lock)` carry no delay callback; the profile dialog reads `voice_delay_ms` from `GET /api/state` |
 | `ILatencyReportingNode` | `m_keeps_delay_when_tripped() -> bool`, default False; `SpeechGateNode` returns True |
 | `EchoCancellationNode` | now an `ILatencyReportingNode`: `m_get_latency_samples() -> int` (128 sample hop FIFO when used, plus the STFT overlap; 0 while the sound passes through) |
 | `SpectralPostFilterService` | `m_get_latency_samples(aec_in_use: bool) -> int` |
@@ -115,14 +116,14 @@ Total = microphone + filters + computing time of one block + virtual input. It i
 
 ### Settings folder that cannot be read
 
-`SettingsFolderMigrator`: `s_HasSettings(folder: Path) -> bool` raises `OSError` when it cannot tell; new `c_IsFile(path: Path) -> bool`. An unreadable folder or file is a failed copy, except an unreadable old folder when the new one has settings of its own. Its other methods are `c_Mark(new_dir: Path) -> str`, `c_Remove(files: list[Path]) -> list[str]` and `c_FilesInOrder(folder: Path) -> list[Path]`.
+`SettingsFolderMigrator`: `c_HasSettings(folder: Path) -> bool` raises `OSError` when it cannot tell; `c_OldHasSettings(folder: Path) -> bool` checks whether `old_dir` has readable settings to preserve; `c_PathExists(path: Path) -> bool` checks target existence via `lstat`; `c_IsFile(path: Path) -> bool` checks regular files. An unreadable folder or file is an error, except an unreadable old folder when the new one has settings of its own; `LaunchStorageFactory` falls back to the old folder only when `s_Migrate` returns an error with `data=True`. Its other methods are `c_Mark(new_dir: Path) -> ServiceResult[bool]`, `c_Warn(copied: bool, message: str) -> ServiceResult[bool]`, `c_Remove(files: list[Path]) -> list[str]` and `c_FilesInOrder(folder: Path) -> list[Path]`.
 
 ### Layout and dialog changes from the merge review
 
 | File | Contents |
 |---|---|
-| `constants/windowLayout.ts` | `TIGHT_STATS_BELOW = 670`, `COMPARE_NARROW_BELOW = 1200` |
-| `workstation/windowLayout.ts` | `isTightStats` (Stats tiles, class `is-tight`), `isNarrowCompare` (Compare, class `is-narrow`) |
+| `constants/windowLayout.ts` | `TIGHT_STATS_BELOW = 670`, `SPLIT_COMPARE_BELOW = 790`, `COMPARE_NARROW_BELOW = 1200` |
+| `workstation/windowLayout.ts` | `isTightStats` (Stats tiles, class `is-tight`), `isNarrowCompare` (Compare, class `is-narrow`), `isSplitCompare` (Compare Sound/Details tabs, class `is-split`) |
 | `workstation/wsPopup.ts` | `closeReplacedNodePopup(): boolean` (profile, preset, import and reset close a waiting node dialog, which sends nothing); `refillNodePopup(): boolean` (after a restart); `adoptDetailLevel(mode: ConfigMode): boolean`; `adoptInputDevice(newMic: string \| null): boolean` |
 | `workstation/chipLabel.ts` | `interface ChipLabelParts { name: string; detail: string }`; `splitChipLabel(text: string): ChipLabelParts` |
 | `constants/clarifications.ts` | help text `gate_auto_floor` |
@@ -164,7 +165,7 @@ A tile whose node is removed, bypassed or offline shows a dash, never an invente
 |---|---|
 | Saved card positions are about 220 px apart, so 240 px cards would overlap | Settings schema 8 to 9. Saved layouts are spread by the growth of the cards. One that would overlap or not fit 1200 px goes on the design's grid (columns 57/340/623/906, rows 40/234/428) in signal order. The usage-profile chain places change too |
 | Wires are measured from the screen, and a hidden tab measures as zero | The graph stays mounted, skips drawing while hidden and redraws when shown |
-| Compare uses Space, A, B, Tab and L | The keys work only while Compare is open and never while typing in a field |
+| Compare uses Space, A, B, T and L | The keys work only while Compare is open and never while typing in a field |
 | Compare playback and live monitoring now share one page | Leaving Compare stops its playback; the monitor behaves as before |
 | Unsaved Settings changes when switching tabs | Changed fields stay until OK or Cancel, the others are reloaded; Escape still cancels |
 | The smallest window is 720 x 480 | Every screen is checked at 720 x 480, 1200 x 800 and 1600 x 900 |
@@ -238,7 +239,7 @@ Also listed in `docs/reviews/m_gui_merge_readiness_review.md`.
 6. A filled headphone button keeps meaning that the node is heard.
 7. The app's own sentence of the Advanced notice in Settings stays.
 8. Roboto Mono is the only font, instead of the fonts of the design.
-9. Tab keeps switching A/B in Compare.
+9. Tab keeps switching A/B in Compare (superseded during PR #7 review H-03: switched to `T` so `Tab` preserves keyboard focus navigation across the shared tabbed workstation).
 10. The computing time is called "Filter time", and "Total delay" stands beside it.
 11. Every name on Stats has a tooltip.
 12. A loaded state must not change the tab of an open node dialog.

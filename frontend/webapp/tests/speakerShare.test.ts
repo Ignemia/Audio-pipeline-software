@@ -28,3 +28,27 @@ test('a silent monitor is left alone', async () => {
   await share(false);
   assert.deepEqual(log, []);
 });
+
+test('resume waits for an in-flight pause to finish before starting', async () => {
+  const log: string[] = [];
+  let finishPause = (): void => {};
+  const share = createSpeakerShare({
+    isMonitorPlaying: () => true,
+    pauseMonitor: async () => {
+      log.push('pause:start');
+      await new Promise<void>((resolve) => { finishPause = resolve; });
+      log.push('pause:end');
+    },
+    resumeMonitorIfAllowed: async () => {
+      log.push('resume:start');
+      log.push('resume:end');
+    },
+  });
+  const pausing = share(true);
+  const resuming = share(false);
+  await Promise.resolve();
+  assert.deepEqual(log, ['pause:start']);
+  finishPause();
+  await Promise.all([pausing, resuming]);
+  assert.deepEqual(log, ['pause:start', 'pause:end', 'resume:start', 'resume:end']);
+});

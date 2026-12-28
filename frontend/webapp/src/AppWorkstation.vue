@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, type WatchStopHandle } from 'vue';
 import AddNodeDropup from './components/AddNodeDropup.vue';
 import AddVirtualInputDialog from './components/AddVirtualInputDialog.vue';
 import AppStatusBar from './components/AppStatusBar.vue';
@@ -24,6 +24,7 @@ import { escapeTarget, type EscapeTarget } from './workstation/viewRules';
 import { isCompact } from './workstation/windowLayout';
 import { disposeBridge, initBridge } from './workstation/wsBridge';
 import { setWindowSize, toggleMaxWindow } from './workstation/wsGraph';
+import { outputRouting } from './workstation/wsOutputRouting';
 import { cancelNodePopup, closeHelp } from './workstation/wsPopup';
 import { bridge, ui, windowSize } from './workstation/wsState';
 import { syncLayout } from './workstation/wsSync';
@@ -44,10 +45,14 @@ const CURSORS: Record<string, string> = {
 
 const isResizing = ref(false);
 const isTestEnv = computed(() => Boolean(bridge.environment.implemented_only));
+let stopActiveResize: (() => void) | null = null;
+let stopTabWatch: WatchStopHandle | null = null;
+let isUnmounted = false;
 
 function startResize(dir: string, ev: MouseEvent): void {
   ev.preventDefault();
   ev.stopPropagation();
+  stopActiveResize?.();
   const startX = ev.clientX;
   const startY = ev.clientY;
   const startW = windowSize.width;
@@ -67,21 +72,31 @@ function startResize(dir: string, ev: MouseEvent): void {
     windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(w)));
     windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(h)));
   };
-  const onUp = (): void => {
+  const cleanup = (persist: boolean): void => {
+    stopActiveResize = null;
     isResizing.value = false;
     document.body.style.userSelect = '';
     document.body.style.cursor = '';
     window.removeEventListener('mousemove', onMove);
     window.removeEventListener('mouseup', onUp);
-    if (!bridge.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
+    window.removeEventListener('pointercancel', onCancel);
+    if (persist && !bridge.isHydrating) {
+      void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
+    }
   };
+  const onUp = (): void => cleanup(true);
+  const onCancel = (): void => cleanup(false);
+  stopActiveResize = onCancel;
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', onUp);
+  window.addEventListener('pointercancel', onCancel);
 }
 
 const ESCAPE_ACTIONS: Record<EscapeTarget, () => unknown> = {
   help: closeHelp,
   profiles: closeProfiles,
+  addVirtualInput: () => { outputRouting.addOpen = false; },
+  importReport: () => { ui.importReportOpen = false; },
   graph: cancelNodePopup,
   settings: discardSettings,
   nothing: () => false,
@@ -94,6 +109,7 @@ function onKeydown(ev: KeyboardEvent): void {
     tab: activeTab.value,
     hasHelp: Boolean(ui.help),
     hasProfiles: profileStore.open,
+    hasAddVirtualInput: outputRouting.addOpen,
     hasImportReport: ui.importReportOpen,
   });
   ESCAPE_ACTIONS[target]();
@@ -106,7 +122,9 @@ function onPointerDown(ev: PointerEvent): void {
 
 /** Settings are read from the server first, so OK can never save the built-in defaults over them. */
 function onBridgeReady(online: boolean): void {
-  watch(activeTab, (tab) => tab === 'settings' && enterSettings(), { immediate: true });
+  if (isUnmounted) return;
+  stopTabWatch?.();
+  stopTabWatch = watch(activeTab, (tab) => tab === 'settings' && enterSettings(), { immediate: true });
   if (online) void askOnFirstStart().then(showSettingsNotice);
 }
 
@@ -118,6 +136,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  isUnmounted = true;
+  stopTabWatch?.();
+  stopTabWatch = null;
+  stopActiveResize?.();
   window.removeEventListener('hashchange', followAddress);
   document.removeEventListener('keydown', onKeydown);
   document.removeEventListener('pointerdown', onPointerDown);

@@ -11,6 +11,7 @@ from src.config import (
 )
 from src.config.canvas_layout_arranger import CanvasLayoutArranger
 from src.config.canvas_layout_constants import CanvasLayoutConstants
+from src.config.canvas_layout_upgrader import CanvasLayoutUpgrader
 
 CHAIN = ["input", "gate", "comp", "output"]
 
@@ -178,6 +179,85 @@ class TestCanvasLayoutUpgrade:
                 right_edge = place["x"] + CanvasLayoutConstants.CARD_WIDTH
                 assert right_edge <= CanvasLayoutConstants.FULL_WIDTH
                 assert place["y"] >= 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_partial_v8_without_graph_rearranges_overlapping_or_overflowing_cards(self) -> None:
+        """Without a graph section, c_Fits checks every saved card instead of passing vacuously."""
+        try:
+            document: dict[str, Any] = {
+                SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.SCHEMA_V8,
+                SettingsJsonKeys.LAYOUT: {
+                    SettingsJsonKeys.NODE_POSITIONS: {
+                        "node-input": {"x": 50, "y": 80},
+                        "node-output": {"x": 50, "y": 80},
+                    }
+                },
+            }
+            result = SettingsSchemaMigrator.s_Migrate(document)
+            assert result.m_is_ok()
+            migrated = result.m_get_data()
+            assert isinstance(migrated, dict)
+            layout = migrated[SettingsJsonKeys.LAYOUT]
+            assert isinstance(layout, dict)
+            places = layout[SettingsJsonKeys.NODE_POSITIONS]
+            assert isinstance(places, dict)
+            assert not self.c_HasOverlap(places)
+            for place in places.values():
+                right_edge = place["x"] + CanvasLayoutConstants.CARD_WIDTH
+                assert right_edge <= CanvasLayoutConstants.FULL_WIDTH
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_raw_node_keys_are_removed_when_layout_is_rearranged(self) -> None:
+        """Rearrangement emits canonical DOM keys and drops raw-key duplicates like 'input'."""
+        try:
+            stacked_raw = {node_id: {"x": 50, "y": 80} for node_id in CHAIN}
+            places = self.c_Upgraded(CHAIN, stacked_raw)
+            for node_id in CHAIN:
+                assert node_id not in places
+                assert f"node-{node_id}" in places
+            assert not self.c_HasOverlap(places)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_arranger_deduplicates_and_filters_unknown_nodes(self) -> None:
+        """Duplicate or unknown node IDs never consume extra grid slots or shift known nodes."""
+        try:
+            places = CanvasLayoutArranger.s_Arrange(
+                ["input", "gate", "gate", "node-gate", "unknown_node", "output"]
+            )
+            assert "node-unknown_node" not in places
+            assert len(places) == len(CanvasLayoutConstants.DEFAULT_NODE_POSITIONS)
+            assert places["node-input"] == self.c_Place(0)
+            assert places["node-gate"] == self.c_Place(1)
+            assert places["node-output"] == self.c_Place(2)
+            assert not self.c_HasOverlap(places)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_signal_order_guards_non_list_fields_and_anchors_at_input(self) -> None:
+        """Non-list active_nodes or edges degrade safely instead of iterating characters."""
+        try:
+            assert CanvasLayoutUpgrader.c_SignalOrder({"active_nodes": "gate", "edges": 123}) == []
+            ordered = CanvasLayoutUpgrader.c_SignalOrder(
+                {
+                    "active_nodes": ["output", "gate", "input"],
+                    "edges": [
+                        {"source_id": "input", "target_id": "gate"},
+                        {"source_id": "gate", "target_id": "output"},
+                    ],
+                }
+            )
+            assert ordered == ["node-input", "node-gate", "node-output"]
         except Exception:
             raise
         finally:

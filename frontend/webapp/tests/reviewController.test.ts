@@ -2,9 +2,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ReviewConstants as RC } from '../src/review/ReviewConstants.ts';
-import { getDurationSec, onReviewKeydown, releaseAudio, review, selectTake } from '../src/review/reviewController.ts';
+import {
+  deleteTake,
+  getDurationSec,
+  onReviewKeydown,
+  releaseAudio,
+  review,
+  seekTo,
+  selectTake,
+  toggleLoop,
+  togglePlay,
+} from '../src/review/reviewController.ts';
 
 const calls: string[] = [];
+const activeSources: Array<{ loop: boolean; stopped: boolean; startOffset: number }> = [];
 
 /** Just enough of the browser's audio for loading a take. */
 class FakeAudioContext {
@@ -14,6 +25,25 @@ class FakeAudioContext {
   createGain(): object {
     const gain = { value: 0, setValueAtTime: () => {}, setTargetAtTime: () => {} };
     return { gain, connect: () => {} };
+  }
+  createBufferSource(): object {
+    const src = {
+      buffer: null as unknown,
+      loop: false,
+      stopped: false,
+      startOffset: 0,
+      onended: null as (() => void) | null,
+      connect: () => {},
+      start: (_when?: number, offset?: number) => {
+        src.startOffset = offset ?? 0;
+      },
+      stop: () => {
+        src.stopped = true;
+      },
+      disconnect: () => {},
+    };
+    activeSources.push(src);
+    return src;
   }
   async decodeAudioData(data: ArrayBuffer): Promise<{ duration: number }> {
     return { duration: data.byteLength || 2 }; // a test tells takes apart by their size
@@ -28,9 +58,14 @@ class FakeAudioContext {
   }
 }
 
+const okResponse = (bytes: number): Response =>
+  ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(bytes) }) as Response;
+
 Object.assign(globalThis, {
   window: { AudioContext: FakeAudioContext },
-  fetch: async () => ({ arrayBuffer: async () => new ArrayBuffer(0) }),
+  fetch: async () => okResponse(0),
+  requestAnimationFrame: () => 1,
+  cancelAnimationFrame: () => {},
 });
 const TAKE = { recording_id: 'one', raw_audio_url: '/raw', processed_audio_url: '/proc' };
 
@@ -52,10 +87,9 @@ test('a take still loading when Compare is left is dropped', async () => {
 test('the late answer of a take does not replace the one chosen after it', async () => {
   const quick = globalThis.fetch;
   const held: (() => void)[] = [];
-  const answerOf = (bytes: number): Response => ({ arrayBuffer: async () => new ArrayBuffer(bytes) }) as Response;
   globalThis.fetch = async (url) => {
-    if (!String(url).startsWith('/slow')) return answerOf(3);
-    return new Promise((done) => held.push(() => done(answerOf(7))));
+    if (!String(url).startsWith('/slow')) return okResponse(3);
+    return new Promise((done) => held.push(() => done(okResponse(7))));
   };
   const first = selectTake({ recording_id: 'a', raw_audio_url: '/slow-raw', processed_audio_url: '/slow-proc' });
   await selectTake({ recording_id: 'b', raw_audio_url: '/raw', processed_audio_url: '/proc' });
@@ -63,6 +97,105 @@ test('the late answer of a take does not replace the one chosen after it', async
   assert.equal(await first, false);
   assert.equal(getDurationSec(), 3);
   globalThis.fetch = quick;
+});
+
+test('deleting the last take clears buffers and prevents playing deleted audio', async () => {
+  const prevFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => okResponse(5);
+    assert.equal(await selectTake(TAKE), true);
+    assert.equal(getDurationSec(), 5);
+
+    globalThis.fetch = async (url, init) => {
+      if (init && init.method === 'DELETE') return { ok: true, status: 200 } as Response;
+      if (String(url) === RC.API_RECORDINGS) {
+        return { ok: true, status: 200, json: async () => ({ data: { recordings: [] } }) } as Response;
+      }
+      return okResponse(5);
+    };
+
+    assert.equal(await deleteTake(TAKE.recording_id), true);
+    assert.equal(review.selectedTake, null);
+    assert.equal(getDurationSec(), 0);
+    assert.equal(review.durationSec, 0);
+    assert.equal(togglePlay(), false);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('switching takes clears prior buffers immediately before new buffers finish loading', async () => {
+  const prevFetch = globalThis.fetch;
+  const pending: (() => void)[] = [];
+  try {
+    globalThis.fetch = async () => okResponse(4);
+    assert.equal(await selectTake({ recording_id: 'first', raw_audio_url: '/a-raw', processed_audio_url: '/a-proc' }), true);
+    assert.equal(getDurationSec(), 4);
+
+    globalThis.fetch = async () => new Promise((resolve) => pending.push(() => resolve(okResponse(6))));
+    const switching = selectTake({ recording_id: 'second', raw_audio_url: '/b-raw', processed_audio_url: '/b-proc' });
+    assert.equal(getDurationSec(), 0);
+    assert.equal(review.durationSec, 0);
+    assert.equal(togglePlay(), false);
+
+    for (const resolve of pending) resolve();
+    assert.equal(await switching, true);
+    assert.equal(getDurationSec(), 6);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('rejected stale load from before leaving Compare does not wipe reloaded same take', async () => {
+  const prevFetch = globalThis.fetch;
+  const rejectFirst: ((reason: Error) => void)[] = [];
+  let attempt = 0;
+  try {
+    globalThis.fetch = async () => {
+      if (attempt === 0) {
+        return new Promise((_resolve, reject) => rejectFirst.push(reject));
+      }
+      return okResponse(9);
+    };
+
+    const firstLoad = selectTake(TAKE);
+    releaseAudio();
+    attempt = 1;
+    assert.equal(await selectTake(TAKE), true);
+    assert.equal(getDurationSec(), 9);
+
+    for (const reject of rejectFirst) reject(new Error('stale network failure'));
+    assert.equal(await firstLoad, false);
+    assert.equal(getDurationSec(), 9);
+    assert.equal(review.durationSec, 9);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('non-OK HTTP response fails take load and leaves buffers cleared', async () => {
+  const prevFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => okResponse(4);
+    assert.equal(await selectTake(TAKE), true);
+    assert.equal(getDurationSec(), 4);
+
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('/raw')) return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) } as Response;
+      return okResponse(4);
+    };
+    assert.equal(await selectTake(TAKE), false);
+    assert.equal(getDurationSec(), 0);
+
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('/proc')) return { ok: false, status: 500, arrayBuffer: async () => new ArrayBuffer(0) } as Response;
+      return okResponse(4);
+    };
+    assert.equal(await selectTake(TAKE), false);
+    assert.equal(getDurationSec(), 0);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
 });
 
 test('under an open dialog the Compare keys do nothing', () => {
@@ -74,4 +207,86 @@ test('under an open dialog the Compare keys do nothing', () => {
   onReviewKeydown(press);
   assert.equal(review.activeTrack, RC.TRACK_A);
   assert.equal(isKept, false);
+});
+
+test('Tab is not intercepted so focus navigation works freely', () => {
+  let isPrevented = false;
+  const tabPress = {
+    key: 'Tab',
+    code: 'Tab',
+    shiftKey: false,
+    target: null,
+    preventDefault: () => (isPrevented = true),
+  } as unknown as KeyboardEvent;
+  const shiftTabPress = {
+    key: 'Tab',
+    code: 'Tab',
+    shiftKey: true,
+    target: null,
+    preventDefault: () => (isPrevented = true),
+  } as unknown as KeyboardEvent;
+  review.activeTrack = RC.TRACK_A;
+  onReviewKeydown(tabPress);
+  assert.equal(isPrevented, false);
+  assert.equal(review.activeTrack, RC.TRACK_A);
+  onReviewKeydown(shiftTabPress);
+  assert.equal(isPrevented, false);
+  assert.equal(review.activeTrack, RC.TRACK_A);
+});
+
+test('T toggles between Track A and Track B unless suppressed by a dialog or popover', () => {
+  let isPrevented = false;
+  const togglePress = {
+    key: 't',
+    code: 'KeyT',
+    target: null,
+    preventDefault: () => (isPrevented = true),
+  } as unknown as KeyboardEvent;
+  review.activeTrack = RC.TRACK_A;
+  onReviewKeydown(togglePress);
+  assert.equal(review.activeTrack, RC.TRACK_B);
+  assert.equal(isPrevented, false);
+  onReviewKeydown(togglePress);
+  assert.equal(review.activeTrack, RC.TRACK_A);
+  onReviewKeydown(togglePress, true);
+  assert.equal(review.activeTrack, RC.TRACK_A);
+});
+
+test('playback, seeking with clamping, and loop toggling stay synchronized', async () => {
+  const prevFetch = globalThis.fetch;
+  try {
+    activeSources.length = 0;
+    review.isLooping = false;
+    globalThis.fetch = async () => okResponse(10);
+    assert.equal(await selectTake(TAKE), true);
+    assert.equal(getDurationSec(), 10);
+
+    assert.equal(seekTo(3.5), true);
+    assert.equal(review.positionSec, 3.5);
+    assert.equal(seekTo(-2), true);
+    assert.equal(review.positionSec, 0);
+    assert.equal(seekTo(99), true);
+    assert.equal(review.positionSec, 10);
+
+    assert.equal(seekTo(2.5), true);
+    assert.equal(togglePlay(), true);
+    assert.equal(review.isPlaying, true);
+    assert.equal(activeSources.length, 2);
+    assert.equal(activeSources[0].startOffset, 2.5);
+    assert.equal(activeSources[1].startOffset, 2.5);
+
+    assert.equal(toggleLoop(), true);
+    assert.equal(review.isLooping, true);
+    assert.equal(activeSources[0].loop, true);
+    assert.equal(activeSources[1].loop, true);
+
+    assert.equal(togglePlay(), false);
+    assert.equal(review.isPlaying, false);
+    assert.equal(activeSources[0].stopped, true);
+    assert.equal(activeSources[1].stopped, true);
+  } finally {
+    review.isLooping = false;
+    releaseAudio();
+    globalThis.fetch = prevFetch;
+  }
 });

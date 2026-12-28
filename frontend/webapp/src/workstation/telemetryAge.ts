@@ -2,16 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, ref, type ComputedRef } from 'vue';
 import { TELEMETRY_AGE_CHECK_MS, TELEMETRY_STALE_MS } from '../constants/pollingConstants';
 import { usePolling } from './polling';
-import { isTelemetryFresh } from './telemetryFreshness';
+import { isTelemetryFresh, updateVisibilityGrace } from './telemetryFreshness';
 
 /** True while packets keep coming. */
 export function useTelemetryFreshness(packetMs: () => number): ComputedRef<boolean> {
   const nowMs = ref(performance.now());
   const shownMs = ref(0);
+  let wasFreshWhenHidden = false;
   function onVisibility(): void {
-    if (document.hidden) return;
-    shownMs.value = performance.now();
-    nowMs.value = shownMs.value;
+    const now = performance.now();
+    const next = updateVisibilityGrace(document.hidden, packetMs(), now, TELEMETRY_STALE_MS, wasFreshWhenHidden);
+    wasFreshWhenHidden = next.wasFreshWhenHidden;
+    if (next.shownMs !== null) shownMs.value = next.shownMs;
+    if (!document.hidden) nowMs.value = now;
   }
   usePolling(() => (nowMs.value = performance.now()), TELEMETRY_AGE_CHECK_MS);
   onMounted(() => document.addEventListener('visibilitychange', onVisibility));

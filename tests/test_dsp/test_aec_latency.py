@@ -105,3 +105,16 @@ class TestEchoCancellationLatency:
             raise
         finally:
             pass
+
+    def test_reset_restores_framed_latency_after_128_sample_block(self) -> None:
+        """m_reset restores the default framed latency after an unframed 128-sample block."""
+        try:
+            node = self.c_MakeNode(True, 18.0, True)
+            assert self.c_MeasureClick(node, self.FIFO) == self.OVERLAP
+            assert node.m_get_latency_samples() == self.OVERLAP
+            assert node.m_reset() is True
+            assert node.m_get_latency_samples() == self.FIFO + self.OVERLAP
+        except Exception:
+            raise
+        finally:
+            pass

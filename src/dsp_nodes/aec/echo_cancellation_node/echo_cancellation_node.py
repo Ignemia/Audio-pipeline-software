@@ -71,14 +71,11 @@ class EchoCancellationNode(
             self.__m_post: SpectralPostFilterService = SpectralPostFilterService(
                 sample_rate=sample_rate
             )
-            self.__m_framer: AudioHopFramer = AudioHopFramer(
-                hop_size=AecConstants.PBFDAF_BLOCK_SIZE
-            )
-            self.__m_was_active: bool = False
-            self.__m_is_framed: bool = True  # last block went through the hop FIFO
-
             cap = AecConstants.INITIAL_SCRATCH_CAPACITY
             hop = AecConstants.PBFDAF_BLOCK_SIZE
+            self.__m_framer: AudioHopFramer = AudioHopFramer(hop_size=hop)
+            self.__m_was_active: bool = False
+            self.__m_is_framed: bool = True  # last block went through the hop FIFO
             self.__m_ref_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_ref_len: int = 0
             self.__m_ref_active: bool = False
@@ -296,6 +293,7 @@ class EchoCancellationNode(
             self.__m_ref_len = 0
             self.__m_ref_active = False
             self.__m_was_active = False
+            self.__m_is_framed = True
             return True
         except Exception:
             return False

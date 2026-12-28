@@ -2,6 +2,7 @@
 
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -97,10 +98,11 @@ class TestLaunchMigration:
         try:
             old = Save_Old_Settings(user_folder)
 
-            def Fail(*_args: object) -> bool:
+            def Fail_Write(*_unused_args: object) -> bool:
+                """Simulate a read-only target directory."""
                 raise OSError("read only")
 
-            monkeypatch.setattr(AtomicFileWriter, "s_Write", staticmethod(Fail))
+            monkeypatch.setattr(AtomicFileWriter, "s_Write", staticmethod(Fail_Write))
             assert self.s_Location(user_folder) == (old / SETTINGS).resolve()
         except Exception:
             raise
@@ -139,20 +141,110 @@ class TestLaunchMigration:
             Save_Old_Settings(user_folder)
             logged: list[tuple[str, str]] = []
 
-            def Record(level: str) -> staticmethod:
+            def Make_Logger(level: str) -> Callable[..., bool]:
                 """Return a stand-in for one level of the runtime log."""
-                return staticmethod(lambda message, *_a, **_k: logged.append((level, message)))
 
-            def Fail(*_args: object) -> bool:
+                def Log_Message(
+                    message: str, *_unused_args: object, **_unused_kwargs: object
+                ) -> bool:
+                    """Append logged level and message to the captured list."""
+                    logged.append((level, message))
+                    return True
+
+                return Log_Message
+
+            def Fail_Write(*_unused_args: object) -> bool:
+                """Simulate a read-only target directory."""
                 raise OSError("read only")
 
-            monkeypatch.setattr(RuntimeLog, "s_Info", Record("info"))
-            monkeypatch.setattr(RuntimeLog, "s_Error", Record("error"))
+            monkeypatch.setattr(RuntimeLog, "s_Info", staticmethod(Make_Logger("info")))
+            monkeypatch.setattr(RuntimeLog, "s_Error", staticmethod(Make_Logger("error")))
             if fails:
-                monkeypatch.setattr(AtomicFileWriter, "s_Write", staticmethod(Fail))
+                monkeypatch.setattr(AtomicFileWriter, "s_Write", staticmethod(Fail_Write))
             self.s_Location(user_folder)
             assert [level for level, _ in logged] == ["error" if fails else "info"]
             assert logged[0][1] in capsys.readouterr().out
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_unreadable_new_folder_without_old_settings_stays_on_new_folder(
+        self, user_folder: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """When former folder has no settings, an unreadable new folder does not fall back to it."""
+        try:
+            current = user_folder / SettingsSchemaConstants.APP_DIR_NAME
+            current.mkdir(parents=True)
+            real_stat = Path.stat
+            real_lstat = Path.lstat
+
+            def Deny_Current(path: Path, *, follow_symlinks: bool = True) -> object:
+                """Simulate PermissionError on every path under SimplyVoice."""
+                try:
+                    if path.is_relative_to(current):
+                        raise PermissionError(f"Access is denied: {path}")
+                    return real_stat(path, follow_symlinks=follow_symlinks)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            def Deny_Current_Lstat(path: Path) -> object:
+                """Simulate PermissionError on lstat for every path under SimplyVoice."""
+                try:
+                    if path.is_relative_to(current):
+                        raise PermissionError(f"Access is denied: {path}")
+                    return real_lstat(path)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            with monkeypatch.context() as patch:
+                patch.setattr(Path, "stat", Deny_Current)
+                patch.setattr(Path, "lstat", Deny_Current_Lstat)
+                chosen_path = self.s_Location(user_folder)
+            assert chosen_path == (current / SETTINGS).resolve()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_marker_write_failure_logs_warning_and_uses_new_folder(
+        self,
+        user_folder: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """A StatusCode.WARNING from marker failure logs via RuntimeLog.s_Warning and uses new."""
+        try:
+            Save_Old_Settings(user_folder)
+            original_write = AtomicFileWriter.s_Write
+            warnings_logged: list[str] = []
+
+            def Fail_On_Marker(target: Path, payload: bytes, temp: Path | None = None) -> bool:
+                """Fail only when writing the copied-from-former-name marker."""
+                if target.name == StorageConstants.FOLDER_COPIED_MARKER:
+                    raise OSError("marker locked")
+                return original_write(target, payload, temp)
+
+            def Capture_Warning(
+                message: str, *_unused_args: object, **_unused_kwargs: object
+            ) -> bool:
+                """Record warning messages sent to RuntimeLog.s_Warning."""
+                warnings_logged.append(message)
+                return True
+
+            with monkeypatch.context() as patch:
+                patch.setattr(AtomicFileWriter, "s_Write", staticmethod(Fail_On_Marker))
+                patch.setattr(RuntimeLog, "s_Warning", staticmethod(Capture_Warning))
+                chosen_path = self.s_Location(user_folder)
+            expected = (user_folder / SettingsSchemaConstants.APP_DIR_NAME / SETTINGS).resolve()
+            assert chosen_path == expected
+            assert len(warnings_logged) == 1
+            assert "could not be marked" in warnings_logged[0]
+            assert warnings_logged[0] in capsys.readouterr().out
         except Exception:
             raise
         finally:

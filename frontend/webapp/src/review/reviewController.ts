@@ -32,6 +32,7 @@ let offsetSec = 0;
 let startCtxTime = 0;
 let rafId: number | null = null;
 let releaseCount = 0; // a take that is still loading when Compare is left is dropped
+let loadSerial = 0; // monotonic id invalidating stale take loads even for the same recording_id
 
 function ensureAudioContext(): AudioContext {
   if (!audioCtx) {
@@ -67,6 +68,7 @@ export async function refreshTakes(preferredId: string | null = null): Promise<b
     if (list.length === 0) {
       review.selectedTake = null;
       stopPlayback(true);
+      clearLoadedAudio();
       return true;
     }
     const targetId = preferredId || (review.selectedTake && review.selectedTake.recording_id);
@@ -86,6 +88,7 @@ export async function deleteTake(recId: string): Promise<boolean> {
     if (res.ok) {
       if (review.selectedTake && review.selectedTake.recording_id === recId) {
         stopPlayback(true);
+        clearLoadedAudio();
         review.selectedTake = null;
       }
       await refreshTakes();
@@ -98,9 +101,20 @@ export async function deleteTake(recId: string): Promise<boolean> {
 
 const isChosen = (take: RecordingTake): boolean => review.selectedTake?.recording_id === take.recording_id;
 
+function clearLoadedAudio(): void {
+  loadSerial += 1;
+  rawBuffer = null;
+  procBuffer = null;
+  offsetSec = 0;
+  updateTimeReadout();
+  renderWaveforms();
+}
+
 export async function selectTake(take: RecordingTake): Promise<boolean> {
   stopPlayback(true);
+  clearLoadedAudio();
   review.selectedTake = take;
+  const serial = loadSerial;
   const visit = releaseCount;
   const ctx = ensureAudioContext();
   try {
@@ -108,9 +122,12 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
       fetch(String(take.raw_audio_url), { cache: 'no-store' }),
       fetch(String(take.processed_audio_url), { cache: 'no-store' }),
     ]);
+    if (!rawResp.ok || !procResp.ok) {
+      throw new Error(`Failed to fetch take audio (${rawResp.status}/${procResp.status})`);
+    }
     const [rawArr, procArr] = await Promise.all([rawResp.arrayBuffer(), procResp.arrayBuffer()]);
     const [rawBuf, procBuf] = await Promise.all([ctx.decodeAudioData(rawArr), ctx.decodeAudioData(procArr)]);
-    if (!isChosen(take) || visit !== releaseCount) return false; // another take was chosen, or Compare was left
+    if (serial !== loadSerial || visit !== releaseCount || !isChosen(take)) return false;
     rawBuffer = rawBuf;
     procBuffer = procBuf;
     offsetSec = 0;
@@ -119,9 +136,10 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
     setActiveTrack(review.activeTrack);
     return true;
   } catch {
-    if (!isChosen(take)) return false;
+    if (serial !== loadSerial || visit !== releaseCount || !isChosen(take)) return false;
     rawBuffer = null;
     procBuffer = null;
+    offsetSec = 0;
     updateTimeReadout();
     renderWaveforms();
     return false;
@@ -222,9 +240,7 @@ export function stopPlayback(resetToZero: boolean): boolean {
 export function releaseAudio(): void {
   releaseCount += 1;
   stopPlayback(true);
-  rawBuffer = null;
-  procBuffer = null;
-  updateTimeReadout();
+  clearLoadedAudio();
   if (audioCtx && audioCtx.state === 'running') void audioCtx.suspend();
 }
 
@@ -300,8 +316,7 @@ export function onReviewKeydown(e: KeyboardEvent, isUnderDialog = false): void {
     togglePlay();
   } else if (e.key === 'a' || e.key === 'A') setActiveTrack(RC.TRACK_A);
   else if (e.key === 'b' || e.key === 'B') setActiveTrack(RC.TRACK_B);
-  else if (e.code === 'Tab') {
-    e.preventDefault();
+  else if (e.key === 't' || e.key === 'T') {
     setActiveTrack(review.activeTrack === RC.TRACK_A ? RC.TRACK_B : RC.TRACK_A);
   } else if (e.key === 'l' || e.key === 'L') toggleLoop();
 }

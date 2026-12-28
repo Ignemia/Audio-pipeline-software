@@ -6,6 +6,7 @@ const MS_PER_DAY = 86_400_000;
 
 /** Minutes, seconds and hundredths, such as 0:04.84. */
 export function formatTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00.00';
   const hundredths = Math.round(sec * 100);
   const rest = (hundredths % 6000) / 100;
   return `${Math.floor(hundredths / 6000)}:${rest < 10 ? '0' : ''}${rest.toFixed(2)}`;

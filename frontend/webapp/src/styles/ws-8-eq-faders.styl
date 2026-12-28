@@ -1,7 +1,7 @@
 // Equalizer sliders: the same control as every other slider, one upright per band and a short one for the output gain.
 
-.ra-fader-slider-v,
-.ra-eq-output-slider {
+input[type=range].ra-fader-slider-v,
+input[type=range].ra-eq-output-slider {
   margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
@@ -21,7 +21,7 @@
 
 /* A band pushed to the bottom removes its range: the whole column turns red */
 
-.ra-fader-slider-v.is-extreme-low {
+input[type=range].ra-fader-slider-v.is-extreme-low {
   accent-color: token-mix('status-danger', 70%, 'text-dim');
 }
 

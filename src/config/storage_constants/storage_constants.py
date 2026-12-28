@@ -30,9 +30,13 @@ class StorageConstants:
     MSG_FOLDER_COPY_FAILED: str = (
         "Your settings could not be copied, so this run keeps using {old}"
     )
+    MSG_FOLDER_CHECK_FAILED: str = "The settings folder {new} could not be checked"
     MSG_FOLDER_CLEANUP_FAILED: str = (
         "The half-copied files {files} could not be removed from {new}. Delete them before the "
         "next start, or it uses them instead of your settings"
+    )
+    MSG_FOLDER_FILE_TOO_LARGE: str = (
+        "Settings folder file '{name}' exceeds 2 MiB size limit"
     )
     MSG_DIR_CREATED: str = "Settings directory ready"
     MSG_DIR_CREATE_ERR: str = "Unable to create config directory"

@@ -79,7 +79,7 @@ This document provides step-by-step manual testing verification procedures cover
    ```
 2. Observe terminal console output:
    ```
-   [Simply Voice] HTTP Server successfully started at http://127.0.0.1:8765 serving F:\Projects\Audio pipeline software\design\mockup
+   [Simply Voice] HTTP Server successfully started at http://127.0.0.1:8765 serving ...\frontend\webapp\dist
    [Simply Voice] Running in headless daemon mode (--no-gui). Press Ctrl+C to terminate.
    ```
 3. Open a browser and navigate to:
@@ -219,7 +219,7 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 10: Dual-Track A/B Recording & Side-by-Side Filter Review (Compare tab)
 
-**Objective**: Confirm recording automatically mutes live browser monitoring, captures sample-aligned Raw Mic + Selected Monitor WAV tracks, and opens cleanly in the Compare tab.
+**Objective**: Confirm recording keeps live monitoring playing, captures sample-aligned Raw Mic + Selected Monitor WAV tracks, and opens cleanly in the Compare tab.
 
 ### Steps:
 1. Select an individual filter (or Master Output). Optional: open `Mic Input` or `Graphic EQ` and tweak gain/trim or bypass state so A and B differ audibly, then click **OK**.
@@ -230,7 +230,7 @@ Run the DSP contract test suite:
 6. Click the **Open in Compare ↗** link in the toast (or open the **Compare** tab: `http://127.0.0.1:8765/#compare`).
 7. In Compare:
    - Inspect **Track A — Raw Microphone Input** (left cyan waveform) next to **Track B — Selected Monitor Output** (right emerald waveform).
-   - Click **Play** (or press `Space`), switch **Loop** on (`L`), and press **`Tab`** (or `A` / `B`) to toggle seamlessly between Raw and Filtered mid-playback.
+   - Click **Play** (or press `Space`), switch **Loop** on (`L`), and press **`T`** (or `A` / `B`) to toggle seamlessly between Raw and Filtered mid-playback.
    - Click anywhere on either waveform to seek both playheads in lockstep.
    - Verify Peak dBFS, RMS dBFS, Peak/RMS Deltas, Aligned Frame Count, and the Captured Pipeline Snapshot panel.
    - Optionally click `×` on a take card in the left list to test clean deletion.
@@ -238,7 +238,7 @@ Run the DSP contract test suite:
 
 ### Expected Results:
 - Both waveforms align identically sample-for-sample with zero playhead drift.
-- Pressing `A` / `B` / `Tab` switches smoothly without audible pops.
+- Pressing `A` / `B` / `T` switches smoothly without audible pops.
 - Saved files live under `recordings/` (git-ignored) and disappear cleanly when deleted.
 
 ---
@@ -515,7 +515,7 @@ Run the DSP contract test suite:
 3. Select the cable. The status turns `Streaming · buffer ≈20 ms · drift … · dropouts 0`. In Discord, OBS or Zoom (or Windows Sound → Recording → the cable's virtual microphone → Listen), select the matching virtual microphone and speak: the processed voice arrives.
 4. Speak for 5 minutes. `dropouts` stays at 0 or near 0 and the drift settles to a small constant.
 5. Click **＋ Add a new virtual input…**. The large yellow notice is shown. Click a recording device: the red explanation and confirm button appear. Cancel. Click a playback device: it is flagged, selected, and shown as a chip with ✕. Click ✕: it disappears and the destination returns to None if it was selected.
-6. **Settings → Monitor Output Target → Directly from the server**: pick your headphones press **OK** and then the headphones button. `ON (SERVER)` appears above the button and you hear yourself on the headphones. Close the browser tab: the monitor keeps playing.
+6. **Settings → Monitor Output Target → Directly from the server**: pick your headphones, press **OK**, and then the headphones button. `ON (SERVER)` appears above the button and you hear yourself on the headphones. Close the browser tab: the monitor keeps playing.
 7. With the browser monitor on and the cable streaming, press the record button. The monitor keeps playing, the cable keeps streaming, and the take saves normally.
 8. While streaming, disable the cable device in Windows (Sound → Playback → Disable). Within about 2 s the status turns red (`The device stopped the stream…`). Re-enable it and wait without pressing anything: streaming resumes on its own within about 30 s (automatic reconnect; **↻ Reconnect**, shown while the stream is stopped, does it at once). Disable it again and restart the server: the status shows `Device not found` with the restart hint and no **↻ Reconnect** button. Re-enable it and restart the server: streaming resumes on its own.
 9. AEC → reference device list: virtual inputs are not offered.
@@ -627,7 +627,7 @@ Run the DSP contract test suite:
 1. Open **Compressor**, pick the preset **Uniform Vocal**, click **OK**.
 2. Click the **Compressor** card again. While its popup is open it is the auditioned node (Track B records the audio right after it).
 3. Click **Rec Solo A/B** in the popup header, then say one sentence in a **whisper**, one at **normal** volume and one **loudly** (about 10 s in total). Click the button again (**Stop**).
-4. Click **Compare ↗** (**Compare** tab) and play the take; switch between A and B with `Tab`.
+4. Click **Compare ↗** (**Compare** tab) and play the take; switch between A and B with `T`.
 
 **B. Limiter A/B (Raw vs. Limited)**
 5. Open the **Limiter**, pick **Gamer Scream Shield** (ceiling **-1.0 dBFS**), click **OK**.
@@ -777,7 +777,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 4. On **Stats**, speak: the numbers move. Switch a node off: its numbers become a dash.
 5. On **Settings**, change a value, look at another tab and come back: the change waits. **Cancel** discards it, **OK** keeps it.
 
-6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Lookahead** in the Speech Gate raises it by the same amount within 5 seconds. **Settings**, **Set up for what I do…** shows the same number. Resting the mouse on a name in **Stats** explains it.
+6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Lookahead** in the Speech Gate raises it by the same amount within 5 seconds. In **Settings**, **Set up for what I do…**, once a usage profile is selected/applied, `#profile-delay` shows the same number. Resting the mouse on a name in **Stats** explains it.
 
 **Part C, nodes and the right-click menu** (Task GUI-003)
 
@@ -788,7 +788,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 **Part D, compare a real take** (Task GUI-004)
 
 10. Switch monitoring on, record a few seconds with the round record button and open **Compare**.
-11. Press **Play**: the monitor pauses while the take plays. `A`, `B`, `Tab`, `Space` and `L` work. Open the **Graph view**: playback stops and the monitor comes back.
+11. Press **Play**: the monitor pauses while the take plays. `A`, `B`, `T`, `Space` and `L` work. Open the **Graph view**: playback stops and the monitor comes back.
 12. Open `http://127.0.0.1:8765/review.html`: it lands on the **Compare** tab.
 
 ### Observed Verification Notes

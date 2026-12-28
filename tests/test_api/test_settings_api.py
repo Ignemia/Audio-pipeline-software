@@ -9,9 +9,10 @@ from main import (
     ApplicationLauncher,
     CliArgumentParserService,
 )
-from src.api import ApiResponseKeys
+from src.api import ApiResponseKeys, EngineControlController, MimeTypeCatalog
 from src.audio import DeviceDiscoveryService
 from src.config import SettingsJsonKeys
+from src.dsp_core import ServiceResult
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.persistent_api_harness import PersistentApiHarness
@@ -225,6 +226,48 @@ class TestSettingsPersistenceApi:
             finally:
                 assert launcher.m_stop().m_is_ok()
             assert (cfg_dir / "settings.json").exists() is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_voice_delay_ms_omitted_when_callback_missing_or_errors(self, tmp_path: Path) -> None:
+        """GET /api/state omits voice_delay_ms when the delay callback is None or returns error."""
+        harness = PersistentApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            code, state_without_cb = harness.m_request_json("GET", "/api/state")
+            assert code == 200
+            assert ApiResponseKeys.VOICE_DELAY_MS not in state_without_cb["data"]
+
+            def Failing_Delay() -> ServiceResult[float]:
+                """Return an error result simulating an unreadable voice delay."""
+                return ServiceResult.s_Err("delay unavailable")
+
+            controller = EngineControlController(
+                harness.m_engine,
+                DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+                harness.m_pipeline,
+                harness.m_recorder,
+                harness.m_browser_stream,
+                get_voice_delay_ms=Failing_Delay,
+            )
+            state_res = controller.m_get_state({}, {})
+            assert state_res.m_is_ok()
+            payload = state_res.m_get_data()
+            assert isinstance(payload, dict)
+            assert ApiResponseKeys.VOICE_DELAY_MS not in payload
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()
+
+    def test_mime_type_catalog_woff2_and_txt(self) -> None:
+        """MimeTypeCatalog returns font/woff2 for .woff2 and UTF-8 text/plain for .txt."""
+        try:
+            assert MimeTypeCatalog.s_GetMimeForExtension(".woff2") == "font/woff2"
+            assert MimeTypeCatalog.s_GetMimeForExtension(".WOFF2") == "font/woff2"
+            assert MimeTypeCatalog.s_GetMimeForExtension(".txt") == "text/plain; charset=utf-8"
+            assert MimeTypeCatalog.s_GetMimeForExtension(".TXT") == "text/plain; charset=utf-8"
         except Exception:
             raise
         finally:
