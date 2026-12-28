@@ -86,7 +86,6 @@ class TestAudioEngineService:
             pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(256), dtype="<f4")
             np.testing.assert_allclose(pcm, 0.25, atol=1e-5)
 
-            browser_stream.m_set_recording_mute(True)
             assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
             before_blocks = engine.m_get_blocks_processed()
             for _ in range(4):
@@ -95,12 +94,13 @@ class TestAudioEngineService:
             deadline = time.monotonic() + 2.0
             while (
                 engine.m_get_blocks_processed() < before_blocks + 4
-                and time.monotonic() < deadline
-            ):
+                or not browser_stream.m_drop_stale_and_check_chunk(768)
+            ) and time.monotonic() < deadline:
                 time.sleep(0.005)
 
-            muted_pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(256), dtype="<f4")
-            np.testing.assert_array_equal(muted_pcm, np.zeros(256, dtype="<f4"))
+            # The monitor keeps playing while a take is recorded (256 samples were left).
+            live_pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(768), dtype="<f4")
+            np.testing.assert_allclose(live_pcm[256:], 0.5, atol=1e-5)
 
             manifest = recorder.m_stop_recording().m_get_data()
             assert manifest is not None

@@ -105,7 +105,6 @@ class ImplementedEnvApiHarness:
                 recorder=self.m_recorder,
                 engine=self.m_engine,
                 pipeline=self.m_pipeline,
-                browser_stream=self.m_browser_stream,
                 discovery=self.m_discovery,
             )
             HealthController(self.m_engine).m_register_routes(self.m_router)

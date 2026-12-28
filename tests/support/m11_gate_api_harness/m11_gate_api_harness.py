@@ -117,7 +117,6 @@ class M11GateApiHarness:
                 recorder=self.m_recorder,
                 engine=self.m_engine,
                 pipeline=self.m_pipeline,
-                browser_stream=self.m_browser_stream,
             )
             self.m_missing_model: str = str(cfg_dir / "absent" / "silero_vad.onnx")
             HealthController(

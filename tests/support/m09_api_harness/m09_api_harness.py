@@ -104,7 +104,6 @@ class M09ApiHarness:
                 recorder=self.m_recorder,
                 engine=self.m_engine,
                 pipeline=self.m_pipeline,
-                browser_stream=self.m_browser_stream,
             )
             HealthController(self.m_engine).m_register_routes(self.m_router)
             DeviceController(

@@ -156,11 +156,6 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 chunk_hdr = f"{len(pcm_bytes):X}\r\n".encode("ascii")
                 self.wfile.write(chunk_hdr + pcm_bytes + b"\r\n")
                 self.wfile.flush()
-                if stream_svc.m_is_muted_for_recording():
-                    time.sleep(
-                        float(stream_svc.m_get_chunk_frames())
-                        / float(stream_svc.m_get_sample_rate())
-                    )
             try:
                 self.wfile.write(AudioStreamConstants.CHUNK_TERMINATOR)
                 self.wfile.flush()

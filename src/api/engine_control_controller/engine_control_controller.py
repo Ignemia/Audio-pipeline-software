@@ -139,9 +139,7 @@ class EngineControlController(BaseApiController):
                     self.__m_engine.m_get_loopback_service().m_get_status_dict()
                 ),
                 ApiResponseKeys.MONITOR_STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
-                ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: (
-                    self.__m_browser_stream.m_is_muted_for_recording()
-                ),
+                ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: False,
                 ApiResponseKeys.RECORDER_STATUS: self.__m_recorder.m_get_status().value,
                 ApiResponseKeys.IS_RECORDING: self.__m_recorder.m_is_recording(),
                 ApiResponseKeys.AUDITION: self.__m_pipeline.m_get_audition_selection().m_to_dict(),

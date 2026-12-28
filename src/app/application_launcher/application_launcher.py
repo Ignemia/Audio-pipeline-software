@@ -148,7 +148,6 @@ class ApplicationLauncher:
                 recorder=self.m_recorder,
                 engine=self.__m_engine,
                 pipeline=self.__m_pipeline,
-                browser_stream=self.__m_browser_stream,
                 discovery=self.__m_discovery,
             )
             # One write gate for routing writes, settings replace/reset/import, device refresh

@@ -11,7 +11,6 @@ from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.audio import (
     AudioEngineService,
-    BrowserAudioStreamService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
     RecordingManifest,
@@ -33,15 +32,13 @@ class RecordingController(BaseApiController):
         recorder: DualTrackRecorderService,
         engine: AudioEngineService,
         pipeline: AudioPipelineService,
-        browser_stream: BrowserAudioStreamService,
         discovery: DeviceDiscoveryService | None = None,
     ) -> None:
-        """Bind dual-track recorder, engine, pipeline, monitor stream, and device discovery."""
+        """Bind dual-track recorder, engine, pipeline, and device discovery."""
         try:
             self.__m_recorder: DualTrackRecorderService = recorder
             self.__m_engine: AudioEngineService = engine
             self.__m_pipeline: AudioPipelineService = pipeline
-            self.__m_browser_stream: BrowserAudioStreamService = browser_stream
             self.__m_discovery: DeviceDiscoveryService | None = discovery
         except Exception:
             raise
@@ -133,7 +130,7 @@ class RecordingController(BaseApiController):
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Suppress live page monitoring, ensure mic engine runs, and capture Raw+Selected."""
+        """Ensure the mic engine runs and capture Raw+Selected; the live monitor keeps playing."""
         try:
             if not self.__m_engine.m_is_running():
                 start_eng = self.__m_engine.m_start()
@@ -156,8 +153,6 @@ class RecordingController(BaseApiController):
             if isinstance(payload.get(ApiResponseKeys.NOTE), str):
                 params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
 
-            # The live monitor keeps playing while A/B recording runs.
-            self.__m_browser_stream.m_set_recording_mute(False)
             audition = self.__m_pipeline.m_get_audition_selection()
             res = self.__m_recorder.m_start_recording(
                 audition=audition,
@@ -167,7 +162,6 @@ class RecordingController(BaseApiController):
             )
             rec_id = res.m_get_data()
             if res.m_is_err() or rec_id is None:
-                self.__m_browser_stream.m_set_recording_mute(False)
                 return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
 
             return ServiceResult.s_Ok(
@@ -179,7 +173,6 @@ class RecordingController(BaseApiController):
                 res.m_get_message(),
             )
         except Exception as exc:
-            self.__m_browser_stream.m_set_recording_mute(False)
             return ServiceResult.s_Err(f"Failed to start recording: {exc}")
         finally:
             pass
@@ -209,13 +202,11 @@ class RecordingController(BaseApiController):
                 aec_avg_erle_db=aec_erle,
                 loopback_device_name=loopback_name,
             )
-            self.__m_browser_stream.m_set_recording_mute(False)
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:
                 return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
             return ServiceResult.s_Ok(self.__m_to_payload(manifest), res.m_get_message())
         except Exception as exc:
-            self.__m_browser_stream.m_set_recording_mute(False)
             return ServiceResult.s_Err(f"Failed to stop recording: {exc}")
         finally:
             pass
