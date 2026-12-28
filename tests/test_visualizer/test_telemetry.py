@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.audio import RingBufferMetrics
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import (
     PipelineTelemetryKeys,
@@ -91,6 +92,30 @@ class TestTelemetryQueueAndCollector:
             )
             assert snap[PipelineTelemetryKeys.AUDITION_LABEL] == "Solo (gate)"
             assert "gate" in snap[PipelineTelemetryKeys.NODE_METRICS]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_ring_metrics_are_read_only_when_a_packet_goes_out(self) -> None:
+        """Building the ring metrics costs work on the DSP worker: not once per block."""
+        try:
+            collector = TelemetryCollectorService(emit_interval_ms=60_000.0)
+            reads: list[int] = []
+
+            def read_ring_metrics() -> dict[str, RingBufferMetrics]:
+                """Count the reads and report one ring with three overruns."""
+                reads.append(1)
+                return {"ring": RingBufferMetrics(1024, 0, 3, 0)}
+
+            buf = np.zeros(128, dtype=np.float32)
+            emitted = [
+                collector.m_collect_cycle(buf, buf, 1000, (), read_ring_metrics)
+                for _ in range(3)
+            ]
+
+            assert emitted == [True, False, False]
+            assert len(reads) == 1
         except Exception:
             raise
         finally:

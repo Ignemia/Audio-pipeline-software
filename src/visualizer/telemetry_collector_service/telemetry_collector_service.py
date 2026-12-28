@@ -16,6 +16,8 @@ from src.visualizer.telemetry_constants import TelemetryConstants
 from src.visualizer.telemetry_spsc_queue import TelemetrySpscQueue
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from src.audio import RingBufferMetrics
 
 
@@ -74,7 +76,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         output_buffer: np.ndarray,
         total_dsp_ns: int,
         executed_nodes: tuple[AudioNode, ...] | list[AudioNode],
-        ring_metrics: dict[str, RingBufferMetrics] | None = None,
+        read_ring_metrics: Callable[[], dict[str, RingBufferMetrics]] | None = None,
         audition_label: str = AuditionConstants.LABEL_MASTER,
         force_emit: bool = False,
         audition_nodes: tuple[AudioNode, ...] | list[AudioNode] = (),
@@ -124,8 +126,8 @@ class TelemetryCollectorService(ITelemetryPacketSource):
 
             overruns = 0
             underruns = 0
-            if ring_metrics is not None:
-                for metric in ring_metrics.values():
+            if read_ring_metrics is not None:
+                for metric in read_ring_metrics().values():
                     overruns += metric.m_get_overrun_count()
                     underruns += metric.m_get_underrun_count()
 

@@ -39,7 +39,7 @@ def Audio_Process_Engine_Block(
     browser_stream: object,
     output_bus: HardwareOutputBus,
     telemetry: TelemetryCollectorService,
-    ring_metrics: dict[str, RingBufferMetrics],
+    read_ring_metrics: Callable[[], dict[str, RingBufferMetrics]],
 ) -> np.ndarray:
     """Pull mic+loopback audio, run DSP DAG, route monitor/recorder, and emit telemetry."""
     try:
@@ -80,7 +80,7 @@ def Audio_Process_Engine_Block(
             output_buffer=monitor_buf,
             total_dsp_ns=total_ns,
             executed_nodes=block_out.m_get_executed_nodes(),
-            ring_metrics=ring_metrics,
+            read_ring_metrics=read_ring_metrics,
             audition_label=block_out.m_get_audition_label(),
             audition_nodes=block_out.m_get_audition_nodes(),
         )

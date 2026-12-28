@@ -480,7 +480,7 @@ class AudioEngineService:
                         self.m_browser_stream,
                         self.m_output_bus,
                         self.m_telemetry,
-                        self.m_get_ring_metrics(),
+                        self.m_get_ring_metrics,
                     )
                     self.__m_blocks_processed += 1
                     self.__m_dsp_consecutive_errors = 0
