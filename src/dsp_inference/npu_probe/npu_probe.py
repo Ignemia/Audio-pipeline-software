@@ -4,6 +4,7 @@ import importlib
 import sys
 from collections.abc import Callable
 
+from src.dsp_core import DspLog
 from src.dsp_inference.inference_constants import InferenceConstants
 
 
@@ -41,7 +42,14 @@ class NpuProbe:
                         hardware = str(registry.QueryValueEx(device, "MatchingDeviceId")[0])
                         found.append((title, hardware.upper()))
             return tuple(found)
-        except Exception:
+        except FileNotFoundError:
+            return tuple(found)  # this computer has no such class or entry
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_NPU_LOOKUP_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
             return tuple(found)
         finally:
             pass

@@ -3,6 +3,7 @@
 import platform
 import sys
 
+from src.dsp_core import DspLog
 from src.dsp_inference.enums import GpuVendor, InferenceDevice, InferenceDeviceKey
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_adapter_probe import GpuAdapterProbe
@@ -114,7 +115,12 @@ class InferenceDeviceCatalog:
                     )
                 )
             return cards
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_DEVICES_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
             return []
         finally:
             pass
@@ -144,7 +150,12 @@ class InferenceDeviceCatalog:
                     )
                 )
             return tuple(found)
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_DEVICES_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
             return (InferenceDeviceInfo.s_Processor(),)
         finally:
             pass

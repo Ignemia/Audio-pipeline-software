@@ -22,6 +22,10 @@ class InferenceConstants:
     MSG_DML_INACTIVE: str = "DirectML did not take the session (it would run on the CPU)"
     MSG_UNKNOWN_MODEL: str = "Model id not found"
 
+    MSG_ADAPTERS_FAILED: str = "The graphics cards could not be read"
+    MSG_NPU_LOOKUP_FAILED: str = "The list of NPUs could not be read"
+    MSG_DEVICES_FAILED: str = "The devices of this computer could not be listed"
+
     KEY_CARD_PREFIX: str = "gpu-"
     NAME_PROCESSOR: str = "Processor"
     NAME_APPLE: str = "Mac graphics"

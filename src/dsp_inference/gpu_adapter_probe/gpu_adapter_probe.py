@@ -4,6 +4,7 @@ import ctypes
 import sys
 from typing import Any
 
+from src.dsp_core import DspLog
 from src.dsp_inference.enums import GpuVendor
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
@@ -58,7 +59,12 @@ class GpuAdapterProbe:
                 f"{desc.VendorId:04x}-{desc.DeviceId:04x}-{desc.SubSysId:08x}",
                 GpuBusLocator.s_Locate(desc.LuidLow, desc.LuidHigh),
             )
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_ADAPTERS_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
             return None
         finally:
             pass
@@ -115,7 +121,12 @@ class GpuAdapterProbe:
                 if info is not None:
                     found.append(info)
             return GpuAdapterProbe.c_WithoutCopies(found)
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_ADAPTERS_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
             return GpuAdapterProbe.c_WithoutCopies(found)
         finally:
             ComMethodCaller.s_ReleaseCom(factory)
