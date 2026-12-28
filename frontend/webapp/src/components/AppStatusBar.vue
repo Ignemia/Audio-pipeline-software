@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { healthPillView, summarizeDspHealth } from '../workstation/dspHealthSummary';
 import { delayHelp } from '../workstation/statsView';
+import { filterTimeText, outputPeakText, voiceDelayText } from '../workstation/statusBarTexts';
 import { resetAuditionToMaster } from '../workstation/wsAudition';
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
@@ -19,9 +20,9 @@ const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'stre
       <span id="live-telemetry-text" class="ra-app-status__values">
         <template v-if="bridge.isOffline">{{ bridge.offlineText }}</template>
         <template v-else>
-          <span tabindex="0" :title="outputHelp" :aria-description="outputHelp">Output <b>{{ bridge.outputPeakText }}</b></span>
-          <span tabindex="0" :title="filterHelp" :aria-description="filterHelp">Filter time <b class="is-time">{{ bridge.dspTimeText }}</b></span>
-          <span id="voice-delay" tabindex="0" :title="totalHelp" :aria-description="totalHelp">Total delay <b class="is-time">{{ bridge.voiceDelayText }}</b></span>
+          <span tabindex="0" :title="outputHelp" :aria-description="outputHelp">Output <b>{{ outputPeakText(bridge.outputPeakDb) }}</b></span>
+          <span tabindex="0" :title="filterHelp" :aria-description="filterHelp">Filter time <b class="is-time">{{ filterTimeText(bridge.dspTimeUs) }}</b></span>
+          <span id="voice-delay" tabindex="0" :title="totalHelp" :aria-description="totalHelp">Total delay <b class="is-time">{{ voiceDelayText(bridge.voiceDelayMs) }}</b></span>
         </template>
       </span>
     </div>

@@ -6,6 +6,7 @@ import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
 const { bridge, globalState, popup } = await import('../src/workstation/wsState.ts');
 const { loadInitialState, refreshDspHealth } = await import('../src/workstation/wsBridge.ts');
 const { askForUsage, discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
+const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning } = await import('../src/workstation/wsGlobalPopup.ts');
 const { applyProfile } = await import('../src/workstation/profilesApi.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
@@ -129,11 +130,11 @@ test('loading the state leaves an open node dialog on its tab', async () => {
   assert.equal(popup.configMode, 'basic');
 });
 
-test('the total delay is rounded, and a dash while no sound runs', async () => {
+test('the total delay is taken over, and is unknown while no sound runs', async () => {
   answers['GET /api/state'] = { data: { voice_delay_ms: 98.6 } };
   await refreshDspHealth();
-  assert.equal(bridge.voiceDelayText, '99 ms');
+  assert.equal(voiceDelayText(bridge.voiceDelayMs), '99 ms');
   answers['GET /api/state'] = { data: { voice_delay_ms: 0 } };
   await refreshDspHealth();
-  assert.equal(bridge.voiceDelayText, '—');
+  assert.equal(voiceDelayText(bridge.voiceDelayMs), '—');
 });

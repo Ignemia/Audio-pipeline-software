@@ -63,12 +63,6 @@ function loudness(value: unknown): string {
   return numOrNull(value) === null ? NO_VALUE : lufsText(value);
 }
 
-/** The total delay of the voice for the status bar; the server sends 0 while no sound runs. */
-export function voiceDelayText(value: unknown): string {
-  const delayMs = num(value);
-  return delayMs > 0 ? `${Math.round(delayMs)} ms` : NO_VALUE;
-}
-
 /** What the total delay means, and why it is not complete while no virtual input is streaming. */
 export function delayHelp(isStreaming: boolean): string {
   const help = 'How much later your voice arrives than you speak: microphone, filters and virtual input together. '

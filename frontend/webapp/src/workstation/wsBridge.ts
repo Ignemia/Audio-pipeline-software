@@ -6,9 +6,8 @@ import type { EngineStatus } from '../types/engineStatus';
 import { HARDWARE_TIERS } from '../types/pipeline';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
-import { withMinusSign } from './minusSign';
+import { num } from './apiValues';
 import { fetchDenoiseStatus } from './denoiseApi';
-import { NO_VALUE, voiceDelayText } from './statsView';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { refillSettings } from './settingsSession';
 import { TelemetryStreamClient } from './telemetryStreamClient';
@@ -253,7 +252,7 @@ export async function loadInitialState(): Promise<boolean> {
     if (aud && Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
     if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
     bridge.isRecording = Boolean(data.is_recording);
-    bridge.voiceDelayText = voiceDelayText(data.voice_delay_ms);
+    bridge.voiceDelayMs = num(data.voice_delay_ms);
     applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
     syncPlayerFlag();
     return true;
@@ -323,13 +322,13 @@ async function reloadAfterRestart(): Promise<boolean> {
 async function applyHealthPoll(data: Record<string, unknown>): Promise<boolean> {
   noteEngineStatus(data.engine_status);
   noteGameWarning(data.settings);
-  bridge.voiceDelayText = voiceDelayText(data.voice_delay_ms);
+  bridge.voiceDelayMs = num(data.voice_delay_ms);
   return noteServerInstance(data.instance) ? reloadAfterRestart() : false;
 }
 
 /** Without an answer the last delay is no longer known to be true; it is typed into OBS. */
 function forgetVoiceDelay(): boolean {
-  bridge.voiceDelayText = NO_VALUE;
+  bridge.voiceDelayMs = 0;
   return false;
 }
 
@@ -351,12 +350,9 @@ export async function refreshDspHealth(): Promise<boolean> {
 export function applyTelemetryPacket(packet: Record<string, unknown>): boolean {
   bridge.latestTelemetry = packet;
   bridge.telemetryAtMs = performance.now();
-  const peakDb = typeof packet.output_peak_dbfs === 'number' ? packet.output_peak_dbfs.toFixed(1) : '-120.0';
-  const dspUs = typeof packet.total_dsp_us === 'number' ? packet.total_dsp_us : 0;
-  const dspText = dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
   bridge.isOffline = false;
-  bridge.outputPeakText = withMinusSign(`${peakDb} dB`);
-  bridge.dspTimeText = dspText;
+  bridge.outputPeakDb = typeof packet.output_peak_dbfs === 'number' ? packet.output_peak_dbfs : -120.0;
+  bridge.dspTimeUs = typeof packet.total_dsp_us === 'number' ? packet.total_dsp_us : 0;
   return true;
 }
 

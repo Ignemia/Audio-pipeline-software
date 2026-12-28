@@ -77,9 +77,9 @@ export const bridge = reactive({
   recCount: 0,
   isOffline: true, // until the first packet of the app
   offlineText: 'Offline',
-  outputPeakText: '',
-  dspTimeText: '',
-  voiceDelayText: '', // total delay, unlike dspTimeText
+  outputPeakDb: null as number | null,
+  dspTimeUs: null as number | null, // what the filters need for one block
+  voiceDelayMs: 0, // total delay; 0 while it is not known
   latestTelemetry: null as Record<string, unknown> | null,
   telemetryAtMs: 0, // performance.now() of the newest packet
   latestDspHealth: null as Record<string, unknown> | null,
