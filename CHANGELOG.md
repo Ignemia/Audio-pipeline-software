@@ -157,12 +157,6 @@ Findings and priorities: `docs/reviews/full_tree_review/` (branch `review/full-t
 - The presets that set up all filters at once now use the equalizer voice presets, in your pitch configuration.
 - The popup says when the curve or the spectrum is missing, and whether no live audio arrives or nobody speaks.
 
----
-
-# v0.1.0-pre-alpha.1 (2026-12-21) - first release
-
-Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
-
 ## Licence: AGPL-3.0-or-later for the Python version (2026-12-24)
 
 - The project moves from "Apache-2.0 OR MIT" to **AGPL-3.0-or-later**; earlier published versions keep their old terms. The planned Rust version will be closed source, bought once per major version, without DRM (`LICENSING.md`).
@@ -210,6 +204,12 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 - With `--test-env` the node is no longer locked; add it with **+ Add Filter**.
 - Wires no longer end beside their sockets after a node is added (`KD-062`).
 - Fixed before release: noise removal could stay off after an audio restart while a model was busy, and lost its GPU priority after its process crashed and came back.
+
+---
+
+# v0.1.0-pre-alpha.1 (2026-12-21) - first release
+
+Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
 
 ## Phases 1-3 completed and test samples replaced (2026-12-21)
 
