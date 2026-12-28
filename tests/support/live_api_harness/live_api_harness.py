@@ -51,7 +51,7 @@ class LiveApiHarness:
                 chunk_frames=256
             )
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
-                storage_dir=tmp_path
+                storage_dir=tmp_path, environment_mode=""
             )
             self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(
                 factory=ApiMockLoopbackFactory()

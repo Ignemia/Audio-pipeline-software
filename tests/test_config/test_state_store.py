@@ -214,7 +214,7 @@ class TestStateStoreAndHydrator:
                 pipeline=pipeline,
                 telemetry=TelemetryCollectorService(),
                 browser_stream=BrowserAudioStreamService(),
-                recorder=DualTrackRecorderService(storage_dir=tmp_path),
+                recorder=DualTrackRecorderService(storage_dir=tmp_path, environment_mode=""),
                 stream_factory=MockAudioStreamFactory(),
                 config=AudioEngineConfig(monitor_enabled=True),
             )
@@ -295,7 +295,7 @@ class TestStateStoreAndHydrator:
                 pipeline=pipeline,
                 telemetry=TelemetryCollectorService(),
                 browser_stream=BrowserAudioStreamService(),
-                recorder=DualTrackRecorderService(storage_dir=tmp_path),
+                recorder=DualTrackRecorderService(storage_dir=tmp_path, environment_mode=""),
                 stream_factory=MockAudioStreamFactory(),
             )
             hydrator = SettingsRuntimeHydrator(discovery, graph, pipeline, engine)
@@ -362,7 +362,7 @@ class TestStateStoreAndHydrator:
                 pipeline=pipeline,
                 telemetry=TelemetryCollectorService(),
                 browser_stream=BrowserAudioStreamService(),
-                recorder=DualTrackRecorderService(storage_dir=tmp_path),
+                recorder=DualTrackRecorderService(storage_dir=tmp_path, environment_mode=""),
                 stream_factory=MockAudioStreamFactory(),
             )
             hydrator = SettingsRuntimeHydrator(discovery, graph, pipeline, engine)

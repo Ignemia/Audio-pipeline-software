@@ -44,7 +44,7 @@ class TestAudioEngineService:
             pipeline = AudioPipelineService(graph_service=graph)
             telemetry = TelemetryCollectorService()
             browser_stream = BrowserAudioStreamService(chunk_frames=256)
-            recorder = DualTrackRecorderService(storage_dir=tmp_path)
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode="")
             factory = MockAudioStreamFactory()
             engine = AudioEngineService(
                 pipeline=pipeline,
@@ -151,7 +151,7 @@ class TestAudioEngineService:
             pipeline = AudioPipelineService(graph_service=graph)
             telemetry = TelemetryCollectorService()
             browser_stream = BrowserAudioStreamService(chunk_frames=256)
-            recorder = DualTrackRecorderService(storage_dir=tmp_path)
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode="")
 
             factory = SoundDeviceStreamFactory(sounddevice_module=FakeSoundDeviceModule())
             engine = AudioEngineService(

@@ -69,7 +69,7 @@ class TestBufferSizeAutoMatchIntegration:
             pipeline = AudioPipelineService(graph_service=graph)
             telemetry = TelemetryCollectorService()
             browser = BrowserAudioStreamService(chunk_frames=256)
-            recorder = DualTrackRecorderService(storage_dir=rec_dir)
+            recorder = DualTrackRecorderService(storage_dir=rec_dir, environment_mode="")
             loopback = LoopbackReferenceService(factory=ApiMockLoopbackFactory())
             factory = MockAudioStreamFactory()
             engine = AudioEngineService(

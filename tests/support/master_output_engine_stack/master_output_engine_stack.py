@@ -33,7 +33,7 @@ class MasterOutputEngineStack:
             graph.m_replace_edges([GraphEdge("input", "output")])
             self.m_browser: BrowserAudioStreamService = BrowserAudioStreamService(chunk_frames=256)
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
-                storage_dir=tmp_path
+                storage_dir=tmp_path, environment_mode=""
             )
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
             self.m_engine: AudioEngineService = AudioEngineService(

@@ -113,7 +113,7 @@ class OutputRoutingRig:
                 self.m_engine,
                 self.m_discovery,
                 self.m_pipeline,
-                DualTrackRecorderService(),
+                DualTrackRecorderService(environment_mode=""),
                 self.m_browser_stream,
                 state_store=self.m_store,
                 command_executor=executor,

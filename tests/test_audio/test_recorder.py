@@ -17,7 +17,9 @@ class TestDualTrackRecorderService:
     def test_sample_aligned_dual_wav_capture_and_metrics(self, tmp_path: Path) -> None:
         """Verify synchronized dual WAV capture, frame parity, RMS delta, and delete."""
         try:
-            recorder = DualTrackRecorderService(storage_dir=tmp_path, sample_rate=48000)
+            recorder = DualTrackRecorderService(
+                storage_dir=tmp_path, sample_rate=48000, environment_mode=""
+            )
             assert recorder.m_get_status() == RecorderStatus.IDLE
 
             audition = AuditionSelection.s_FromNodeIds(["eq"])
@@ -87,7 +89,7 @@ class TestDualTrackRecorderService:
     def test_path_traversal_recording_id_rejected(self, tmp_path: Path) -> None:
         """Verify unsafe path traversal recording IDs are rejected on read and delete."""
         try:
-            recorder = DualTrackRecorderService(storage_dir=tmp_path)
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode="")
             for bad_id in ("../etc/passwd", "..\\..\\secret", "a/b", "x"):
                 assert recorder.m_get_audio_file_path(bad_id, TrackKind.RAW_INPUT).m_is_err()
                 assert recorder.m_delete_recording(bad_id).m_is_err()

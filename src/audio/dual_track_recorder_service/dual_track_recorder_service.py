@@ -17,7 +17,6 @@ from src.audio.dual_track_recorder_service.utils import (
 from src.audio.enums import RecorderStatus, TrackKind
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
-from src.audio.recording_manifest_keys import RecordingManifestKeys
 from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wav_track_writer import WavTrackWriter
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
@@ -33,7 +32,8 @@ class DualTrackRecorderService:
         storage_dir: Path | None = None,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         ring_capacity: int = RecorderConstants.REC_RING_CAPACITY,
-        environment_mode: str = RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE,
+        *,
+        environment_mode: str,
     ) -> None:
         """Initialize dual SPSC ring buffers, writer thread primitives, and accumulators."""
         try:
@@ -110,7 +110,7 @@ class DualTrackRecorderService:
         try:
             return self.__m_environment_mode
         except Exception:
-            return RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE
+            return ""
         finally:
             pass
 
@@ -306,7 +306,7 @@ class DualTrackRecorderService:
                     created_iso=self.__m_active_created_iso,
                     sample_rate=self.m_sample_rate,
                     frame_count=total_frames,
-                    audition_mode=self.__m_active_audition.m_get_mode().value,
+                    audition_mode=self.__m_active_audition.m_get_mode(),
                     audition_label=self.__m_active_audition.m_get_display_label(),
                     selected_node_ids=self.__m_active_audition.m_get_selected_ids(),
                     node_params_snapshot=self.__m_active_params,

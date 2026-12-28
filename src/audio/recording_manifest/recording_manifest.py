@@ -4,7 +4,7 @@ from src.audio.enums import TrackKind
 from src.audio.recording_manifest_keys import RecordingManifestKeys
 from src.common import JsonNumber
 from src.dsp_core import DspBaseConstants
-from src.dsp_graph import AuditionConstants
+from src.dsp_graph import AuditionConstants, AuditionMode
 
 
 class RecordingManifest:
@@ -16,7 +16,7 @@ class RecordingManifest:
         created_iso: str,
         sample_rate: int,
         frame_count: int,
-        audition_mode: str,
+        audition_mode: AuditionMode,
         audition_label: str,
         selected_node_ids: tuple[str, ...],
         node_params_snapshot: dict[str, object],
@@ -24,7 +24,7 @@ class RecordingManifest:
         raw_rms_dbfs: float,
         proc_peak_dbfs: float,
         proc_rms_dbfs: float,
-        environment_mode: str = RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE,
+        environment_mode: str,
         aec_avg_erle_db: float | None = None,
         loopback_device_name: str = "",
         input_device_name: str = "",
@@ -39,7 +39,7 @@ class RecordingManifest:
             self.__m_duration_sec: float = (
                 float(frame_count) / float(sample_rate) if sample_rate > 0 else 0.0
             )
-            self.__m_audition_mode: str = audition_mode
+            self.__m_audition_mode: AuditionMode = audition_mode
             self.__m_audition_label: str = audition_label
             self.__m_selected_node_ids: tuple[str, ...] = selected_node_ids
             self.__m_node_params_snapshot: dict[str, object] = node_params_snapshot
@@ -138,7 +138,7 @@ class RecordingManifest:
                 RecordingManifestKeys.SAMPLE_RATE: self.m_sample_rate,
                 RecordingManifestKeys.FRAME_COUNT: self.__m_frame_count,
                 RecordingManifestKeys.DURATION_SEC: round(self.__m_duration_sec, 3),
-                RecordingManifestKeys.AUDITION_MODE: self.__m_audition_mode,
+                RecordingManifestKeys.AUDITION_MODE: self.__m_audition_mode.value,
                 RecordingManifestKeys.AUDITION_LABEL: self.__m_audition_label,
                 RecordingManifestKeys.SELECTED_NODE_IDS: list(self.__m_selected_node_ids),
                 RecordingManifestKeys.NODE_PARAMS_SNAPSHOT: self.__m_node_params_snapshot,
@@ -185,6 +185,11 @@ class RecordingManifest:
             params_dict = dict(raw_params) if isinstance(raw_params, dict) else {}
             parsed_erle = JsonNumber.s_Float(data.get(RecordingManifestKeys.AEC_AVG_ERLE_DB))
             parsed_dev_idx = JsonNumber.s_Int(data.get(RecordingManifestKeys.INPUT_DEVICE_INDEX))
+            raw_mode = data.get(RecordingManifestKeys.AUDITION_MODE)
+            audition_mode = next(
+                (mode for mode in AuditionMode if mode.value == raw_mode),
+                AuditionMode.MASTER_OUTPUT,
+            )
             return RecordingManifest(
                 recording_id=str(data.get(RecordingManifestKeys.RECORDING_ID, "")),
                 created_iso=str(data.get(RecordingManifestKeys.CREATED_ISO, "")),
@@ -196,7 +201,7 @@ class RecordingManifest:
                     )
                 ),
                 frame_count=int(str(data.get(RecordingManifestKeys.FRAME_COUNT, 0))),
-                audition_mode=str(data.get(RecordingManifestKeys.AUDITION_MODE, "output")),
+                audition_mode=audition_mode,
                 audition_label=str(
                     data.get(RecordingManifestKeys.AUDITION_LABEL, AuditionConstants.LABEL_MASTER)
                 ),
@@ -230,12 +235,7 @@ class RecordingManifest:
                         )
                     )
                 ),
-                environment_mode=str(
-                    data.get(
-                        RecordingManifestKeys.ENVIRONMENT_MODE,
-                        RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE,
-                    )
-                ),
+                environment_mode=str(data.get(RecordingManifestKeys.ENVIRONMENT_MODE, "")),
                 aec_avg_erle_db=parsed_erle,
                 loopback_device_name=str(data.get(RecordingManifestKeys.LOOPBACK_DEVICE_NAME, "")),
                 input_device_name=str(data.get(RecordingManifestKeys.INPUT_DEVICE_NAME, "")),
