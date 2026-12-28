@@ -18,19 +18,14 @@ from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 class DeviceDiscoveryService:
     """Microservice discovering, filtering, probing, and caching hardware audio endpoints."""
 
-    def __init__(
-        self,
-        backend: IAudioBackendProvider | None = None,
-        preferred_api: HostApiType = HostApiType.WASAPI,
-    ) -> None:
-        """Initialize discovery service with backend provider and preferred host API."""
+    def __init__(self, backend: IAudioBackendProvider | None = None) -> None:
+        """Initialize discovery service with its backend provider."""
         try:
             self.__m_backend: IAudioBackendProvider = (
                 backend if backend is not None else SoundDeviceBackendProvider()
             )
-            self.__m_preferred_api: HostApiType = preferred_api
             self.__m_cached_devices: list[AudioDeviceInfo] = []
-            self.__m_active_host_api_name: str = preferred_api.value
+            self.__m_active_host_api_name: str = HostApiType.WASAPI.value
             self.__m_default_input_index: int = DeviceConstants.INVALID_DEVICE_INDEX
             self.__m_default_output_index: int = DeviceConstants.INVALID_DEVICE_INDEX
             self.__m_virtual_detector: VirtualCableDetector = VirtualCableDetector()
@@ -102,7 +97,7 @@ class DeviceDiscoveryService:
             def_in, def_out = self.__m_backend.m_get_default_indices()
 
             target_api_idx, api_label = Audio_Select_Preferred_Host_Api_Index(
-                host_apis, self.__m_preferred_api
+                host_apis, HostApiType.WASAPI
             )
             self.__m_active_host_api_name = api_label
             if target_api_idx is not None and 0 <= target_api_idx < len(host_apis):

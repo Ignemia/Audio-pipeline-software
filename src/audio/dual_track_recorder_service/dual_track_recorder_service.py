@@ -31,7 +31,6 @@ class DualTrackRecorderService:
         self,
         storage_dir: Path | None = None,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        ring_capacity: int = RecorderConstants.REC_RING_CAPACITY,
         *,
         environment_mode: str,
     ) -> None:
@@ -48,8 +47,8 @@ class DualTrackRecorderService:
             self.m_sample_rate: int = sample_rate
             self.__m_environment_mode: str = environment_mode
             self.__m_status: RecorderStatus = RecorderStatus.IDLE
-            self.__m_raw_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
-            self.__m_proc_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
+            self.__m_raw_ring: SpscRingBuffer = SpscRingBuffer(RecorderConstants.REC_RING_CAPACITY)
+            self.__m_proc_ring: SpscRingBuffer = SpscRingBuffer(RecorderConstants.REC_RING_CAPACITY)
             self.__m_disk_raw: np.ndarray = np.zeros(
                 RecorderConstants.DISK_CHUNK_FRAMES, dtype=np.float32
             )
