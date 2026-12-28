@@ -156,12 +156,16 @@ class TestDspLog:
     def test_installing_a_sink_discards_stale_ring_contents(self) -> None:
         """Events and parked objects left by an earlier run never reach a later sink."""
         try:
+            DspLog.s_InstallSink(None)
+            assert DspLog.s_RtException(0, ValueError("stale"))
+            # The event names the slot that holds the parked exception.
+            parked_at = int(DspLog.s_GetEventRing().m_drain(1)[0].m_arg_b)
+            assert parked_at >= 0
             DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, 0, 1.0, 2.0)
-            DspLog.s_RtException(0, ValueError("stale"))
             assert DspLog.s_GetEventRing().m_has_data()
             DspLog.s_InstallSink(RecordingDspLogSink())
             assert not DspLog.s_GetEventRing().m_has_data()
-            assert DspLog.s_GetObjectRing().m_take(0) is None
+            assert DspLog.s_GetObjectRing().m_take(parked_at) is None
         except Exception:
             raise
         finally:

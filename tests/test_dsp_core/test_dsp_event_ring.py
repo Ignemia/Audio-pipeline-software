@@ -88,7 +88,7 @@ class TestDspEventRing:
             assert idx >= 0 and ring.m_take(idx) is marker
             assert ring.m_take(idx) is None
             first = [ring.m_put(i) for i in range(4)]
-            assert first == [1, 2, 3, 0] or all(i >= 0 for i in first)
+            assert first == [1, 2, 3, 0]
             assert ring.m_put("overflow") == -1
             assert ring.m_get_dropped() == 1
         except Exception:
