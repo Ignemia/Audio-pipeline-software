@@ -48,7 +48,7 @@ class EchoCancellationNode(
     def __init__(
         self,
         node_id: str = NodeIds.AEC,
-        name: str = "Echo Cancellation",
+        name: str = AecConstants.DEFAULT_NAME,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
     ) -> None:

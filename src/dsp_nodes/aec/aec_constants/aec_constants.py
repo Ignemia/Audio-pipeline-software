@@ -7,6 +7,7 @@ from src.dsp_nodes.aec.enums import AecDelayMode
 class AecConstants:
     """Bounds, filter geometry, thresholds, and messages for EchoCancellationNode."""
 
+    DEFAULT_NAME: str = "Echo Cancellation"
     METRIC_DECIMALS: int = 1
     GAIN_DECIMALS: int = 2
     MACRO_DECIMALS: int = 4

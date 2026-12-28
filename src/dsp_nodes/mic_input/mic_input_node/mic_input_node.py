@@ -32,7 +32,7 @@ class MicInputNode(AudioNode):
     def __init__(
         self,
         node_id: str = NodeIds.INPUT,
-        name: str = "Mic Input",
+        name: str = IoNodeConstants.DEFAULT_INPUT_NAME,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
     ) -> None:

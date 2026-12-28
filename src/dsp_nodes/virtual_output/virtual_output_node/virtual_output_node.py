@@ -36,7 +36,7 @@ class VirtualOutputNode(AudioNode):
     def __init__(
         self,
         node_id: str = NodeIds.OUTPUT,
-        name: str = "Virtual Output",
+        name: str = IoNodeConstants.DEFAULT_OUTPUT_NAME,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
     ) -> None:

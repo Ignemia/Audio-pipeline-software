@@ -7,6 +7,8 @@ from src.dsp_output_controls import LevelStageConstants
 class IoNodeConstants:
     """Bounds, defaults, and validation error strings for MicInputNode and VirtualOutputNode."""
 
+    DEFAULT_INPUT_NAME: str = "Mic Input"
+    DEFAULT_OUTPUT_NAME: str = "Virtual Output"
     MIN_GAIN_DB: float = -24.0
     MAX_GAIN_DB: float = 24.0
     MIN_SMOOTH_MS: float = 0.0
