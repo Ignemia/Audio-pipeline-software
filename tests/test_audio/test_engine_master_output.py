@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.audio import MonitorOutputTarget
+from src.audio import MonitorOutputTarget, RecordingManifestKeys
 from src.dsp_graph import AuditionSelection
 from tests.support.master_output_engine_stack import MasterOutputEngineStack
 
@@ -25,7 +25,8 @@ class TestEngineMasterOutput:
                 np.testing.assert_allclose(monitor[64:, 1], 0.25, atol=2e-3)
                 assert not stack.m_browser.m_has_chunk_ready(256)
                 manifest = stack.m_recorder.m_stop_recording().m_get_data()
-                assert manifest is not None and manifest.m_get_frame_count() == 16 * 128
+                assert manifest is not None
+                assert manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT] == 16 * 128
             finally:
                 stack.m_close()
         except Exception:

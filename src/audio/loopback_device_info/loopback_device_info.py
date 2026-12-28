@@ -54,15 +54,6 @@ class LoopbackDeviceInfo:
         finally:
             pass
 
-    def m_get_channels(self) -> int:
-        """Return native mix channel count."""
-        try:
-            return self.__m_channels
-        except Exception:
-            return WasapiLoopbackConstants.FALLBACK_CHANNELS
-        finally:
-            pass
-
     def m_is_default(self) -> bool:
         """Return True if this is the OS default render endpoint."""
         try:

@@ -130,24 +130,6 @@ class LoopbackReferenceService:
         finally:
             pass
 
-    def m_get_loopback_level_dbfs(self) -> float:
-        """Return most recent loopback RMS level in dBFS."""
-        try:
-            return self.__m_last_level_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
-
-    def m_has_live_signal(self) -> bool:
-        """Return True if non-silent speaker audio was recently captured."""
-        try:
-            return self.__m_has_signal
-        except Exception:
-            return False
-        finally:
-            pass
-
     def __m_reset_sync_state(self, src_rate: int, period_frames: int) -> bool:
         """Configure DLL, PI drift controller, and Smith-Gossett ASRC for rate/period."""
         try:

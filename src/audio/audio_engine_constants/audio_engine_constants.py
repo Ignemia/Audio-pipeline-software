@@ -1,7 +1,5 @@
 """Thread timing, channel count, and diagnostic message constants."""
 
-from src.dsp_core import NodeFaultConstants
-
 
 class AudioEngineConstants:
     """Thread timing, channel count, and diagnostic message constants."""
@@ -14,7 +12,6 @@ class AudioEngineConstants:
     WORKER_IDLE_SLEEP_S: float = 0.0005
     STOP_JOIN_TIMEOUT_S: float = 2.0
     WORKER_THREAD_NAME: str = "SimplyVoiceDspWorkerThread"
-    MAX_DSP_ERROR_TEXT_CHARS: int = NodeFaultConstants.MAX_ERROR_TEXT_CHARS
     KEY_DEGRADED: str = "degraded"
     KEY_CONSECUTIVE: str = "consecutive_errors"
     KEY_BYPASSED_NODES: str = "bypassed_nodes"

@@ -8,7 +8,7 @@ from main import (
     CliArgumentParserService,
     DefaultPipelineCatalog,
 )
-from src.audio import DeviceDiscoveryService
+from src.audio import DeviceDiscoveryService, TrackKind
 from src.config import (
     EnvironmentConstants,
     EnvironmentJsonKeys,
@@ -16,7 +16,7 @@ from src.config import (
     RuntimeEnvironmentPolicy,
 )
 from src.dsp_core import NodeImplementationStatus
-from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_graph import AudioGraphService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
@@ -219,9 +219,11 @@ class TestRuntimeEnvironmentPolicy:
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
             )
             assert launcher.m_get_environment_policy().m_is_implemented_only() is True
-            assert EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR in str(
-                launcher.m_recorder.m_get_storage_dir()
-            )
+            recorder = launcher.m_recorder
+            recording_id = str(recorder.m_start_recording(AuditionSelection()).m_get_data())
+            assert recorder.m_stop_recording().m_is_ok()
+            raw_track = recorder.m_get_audio_file_path(recording_id, TrackKind.RAW_INPUT)
+            assert EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR in str(raw_track.m_get_data())
             launcher.m_stop()
         except Exception:
             raise

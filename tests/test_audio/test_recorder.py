@@ -7,7 +7,12 @@ from pathlib import Path
 
 import numpy as np
 
-from src.audio import DualTrackRecorderService, RecorderStatus, TrackKind
+from src.audio import (
+    DualTrackRecorderService,
+    RecorderStatus,
+    RecordingManifestKeys,
+    TrackKind,
+)
 from src.dsp_graph import AuditionSelection
 
 
@@ -52,9 +57,10 @@ class TestDualTrackRecorderService:
             assert manifest is not None
             assert recorder.m_get_status() == RecorderStatus.IDLE
             assert manifest.m_get_recording_id() == rec_id
-            assert manifest.m_get_frame_count() == total
-            assert abs(manifest.m_get_duration_sec() - 0.1) < 0.002
-            assert abs(manifest.m_get_rms_delta_db() - (-6.02)) < 0.1
+            payload = manifest.m_to_dict()
+            assert payload[RecordingManifestKeys.FRAME_COUNT] == total
+            assert abs(float(str(payload[RecordingManifestKeys.DURATION_SEC])) - 0.1) < 0.002
+            assert abs(float(str(payload[RecordingManifestKeys.RMS_DELTA_DB])) - (-6.02)) < 0.1
 
             raw_path = recorder.m_get_audio_file_path(rec_id, TrackKind.RAW_INPUT).m_get_data()
             proc_path = recorder.m_get_audio_file_path(

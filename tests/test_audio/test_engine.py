@@ -12,6 +12,7 @@ from src.audio import (
     AudioEngineStatus,
     BufferSizePreset,
     DualTrackRecorderService,
+    RecordingManifestKeys,
     SoundDeviceStreamFactory,
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
@@ -101,7 +102,7 @@ class TestAudioEngineService:
 
             manifest = recorder.m_stop_recording().m_get_data()
             assert manifest is not None
-            assert manifest.m_get_frame_count() == 512
+            assert manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT] == 512
 
             snap = telemetry.m_get_snapshot_dict()
             assert snap["audition_label"] == "Master Output"

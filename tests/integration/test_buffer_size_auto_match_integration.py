@@ -18,6 +18,7 @@ from src.audio import (
     DualTrackRecorderService,
     LoopbackReferenceService,
     RecorderConstants,
+    RecordingManifestKeys,
 )
 from src.config import (
     LocalJsonSettingsRepository,
@@ -188,15 +189,16 @@ class TestBufferSizeAutoMatchIntegration:
                 assert engine.m_get_blocks_processed() >= start_blocks + min_blocks
                 manifest = recorder.m_stop_recording().m_get_data()
                 assert manifest is not None
-                assert manifest.m_get_frame_count() >= min_blocks * preset.value
+                frame_count = int(str(manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT]))
+                assert frame_count >= min_blocks * preset.value
 
                 rec_id = manifest.m_get_recording_id()
                 raw_wav = self.s_ReadWavFloat(rec_dir / f"{rec_id}{RecorderConstants.RAW_SUFFIX}")
                 proc_wav = self.s_ReadWavFloat(
                     rec_dir / f"{rec_id}{RecorderConstants.PROCESSED_SUFFIX}"
                 )
-                assert raw_wav.shape[0] == manifest.m_get_frame_count()
-                assert proc_wav.shape[0] == manifest.m_get_frame_count()
+                assert raw_wav.shape[0] == frame_count
+                assert proc_wav.shape[0] == frame_count
                 assert np.isfinite(raw_wav).all() and np.isfinite(proc_wav).all()
                 assert float(np.max(np.abs(proc_wav))) <= 1.0
 

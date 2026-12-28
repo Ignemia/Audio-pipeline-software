@@ -66,69 +66,6 @@ class RecordingManifest:
         finally:
             pass
 
-    def m_get_frame_count(self) -> int:
-        """Return total synchronized sample frames written to both WAV tracks."""
-        try:
-            return self.__m_frame_count
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_get_duration_sec(self) -> float:
-        """Return recording duration in seconds."""
-        try:
-            return self.__m_duration_sec
-        except Exception:
-            return 0.0
-        finally:
-            pass
-
-    def m_get_raw_peak_dbfs(self) -> float:
-        """Return peak dBFS of the raw microphone track."""
-        try:
-            return self.__m_raw_peak_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
-
-    def m_get_proc_peak_dbfs(self) -> float:
-        """Return peak dBFS of the processed monitor track."""
-        try:
-            return self.__m_proc_peak_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
-
-    def m_get_rms_delta_db(self) -> float:
-        """Return processed RMS minus raw RMS in dB."""
-        try:
-            return self.__m_proc_rms_dbfs - self.__m_raw_rms_dbfs
-        except Exception:
-            return 0.0
-        finally:
-            pass
-
-    def m_get_input_device_name(self) -> str:
-        """Return hardware microphone name active during this recording."""
-        try:
-            return self.__m_input_device_name
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    def m_get_input_device_index(self) -> int | None:
-        """Return hardware microphone device index active during this recording."""
-        try:
-            return self.__m_input_device_index
-        except Exception:
-            return None
-        finally:
-            pass
-
     def m_to_dict(self) -> dict[str, object]:
         """Serialize manifest to JSON dictionary including track audio URLs."""
         try:

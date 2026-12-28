@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from src.audio import AudioEngineConstants
+from src.dsp_core import NodeFaultConstants
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.engine_stack import EngineStack
 
@@ -33,7 +33,7 @@ class TestEngineDspExceptionGuard:
                 last = stack.m_engine.m_get_last_dsp_error()
                 assert last.startswith(EngineCommandTestConstants.ERROR_PREFIX)
                 assert "\n" not in last
-                assert len(last) <= AudioEngineConstants.MAX_DSP_ERROR_TEXT_CHARS
+                assert len(last) <= NodeFaultConstants.MAX_ERROR_TEXT_CHARS
 
                 before = stack.m_probe.m_processed
                 stack.m_stream().m_inject_samples(

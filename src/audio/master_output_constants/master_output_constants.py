@@ -26,7 +26,6 @@ class MasterOutputConstants:
     KEY_DEVICE_INDEX: str = "device_index"
     KEY_STATE: str = "state"
     KEY_MESSAGE: str = "message"
-    KEY_CHANNELS: str = "channels"
     KEY_DRIFT_PPM: str = "drift_ppm"
     KEY_FILL_MS: str = "fill_ms"
     KEY_DEVICE_LATENCY_MS: str = "device_latency_ms"
@@ -40,7 +39,6 @@ class MasterOutputConstants:
     MSG_OPENED: str = "Hardware output stream opened"
     MSG_CLOSED: str = "Hardware output stream closed"
     MSG_NOT_OPEN: str = "Output streams are not supported by this stream factory"
-    MSG_BUSY: str = "Hardware output stream is reconfiguring"
     MSG_STREAM_STOPPED: str = (
         "The device stopped the stream (unplugged, disabled or in exclusive use by another app)"
     )

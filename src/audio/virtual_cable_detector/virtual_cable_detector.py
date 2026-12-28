@@ -59,15 +59,6 @@ class VirtualCableDetector:
         finally:
             pass
 
-    def m_is_virtual(self, device_name: str, user_flagged: tuple[str, ...]) -> bool:
-        """Return True when the device is auto-detected or user-flagged as a virtual input."""
-        try:
-            return self.m_get_source(device_name, user_flagged) is not None
-        except Exception:
-            return False
-        finally:
-            pass
-
     @staticmethod
     def s_NormalizeFlags(names: object) -> tuple[str, ...]:
         """Trim, de-duplicate (order kept) and cap a user-flagged name list."""

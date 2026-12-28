@@ -16,7 +16,6 @@ class WasapiLoopbackConstants:
     PKEY_FRIENDLY_NAME_GUID: str = "{A45C254E-DF1C-4EFD-8020-67D146A850E0}"
     PKEY_FRIENDLY_NAME_PID: int = 14
     SUBTYPE_IEEE_FLOAT: str = "00000003-0000-0010-8000-00aa00389b71"
-    SUBTYPE_PCM: str = "00000001-0000-0010-8000-00aa00389b71"
 
     CLSCTX_ALL: int = 0x17
     E_DATA_FLOW_RENDER: int = 0
@@ -42,7 +41,6 @@ class WasapiLoopbackConstants:
     SRC_SCRATCH_INIT_CAPACITY: int = 2048
     VT_LPWSTR: int = 31
 
-    WAVE_FORMAT_PCM: int = 1
     WAVE_FORMAT_IEEE_FLOAT: int = 3
     WAVE_FORMAT_EXTENSIBLE: int = 0xFFFE
     BITS_16: int = 16
@@ -138,7 +136,6 @@ class WasapiLoopbackConstants:
     MSG_ACTIVATE_CLIENT_FAIL: str = "Failed to activate IAudioClient"
     MSG_READ_MIX_FMT_FAIL: str = "Failed to read loopback mix format"
     MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"
-    MSG_GET_RENDER_SVC_FAIL: str = "Failed to get IAudioRenderClient service"
     MSG_START_FAIL: str = "Failed to start the speaker capture"
     MSG_CAPTURE_LOST: str = "Speaker capture for echo cancelling lost; waiting for the speaker"
     MSG_SPEAKER_GONE: str = "Speaker removed, changed, or no longer the default"

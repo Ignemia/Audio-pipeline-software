@@ -65,33 +65,6 @@ class AudioDeviceInfo:
         finally:
             pass
 
-    def m_get_direction(self) -> AudioDeviceDirection:
-        """Return INPUT, OUTPUT, or DUPLEX direction."""
-        try:
-            return self.__m_direction
-        except Exception:
-            return AudioDeviceDirection.INPUT
-        finally:
-            pass
-
-    def m_get_max_input_channels(self) -> int:
-        """Return maximum supported input channel count."""
-        try:
-            return self.__m_max_in_channels
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_get_max_output_channels(self) -> int:
-        """Return maximum supported output channel count."""
-        try:
-            return self.__m_max_out_channels
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_get_supported_rates(self) -> tuple[int, ...]:
         """Return probed supported sample rates in Hz."""
         try:

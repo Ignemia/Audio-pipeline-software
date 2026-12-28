@@ -31,7 +31,8 @@ class TestDeviceDiscoveryService:
 
             duplex = svc.m_find_device_by_index(4).m_get_data()
             assert duplex is not None
-            assert duplex.m_get_direction() == AudioDeviceDirection.DUPLEX
+            direction = duplex.m_to_dict()[DeviceJsonKeys.DIRECTION]
+            assert direction == AudioDeviceDirection.DUPLEX.value
             assert len(svc.m_get_input_devices()) == 3
             assert len(svc.m_get_output_devices()) == 2
         except Exception:

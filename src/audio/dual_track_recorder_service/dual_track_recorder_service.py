@@ -78,15 +78,6 @@ class DualTrackRecorderService:
         finally:
             pass
 
-    def m_get_storage_dir(self) -> Path:
-        """Return resolved directory where recordings are saved."""
-        try:
-            return self.__m_storage_dir
-        except Exception:
-            return Path.cwd()
-        finally:
-            pass
-
     def m_get_status(self) -> RecorderStatus:
         """Return current recorder lifecycle status."""
         try:
@@ -100,25 +91,6 @@ class DualTrackRecorderService:
         """Return True when dual-track capture is actively accepting frames."""
         try:
             return self.__m_status == RecorderStatus.RECORDING
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_get_environment_mode(self) -> str:
-        """Return runtime environment mode recorded into new manifests."""
-        try:
-            return self.__m_environment_mode
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    def m_set_environment_mode(self, mode: str) -> bool:
-        """Set runtime environment mode label stored in recording manifests."""
-        try:
-            self.__m_environment_mode = mode
-            return True
         except Exception:
             return False
         finally:

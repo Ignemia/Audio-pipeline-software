@@ -52,8 +52,7 @@ class TestVirtualCableDetector:
             flags = ("Speakers (Realtek USB2.0 Audio)", "CABLE Input (VB-Audio Virtual Cable)")
             assert det.m_get_source(flags[0], flags) == VirtualOutputSource.USER
             assert det.m_get_source(flags[1], flags) == VirtualOutputSource.AUTO
-            assert det.m_is_virtual(flags[0], flags)
-            assert not det.m_is_virtual("Speakers (Other)", flags)
+            assert det.m_get_source("Speakers (Other)", flags) is None
         except Exception:
             raise
         finally:
