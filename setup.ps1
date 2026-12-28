@@ -200,7 +200,6 @@ try {
     if ($npu.Code -eq 0) {
         $lines = Get-Content $requirements | Where-Object { $_ -notmatch '^onnxruntime' }
         $requirements = Join-Path $StateDir 'requirements-without-onnxruntime.txt'
-        New-Item -ItemType Directory -Force $StateDir | Out-Null
         Set-Content $requirements $lines
     }
     & $VenvPython -m pip install --disable-pip-version-check -q -r $requirements

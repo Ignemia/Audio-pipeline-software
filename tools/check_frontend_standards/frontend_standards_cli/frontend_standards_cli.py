@@ -13,8 +13,6 @@ class FrontendStandardsCli:
         exit_code: int = 0
         try:
             repo_root = Path(__file__).resolve().parents[2]
-            if str(repo_root) not in sys.path:
-                sys.path.insert(0, str(repo_root))
             from tests.architecture.standards_validator import FrontendStandardsScanner
 
             scanner = FrontendStandardsScanner(repo_root)

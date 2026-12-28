@@ -131,12 +131,22 @@ show_status() {
     port=$DEFAULT_PORT
     if [ -f "$ARGS_FILE" ]; then port=$(sed -n 's/^port=//p' "$ARGS_FILE"); fi
     echo "Status : running (pid $(echo $pids | tr '\n' ' '))"
-    if [ -f "$ARGS_FILE" ]; then echo "Flags  : main.py $(sed -n 's/^args=//p' "$ARGS_FILE")"
+    if [ -f "$ARGS_FILE" ]; then
+        use_test=$(sed -n 's/^test_env=//p' "$ARGS_FILE")
+        more=$(sed -n 's/^extra=//p' "$ARGS_FILE")
+        echo "Flags  : main.py $(main_args_of "$port" "$use_test" "$more")"
     else echo "Flags  : unknown (started outside run.sh)"; fi
     if healthy "$port"; then h=True; else h=False; fi
     echo "URL    : http://127.0.0.1:$port  (healthy: $h)"
     echo "VAD    : $(speech_gate_backend "$port")"
     echo "Logs   : ./run.sh logs   ($LOG_FILE)"
+}
+
+main_args_of() {
+    # The arguments main.py gets for a port, the test flag and the extra arguments.
+    all="-w $1 -hl"
+    [ "$2" = 1 ] && all="$all --test-env"
+    echo "$all$3"
 }
 
 start_server() {
@@ -148,9 +158,7 @@ start_server() {
     fi
     healthy "$port" && die "Port $port already answers; another server is running there. Stop it or use --port."
 
-    main_args="-w $port -hl"
-    [ "$use_test" -eq 1 ] && main_args="$main_args --test-env"
-    [ -n "$more" ] && main_args="$main_args$more"
+    main_args=$(main_args_of "$port" "$use_test" "$more")
 
     mkdir -p "$STATE_DIR"
     [ -f "$LOG_FILE" ] && mv -f "$LOG_FILE" "$LOG_FILE.1"
@@ -159,7 +167,7 @@ start_server() {
     PYTHONUNBUFFERED=1 nohup "$(venv_python)" "$MAIN_PY" $main_args > "$LOG_FILE" 2>&1 &
     pid=$!
     echo "$pid" > "$PID_FILE"
-    printf 'port=%s\ntest_env=%s\nextra=%s\nargs=%s\n' "$port" "$use_test" "$more" "$main_args" > "$ARGS_FILE"
+    printf 'port=%s\ntest_env=%s\nextra=%s\n' "$port" "$use_test" "$more" > "$ARGS_FILE"
 
     info "Starting: python main.py $main_args"
     waited=0

@@ -44,7 +44,6 @@ $SetupHashFile = Join-Path $StateDir 'setup.hash'
 $DefaultPort = 8765
 $StartTimeoutS = 45
 $Commands = @('start', 'stop', 'restart', 'status', 'logs', 'install-inworld', 'remove-inworld', 'install-npu', 'remove-npu')
-$ValueFlags = @('--config-dir', '--debug-dir')
 
 function Write-Info([string]$Text) { Write-Host $Text -ForegroundColor Cyan }
 function Write-Bad([string]$Text) { Write-Host $Text -ForegroundColor Red }
@@ -64,7 +63,6 @@ while ($i -lt $args.Count) {
     elseif ($a -eq '--port') { $i++; $Port = [int]$args[$i] }
     elseif ($a -eq '--setup') { $ForceSetup = $true }
     elseif ($a -eq '--follow') { $Follow = $true }
-    elseif ($ValueFlags -contains $a) { $Extra.Add($a); $i++; $Extra.Add([string]$args[$i]) }
     elseif ($a -ne '--') { $Extra.Add($a) }
     $i++
 }
@@ -144,14 +142,20 @@ function Stop-Server {
     Write-Info "Server stopped ($($procs.Count) process(es))."
 }
 
+function Get-MainArgs([int]$P, [bool]$UseTestEnv, [string[]]$More) {
+    # The arguments main.py gets for a port, the test flag and the extra arguments.
+    $mainArgs = @('-w', "$P", '-hl')
+    if ($UseTestEnv) { $mainArgs += '--test-env' }
+    if ($More) { $mainArgs += $More }
+    return $mainArgs
+}
+
 function Start-Server([int]$P, [bool]$UseTestEnv, [string[]]$More) {
     if ((Get-ServerProcesses).Count -gt 0) { Write-Info 'Server is already running. Use: .\run.ps1 restart'; Show-Status; return }
     if (Test-SetupNeeded) { Invoke-Setup }
     if (Get-Health $P) { throw "Port $P already answers; another server is running there. Stop it or use --port." }
 
-    $mainArgs = @('-w', "$P", '-hl')
-    if ($UseTestEnv) { $mainArgs += '--test-env' }
-    if ($More) { $mainArgs += $More }
+    $mainArgs = Get-MainArgs $P $UseTestEnv $More
 
     New-Item -ItemType Directory -Force $StateDir | Out-Null
     foreach ($log in @($OutLog, $ErrLog)) { if (Test-Path $log) { Move-Item -Force $log "$log.1" } }
@@ -161,7 +165,7 @@ function Start-Server([int]$P, [bool]$UseTestEnv, [string[]]$More) {
     $cmdLine = "/d /s /c `"`"$VenvPython`" `"$MainPy`" $quoted 1>`"$OutLog`" 2>`"$ErrLog`"`""
     $env:PYTHONUNBUFFERED = '1'
     $proc = Start-Process -FilePath "$env:ComSpec" -ArgumentList $cmdLine -WorkingDirectory $Root -WindowStyle Hidden -PassThru
-    [pscustomobject]@{ pid = $proc.Id; port = $P; test_env = $UseTestEnv; extra = @($More); args = $mainArgs; started = (Get-Date).ToString('s') } |
+    [pscustomobject]@{ pid = $proc.Id; port = $P; test_env = $UseTestEnv; extra = @($More); started = (Get-Date).ToString('s') } |
         ConvertTo-Json | Set-Content $StateFile
 
     Write-Info "Starting: python main.py $($mainArgs -join ' ')"
@@ -184,7 +188,10 @@ function Show-Status {
     $p = $DefaultPort
     if ($state -and $state.port) { $p = [int]$state.port }
     Write-Host "Status : running (pid $(($procs | ForEach-Object { $_.ProcessId }) -join ', '))"
-    if ($state) { Write-Host "Flags  : main.py $($state.args -join ' ')" } else { Write-Host 'Flags  : unknown (started outside run.ps1)' }
+    if ($state) {
+        $mainArgs = Get-MainArgs ([int]$state.port) ([bool]$state.test_env) @($state.extra)
+        Write-Host "Flags  : main.py $($mainArgs -join ' ')"
+    } else { Write-Host 'Flags  : unknown (started outside run.ps1)' }
     Write-Host "URL    : http://127.0.0.1:$p  (healthy: $(Get-Health $p))"
     Write-Host "VAD    : $(Get-SpeechGateBackend $p)"
     Write-Host "Logs   : .\run.ps1 logs   ($OutLog)"
