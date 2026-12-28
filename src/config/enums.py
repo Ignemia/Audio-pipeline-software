@@ -14,7 +14,7 @@ class RuntimeEnvironmentMode(Enum):
 
 
 class HardwareTier(TextEnum):
-    """Hardware tier presets controlling AI denoise recommendations."""
+    """Hardware tier of the machine; it is saved with the settings and controls nothing."""
 
     BUDGET = "budget"
     MID = "mid"
@@ -48,7 +48,7 @@ class UsageProfile(TextEnum):
 
 
 class OverarchingPresetId(TextEnum):
-    """Pipeline-wide overarching vocal preset identifiers matching mockup.js."""
+    """Pipeline-wide vocal preset identifiers matching overarchingPresets.ts."""
 
     CLOSE_BALANCED = "close_balanced"
     CLOSE_NOISY = "close_noisy"

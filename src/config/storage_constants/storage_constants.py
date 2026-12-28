@@ -1,10 +1,10 @@
-"""OS environment keys, file encoding, retry policy, and storage diagnostic messages."""
+"""OS environment keys, file encoding, file name marks, and storage diagnostic messages."""
 
 from src.config.settings_schema_constants import SettingsSchemaConstants
 
 
 class StorageConstants:
-    """OS environment keys, file encoding, retry policy, and storage diagnostic messages."""
+    """OS environment keys, file encoding, file name marks, and storage diagnostic messages."""
 
     ENV_LOCALAPPDATA: str = "LOCALAPPDATA"
     ENV_APPDATA: str = "APPDATA"

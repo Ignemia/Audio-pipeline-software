@@ -195,7 +195,7 @@ def Config_Upgrade_V2_Gate_Params(
         gate_params = gate_entry.get(SettingsJsonKeys.PARAMS)
         if not isinstance(gate_params, dict):
             return False
-        v3_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[
+        current_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[
             SettingsSchemaConstants.GATE_NODE_ID
         ]
         matches_v2_factory = True
@@ -206,8 +206,8 @@ def Config_Upgrade_V2_Gate_Params(
                 break
         if matches_v2_factory:
             for key in legacy_gate_params:
-                gate_params[key] = v3_defaults[key]
-        for key, default_val in v3_defaults.items():
+                gate_params[key] = current_defaults[key]
+        for key, default_val in current_defaults.items():
             gate_params.setdefault(key, default_val)
         return True
     except Exception:
@@ -263,15 +263,15 @@ def Config_Upgrade_V3_Node_Params(
         params = Config_Find_Node_Params(raw_nodes, node_id)
         if params is None:
             return False
-        v4_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[node_id]
+        current_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[node_id]
         matches = all(
             key in params and Config_Param_Value_Matches(params[key], legacy_val)
             for key, legacy_val in legacy.items()
         )
         if matches:
             for key in legacy:
-                params[key] = v4_defaults[key]
-        for key, default_val in v4_defaults.items():
+                params[key] = current_defaults[key]
+        for key, default_val in current_defaults.items():
             params.setdefault(key, deepcopy(default_val))
         return True
     except Exception:

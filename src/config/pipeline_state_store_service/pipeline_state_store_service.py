@@ -161,7 +161,7 @@ class PipelineStateStoreService:
             pass
 
     def __m_schedule_debounced_flush_locked(self) -> bool:
-        """Mark dirty and (re)start the debounce wait while holding _lock."""
+        """Mark dirty and (re)start the debounce wait while holding __m_lock."""
         try:
             self.__m_dirty = True
             return self.__m_timer.m_schedule()
@@ -407,7 +407,7 @@ class PipelineStateStoreService:
         raw_data: dict[str, object],
         strict: bool = True,
     ) -> ServiceResult[UserSettingsDocument]:
-        """Migrate, strictly validate, and persist a full replacement settings payload."""
+        """Migrate, validate (strictly unless strict is False) and persist a full replacement."""
         try:
             parse_res = Config_Migrate_And_Parse_Document(raw_data, strict)
             parsed_doc = parse_res.m_get_data()

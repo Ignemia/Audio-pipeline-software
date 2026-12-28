@@ -151,7 +151,7 @@ class SettingsSchemaMigrator:
         "node-limiter": (510.0, 380.0),
         "node-output": (740.0, 380.0),
     }
-    V4_LEGACY_EQ_GAINS: ClassVar[tuple[float, ...]] = (
+    V6_LEGACY_EQ_GAINS: ClassVar[tuple[float, ...]] = (
         -14.0,
         -8.0,
         -5.0,
@@ -186,7 +186,7 @@ class SettingsSchemaMigrator:
 
     @classmethod
     def c_UpgradeV0ToV1(cls, upgraded: dict[str, object]) -> bool:
-        """Promote legacy v0 flat keys into nested global/nodes/graph/layout/ui sections."""
+        """Move legacy v0 flat keys into global; add nodes, graph, layout and ui empty."""
         try:
             Config_Upgrade_V0_Flat_Keys(upgraded)
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V1
@@ -410,7 +410,7 @@ class SettingsSchemaMigrator:
         try:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):
-                Config_Upgrade_V6_Eq(raw_nodes, cls.V4_LEGACY_EQ_GAINS)
+                Config_Upgrade_V6_Eq(raw_nodes, cls.V6_LEGACY_EQ_GAINS)
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V7
             return True
         except Exception:

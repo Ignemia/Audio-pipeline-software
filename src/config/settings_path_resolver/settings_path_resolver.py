@@ -16,7 +16,11 @@ class SettingsPathResolver:
 
     @staticmethod
     def s_ResolveConfigDir(override_dir: Path | None = None) -> Path:
-        """Resolve config dir: override > SIMPLY_VOICE_CONFIG_DIR > RESONANT_AUDIO_CONFIG_DIR."""
+        """Resolve the settings folder; the first that applies wins.
+
+        The order is: override, SIMPLY_VOICE_CONFIG_DIR, RESONANT_AUDIO_CONFIG_DIR, then the
+        operating system's folder on Windows and ~/.SimplyVoice elsewhere.
+        """
         try:
             if override_dir is not None:
                 return override_dir.expanduser().resolve()

@@ -13,7 +13,10 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class SettingsVersionArchive:
-    """Keeps settings.v<version>.json next to the settings file; none is ever overwritten."""
+    """Keeps settings.v<version>.json and damaged-* copies next to the settings file.
+
+    None is ever overwritten.
+    """
 
     def __init__(self, settings_path: Path) -> None:
         """settings_path is the live settings file."""
