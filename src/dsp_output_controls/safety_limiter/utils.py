@@ -22,7 +22,9 @@ def Limiter_Release_Coeffs(release_ms: float, sample_rate: int) -> tuple[float, 
         )
         slow_charge_coeff = DspUnitConverter.s_TimeMsToCoeff(charge_ms, sample_rate)
         return (fast_coeff, slow_decay_coeff, slow_charge_coeff)
-    except Exception:
-        return (0.0, 0.0, 0.0)
+    except Exception as exc:
+        raise ValueError(
+            f"No release coefficients for {release_ms!r} ms at {sample_rate!r} Hz"
+        ) from exc
     finally:
         pass

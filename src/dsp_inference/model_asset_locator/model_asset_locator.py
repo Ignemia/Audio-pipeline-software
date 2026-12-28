@@ -31,12 +31,12 @@ class ModelAssetLocator:
         finally:
             pass
 
-    def m_get_sha256(self, path: str) -> str:
+    def m_get_sha256(self, path: str) -> ServiceResult[str]:
         """Return the fingerprint from the shared cache, so that status polling stays cheap."""
         try:
             return FileDigestCache.s_OfFile(path)
-        except Exception:
-            return ""
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, "")
         finally:
             pass
 
@@ -50,7 +50,10 @@ class ModelAssetLocator:
                 return ServiceResult.s_Err(
                     f"{InferenceConstants.MSG_MODEL_MISSING}: {path}", StatusCode.ERROR, ""
                 )
-            if self.m_get_sha256(path) != spec.m_sha256:
+            fingerprint = self.m_get_sha256(path)
+            if fingerprint.m_is_err():
+                return fingerprint
+            if fingerprint.m_get_data() != spec.m_sha256:
                 return ServiceResult.s_Err(
                     f"{InferenceConstants.MSG_MODEL_HASH}: {path}", StatusCode.ERROR, ""
                 )

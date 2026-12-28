@@ -18,7 +18,7 @@ from src.common import (
     VisibleCommandRunner,
 )
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import ModelAssetLocator
+from src.dsp_inference import ModelAssetLocator, ModelAssetSpec
 
 PAYLOAD = b"one file\r\n"
 DIGEST = hashlib.sha256(PAYLOAD).hexdigest()
@@ -28,12 +28,13 @@ class TestFilesAndCommands:
     """No network and no real installer."""
 
     def test_digest_of_file_and_bytes(self, tmp_path: Path) -> None:
-        """Both agree; a missing file gives nothing."""
+        """Both agree; a missing file is an error."""
         try:
             path = tmp_path / "a.bin"
             path.write_bytes(PAYLOAD)
-            assert FileDigest.s_OfFile(str(path)) == FileDigest.s_OfBytes(PAYLOAD) == DIGEST.upper()
-            assert FileDigest.s_OfFile(str(tmp_path / "missing")) == ""
+            read = FileDigest.s_OfFile(str(path))
+            assert read.m_get_data() == FileDigest.s_OfBytes(PAYLOAD) == DIGEST.upper()
+            assert FileDigest.s_OfFile(str(tmp_path / "missing")).m_is_err()
         except Exception:
             raise
         finally:
@@ -46,12 +47,30 @@ class TestFilesAndCommands:
         try:
             path = tmp_path / "model.bin"
             path.write_bytes(PAYLOAD)
-            read = Mock(side_effect=["ONE", "TWO"])
+            read = Mock(side_effect=[ServiceResult.s_Ok("ONE"), ServiceResult.s_Ok("TWO")])
             monkeypatch.setattr(FileDigest, "s_OfFile", read)
-            found = [ModelAssetLocator().m_get_sha256(str(path)) for _ in range(2)]
+            found = [ModelAssetLocator().m_get_sha256(str(path)).m_get_data() for _ in range(2)]
             assert found == ["ONE", "ONE"] and read.call_count == 1
             path.write_bytes(PAYLOAD + b"more")
-            assert FileDigestCache.s_OfFile(str(path)) == "TWO"
+            assert FileDigestCache.s_OfFile(str(path)).m_get_data() == "TWO"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_unreadable_model_is_not_called_a_wrong_one(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A locked file says that it cannot be read, and is read again afterwards."""
+        try:
+            path = tmp_path / "locked.bin"
+            path.write_bytes(PAYLOAD)
+            spec = ModelAssetSpec("x", "X", "locked.bin", "", DIGEST, len(PAYLOAD), "", "", True)
+            with monkeypatch.context() as patch:
+                patch.setattr("builtins.open", Mock(side_effect=PermissionError("in use")))
+                refused = ModelAssetLocator().m_resolve(spec, str(path))
+            assert refused.m_is_err() and FileDigest.MSG_UNREADABLE in refused.m_get_message()
+            assert ModelAssetLocator().m_resolve(spec, str(path)).m_is_ok()
         except Exception:
             raise
         finally:

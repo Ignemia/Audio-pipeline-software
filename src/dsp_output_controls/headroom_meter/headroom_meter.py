@@ -16,7 +16,7 @@ class HeadroomMeter:
                 return -DspUnitConverter.s_LinearToDb(DspPrimitiveConstants.EPSILON)
             peak = LevelMeter.s_Peak(audio_buffer[:sample_count])
             return -DspUnitConverter.s_LinearToDb(max(peak, DspPrimitiveConstants.EPSILON))
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            raise ValueError(f"No headroom for {sample_count!r} samples") from exc
         finally:
             pass

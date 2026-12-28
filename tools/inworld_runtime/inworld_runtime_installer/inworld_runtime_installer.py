@@ -120,10 +120,12 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                     )
             downloads = runtime / InferenceConstants.INWORLD_HF_DIR
             weights = list(downloads.rglob(InferenceConstants.INWORLD_WEIGHTS_FILE))
-            if (
-                not weights
-                or FileDigest.s_OfFile(str(weights[0])) != InferenceConstants.INWORLD_WEIGHTS_SHA256
-            ):
+            if not weights:
+                return ServiceResult.s_Err(self.MSG_WEIGHTS, StatusCode.ERROR, False)
+            fingerprint = FileDigest.s_OfFile(str(weights[0]))
+            if fingerprint.m_is_err():
+                return ServiceResult.s_Err(fingerprint.m_get_message(), StatusCode.ERROR, False)
+            if fingerprint.m_get_data() != InferenceConstants.INWORLD_WEIGHTS_SHA256:
                 return ServiceResult.s_Err(self.MSG_WEIGHTS, StatusCode.ERROR, False)
             licences = self.m_save_licences()
             if licences.m_is_err():
