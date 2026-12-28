@@ -332,8 +332,8 @@ function forgetVoiceDelay(): boolean {
   return false;
 }
 
-/** Read the state of the app again, as the regular poll. */
-export async function refreshDspHealth(): Promise<boolean> {
+/** The regular poll of the app's state: health, microphone, delay, game warning and restarts. */
+export async function pollServerState(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
     const res = await apiCall('GET', '/api/state');
@@ -421,7 +421,7 @@ export async function initBridge(): Promise<boolean> {
     await refreshRecordingCount();
     startTelemetryTransport();
     if (healthTimerId) window.clearInterval(healthTimerId);
-    healthTimerId = window.setInterval(() => void refreshDspHealth(), DSP_HEALTH_POLL_MS);
+    healthTimerId = window.setInterval(() => void pollServerState(), DSP_HEALTH_POLL_MS);
     return true;
   } catch {
     bridge.online = false;

@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
 
 const { bridge, globalState, popup } = await import('../src/workstation/wsState.ts');
-const { loadInitialState, refreshDspHealth } = await import('../src/workstation/wsBridge.ts');
+const { loadInitialState, pollServerState } = await import('../src/workstation/wsBridge.ts');
 const { askForUsage, discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning } = await import('../src/workstation/wsGlobalPopup.ts');
@@ -47,7 +47,7 @@ test('OK after the app restarted keeps the settings of the new process', async (
   await loadInitialState();
   enterSettings();
   answers['GET /api/state'] = { data: { instance: 2, settings: settingsWith('New mic') } };
-  await refreshDspHealth();
+  await pollServerState();
   await settle();
   const [sent] = await okBodies();
   assert.equal(sent.mic, 'New mic');
@@ -132,9 +132,9 @@ test('loading the state leaves an open node dialog on its tab', async () => {
 
 test('the total delay is taken over, and is unknown while no sound runs', async () => {
   answers['GET /api/state'] = { data: { voice_delay_ms: 98.6 } };
-  await refreshDspHealth();
+  await pollServerState();
   assert.equal(voiceDelayText(bridge.voiceDelayMs), '99 ms');
   answers['GET /api/state'] = { data: { voice_delay_ms: 0 } };
-  await refreshDspHealth();
+  await pollServerState();
   assert.equal(voiceDelayText(bridge.voiceDelayMs), '—');
 });

@@ -5,7 +5,7 @@ import { beforeEach, test } from 'node:test';
 import { answers, requests, resetPage, settle, writes, type SentRequest } from './appHarness.ts';
 
 const { bridge, globalState, nodeStates, popup } = await import('../src/workstation/wsState.ts');
-const { loadInitialState, refreshDspHealth } = await import('../src/workstation/wsBridge.ts');
+const { loadInitialState, pollServerState } = await import('../src/workstation/wsBridge.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/wsGlobalPopup.ts');
 const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import(
@@ -141,7 +141,7 @@ for (const [name, button] of BUTTONS) {
     leaveGateDialogWaiting();
     setNodeConfigMode('adv');
     answers['GET /api/state'] = { data: { instance: 2, settings: REPLACED } };
-    await refreshDspHealth();
+    await pollServerState();
     await settle();
     delete answers['GET /api/state'];
     assert.equal(popup.nodeType, 'gate');
@@ -225,7 +225,7 @@ test('refillNodePopup reloads the EQ library after a restart so curve edits stil
       },
     },
   };
-  await refreshDspHealth();
+  await pollServerState();
   await settle();
   delete answers['GET /api/state'];
   assert.equal(requests.some((request) => request.method === 'GET' && request.path === EQ_PRESETS_PATH), true);

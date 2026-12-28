@@ -3,7 +3,7 @@ import { APP_NOT_RUNNING_TOAST, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../consta
 import { reactive } from 'vue';
 import { fetchDenoiseStatus } from './denoiseApi';
 import { refillSettings } from './settingsSession';
-import { applyHydratedSettings, refreshDspHealth, showToast } from './wsBridge';
+import { applyHydratedSettings, pollServerState, showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { refreshOutputRouting } from './wsOutputRouting';
 import { closeReplacedNodePopup } from './wsPopup';
@@ -86,7 +86,7 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
     await refreshOutputRouting();
     refillSettings(); // an open Settings page shows the profile's values from now on
     void fetchDenoiseStatus();
-    void refreshDspHealth(); // the new chain has another total delay
+    void pollServerState(); // the new chain has another total delay
     await loadProfiles();
     showToast('Your microphone is set up. You can change everything later.', 'success', TOAST_NORMAL_MS);
     return true;
