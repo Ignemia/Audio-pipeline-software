@@ -1,11 +1,8 @@
 # Changelog
 
 All notable changes to Simply Voice *(Python POC, called ResonantAudio until 2026-12)* are documented here.
-This entry is a **cumulative project baseline**, not an increment over a previous release: every milestone
-from the first commit (2026-11-03) through the end of Phase 3 — plus the one Phase 5 slice that was pulled
-forward and landed (§1.15, Task 21-001A) — what each one was supposed to prove, what it
-actually delivered, how it deviated from the original plan, and what the POC is expected to be capable of
-once Phase 3 is fully implemented.
+The newest entries come first: the unreleased work, then each release with its detail log, and at the end the
+Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 ---
 
@@ -433,7 +430,7 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 - **Node**: Silero v5 ONNX and heuristic runners on an async worker, probability smoother, 5-state gate with click-free fades, default-chain placement after `hpf`, webapp panel with live card; model is fetched, never bundled.
 - **13-001b**: minimum voice level (`minLevelDb` −50 dBFS, 6 dB hysteresis), close delay, input level meter, Minimum Speech Time (`onsetMs`).
 - **13-001c**: onset protection — gate lookahead 0–50 ms (chain default 20), speech-gate lookahead 20–4000 ms (default 120); latency budget 80–160 ms.
-- **Later built**: health/model API (13-001d), own CNN runtime and toolchain (13-002) and the multi-client hook (13-003) landed 2026-12-17 (see Unreleased).
+- **Later built**: health/model API (13-001d), own CNN runtime and toolchain (13-002) and the multi-client hook (13-003) landed 2026-12-17 (see *M13 finished*, 2026-12-17, above).
 
 ## M06 · Task 6-004: monitor output device selection (commit a6ca8535)
 
@@ -461,6 +458,12 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 ---
 
 # POC 0.1.0-RC · PRE-ALPHA — Phase 3 baseline (M01 → M13)
+
+This entry is a **cumulative project baseline**, not an increment over a previous release: every milestone
+from the first commit (2026-11-03) through the end of Phase 3 — plus the one Phase 5 slice that was pulled
+forward and landed (§1.15, Task 21-001A) — what each one was supposed to prove, what it
+actually delivered, how it deviated from the original plan, and what the POC is expected to be capable of
+once Phase 3 is fully implemented.
 
 | | |
 | :--- | :--- |
