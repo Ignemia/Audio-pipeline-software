@@ -305,7 +305,7 @@
         {
           "name": "s_IsPriorityOn",
           "signature": "(setting: str, engine_id: str) -> bool",
-          "doc": "auto = on for Inworld and DPDFNet-8."
+          "doc": "auto = on for the demanding models, Inworld and FastEnhancer-M."
         }
       ]
     },

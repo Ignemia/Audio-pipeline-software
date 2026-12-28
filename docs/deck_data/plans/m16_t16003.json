@@ -5,7 +5,7 @@
   "version": "1.3",
   "status": "done",
   "title": "AI Denoise node, DSP, GPU priority and game warning",
-  "summary": "One engine chosen at startup and kept loaded, DPDFNet through DirectML or the Inworld process, delay-aligned mixing, GPU scheduling priority, restart on model change, a warning when a game starts, and the final documentation.",
+  "summary": "One engine chosen at startup and kept loaded, DPDFNet on the processor, FastEnhancer on a graphics card or NPU, or Inworld in its own process, delay-aligned mixing, GPU scheduling priority, restart on model change, a warning when a game starts, and the final documentation.",
   "source_md": "docs/plans/m16_ai_denoise_plan.md",
   "research": [
     {
@@ -1162,11 +1162,11 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "Models (user, 2026-12-22): high NVIDIA = Inworld, high AMD and medium = DPDFNet-8, fallback DPDFNet-2."
+      "text": "Models (user, 2026-12-22): high NVIDIA = Inworld, high AMD and medium = DPDFNet-8, fallback DPDFNet-2. Replaced the same day (D1 of 16-007): DPDFNet runs on the processor only; graphics cards and NPUs run FastEnhancer S or M, or Inworld."
     },
     {
       "id": "D2",
-      "text": "DirectML for DPDFNet on AMD and NVIDIA: CUDA missed 65% of deadlines on a busy card where DirectML missed none with DPDFNet-2."
+      "text": "DirectML for DPDFNet on AMD and NVIDIA: CUDA missed 65% of deadlines on a busy card where DirectML missed none with DPDFNet-2. Replaced (D1 of 16-007): DPDFNet no longer runs on graphics cards."
     },
     {
       "id": "D3",
@@ -1182,7 +1182,7 @@
     },
     {
       "id": "D15",
-      "text": "'Prioritize denoise on GPU scheduler' is on by default for Inworld and DPDFNet-8, off for DPDFNet-2 (user, 2026-12-22)."
+      "text": "'Prioritize denoise on GPU scheduler' is on by default for Inworld and DPDFNet-8, off for DPDFNet-2 (user, 2026-12-22). Replaced: the automatic setting is on for Inworld and FastEnhancer-M, the demanding models."
     },
     {
       "id": "D16",
