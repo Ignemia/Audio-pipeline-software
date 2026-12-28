@@ -6,7 +6,6 @@ import numpy as np
 
 from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
 from src.dsp_math.dsp_constants import DspConstants
-from src.dsp_math.sos_response_evaluator import SosResponseEvaluator
 
 
 class HighPassSosDesigner:
@@ -170,17 +169,5 @@ class HighPassSosDesigner:
             return sos
         except Exception as exc:
             raise RuntimeError("HighPassSosDesigner.s_BuildSosMatrix failed") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_EvaluateMagnitudeDb(
-        sos: np.ndarray, freqs_hz: np.ndarray, sample_rate: int
-    ) -> np.ndarray:
-        """Return the cascade magnitude in dB at freqs_hz (configuration / telemetry use)."""
-        try:
-            return SosResponseEvaluator.s_MagnitudeDb(sos, freqs_hz, sample_rate)
-        except Exception as exc:
-            raise RuntimeError("HighPassSosDesigner.s_EvaluateMagnitudeDb failed") from exc
         finally:
             pass

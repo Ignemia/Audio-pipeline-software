@@ -18,6 +18,7 @@ from src.dsp_math import (
     HighPassSlopeCrossfader,
     HighPassSosDesigner,
     ScratchBuffer,
+    SosResponseEvaluator,
 )
 from src.dsp_nodes.highpass.high_pass_filter_node.utils import Hpf_Publish_Telemetry
 from src.dsp_nodes.highpass.hpf_constants import HpfConstants
@@ -89,7 +90,7 @@ class HighPassFilterNode(AudioNode):
             sos_matrix = HighPassSosDesigner.s_BuildSosMatrix(
                 cutoff_hz, order, effective_q, sample_rate
             )
-            gains = HighPassSosDesigner.s_EvaluateMagnitudeDb(
+            gains = SosResponseEvaluator.s_MagnitudeDb(
                 sos_matrix, np.array([cutoff_hz, cutoff_hz * DspConstants.HALF]), sample_rate
             )
             self.__m_response_db = (float(gains[0]), float(gains[1]))
@@ -122,7 +123,7 @@ class HighPassFilterNode(AudioNode):
             sos_matrix = HighPassSosDesigner.s_BuildSosMatrix(
                 cutoff_hz, order, self.m_get_effective_q_factor(), sample_rate
             )
-            return HighPassSosDesigner.s_EvaluateMagnitudeDb(sos_matrix, freqs_hz, sample_rate)
+            return SosResponseEvaluator.s_MagnitudeDb(sos_matrix, freqs_hz, sample_rate)
         except Exception as exc:
             raise RuntimeError(f"HPF response evaluation failed: {exc}") from exc
         finally:

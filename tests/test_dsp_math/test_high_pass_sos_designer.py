@@ -5,6 +5,7 @@ from typing import Any
 import numpy as np
 from scipy import signal
 
+from src.dsp_math import SosResponseEvaluator
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
 from tests.support.milestone_plan_loader import MilestonePlanLoader
 
@@ -147,12 +148,12 @@ class TestHighPassSosDesigner:
             pass
 
     def test_t_des_07_evaluate_magnitude_matches_sosfreqz(self) -> None:
-        """T-DES-07: s_EvaluateMagnitudeDb equals sosfreqz magnitude within 1e-9 dB."""
+        """T-DES-07: s_MagnitudeDb of a designed matrix equals sosfreqz magnitude within 1e-9 dB."""
         try:
             d = self.c_Designer()
             sos = d.s_BuildSosMatrix(K.DEFAULT_CUTOFF_HZ, 4, K.MAX_Q, K.FS)
             freqs = np.geomspace(K.MIN_CUTOFF_HZ, 20000.0, 512)
-            got = d.s_EvaluateMagnitudeDb(sos, freqs, K.FS)
+            got = SosResponseEvaluator.s_MagnitudeDb(sos, freqs, K.FS)
             assert np.max(np.abs(got - self.c_MagDb(sos, freqs))) < 1e-9
         except Exception:
             raise
