@@ -1,4 +1,4 @@
-"""Explicit Silero VAD model fetcher (user action only; weights are never committed).
+"""Explicit model fetcher (user action only; weights are never committed).
 
 Usage:
     py tools/model_fetcher/__init__.py                    (Silero VAD)

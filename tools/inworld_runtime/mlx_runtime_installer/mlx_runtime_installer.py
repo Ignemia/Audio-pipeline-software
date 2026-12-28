@@ -1,4 +1,4 @@
-"""Fetch Inworld for a Mac with an Apple chip: MLX and four pinned files (user command only)."""
+"""Fetch Inworld for a Mac with an Apple chip: MLX, files and licences (user command only)."""
 
 import shutil
 import sys

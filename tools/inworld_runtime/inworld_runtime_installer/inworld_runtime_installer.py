@@ -12,7 +12,7 @@ from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
 
 
 class InworldRuntimeInstaller(IRuntimeInstaller):
-    """Every package and file is pinned; the folder can be removed at any time."""
+    """The named packages and weights are pinned, their dependencies are not; removable."""
 
     MSG_PLATFORM: str = "Inworld needs Windows with an NVIDIA card, or a Mac with an Apple chip"
     MSG_NO_GPU: str = "No NVIDIA graphics card found (nvidia-smi is missing)"

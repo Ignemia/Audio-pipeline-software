@@ -10,7 +10,10 @@ from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 
 
 class DenoiseEngine(ABC):
-    """48 kHz mono, 480 samples per call. Called only from the worker thread."""
+    """48 kHz mono, 480 samples per call.
+
+    The loader's thread starts, times, resets and closes it; live audio comes from the worker.
+    """
 
     @abstractmethod
     def m_start(self) -> ServiceResult[bool]:
