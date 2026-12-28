@@ -1,9 +1,11 @@
 """One run's folder: what trainer and window tell each other through files."""
 
+import itertools
 import json
 import os
 import pickle
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +22,7 @@ class EvolutionRunFolder:
     COUNTED: frozenset[str] = frozenset({"trained_seconds", "left_seconds"})
     FRONT_RUNNER: str = "front_runner.pkl"
     WINNERS: str = "winners"
+    SENT: Iterator[int] = itertools.count()  # commands that this program has sent
     COMMANDS: str = "commands"
     PAUSE: str = "pause"
     RESUME: str = "resume"
@@ -37,7 +40,6 @@ class EvolutionRunFolder:
         try:
             self.m_path: Path = Path(folder)
             self.__m_own: dict[str, Any] = {}
-            self.__m_sent: int = 0
             self.__m_asked: float = 0.0
             self.__m_later: list[tuple[str, Any]] = []
         except Exception as exc:
@@ -74,8 +76,8 @@ class EvolutionRunFolder:
         try:
             (self.m_path / self.COMMANDS).mkdir(parents=True, exist_ok=True)
             AppLog.s_Debug("command to a training", command=command, training=str(self.m_path))
-            self.__m_sent += 1  # two commands may share one clock tick
-            name = f"{self.COMMANDS}/{time.time_ns():020d}-{self.__m_sent:06d}-{os.getpid()}.cmd"
+            sent = next(EvolutionRunFolder.SENT)  # two commands may share one clock tick
+            name = f"{self.COMMANDS}/{time.time_ns():020d}-{sent:06d}-{os.getpid()}.cmd"
             return self.__m_replace(name, pickle.dumps((command, payload)))
         except OSError as exc:
             return AppLog.s_Handled(exc, False)

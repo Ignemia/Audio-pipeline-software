@@ -1,8 +1,11 @@
 """Likes: kept per runner, sent to live ones, handed over at every start."""
 
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+
+import pytest
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.liked_network import LikedNetwork
@@ -46,6 +49,21 @@ class TestLikedNetworkStore:
             assert store.m_forget(row, first.m_mark) == 1
             assert link.m_take_commands() == [(link.FORGET, first.m_mark)]
             assert store.m_forget(row) == 1 and store.m_marks("NEAT 2") == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_commands_of_one_clock_tick_are_all_kept(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Every sender numbers its own files, though the clock of Windows stands still."""
+        try:
+            monkeypatch.setattr(time, "time_ns", lambda: 5)
+            for word in ("first", "second"):
+                EvolutionRunFolder(tmp_path).m_send_command(EvolutionRunFolder.LIKE, word)
+            taken = EvolutionRunFolder(tmp_path).m_take_commands()
+            assert [payload for _, payload in taken] == ["first", "second"]
         except Exception:
             raise
         finally:
