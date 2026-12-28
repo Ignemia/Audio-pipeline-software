@@ -3,7 +3,7 @@
 from typing import ClassVar
 
 from src.dsp_inference import InferenceConstants, InferenceDeviceKey
-from src.dsp_nodes.denoise.enums import DenoiseEngineId
+from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoisePresetId
 
 
 class DenoiseConstants:
@@ -16,6 +16,12 @@ class DenoiseConstants:
     MIN_STABILITY_MS: float = 0.0
     MAX_STABILITY_MS: float = 40.0
     DEFAULT_STABILITY_MS: float = 0.0
+    PRESET_LIMITS_DB: ClassVar[dict[DenoisePresetId, float]] = {
+        DenoisePresetId.NATURAL: 12.0,
+        DenoisePresetId.BALANCED: DEFAULT_LIMIT_DB,
+        DenoisePresetId.STRONG: 42.0,
+        DenoisePresetId.MAXIMUM: MAX_LIMIT_DB,
+    }
     DEVICE_PATTERN: str = (
         f"({'|'.join(InferenceDeviceKey)}"
         + rf"|{InferenceConstants.KEY_CARD_PREFIX}[\w().\-]{{1,80}})"
@@ -49,7 +55,7 @@ class DenoiseConstants:
     SPEED_CHECK_LEVEL_DB: float = -40.0
     SPEED_CHECK_PERCENTILE: float = 95.0
     SPEED_CHECK_MAX_FAILED: int = 5
-    SPEED_LIMIT_P95_MS: float = 10.0  # the whole hop (user decision, 2026-12-22)
+    SPEED_LIMIT_P95_MS: float = HOP_MS  # the whole hop (user decision, 2026-12-22)
     OUTPUT_CHECK_HOPS: int = 100
     OUTPUT_CHECK_HARMONICS: int = 20
     OUTPUT_CHECK_LEVELS_DB: tuple[float, ...] = (-20.0, -55.0)

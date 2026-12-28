@@ -9,12 +9,7 @@ from src.dsp_nodes.denoise.enums import DenoisePresetId
 class DenoisePresetCatalog:
     """Presets only set the attenuation limit."""
 
-    LIMITS_DB: dict[DenoisePresetId, float] = {
-        DenoisePresetId.NATURAL: 12.0,
-        DenoisePresetId.BALANCED: 28.0,
-        DenoisePresetId.STRONG: 42.0,
-        DenoisePresetId.MAXIMUM: 60.0,
-    }
+    LIMITS_DB: dict[DenoisePresetId, float] = DenoiseConstants.PRESET_LIMITS_DB
 
     @staticmethod
     def s_Get(preset_id: str) -> ServiceResult[dict[str, object]]:
