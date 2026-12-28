@@ -86,6 +86,7 @@ class CompressorConstants:
     INITIAL_SCRATCH_CAPACITY: int = 1024
     MAX_DELAY_SAMPLES: int = 2048
     MAKEUP_SMOOTH_MS: float = 5.0
+    LOOKAHEAD_FADE_MS: float = 20.0  # blend of the old and the new delay, like a bypass
     LEVEL_CEIL_DB: float = 48.0
     LEVEL_FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS
     ACTIVE_GR_THRESHOLD_DB: float = 0.05

@@ -93,17 +93,30 @@ class CircularDelayLine:
             else:
                 self.__m_buf[w_start:] = src[:first]
                 self.__m_buf[: n - first] = src[first:n]
-            d = max(0, min(self.__m_max_delay, delay_samples))
-            r_start = (w_start - d) % self.__m_capacity
-            r_first = self.__m_capacity - r_start
-            if n <= r_first:
-                np.copyto(dst[:n], self.__m_buf[r_start : r_start + n], casting="unsafe")
-            else:
-                dst[:r_first] = self.__m_buf[r_start:]
-                dst[r_first:n] = self.__m_buf[: n - r_first]
             self.__m_write_pos = (w_start + n) % self.__m_capacity
-            return n
+            return self.m_read_latest(dst[:n], delay_samples)
         except Exception as exc:
             raise RuntimeError("CircularDelayLine.m_write_and_read failed") from exc
+        finally:
+            pass
+
+    def m_read_latest(self, dst: np.ndarray, delay_samples: int) -> int:
+        """Fill dst with the sound of the last written block, delayed by delay_samples.
+
+        dst must be as long as that block; a second delay of it can be read for a blend.
+        """
+        try:
+            n = int(dst.shape[0])
+            d = max(0, min(self.__m_max_delay, delay_samples))
+            r_start = (self.__m_write_pos - n - d) % self.__m_capacity
+            r_first = self.__m_capacity - r_start
+            if n <= r_first:
+                np.copyto(dst, self.__m_buf[r_start : r_start + n], casting="unsafe")
+            else:
+                dst[:r_first] = self.__m_buf[r_start:]
+                dst[r_first:] = self.__m_buf[: n - r_first]
+            return n
+        except Exception as exc:
+            raise RuntimeError("CircularDelayLine.m_read_latest failed") from exc
         finally:
             pass
