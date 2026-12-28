@@ -446,8 +446,6 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 ---
 
-> **Current default chain (2026-12-09, user decision 20261208-002/003, not re-litigated; `eq` joined with M14):** `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output` (`denoise` since 2026-12-22); the pipeline is user-rewirable. Per-milestone as-built plans: `docs/plans/m*_asbuilt.md` (deck Plan tab).
-
 ## 11. Directory Structure
 
 ```
