@@ -29,13 +29,13 @@ class SafetyLimiterConstants:
     MAX_DELAY_SAMPLES: int = 2048
     GEOMETRY_FADE_MS: float = 1.0
     MSG_INVALID_CEILING: str = (
-        f"ceiling_db must be finite within [{MIN_CEILING_DB}, {MAX_CEILING_DB}]"
+        f"ceiling must be finite within [{MIN_CEILING_DB}, {MAX_CEILING_DB}]"
     )
     MSG_INVALID_RELEASE: str = (
-        f"release_ms must be finite within [{MIN_RELEASE_MS}, {MAX_RELEASE_MS}]"
+        f"release must be finite within [{MIN_RELEASE_MS}, {MAX_RELEASE_MS}]"
     )
     MSG_INVALID_LOOKAHEAD: str = (
-        f"lookahead_ms must be finite within [{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
+        f"lookahead must be finite within [{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
     )
     MSG_INVALID_SWITCH: str = "Expected a strict boolean flag"
-    MSG_INVALID_HOLD: str = f"hold_ms must be finite within [{MIN_HOLD_MS}, {MAX_HOLD_MS}]"
+    MSG_INVALID_HOLD: str = f"holdMs must be finite within [{MIN_HOLD_MS}, {MAX_HOLD_MS}]"
