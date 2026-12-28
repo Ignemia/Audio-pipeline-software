@@ -1,7 +1,10 @@
 """Keeps hand-made networks: saved designs, the unsaved draft, and those waiting for a runner."""
 
+import itertools
+import os
 import pickle
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +27,7 @@ class DesignStore:
     DELIVERED: str = "inserted"  # in the run's own folder
     HISTORY: str = "history.jsonl"
     LIVE: tuple[str, ...] = ("running", "paused")
+    SAVED: Iterator[int] = itertools.count()  # files that this program has named
 
     def __init__(self, root: Path) -> None:
         """Bind the folder with all runs."""
@@ -33,6 +37,19 @@ class DesignStore:
             self.__m_titles: dict[str, tuple[float, str]] = {}
         except Exception as exc:
             raise RuntimeError("Failed to initialize DesignStore") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Name() -> str:
+        """Return a new file name that sorts by time.
+
+        The clock of Windows ticks only every 16 ms, so what is saved in one tick is counted.
+        """
+        try:
+            return f"{time.time_ns():020d}-{next(DesignStore.SAVED):06d}-{os.getpid()}.pkl"
+        except Exception:
+            raise
         finally:
             pass
 
@@ -55,7 +72,7 @@ class DesignStore:
         try:
             design = {"genome": genome, "original": original, "origin": origin,
                       "folder": folder, "places": places or {}, "when": time.time()}
-            return self.__m_write(self.__m_folder / f"{time.time_ns():020d}.pkl", design)
+            return self.__m_write(self.__m_folder / self.s_Name(), design)
         except Exception:
             return False
         finally:
@@ -155,7 +172,7 @@ class DesignStore:
                 if link.m_send_command(link.CHILD, request):
                     return True
                 raise OSError("The run's folder could not be written")
-            path = self.__m_folder / self.WAITING / row["name"] / f"{time.time_ns():020d}.pkl"
+            path = self.__m_folder / self.WAITING / row["name"] / self.s_Name()
             if not self.__m_write(path, request):
                 raise OSError("The designs folder could not be written")
             return False
