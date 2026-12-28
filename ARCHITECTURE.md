@@ -500,6 +500,10 @@ simply-voice/
 ├── installer/                  # Packaging placeholder (M21)
 └── src/
     ├── __init__.py
+    ├── enums.py                # PackageStatus, used by the package descriptors
+    ├── app_metadata/           # AppMetadata: name and version of the application
+    ├── package_info_base/      # PackageInfoBase: base of the package descriptors
+    ├── version_constants/      # VersionConstants: the release version
     ├── api/                    # one class per directory (54): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants,
     │   base_api_controller, base_sse_stream_service, browser_audio_stream_service, controller_constants, debug_controller,
@@ -537,8 +541,8 @@ simply-voice/
     │   │                       #   IBypassTransition, HardBypassSwitch (node bypass)
     │   │                       #   DspLog facade, IDspLogSink, DspEventRing, DspObjectRing, DspEventCatalog,
     │   │                       #   DspComponentRegistry, IAudioTapSink (logging lanes and debug tap, section 6c)
-    │   └── (one class per file: audio_node.py, service_result.py, node_registry.py, calibratable.py,
-    │       node_fault_state.py, node_fault_constants.py, dsp_error_text.py, ...)
+    │   └── (one class per directory: audio_node/, service_result/, node_registry/, i_calibratable/,
+    │       node_fault_state/, node_fault_constants/, dsp_error_text/, ...)
     ├── dsp_math/               # Single source of DSP math: constants, unit conversion, LevelMeter, one-pole blend,
     │   │                       #   ParameterSmoother, DC blocker, SOS cascade + Butterworth design, FFT/STFT, resampler,
     │   │                       #   delay line, hop framer, SpscRingBuffer, RingBufferMetrics, SubWindowMinimum, ScratchBuffer, ScratchBufferSet, SlidingWindowMin,
@@ -551,7 +555,7 @@ simply-voice/
     │   │                       #   EqGainFitter, EqSectionDesigner, SosResponseEvaluator
     │   │                       #   Spectrum: BandPowerAnalyzer, BlendedBandAnalyzer, DecayBallistics
     │   │                       #   (depends on dsp_core)
-    │   └── (one class per file)
+    │   └── (one class per directory)
     ├── dsp_inference/          # one class per directory (25): Model inference shared by nodes (section 10); no dsp_math, loads without SciPy
     │   delayed_hop_handler, gpu_adapter_info, gpu_adapter_probe, gpu_bus_locator, gpu_scheduling_priority,
     │   i_hop_handler, i_inworld_runtime_locator, inference_constants, inference_device_catalog,
@@ -613,14 +617,15 @@ simply-voice/
     ├── dsp_graph/              # AudioGraphService (DAG, Kahn sort), AudioPipelineService (audition, crossfade),
     │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state),
     │   │                       #   AudioTapFanOut (one tap for several listeners)
-    │   └── (one class per file)
+    │   └── (one class per directory)
     ├── dsp_cli/                # Offline per-node runner (arguments, settings loader, WAV I/O, block renderer, report writer)
     ├── diagnostics/            # one class per directory: RuntimeLog (static, RAM buffer, 10 s sync), RuntimeLogBuffer/Record/
     │                           #   Formatter/FileWriter/TailReader, RuntimeEventCategorizer, ApiActionLogger, EngineStatusProbe,
     │                           #   DspEventDrain, RuntimeLogDspSink, DebugDirectoryResolver, DiagnosticsOptions,
     │                           #   TelemetryTraceRecorder, DebugSampleCaptureService, DebugSampleManifest, DebugRetentionPolicy
     │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
-    ├── (planned, not yet created) hardware/ profiler, scripting/ sandbox API, mcp/ server
+    ├── hardware/, scripting/, mcp/  # placeholders that hold only package information (planned: profiler,
+    │                           #   sandbox API, MCP server)
     ├── app/                    # one class per directory (31): composition root, API wiring, denoise supervisor, app restart, game warning, global hotkeys
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, default_pipeline_catalog, denoise_api_wiring, denoise_supervisor,
