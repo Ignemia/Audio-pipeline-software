@@ -15,7 +15,7 @@ import { TelemetryStreamClient } from './telemetryStreamClient';
 import { showWindowSize } from './windowLayout';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import { applyMonitorOutput, initMonitorOutputWatcher } from './wsMonitorOutput';
-import { refreshOutputRouting } from './wsOutputRouting';
+import { loadOutputRouting, loadServerDevices } from './wsOutputRouting';
 import { refillNodePopup } from './wsPopup';
 import {
   activeNodes,
@@ -190,21 +190,11 @@ export function applyHydratedSettings(
 
 /** Read the devices and pick a microphone. */
 export async function loadDevices(): Promise<boolean> {
-  try {
-    const res = await apiCall('GET', '/api/devices');
-    const data = dataOf(res);
-    if (!isSuccess(res) || !data) return false;
-    bridge.playbackOutputs = Array.isArray(data.playback_outputs) ? (data.playback_outputs as AudioDeviceItem[]) : [];
-    const inputs = Array.isArray(data.inputs) ? (data.inputs as AudioDeviceItem[]) : [];
-    bridge.inputDevices = inputs;
-    if (inputs.length === 0) return false;
-    const active = pickDefaultInputDevice(inputs);
-    if (!active) return false;
-    adoptMicrophone(active.name);
-    return true;
-  } catch {
-    return false;
-  }
+  if (!(await loadServerDevices())) return false;
+  const active = pickDefaultInputDevice(bridge.inputDevices);
+  if (!active) return false;
+  adoptMicrophone(active.name);
+  return true;
 }
 
 /** Keep the health report of the filters. */
@@ -288,7 +278,7 @@ async function reloadAfterRestart(): Promise<boolean> {
   bridge.isHydrating = true;
   try {
     await loadDevices();
-    await refreshOutputRouting();
+    await loadOutputRouting();
     if (await loadInitialState()) refillNodePopup();
     refillSettings(true); // after a restart the user's unsaved changes still wait
     void fetchDenoiseStatus();
@@ -396,7 +386,7 @@ export async function initBridge(): Promise<boolean> {
     bridge.online = true;
     if (!stopDeviceWatch) stopDeviceWatch = initMonitorOutputWatcher();
     await loadDevices();
-    await refreshOutputRouting(); // before state: a server monitor skips browser sink routing
+    await loadOutputRouting(); // before state: a server monitor skips browser sink routing
     await loadInitialState();
     void fetchDenoiseStatus(); // the node card shows what really runs
     await refreshRecordingCount();

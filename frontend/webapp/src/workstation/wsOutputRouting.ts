@@ -16,7 +16,6 @@ export const outputRouting = reactive({
   userFlags: [] as string[],
   virtualOutputs: [] as ServerAudioDevice[],
   serverOutputs: [] as ServerAudioDevice[],
-  serverInputs: [] as ServerAudioDevice[],
   master: null as SinkStatus | null,
   monitor: null as SinkStatus | null,
   addOpen: false,
@@ -27,6 +26,13 @@ let routingChanges = 0; // counts changes when sent and when answered, so that o
 /** A device list of an answer; empty when it is none. */
 function asDevices(raw: unknown): ServerAudioDevice[] {
   return Array.isArray(raw) ? (raw as ServerAudioDevice[]) : [];
+}
+
+/** Take the device lists of an answer over; a list the answer does not carry stays. */
+function applyDevices(data: Record<string, unknown>): void {
+  if (Array.isArray(data.playback_outputs)) bridge.playbackOutputs = data.playback_outputs as typeof bridge.playbackOutputs;
+  if (Array.isArray(data.inputs)) bridge.inputDevices = data.inputs as typeof bridge.inputDevices;
+  if (Array.isArray(data.outputs)) outputRouting.serverOutputs = data.outputs as ServerAudioDevice[];
 }
 
 /** The state of a stream in an answer; null without one. */
@@ -66,8 +72,7 @@ export async function loadServerDevices(): Promise<boolean> {
     const res = await apiCall('GET', '/api/devices');
     const data = dataOf(res);
     if (!isSuccess(res) || !data) return false;
-    outputRouting.serverOutputs = asDevices(data.outputs);
-    outputRouting.serverInputs = asDevices(data.inputs);
+    applyDevices(data);
     return true;
   } catch {
     return false;
@@ -159,8 +164,7 @@ export async function refreshDevices(): Promise<boolean> {
       showToast(`Device refresh failed: ${messageOf(res, 'Unable to refresh the device list')}`, 'error', TOAST_LONG_MS);
       return false;
     }
-    bridge.playbackOutputs = Array.isArray(data.playback_outputs) ? (data.playback_outputs as typeof bridge.playbackOutputs) : [];
-    if (Array.isArray(data.inputs)) bridge.inputDevices = data.inputs as typeof bridge.inputDevices;
+    applyDevices(data);
     await refreshOutputRouting();
     showToast('Device list refreshed', 'success', TOAST_BRIEF_MS);
     return true;

@@ -5,6 +5,7 @@ import type { ServerAudioDevice } from '../types/outputRouting';
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
 import { flagVirtualInput, loadServerDevices, outputRouting } from '../workstation/wsOutputRouting';
+import { bridge } from '../workstation/wsState';
 import DialogCloseButton from './DialogCloseButton.vue';
 
 const pendingInput = ref<ServerAudioDevice | null>(null);
@@ -13,7 +14,7 @@ const warningRef = ref<HTMLElement | null>(null);
 const dialog = ref<HTMLElement | null>(null);
 
 const playback = computed(() => outputRouting.serverOutputs.filter((d) => !d.is_virtual));
-const recording = computed(() => outputRouting.serverInputs);
+const recording = computed(() => bridge.inputDevices);
 
 watch(
   () => outputRouting.addOpen,
