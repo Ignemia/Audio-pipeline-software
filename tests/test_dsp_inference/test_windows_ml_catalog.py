@@ -2,10 +2,18 @@
 
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
-from src.dsp_inference import NpuProbe, WindowsMlCatalog
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import (
+    InferenceDevice,
+    InferenceDeviceInfo,
+    NpuProbe,
+    OnnxSessionHost,
+    WindowsMlCatalog,
+)
 from tests.support.stub_device_catalog import StubDeviceCatalog
 from tools.npu_runtime.npu_runtime_installer import NpuRuntimeInstaller
 
@@ -77,6 +85,19 @@ class TestWindowsMlCatalog:
                 assert catalog.m_register(PART, ort).m_is_ok()
                 assert catalog.m_register(PART, ort).m_is_ok()
             assert calls == [(PART, "C:/part.dll")]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_session_host_asks_the_given_catalog_for_the_npu(self) -> None:
+        """Without the part the NPU load fails with the catalog's reason."""
+        try:
+            winml = Mock()
+            winml.m_register.return_value = ServiceResult.s_Err("no part", StatusCode.ERROR)
+            npu = InferenceDeviceInfo(InferenceDevice.NPU, "npu", "NPU")
+            loaded = OnnxSessionHost(winml).m_load("model.onnx", npu)
+            assert loaded.m_is_err() and loaded.m_get_message() == "no part"
         except Exception:
             raise
         finally:

@@ -2,6 +2,7 @@
 
 import importlib
 import importlib.util
+from collections.abc import Callable
 from typing import Any, ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
@@ -14,10 +15,10 @@ class WindowsMlCatalog:
     __m_session: ClassVar[Any] = None
     __m_registered: ClassVar[set[str]] = set()
 
-    def __init__(self, importer: Any = None) -> None:
+    def __init__(self, importer: Callable[[str], Any] | None = None) -> None:
         """importer replaces importlib.import_module in tests."""
         try:
-            self.__m_import: Any = importer or importlib.import_module
+            self.__m_import: Callable[[str], Any] = importer or importlib.import_module
         except Exception as exc:
             raise RuntimeError("Failed to initialize WindowsMlCatalog") from exc
         finally:
