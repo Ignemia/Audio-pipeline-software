@@ -3,6 +3,7 @@ import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConst
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
 import { TOAST_DEFAULT_MS, TOAST_MIC_LOST_MS } from '../constants/toastConstants';
 import type { EngineStatus } from '../types/engineStatus';
+import { HARDWARE_TIERS } from '../types/pipeline';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
 import { withMinusSign } from './minusSign';
@@ -122,7 +123,7 @@ export function applyHydratedSettings(
       if (popup.nodeType === null) popup.configMode = g.app_mode as ConfigMode; // an open dialog stays on its tab
     }
     if (typeof g.active_overarching === 'string' && g.active_overarching) globalState.activeOverarching = g.active_overarching;
-    if (typeof g.hardware_tier === 'string' && ['budget', 'mid', 'high'].includes(g.hardware_tier)) {
+    if ((HARDWARE_TIERS as readonly unknown[]).includes(g.hardware_tier)) {
       globalState.hardwareTier = g.hardware_tier as HardwareTier;
     }
     if (typeof g.game_warning === 'boolean') globalState.gameWarning = g.game_warning;

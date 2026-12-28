@@ -1,6 +1,7 @@
 // Canvas graph editing (connect and remove edges, add, remove and toggle nodes,
 // auto-arrange, default wiring), plus window sizing and hardware tier simulation.
 import { WIN_BOUNDS, createDefaultNodePositions } from '../constants/pipelineDefaults';
+import { HARDWARE_TIERS } from '../types/pipeline';
 import type { GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { applyWhenSaved } from './savedChange';
 import { showToast } from './wsBridge';
@@ -206,13 +207,12 @@ export function toggleMaxWindow(): void {
 }
 
 export function setHardwareTier(tier: HardwareTier, skipSync = false): void {
-  if (!['budget', 'mid', 'high'].includes(tier)) return;
+  if (!HARDWARE_TIERS.includes(tier)) return;
   globalState.hardwareTier = tier;
   if (!skipSync && !bridge.isHydrating) void syncGlobalSettings({ hardware_tier: tier, silent: true });
 }
 
 export function cycleHardwareTier(): void {
-  const order: HardwareTier[] = ['high', 'budget', 'mid'];
   const current = globalState.hardwareTier || 'high';
-  setHardwareTier(order[(order.indexOf(current) + 1) % order.length]);
+  setHardwareTier(HARDWARE_TIERS[(HARDWARE_TIERS.indexOf(current) + 1) % HARDWARE_TIERS.length]);
 }

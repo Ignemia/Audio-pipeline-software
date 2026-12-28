@@ -1,5 +1,6 @@
 export type ConfigMode = 'basic' | 'adv';
-export type HardwareTier = 'budget' | 'mid' | 'high';
+export const HARDWARE_TIERS = ['budget', 'mid', 'high'] as const;
+export type HardwareTier = (typeof HARDWARE_TIERS)[number];
 export type VoiceActivityState = 'SILENT' | 'ONSET_DEBOUNCE' | 'ACTIVE' | 'HANGOVER';
 
 export type NodeId =
