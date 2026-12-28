@@ -439,7 +439,8 @@ class AudioNode(ABC):
                 self.m_telemetry.m_set_bypassed(True)
                 self.m_telemetry.m_update_timing(0)
                 return audio_buffer
-            if self.__m_fault.m_is_bypassing(self.m_param_version):
+            self.__m_fault.m_rearm_if_changed(self.m_param_version)
+            if self.__m_fault.m_is_tripped():
                 return self.m_contain_fault(audio_buffer)
             t_start: int = time.perf_counter_ns()
             if action == BypassAction.RESUME:

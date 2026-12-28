@@ -16,7 +16,7 @@ class TestNodeFaultState:
             assert state.m_record_failure(exc, 1) is False
             assert state.m_record_failure(exc, 1) is True
             assert state.m_is_tripped() and state.m_get_total_failures() == 3
-            assert state.m_is_bypassing(1) is True
+            assert not state.m_rearm_if_changed(1) and state.m_is_tripped()
         except Exception:
             raise
         finally:
@@ -43,10 +43,10 @@ class TestNodeFaultState:
             state = NodeFaultState(limit=3)
             for _ in range(3):
                 state.m_record_failure(ValueError("x"), 1)
-            assert state.m_is_bypassing(1) is True
-            assert state.m_is_bypassing(2) is False
+            assert not state.m_rearm_if_changed(1) and state.m_is_tripped()
+            assert state.m_rearm_if_changed(2) and not state.m_is_tripped()
             assert state.m_record_failure(ValueError("x"), 2) is True
-            assert state.m_is_bypassing(2) is True
+            assert not state.m_rearm_if_changed(2) and state.m_is_tripped()
         except Exception:
             raise
         finally:
