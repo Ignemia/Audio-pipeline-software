@@ -25,7 +25,7 @@ class ModelDownloadService:
 
     def __init__(
         self,
-        fetch_fn: Callable[[Path], ServiceResult[str]],
+        fetch_model: Callable[[Path], ServiceResult[str]],
         model_path: str | None = None,
         on_complete: Callable[[], ServiceResult[bool]] | None = None,
         fetch_spec_file: Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None = None,
@@ -33,7 +33,7 @@ class ModelDownloadService:
         """Bind the Silero fetcher, its path and reload hook, and the fetcher for other models."""
         try:
             self.__m_on_complete: Callable[[], ServiceResult[bool]] | None = on_complete
-            self.__m_fetch: Callable[[Path], ServiceResult[str]] = fetch_fn
+            self.__m_fetch: Callable[[Path], ServiceResult[str]] = fetch_model
             self.__m_fetch_spec_file: (
                 Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None
             ) = fetch_spec_file

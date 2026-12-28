@@ -78,7 +78,9 @@ class SpeechGateApiWiring:
         pipeline: AudioPipelineService,
         hook: VadHookBroadcasterService,
         executor: INodeCommandExecutor,
-        fetch_fn: Callable[[Path], ServiceResult[str]] = SileroModelFetcher.s_FetchModelAndLicense,
+        fetch_model: Callable[
+            [Path], ServiceResult[str]
+        ] = SileroModelFetcher.s_FetchModelAndLicense,
         model_path: str | None = None,
     ) -> bool:
         """Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
@@ -88,7 +90,7 @@ class SpeechGateApiWiring:
         """
         try:
             downloads = ModelDownloadService(
-                fetch_fn,
+                fetch_model,
                 model_path,
                 on_complete=lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
                 fetch_spec_file=PinnedModelFetcher().m_fetch,
