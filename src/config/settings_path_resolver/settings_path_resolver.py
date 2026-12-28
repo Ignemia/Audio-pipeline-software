@@ -10,7 +10,10 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class SettingsPathResolver:
-    """Resolves OS-appropriate local user configuration paths with CLI & env overrides."""
+    """Resolves OS-appropriate local user configuration paths with CLI & env overrides.
+
+    Windows keeps %LOCALAPPDATA%/SimplyVoice; Linux and macOS use ~/.SimplyVoice.
+    """
 
     @staticmethod
     def s_ResolveConfigDir(override_dir: Path | None = None) -> Path:
@@ -21,19 +24,32 @@ class SettingsPathResolver:
             chosen = SettingsPathResolver.s_ResolveEnvironmentDir()
             if chosen is not None:
                 return chosen
-            return SettingsPathResolver.c_AppDir(SettingsSchemaConstants.APP_DIR_NAME)
+            name = SettingsSchemaConstants.APP_DIR_NAME
+            if sys.platform == StorageConstants.PLATFORM_WIN32:
+                return SettingsPathResolver.c_PlatformDir(name)
+            return (Path.home() / f"{StorageConstants.HOME_DIR_PREFIX}{name}").resolve()
         except Exception as exc:
             raise RuntimeError("Failed to resolve configuration directory") from exc
         finally:
             pass
 
     @staticmethod
-    def s_ResolveFormerConfigDir() -> Path:
-        """Return the OS folder that versions with the former application name used."""
+    def s_ResolveFormerConfigDirs() -> tuple[Path, ...]:
+        """Return the folders earlier versions used, the newest first.
+
+        Outside Windows that is the operating system's folder for the current name, then the one
+        for the former name; on Windows only the former name's folder.
+        """
         try:
-            return SettingsPathResolver.c_AppDir(SettingsSchemaConstants.FORMER_APP_DIR_NAME)
+            former = SettingsPathResolver.c_PlatformDir(
+                SettingsSchemaConstants.FORMER_APP_DIR_NAME
+            )
+            if sys.platform == StorageConstants.PLATFORM_WIN32:
+                return (former,)
+            current = SettingsPathResolver.c_PlatformDir(SettingsSchemaConstants.APP_DIR_NAME)
+            return (current, former)
         except Exception as exc:
-            raise RuntimeError("Failed to resolve the former configuration directory") from exc
+            raise RuntimeError("Failed to resolve the former configuration directories") from exc
         finally:
             pass
 
@@ -55,8 +71,8 @@ class SettingsPathResolver:
             pass
 
     @staticmethod
-    def c_AppDir(app_dir_name: str) -> Path:
-        """Return the per-user folder of the operating system for this application name."""
+    def c_PlatformDir(app_dir_name: str) -> Path:
+        """Return the folder the operating system's own convention gives this application name."""
         try:
             if sys.platform == StorageConstants.PLATFORM_WIN32:
                 base_str = (

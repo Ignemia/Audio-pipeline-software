@@ -12,6 +12,7 @@ class StorageConstants:
     MACOS_DIR_LIBRARY: str = "Library"
     MACOS_DIR_APP_SUPPORT: str = "Application Support"
     LINUX_DIR_CONFIG: str = ".config"
+    HOME_DIR_PREFIX: str = "."  # Linux and macOS: the settings folder is ~/.SimplyVoice
     WIN_DIR_APPDATA: str = "AppData"
     WIN_DIR_LOCAL: str = "Local"
     UTF8_ENCODING: str = "utf-8"

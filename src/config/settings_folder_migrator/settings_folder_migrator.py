@@ -1,4 +1,4 @@
-"""Copies the settings saved under the former application name to the current folder."""
+"""Copies the settings an earlier version saved elsewhere to the current folder."""
 
 import stat
 from pathlib import Path
@@ -11,6 +11,29 @@ from src.dsp_core import ServiceResult, StatusCode
 
 class SettingsFolderMigrator:
     """The old folder is only read, so an older version of the app keeps working with it."""
+
+    @staticmethod
+    def s_ChooseSource(former_dirs: tuple[Path, ...]) -> Path:
+        """Return the newest folder an earlier version has used; the oldest when none was.
+
+        A folder with the marker but no settings had them deleted, so no older folder brings them
+        back. A folder that cannot be read is chosen too, so that s_Migrate reports it.
+        """
+        try:
+            for folder in former_dirs:
+                try:
+                    marked = SettingsFolderMigrator.c_IsFile(
+                        folder / StorageConstants.FOLDER_COPIED_MARKER
+                    )
+                    if marked or SettingsFolderMigrator.c_HasSettings(folder):
+                        return folder
+                except OSError:
+                    return folder
+            return former_dirs[-1]
+        except Exception as exc:
+            raise RuntimeError("Failed to choose the folder to copy from") from exc
+        finally:
+            pass
 
     @staticmethod
     def s_Migrate(old_dir: Path, new_dir: Path) -> ServiceResult[bool]:
@@ -190,6 +213,8 @@ class SettingsFolderMigrator:
                 path
                 for path in folder.iterdir()
                 if path.suffix != SettingsSchemaConstants.TEMP_SUFFIX
+                # s_Migrate writes its own marker last; a copied one would end a halted copy
+                and path.name != StorageConstants.FOLDER_COPIED_MARKER
                 and not path.name.startswith(AtomicFileWriter.TEMP_PREFIX)
                 and SettingsFolderMigrator.c_IsFile(path)
             ]

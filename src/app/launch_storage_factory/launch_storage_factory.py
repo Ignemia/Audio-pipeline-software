@@ -57,12 +57,17 @@ class LaunchStorageFactory:
             pass
 
     def __m_prepare_config_dir(self) -> Path:
-        """Copy the former application folder into an empty one; return the folder to use."""
+        """Copy an earlier version's folder into an empty one; return the folder to use."""
         try:
             current = self.__m_scoped(SettingsPathResolver.s_ResolveConfigDir())
             if SettingsPathResolver.s_ResolveEnvironmentDir() is not None:
                 return current
-            former = self.__m_scoped(SettingsPathResolver.s_ResolveFormerConfigDir())
+            former = SettingsFolderMigrator.s_ChooseSource(
+                tuple(
+                    self.__m_scoped(folder)
+                    for folder in SettingsPathResolver.s_ResolveFormerConfigDirs()
+                )
+            )
             copied = SettingsFolderMigrator.s_Migrate(former, current)
             if copied.m_get_message():
                 print(f"[{AppMetadata.NAME}] {copied.m_get_message()}")

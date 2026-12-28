@@ -153,7 +153,7 @@ class TestLocalSettingsStorage:
             monkeypatch.delenv(SettingsSchemaConstants.ENV_CONFIG_DIR, raising=False)
             monkeypatch.delenv(SettingsSchemaConstants.FORMER_ENV_CONFIG_DIR, raising=False)
             default_os_dir = SettingsPathResolver.s_ResolveConfigDir(None)
-            assert default_os_dir.name == SettingsSchemaConstants.APP_DIR_NAME
+            assert default_os_dir.name.lstrip(".") == SettingsSchemaConstants.APP_DIR_NAME
 
             repo = LocalJsonSettingsRepository(config_dir=override_dir)
             override_dir.mkdir(parents=True, exist_ok=True)
