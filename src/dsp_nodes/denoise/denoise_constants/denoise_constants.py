@@ -45,6 +45,7 @@ class DenoiseConstants:
     FASTENHANCER_M_HOP: int = 320
     HOP_MS: float = 1000.0 * InferenceConstants.HOP_SAMPLES / InferenceConstants.SAMPLE_RATE
     SPEED_CHECK_HOPS: int = 100
+    SPEED_CHECK_ATTEMPTS: int = 3
     SPEED_CHECK_LEVEL_DB: float = -40.0
     SPEED_CHECK_PERCENTILE: float = 95.0
     SPEED_CHECK_MAX_FAILED: int = 5

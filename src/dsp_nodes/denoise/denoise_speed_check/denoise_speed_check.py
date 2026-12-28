@@ -1,5 +1,6 @@
 """Times a model on this computer at startup, before audio depends on it."""
 
+import math
 import time
 
 import numpy as np
@@ -37,10 +38,30 @@ class DenoiseSpeedCheck:
             pass
 
     def m_measure(self, engine: DenoiseEngine) -> float:
-        """Return the time that 95% of the blocks stay below, in ms; infinite when it fails."""
+        """Return the time that 95% of the blocks stay below, in ms; infinite when it fails.
+
+        A slow result is measured again: the app itself is busy while it starts, and a model
+        refused for that reason would be missing for the whole session. The best result counts.
+        """
         priority = AudioThreadPriority()
         try:
             priority.m_raise()
+            best_ms = float("inf")
+            for _ in range(DenoiseConstants.SPEED_CHECK_ATTEMPTS):
+                measured_ms = self.__m_measure_once(engine)
+                best_ms = min(best_ms, measured_ms)
+                is_failing = not math.isfinite(measured_ms)
+                if is_failing or DenoiseSpeedCheck.s_IsFastEnough(best_ms):
+                    break
+            return best_ms
+        except Exception:
+            return float("inf")
+        finally:
+            priority.m_restore()
+
+    def __m_measure_once(self, engine: DenoiseEngine) -> float:
+        """Time one second of quiet noise; infinite when too many blocks fail."""
+        try:
             hop = InferenceConstants.HOP_SAMPLES
             level = float(DspUnitConverter.s_DbToLinear(DenoiseConstants.SPEED_CHECK_LEVEL_DB))
             noise = (
@@ -65,4 +86,4 @@ class DenoiseSpeedCheck:
         except Exception:
             return float("inf")
         finally:
-            priority.m_restore()
+            pass

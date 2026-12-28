@@ -6,7 +6,12 @@ import numpy as np
 import pytest
 
 from src.dsp_core import ServiceResult
-from src.dsp_nodes.denoise import DenoiseEngineChoice, DenoiseEngineId, DenoiseSpeedCheck
+from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseEngineChoice,
+    DenoiseEngineId,
+    DenoiseSpeedCheck,
+)
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory as Factory
@@ -34,6 +39,41 @@ class TestDenoiseSpeedCheck:
             assert np.isfinite(DenoiseSpeedCheck(is_paced=False).m_measure(engine))
             engine.m_alive = False
             assert DenoiseSpeedCheck(is_paced=False).m_measure(engine) == float("inf")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("slow_hops", "is_usable"),
+        [
+            (DenoiseConstants.SPEED_CHECK_HOPS, True),
+            (DenoiseConstants.SPEED_CHECK_HOPS * DenoiseConstants.SPEED_CHECK_ATTEMPTS, False),
+        ],
+    )
+    def test_short_load_at_startup_does_not_refuse_a_model(
+        self, slow_hops: int, is_usable: bool
+    ) -> None:
+        """A busy first second is measured again; a model that stays slow is still refused."""
+        try:
+            engine = FakeDenoiseEngine()
+            assert engine.m_start().m_is_ok()
+            process_hop = engine.m_process_hop
+            now = 0.0
+            hops = 0
+
+            def run_hop(hop_in: np.ndarray, hop_out: np.ndarray) -> bool:
+                """Let the scripted clock advance by what this block costs."""
+                nonlocal now, hops
+                now += 0.02 if hops < slow_hops else 0.001
+                hops += 1
+                return process_hop(hop_in, hop_out)
+
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(engine, "m_process_hop", run_hop)
+                patch.setattr(time, "perf_counter", lambda: now)
+                p95_ms = DenoiseSpeedCheck(is_paced=False).m_measure(engine)
+            assert DenoiseSpeedCheck.s_IsFastEnough(p95_ms) is is_usable
         except Exception:
             raise
         finally:
