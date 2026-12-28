@@ -863,7 +863,7 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [x] Implementation code review
+  - [x] Implementation code review ([`m_gui_merge_readiness_review.md`](./docs/reviews/m_gui_merge_readiness_review.md), [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md))
   - [x] Write unit tests
   - [ ] Testing
     - [x] Integration testing
@@ -877,7 +877,7 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
   - [x] Plan
   - [ ] Plan review (2026-12-26 scope approved; 2026-12-28 Filter time / Total delay post-Go addition pending user sign-off — see `docs/plans/new_gui_simply_voice_plan.md`)
   - [x] Implement
-  - [x] Implementation code review
+  - [x] Implementation code review ([`m_gui_merge_readiness_review.md`](./docs/reviews/m_gui_merge_readiness_review.md), [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md))
   - [x] Write unit tests
   - [ ] Testing
     - [x] Integration testing
@@ -890,7 +890,7 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [x] Implementation code review
+  - [x] Implementation code review ([`m_gui_merge_readiness_review.md`](./docs/reviews/m_gui_merge_readiness_review.md), [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md))
   - [x] Write unit tests
   - [ ] Testing
     - [x] Integration testing
@@ -903,7 +903,7 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [x] Implementation code review
+  - [x] Implementation code review ([`m_gui_merge_readiness_review.md`](./docs/reviews/m_gui_merge_readiness_review.md), [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md))
   - [x] Write unit tests
   - [ ] Testing
     - [x] Integration testing
