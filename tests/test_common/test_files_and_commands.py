@@ -5,17 +5,20 @@ import os
 import sys
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
 from src.common import (
     AtomicFileWriter,
     FileDigest,
+    FileDigestCache,
     ServiceActionCli,
     VerifiedFileFetcher,
     VisibleCommandRunner,
 )
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import ModelAssetLocator
 
 PAYLOAD = b"one file\r\n"
 DIGEST = hashlib.sha256(PAYLOAD).hexdigest()
@@ -31,6 +34,24 @@ class TestFilesAndCommands:
             path.write_bytes(PAYLOAD)
             assert FileDigest.s_OfFile(str(path)) == FileDigest.s_OfBytes(PAYLOAD) == DIGEST.upper()
             assert FileDigest.s_OfFile(str(tmp_path / "missing")) == ""
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_cache_hashes_an_unchanged_file_once(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Every locator shares the answer; a changed file is read again."""
+        try:
+            path = tmp_path / "model.bin"
+            path.write_bytes(PAYLOAD)
+            read = Mock(side_effect=["ONE", "TWO"])
+            monkeypatch.setattr(FileDigest, "s_OfFile", read)
+            found = [ModelAssetLocator().m_get_sha256(str(path)) for _ in range(2)]
+            assert found == ["ONE", "ONE"] and read.call_count == 1
+            path.write_bytes(PAYLOAD + b"more")
+            assert FileDigestCache.s_OfFile(str(path)) == "TWO"
         except Exception:
             raise
         finally:

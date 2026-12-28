@@ -2,8 +2,8 @@
 
 import importlib.util
 from pathlib import Path
-from typing import ClassVar
 
+from src.common import FileDigestCache
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.i_inworld_runtime_locator import IInworldRuntimeLocator
 from src.dsp_inference.inference_constants import InferenceConstants
@@ -13,8 +13,6 @@ from src.dsp_inference.model_asset_locator import ModelAssetLocator
 
 class MlxRuntimeLocator(IInworldRuntimeLocator):
     """Checks every file against its pin before use; one of them is program code."""
-
-    __m_hashes: ClassVar[ModelAssetLocator] = ModelAssetLocator()
 
     def __init__(self, folder: str | None = None, has_mlx: bool | None = None) -> None:
         """Default to <repo>/assets/models/inworld-mlx; has_mlx replaces the package check."""
@@ -45,7 +43,7 @@ class MlxRuntimeLocator(IInworldRuntimeLocator):
                     return ServiceResult.s_Err(
                         InferenceConstants.MSG_INWORLD_NOT_INSTALLED, StatusCode.ERROR, False
                     )
-                if self.__m_hashes.m_get_sha256(str(path)) != digest.upper():
+                if FileDigestCache.s_OfFile(str(path)) != digest.upper():
                     return ServiceResult.s_Err(
                         InferenceConstants.MSG_INWORLD_BROKEN, StatusCode.ERROR, False
                     )
