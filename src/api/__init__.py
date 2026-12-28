@@ -30,6 +30,7 @@ from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.model_controller import ModelController
 from src.api.model_download_service import ModelDownloadService, ModelDownloadState
 from src.api.model_download_source import ModelDownloadSource
+from src.api.node_update_request import NodeUpdateRequest
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.api.output_routing_controller import OutputRoutingController
 from src.api.profile_controller import ProfileController
@@ -88,6 +89,7 @@ __all__ = [
     "IRecordingFileResolver",
     "MimeTypeCatalog",
     "NodeIdNormalizer",
+    "NodeUpdateRequest",
     "OutputRoutingConstants",
     "OutputRoutingController",
     "RecordingController",

@@ -15,6 +15,7 @@ class ControllerConstants:
     MSG_GRAPH_RETRIEVED: str = "Graph retrieved"
     MSG_EDGES_LIST_REQ: str = "Field 'edges' must be a list of edge objects"
     MSG_EDGE_OBJ_REQ: str = "Each edge entry must be a JSON object"
+    MSG_PARAMS_OBJ_REQ: str = "Field 'params' must be a JSON object"
     MSG_AUDITION_STATE: str = "Audition state"
     MSG_AUDITION_ARG_REQ: str = "Provide 'selected_node_ids' (list) or 'node_id' (str)"
     MSG_AUDITION_UPDATED: str = "Audition selection updated"

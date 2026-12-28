@@ -8,12 +8,11 @@ from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.graph_controller.utils import (
-    Api_Extract_Preset_Patch,
     Api_Order_Audition_Ids,
     Api_Parse_Edge_Payload,
-    Api_Parse_Node_Update_Inputs,
     Api_Serialize_Node_State,
 )
+from src.api.node_update_request import NodeUpdateRequest
 from src.audio import (
     AudioEngineService,
     INodeCommandExecutor,
@@ -390,17 +389,16 @@ class GraphController(BaseApiController):
                     f"Node '{node_id}' not found", code=StatusCode.INVALID_PARAMETER
                 )
 
-            inputs_res = Api_Parse_Node_Update_Inputs(payload)
-            inputs = inputs_res.m_get_data()
-            if inputs_res.m_is_err() or inputs is None:
+            request_res = NodeUpdateRequest.s_Parse(payload)
+            request = request_res.m_get_data()
+            if request_res.m_is_err() or request is None:
                 return ServiceResult.s_Err(
-                    inputs_res.m_get_message(), code=inputs_res.m_get_code()
+                    request_res.m_get_message(), code=request_res.m_get_code()
                 )
-            next_enabled, parsed_mode, filtered_params, raw_params = inputs
 
             apply_res = self.__m_executor.m_execute(
                 lambda: self.m_apply_node_update(
-                    node, next_enabled, parsed_mode, filtered_params
+                    node, request.m_enabled, request.m_mode, request.m_params
                 )
             )
             param_updates = apply_res.m_get_data()
@@ -411,14 +409,13 @@ class GraphController(BaseApiController):
 
             is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
             if self.__m_state_store is not None and not is_preview:
-                preset_val, clear_preset = Api_Extract_Preset_Patch(payload, raw_params)
                 store_res = self.__m_state_store.m_update_node_settings(
                     node_id=node_id,
                     enabled=node.m_is_enabled(),
-                    mode=parsed_mode,
+                    mode=request.m_mode,
                     params=param_updates,
-                    active_preset=preset_val,
-                    clear_active_preset=clear_preset,
+                    active_preset=request.m_active_preset,
+                    clear_active_preset=request.m_clear_active_preset,
                 )
                 if store_res.m_is_err():
                     return ServiceResult.s_Err(
