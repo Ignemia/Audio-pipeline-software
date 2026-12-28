@@ -179,3 +179,16 @@ class TestSpscRingBuffer:
             raise
         finally:
             pass
+
+    def test_ensure_keeps_a_ring_that_fits_and_replaces_one_that_does_not(self) -> None:
+        """s_Ensure rounds up to a power of two before it compares sizes."""
+        try:
+            ring = SpscRingBuffer.s_Ensure(None, 3000)
+            assert ring.m_get_capacity() == 4096
+            assert SpscRingBuffer.s_Ensure(ring, 4096) is ring
+            larger = SpscRingBuffer.s_Ensure(ring, 8192)
+            assert larger is not ring and larger.m_get_capacity() == 8192
+        except Exception:
+            raise
+        finally:
+            pass

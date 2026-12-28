@@ -18,6 +18,7 @@ from src.dsp_math import (
     ConsumerPhaseFillEstimator,
     DspConstants,
     FillLevelDriftController,
+    RingBufferConstants,
     SpscRingBuffer,
     VariableRateResampler,
 )
@@ -108,16 +109,11 @@ class HardwareOutputStreamService:
                 self.__m_estimator.m_configure(sample_rate)
                 self.__m_read_frames = 0
                 self.__m_resampler.m_configure(sample_rate, sample_rate)
-                req_cap = SpscRingBuffer.c_NextPowerOfTwo(
-                    max(
-                        MasterOutputConstants.RING_CAPACITY,
-                        block_size * MasterOutputConstants.RING_BLOCK_MULTIPLIER,
-                    )
+                frames = block_size * RingBufferConstants.BLOCK_MULTIPLIER
+                self.__m_ring = SpscRingBuffer.s_Ensure(
+                    self.__m_ring, max(MasterOutputConstants.RING_CAPACITY, frames)
                 )
-                if self.__m_ring.m_get_capacity() != req_cap:
-                    self.__m_ring = SpscRingBuffer(req_cap)
-                else:
-                    self.__m_ring.m_reset()
+                self.__m_ring.m_reset()
                 self.__m_out_acc = DspConstants.ZERO
                 self.__m_primed = False
                 self.__m_last_push = 0

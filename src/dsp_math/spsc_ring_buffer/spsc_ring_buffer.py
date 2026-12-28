@@ -26,6 +26,19 @@ class SpscRingBuffer:
             pass
 
     @staticmethod
+    def s_Ensure(ring: "SpscRingBuffer | None", frames: int) -> "SpscRingBuffer":
+        """Return ring when its size already fits frames, else a new empty ring that does."""
+        try:
+            wanted = SpscRingBuffer.c_NextPowerOfTwo(frames)
+            if ring is not None and ring.m_get_capacity() == wanted:
+                return ring
+            return SpscRingBuffer(wanted)
+        except Exception as exc:
+            raise RuntimeError(f"Failed sizing SpscRingBuffer: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
     def c_NextPowerOfTwo(requested: int) -> int:
         """Clamp requested capacity and round up to nearest power of two."""
         try:

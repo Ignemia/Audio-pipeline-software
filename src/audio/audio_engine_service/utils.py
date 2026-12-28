@@ -140,15 +140,8 @@ def Audio_Ensure_Input_Ring(
 ) -> SpscRingBuffer:
     """Return an input ring buffer sized for at least 4 full engine blocks."""
     try:
-        required = SpscRingBuffer.c_NextPowerOfTwo(
-            max(
-                RingBufferConstants.DEFAULT_CAPACITY,
-                block_size * AudioEngineConstants.INPUT_RING_BLOCK_MULTIPLIER,
-            )
-        )
-        if in_ring is not None and in_ring.m_get_capacity() == required:
-            return in_ring
-        return SpscRingBuffer(capacity=required)
+        frames = block_size * RingBufferConstants.BLOCK_MULTIPLIER
+        return SpscRingBuffer.s_Ensure(in_ring, max(RingBufferConstants.DEFAULT_CAPACITY, frames))
     except Exception:
         return SpscRingBuffer(capacity=RingBufferConstants.DEFAULT_CAPACITY)
     finally:
