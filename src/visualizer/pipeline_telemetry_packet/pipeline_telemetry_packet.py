@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from src.dsp_core import DspBaseConstants
 from src.visualizer.pipeline_telemetry_keys import PipelineTelemetryKeys
 
 
@@ -89,7 +90,7 @@ class PipelineTelemetryPacket:
         try:
             return self.__m_input_peak_dbfs
         except Exception:
-            return -120.0
+            return DspBaseConstants.SILENCE_DBFS
         finally:
             pass
 
@@ -98,7 +99,7 @@ class PipelineTelemetryPacket:
         try:
             return self.__m_input_rms_dbfs
         except Exception:
-            return -120.0
+            return DspBaseConstants.SILENCE_DBFS
         finally:
             pass
 
@@ -107,7 +108,7 @@ class PipelineTelemetryPacket:
         try:
             return self.__m_output_peak_dbfs
         except Exception:
-            return -120.0
+            return DspBaseConstants.SILENCE_DBFS
         finally:
             pass
 
@@ -116,7 +117,7 @@ class PipelineTelemetryPacket:
         try:
             return self.__m_output_rms_dbfs
         except Exception:
-            return -120.0
+            return DspBaseConstants.SILENCE_DBFS
         finally:
             pass
 

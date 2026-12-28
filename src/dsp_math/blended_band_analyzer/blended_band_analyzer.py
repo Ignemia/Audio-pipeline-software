@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_math.band_power_analyzer import BandPowerAnalyzer
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 
@@ -18,7 +19,7 @@ class BlendedBandAnalyzer:
     REFERENCE_HZ: float = 1000.0
     LOWEST_HZ: float = 20.0
     HIGHEST_HZ: float = 20000.0
-    FLOOR_DB: float = -120.0
+    FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS
     CEILING_DB: float = 24.0
     MIN_POWER: float = 1e-12
 

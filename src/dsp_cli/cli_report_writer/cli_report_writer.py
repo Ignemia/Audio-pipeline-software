@@ -10,7 +10,7 @@ from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.level_summary import LevelSummary
 from src.dsp_cli.node_settings import NodeSettings
 from src.dsp_cli.render_result import RenderResult
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math import DspUnitConverter, LevelMeter
 
 
@@ -29,7 +29,9 @@ class CliReportWriter:
                 DspUnitConverter.s_LinearToDb(rms),
             )
         except Exception:
-            return LevelSummary(-120.0, -120.0)
+            return LevelSummary(
+                DspBaseConstants.SILENCE_DBFS, DspBaseConstants.SILENCE_DBFS
+            )
         finally:
             pass
 

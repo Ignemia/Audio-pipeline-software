@@ -6,7 +6,6 @@ from src.dsp_core import DspBaseConstants
 class TelemetryConstants:
     """Encapsulated ballistics, queue capacity, and timing conversion constants."""
 
-    FLOOR_DBFS: float = -120.0
     DECAY_RATE_DB_PER_SEC: float = 60.0
     QUEUE_MAX_PACKETS: int = 32
     EMIT_INTERVAL_MS: float = 16.6

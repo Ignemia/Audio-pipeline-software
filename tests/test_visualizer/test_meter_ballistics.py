@@ -4,7 +4,8 @@ import math
 
 import numpy as np
 
-from src.visualizer import MeterBallisticsCalculator, TelemetryConstants
+from src.dsp_core import DspBaseConstants
+from src.visualizer import MeterBallisticsCalculator
 
 
 class TestMeterBallisticsCalculator:
@@ -30,14 +31,14 @@ class TestMeterBallisticsCalculator:
             pass
 
     def test_silence_floor_produces_no_nan(self) -> None:
-        """Verify all-zero input returns finite FLOOR_DBFS."""
+        """Verify all-zero input returns finite SILENCE_DBFS."""
         try:
             silence = np.zeros(128, dtype=np.float32)
             peak_db, rms_db = MeterBallisticsCalculator.s_ComputeInstantDbfs(silence)
             assert math.isfinite(peak_db)
             assert math.isfinite(rms_db)
-            assert peak_db == TelemetryConstants.FLOOR_DBFS
-            assert rms_db == TelemetryConstants.FLOOR_DBFS
+            assert peak_db == DspBaseConstants.SILENCE_DBFS
+            assert rms_db == DspBaseConstants.SILENCE_DBFS
         except Exception:
             raise
         finally:
@@ -56,7 +57,7 @@ class TestMeterBallisticsCalculator:
             assert abs(p1 - (-30.0)) < 0.05
 
             assert meter.m_reset() is True
-            assert meter.m_get_smoothed_peak_dbfs() == TelemetryConstants.FLOOR_DBFS
+            assert meter.m_get_smoothed_peak_dbfs() == DspBaseConstants.SILENCE_DBFS
         except Exception:
             raise
         finally:
