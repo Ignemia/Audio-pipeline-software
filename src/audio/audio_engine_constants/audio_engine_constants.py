@@ -33,4 +33,16 @@ class AudioEngineConstants:
         "the app keeps trying to reopen it"
     )
     MSG_LOOPBACK_ARMED: str = "Speaker loopback target armed for next engine start"
+    MSG_MONITORING_UPDATED: str = "Browser monitoring state updated"
+    MSG_CONFIG_VALID: str = "AudioEngineConfig valid"
+    MSG_SAMPLE_RATE_BOUNDS: str = "Internal sample rate {sample_rate} Hz out of bounds"
+    MSG_INPUT_RATE_BOUNDS: str = "Input sample rate {sample_rate} Hz out of bounds"
+    MSG_INPUT_OPENED: str = "Input stream opened"
+    MSG_INPUT_OPEN_FAILED: str = "Failed to open hardware input stream: {error}"
+    MSG_RATE_MISMATCH: str = (
+        "Hardware sample-rate mismatch: requested {requested} Hz, negotiated {negotiated} Hz "
+        "on device index {device_index}. "
+        "Set the Windows audio format to match the engine configuration."
+    )
+    MSG_SOUNDDEVICE_IMPORT_FAILED: str = "Failed to import sounddevice: {error}"
 

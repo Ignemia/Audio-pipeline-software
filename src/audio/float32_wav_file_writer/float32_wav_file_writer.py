@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from src.audio.recorder_constants import RecorderConstants
 from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -24,10 +25,12 @@ class Float32WavFileWriter:
         """Write the samples as little-endian float32; returns the number of frames written."""
         try:
             if samples.size == 0:
-                return ServiceResult.s_Err("No samples to write", code=StatusCode.INVALID_PARAMETER)
+                return ServiceResult.s_Err(
+                    RecorderConstants.MSG_WAV_NO_SAMPLES, code=StatusCode.INVALID_PARAMETER
+                )
             if sample_rate <= 0:
                 return ServiceResult.s_Err(
-                    "Sample rate must be positive", code=StatusCode.INVALID_PARAMETER
+                    RecorderConstants.MSG_WAV_BAD_RATE, code=StatusCode.INVALID_PARAMETER
                 )
             data = np.ascontiguousarray(samples, dtype="<f4").tobytes()
             frames = len(data) // Float32WavFileWriter.BYTES_PER_SAMPLE

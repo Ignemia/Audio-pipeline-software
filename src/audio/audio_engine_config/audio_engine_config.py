@@ -163,7 +163,9 @@ class AudioEngineConfig:
                 or self.__m_sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
             ):
                 return ServiceResult.s_Err(
-                    f"Internal sample rate {self.__m_sample_rate} Hz out of bounds",
+                    AudioEngineConstants.MSG_SAMPLE_RATE_BOUNDS.format(
+                        sample_rate=self.__m_sample_rate
+                    ),
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
@@ -172,11 +174,13 @@ class AudioEngineConfig:
                 or self.__m_input_sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
             ):
                 return ServiceResult.s_Err(
-                    f"Input sample rate {self.__m_input_sample_rate} Hz out of bounds",
+                    AudioEngineConstants.MSG_INPUT_RATE_BOUNDS.format(
+                        sample_rate=self.__m_input_sample_rate
+                    ),
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-            return ServiceResult.s_Ok(True, "AudioEngineConfig valid")
+            return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_CONFIG_VALID)
         except Exception as exc:
             return ServiceResult.s_Err(f"AudioEngineConfig error: {exc}", data=False)
         finally:

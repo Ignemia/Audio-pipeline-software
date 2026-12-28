@@ -20,6 +20,10 @@ class MasterOutputConstants:
     LATENCY_HINT: str = "low"
     MSG_OPENED: str = "Hardware output stream opened"
     MSG_CLOSED: str = "Hardware output stream closed"
+    MSG_OPEN_FAILED: str = "Failed to open hardware output stream: {error}"
+    MSG_NOT_STARTED: str = "Output stream failed to start"
+    MSG_ERROR: str = "Output stream error"
+    MSG_DEVICE_NOT_FOUND: str = "Device '{name}' not found"
     MSG_NOT_OPEN: str = "Output streams are not supported by this stream factory"
     MSG_STREAM_STOPPED: str = (
         "The device stopped the stream (unplugged, disabled or in exclusive use by another app)"

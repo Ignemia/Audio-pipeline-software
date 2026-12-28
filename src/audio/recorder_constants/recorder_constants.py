@@ -27,3 +27,8 @@ class RecorderConstants:
     MSG_STARTED: str = "Dual-track A/B recording started"
     MSG_STOPPED: str = "Dual-track A/B recording finalized"
     MSG_DELETED: str = "Recording deleted"
+    MSG_WAV_PAIR_OPENED: str = "WAV pair opened"
+    MSG_WAV_OPEN_FAILED: str = "Failed to open WAV files: {error}"
+    MSG_WAV_PAIR_CLOSED: str = "WAV pair closed"
+    MSG_WAV_NO_SAMPLES: str = "No samples to write"
+    MSG_WAV_BAD_RATE: str = "Sample rate must be positive"

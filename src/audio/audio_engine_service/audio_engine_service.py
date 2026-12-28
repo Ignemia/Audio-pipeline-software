@@ -270,7 +270,7 @@ class AudioEngineService:
                     self.m_browser_stream.m_flush_ring()
                 else:
                     self.m_browser_stream.m_reset()
-                return ServiceResult.s_Ok(enabled, "Browser monitoring state updated")
+                return ServiceResult.s_Ok(enabled, AudioEngineConstants.MSG_MONITORING_UPDATED)
         except Exception as exc:
             return ServiceResult.s_Err(f"Toggle monitoring failed: {exc}", data=False)
         finally:

@@ -136,7 +136,7 @@ class HardwareOutputStreamService:
                     return self.__m_fail_locked(res.m_get_message())
                 if not stream.m_start():
                     stream.m_close()
-                    return self.__m_fail_locked("Output stream failed to start")
+                    return self.__m_fail_locked(MasterOutputConstants.MSG_NOT_STARTED)
                 self.__m_stream = stream
                 self.__m_active = True
                 self.__m_state = OutputSinkState.STREAMING
@@ -168,7 +168,7 @@ class HardwareOutputStreamService:
             self.__m_message = message
             return ServiceResult.s_Err(self.__m_message, StatusCode.ERROR, False)
         except Exception:
-            return ServiceResult.s_Err("Output stream error", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(MasterOutputConstants.MSG_ERROR, StatusCode.ERROR, False)
         finally:
             pass
 
@@ -223,7 +223,7 @@ class HardwareOutputStreamService:
             return self.__m_set_idle(
                 device_name,
                 OutputSinkState.MISSING,
-                f"Device '{device_name}' not found",
+                MasterOutputConstants.MSG_DEVICE_NOT_FOUND.format(name=device_name),
             )
         except Exception:
             return False

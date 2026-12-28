@@ -3,6 +3,8 @@
 import threading
 from typing import Any, ClassVar
 
+from src.audio.audio_engine_constants import AudioEngineConstants
+
 
 class PortAudioLibrary:
     """The sounddevice package, imported on first use, and the lock that guards PortAudio.
@@ -31,6 +33,7 @@ class PortAudioLibrary:
 
             return sd
         except Exception as exc:
-            raise ImportError(f"Failed to import sounddevice: {exc}") from exc
+            reason = AudioEngineConstants.MSG_SOUNDDEVICE_IMPORT_FAILED.format(error=exc)
+            raise ImportError(reason) from exc
         finally:
             pass

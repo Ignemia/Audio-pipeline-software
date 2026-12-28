@@ -46,14 +46,16 @@ class WavTrackWriter:
             proc_w.setframerate(sample_rate)
 
             self.__m_frames_written = 0
-            return ServiceResult.s_Ok(True, "WAV pair opened")
+            return ServiceResult.s_Ok(True, RecorderConstants.MSG_WAV_PAIR_OPENED)
         except OSError as exc:
             self.m_close_pair()
             for half_opened in (raw_path, proc_path):
                 with contextlib.suppress(OSError):
                     half_opened.unlink(missing_ok=True)
             return ServiceResult.s_Err(
-                f"Failed to open WAV files: {exc}", code=StatusCode.ERROR, data=False
+                RecorderConstants.MSG_WAV_OPEN_FAILED.format(error=exc),
+                code=StatusCode.ERROR,
+                data=False,
             )
         finally:
             pass
@@ -110,7 +112,7 @@ class WavTrackWriter:
             if self.__m_proc_wav is not None:
                 self.__m_proc_wav.close()
                 self.__m_proc_wav = None
-            return ServiceResult.s_Ok(written, "WAV pair closed")
+            return ServiceResult.s_Ok(written, RecorderConstants.MSG_WAV_PAIR_CLOSED)
         except Exception as exc:
             self.__m_raw_wav = None
             self.__m_proc_wav = None

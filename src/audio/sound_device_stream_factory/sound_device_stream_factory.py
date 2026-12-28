@@ -88,19 +88,21 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                         if actual_sr != sample_rate:
                             stream.close()
                             return ServiceResult.s_Err(
-                                f"Hardware sample-rate mismatch: requested {sample_rate} Hz, "
-                                f"negotiated {actual_sr} Hz on device index {device_index}. "
-                                "Set the Windows audio format to match the engine configuration.",
+                                AudioEngineConstants.MSG_RATE_MISMATCH.format(
+                                    requested=sample_rate,
+                                    negotiated=actual_sr,
+                                    device_index=device_index,
+                                ),
                                 code=StatusCode.ERROR,
                             )
                         return ServiceResult.s_Ok(
-                            SoundDeviceManagedStream(stream), "Input stream opened"
+                            SoundDeviceManagedStream(stream), AudioEngineConstants.MSG_INPUT_OPENED
                         )
                     except Exception as exc:
                         last_exc = exc
 
                 return ServiceResult.s_Err(
-                    f"Failed to open hardware input stream: {last_exc}",
+                    AudioEngineConstants.MSG_INPUT_OPEN_FAILED.format(error=last_exc),
                     code=StatusCode.ERROR,
                 )
         except Exception as exc:
@@ -158,7 +160,8 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                     except Exception as exc:
                         last_exc = exc
                 return ServiceResult.s_Err(
-                    f"Failed to open hardware output stream: {last_exc}", code=StatusCode.ERROR
+                    MasterOutputConstants.MSG_OPEN_FAILED.format(error=last_exc),
+                    code=StatusCode.ERROR,
                 )
         except Exception as exc:
             return ServiceResult.s_Err(
