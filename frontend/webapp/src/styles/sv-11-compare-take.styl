@@ -112,13 +112,17 @@
   cursor: pointer;
 }
 
-.ra-ab-btn.ra-active-a {
-  background: var(--accent-sky);
-  color: var(--text-on-tile);
+// The colour of each track: its button, its badge and the card that is heard. Each rule below is written once.
+.ra-active-a, .ra-listening-a, .ra-badge-a {
+  --track-colour: var(--accent-sky);
 }
 
-.ra-ab-btn.ra-active-b {
-  background: var(--status-success);
+.ra-active-b, .ra-listening-b, .ra-badge-b {
+  --track-colour: var(--status-success);
+}
+
+.ra-ab-btn.ra-active-a, .ra-ab-btn.ra-active-b {
+  background: var(--track-colour);
   color: var(--text-on-tile);
 }
 
@@ -154,14 +158,9 @@
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.ra-track-card.ra-listening-a {
-  border-color: var(--accent-sky);
-  box-shadow: token-mix('accent-sky', 30%) 0px 0px 0px 1px, var(--shadow-compare-card);
-}
-
-.ra-track-card.ra-listening-b {
-  border-color: var(--status-success);
-  box-shadow: token-mix('status-success', 30%) 0px 0px 0px 1px, var(--shadow-compare-card);
+.ra-track-card.ra-listening-a, .ra-track-card.ra-listening-b {
+  border-color: var(--track-colour);
+  box-shadow: token-mix('track-colour', 30%) 0px 0px 0px 1px, var(--shadow-compare-card);
 }
 
 .ra-track-head {
@@ -188,16 +187,10 @@
   flex: none;
 }
 
-.ra-track-badge.ra-badge-a {
-  background: token-mix('accent-sky', 16%);
-  color: var(--accent-sky);
-  border: 1px solid token-mix('accent-sky', 35%);
-}
-
-.ra-track-badge.ra-badge-b {
-  background: token-mix('status-success', 16%);
-  color: var(--status-success);
-  border: 1px solid token-mix('status-success', 35%);
+.ra-track-badge.ra-badge-a, .ra-track-badge.ra-badge-b {
+  background: token-mix('track-colour', 16%);
+  color: var(--track-colour);
+  border: 1px solid token-mix('track-colour', 35%);
 }
 
 .ra-track-name {
