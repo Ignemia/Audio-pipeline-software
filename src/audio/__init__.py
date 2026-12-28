@@ -47,6 +47,7 @@ from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
 from src.audio.packet_timing_snapshot import PacketTimingSnapshot
 from src.audio.pending_command import PendingCommand
+from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
 from src.audio.recording_manifest_keys import RecordingManifestKeys
@@ -117,6 +118,7 @@ __all__ = [
     "MasterOutputConstants",
     "MonitorOutputTarget",
     "PendingCommand",
+    "PortAudioLibrary",
     "RecorderConstants",
     "RecorderStatus",
     "RecordingManifest",

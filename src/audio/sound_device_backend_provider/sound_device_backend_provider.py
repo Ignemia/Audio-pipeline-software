@@ -1,10 +1,10 @@
 """Concrete PortAudio / WASAPI adapter backed by sounddevice."""
 
 from contextlib import suppress
-from typing import Any
 
 from src.audio.device_constants import DeviceConstants
 from src.audio.i_audio_backend_provider import IAudioBackendProvider
+from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.win32 import WindowsComApartmentScope
 
@@ -12,23 +12,19 @@ from src.win32 import WindowsComApartmentScope
 class SoundDeviceBackendProvider(IAudioBackendProvider):
     """Concrete PortAudio / WASAPI adapter backed by the sounddevice package."""
 
-    def __m_import_sounddevice(self) -> Any | None:
-        """Lazily import sounddevice so environments without PortAudio degrade cleanly."""
+    def __init__(self) -> None:
+        """Reach PortAudio through the shared late import."""
         try:
-            import sounddevice as sd
-
-            return sd
-        except Exception:
-            return None
+            self.__m_library: PortAudioLibrary = PortAudioLibrary()
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing SoundDeviceBackendProvider: {exc}") from exc
         finally:
             pass
 
     def m_query_host_apis(self) -> list[dict[str, object]]:
         """Return PortAudio host API records."""
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return []
+            sd = self.__m_library.m_load()
             with WindowsComApartmentScope():
                 raw_apis = sd.query_hostapis()
                 return [dict(item) for item in raw_apis]
@@ -40,9 +36,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
     def m_query_devices(self) -> list[dict[str, object]]:
         """Return PortAudio device records."""
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return []
+            sd = self.__m_library.m_load()
             with WindowsComApartmentScope():
                 raw_devs = sd.query_devices()
                 return [dict(item) for item in raw_devs]
@@ -54,12 +48,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
     def m_get_default_indices(self) -> tuple[int, int]:
         """Return PortAudio default (input, output) device indices."""
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return (
-                    DeviceConstants.INVALID_DEVICE_INDEX,
-                    DeviceConstants.INVALID_DEVICE_INDEX,
-                )
+            sd = self.__m_library.m_load()
             with WindowsComApartmentScope():
                 pair = sd.default.device
                 in_idx = (
@@ -86,9 +75,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
     ) -> bool:
         """Probe whether PortAudio accepts specified device, channel count, and rate."""
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return False
+            sd = self.__m_library.m_load()
             with WindowsComApartmentScope():
                 if is_input:
                     sd.check_input_settings(
@@ -114,10 +101,8 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
         Refused while a stream is open: PortAudio would free it under its owner.
         """
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return False
-            with SoundDeviceManagedStream.LIBRARY_LOCK, WindowsComApartmentScope():
+            sd = self.__m_library.m_load()
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
                 if SoundDeviceManagedStream.s_HasOpenStream():
                     return False
                 # Fails when the last _initialize failed: PortAudio is then already down.

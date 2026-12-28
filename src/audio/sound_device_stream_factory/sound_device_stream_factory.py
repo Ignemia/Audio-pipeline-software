@@ -11,6 +11,7 @@ from src.audio.enums import HostApiType
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
+from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.dsp_core import ServiceResult, StatusCode
 from src.win32 import WindowsComApartmentScope
@@ -22,25 +23,9 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     def __init__(self, sounddevice_module: Any | None = None) -> None:
         """Bind optional sounddevice module override for hardware-free unit tests."""
         try:
-            self.__m_sounddevice_module: Any | None = sounddevice_module
+            self.__m_library: PortAudioLibrary = PortAudioLibrary(sounddevice_module)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing SoundDeviceStreamFactory: {exc}") from exc
-        finally:
-            pass
-
-    def __m_resolve_sounddevice_module(self) -> ServiceResult[Any]:
-        """Return injected sounddevice backend or lazily import sounddevice."""
-        try:
-            if self.__m_sounddevice_module is not None:
-                return ServiceResult.s_Ok(self.__m_sounddevice_module)
-            import sounddevice as sd
-
-            return ServiceResult.s_Ok(sd)
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Failed to import sounddevice: {exc}",
-                code=StatusCode.ERROR,
-            )
         finally:
             pass
 
@@ -75,12 +60,8 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     ) -> ServiceResult[IManagedAudioStream]:
         """Instantiate sounddevice.InputStream with mono/stereo and host-blocksize fallbacks."""
         try:
-            with SoundDeviceManagedStream.LIBRARY_LOCK, WindowsComApartmentScope():
-                sd_res = self.__m_resolve_sounddevice_module()
-                sd = sd_res.m_get_data()
-                if sd_res.m_is_err() or sd is None:
-                    return ServiceResult.s_Err(sd_res.m_get_message(), code=StatusCode.ERROR)
-
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
+                sd = self.__m_library.m_load()
                 max_channels = SoundDeviceStreamFactory.c_QueryMaxInputChannels(sd, device_index)
                 channel_counts = [AudioEngineConstants.CHANNEL_COUNT]
                 if max_channels >= AudioEngineConstants.FALLBACK_STEREO_CHANNELS:
@@ -152,11 +133,8 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     ) -> ServiceResult[IManagedAudioStream]:
         """Open sounddevice.OutputStream, falling back from the requested channels to mono."""
         try:
-            with SoundDeviceManagedStream.LIBRARY_LOCK, WindowsComApartmentScope():
-                sd_res = self.__m_resolve_sounddevice_module()
-                sd = sd_res.m_get_data()
-                if sd_res.m_is_err() or sd is None:
-                    return ServiceResult.s_Err(sd_res.m_get_message(), code=StatusCode.ERROR)
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
+                sd = self.__m_library.m_load()
                 extra = SoundDeviceStreamFactory.c_BuildOutputExtraSettings(sd, device_index)
                 candidates = [max(1, channels)]
                 if channels > MasterOutputConstants.MONO_CHANNELS:
