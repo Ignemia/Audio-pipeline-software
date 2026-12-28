@@ -1022,7 +1022,7 @@
     },
     {
       "id": "T-GUI-17",
-      "file": "tests/test_config/test_settings_folder_migration.py",
+      "file": "tests/test_config/test_settings_folder_unreadable.py",
       "name": "test_what_cannot_be_read_is_an_error_and_is_copied_later",
       "verifies": "An unreadable folder is a failed copy.",
       "threshold": "exact",
