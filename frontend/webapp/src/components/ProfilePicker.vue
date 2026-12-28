@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { LOW_QUALITY_MIC_HINT } from '../constants/micConstants';
 import { isLowQualityMic } from '../workstation/micOptions';
 import { applyProfile, closeProfiles, profileStore } from '../workstation/profilesApi';
-import { NO_STREAM_HINT, NO_VALUE } from '../workstation/statsView';
+import { NO_STREAM_HINT, NO_VALUE, OBS_DELAY_HINT } from '../workstation/statsView';
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge, globalState } from '../workstation/wsState';
 import DialogCloseButton from './DialogCloseButton.vue';
@@ -59,7 +59,7 @@ watch(() => profileStore.open, (open) => {
         </label>
         <div v-if="micHint" id="profile-mic-hint" class="ra-aec-loop-warning"><span>{{ LOW_QUALITY_MIC_HINT }}</span></div>
         <div v-if="isDone && bridge.voiceDelayText !== NO_VALUE" id="profile-delay" class="ra-form-hint">
-          Your voice now comes {{ bridge.voiceDelayText }} later. In OBS, enter this number as the delay of your camera and game.
+          Your voice now comes {{ bridge.voiceDelayText }} later. {{ OBS_DELAY_HINT }}
           <template v-if="outputRouting.master?.state !== 'streaming'">{{ NO_STREAM_HINT }}</template>
         </div>
       </div>

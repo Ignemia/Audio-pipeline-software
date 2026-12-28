@@ -66,10 +66,12 @@ export function voiceDelayText(value: unknown): string {
 /** What the total delay means, and why it is not complete while no virtual input is streaming. */
 export function delayHelp(isStreaming: boolean): string {
   const help = 'How much later your voice arrives than you speak: microphone, filters and virtual input together. '
-    + 'In OBS, enter this number as the delay of your camera and game.';
+    + OBS_DELAY_HINT;
   return isStreaming ? help : `${help} ${NO_STREAM_HINT}`;
 }
 
+export const OBS_DELAY_HINT = 'In OBS, enter this number as the delay of your camera and game.';
+const RMS_HELP = 'Average level of the sound. Speech is usually 10 to 20 dB below its peak.';
 export const NO_STREAM_HINT = 'Choose a virtual input first, then the number is complete.';
 
 /** What the howl guard does: unknown without a measurement, else at work or not needed. */
@@ -129,7 +131,7 @@ export function buildStatsTiles({ telemetry, stream, isRunning, isAnswering = tr
       help: 'The loudest moment of your microphone. 0 dBFS is the maximum, above it the sound distorts.',
       ...large(input.peak_dbfs, 'dBFS'),
       rows: [
-        { name: 'RMS', help: 'Average level of the sound. Speech is usually 10 to 20 dB below its peak.', value: shown(input.rms_dbfs, 'dBFS') },
+        { name: 'RMS', help: RMS_HELP, value: shown(input.rms_dbfs, 'dBFS') },
         { name: 'DC offset', help: 'A constant shift of the microphone signal. Close to 0 is normal.', value: shown(custom('input').dc_offset_est, '', DC_OFFSET_DIGITS) },
         { name: 'Room floor', help: 'How loud your room is while you do not speak. Lower is better.', value: shown(custom('gate').ambient_floor_dbfs, 'dBFS') },
       ],
@@ -140,7 +142,7 @@ export function buildStatsTiles({ telemetry, stream, isRunning, isAnswering = tr
       ...large(custom('output').headroom_db, 'dB'),
       rows: [
         { name: 'Peak', help: 'The loudest moment of the sound that leaves the app. 0 dBFS is the maximum.', value: shown(output.peak_dbfs, 'dBFS') },
-        { name: 'RMS', help: 'Average level of the sound. Speech is usually 10 to 20 dB below its peak.', value: shown(output.rms_dbfs, 'dBFS') },
+        { name: 'RMS', help: RMS_HELP, value: shown(output.rms_dbfs, 'dBFS') },
       ],
     },
     {
