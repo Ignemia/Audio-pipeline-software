@@ -265,11 +265,17 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
             pass
 
     def m_reset(self) -> bool:
-        """Reset SafetyLimiter delay, detector, smoother, and telemetry states."""
+        """Reset SafetyLimiter delay, detector, smoother, and publish idle telemetry."""
         try:
             base_ok = super().m_reset()
             limiter_ok = self.__m_safety_limiter.m_reset()
-            return base_ok and limiter_ok
+            idle_ok = Limiter_Publish_Telemetry(
+                self.m_telemetry,
+                self.__m_safety_limiter,
+                self.__m_reaction_mode,
+                HeadroomMeter.s_HeadroomDb(self.__m_out_buf, 0),  # no samples: silence
+            )
+            return base_ok and limiter_ok and idle_ok
         except Exception:
             return False
         finally:

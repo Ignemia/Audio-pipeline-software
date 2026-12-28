@@ -13,9 +13,15 @@ export function nodeCustomMetrics(telem: Record<string, unknown> | null, nodeId:
   return node && node.custom_metrics ? (node.custom_metrics as Metrics) : null;
 }
 
-/** Null until telemetry exists; a node without metrics gives an empty object. */
+/** True when the node was skipped in this packet; its metrics are those of its last block. */
+function isBypassed(telem: Record<string, unknown>, nodeId: string): boolean {
+  const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
+  return map[nodeId]?.is_bypassed === true;
+}
+
+/** Null without telemetry or with a bypassed node; a node without metrics gives an empty object. */
 export function compMetrics(telem: Record<string, unknown> | null): Metrics | null {
-  if (!telem) return null;
+  if (!telem || isBypassed(telem, 'comp')) return null;
   return nodeCustomMetrics(telem, 'comp') ?? {};
 }
 
@@ -34,6 +40,6 @@ export function lufsText(value: unknown): string {
 
 /** Same rule for the limiter when it reports no custom metrics. */
 export function limiterMetrics(telem: Record<string, unknown> | null): Metrics | null {
-  if (!telem) return null;
+  if (!telem || isBypassed(telem, 'limiter')) return null;
   return nodeCustomMetrics(telem, 'limiter') ?? {};
 }

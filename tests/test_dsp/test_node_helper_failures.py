@@ -10,7 +10,12 @@ from src.dsp_math import BiquadSosCascade, DspUnitConverter, ParameterSmoother
 from src.dsp_nodes.compressor import CompressorNode, CompressorSidechainFilter
 from src.dsp_nodes.eq import EqDesigner, EqFilterBank
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
-from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode, PeakLimiterNode
+from src.dsp_nodes.limiter import (
+    LimiterParamKeys,
+    LimiterReactionMode,
+    LimiterTelemetryKeys,
+    PeakLimiterNode,
+)
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from src.dsp_output_controls import CeilingCap, GainStage, SafetyLimiter
@@ -114,6 +119,23 @@ class TestNodeHelperFailures:
             )
             assert done.m_is_err()
             assert node.m_get_all_parameters()[key] == LimiterReactionMode.FAST.value
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_reset_limiter_reports_idle_values(self) -> None:
+        """No reduction of the last loud block stays on show after a reset."""
+        try:
+            node = PeakLimiterNode()
+            for _ in range(4):
+                node.m_process(np.full(self.BLOCK, 4.0, dtype=np.float32))
+            key = LimiterTelemetryKeys.IS_LIMITING
+            assert node.m_get_telemetry().m_to_dict()["custom_metrics"][key] is True
+            assert node.m_reset()
+            metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
+            assert metrics[key] is False
+            assert metrics[LimiterTelemetryKeys.GAIN_REDUCTION_DB] == 0.0
         except Exception:
             raise
         finally:
