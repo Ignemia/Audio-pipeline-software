@@ -3,7 +3,7 @@
 import math
 
 from src.app.chain_delay_reporter import ChainDelayReporter
-from src.audio import AudioEngineService, OutputSinkJsonKeys, OutputSinkState
+from src.audio import AudioEngineService
 from src.diagnostics import RuntimeLog
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math import DspUnitConverter
@@ -119,16 +119,14 @@ class VoiceDelayReporter:
     def __m_get_output_ms(self) -> float:
         """Return the waiting sound and the device's own delay; 0.0 without a virtual input."""
         try:
-            sink = self.__m_engine.m_output_bus.m_get_master().m_get_status_dict()
-            if sink.get(OutputSinkJsonKeys.STATE) != OutputSinkState.STREAMING.value:
-                return 0.0
-            fill_ms = float(sink[OutputSinkJsonKeys.FILL_MS])
-            device_ms = float(sink[OutputSinkJsonKeys.DEVICE_LATENCY_MS])
-            if not VoiceDelayReporter.c_IsValidMs(fill_ms) or not VoiceDelayReporter.c_IsValidMs(
-                device_ms
-            ):
-                raise ValueError(f"Invalid output delay: fill={fill_ms}, device={device_ms}")
-            return fill_ms + device_ms
+            sink = self.__m_engine.m_output_bus.m_get_master().m_get_status()
+            output_ms = sink.m_get_delay_ms()
+            if not VoiceDelayReporter.c_IsValidMs(output_ms):
+                raise ValueError(
+                    f"Invalid output delay: fill={sink.m_fill_ms}, "
+                    f"device={sink.m_device_latency_ms}"
+                )
+            return output_ms
         except Exception as exc:
             raise RuntimeError("Output delay unavailable") from exc
         finally:

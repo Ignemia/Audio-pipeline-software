@@ -1,5 +1,6 @@
 """State, fill and dropout counters of one hardware output sink."""
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -30,6 +31,23 @@ class OutputSinkStatus:
             return self.m_state == OutputSinkState.ERROR
         except Exception:
             return True
+        finally:
+            pass
+
+    def m_get_delay_ms(self) -> float:
+        """Return waiting sound plus device delay in ms; 0.0 unless the sink is streaming.
+
+        NaN when a part is not a finite, non-negative time.
+        """
+        try:
+            if self.m_state != OutputSinkState.STREAMING:
+                return 0.0
+            parts = (self.m_fill_ms, self.m_device_latency_ms)
+            if not all(math.isfinite(part) and part >= 0.0 for part in parts):
+                return math.nan
+            return sum(parts)
+        except Exception:
+            return math.nan
         finally:
             pass
 
