@@ -2,8 +2,8 @@
 # Multi-stage image: `base` (runtime deps) -> `test` (pytest env) / `runtime` (headless app).
 #
 # All dependencies are installed into a virtual environment at /opt/venv (put first on PATH).
-# onnxruntime (Silero speech detection) is installed by default to match requirements.txt;
-# build with --build-arg INSTALL_AI=false for a lean image without it (heuristic detector only).
+# onnxruntime (speech detection and noise removal models) is installed by default to match requirements.txt;
+# build with --build-arg INSTALL_AI=false for a lean image without it (heuristic detector, no AI denoise).
 
 ARG PYTHON_VERSION=3.12
 

@@ -3,9 +3,6 @@ sounddevice>=0.4.6
 numpy>=1.24.0
 scipy>=1.10.0
 
-# HTTP Control Server & Web Mockup GUI Host (Standard Library http.server + optional desktop webview)
-# Built-in Python http.server / threading used for zero-overhead REST & SSE API
-
 # Neural speech detection (Silero VAD) and AI denoise (DPDFNet) run on ONNX Runtime. Windows uses the DirectML
 # build (GPU on AMD and NVIDIA, CPU provider included); it shares its module name with "onnxruntime", so only
 # one of the two may be installed. No cp315 wheels yet: see KD-012, KD-016.
