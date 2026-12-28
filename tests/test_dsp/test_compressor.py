@@ -108,8 +108,9 @@ class TestCompressorNode:
         try:
             x = np.linspace(-40.0, 0.0, 40001, dtype=np.float64)
             gr = np.zeros_like(x)
+            scratch, mask = np.zeros_like(x), np.zeros(x.shape[0], dtype=np.bool_)
             written = SoftKneeGainComputer.s_ComputeDownwardGrInto(
-                x, gr, x.shape[0], -20.0, 3.5, 6.0
+                x, gr, x.shape[0], -20.0, 3.5, 6.0, scratch, mask
             )
             assert written == x.shape[0]
             y = x - gr
@@ -120,13 +121,13 @@ class TestCompressorNode:
 
             gr_hard = np.zeros(3, dtype=np.float64)
             SoftKneeGainComputer.s_ComputeDownwardGrInto(
-                np.array([-25.0, -20.0, -10.0]), gr_hard, 3, -20.0, 4.0, 0.0
+                np.array([-25.0, -20.0, -10.0]), gr_hard, 3, -20.0, 4.0, 0.0, scratch, mask
             )
             np.testing.assert_allclose(gr_hard, [0.0, 0.0, 7.5], atol=1e-9)
 
             gr_unity = np.ones(3, dtype=np.float64)
             SoftKneeGainComputer.s_ComputeDownwardGrInto(
-                np.array([-25.0, -10.0, 0.0]), gr_unity, 3, -20.0, 1.0, 6.0
+                np.array([-25.0, -10.0, 0.0]), gr_unity, 3, -20.0, 1.0, 6.0, scratch, mask
             )
             np.testing.assert_array_equal(gr_unity, np.zeros(3))
         except Exception:
@@ -151,6 +152,7 @@ class TestCompressorNode:
                 )
                 gr = np.zeros_like(lv)
                 up = np.zeros_like(lv)
+                scratch, mask = np.zeros_like(lv), np.zeros(lv.shape[0], dtype=np.bool_)
                 SoftKneeGainComputer.s_ComputeDownwardGrInto(
                     lv,
                     gr,
@@ -158,6 +160,8 @@ class TestCompressorNode:
                     profile.m_thresh_db,
                     profile.m_ratio,
                     profile.m_knee_db,
+                    scratch,
+                    mask,
                 )
                 SoftKneeGainComputer.s_ComputeUpwardBoostInto(
                     lv,
@@ -168,6 +172,8 @@ class TestCompressorNode:
                     CompressorConstants.UPWARD_THRESH_DB,
                     CompressorConstants.UPWARD_FLOOR_DB,
                     CompressorConstants.UPWARD_CUTOFF_DB,
+                    scratch=scratch,
+                    mask=mask,
                 )
                 out = lv - gr + up + profile.m_makeup_db
                 assert bool(np.all(np.diff(out) > 0.0)), f"Non-monotonic curve for preset {pid}"

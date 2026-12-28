@@ -1,4 +1,4 @@
-"""SoftKneeGainComputer zero-alloc scratch path matches the allocating path bit for bit."""
+"""SoftKneeGainComputer results do not depend on what the caller's work arrays held."""
 
 import numpy as np
 import pytest
@@ -8,11 +8,11 @@ from tests.support.review_fix_constants import ReviewFixConstants
 
 
 class TestSoftKneeScratch:
-    """Caller-owned scratch/mask removes per-block temporaries without changing a bit."""
+    """Reused caller-owned scratch/mask give the same bits as fresh ones."""
 
     @pytest.mark.parametrize("knee_db", [0.0, ReviewFixConstants.GC_KNEE_DB])
-    def test_downward_scratch_matches_cold_path(self, knee_db: float) -> None:
-        """Verify downward GR with scratch equals the self-allocating path exactly."""
+    def test_downward_reused_scratch_matches_fresh(self, knee_db: float) -> None:
+        """Verify downward GR with dirty work arrays equals the run with clean ones exactly."""
         try:
             rng = np.random.default_rng(ReviewFixConstants.GC_SEED)
             for _ in range(ReviewFixConstants.GC_TRIALS):
@@ -24,8 +24,8 @@ class TestSoftKneeScratch:
                 )
                 hot = np.zeros(n + ReviewFixConstants.GC_PAD)
                 cold = np.zeros(n + ReviewFixConstants.GC_PAD)
-                scratch = np.zeros(n + ReviewFixConstants.GC_PAD)
-                mask = np.zeros(n + ReviewFixConstants.GC_PAD, dtype=np.bool_)
+                scratch = rng.uniform(size=n + ReviewFixConstants.GC_PAD)
+                mask = rng.uniform(size=n + ReviewFixConstants.GC_PAD) > 0.5
                 SoftKneeGainComputer.s_ComputeDownwardGrInto(
                     x,
                     hot,
@@ -43,6 +43,8 @@ class TestSoftKneeScratch:
                     ReviewFixConstants.GC_THRESH_DB,
                     ReviewFixConstants.GC_RATIO,
                     knee_db,
+                    np.zeros_like(scratch),
+                    np.zeros_like(mask),
                 )
                 assert np.array_equal(hot, cold)
                 assert float(np.min(hot[:n])) >= 0.0
@@ -52,8 +54,8 @@ class TestSoftKneeScratch:
         finally:
             pass
 
-    def test_upward_scratch_matches_cold_path(self) -> None:
-        """Verify upward boost with scratch equals the self-allocating path exactly."""
+    def test_upward_reused_scratch_matches_fresh(self) -> None:
+        """Verify upward boost with dirty work arrays equals the run with clean ones exactly."""
         try:
             rng = np.random.default_rng(ReviewFixConstants.GC_SEED)
             for _ in range(ReviewFixConstants.GC_TRIALS):
@@ -67,9 +69,11 @@ class TestSoftKneeScratch:
                     ReviewFixConstants.GC_UP_THRESH_DB,
                 )
                 SoftKneeGainComputer.s_ComputeUpwardBoostInto(
-                    x, hot, n, *args, scratch=np.zeros(n), mask=np.zeros(n, dtype=np.bool_)
+                    x, hot, n, *args, scratch=rng.uniform(size=n), mask=rng.uniform(size=n) > 0.5
                 )
-                SoftKneeGainComputer.s_ComputeUpwardBoostInto(x, cold, n, *args)
+                SoftKneeGainComputer.s_ComputeUpwardBoostInto(
+                    x, cold, n, *args, scratch=np.zeros(n), mask=np.zeros(n, dtype=np.bool_)
+                )
                 assert np.array_equal(hot, cold)
                 assert float(np.max(hot)) <= ReviewFixConstants.GC_UP_MAX_DB
         except Exception:
