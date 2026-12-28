@@ -1,5 +1,7 @@
 """Real-time Lookahead Brickwall True-Peak Limiter DSP node."""
 
+from typing import cast
+
 import numpy as np
 
 from src.common import JsonNumber
@@ -17,10 +19,8 @@ from src.dsp_math import BypassCrossfader, DspUnitConverter, ScratchBuffer
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
-from src.dsp_nodes.limiter.peak_limiter_node.utils import (
-    Limiter_Publish_Telemetry,
-    Limiter_Validate_Param,
-)
+from src.dsp_nodes.limiter.limiter_parameter_config import LimiterParameterConfig
+from src.dsp_nodes.limiter.peak_limiter_node.utils import Limiter_Publish_Telemetry
 from src.dsp_output_controls import HeadroomMeter, LevelStageConstants, SafetyLimiter
 
 
@@ -188,9 +188,11 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free validation mirroring m_set_parameter."""
         try:
-            check = Limiter_Validate_Param(param_name, value)
+            check = LimiterParameterConfig.s_Parse(param_name, value)
             if check.m_is_err():
-                return check
+                return ServiceResult.s_Err(
+                    check.m_get_message(), code=check.m_get_code(), data=False
+                )
             return super().m_validate_parameter(param_name, value)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -202,6 +204,11 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and forward limiter parameter to SafetyLimiter."""
         try:
+            parsed = LimiterParameterConfig.s_Parse(param_name, value)
+            if parsed.m_is_err():
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
+                )
             scalar_map = {
                 LimiterParamKeys.CEILING: self.__m_safety_limiter.m_set_ceiling_db,
                 LimiterParamKeys.RELEASE: self.__m_safety_limiter.m_set_release_ms,
@@ -211,7 +218,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                 LimiterParamKeys.AUTO_RELEASE: self.__m_safety_limiter.m_set_auto_release,
             }
             if param_name in scalar_map:
-                res = scalar_map[param_name](value)
+                res = scalar_map[param_name](parsed.m_get_data())
                 val = res.m_get_data()
                 if res.m_is_err() or val is None:
                     return ServiceResult.s_Err(
@@ -220,13 +227,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                 return super().m_set_parameter(param_name, val)
 
             if param_name == LimiterParamKeys.REACTION_MODE:
-                parsed_mode = LimiterReactionMode.s_TryFromStr(value)
-                if parsed_mode is None:
-                    return ServiceResult.s_Err(
-                        LimiterConstants.MSG_INVALID_REACTION_MODE,
-                        code=StatusCode.INVALID_PARAMETER,
-                        data=False,
-                    )
+                parsed_mode = cast(LimiterReactionMode, parsed.m_get_data())
                 if parsed_mode != self.__m_reaction_mode:
                     self.__m_apply_reaction_mode_defaults(parsed_mode)
                     self.__m_reaction_mode = parsed_mode

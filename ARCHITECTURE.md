@@ -616,7 +616,8 @@ simply-voice/
     │   │                          effective_compressor_profile, soft_knee_gain_computer, compressor_block_reading,
     │   │                          compressor_telemetry_publisher
     │   ├── limiter/        # limiter_constants, limiter_param_keys, limiter_preset_catalog,
-    │   │                          limiter_telemetry_keys, limiter_timing, peak_limiter_node
+    │   │                          limiter_telemetry_keys, limiter_timing, limiter_parameter_config,
+    │   │                          peak_limiter_node
     │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
     │   │                          hpf_preset_catalog, hpf_telemetry_keys
     │   ├── speech_gate/    gate_fade_envelope, gate_scratch_buffers, heuristic_vad_runner, resonant_cnn_constants, resonant_cnn_runner,

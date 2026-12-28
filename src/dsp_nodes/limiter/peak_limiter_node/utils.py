@@ -1,54 +1,9 @@
-"""Helper functions for PeakLimiterNode validation and telemetry emission."""
+"""Helper function for PeakLimiterNode telemetry emission."""
 
-from src.dsp_core import DspBaseConstants, NodeTelemetry, ServiceResult, StatusCode
-from src.dsp_math import DspPrimitiveConstants, DspValueValidator
+from src.dsp_core import DspBaseConstants, NodeTelemetry
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
-from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
-from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
 from src.dsp_nodes.limiter.limiter_telemetry_keys import LimiterTelemetryKeys
 from src.dsp_output_controls import SafetyLimiter
-
-
-def Limiter_Validate_Param(param_name: str, value: object) -> ServiceResult[bool]:
-    """Validate one limiter parameter without mutating limiter DSP state."""
-    try:
-        checked: ServiceResult[float] | ServiceResult[bool] | None = None
-        if param_name == LimiterParamKeys.CEILING:
-            checked = SafetyLimiter.s_ParseCeilingDb(value)
-        elif param_name == LimiterParamKeys.RELEASE:
-            checked = SafetyLimiter.s_ParseReleaseMs(value)
-        elif param_name == LimiterParamKeys.LOOKAHEAD:
-            checked = SafetyLimiter.s_ParseLookaheadMs(value)
-        elif param_name == LimiterParamKeys.HOLD_MS:
-            checked = SafetyLimiter.s_ParseHoldMs(value)
-        elif param_name in (LimiterParamKeys.TRUE_PEAK, LimiterParamKeys.AUTO_RELEASE):
-            checked = DspValueValidator.s_ParseBool(
-                value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
-            )
-        elif (
-            param_name == LimiterParamKeys.REACTION_MODE
-            and LimiterReactionMode.s_TryFromStr(value) is None
-        ):
-            return ServiceResult.s_Err(
-                LimiterConstants.MSG_INVALID_REACTION_MODE,
-                code=StatusCode.INVALID_PARAMETER,
-                data=False,
-            )
-        if checked is not None and (checked.m_is_err() or checked.m_get_data() is None):
-            return ServiceResult.s_Err(
-                checked.m_get_message(),
-                code=checked.m_get_code(),
-                data=False,
-            )
-        return ServiceResult.s_Ok(True)
-    except Exception as exc:
-        return ServiceResult.s_Err(
-            f"Limiter parameter validation error: {exc}",
-            code=StatusCode.INVALID_PARAMETER,
-            data=False,
-        )
-    finally:
-        pass
 
 
 def Limiter_Publish_Telemetry(
