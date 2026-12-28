@@ -26,22 +26,23 @@ class VadHookController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register the status and test routes (the SSE stream is served by the HTTP handler)."""
         try:
-            ok = router.m_register_route(
-                ApiRoute(
-                    HttpMethod.GET,
-                    VadHookConstants.ROUTE_VAD_STATUS,
-                    self.m_get_status,
-                    RuntimeEventCategory.API,
-                    is_polled=True,
-                )
-            )
-            return ok and router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    VadHookConstants.ROUTE_VAD_TEST,
-                    self.m_post_test,
-                    RuntimeEventCategory.API,
-                )
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        VadHookConstants.ROUTE_VAD_STATUS,
+                        self.m_get_status,
+                        RuntimeEventCategory.API,
+                        is_polled=True,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        VadHookConstants.ROUTE_VAD_TEST,
+                        self.m_post_test,
+                        RuntimeEventCategory.API,
+                    ),
+                ),
             )
         except Exception:
             return False

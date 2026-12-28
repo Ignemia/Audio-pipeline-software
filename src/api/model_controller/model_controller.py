@@ -36,13 +36,13 @@ class ModelController(BaseApiController):
                     False,
                 ),
             )
-            registered = [
-                router.m_register_route(
+            return self.m_register_all(
+                router,
+                [
                     ApiRoute(method, path, handler, RuntimeEventCategory.API, is_polled)
-                )
-                for method, path, handler, is_polled in routes
-            ]
-            return all(registered)
+                    for method, path, handler, is_polled in routes
+                ],
+            )
         except Exception:
             return False
         finally:

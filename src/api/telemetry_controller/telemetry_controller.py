@@ -36,17 +36,17 @@ class TelemetryController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register the telemetry snapshot route and, when a stream is bound, its status route."""
         try:
-            ok = router.m_register_route(
+            routes = [
                 ApiRoute(
                     HttpMethod.GET,
                     ApiRouteConstants.ROUTE_TELEMETRY_SNAPSHOT,
                     self.m_get_snapshot,
                     RuntimeEventCategory.API,
                     is_polled=True,
-                )
-            )
+                ),
+            ]
             if self.__m_stream is not None:
-                ok = ok and router.m_register_route(
+                routes.append(
                     ApiRoute(
                         HttpMethod.GET,
                         TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM_STATUS,
@@ -55,7 +55,7 @@ class TelemetryController(BaseApiController):
                         is_polled=True,
                     )
                 )
-            return ok
+            return self.m_register_all(router, routes)
         except Exception:
             return False
         finally:

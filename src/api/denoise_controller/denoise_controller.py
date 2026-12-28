@@ -53,14 +53,17 @@ class DenoiseController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register the status route."""
         try:
-            return router.m_register_route(
-                ApiRoute(
-                    HttpMethod.GET,
-                    ApiRouteConstants.ROUTE_DENOISE_STATUS,
-                    self.m_get_status,
-                    RuntimeEventCategory.API,
-                    is_polled=True,
-                )
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_DENOISE_STATUS,
+                        self.m_get_status,
+                        RuntimeEventCategory.API,
+                        is_polled=True,
+                    ),
+                ),
             )
         except Exception:
             return False

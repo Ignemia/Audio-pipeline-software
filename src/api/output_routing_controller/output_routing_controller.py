@@ -75,18 +75,24 @@ class OutputRoutingController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register GET and PUT /api/output-routing."""
         try:
-            route = ApiRouteConstants.ROUTE_OUTPUT_ROUTING
-            router.m_register_route(ApiRoute(
-                HttpMethod.GET,
-                route,
-                self.m_get_routing,
-                RuntimeEventCategory.DEVICE,
-                is_polled=True,
-            ))
-            router.m_register_route(ApiRoute(
-                HttpMethod.PUT, route, self.m_put_routing, RuntimeEventCategory.DEVICE
-            ))
-            return True
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_OUTPUT_ROUTING,
+                        self.m_get_routing,
+                        RuntimeEventCategory.DEVICE,
+                        is_polled=True,
+                    ),
+                    ApiRoute(
+                        HttpMethod.PUT,
+                        ApiRouteConstants.ROUTE_OUTPUT_ROUTING,
+                        self.m_put_routing,
+                        RuntimeEventCategory.DEVICE,
+                    ),
+                ),
+            )
         except Exception:
             return False
         finally:

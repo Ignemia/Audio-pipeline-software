@@ -35,13 +35,16 @@ class HealthController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register GET /api/health."""
         try:
-            return router.m_register_route(
-                ApiRoute(
-                    HttpMethod.GET,
-                    ApiRouteConstants.ROUTE_HEALTH,
-                    self.m_get_health,
-                    RuntimeEventCategory.API,
-                )
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_HEALTH,
+                        self.m_get_health,
+                        RuntimeEventCategory.API,
+                    ),
+                ),
             )
         except Exception:
             return False

@@ -149,9 +149,7 @@ class GraphController(BaseApiController):
                     RuntimeEventCategory.NODE,
                 ),
             )
-            for route in routes:
-                router.m_register_route(route)
-            return True
+            return self.m_register_all(router, routes)
         except Exception:
             return False
         finally:

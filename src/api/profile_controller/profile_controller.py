@@ -50,23 +50,23 @@ class ProfileController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register both routes."""
         try:
-            listed = router.m_register_route(
-                ApiRoute(
-                    HttpMethod.GET,
-                    ApiRouteConstants.ROUTE_PROFILES,
-                    self.m_get_profiles,
-                    RuntimeEventCategory.SETTINGS,
-                )
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_PROFILES,
+                        self.m_get_profiles,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_PROFILES_APPLY,
+                        self.m_apply,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                ),
             )
-            applied = router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_PROFILES_APPLY,
-                    self.m_apply,
-                    RuntimeEventCategory.SETTINGS,
-                )
-            )
-            return listed and applied
         except Exception:
             return False
         finally:

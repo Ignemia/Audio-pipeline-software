@@ -54,6 +54,8 @@ class LauncherConstants:
     MSG_SIGNAL: str = "Signal {signum} received, shutting down..."
     MSG_STARTUP_ERR: str = "Startup error"
     MSG_PART_NOT_STARTED: str = "Did not start: {part}"
+    MSG_API_ROUTES_ERR: str = "The control API routes could not be registered"
+    PART_API_ROUTES: str = "the control API routes"
     PART_DENOISE_SUPERVISOR: str = "the restart after a model change"
     PART_DIAGNOSTICS: str = "the runtime log and probes"
     PART_DEVICE_SCAN: str = "the audio device scan"

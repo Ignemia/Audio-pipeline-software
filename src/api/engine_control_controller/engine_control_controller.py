@@ -84,40 +84,36 @@ class EngineControlController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register state, global settings, and monitoring toggle endpoints."""
         try:
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.GET,
-                    ApiRouteConstants.ROUTE_STATE,
-                    self.m_get_state,
-                    RuntimeEventCategory.API,
-                    is_polled=True,
-                )
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_STATE,
+                        self.m_get_state,
+                        RuntimeEventCategory.API,
+                        is_polled=True,
+                    ),
+                    ApiRoute(
+                        HttpMethod.PUT,
+                        ApiRouteConstants.ROUTE_GLOBAL,
+                        self.m_update_global,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_MONITOR,
+                        self.m_set_monitor,
+                        RuntimeEventCategory.DEVICE,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_AUDIO_LOOPBACK,
+                        self.m_set_loopback,
+                        RuntimeEventCategory.DEVICE,
+                    ),
+                ),
             )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.PUT,
-                    ApiRouteConstants.ROUTE_GLOBAL,
-                    self.m_update_global,
-                    RuntimeEventCategory.SETTINGS,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_MONITOR,
-                    self.m_set_monitor,
-                    RuntimeEventCategory.DEVICE,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_AUDIO_LOOPBACK,
-                    self.m_set_loopback,
-                    RuntimeEventCategory.DEVICE,
-                )
-            )
-            return True
         except Exception:
             return False
         finally:

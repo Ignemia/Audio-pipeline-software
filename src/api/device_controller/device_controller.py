@@ -55,24 +55,24 @@ class DeviceController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register hardware device endpoints."""
         try:
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.GET,
-                    ApiRouteConstants.ROUTE_DEVICES,
-                    self.m_get_devices,
-                    RuntimeEventCategory.DEVICE,
-                    is_polled=True,
-                )
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_DEVICES,
+                        self.m_get_devices,
+                        RuntimeEventCategory.DEVICE,
+                        is_polled=True,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_DEVICES_REFRESH,
+                        self.m_refresh_devices,
+                        RuntimeEventCategory.DEVICE,
+                    ),
+                ),
             )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_DEVICES_REFRESH,
-                    self.m_refresh_devices,
-                    RuntimeEventCategory.DEVICE,
-                )
-            )
-            return True
         except Exception:
             return False
         finally:

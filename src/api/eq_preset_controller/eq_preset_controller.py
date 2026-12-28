@@ -36,19 +36,23 @@ class EqPresetController(BaseApiController):
         try:
             listing = ApiRouteConstants.ROUTE_EQ_PRESETS
             item = ApiRouteConstants.ROUTE_EQ_PRESET_ITEM
-            routes = (
-                ApiRoute(
-                    HttpMethod.GET, listing, self.m_get_presets, RuntimeEventCategory.SETTINGS
-                ),
-                ApiRoute(
-                    HttpMethod.POST, listing, self.m_save_preset, RuntimeEventCategory.SETTINGS
-                ),
-                ApiRoute(HttpMethod.PUT, item, self.m_update_preset, RuntimeEventCategory.SETTINGS),
-                ApiRoute(
-                    HttpMethod.DELETE, item, self.m_delete_preset, RuntimeEventCategory.SETTINGS
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET, listing, self.m_get_presets, RuntimeEventCategory.SETTINGS
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST, listing, self.m_save_preset, RuntimeEventCategory.SETTINGS
+                    ),
+                    ApiRoute(
+                        HttpMethod.PUT, item, self.m_update_preset, RuntimeEventCategory.SETTINGS
+                    ),
+                    ApiRoute(
+                        HttpMethod.DELETE, item, self.m_delete_preset, RuntimeEventCategory.SETTINGS
+                    ),
                 ),
             )
-            return all(router.m_register_route(route) for route in routes)
         except Exception:
             return False
         finally:

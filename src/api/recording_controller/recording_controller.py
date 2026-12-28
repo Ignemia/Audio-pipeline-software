@@ -97,39 +97,35 @@ class RecordingController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register recording lifecycle and catalog endpoints."""
         try:
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.GET,
-                    ApiRouteConstants.ROUTE_RECORDINGS,
-                    self.m_list_recordings,
-                    RuntimeEventCategory.RECORDING,
-                )
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_RECORDINGS,
+                        self.m_list_recordings,
+                        RuntimeEventCategory.RECORDING,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_RECORDINGS_START,
+                        self.m_start_recording,
+                        RuntimeEventCategory.RECORDING,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_RECORDINGS_STOP,
+                        self.m_stop_recording,
+                        RuntimeEventCategory.RECORDING,
+                    ),
+                    ApiRoute(
+                        HttpMethod.DELETE,
+                        ApiRouteConstants.ROUTE_RECORDING_ITEM,
+                        self.m_delete_recording,
+                        RuntimeEventCategory.RECORDING,
+                    ),
+                ),
             )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_RECORDINGS_START,
-                    self.m_start_recording,
-                    RuntimeEventCategory.RECORDING,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_RECORDINGS_STOP,
-                    self.m_stop_recording,
-                    RuntimeEventCategory.RECORDING,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.DELETE,
-                    ApiRouteConstants.ROUTE_RECORDING_ITEM,
-                    self.m_delete_recording,
-                    RuntimeEventCategory.RECORDING,
-                )
-            )
-            return True
         except Exception:
             return False
         finally:

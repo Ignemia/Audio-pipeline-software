@@ -57,7 +57,7 @@ from src.config import (
     SettingsRuntimeHydrator,
     StateStoreJsonKeys,
 )
-from src.dsp_core import ServiceResult
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.visualizer import TelemetryCollectorService
 
@@ -174,7 +174,7 @@ class ApplicationLauncher:
             self.__m_input_reconnect: OutputReconnectSupervisor = OutputReconnectSupervisor(
                 self.__m_input_pass.m_run, thread_name=InputReconnectConstants.THREAD_NAME
             )
-            self.__m_wire_api_controllers()
+            self.__m_routes_wired: bool = self.__m_wire_api_controllers()
             self.__m_diagnostics.m_attach_probes(
                 self.m_telemetry,
                 self.__m_pipeline,
@@ -204,58 +204,61 @@ class ApplicationLauncher:
                 self.__m_engine,
                 self.m_telemetry,
             )
-            HealthController(
-                engine=self.__m_engine,
-                vad_reporter=VadHealthReporter(self.__m_pipeline.m_get_voice_activity_sources),
-            ).m_register_routes(self.__m_api_router)
-            DenoiseApiWiring.s_Register(self.__m_api_router, self.__m_graph)
-            SpeechGateApiWiring.s_Register(
-                self.__m_api_router,
-                self.__m_pipeline,
-                self.__m_vad_hook,
-                self.__m_engine.m_get_command_executor(),
-            )
-            DeviceController(
-                discovery=self.__m_discovery,
-                loopback_service=self.__m_engine.m_get_loopback_service(),
-                virtual_classifier=self.__m_output_routing.m_classify,
-                refresh_guard=self.__m_input_pass.m_run_refresh,
-            ).m_register_routes(self.__m_api_router)
-            self.__m_output_routing.m_register_routes(self.__m_api_router)
-            EngineControlController(
-                engine=self.__m_engine,
-                discovery=self.__m_discovery,
-                pipeline=self.__m_pipeline,
-                recorder=self.m_recorder,
-                browser_stream=self.__m_browser_stream,
-                state_store=self.__m_state_store,
-                env_policy=self.__m_env_policy,
-                get_voice_delay_ms=voice_delay.m_get_total_ms,
-                on_reconfigured=self.__m_output_routing.m_apply_saved,
-            ).m_register_routes(self.__m_api_router)
-            GraphController(
-                graph=self.__m_graph,
-                pipeline=self.__m_pipeline,
-                state_store=self.__m_state_store,
-                env_policy=self.__m_env_policy,
-                engine=self.__m_engine,
-            ).m_register_routes(self.__m_api_router)
-            TelemetryController(
-                telemetry=self.m_telemetry,
-                stream=self.__m_telemetry_stream,
-                guard=self.__m_origin_guard,
-            ).m_register_routes(self.__m_api_router)
-            SettingsApiWiring.s_Register(
-                self.__m_api_router,
-                self.__m_state_store,
-                self.__m_hydrator,
-                self.__m_graph,
-                self.__m_env_policy,
-                self.__m_output_routing.m_apply_saved,
-                self.__m_write_lock,
-            )
-            self.__m_recording_controller.m_register_routes(self.__m_api_router)
-            return True
+            router = self.__m_api_router
+            registered = [
+                HealthController(
+                    engine=self.__m_engine,
+                    vad_reporter=VadHealthReporter(self.__m_pipeline.m_get_voice_activity_sources),
+                ).m_register_routes(router),
+                DenoiseApiWiring.s_Register(router, self.__m_graph),
+                SpeechGateApiWiring.s_Register(
+                    router,
+                    self.__m_pipeline,
+                    self.__m_vad_hook,
+                    self.__m_engine.m_get_command_executor(),
+                ),
+                DeviceController(
+                    discovery=self.__m_discovery,
+                    loopback_service=self.__m_engine.m_get_loopback_service(),
+                    virtual_classifier=self.__m_output_routing.m_classify,
+                    refresh_guard=self.__m_input_pass.m_run_refresh,
+                ).m_register_routes(router),
+                self.__m_output_routing.m_register_routes(router),
+                EngineControlController(
+                    engine=self.__m_engine,
+                    discovery=self.__m_discovery,
+                    pipeline=self.__m_pipeline,
+                    recorder=self.m_recorder,
+                    browser_stream=self.__m_browser_stream,
+                    state_store=self.__m_state_store,
+                    env_policy=self.__m_env_policy,
+                    get_voice_delay_ms=voice_delay.m_get_total_ms,
+                    on_reconfigured=self.__m_output_routing.m_apply_saved,
+                ).m_register_routes(router),
+                GraphController(
+                    graph=self.__m_graph,
+                    pipeline=self.__m_pipeline,
+                    state_store=self.__m_state_store,
+                    env_policy=self.__m_env_policy,
+                    engine=self.__m_engine,
+                ).m_register_routes(router),
+                TelemetryController(
+                    telemetry=self.m_telemetry,
+                    stream=self.__m_telemetry_stream,
+                    guard=self.__m_origin_guard,
+                ).m_register_routes(router),
+                SettingsApiWiring.s_Register(
+                    router,
+                    self.__m_state_store,
+                    self.__m_hydrator,
+                    self.__m_graph,
+                    self.__m_env_policy,
+                    self.__m_output_routing.m_apply_saved,
+                    self.__m_write_lock,
+                ),
+                self.__m_recording_controller.m_register_routes(router),
+            ]
+            return all(registered)
         except Exception:
             return False
         finally:
@@ -351,6 +354,10 @@ class ApplicationLauncher:
         try:
             report = StartFailureReporter.s_Check
             report(self.__m_diagnostics.m_start(), LauncherConstants.PART_DIAGNOSTICS)
+            if not report(self.__m_routes_wired, LauncherConstants.PART_API_ROUTES):
+                return ServiceResult.s_Err(
+                    LauncherConstants.MSG_API_ROUTES_ERR, StatusCode.ERROR, False
+                )
             scanned = self.__m_discovery.m_scan_devices().m_is_ok()
             report(scanned, LauncherConstants.PART_DEVICE_SCAN)
             init_res = self.__m_state_store.m_initialize()
