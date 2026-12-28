@@ -1,4 +1,4 @@
-"""Bounded drop-oldest queue isolating DSP thread from HTTP telemetry readers."""
+"""Bounded drop-oldest buffer between the DSP thread and the telemetry readers."""
 
 from collections import deque
 
@@ -7,7 +7,7 @@ from src.visualizer.telemetry_constants import TelemetryConstants
 
 
 class TelemetrySpscQueue:
-    """Bounded non-blocking drop-oldest queue isolating DSP worker from HTTP consumers."""
+    """Non-blocking drop-oldest queue; the DSP thread pushes, several threads peek the latest."""
 
     def __init__(self, max_packets: int = TelemetryConstants.QUEUE_MAX_PACKETS) -> None:
         """Initialize fixed-capacity deque and drop counter."""
@@ -51,7 +51,7 @@ class TelemetrySpscQueue:
             pass
 
     def m_get_dropped_count(self) -> int:
-        """Return total packets overwritten due to consumer lag."""
+        """Return packets pushed out of the full queue (peeking readers remove none)."""
         try:
             return self.__m_dropped_count
         except Exception:

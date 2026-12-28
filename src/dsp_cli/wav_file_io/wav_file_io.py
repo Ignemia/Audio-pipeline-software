@@ -13,7 +13,7 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class WavFileIo:
-    """Only module that touches the WAV file format."""
+    """WAV reading and writing of the offline node runner."""
 
     @staticmethod
     def s_Read(path: Path) -> ServiceResult[AudioClip]:

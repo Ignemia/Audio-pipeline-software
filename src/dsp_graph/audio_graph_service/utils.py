@@ -61,7 +61,11 @@ def Graph_Find_Active_Nodes(
     nodes: dict[str, AudioNode],
     edges: list[GraphEdge],
 ) -> tuple[frozenset[str], bool]:
-    """Compute nodes on active input -> output paths (prunes disconnected orphans)."""
+    """Return (node ids on input -> output paths, whether such a path exists).
+
+    Disconnected orphans are left out. Without both an input and an output node, every
+    node counts as active.
+    """
     try:
         if (
             GraphConstants.INPUT_NODE_ID not in nodes

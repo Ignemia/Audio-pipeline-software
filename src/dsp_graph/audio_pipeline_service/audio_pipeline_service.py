@@ -399,7 +399,11 @@ class AudioPipelineService:
         far_end_reference: np.ndarray | None = None,
         ref_has_signal: bool = False,
     ) -> tuple[np.ndarray, tuple[AudioNode, ...]]:
-        """Render monitor buffer on isolated shadow clones for all 4 audition modes."""
+        """Return (monitor buffer, shadow chain) for the selected audition mode.
+
+        Output mode returns the master sound and an empty chain; the other modes run
+        on isolated shadow clones.
+        """
         try:
             if selection.m_get_mode() == AuditionMode.MASTER_OUTPUT:
                 return master_output, ()
