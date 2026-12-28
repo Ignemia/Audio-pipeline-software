@@ -276,10 +276,12 @@ class PythonAstScanner:
         mod_list: list[dict[str, object]] = []
         try:
             for mod in sorted(module_classes.keys()):
+                layer, column = ExtractorConstants.s_ClassifyLayer(mod)
                 mod_list.append(
                     {
                         "module": mod,
-                        "layer": ExtractorConstants.s_ClassifyLayer(mod),
+                        "layer": layer,
+                        "column": column,
                         "inputs": sorted(
                             target
                             for target in module_imports.get(mod, set())
@@ -288,7 +290,11 @@ class PythonAstScanner:
                         "class_ids": module_classes[mod],
                     }
                 )
-            return {"modules": mod_list}
+            return {
+                "columns": [title for title, _packages in ExtractorConstants.MODULE_COLUMNS],
+                "layer_order": ExtractorConstants.s_LayerOrder(),
+                "modules": mod_list,
+            }
         except Exception:
             raise
         finally:

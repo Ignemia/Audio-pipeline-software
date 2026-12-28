@@ -95,8 +95,18 @@ export interface DecodedEdge {
 export interface ModuleEntry {
   module: string;
   layer: string;
+  /** Position of the module's column in ModulesBundle.columns; -1 for a package without one. */
+  column: number;
   inputs: string[];
   class_ids: number[];
+}
+
+export interface ModulesBundle {
+  /** The titles of the module map's columns, left to right. */
+  columns: string[];
+  /** The layer names of plans, left to right. */
+  layer_order: string[];
+  modules: ModuleEntry[];
 }
 
 export interface CfgMethodDoc {

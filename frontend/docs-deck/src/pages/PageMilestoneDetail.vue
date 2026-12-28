@@ -20,6 +20,7 @@ const props = defineProps<{
   tab?: MilestoneTabId;
   task?: string;
   classes: DecodedClass[];
+  layerOrder: string[];
 }>();
 
 const emit = defineEmits<{
@@ -83,6 +84,7 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
       v-if="activeTab === 'plan'"
       :milestone-id="milestone.id"
       :code-classes="classes"
+      :layer-order="layerOrder"
       :task="task"
       @pick-task="emit('navigate', { page: 'milestone', m: milestone.id, tab: 'plan', task: $event })"
       @open-uml="emit('navigate', { page: 'uml', cls: $event })"

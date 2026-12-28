@@ -91,6 +91,7 @@ onMounted(startDeck);
           :tab="nav.tab"
           :task="nav.task"
           :classes="envelope.classes"
+          :layer-order="envelope.layerOrder"
           @navigate="navigate"
         />
         <PageUmlGraph
@@ -103,6 +104,7 @@ onMounted(startDeck);
         />
         <PageModuleFlow
           v-else
+          :columns="envelope.moduleColumns"
           :modules="envelope.modules"
           :classes="envelope.classes"
           :edges="envelope.edges"

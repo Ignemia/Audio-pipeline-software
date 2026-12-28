@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tools.docs_extractor import DeckBundleWriter
+from tools.docs_extractor import DeckBundleWriter, PythonAstScanner
 
 
 class TestDeckBundleWriter:
@@ -27,6 +27,23 @@ class TestDeckBundleWriter:
             assert stale.is_file()
             assert writer.m_remove_stale_cfg(ast_data) == 1
             assert [path.name for path in stale.parent.iterdir()] == ["0.json"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_package_without_a_layer_is_a_drift(self, tmp_path: Path) -> None:
+        """A new package under src is reported until MODULE_COLUMNS names it."""
+        try:
+            for package in ("audio", "brandnew"):
+                folder = tmp_path / "src" / package
+                folder.mkdir(parents=True)
+                (folder / "meter.py").write_text("class Meter:\n    pass\n", encoding="utf-8")
+            drifts = DeckBundleWriter(tmp_path).m_verify_ast_sync(
+                PythonAstScanner(tmp_path).m_scan()
+            )
+            unlayered = [drift for drift in drifts if drift.startswith("No layer")]
+            assert unlayered == ["No layer for package: src.brandnew (see MODULE_COLUMNS)"]
         except Exception:
             raise
         finally:

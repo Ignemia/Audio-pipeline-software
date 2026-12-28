@@ -5,6 +5,7 @@ import type {
   DeckMetadata,
   MilestoneDetail,
   ModuleEntry,
+  ModulesBundle,
   PhaseSummary,
   RawUmlBundle,
 } from '../types/deck';
@@ -18,6 +19,8 @@ export interface StandardizedDeckEnvelope {
   classes: DecodedClass[];
   edges: DecodedEdge[];
   modules: ModuleEntry[];
+  moduleColumns: string[];
+  layerOrder: string[];
 }
 
 const cfgCache = new Map<number, ClassCfgBundle>();
@@ -61,7 +64,10 @@ export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
       DECK_DATA_PATHS.umlBundle,
       (b) => isRecord(b) && Array.isArray(b.strings) && Array.isArray(b.classes) && Array.isArray(b.edges),
     ),
-    getDeckJson<{ modules: ModuleEntry[] }>(DECK_DATA_PATHS.modulesBundle, (b) => isRecord(b) && Array.isArray(b.modules)),
+    getDeckJson<ModulesBundle>(
+      DECK_DATA_PATHS.modulesBundle,
+      (b) => isRecord(b) && Array.isArray(b.modules) && Array.isArray(b.columns) && Array.isArray(b.layer_order),
+    ),
   ]);
   const decoded = decodeUmlBundle(rawUml);
   return {
@@ -71,6 +77,8 @@ export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
     classes: decoded.classes,
     edges: decoded.edges,
     modules: modDoc.modules,
+    moduleColumns: modDoc.columns,
+    layerOrder: modDoc.layer_order,
   };
 }
 

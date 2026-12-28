@@ -7,6 +7,7 @@ import { layoutPlanDiagram, PLAN_VIEW_MAX_H } from './planDiagramLayout';
 const props = defineProps<{
   classes: PlanClass[];
   relations: PlanRelation[];
+  layerOrder: string[];
   selected?: string;
   inCode: ReadonlySet<string>;
 }>();
@@ -15,7 +16,7 @@ const emit = defineEmits<{
   (e: 'select', name: string): void;
 }>();
 
-const diagram = computed(() => layoutPlanDiagram(props.classes, props.relations));
+const diagram = computed(() => layoutPlanDiagram(props.classes, props.relations, props.layerOrder));
 const viewHeight = computed(() => Math.min(diagram.value.height, PLAN_VIEW_MAX_H));
 
 /** Choose the clicked class, unless the click only ended a drag. */

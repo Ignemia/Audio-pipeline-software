@@ -65,6 +65,7 @@ class DeckBundleWriter:
                 for existing in sorted(self.__m_cfg_dir.glob("*.json")):
                     if existing not in files:
                         drifts.append(f"Stale CFG file: {existing.name}")
+            drifts.extend(self.__m_unlayered_modules(ast_data))
             return drifts
         except Exception as exc:
             return [f"Verification error: {exc}"]
@@ -84,6 +85,21 @@ class DeckBundleWriter:
             return drifts
         except Exception as exc:
             return [f"Plan verification error: {exc}"]
+        finally:
+            pass
+
+    def __m_unlayered_modules(self, ast_data: dict[str, object]) -> list[str]:
+        """Return one entry per module whose package has no layer in the extractor constants."""
+        try:
+            bundle = ast_data["modules_bundle"]
+            modules = bundle.get("modules", []) if isinstance(bundle, dict) else []
+            return [
+                f"No layer for package: {entry['module']} (see MODULE_COLUMNS)"
+                for entry in modules
+                if entry["column"] < 0
+            ]
+        except Exception:
+            raise
         finally:
             pass
 

@@ -1,19 +1,6 @@
 import type { PlanClass, PlanRelation, PlanRelationKind } from '../types/plan';
 import type { Rect } from './svgGeometry';
 
-export const PLAN_LAYER_ORDER: readonly string[] = [
-  'dsp_core',
-  'dsp_math',
-  'dsp_output_controls',
-  'dsp_nodes',
-  'dsp_graph',
-  'config',
-  'api',
-  'webapp',
-  'tools',
-  'tests',
-];
-
 const COL_WIDTH = 250;
 const COL_GAP = 90;
 const PAD = 24;
@@ -68,15 +55,19 @@ function boxLines(cls: PlanClass): string[] {
 }
 
 /** The place of a layer from left to right; unknown layers come last. */
-function layerIndex(layer: string): number {
-  const idx = PLAN_LAYER_ORDER.indexOf(layer);
-  return idx >= 0 ? idx : PLAN_LAYER_ORDER.length;
+function layerIndex(layer: string, order: readonly string[]): number {
+  const idx = order.indexOf(layer);
+  return idx >= 0 ? idx : order.length;
 }
 
 /** Places the planned classes in one column per layer and routes their relations. */
-export function layoutPlanDiagram(classes: PlanClass[], relations: PlanRelation[]): PlanDiagram {
+export function layoutPlanDiagram(
+  classes: PlanClass[],
+  relations: PlanRelation[],
+  layerOrder: readonly string[]
+): PlanDiagram {
   const layers = [...new Set(classes.map((cls) => cls.layer))].sort(
-    (left, right) => layerIndex(left) - layerIndex(right)
+    (left, right) => layerIndex(left, layerOrder) - layerIndex(right, layerOrder)
   );
   const columns: PlanColumn[] = layers.map((layer, i) => ({ layer, x: PAD + i * (COL_WIDTH + COL_GAP) }));
   const boxes = new Map<string, PlanBox>();

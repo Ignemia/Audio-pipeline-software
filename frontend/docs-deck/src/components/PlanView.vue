@@ -13,6 +13,7 @@ import PlanTestMatrix from './PlanTestMatrix.vue';
 const props = defineProps<{
   milestoneId: string;
   codeClasses: DecodedClass[];
+  layerOrder: string[];
   task?: string;
 }>();
 
@@ -126,7 +127,7 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
     <section class="ra-deck-card">
       <strong>Class diagram</strong>
       <span class="ra-text-dim">◇ composes · △ inherits/implements · ⇢ uses · click a box for its interface</span>
-      <PlanClassDiagram :classes="doc.classes" :relations="doc.relations" :selected="selected" :in-code="inCode" @select="selected = $event" />
+      <PlanClassDiagram :classes="doc.classes" :relations="doc.relations" :layer-order="layerOrder" :selected="selected" :in-code="inCode" @select="selected = $event" />
     </section>
 
     <PlanClassCard v-if="selectedClass" :cls="selectedClass" :code-class-id="codeIdByName.get(selectedClass.name)" @open-uml="emit('open-uml', $event)" />

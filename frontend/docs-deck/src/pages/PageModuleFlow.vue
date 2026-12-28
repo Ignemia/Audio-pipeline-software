@@ -14,6 +14,7 @@ import {
 import type { DecodedClass, DecodedEdge, DeckPageId, ModuleEntry } from '../types/deck';
 
 const props = defineProps<{
+  columns: string[];
   modules: ModuleEntry[];
   classes: DecodedClass[];
   edges: DecodedEdge[];
@@ -31,7 +32,9 @@ const search = ref('');
 const missedSearch = ref('');
 
 const visibleModules = computed(() => props.modules.filter((m) => !isHiddenModule(m)));
-const layout = computed(() => buildModuleCanvasLayout(props.modules, props.classes, props.edges, expanded.value));
+const layout = computed(() =>
+  buildModuleCanvasLayout(props.columns, props.modules, props.classes, props.edges, expanded.value)
+);
 
 const hotSet = computed(() => {
   const name = hovered.value;

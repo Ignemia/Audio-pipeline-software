@@ -1,41 +1,7 @@
 import type { DecodedClass, DecodedEdge, ModuleEntry } from '../types/deck';
 import { truncate, type Rect } from './svgGeometry';
 
-/**
- * Architecture columns of the module canvas, lower layers further left. Most imports therefore run
- * to the right; some run back to the left.
- */
-export const MODULE_COLUMNS: readonly string[] = [
-  'Shared / Foundation',
-  'DSP Contracts',
-  'DSP Math',
-  'Output Controls & CLI',
-  'DSP Nodes',
-  'DSP Graph',
-  'Configuration',
-  'Audio & Telemetry',
-  'HTTP & Control API',
-  'Launcher & Entry',
-  'Developer Tooling',
-];
-
-const SEGMENT_TO_COLUMN: Readonly<Record<string, number>> = {
-  dsp_core: 1,
-  dsp_math: 2,
-  dsp_output_controls: 3,
-  dsp_cli: 3,
-  dsp_nodes: 4,
-  dsp_graph: 5,
-  config: 6,
-  audio: 7,
-  visualizer: 7,
-  api: 8,
-  app: 9,
-};
-const COL_APP = 9;
-const COL_TOOLS = 10;
-export const COL_DSP_NODES = 4;
-
+const DSP_NODES_PREFIX = 'src.dsp_nodes';
 const MOD_W = 240;
 const MOD_H = 58;
 const MOD_ANCHOR_Y = MOD_H / 2;
@@ -103,14 +69,6 @@ export interface CanvasLayout {
 /** Package modules with no classes only re-export; they are folded into their dependencies. */
 export function isHiddenModule(mod: ModuleEntry): boolean {
   return mod.class_ids.length === 0 && mod.module !== 'main';
-}
-
-/** The column of a module, chosen by the package it belongs to. */
-export function columnIndexFor(moduleName: string): number {
-  const parts = moduleName.split('.');
-  if (parts[0] === 'tools') return COL_TOOLS;
-  if (parts[0] === 'main') return COL_APP;
-  return SEGMENT_TO_COLUMN[parts[1] ?? ''] ?? 0;
 }
 
 /** Adds the visible imports of a module to `out`, going on through hidden ones. */
@@ -270,6 +228,7 @@ interface PlacedColumns {
 
 /** Sorts the visible modules into their columns and places a box for each, left to right. */
 function placeColumns(
+  columns: string[],
   modules: ModuleEntry[],
   classes: DecodedClass[],
   edges: DecodedEdge[],
@@ -279,14 +238,14 @@ function placeColumns(
   const byCol = new Map<number, ModuleEntry[]>();
   for (const mod of modules) {
     if (isHiddenModule(mod)) continue;
-    const col = columnIndexFor(mod.module);
+    const col = Math.max(0, mod.column);
     byCol.set(col, [...(byCol.get(col) ?? []), mod]);
   }
 
   const boxes: ModuleBox[] = [];
   const labels: ColumnLabel[] = [];
   let x = 0;
-  MODULE_COLUMNS.forEach((label, col) => {
+  columns.forEach((label, col) => {
     const list = byCol.get(col);
     if (!list) return;
     let y = TOP;
@@ -325,7 +284,7 @@ function routeLinks(boxes: ModuleBox[], modules: ModuleEntry[]): ModuleLink[] {
 
 /** The frame around the DSP node modules, or null when there are none. */
 function frameNodeGroup(boxes: ModuleBox[]): Rect | null {
-  const nodeBoxes = boxes.filter((box) => box.col === COL_DSP_NODES);
+  const nodeBoxes = boxes.filter((box) => box.mod.module.startsWith(DSP_NODES_PREFIX));
   if (nodeBoxes.length === 0) return null;
   const nodeBounds = boundsOf(nodeBoxes);
   return {
@@ -338,12 +297,13 @@ function frameNodeGroup(boxes: ModuleBox[]): Rect | null {
 
 /** Positions every visible module (collapsed card or expanded class grid) and all dependency links. */
 export function buildModuleCanvasLayout(
+  columns: string[],
   modules: ModuleEntry[],
   classes: DecodedClass[],
   edges: DecodedEdge[],
   expanded: ReadonlySet<string>
 ): CanvasLayout {
-  const { boxes, labels } = placeColumns(modules, classes, edges, expanded);
+  const { boxes, labels } = placeColumns(columns, modules, classes, edges, expanded);
   const links = routeLinks(boxes, modules);
   const group = frameNodeGroup(boxes);
   const labelRects = labels.map((label) => ({ x: label.x, y: label.y - 16, w: MOD_W, h: 20 }));
