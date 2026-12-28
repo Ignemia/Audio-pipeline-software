@@ -2,7 +2,7 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "13-003",
-  "version": "2.1 (as-built)",
+  "version": "2.0 (as-built)",
   "status": "done",
   "title": "Multi-Client VAD Push Hook (SSE) for External Push-to-Talk",
   "summary": "As built: broadcast speech-gate edges to up to 8 local clients over SSE (/api/hooks/vad/stream with connect snapshot and 1 s heartbeat, /status, /test) with release alignment, fail-safe forced-inactive events on bypass/fault/stop/vanish, Host/Origin protection on every hook route and the panel client count. PttKeySender is not built (decision O2).",

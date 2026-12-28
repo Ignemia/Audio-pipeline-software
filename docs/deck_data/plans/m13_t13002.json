@@ -2,7 +2,7 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "13-002",
-  "version": "2.1 (as-built)",
+  "version": "2.0 (as-built)",
   "status": "done",
   "title": "ResonantVAD-CNN: Own Causal Speech/Singing Model (Training Pipeline + Runner)",
   "summary": "As built: torch-free runtime (MelFilterbank, StreamingCmvn, ResonantCnnRunner, 'resonant_cnn' backend with fallback) and the complete training toolchain (licence-aware manifest, augmenter, Silero teacher labels, 22,978-parameter causal CNN, trainer, ONNX exporter with parity gate, benchmark, CLI and a synthetic smoke run). The real training run and the acceptance benchmark T-13002-09 were skipped by the user on 2026-12-17 (BACKLOG.md).",
