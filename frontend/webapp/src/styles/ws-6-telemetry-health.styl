@@ -59,10 +59,6 @@
  * GET /api/state dsp_health fault-containment indicator.
  * ========================================================================= */
 
-.ra-telem-pill.ra-pill-lufs {
-  border-color: token-mix('accent', 32%);
-}
-
 .ra-dsp-live-card {
   grid-column: span 2;
   border: 1px solid var(--border);
@@ -125,17 +121,14 @@
 }
 
 .ra-node-fault-badge.is-recovered {
-  border-color: token-mix('status-yellow', 45%);
   color: var(--status-yellow);
 }
 
 .ra-node-fault-badge.is-failing {
-  border-color: token-mix('status-warning', 60%);
   color: var(--status-warning);
 }
 
 .ra-node-fault-badge.is-bypassed {
-  border-color: token-mix('status-danger', 70%);
   color: var(--status-danger);
 }
 
