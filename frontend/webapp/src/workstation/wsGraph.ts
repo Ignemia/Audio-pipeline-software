@@ -36,8 +36,7 @@ export function connectNodes(fromNode: NodeId, fromPin: string, toNode: NodeId, 
     return false;
   }
   const previousEdges = cloneEdges();
-  let next = graphEdges.value.filter((e) => !(e.toNode === toNode && e.toPin === toPin));
-  next = next.filter((e) => !(e.fromNode === fromNode && e.fromPin === fromPin && e.toNode === toNode && e.toPin === toPin));
+  const next = graphEdges.value.filter((e) => !(e.toNode === toNode && e.toPin === toPin));
   const isAnc = toPin === 'pin-in-anc' || fromNode === 'anc_input';
   const edgeId = `edge_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
   next.push({ id: edgeId, fromNode, fromPin, toNode, toPin, isAnc });

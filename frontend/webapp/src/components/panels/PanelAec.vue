@@ -69,8 +69,8 @@ const suppressionSliders = computed(() => [
             <span class="ra-param-val">{{ cancelLoop ? 'Loopback AEC Active' : 'Speaker Loop Off' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', true, 'basic')">ON — Cancel Speaker Echo</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', false, 'basic')">OFF — Headphones Only</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', true)">ON — Cancel Speaker Echo</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', false)">OFF — Headphones Only</button>
           </div>
         </div>
         <div class="ra-param-card ra-param-card--wide">
@@ -97,8 +97,8 @@ const suppressionSliders = computed(() => [
             <span class="ra-param-val">{{ dereverbOn ? 'On' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" @click="applyPopupToggle('dereverbEnabled', true, 'basic')">On (Dry Room)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" @click="applyPopupToggle('dereverbEnabled', false, 'basic')">Off</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" @click="applyPopupToggle('dereverbEnabled', true)">On (Dry Room)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" @click="applyPopupToggle('dereverbEnabled', false)">Off</button>
           </div>
         </div>
         <div class="ra-param-card">
@@ -122,8 +122,8 @@ const suppressionSliders = computed(() => [
             <span class="ra-param-val">{{ cancelLoop ? 'On' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', true, 'adv')">On</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', false, 'adv')">Off</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', true)">On</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', false)">Off</button>
           </div>
         </div>
         <div class="ra-param-card">
@@ -149,8 +149,8 @@ const suppressionSliders = computed(() => [
             <span class="ra-param-val">{{ delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'auto' }" @click="applyPopupToggle('delayMode', 'auto', 'adv')">Auto</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'manual' }" @click="applyPopupToggle('delayMode', 'manual', 'adv')">Manual</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'auto' }" @click="applyPopupToggle('delayMode', 'auto')">Auto</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'manual' }" @click="applyPopupToggle('delayMode', 'manual')">Manual</button>
           </div>
         </div>
         <ParamSlider :slider="manualDelaySlider" @change="s[manualDelaySlider.key] = $event" />
@@ -163,8 +163,8 @@ const suppressionSliders = computed(() => [
             <span class="ra-param-val">{{ divGuard ? 'Active' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': divGuard }" @click="applyPopupToggle('divergenceGuard', true, 'adv')">On</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !divGuard }" @click="applyPopupToggle('divergenceGuard', false, 'adv')">Off</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': divGuard }" @click="applyPopupToggle('divergenceGuard', true)">On</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !divGuard }" @click="applyPopupToggle('divergenceGuard', false)">Off</button>
           </div>
         </div>
       </template>
@@ -175,8 +175,8 @@ const suppressionSliders = computed(() => [
             <span class="ra-param-val">{{ dereverbOn ? 'On' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" @click="applyPopupToggle('dereverbEnabled', true, 'adv')">On</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" @click="applyPopupToggle('dereverbEnabled', false, 'adv')">Off</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" @click="applyPopupToggle('dereverbEnabled', true)">On</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" @click="applyPopupToggle('dereverbEnabled', false)">Off</button>
           </div>
         </div>
         <div class="ra-param-card">

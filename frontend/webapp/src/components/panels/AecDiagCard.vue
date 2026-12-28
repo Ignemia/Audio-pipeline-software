@@ -3,7 +3,7 @@
 import { computed } from 'vue';
 import { AecUiConstants } from '../../constants/dspUiConstants';
 import { num } from '../../workstation/apiValues';
-import { toggleAecEchoTestBurst } from '../../workstation/wsTransport';
+import { burstPlayer } from '../../workstation/wsTransport';
 import { bridge } from '../../workstation/wsState';
 
 
@@ -72,7 +72,7 @@ const view = computed(() => {
       </div>
     </div>
     <div class="ra-aec-diag-actions">
-      <button id="btn-aec-echo-burst" type="button" class="ra-btn-echo-burst" :class="{ 'is-playing': bridge.burstPlaying }" @click="toggleAecEchoTestBurst()">
+      <button id="btn-aec-echo-burst" type="button" class="ra-btn-echo-burst" :class="{ 'is-playing': bridge.burstPlaying }" @click="burstPlayer.playBurst()">
         {{ bridge.burstPlaying ? 'Stop Speaker Echo Test Burst' : 'Play Speaker Echo Test Burst' }}
       </button>
       <span class="ra-aec-diag-actions__hint">Plays 2.5s speech-band burst to speakers so WASAPI loopback &amp; ERLE can be verified live.</span>

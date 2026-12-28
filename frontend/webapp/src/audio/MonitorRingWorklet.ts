@@ -136,7 +136,6 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
 `;
 
   private audioCtx: AudioContext | null = null;
-  private gainNode: GainNode | null = null;
   private workletNode: AudioWorkletNode | null = null;
   private workletReady = false;
   private workletBlobUrl: string | null = null;
@@ -233,9 +232,6 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
           this.audioCtx = new AudioCtx();
         }
       }
-      this.gainNode = this.audioCtx.createGain();
-      this.gainNode.gain.value = 1.0;
-      this.gainNode.connect(this.audioCtx.destination);
       this.workletReady = false;
       this.workletNode = null;
       await this.applySinkId();
@@ -259,7 +255,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
             engineBufferSize: this.engineBufferSize,
           },
         });
-        if (this.gainNode) this.workletNode.connect(this.gainNode);
+        this.workletNode.connect(this.audioCtx.destination);
         this.workletReady = true;
       } catch {
         this.workletNode = null;
@@ -292,9 +288,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     }
     this.abortController = new AbortController();
     this.active = true;
-    const sep = streamUrl.includes('?') ? '&' : '?';
-    const bustedUrl = `${streamUrl}${sep}t=${Date.now()}`;
-    void this.consumeStream(bustedUrl, this.abortController.signal);
+    void this.consumeStream(streamUrl, this.abortController.signal);
     return true;
   }
 
@@ -357,7 +351,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   }
 
   private scheduleChunk(floatSamples: Float32Array): boolean {
-    if (!this.active || !this.audioCtx || !this.gainNode || floatSamples.length === 0) return false;
+    if (!this.active || !this.audioCtx || floatSamples.length === 0) return false;
     if (this.workletReady && this.workletNode) {
       this.workletNode.port.postMessage(floatSamples, [floatSamples.buffer]);
       return true;
@@ -367,7 +361,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     buf.getChannelData(0).set(floatSamples);
     const src = this.audioCtx.createBufferSource();
     src.buffer = buf;
-    src.connect(this.gainNode);
+    src.connect(this.audioCtx.destination);
     const now = this.audioCtx.currentTime;
     const maxLagSec = Math.max(BrowserAudioMonitorPlayer.MAX_LAG_SEC, (this.engineBufferSize / sampleRate) * 3);
     if (this.nextPlayTime < now || this.nextPlayTime - now > maxLagSec) {
@@ -406,7 +400,6 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
         /* ignore */
       }
       this.audioCtx = null;
-      this.gainNode = null;
     }
     this.nextPlayTime = 0;
     return true;

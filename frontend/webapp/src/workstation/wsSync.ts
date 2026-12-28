@@ -28,7 +28,7 @@ import {
   ui,
   windowSize,
 } from './wsState';
-import { player, updateTransportAfterStateLoad } from './wsTransport';
+import { player, syncPlayerFlag } from './wsTransport';
 
 export const PREVIEW_DEBOUNCE_MS = 50;
 let previewTimerId: number | null = null;
@@ -94,17 +94,8 @@ export interface GlobalSyncPayload {
 export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<boolean> {
   if (!bridge.online) return false;
   try {
-    const body: Record<string, unknown> = {};
-    if (payload.buffer !== undefined) body.buffer = payload.buffer;
-    if (typeof payload.mic === 'string') body.mic = payload.mic;
-    if (typeof payload.phones === 'string') body.phones = payload.phones;
-    if (typeof payload.app_mode === 'string') body.app_mode = payload.app_mode;
-    if (typeof payload.active_overarching === 'string') body.active_overarching = payload.active_overarching;
-    if (typeof payload.hardware_tier === 'string') body.hardware_tier = payload.hardware_tier;
-    if (typeof payload.game_warning === 'boolean') body.game_warning = payload.game_warning;
-    if (typeof payload.input_device_index === 'number' && !Number.isNaN(payload.input_device_index)) {
-      body.input_device_index = payload.input_device_index;
-    }
+    const { silent, input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
+    if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
     const res = await apiCall('PUT', '/api/global', body);
     if (!res.ok || !isSuccess(res)) {
       showToast(`Audio config error: ${messageOf(res, 'undefined')}`, 'error');
@@ -122,7 +113,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
       globalState.buffer = String(serverBuf);
       player.setEngineBufferSize(serverBuf);
     }
-    if (!payload.silent) {
+    if (!silent) {
       if (autoAdjusted) {
         showToast(`Microphone switched · buffer auto-set to ${serverBuf} samples`, 'success', TOAST_BRIEF_MS);
       } else {
@@ -226,7 +217,7 @@ export async function resetAllSettings(): Promise<boolean> {
     }
     if (player.isPlaying()) await player.stop();
     bridge.monitorEnabled = false;
-    updateTransportAfterStateLoad();
+    syncPlayerFlag();
     closeReplacedNodePopup();
     applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
     const hyd = data.hydration as Record<string, unknown> | undefined;
@@ -245,7 +236,7 @@ export async function resetAllSettings(): Promise<boolean> {
 }
 
 export async function syncGraphEdges(
-  previousEdges: GraphEdge[] | null,
+  previousEdges: GraphEdge[],
   previousActiveNodes: NodeId[] | null = null,
 ): Promise<boolean> {
   onGraphTopologyChanged();
@@ -264,17 +255,12 @@ export async function syncGraphEdges(
     }
   };
   return restoreUnlessSaved(send, () => {
-    let restored = false;
-    if (Array.isArray(previousEdges)) {
-      graphEdges.value = previousEdges;
-      restored = true;
-    }
-    if (Array.isArray(previousActiveNodes)) {
+    graphEdges.value = previousEdges;
+    if (previousActiveNodes) {
       activeNodes.clear();
       for (const nodeId of previousActiveNodes) activeNodes.add(nodeId);
-      restored = true;
     }
-    if (restored) onGraphTopologyChanged();
+    onGraphTopologyChanged();
   });
 }
 

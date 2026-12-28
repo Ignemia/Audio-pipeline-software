@@ -218,8 +218,8 @@ onBeforeUnmount(() => {
             <span class="ra-param-val ra-param-val--below">{{ s.autoRelease !== false ? 'On (Program-Dependent)' : 'Off (Manual)' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoRelease !== false }" @click="applyPopupToggle('autoRelease', true, 'adv')">On (Adaptive)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoRelease === false }" @click="applyPopupToggle('autoRelease', false, 'adv')">Off (Fixed)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoRelease !== false }" @click="applyPopupToggle('autoRelease', true)">On (Adaptive)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoRelease === false }" @click="applyPopupToggle('autoRelease', false)">Off (Fixed)</button>
           </div>
         </div>
       </template>
@@ -230,8 +230,8 @@ onBeforeUnmount(() => {
             <span class="ra-param-val">{{ detMode }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CompressorUiConstants.DETECT_MODE_RMS }" @click="applyPopupToggle('detectMode', CompressorUiConstants.DETECT_MODE_RMS, 'adv')">RMS Envelope (Vocal Smooth)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CompressorUiConstants.DETECT_MODE_PEAK }" @click="applyPopupToggle('detectMode', CompressorUiConstants.DETECT_MODE_PEAK, 'adv')">Peak Detector (Transient Fast)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CompressorUiConstants.DETECT_MODE_RMS }" @click="applyPopupToggle('detectMode', CompressorUiConstants.DETECT_MODE_RMS)">RMS Envelope (Vocal Smooth)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CompressorUiConstants.DETECT_MODE_PEAK }" @click="applyPopupToggle('detectMode', CompressorUiConstants.DETECT_MODE_PEAK)">Peak Detector (Transient Fast)</button>
           </div>
         </div>
         <div class="ra-param-card">

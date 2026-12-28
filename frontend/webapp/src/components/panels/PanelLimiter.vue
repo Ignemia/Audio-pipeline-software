@@ -153,8 +153,8 @@ onBeforeUnmount(() => {
             <span class="ra-param-val">{{ truePeak ? 'Enabled' : 'Sample Only' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': truePeak }" @click="applyPopupToggle('truePeak', true, 'adv')">True-Peak On</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !truePeak }" @click="applyPopupToggle('truePeak', false, 'adv')">Off</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': truePeak }" @click="applyPopupToggle('truePeak', true)">True-Peak On</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !truePeak }" @click="applyPopupToggle('truePeak', false)">Off</button>
           </div>
         </div>
       </template>
@@ -185,8 +185,8 @@ onBeforeUnmount(() => {
             <span class="ra-param-name-wrap"><span>Adaptive Release (PDR)</span><HelpBtn k="lim_auto_release" /></span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': autoRel }" @click="applyPopupToggle('autoRelease', true, 'adv')">On (Adaptive)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !autoRel }" @click="applyPopupToggle('autoRelease', false, 'adv')">Off (Fixed)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': autoRel }" @click="applyPopupToggle('autoRelease', true)">On (Adaptive)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !autoRel }" @click="applyPopupToggle('autoRelease', false)">Off (Fixed)</button>
           </div>
         </div>
       </template>

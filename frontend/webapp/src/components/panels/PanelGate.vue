@@ -61,9 +61,9 @@ function onBasicThresh(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Muting Style</span><HelpBtn k="gate_floor" /></span>
           </div>
           <div class="ra-seg-options ra-seg-options--roomy">
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.floor === -18 }" @click="applyPopupToggle('floor', -18, 'basic')"><ChipLabel text="Natural Broadcast (-18 dB)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.floor === -40 }" @click="applyPopupToggle('floor', -40, 'basic')"><ChipLabel text="Clean Room (-40 dB)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.floor === -80 }" @click="applyPopupToggle('floor', -80, 'basic')"><ChipLabel text="Hard Mute (-80 dB)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.floor === -18 }" @click="applyPopupToggle('floor', -18)"><ChipLabel text="Natural Broadcast (-18 dB)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.floor === -40 }" @click="applyPopupToggle('floor', -40)"><ChipLabel text="Clean Room (-40 dB)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.floor === -80 }" @click="applyPopupToggle('floor', -80)"><ChipLabel text="Hard Mute (-80 dB)" /></button>
           </div>
         </div>
         <div class="ra-param-card ra-param-card--wide">
@@ -72,7 +72,7 @@ function onBasicThresh(ev: Event): void {
             <span id="val-gate-lookahead" class="ra-param-val">{{ lookaheadLabel(n(s.lookaheadMs)) }}</span>
           </div>
           <div class="ra-seg-options ra-seg-options--roomy">
-            <button v-for="ms in LOOKAHEAD_BASIC_MS" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': n(s.lookaheadMs) === ms }" @click="applyPopupToggle('lookaheadMs', ms, 'basic')">{{ lookaheadLabel(ms) }}</button>
+            <button v-for="ms in LOOKAHEAD_BASIC_MS" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': n(s.lookaheadMs) === ms }" @click="applyPopupToggle('lookaheadMs', ms)">{{ lookaheadLabel(ms) }}</button>
           </div>
         </div>
       </template>
@@ -107,8 +107,8 @@ function onBasicThresh(ev: Event): void {
             <span class="ra-param-val">{{ s.autoFloorMargin !== false ? 'On' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoFloorMargin !== false }" @click="applyPopupToggle('autoFloorMargin', true, 'adv')">On (Safe Guard)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoFloorMargin === false }" @click="applyPopupToggle('autoFloorMargin', false, 'adv')">Off (Fixed)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoFloorMargin !== false }" @click="applyPopupToggle('autoFloorMargin', true)">On (Safe Guard)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoFloorMargin === false }" @click="applyPopupToggle('autoFloorMargin', false)">Off (Fixed)</button>
           </div>
         </div>
       </template>
@@ -149,8 +149,8 @@ function onBasicThresh(ev: Event): void {
             <span class="ra-param-val">{{ s.detectMode || 'RMS' }}</span>
           </div>
           <div class="ra-seg-options ra-seg-options--detect">
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': (s.detectMode || 'RMS') === 'RMS' }" @click="applyPopupToggle('detectMode', 'RMS', 'adv')"><ChipLabel text="RMS Envelope (Vocal Smooth)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.detectMode === 'Peak' }" @click="applyPopupToggle('detectMode', 'Peak', 'adv')"><ChipLabel text="Peak Detector (Transient Fast)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': (s.detectMode || 'RMS') === 'RMS' }" @click="applyPopupToggle('detectMode', 'RMS')"><ChipLabel text="RMS Envelope (Vocal Smooth)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.detectMode === 'Peak' }" @click="applyPopupToggle('detectMode', 'Peak')"><ChipLabel text="Peak Detector (Transient Fast)" /></button>
           </div>
         </div>
         <div class="ra-param-card">
@@ -159,8 +159,8 @@ function onBasicThresh(ev: Event): void {
             <span class="ra-param-val">{{ s.sidechainEnabled !== false ? 'On' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.sidechainEnabled !== false }" @click="applyPopupToggle('sidechainEnabled', true, 'adv')">On (Bandpass)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.sidechainEnabled === false }" @click="applyPopupToggle('sidechainEnabled', false, 'adv')">Off (Fullband)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.sidechainEnabled !== false }" @click="applyPopupToggle('sidechainEnabled', true)">On (Bandpass)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.sidechainEnabled === false }" @click="applyPopupToggle('sidechainEnabled', false)">Off (Fullband)</button>
           </div>
         </div>
         <div class="ra-gate-sidechain-row">

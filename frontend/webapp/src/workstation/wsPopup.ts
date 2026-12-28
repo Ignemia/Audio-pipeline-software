@@ -131,12 +131,12 @@ function whenTogglesSettled(s: NodeBaseState | null, action: () => void): void {
   else void queue.tail.then(() => whenTogglesSettled(s, action));
 }
 
-export function applyPopupToggle(key: string, value: unknown, nextMode: ConfigMode | null = null): boolean {
+export function applyPopupToggle(key: string, value: unknown): boolean {
   const s = popup.tempState;
   if (!s) return false;
   if (popup.nodeType) queueToggle(popup.nodeType, s, key, value);
   else s[key] = value;
-  setNodeConfigMode(nextMode || popup.configMode);
+  setNodeConfigMode(popup.configMode); // draws the dialog again
   if (popup.nodeType) {
     cancelNodePreview();
     if (popup.nodeType === 'aec' && key === 'cancelSpeakerLoop') {
@@ -207,7 +207,7 @@ export function setLimiterReaction(mode: string): boolean {
   s.release = timing.release;
   s.lookahead = timing.lookahead;
   s.holdMs = timing.holdMs;
-  return applyPopupToggle('reactionMode', nextMode, popup.configMode);
+  return applyPopupToggle('reactionMode', nextMode);
 }
 
 export function openNodePopup(type: NodeId): void {

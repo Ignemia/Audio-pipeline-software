@@ -33,7 +33,7 @@ import {
   type ToastLink,
   type ToastVariant,
 } from './wsState';
-import { player, updateTransportAfterStateLoad } from './wsTransport';
+import { player, syncPlayerFlag } from './wsTransport';
 
 let serverInstance: number | null = null;
 
@@ -244,7 +244,7 @@ export async function loadInitialState(): Promise<boolean> {
     bridge.isRecording = Boolean(data.is_recording);
     bridge.voiceDelayText = voiceDelayText(data.voice_delay_ms);
     applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
-    updateTransportAfterStateLoad();
+    syncPlayerFlag();
     return true;
   } catch {
     return false;

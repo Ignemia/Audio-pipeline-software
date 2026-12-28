@@ -53,8 +53,8 @@ function setNum(key: string, event: Event): void {
             <span class="ra-param-val">{{ s.phaseInvert ? '180° Inverted' : '0° Normal' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !s.phaseInvert }" @click="applyPopupToggle('phaseInvert', false, 'basic')">0° In-Phase (Standard)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.phaseInvert }" @click="applyPopupToggle('phaseInvert', true, 'basic')">180° Inverted (Hardware Reversal)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !s.phaseInvert }" @click="applyPopupToggle('phaseInvert', false)">0° In-Phase (Standard)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.phaseInvert }" @click="applyPopupToggle('phaseInvert', true)">180° Inverted (Hardware Reversal)</button>
           </div>
         </div>
       </template>

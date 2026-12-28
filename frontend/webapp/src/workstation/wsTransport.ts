@@ -13,7 +13,7 @@ import { bridge, globalState, reviewHref } from './wsState';
 export const player = new BrowserAudioMonitorPlayer();
 let recTimerId: number | null = null;
 
-function syncPlayerFlag(): void {
+export function syncPlayerFlag(): void {
   bridge.playerPlaying = player.isPlaying();
 }
 
@@ -52,11 +52,6 @@ export const monitorButton = computed(() => {
 
 export const recordLabel = computed(() => (bridge.isRecording ? bridge.recLabel || 'Stop 0:00' : 'Rec A/B'));
 export const popupRecordLabel = computed(() => (bridge.isRecording ? bridge.recLabel || 'Stop 0:00' : 'Rec Solo A/B'));
-
-export function updateTransportAfterStateLoad(): boolean {
-  syncPlayerFlag();
-  return true;
-}
 
 export function handleMonitorStreamEnded(reason: string): boolean {
   if (!bridge.isRecording) {
@@ -177,8 +172,4 @@ export async function toggleRecord(): Promise<boolean> {
     showToast(`Stop recording failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
     return false;
   }
-}
-
-export async function toggleAecEchoTestBurst(): Promise<boolean> {
-  return burstPlayer.playBurst();
 }
