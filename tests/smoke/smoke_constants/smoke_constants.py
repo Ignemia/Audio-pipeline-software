@@ -15,7 +15,7 @@ class SmokeConstants:
     STFT_HOP: int = 128
     STFT_SKIP_BLOCKS: int = 8
     STFT_TOL: float = 5e-3
-    RESAMPLE_RATIO_TOL: int = 8
+    RESAMPLE_BLOCK: int = 480  # 10 ms at RATE
     ROUNDTRIP_RMS_TOL_DB: float = 1.5
     GAIN_DB: float = 6.0
     CAP_DB: float = -6.0
