@@ -665,25 +665,14 @@ Goal: Clear studio-like voice: the echo of the speakers is removed, room hum is 
 - [x] Push-broadcast SSE (D11 rejected the pull model, entry 20261206-022) on `IVoiceActivitySource` and the shared M04 SSE layer: `GET /api/hooks/vad/stream` (snapshot, edges, 1 s keep-alive, 8 clients), `GET /api/hooks/vad/status`, `POST /api/hooks/vad/test`; fail-safe `active: false` on bypass/fault/stop/vanish/shutdown; Host/Origin guard; panel client count. `PttKeySender` not built (O2 decided). Plan [`docs/plans/m13_003_vad_hook_plan.md`](./docs/plans/m13_003_vad_hook_plan.md) v2.0 as-built
   - [x] Research Dossier · [x] Plan · [x] Plan review · [x] Implement · [x] Implementation code review · [x] Write unit tests · [x] Testing *(automated; manual TC23 deferred to [`BACKLOG.md`](./BACKLOG.md))* · [x] Sync plan files
 
-### Task 13-004: Speaker recognition network (NN-2, **deferred to the late prototype stage** together with 13-002 training and the 13-005 scanner, user 2026-12-19; research-scoping note in `docs/plans/m13_neural_speech_gate_plan.md`), 7-style vocal enrollment (whisper, normal, yell, high normal, high yell, low normal, low yell), vocal profiles and conditional muting — see dossier §9
+### Task 13-004: Speaker Recognition Network (NN-2) *(deferred to the late prototype stage together with 13-002 training and the 13-005 scanner, user 2026-12-19)*
+- [ ] 7-style vocal enrollment (whisper, normal, yell, high normal, high yell, low normal, low yell), vocal profiles and conditional muting. Research-scoping note in [`m13_neural_speech_gate_plan.md`](./docs/plans/m13_neural_speech_gate_plan.md), see dossier §9
 
 ### Task 13-005: Push-to-Talk Scanner, Local Labeled Recordings (`src/labeling/`, `src/api/ptt_scanner_controller/`) *(deferred to the last prototype stage, user 2026-12-19)*
 - [ ] Standalone app started from the main app, at most 4 h per session, hourly "still running" notice (can be hidden permanently). The user picks their push-to-talk key; every press saves audio from 10 s before to 10 s after with the press as a label, into %LOCALAPPDATA%/<appname>/labeled-recordings/<timestamp>/ (recording.mp4 + .jsonl); local only, explicit submit click. Plan [`docs/plans/m13_005_ptt_scanner_plan.md`](./docs/plans/m13_005_ptt_scanner_plan.md) v1.0
   - [x] Plan · [ ] Plan review *(when the task starts: O1-O5)* · [ ] Implement · [ ] Implementation code review · [ ] Write unit tests · [ ] Testing · [ ] Sync plan files
 
-### Task 13-001-legacy: (superseded heuristic design, kept as fallback-runner + 13-003 hook reference) Voice Activity Detection & Multi-Client API Hook Node (`src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`, `src/dsp_nodes/vad_hook/`, `src/api/vad_hook_stream.py`, `src/api/*_controller/`, `src/api/http_control_server_service/http_control_server_service.py`, `design/mockup/`)
-- [ ] Implement optional unity pass-through `VoiceActivityHookNode` (`vad_hook`, `IVoiceActivitySource`) combining speech-band (`300–3400 Hz`) adaptive SNR, speech-band energy ratio (SBR), 512-FFT spectral flatness (SFM), zero-crossing rate (ZCR), and a 4-state PTT-safe FSM (`SILENT → ONSET_DEBOUNCE → ACTIVE → HANGOVER` with `onsetMs` click rejection, `minHoldMs`, and `hangoverMs`), wired via `VadHookBroadcasterService` to multi-client SSE (`GET /api/hooks/vad/stream` with `TCP_NODELAY`, periodic `vad_heartbeat`, and fail-safe `active: false` on bypass/stop), `GET /api/hooks/vad/status`, and `POST /api/hooks/vad/test` for external Push-to-Talk button-press triggering
-  - [x] Research Dossier ([`docs/dsp_research/voice_activity_hook.md`](./docs/dsp_research/voice_activity_hook.md))
-  - [x] Plan ([`docs/plans/_legacy/phase3_plan.html#m13-vad-hook/overview`](./docs/plans/_legacy/phase3_plan.html#m13-vad-hook/overview))
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Bit-exact audio pass-through, 12 ms keyboard click rejection, speech onset/hangover timing, broadband noise SFM rejection, multi-client SSE fan-out, slow-client drop-oldest isolation, fail-safe `active: false` on bypass/stop, shadow-clone broadcast suppression)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-    - [ ] Manual testing (Add Voice Activity Hook node in browser, connect `curl -N http://127.0.0.1:8765/api/hooks/vad/stream` or external PTT script, verify speech triggers `active: true` / `active: false` cleanly without keyboard-click false positives)
+> **Superseded design (first Task 13-001)**: a heuristic Voice Activity Hook node (`vad_hook`, speech-band SNR, spectral flatness, zero-crossing rate and a push-to-talk-safe state machine). It was not built as planned: `SpeechGateNode` (13-001) keeps a heuristic detector as its fallback, and the hook for external clients is Task 13-003. Research dossier: [`voice_activity_hook.md`](./docs/dsp_research/voice_activity_hook.md) · plan: [`phase3_plan.html`](./docs/plans/_legacy/phase3_plan.html#m13-vad-hook/overview).
 
 ---
 
