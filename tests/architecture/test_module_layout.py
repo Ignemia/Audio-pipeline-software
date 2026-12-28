@@ -1,7 +1,4 @@
-"""One-class-per-file layout guard and node package public-name snapshots (refactor stage S4.3)."""
-
-import ast
-from pathlib import Path
+"""Node package public-name snapshots (refactor stage S4.3)."""
 
 import src.dsp_nodes.aec as aec_pkg
 import src.dsp_nodes.compressor as comp_pkg
@@ -10,48 +7,9 @@ import src.dsp_nodes.highpass as hpf_pkg
 import src.dsp_nodes.limiter as limiter_pkg
 from tests.architecture.layout_rules import LayoutRules
 
-REPO = Path(__file__).resolve().parents[2]
-
 
 class TestModuleLayout:
-    """Layout rules."""
-
-    def test_one_class_per_file_except_listed_bundles(self) -> None:
-        """Verify every non-enum Python module declares at most one top-level class."""
-        try:
-            offenders: list[str] = []
-            for lib in LayoutRules.LIBRARIES:
-                for path in sorted((REPO / "src" / lib).rglob("*.py")):
-                    if path.name == "enums.py":
-                        continue
-                    rel = path.relative_to(REPO).as_posix()
-                    classes = [
-                        n.name
-                        for n in ast.parse(path.read_text(encoding="utf-8")).body
-                        if isinstance(n, ast.ClassDef)
-                    ]
-                    if len(classes) > 1 and rel not in LayoutRules.ALLOWED_MULTI_CLASS:
-                        offenders.append(f"{rel}: {classes}")
-            assert offenders == []
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_allowed_list_has_no_stale_entries(self) -> None:
-        """Verify multi-class exception list contains no obsolete entries."""
-        try:
-            for rel in LayoutRules.ALLOWED_MULTI_CLASS:
-                classes = [
-                    n
-                    for n in ast.parse((REPO / rel).read_text(encoding="utf-8")).body
-                    if isinstance(n, ast.ClassDef)
-                ]
-                assert len(classes) > 1, rel
-        except Exception:
-            raise
-        finally:
-            pass
+    """Public names of the node packages."""
 
     def test_aec_and_gate_public_names_unchanged(self) -> None:
         """Verify node package __all__ exports remain stable after decomposition."""

@@ -1,19 +1,9 @@
-"""Libraries scanned and explicit node-package public-name snapshots (refactor stage S4.3)."""
+"""Explicit node-package public-name snapshots (refactor stage S4.3)."""
 
 
 class LayoutRules:
-    """Libraries scanned and the explicit list of files allowed to hold several small classes."""
+    """The public names each node package is expected to export."""
 
-    LIBRARIES: tuple = (
-        "dsp_core",
-        "dsp_math",
-        "dsp_graph",
-        "dsp_nodes",
-        "dsp_output_controls",
-        "dsp_inference",
-        "dsp_cli",
-    )
-    ALLOWED_MULTI_CLASS: frozenset = frozenset()
     AEC_NAMES: frozenset = frozenset(
         {
             "AecDelayMode",

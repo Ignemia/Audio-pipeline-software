@@ -142,7 +142,7 @@ A major long-term objective is delivering a unified experience across Windows, m
 | `src/dsp_cli` | offline per-node runner (`py <node>/__init__.py -i in.wav -o out.wav -p settings.json`) | a thin binary crate over the nodes crate | core, math, nodes |
 | `src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py` | host: HTTP API, device I/O, settings, telemetry | the application crate (`cpal`, `rtrb`, `egui`) | any library; never concrete node classes |
 
-Python modules are one class per file (small enum/key/DTO bundles are listed explicitly in `tests/architecture/test_module_layout.py`), which maps one file to one Rust module.
+Python modules are one class per file (related enums may share one `enums.py`; `tests/architecture/test_standards.py` enforces both), which maps one file to one Rust module.
 
 ### 6.2 Numerical Behaviour a Port Must Reproduce
 
