@@ -9,10 +9,10 @@ class GameWarningThemeConstants:
     HEADER: tuple[int, int, int, int] = (0, 0, WIDTH, 36)
     HEADER_LINE: tuple[int, int, int, int] = (0, 35, WIDTH, 1)
     DOT: tuple[int, int, int, int] = (16, 14, 8, 8)
-    HEADING: tuple[int, int, int, int] = (32, 8, 392, 20)
-    MESSAGE: tuple[int, int, int, int] = (13, 47, 414, 42)
-    NOTE: tuple[int, int, int, int] = (13, 93, 414, 20)
-    BUTTONS: tuple[tuple[int, int, int, int], ...] = (
+    HEADING_BOX: tuple[int, int, int, int] = (32, 8, 392, 20)
+    MESSAGE_BOX: tuple[int, int, int, int] = (13, 47, 414, 42)
+    NOTE_BOX: tuple[int, int, int, int] = (13, 93, 414, 20)
+    BUTTON_BOXES: tuple[tuple[int, int, int, int], ...] = (
         (16, 122, 150, 46),
         (174, 122, 250, 46),
         (16, 176, 408, 46),

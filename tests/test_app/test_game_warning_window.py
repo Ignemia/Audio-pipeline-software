@@ -103,7 +103,7 @@ class TestGameWarningWindow:
                 user = ctypes.WinDLL("user32")
                 handle = ctypes.c_void_p(self.s_Find())
                 scale = user.GetDpiForWindow(handle) / 96.0
-                left, top, width, height = GameWarningThemeConstants.BUTTONS[1]
+                left, top, width, height = GameWarningThemeConstants.BUTTON_BOXES[1]
                 for x, y in ((5, 5), (left + width // 2, top + height // 2)):
                     place = round(y * scale) << 16 | round(x * scale)
                     user.PostMessageW(handle, self.MESSAGE_MOUSE_UP, 0, place)
@@ -131,11 +131,11 @@ class TestGameWarningWindow:
         """Dismiss and switch share a line above the long button, at any screen scaling."""
         try:
             painter = GameWarningPainter(scale)
-            dismiss, switch, never = GameWarningThemeConstants.BUTTONS
+            dismiss, switch, never = GameWarningThemeConstants.BUTTON_BOXES
             assert dismiss[1] == switch[1] < never[1]
             assert never[2] == switch[0] + switch[2] - dismiss[0]
             assert painter.m_get_size() == (round(440 * scale), round(240 * scale))
-            for index, (left, top, _, _) in enumerate(GameWarningThemeConstants.BUTTONS):
+            for index, (left, top, _, _) in enumerate(GameWarningThemeConstants.BUTTON_BOXES):
                 place = (round((left + 4) * scale), round((top + 4) * scale))
                 assert painter.m_find_button(*place) == index
             assert painter.m_find_button(1, 1) is None

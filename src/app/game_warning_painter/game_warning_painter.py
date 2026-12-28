@@ -54,7 +54,7 @@ class GameWarningPainter:
     def m_find_button(self, x: int, y: int) -> int | None:
         """The button at a window position in screen pixels."""
         try:
-            for index, (left, top, width, height) in enumerate(Theme.BUTTONS):
+            for index, (left, top, width, height) in enumerate(Theme.BUTTON_BOXES):
                 inside = 0 <= x / self.__m_scale - left < width
                 if inside and 0 <= y / self.__m_scale - top < height:
                     return index
@@ -117,40 +117,50 @@ class GameWarningPainter:
             self.__m_text(
                 canvas,
                 heading,
-                Theme.HEADING,
+                Theme.HEADING_BOX,
                 Theme.HEADING_SIZE,
                 Theme.TEXT_MUTED,
-                True,
-                False,
+                is_bold=True,
+                is_centered=False,
             )
             self.__m_text(
                 canvas,
                 GameWarningConstants.MESSAGE,
-                Theme.MESSAGE,
+                Theme.MESSAGE_BOX,
                 Theme.MESSAGE_SIZE,
                 Theme.TEXT,
-                False,
-                False,
+                is_bold=False,
+                is_centered=False,
             )
             self.__m_text(
                 canvas,
                 GameWarningConstants.NOTE,
-                Theme.NOTE,
+                Theme.NOTE_BOX,
                 Theme.NOTE_SIZE,
                 Theme.TEXT_MUTED,
-                False,
-                False,
+                is_bold=False,
+                is_centered=False,
             )
-            for index, box in enumerate(Theme.BUTTONS):
+            for index, box in enumerate(Theme.BUTTON_BOXES):
                 fill, hover, text, dim = Theme.BUTTON_COLORS[index]
                 left, top, width, _ = box
                 self.__m_box(canvas, box, Theme.RADIUS, hover if index == hovered else fill)
                 label = self.s_Label(index, seconds_left)
                 row = (left, top + Theme.LABEL_TOP, width, Theme.LABEL_ROW_HEIGHT)
-                self.__m_text(canvas, label, row, Theme.LABEL_SIZE, text, True, True)
+                self.__m_text(
+                    canvas, label, row, Theme.LABEL_SIZE, text, is_bold=True, is_centered=True
+                )
                 row = (left, top + Theme.HOTKEY_TOP, width, Theme.HOTKEY_ROW_HEIGHT)
                 hotkey_label = GameWarningConstants.BUTTONS[index].m_hotkey_label
-                self.__m_text(canvas, hotkey_label, row, Theme.HOTKEY_SIZE, dim, False, True)
+                self.__m_text(
+                    canvas,
+                    hotkey_label,
+                    row,
+                    Theme.HOTKEY_SIZE,
+                    dim,
+                    is_bold=False,
+                    is_centered=True,
+                )
             return True
         except Exception as exc:
             raise RuntimeError(f"Warning drawing failed: {exc}") from exc
