@@ -60,7 +60,7 @@ export function showToast(message: string, variant: ToastVariant = 'plain', dura
 }
 
 export function setOfflineBadge(label: string): boolean {
-  bridge.backendDot = 'dot-offline';
+  bridge.isOffline = true;
   bridge.offlineText = label;
   return true;
 }
@@ -341,9 +341,7 @@ export function applyTelemetryPacket(d: Record<string, unknown>): boolean {
   const peakDb = typeof d.output_peak_dbfs === 'number' ? d.output_peak_dbfs.toFixed(1) : '-120.0';
   const dspUs = typeof d.total_dsp_us === 'number' ? d.total_dsp_us : 0;
   const dspText = dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
-  if (bridge.isRecording) bridge.backendDot = 'dot-recording';
-  else if (bridge.monitorEnabled) bridge.backendDot = 'dot-running';
-  else bridge.backendDot = 'dot-online';
+  bridge.isOffline = false;
   bridge.outputPeakText = withMinusSign(`${peakDb} dB`);
   bridge.dspTimeText = dspText;
   return true;

@@ -75,7 +75,7 @@ export const bridge = reactive({
   recLabel: '',
   recCount: 0,
   latestRecordingId: null as string | null,
-  backendDot: 'dot-offline',
+  isOffline: true, // until the first packet of the app
   offlineText: 'Offline',
   outputPeakText: '',
   dspTimeText: '',

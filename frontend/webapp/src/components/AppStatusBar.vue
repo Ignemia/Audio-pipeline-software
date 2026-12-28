@@ -7,7 +7,6 @@ import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
 
 const health = computed(() => healthPillView(summarizeDspHealth(bridge.latestDspHealth, bridge.latestDspErrors)));
-const isOffline = computed(() => bridge.backendDot === 'dot-offline');
 const outputHelp = 'Peak level of the sound you are monitoring';
 const filterHelp = 'How long your PC needs to calculate the filters for one block of audio. This is not the delay of your voice.';
 const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'streaming'));
@@ -16,9 +15,9 @@ const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'stre
 <template>
   <footer class="ra-app-status">
     <div id="live-telemetry-pill" class="ra-app-status__live">
-      <span v-if="isOffline || bridge.isRecording" id="live-backend-dot" class="ra-live-dot" :class="`ra-${bridge.backendDot}`"></span>
+      <span v-if="bridge.isOffline || bridge.isRecording" id="live-backend-dot" class="ra-live-dot" :class="bridge.isOffline ? 'ra-dot-offline' : 'ra-dot-recording'"></span>
       <span id="live-telemetry-text" class="ra-app-status__values">
-        <template v-if="isOffline">{{ bridge.offlineText }}</template>
+        <template v-if="bridge.isOffline">{{ bridge.offlineText }}</template>
         <template v-else>
           <span tabindex="0" :title="outputHelp" :aria-description="outputHelp">Output <b>{{ bridge.outputPeakText }}</b></span>
           <span tabindex="0" :title="filterHelp" :aria-description="filterHelp">Filter time <b class="is-time">{{ bridge.dspTimeText }}</b></span>
