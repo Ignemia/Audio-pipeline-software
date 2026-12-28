@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-shot ResonantAudio setup for Linux/macOS: Python, .venv, dependencies and the Silero VAD model.
+# One-shot Simply Voice setup for Linux/macOS: Python, .venv, dependencies and the Silero VAD model.
 #
 # Safe to run again at any time (for example after every git pull). Steps:
 #   1. Find Python 3.12-3.14 (python3.13, python3.14, python3.12, python3, python).

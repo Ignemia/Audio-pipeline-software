@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start, stop and restart the ResonantAudio server in the background (Linux/macOS).
+# Start, stop and restart the Simply Voice server in the background (Linux/macOS).
 #
 # Usage: ./run.sh [start|stop|restart|status|logs] [options] [-- extra main.py args]
 #

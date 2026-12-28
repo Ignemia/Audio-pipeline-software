@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    One-shot ResonantAudio setup for Windows: Python, .venv, dependencies and the Silero VAD model.
+    One-shot Simply Voice setup for Windows: Python, .venv, dependencies and the Silero VAD model.
 
 .DESCRIPTION
     Safe to run again at any time (for example after every git pull). Steps:

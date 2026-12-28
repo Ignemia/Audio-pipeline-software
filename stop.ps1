@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Stop the ResonantAudio server started by run.ps1 (or by hand from this folder).
+    Stop the Simply Voice server started by run.ps1 (or by hand from this folder).
 
 .DESCRIPTION
     Same as: .\run.ps1 stop
