@@ -4,7 +4,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from src.common import ServiceActionCli, VisibleCommandRunner
+from src.common import RepositoryRoot, ServiceActionCli, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, NpuProbe
 
@@ -41,7 +41,7 @@ class NpuRuntimeInstaller:
         try:
             self.__m_probe: NpuProbe = probe or NpuProbe()
             self.__m_run: Callable[[list[str]], int] = run_command or VisibleCommandRunner.s_Run
-            self.__m_root: Path = Path(__file__).resolve().parents[3]
+            self.__m_root: Path = RepositoryRoot.s_Find()
         except Exception as exc:
             raise RuntimeError("Failed to initialize NpuRuntimeInstaller") from exc
         finally:

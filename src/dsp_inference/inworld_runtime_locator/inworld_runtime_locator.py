@@ -5,11 +5,11 @@ import os
 import sys
 from pathlib import Path
 
+from src.common import RepositoryRoot
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.i_inworld_runtime_locator import IInworldRuntimeLocator
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_runtime_state import InworldRuntimeState
-from src.dsp_inference.model_asset_locator import ModelAssetLocator
 
 
 class InworldRuntimeLocator(IInworldRuntimeLocator):
@@ -18,10 +18,7 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
     def __init__(self, runtime_dir: str | None = None) -> None:
         """Default to <repo>/.venv-inworld."""
         try:
-            default = (
-                Path(ModelAssetLocator.s_ModelDir()).parents[1]
-                / InferenceConstants.INWORLD_RUNTIME_DIR
-            )
+            default = RepositoryRoot.s_Find() / InferenceConstants.INWORLD_RUNTIME_DIR
             self.__m_dir: Path = Path(runtime_dir) if runtime_dir else default
         except Exception as exc:
             raise RuntimeError("Failed to initialize InworldRuntimeLocator") from exc

@@ -4,7 +4,6 @@ import signal
 import sys
 import threading
 import time
-from pathlib import Path
 from typing import ClassVar
 
 from src import AppMetadata
@@ -47,6 +46,7 @@ from src.audio import (
     DualTrackRecorderService,
     IAudioStreamFactory,
 )
+from src.common import RepositoryRoot
 from src.config import (
     EnvironmentConstants,
     ISettingsRepository,
@@ -78,7 +78,7 @@ class ApplicationLauncher:
         """
         try:
             self.__m_options: AppLaunchOptions = options
-            repo_root = Path(__file__).resolve().parents[3]
+            repo_root = RepositoryRoot.s_Find()
             self.__m_diagnostics: DiagnosticsBootstrapper = DiagnosticsBootstrapper(
                 options, repo_root
             )

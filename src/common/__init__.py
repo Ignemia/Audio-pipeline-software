@@ -7,6 +7,7 @@ from src.common.file_digest_cache import FileDigestCache
 from src.common.json_number import JsonNumber
 from src.common.node_id_normalizer import NodeIdNormalizer
 from src.common.preset_catalog import PresetCatalog
+from src.common.repository_root import RepositoryRoot
 from src.common.service_action_cli import ServiceActionCli
 from src.common.verified_file_fetcher import VerifiedFileFetcher
 from src.common.visible_command_runner import VisibleCommandRunner
@@ -19,6 +20,7 @@ __all__ = [
     "JsonNumber",
     "NodeIdNormalizer",
     "PresetCatalog",
+    "RepositoryRoot",
     "ServiceActionCli",
     "TextEnum",
     "VerifiedFileFetcher",

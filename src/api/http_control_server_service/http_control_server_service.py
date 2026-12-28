@@ -16,6 +16,7 @@ from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_service import TelemetryStreamService
 from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
+from src.common import RepositoryRoot
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -43,8 +44,9 @@ class HttpControlServerService:
             self.__m_status: HttpServerStatus = HttpServerStatus.NOT_INITIATED
 
             if webapp_dir is None:
-                repo_root = Path(__file__).resolve().parents[3]
-                self.__m_webapp_dir: Path = repo_root / HttpServerConstants.WEBAPP_REL_DIR
+                self.__m_webapp_dir: Path = (
+                    RepositoryRoot.s_Find() / HttpServerConstants.WEBAPP_REL_DIR
+                )
             else:
                 self.__m_webapp_dir = webapp_dir.resolve()
 

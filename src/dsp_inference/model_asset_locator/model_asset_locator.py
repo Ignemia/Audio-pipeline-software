@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from src.common import FileDigestCache
+from src.common import FileDigestCache, RepositoryRoot
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.model_asset_spec import ModelAssetSpec
@@ -15,16 +15,7 @@ class ModelAssetLocator:
     def s_ModelDir() -> str:
         """Return <repo>/assets/models (repo = the folder with pyproject.toml)."""
         try:
-            here = Path(__file__).resolve()
-            root = next(
-                (
-                    folder
-                    for folder in here.parents
-                    if (folder / InferenceConstants.REPO_MARKER_FILE).is_file()
-                ),
-                Path.cwd(),
-            )
-            return str(root / InferenceConstants.MODEL_DIR_REL)
+            return str(RepositoryRoot.s_Find() / InferenceConstants.MODEL_DIR_REL)
         except Exception:
             return str(Path(InferenceConstants.MODEL_DIR_REL))
         finally:

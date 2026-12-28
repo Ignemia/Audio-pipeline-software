@@ -11,7 +11,6 @@ class InferenceConstants:
     DML_PROVIDER: str = "DmlExecutionProvider"
     CPU_PROVIDER: str = "CPUExecutionProvider"
     MODEL_DIR_REL: str = "assets/models"
-    REPO_MARKER_FILE: str = "pyproject.toml"
 
     MSG_MODEL_MISSING: str = "Model file not found (download it first)"
     MSG_MODEL_HASH: str = "Model file SHA-256 does not match the pinned hash"
