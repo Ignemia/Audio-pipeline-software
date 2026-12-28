@@ -102,6 +102,9 @@ class InferenceConstants:
     SAMPLE_RATE: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
     MSG_CHANNEL_UNSUPPORTED: str = "The hop channel needs Windows"
     MSG_CHANNEL_FAILED: str = "The hop channel could not be opened"
+    CHANNEL_NAME_PREFIX: str = "ra_hop_"
+    CHANNEL_REQUEST_SUFFIX: str = "_req"  # the event the parent sets for the child
+    CHANNEL_REPLY_SUFFIX: str = "_rsp"  # the event the child sets for the parent
 
     INWORLD_RUNTIME_DIR: str = ".venv-inworld"
     INWORLD_STAMP_FILE: str = "resonant-inworld.json"  # name kept: marks existing installs
@@ -149,6 +152,9 @@ class InferenceConstants:
     INWORLD_BLOCK_SAMPLES: int = INWORLD_BLOCK_HOPS * HOP_SAMPLES
     INWORLD_WARMUP_BLOCKS: int = 150
     INWORLD_WARMUP_SKIP: int = 50
+    INWORLD_WARMUP_NOISE_LEVEL: float = 0.02
+    INWORLD_WARMUP_NOISE_SEED: int = 0
+    INWORLD_START_POLL_S: float = 0.02  # how often the parent looks whether the child is warm
     INWORLD_RESET_TIMEOUT_MS: float = 100.0
     INWORLD_RESET_BLOCKS: int = 4  # the first blocks of a fresh stream take up to 23 ms
     INWORLD_SLOW_P99_MS: float = 12.0

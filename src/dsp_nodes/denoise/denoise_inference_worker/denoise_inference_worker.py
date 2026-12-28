@@ -51,7 +51,9 @@ class DenoiseInferenceWorker:
                 DenoiseConstants.MAX_BLOCK_SAMPLES, np.float32
             )
             self.__m_mark_hop: np.ndarray = np.zeros(
-                4 * self.HOP + DenoiseConstants.RATE_MARGIN_SAMPLES, np.float32
+                DenoiseConstants.MAX_HOPS_PER_MODEL_HOP * self.HOP
+                + DenoiseConstants.RATE_MARGIN_SAMPLES,
+                np.float32,
             )
             self.__m_to_model: StreamingResampler = StreamingResampler()
             self.__m_to_host: StreamingResampler = StreamingResampler()

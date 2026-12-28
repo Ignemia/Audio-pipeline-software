@@ -112,7 +112,7 @@ class InworldChildProcess:
             while self.__m_channel.m_get_status() == SharedHopChannel.STATUS_STARTING:
                 if self.__m_process.poll() is not None or time.perf_counter() > deadline:
                     break
-                time.sleep(0.02)
+                time.sleep(InferenceConstants.INWORLD_START_POLL_S)
             if self.__m_channel.m_get_status() != SharedHopChannel.STATUS_READY:
                 reason = f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {self.__m_log_tail()}"
                 self.m_close()

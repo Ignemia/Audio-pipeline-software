@@ -54,13 +54,14 @@ class DelayedHopHandler(IHopHandler):
         """Warm up on noise, learn the delay, and leave a fresh stream; data is ms per block."""
         try:
             self.m_open_stream()
-            noise = np.random.default_rng(0)
+            noise = np.random.default_rng(InferenceConstants.INWORLD_WARMUP_NOISE_SEED)
             produced = 0
             shortfall = 0
             times: list[float] = []
             for index in range(blocks):
                 block = (
-                    noise.standard_normal(InferenceConstants.INWORLD_BLOCK_SAMPLES) * 0.02
+                    noise.standard_normal(InferenceConstants.INWORLD_BLOCK_SAMPLES)
+                    * InferenceConstants.INWORLD_WARMUP_NOISE_LEVEL
                 ).astype(np.float32)
                 began = time.perf_counter()
                 out = self.m_push(block)

@@ -5,6 +5,7 @@ channel; the child attaches by name, answers one hop at a time and exits when th
 """
 
 import ctypes
+import math
 import os
 import sys
 import time
@@ -35,6 +36,8 @@ class SharedHopChannel:
     WORD_CHILD_PID: int = 5
     WORD_RESET_DONE: int = 6
     HEADER_WORDS: int = 7
+    HEADER_BYTES: int = HEADER_WORDS * np.dtype(np.int64).itemsize
+    SAMPLE_BYTES: int = np.dtype(np.float32).itemsize
     WAIT_SIGNALLED: int = 0
     INFINITE: int = 0xFFFFFFFF
     EVENT_ACCESS: int = 0x001F0003
@@ -94,8 +97,8 @@ class SharedHopChannel:
     def __m_map(self, memory: shared_memory.SharedMemory) -> bool:
         """Point the views at the shared block."""
         try:
-            header = self.HEADER_WORDS * 8
-            size = self.__m_hop * 4
+            header = self.HEADER_BYTES
+            size = self.__m_hop * self.SAMPLE_BYTES
             self.__m_memory = memory
             self.__m_words = np.ndarray(self.HEADER_WORDS, np.int64, memory.buf, 0)
             self.__m_input = np.ndarray(self.__m_hop, np.float32, memory.buf, header)
@@ -114,14 +117,16 @@ class SharedHopChannel:
                     InferenceConstants.MSG_CHANNEL_UNSUPPORTED, StatusCode.ERROR, ""
                 )
             self.__m_kernel = self.__m_load_kernel()
-            self.__m_name = f"ra_hop_{uuid.uuid4().hex}"
-            size = self.HEADER_WORDS * 8 + 2 * self.__m_hop * 4
+            self.__m_name = f"{InferenceConstants.CHANNEL_NAME_PREFIX}{uuid.uuid4().hex}"
+            size = self.HEADER_BYTES + 2 * self.__m_hop * self.SAMPLE_BYTES
             memory = shared_memory.SharedMemory(self.__m_name, create=True, size=size)
             self.__m_owner = True
             self.__m_map(memory)
             self.__m_words.fill(0)
-            self.__m_request = self.__m_kernel.CreateEventW(None, 0, 0, self.__m_name + "_req")
-            self.__m_reply = self.__m_kernel.CreateEventW(None, 0, 0, self.__m_name + "_rsp")
+            request_name = self.__m_name + InferenceConstants.CHANNEL_REQUEST_SUFFIX
+            reply_name = self.__m_name + InferenceConstants.CHANNEL_REPLY_SUFFIX
+            self.__m_request = self.__m_kernel.CreateEventW(None, 0, 0, request_name)
+            self.__m_reply = self.__m_kernel.CreateEventW(None, 0, 0, reply_name)
             if not self.__m_request or not self.__m_reply:
                 return ServiceResult.s_Err(
                     InferenceConstants.MSG_CHANNEL_FAILED, StatusCode.ERROR, ""
@@ -140,8 +145,10 @@ class SharedHopChannel:
             self.__m_kernel = self.__m_load_kernel()
             self.__m_name = name
             self.__m_map(shared_memory.SharedMemory(name))
-            self.__m_request = self.__m_kernel.OpenEventW(self.EVENT_ACCESS, 0, name + "_req")
-            self.__m_reply = self.__m_kernel.OpenEventW(self.EVENT_ACCESS, 0, name + "_rsp")
+            request_name = name + InferenceConstants.CHANNEL_REQUEST_SUFFIX
+            reply_name = name + InferenceConstants.CHANNEL_REPLY_SUFFIX
+            self.__m_request = self.__m_kernel.OpenEventW(self.EVENT_ACCESS, 0, request_name)
+            self.__m_reply = self.__m_kernel.OpenEventW(self.EVENT_ACCESS, 0, reply_name)
             if not self.__m_request or not self.__m_reply:
                 return ServiceResult.s_Err(
                     InferenceConstants.MSG_CHANNEL_FAILED, StatusCode.ERROR, False
@@ -212,7 +219,7 @@ class SharedHopChannel:
                 left = deadline - time.perf_counter()
                 if left <= 0.0 or self.m_get_status() != self.STATUS_READY:
                     return False
-                self.__m_kernel.WaitForSingleObject(self.__m_reply, int(left * 1000 + 0.999))
+                self.__m_kernel.WaitForSingleObject(self.__m_reply, math.ceil(left * 1000))
             return True
         except Exception:
             return False
@@ -231,9 +238,7 @@ class SharedHopChannel:
             deadline = time.perf_counter() + timeout_ms / 1000.0
             while True:
                 left = max(0.0, deadline - time.perf_counter())
-                state = self.__m_kernel.WaitForSingleObject(
-                    self.__m_reply, int(left * 1000 + 0.999)
-                )
+                state = self.__m_kernel.WaitForSingleObject(self.__m_reply, math.ceil(left * 1000))
                 if int(self.__m_words[self.WORD_REPLY]) == sequence:
                     hop_out[:] = self.__m_output
                     return True

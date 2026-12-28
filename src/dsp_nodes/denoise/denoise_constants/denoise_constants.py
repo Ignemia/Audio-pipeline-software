@@ -1,7 +1,9 @@
 """Ranges, defaults, limits and messages of the AI denoise node."""
 
+import math
 from typing import ClassVar
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_inference import InferenceConstants, InferenceDeviceKey
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoisePresetId
 
@@ -71,6 +73,10 @@ class DenoiseConstants:
     MAX_BLOCK_SAMPLES: int = 16384
     RING_CAPACITY: int = 65536
     RATE_MARGIN_SAMPLES: int = 8
+    # Longest run of host samples that one model hop becomes, in hops of samples.
+    MAX_HOPS_PER_MODEL_HOP: int = math.ceil(
+        DspBaseConstants.MAX_SAMPLE_RATE / InferenceConstants.SAMPLE_RATE
+    )
     LATE_WINDOW_HOPS: int = 200  # two seconds
     BUSY_PERCENTILE: float = 75.0  # Inworld computes on every second hop only
     MAX_RESTARTS: int = 3
