@@ -1,22 +1,22 @@
 // Changes on the settings page wait for OK. Looking at another view keeps them.
 import { openProfiles } from './profilesApi';
 import { openAppTab } from './useAppTab';
-import { applyGlobalPopup, cancelGlobalPopup, openGlobalPopup, refreshGlobalPopup } from './wsGlobalPopup';
+import { applySettingsDraft, cancelSettingsDraft, openSettingsDraft, refreshSettingsDraft } from './wsGlobalPopup';
 import { ui } from './wsState';
 
 /** Start editing. Unsaved changes wait; everything else shows the value in use now. */
 export function enterSettings(): void {
-  if (ui.globalOpen) refreshGlobalPopup();
-  else openGlobalPopup();
+  if (ui.globalOpen) refreshSettingsDraft();
+  else openSettingsDraft();
 }
 
 export function saveSettings(): void {
-  applyGlobalPopup();
+  applySettingsDraft();
   openAppTab('graph');
 }
 
 export function discardSettings(): void {
-  cancelGlobalPopup();
+  cancelSettingsDraft();
   openAppTab('graph');
 }
 
@@ -26,8 +26,8 @@ export function discardSettings(): void {
  */
 export function refillSettings(keepsEdits = false): boolean {
   if (!ui.globalOpen) return false;
-  if (keepsEdits) refreshGlobalPopup();
-  else openGlobalPopup();
+  if (keepsEdits) refreshSettingsDraft();
+  else openSettingsDraft();
   return true;
 }
 

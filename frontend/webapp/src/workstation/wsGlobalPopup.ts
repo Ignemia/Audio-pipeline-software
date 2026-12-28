@@ -1,4 +1,4 @@
-// Controller of the global settings popup: mode cards, overarching preset, devices.
+// Controller of the Settings tab: mode cards, overarching preset, devices.
 import { reactive } from 'vue';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
@@ -53,13 +53,13 @@ function showSettings(shown: SettingsDraft, fresh: SettingsDraft): void {
 }
 
 /** Fill the page with the values in use; unsaved changes are dropped. */
-export function openGlobalPopup(): void {
+export function openSettingsDraft(): void {
   const fresh = currentSettings();
   showSettings(fresh, fresh);
 }
 
 /** Back on a page with unsaved changes: they stay, everything else is read again. */
-export function refreshGlobalPopup(): void {
+export function refreshSettingsDraft(): void {
   const fresh = currentSettings();
   showSettings(keepEdits({ ...globalTemp }, filledWith, fresh), fresh);
 }
@@ -128,7 +128,7 @@ export function setGlobalTempBuffer(bufferSamples: string): void {
 let globalApplySerial = 0;
 let pendingFullSnapshot = false;
 
-export function applyGlobalPopup(): void {
+export function applySettingsDraft(): void {
   const serial = ++globalApplySerial;
   if (globalTemp.mode !== globalState.appMode) adoptDetailLevel(globalTemp.mode);
   const isNewMic = globalTemp.mic !== globalState.mic;
@@ -203,7 +203,7 @@ function finishGlobalApply(shouldApplyPreset: boolean): void {
   }
 }
 
-export function cancelGlobalPopup(): void {
+export function cancelSettingsDraft(): void {
   Object.assign(globalTemp, filledWith);
   ui.globalOpen = false;
 }
