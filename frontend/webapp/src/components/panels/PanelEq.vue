@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { DEFAULT_CURVE_TYPE, EQ_CURVE_CHOICES, isEqCurveType } from '../../constants/eqCurveTypes';
+import { SELECT_AFTER_FOCUS_MS } from '../../constants/canvasConstants';
 import { BAND_COUNT_CHOICES, DEFAULT_BANDS, EQ_MAX_DB, MAX_BANDS, MIN_BANDS } from '../../constants/eqLimits';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { gainTag, gainTagTitle, snapGain } from '../../workstation/eqGeometry';
@@ -34,7 +35,7 @@ const fmtGain = (g: number): string => `${g > 0 ? '+' : ''}${g.toFixed(1)}`;
 const target = (ev: Event): HTMLInputElement => ev.target as HTMLInputElement;
 const selectLater = (ev: Event): void => {
   const el = target(ev);
-  window.setTimeout(() => el.select(), 10);
+  window.setTimeout(() => el.select(), SELECT_AFTER_FOCUS_MS);
 };
 
 function rerenderBody(): void {

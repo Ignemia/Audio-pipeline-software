@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
+import { CANVAS_MARGIN_PX, DRAG_CLICK_GUARD_MS, DRAG_THRESHOLD_PX } from '../constants/canvasConstants';
 import type { GraphEdge, NodeId, NodePosition } from '../types/pipeline';
 import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
 import { showToast } from '../workstation/wsBridge';
@@ -190,7 +191,7 @@ function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
     let hasMoved = false;
     activePin.value = { node: nodeId, pin };
     const onMove = (m: PointerEvent): void => {
-      if (!hasMoved && Math.hypot(m.clientX - startX, m.clientY - startY) > 4) hasMoved = true;
+      if (!hasMoved && Math.hypot(m.clientX - startX, m.clientY - startY) > DRAG_THRESHOLD_PX) hasMoved = true;
       updateTempWire(nodeId, isAnc, m.clientX, m.clientY);
     };
     const cleanup = (): void => {
@@ -250,11 +251,11 @@ function onContainerPointerDown(ev: PointerEvent): void {
   const onMove = (m: PointerEvent): void => {
     const dx = m.clientX - startX;
     const dy = m.clientY - startY;
-    if (!hasMoved && Math.hypot(dx, dy) > 4) {
+    if (!hasMoved && Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) {
       hasMoved = true;
       draggingId.value = nodeId;
     }
-    if (hasMoved) nodePositions[nodeId] = { x: Math.max(10, initX + dx / scale.x), y: Math.max(10, initY + dy / scale.y) };
+    if (hasMoved) nodePositions[nodeId] = { x: Math.max(CANVAS_MARGIN_PX, initX + dx / scale.x), y: Math.max(CANVAS_MARGIN_PX, initY + dy / scale.y) };
   };
   const cleanup = (persist: boolean): void => {
     stopActivePointer = null;
@@ -266,7 +267,7 @@ function onContainerPointerDown(ev: PointerEvent): void {
     ui.justDraggedNode = true;
     window.setTimeout(() => {
       ui.justDraggedNode = false;
-    }, 80);
+    }, DRAG_CLICK_GUARD_MS);
     if (persist && !bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
   };
   const onUp = (): void => cleanup(true);
