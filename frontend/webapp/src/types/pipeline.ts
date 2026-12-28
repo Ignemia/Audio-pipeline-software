@@ -1,5 +1,8 @@
 /** Level of detail of the settings. */
 export type ConfigMode = 'basic' | 'adv';
+/** The ways of hearing; mirrors AuditionMode of the app. */
+export const AUDITION_MODES = ['output', 'input', 'solo', 'multi'] as const;
+export type AuditionMode = (typeof AUDITION_MODES)[number];
 export const HARDWARE_TIERS = ['budget', 'mid', 'high'] as const;
 /** Class of the computer that is assumed. */
 export type HardwareTier = (typeof HARDWARE_TIERS)[number];
@@ -73,7 +76,7 @@ export interface EnvironmentState {
 
 /** What is monitored. */
 export interface AuditionState {
-  mode: string;
+  mode: AuditionMode;
   selected_node_ids: string[];
 }
 

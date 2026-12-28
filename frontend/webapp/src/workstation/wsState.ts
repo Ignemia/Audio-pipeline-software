@@ -13,6 +13,7 @@ import {
 } from '../constants/pipelineDefaults';
 import type {
   AudioDeviceItem,
+  AuditionMode,
   ConfigMode,
   EnvironmentState,
   GraphEdge,
@@ -23,7 +24,7 @@ import type {
 
 /** What is monitored: the mode and its nodes. */
 export interface AuditionSelection {
-  mode: string;
+  mode: AuditionMode;
   selected_node_ids: string[];
   label?: string;
 }

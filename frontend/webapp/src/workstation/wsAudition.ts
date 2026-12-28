@@ -1,6 +1,7 @@
 // Audition and general monitor logic: master chain, solo, multi, echo canceller guard.
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
-import type { NodeId } from '../types/pipeline';
+import { AUDITION_MODES } from '../types/pipeline';
+import type { AuditionMode, NodeId } from '../types/pipeline';
 import { showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import {
@@ -152,8 +153,13 @@ function setPill(label: string | null): void {
   bridge.auditionPillText = String(label || 'Master Output');
 }
 
+/** The mode an answer names, else the fallback. */
+function auditionModeOf(value: unknown, fallback: AuditionMode): AuditionMode {
+  return AUDITION_MODES.find((mode) => mode === value) ?? fallback;
+}
+
 /** Tell the app what to monitor and take over its answer. */
-export async function syncAudition(nodeIds: string[], explicitMode: string | null = null): Promise<boolean> {
+export async function syncAudition(nodeIds: string[], explicitMode: AuditionMode | null = null): Promise<boolean> {
   if (!bridge.online) return false;
   const reqSeq = ++bridge.auditionRequestSeq;
   try {
@@ -165,7 +171,7 @@ export async function syncAudition(nodeIds: string[], explicitMode: string | nul
     const data = dataOf(res);
     if (isSuccess(res) && data) {
       bridge.activeAudition = {
-        mode: typeof data.mode === 'string' && data.mode ? data.mode : explicitMode || 'output',
+        mode: auditionModeOf(data.mode, explicitMode || 'output'),
         selected_node_ids: Array.isArray(data.selected_node_ids) ? (data.selected_node_ids as string[]) : [],
       };
       const formatted = formatAuditionSelectionLabel(bridge.activeAudition);
@@ -300,7 +306,7 @@ export function syncAuditionStateFromServer(aud: Record<string, unknown>): boole
     bridge.activeAudition = { mode: 'multi', selected_node_ids: [...ids] };
   } else {
     bridge.generalMonitorCustom = false;
-    bridge.activeAudition = { mode: typeof aud.mode === 'string' && aud.mode ? aud.mode : 'output', selected_node_ids: [...ids] };
+    bridge.activeAudition = { mode: auditionModeOf(aud.mode, 'output'), selected_node_ids: [...ids] };
     if (aud.mode === 'solo' && ids.length === 1) ui.selectedNodeId = ids[0];
   }
   const formatted = formatAuditionSelectionLabel(bridge.activeAudition);
