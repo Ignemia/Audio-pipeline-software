@@ -8,6 +8,7 @@ from collections.abc import Callable
 from src.common import FileDigest, VerifiedFileFetcher, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, InworldRuntimeLocator
+from src.dsp_inference.inworld_child_main import InworldChildMain
 from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
 
 
@@ -157,7 +158,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             command = [
                 str(self.__m_locator.m_python_path()),
                 InworldRuntimeLocator.s_ChildScript(),
-                "--verify",
+                InworldChildMain.VERIFY_FLAG,
             ]
             code = self.__m_run(command, self.__m_locator.m_child_environment())
             if code != 0:
