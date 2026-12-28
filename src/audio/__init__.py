@@ -39,6 +39,7 @@ from src.audio.loopback_reference_service import LoopbackReferenceService
 from src.audio.loopback_target import LoopbackTarget
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.audio.master_output_constants import MasterOutputConstants
+from src.audio.packet_timing_snapshot import PacketTimingSnapshot
 from src.audio.pending_command import PendingCommand
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
@@ -95,6 +96,7 @@ __all__ = [
     "LoopbackDeviceInfo",
     "LoopbackDiagnostics",
     "LoopbackPacket",
+    "PacketTimingSnapshot",
     "LoopbackReferenceService",
     "LoopbackTarget",
     "LoopbackTargetResolver",

@@ -19,6 +19,7 @@ from src.audio.loopback_reference_service.utils import (
     Audio_Resolve_Friendly_Name,
     Audio_Resolve_Qpc_Timestamp,
 )
+from src.audio.packet_timing_snapshot import PacketTimingSnapshot
 from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream_factory import WasapiLoopbackStreamFactory
@@ -78,8 +79,8 @@ class LoopbackReferenceService:
             self.__m_packet_frames: int = block_size
             self.__m_drift_unit_frames: int = block_size
             self.m_pkt_seq: int = 0
-            self.__m_consumed_pkt: tuple[int, int, int] = (0, 0, 0)  # seq, frames, breaks
-            self.m_latest_pkt_snap: tuple[int, int, float, int] = (0, 0, DspConstants.ZERO, 0)
+            self.__m_consumed_pkt: PacketTimingSnapshot = PacketTimingSnapshot()
+            self.m_latest_pkt_snap: PacketTimingSnapshot = PacketTimingSnapshot()
             self.__m_qpc_offset_anchored: bool = False
             self.__m_qpc_to_local_offset_s: float = DspConstants.ZERO
             self.__m_underrun_count: int = 0
@@ -138,8 +139,8 @@ class LoopbackReferenceService:
             self.__m_packet_frames = period_frames if period_frames > 0 else self.__m_block_size
             self.__m_drift_unit_frames = self.__m_block_size
             self.m_pkt_seq = 0
-            self.__m_consumed_pkt = (0, 0, 0)
-            self.m_latest_pkt_snap = (0, 0, DspConstants.ZERO, 0)
+            self.__m_consumed_pkt = PacketTimingSnapshot()
+            self.m_latest_pkt_snap = PacketTimingSnapshot()
             self.__m_qpc_offset_anchored = False
             self.__m_qpc_to_local_offset_s = DspConstants.ZERO
             self.__m_underrun_count = 0
@@ -302,9 +303,14 @@ class LoopbackReferenceService:
             )
             self.m_pkt_seq += 1
             is_disc = packet.m_is_discontinuity and self.m_pkt_seq > 1
-            _, frames, _, breaks = self.m_latest_pkt_snap  # this thread is the only writer
-            frames += packet.m_frame_count()  # running totals: the worker may skip packets
-            self.m_latest_pkt_snap = (self.m_pkt_seq, frames, ts_s, breaks + int(is_disc))
+            previous = self.m_latest_pkt_snap  # this thread is the only writer
+            self.m_latest_pkt_snap = PacketTimingSnapshot(
+                m_sequence=self.m_pkt_seq,
+                # Running totals: the worker may skip packets.
+                m_frames=previous.m_frames + packet.m_frame_count(),
+                m_timestamp_s=ts_s,
+                m_break_count=previous.m_break_count + int(is_disc),
+            )
             peak = LevelMeter.s_Peak(packet.m_samples)
             is_loud = peak > WasapiLoopbackConstants.SIGNAL_PEAK_THRESHOLD
             self.__m_has_signal = is_loud and not packet.m_is_silent
@@ -317,13 +323,16 @@ class LoopbackReferenceService:
     def __m_ingest_producer_timing(self) -> int:
         """Consume any new producer timing snapshot safely on the DSP worker thread."""
         try:
-            seq, frames, ts_s, breaks = self.m_latest_pkt_snap  # one tuple: never torn
-            last_seq, last_frames, last_breaks = self.__m_consumed_pkt
-            if seq > last_seq and frames > last_frames:
-                self.__m_consumed_pkt = (seq, frames, breaks)
-                self.__m_discontinuity_count += breaks - last_breaks
+            latest = self.m_latest_pkt_snap  # one frozen object: never torn
+            last = self.__m_consumed_pkt
+            if latest.m_sequence > last.m_sequence and latest.m_frames > last.m_frames:
+                self.__m_consumed_pkt = latest
+                self.__m_discontinuity_count += latest.m_break_count - last.m_break_count
                 self.__m_timing_dll.m_update(
-                    ts_s, frames - last_frames, breaks > last_breaks, packets=seq - last_seq
+                    latest.m_timestamp_s,
+                    latest.m_frames - last.m_frames,
+                    latest.m_break_count > last.m_break_count,
+                    packets=latest.m_sequence - last.m_sequence,
                 )
                 return 1
             return 0

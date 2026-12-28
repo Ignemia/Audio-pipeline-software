@@ -4,7 +4,11 @@ import math
 
 import numpy as np
 
-from src.audio import LoopbackReferenceService, WasapiLoopbackConstants
+from src.audio import (
+    LoopbackReferenceService,
+    PacketTimingSnapshot,
+    WasapiLoopbackConstants,
+)
 from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.aec import EchoCancellationNode
 from tests.support.periodic_drift_mock_factory import PeriodicDriftMockFactory
@@ -91,7 +95,9 @@ class TestPeriodicClockDriftLoopbackAndAec:
                     pkt_seq += 1
                     svc.m_pkt_seq = pkt_seq
                     qpc_ts = next_pkt_t + float(rng.uniform(-1.5e-5, 1.5e-5))
-                    svc.m_latest_pkt_snap = (pkt_seq, pkt_seq * pkt_frames, qpc_ts, 0)
+                    svc.m_latest_pkt_snap = PacketTimingSnapshot(
+                        m_sequence=pkt_seq, m_frames=pkt_seq * pkt_frames, m_timestamp_s=qpc_ts
+                    )
                     pkt_idx += 1
                     next_pkt_t = float(pkt_idx + 1) * true_pkt_period_s
                     next_wake = max(
@@ -128,11 +134,11 @@ class TestPeriodicClockDriftLoopbackAndAec:
             )
 
             svc.m_pkt_seq += 1
-            svc.m_latest_pkt_snap = (
-                svc.m_pkt_seq,
-                svc.m_pkt_seq * pkt_frames,
-                t_cons + 0.01,
-                1,
+            svc.m_latest_pkt_snap = PacketTimingSnapshot(
+                m_sequence=svc.m_pkt_seq,
+                m_frames=svc.m_pkt_seq * pkt_frames,
+                m_timestamp_s=t_cons + 0.01,
+                m_break_count=1,
             )
             svc.m_ring.m_reset()
             assert (
