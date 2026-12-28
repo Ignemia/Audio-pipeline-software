@@ -121,6 +121,18 @@ class DspUnitConverter:
             pass
 
     @staticmethod
+    def s_SamplesToMs(samples: float, sample_rate: float) -> float:
+        """Return how many milliseconds a number of samples lasts; 0.0 without a sample rate."""
+        try:
+            if sample_rate <= 0:
+                return DspConstants.ZERO
+            return float(samples) * DspBaseConstants.MS_PER_SEC / float(sample_rate)
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass
+
+    @staticmethod
     def s_TimeMsToCoeff(ms: float, sample_rate: int) -> float:
         """Compute one-pole exponential smoothing coefficient alpha for ms."""
         try:

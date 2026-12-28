@@ -6,6 +6,7 @@ from src.app.chain_delay_reporter import ChainDelayReporter
 from src.audio import AudioEngineService, OutputSinkJsonKeys, OutputSinkState
 from src.diagnostics import RuntimeLog
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_math import DspUnitConverter
 from src.visualizer import ITelemetryPacketSource
 
 
@@ -100,10 +101,9 @@ class VoiceDelayReporter:
         """
         try:
             config = self.__m_engine.m_get_config()
-            block_ms = (
-                config.m_get_buffer_size_samples()
-                * DspBaseConstants.MS_PER_SEC
-                / config.m_get_input_sample_rate()  # the microphone's own rate
+            block_ms = DspUnitConverter.s_SamplesToMs(
+                config.m_get_buffer_size_samples(),
+                config.m_get_input_sample_rate(),  # the microphone's own rate
             )
             stream_ms = self.__m_engine.m_get_input_latency_ms()
             if not VoiceDelayReporter.c_IsValidMs(block_ms):

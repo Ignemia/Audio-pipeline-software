@@ -5,6 +5,7 @@ import math
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.dsp_unit_converter import DspUnitConverter
 
 
 class FillLevelDriftController:
@@ -102,7 +103,7 @@ class FillLevelDriftController:
     def m_get_fill_ms(self) -> float:
         """Return the smoothed ring fill in milliseconds."""
         try:
-            return self.__m_fill_ema * DspBaseConstants.MS_PER_SEC / self.__m_rate
+            return DspUnitConverter.s_SamplesToMs(self.__m_fill_ema, self.__m_rate)
         except Exception:
             return DspConstants.ZERO
         finally:
