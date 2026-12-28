@@ -9,11 +9,11 @@ import HelpBtn from './HelpBtn.vue';
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const canvas = ref<HTMLCanvasElement | null>(null);
-const SLOPES: Array<[string, string]> = [
-  ['6 dB/oct', '6 dB/oct (1st Order Gentle)'],
-  ['12 dB/oct', '12 dB/oct (2nd Order)'],
-  ['18 dB/oct', '18 dB/oct (3rd Order, Default)'],
-  ['24 dB/oct', '24 dB/oct (4th Order Brickwall)'],
+const SLOPES: readonly { value: string; label: string }[] = [
+  { value: '6 dB/oct', label: '6 dB/oct (1st Order Gentle)' },
+  { value: '12 dB/oct', label: '12 dB/oct (2nd Order)' },
+  { value: '18 dB/oct', label: '18 dB/oct (3rd Order, Default)' },
+  { value: '24 dB/oct', label: '24 dB/oct (4th Order Brickwall)' },
 ];
 
 const NEUTRAL_Q_SNAP = 0.01;
@@ -76,7 +76,7 @@ watch(() => props.s.cutoff, redraw);
           <span class="ra-param-name-wrap"><span>Filter Slope</span><HelpBtn k="hpf_slope" /></span>
         </div>
         <select v-select-face class="ra-form-select" @change="s.slope = val($event)">
-          <option v-for="o in SLOPES" :key="o[0]" :value="o[0]" :selected="s.slope === o[0]">{{ o[1] }}</option>
+          <option v-for="o in SLOPES" :key="o.value" :value="o.value" :selected="s.slope === o.value">{{ o.label }}</option>
         </select>
       </div>
     </div>

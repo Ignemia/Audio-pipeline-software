@@ -16,6 +16,12 @@ const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 deriveCompSimpleFromDsp(props.s);
 
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
+const TARGET_VOL_CHOICES: readonly { value: number; label: string }[] = [
+  { value: -6, label: 'Soft (-6 dB)' },
+  { value: 0, label: 'Discord / Stream (0 dB)' },
+  { value: 3, label: 'YouTube Loud (+3 dB)' },
+  { value: 6, label: 'Max Broadcast (+6 dB)' },
+];
 const wb = computed(() => num(props.s.whisperBoost, CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB));
 const yt = computed(() => num(props.s.yellTame, CompressorUiConstants.DEFAULT_YELL_TAME_PCT));
 const tv = computed(() => num(props.s.targetVol, CompressorUiConstants.DEFAULT_TARGET_VOL_DB));
@@ -143,8 +149,8 @@ onBeforeUnmount(() => {
           </div>
           <input id="slider-comp-tv" type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_TARGET_VOL_DB" :max="CompressorUiConstants.MAX_TARGET_VOL_DB" step="0.5" :value="tv" @input="onMacro('targetVol', val($event))">
           <div class="ra-target-vol-pills">
-            <button v-for="p in [[-6, 'Soft (-6 dB)'], [0, 'Discord / Stream (0 dB)'], [3, 'YouTube Loud (+3 dB)'], [6, 'Max Broadcast (+6 dB)']]" :key="p[0]"
-              type="button" class="ra-target-vol-pill ra-two-line" :class="{ 'is-active': tv === p[0] }" :data-val="p[0]" @click="onMacro('targetVol', p[0])"><ChipLabel :text="String(p[1])" /></button>
+            <button v-for="p in TARGET_VOL_CHOICES" :key="p.value"
+              type="button" class="ra-target-vol-pill ra-two-line" :class="{ 'is-active': tv === p.value }" :data-val="p.value" @click="onMacro('targetVol', p.value)"><ChipLabel :text="p.label" /></button>
           </div>
         </div>
       </template>
