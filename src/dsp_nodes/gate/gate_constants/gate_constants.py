@@ -58,7 +58,6 @@ class GateConstants:
     FLOOR_SUBWIN_COUNT: int = 12
     FLOOR_STATIONARY_SPREAD_MAX_DB: float = 9.0
     FLOOR_STATIONARY_CEILING_DBFS: float = -30.0
-    FLOOR_DOWN_TIME_MS: float = 120.0
     FLOOR_DOWN_SMOOTH: float = 0.25
     FLOOR_UP_SMOOTH: float = 0.55
     FLOOR_VALLEY_SMOOTH: float = 0.40

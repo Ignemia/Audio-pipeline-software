@@ -83,8 +83,6 @@ class AecConstants:
     NLMS_REG_DELTA: float = 1e-5
     NLMS_REG_FRACTION: float = 0.01
     NLMS_LEAK: float = 1e-4
-    NLMS_OVERLAP_COMPENSATION: float = 1.25
-    NLMS_MAX_NORM_STEP: float = 0.90
     VALIN_SPEC_SMOOTH: float = 0.70
     VALIN_SPEC_INIT: float = 1e-5
     VALIN_LEAK_INIT: float = 0.25
@@ -101,8 +99,6 @@ class AecConstants:
     VALIN_MU_STEP_MULT: float = 1.65
     VALIN_SEE_EPS: float = 1e-6
     VALIN_YY_MIN_SUM: float = 1e-5
-    VALIN_PROMOTE_STREAK: int = 2
-    VALIN_PROMOTE_RATIO: float = 0.95
     ERLE_SMOOTH_DECAY: float = 0.85
     MAX_ERLE_DB: float = 45.0
     DIVERGENCE_RATIO: float = 1.85
@@ -131,7 +127,6 @@ class AecConstants:
     DTD_MIN_ECHO_ENERGY: float = 1e-6
     DTD_ENERGY_SMOOTH: float = 0.85
     DTD_CORR_SMOOTH: float = 0.75
-    DTD_STAGE2_MIN_ERLE_DB: float = 4.0
     DTD_GEIGEL_BASE: float = 2.6
     DTD_GEIGEL_SLOPE: float = 1.2
     DTD_COLD_START_GAIN_CAP: float = 16.0
@@ -144,8 +139,6 @@ class AecConstants:
 
     RT60_LN1000: float = 6.907755278982137
     POST_PSD_RING_FRAMES: int = 32
-    POST_PSD_SMOOTH: float = 0.72
-    POST_GAIN_SMOOTH: float = 0.65
     POST_GAIN_ATTACK: float = 0.72
     POST_GAIN_RELEASE: float = 0.45
     POST_RES_MIN_ECHO_ENERGY: float = 1e-8
