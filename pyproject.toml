@@ -1,7 +1,4 @@
-[build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.build_meta"
-
+# Not installed as a package: the package lists live only in requirements*.txt.
 [project]
 name = "simply-voice"
 version = "0.1.0"
@@ -10,25 +7,6 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "AGPL-3.0-or-later" }
 authors = [{ name = "Ignemia" }]
-dependencies = [
-    "sounddevice>=0.4.6",
-    "numpy>=1.24.0",
-    "scipy>=1.10.0",
-    "onnxruntime-directml>=1.24.0; sys_platform == 'win32' and python_version < '3.15'",
-    "onnxruntime>=1.15.0; sys_platform != 'win32' and python_version < '3.15'",
-    "psutil>=5.9.0",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=7.0.0",
-    "pytest-cov>=4.0.0",
-    "ruff>=0.3.0",
-    "black>=24.0.0",
-    "mypy>=1.9.0",
-    "pyrefly>=1.5.2",
-    "scipy-stubs>=1.14.0",
-]
 
 [tool.pytest.ini_options]
 minversion = "7.0"
