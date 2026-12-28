@@ -111,6 +111,26 @@ class TestEqDesignEdges:
         finally:
             pass
 
+    def test_a_refused_value_says_what_was_expected(self) -> None:
+        """The message names the allowed range or choices, not only the parameter."""
+        try:
+            for key, value, expected in (
+                ("gains", [99.0] * 10, "from -18.0 to 18.0"),
+                ("frequencies", "high", "a list of 3 to 32 entries"),
+                ("bandCount", 2, "a whole number from 3 to 32"),
+                ("curveType", "round", "pchip"),
+                ("lockVertical", 1, "true or false"),
+                ("slopeManual", [2] * 10, "0 or 1"),
+                ("outGain", True, "a number from -18.0 to 18.0"),
+            ):
+                refused = EqParameterRules.c_Parse(key, value)
+                assert refused.m_is_err(), key
+                assert key in refused.m_get_message() and expected in refused.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_blended_band_analyzer_handles_low_rate_without_short_bands(self) -> None:
         """Below 2262 Hz SR, short bands are empty but long bands still analyze cleanly."""
         try:

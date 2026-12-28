@@ -66,7 +66,14 @@ class EqConstants:
     SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     WORKER_JOIN_SECONDS: float = 2.0
     WORKER_NAME: str = "eq-design"
-    MSG_BAD_VALUE: str = "Invalid EQ value for {key}"
+    MSG_BAD_VALUE: str = "Invalid EQ value for {key}: expected {expected}"
+    EXPECTED_BAND_COUNT: str = f"a whole number from {MIN_BANDS} to {MAX_BANDS}"
+    EXPECTED_CURVE_TYPE: str = "one of {names}"
+    EXPECTED_SWITCH: str = "true or false"
+    EXPECTED_NUMBER: str = "a number from {low} to {high}"
+    EXPECTED_LIST: str = f"a list of {MIN_BANDS} to {MAX_BANDS} entries"
+    EXPECTED_NUMBERS: str = "every entry a number from {low} to {high}"
+    EXPECTED_FLAGS: str = "every entry 0 or 1"
     MSG_LENGTHS: str = (
         "EQ lists (frequencies, gains, slopes, slopeManual) must all have bandCount entries"
     )

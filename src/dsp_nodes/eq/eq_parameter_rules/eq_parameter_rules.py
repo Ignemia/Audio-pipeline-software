@@ -13,41 +13,95 @@ class EqParameterRules:
 
     @classmethod
     def c_Parse(cls, key: str, value: object) -> ServiceResult[object]:
-        """Return the canonical value for key; unknown keys pass."""
+        """Return the canonical value for key, or what was expected; unknown keys pass."""
         try:
             if key not in EqParamKeys.ALL_KEYS:
                 return ServiceResult.s_Ok(value)
-            canonical = cls.c_Canonical(key, value)
-            if canonical is None:
-                message = EqConstants.MSG_BAD_VALUE.format(key=key)
+            parsed: ServiceResult
+            if key == EqParamKeys.BAND_COUNT:
+                parsed = cls.s_ParseBandCount(value)
+            elif key == EqParamKeys.CURVE_TYPE:
+                parsed = cls.s_ParseCurveType(value)
+            elif key in (EqParamKeys.LOCK_HORIZONTAL, EqParamKeys.LOCK_VERTICAL):
+                parsed = cls.s_ParseSwitch(value)
+            elif key == EqParamKeys.OUT_GAIN:
+                parsed = cls.s_ParseNumber(value, EqConstants.MIN_GAIN_DB, EqConstants.MAX_GAIN_DB)
+            else:
+                parsed = cls.c_ParseBandList(key, value)
+            if parsed.m_is_err():
+                message = EqConstants.MSG_BAD_VALUE.format(
+                    key=key, expected=parsed.m_get_message()
+                )
                 return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
-            return ServiceResult.s_Ok(canonical)
+            return ServiceResult.s_Ok(parsed.m_get_data())
         except Exception as exc:
             return ServiceResult.s_Err(f"EQ validation error: {exc}", StatusCode.INVALID_PARAMETER)
         finally:
             pass
 
-    @classmethod
-    def c_Canonical(cls, key: str, value: object) -> object:
-        """Canonical form of value, or None."""
+    @staticmethod
+    def s_ParseBandCount(value: object) -> ServiceResult[object]:
+        """A whole number of bands within the limits."""
         try:
-            if key == EqParamKeys.BAND_COUNT:
-                whole = isinstance(value, int) and not isinstance(value, bool)
-                in_range = whole and EqConstants.MIN_BANDS <= value <= EqConstants.MAX_BANDS
-                return value if in_range else None
-            if key == EqParamKeys.CURVE_TYPE:
-                return value if value in [member.value for member in CurveType] else None
-            if key in (EqParamKeys.LOCK_HORIZONTAL, EqParamKeys.LOCK_VERTICAL):
-                return value if isinstance(value, bool) else None
-            if key == EqParamKeys.OUT_GAIN:
-                return cls.c_Number(value, EqConstants.MIN_GAIN_DB, EqConstants.MAX_GAIN_DB)
-            if not isinstance(value, (list, tuple)):
-                return None
-            if not EqConstants.MIN_BANDS <= len(value) <= EqConstants.MAX_BANDS:
-                return None
+            whole = isinstance(value, int) and not isinstance(value, bool)
+            if whole and EqConstants.MIN_BANDS <= value <= EqConstants.MAX_BANDS:
+                return ServiceResult.s_Ok(value)
+            return ServiceResult.s_Err(EqConstants.EXPECTED_BAND_COUNT)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def s_ParseCurveType(value: object) -> ServiceResult[object]:
+        """The name of a way to draw the curve."""
+        try:
+            names = [member.value for member in CurveType]
+            if value in names:
+                return ServiceResult.s_Ok(value)
+            expected = EqConstants.EXPECTED_CURVE_TYPE.format(names=", ".join(names))
+            return ServiceResult.s_Err(expected)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def s_ParseSwitch(value: object) -> ServiceResult[object]:
+        """A boolean, nothing that merely looks like one."""
+        try:
+            if isinstance(value, bool):
+                return ServiceResult.s_Ok(value)
+            return ServiceResult.s_Err(EqConstants.EXPECTED_SWITCH)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def s_ParseNumber(value: object, low: float, high: float) -> ServiceResult[float]:
+        """A finite number within the limits."""
+        try:
+            expected = EqConstants.EXPECTED_NUMBER.format(low=low, high=high)
+            return DspValueValidator.s_ParseFiniteFloat(value, low, high, expected)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+        finally:
+            pass
+
+    @classmethod
+    def c_ParseBandList(cls, key: str, value: object) -> ServiceResult[object]:
+        """One entry per band: frequencies, gains, slopes or slope flags."""
+        try:
+            if not (
+                isinstance(value, (list, tuple))
+                and EqConstants.MIN_BANDS <= len(value) <= EqConstants.MAX_BANDS
+            ):
+                return ServiceResult.s_Err(EqConstants.EXPECTED_LIST)
             if key == EqParamKeys.SLOPE_MANUAL:
-                valid = all(flag in (0, 1) for flag in value)
-                return [int(flag) for flag in value] if valid else None
+                if all(flag in (0, 1) for flag in value):
+                    return ServiceResult.s_Ok([int(flag) for flag in value])
+                return ServiceResult.s_Err(EqConstants.EXPECTED_FLAGS)
             limits = {
                 EqParamKeys.FREQUENCIES: (
                     EqConstants.MIN_FREQUENCY_HZ,
@@ -60,21 +114,14 @@ class EqParameterRules:
                 ),
             }
             low, high = limits[key]
-            numbers = [cls.c_Number(item, low, high) for item in value]
-            return None if any(number is None for number in numbers) else numbers
-        except Exception:
-            return None
-        finally:
-            pass
-
-    @staticmethod
-    def c_Number(value: object, low: float, high: float) -> float | None:
-        """A finite number within the limits, or None."""
-        try:
-            parsed = DspValueValidator.s_ParseFiniteFloat(value, low, high)
-            return parsed.m_get_data() if parsed.m_is_ok() else None
-        except Exception:
-            return None
+            parsed = [cls.s_ParseNumber(item, low, high) for item in value]
+            if any(result.m_is_err() for result in parsed):
+                return ServiceResult.s_Err(
+                    EqConstants.EXPECTED_NUMBERS.format(low=low, high=high)
+                )
+            return ServiceResult.s_Ok([result.m_get_data() for result in parsed])
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
             pass
 
