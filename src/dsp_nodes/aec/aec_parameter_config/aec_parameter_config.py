@@ -1,6 +1,6 @@
 """Encapsulated AEC/Dereverb parameter state, validation specs, and macro mapping."""
 
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import FloatParamSpec, NodeConfigMode
 from src.dsp_math import DspConstants
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_param_keys import AecParamKeys
@@ -131,65 +131,65 @@ class AecParameterConfig:
             pass
 
     @staticmethod
-    def s_FloatParamSpecs() -> dict[str, tuple[float, float, str, str]]:
-        """Return (min, max, error message, attr_name) for bounded AEC float parameters."""
+    def s_FloatParamSpecs() -> dict[str, FloatParamSpec]:
+        """Return the range, message and field of every bounded AEC float parameter."""
         try:
             return {
-                AecParamKeys.AEC_STRENGTH: (
+                AecParamKeys.AEC_STRENGTH: FloatParamSpec(
                     AecConstants.MIN_AEC_STRENGTH,
                     AecConstants.MAX_AEC_STRENGTH,
                     AecConstants.MSG_INVALID_STRENGTH,
                     "m_aec_strength",
                 ),
-                AecParamKeys.TAIL_MS: (
+                AecParamKeys.TAIL_MS: FloatParamSpec(
                     AecConstants.MIN_TAIL_MS,
                     AecConstants.MAX_TAIL_MS,
                     AecConstants.MSG_INVALID_TAIL,
                     "m_tail_ms",
                 ),
-                AecParamKeys.MANUAL_DELAY_MS: (
+                AecParamKeys.MANUAL_DELAY_MS: FloatParamSpec(
                     AecConstants.MIN_DELAY_MS,
                     AecConstants.MAX_DELAY_MS,
                     AecConstants.MSG_INVALID_DELAY_MS,
                     "m_manual_delay_ms",
                 ),
-                AecParamKeys.STEP_SIZE: (
+                AecParamKeys.STEP_SIZE: FloatParamSpec(
                     AecConstants.MIN_STEP_SIZE,
                     AecConstants.MAX_STEP_SIZE,
                     AecConstants.MSG_INVALID_STEP,
                     "m_step_size",
                 ),
-                AecParamKeys.DTD_SENSITIVITY: (
+                AecParamKeys.DTD_SENSITIVITY: FloatParamSpec(
                     AecConstants.MIN_DTD_SENS,
                     AecConstants.MAX_DTD_SENS,
                     AecConstants.MSG_INVALID_DTD,
                     "m_dtd_sensitivity",
                 ),
-                AecParamKeys.RES_DEPTH_DB: (
+                AecParamKeys.RES_DEPTH_DB: FloatParamSpec(
                     AecConstants.MIN_RES_DEPTH_DB,
                     AecConstants.MAX_RES_DEPTH_DB,
                     AecConstants.MSG_INVALID_RES,
                     "m_res_depth_db",
                 ),
-                AecParamKeys.GAIN_FLOOR_DB: (
+                AecParamKeys.GAIN_FLOOR_DB: FloatParamSpec(
                     AecConstants.MIN_GAIN_FLOOR_DB,
                     AecConstants.MAX_GAIN_FLOOR_DB,
                     AecConstants.MSG_INVALID_FLOOR,
                     "m_gain_floor_db",
                 ),
-                AecParamKeys.DEREVERB_STRENGTH: (
+                AecParamKeys.DEREVERB_STRENGTH: FloatParamSpec(
                     AecConstants.MIN_DEREVERB_STRENGTH,
                     AecConstants.MAX_DEREVERB_STRENGTH,
                     AecConstants.MSG_INVALID_STRENGTH,
                     "m_dereverb_strength",
                 ),
-                AecParamKeys.ROOM_RT60_MS: (
+                AecParamKeys.ROOM_RT60_MS: FloatParamSpec(
                     AecConstants.MIN_RT60_MS,
                     AecConstants.MAX_RT60_MS,
                     AecConstants.MSG_INVALID_RT60,
                     "m_room_rt60_ms",
                 ),
-                AecParamKeys.EARLY_REFLECT_MS: (
+                AecParamKeys.EARLY_REFLECT_MS: FloatParamSpec(
                     AecConstants.MIN_EARLY_REFLECT_MS,
                     AecConstants.MAX_EARLY_REFLECT_MS,
                     AecConstants.MSG_INVALID_EARLY,

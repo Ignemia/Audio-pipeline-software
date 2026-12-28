@@ -228,8 +228,10 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         try:
             float_specs = CompressorParameterConfig.s_FloatParamSpecs()
             if param_name in float_specs:
-                lo, hi, msg, _attr = float_specs[param_name]
-                parsed = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, msg)
+                spec = float_specs[param_name]
+                parsed = DspValueValidator.s_ParseFiniteFloat(
+                    value, spec.m_minimum, spec.m_maximum, spec.m_message
+                )
                 if parsed.m_is_err() or parsed.m_get_data() is None:
                     return ServiceResult.s_Err(
                         parsed.m_get_message(), code=parsed.m_get_code(), data=False
@@ -262,14 +264,16 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         try:
             float_specs = CompressorParameterConfig.s_FloatParamSpecs()
             if param_name in float_specs:
-                lo, hi, msg, attr = float_specs[param_name]
-                parsed = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, msg)
+                spec = float_specs[param_name]
+                parsed = DspValueValidator.s_ParseFiniteFloat(
+                    value, spec.m_minimum, spec.m_maximum, spec.m_message
+                )
                 num = parsed.m_get_data()
                 if parsed.m_is_err() or num is None:
                     return ServiceResult.s_Err(
                         parsed.m_get_message(), code=parsed.m_get_code(), data=False
                     )
-                setattr(self.__m_cfg, attr, num)
+                setattr(self.__m_cfg, spec.m_field, num)
                 self.__m_refresh_active_engines()
                 return super().m_set_parameter(param_name, num)
             if param_name == CompressorParamKeys.DETECT_MODE:

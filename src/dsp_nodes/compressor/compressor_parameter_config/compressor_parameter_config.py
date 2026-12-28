@@ -1,6 +1,6 @@
 """Encapsulated parameter store and bounds catalog for CompressorNode."""
 
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import FloatParamSpec, NodeConfigMode
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.compressor_macro_mapper import CompressorMacroMapper
 from src.dsp_nodes.compressor.compressor_param_keys import CompressorParamKeys
@@ -100,77 +100,77 @@ class CompressorParameterConfig:
             pass
 
     @staticmethod
-    def s_FloatParamSpecs() -> dict[str, tuple[float, float, str, str]]:
-        """Return (min, max, error message, attribute) for every bounded float parameter."""
+    def s_FloatParamSpecs() -> dict[str, FloatParamSpec]:
+        """Return the range, message and field of every bounded float parameter."""
         try:
             return {
-                CompressorParamKeys.THRESH: (
+                CompressorParamKeys.THRESH: FloatParamSpec(
                     CompressorConstants.MIN_THRESH_DB,
                     CompressorConstants.MAX_THRESH_DB,
                     CompressorConstants.MSG_INVALID_THRESH,
                     "m_thresh_db",
                 ),
-                CompressorParamKeys.RATIO: (
+                CompressorParamKeys.RATIO: FloatParamSpec(
                     CompressorConstants.MIN_RATIO,
                     CompressorConstants.MAX_RATIO,
                     CompressorConstants.MSG_INVALID_RATIO,
                     "m_ratio",
                 ),
-                CompressorParamKeys.KNEE: (
+                CompressorParamKeys.KNEE: FloatParamSpec(
                     CompressorConstants.MIN_KNEE_DB,
                     CompressorConstants.MAX_KNEE_DB,
                     CompressorConstants.MSG_INVALID_KNEE,
                     "m_knee_db",
                 ),
-                CompressorParamKeys.ATTACK: (
+                CompressorParamKeys.ATTACK: FloatParamSpec(
                     CompressorConstants.MIN_ATTACK_MS,
                     CompressorConstants.MAX_ATTACK_MS,
                     CompressorConstants.MSG_INVALID_ATTACK,
                     "m_attack_ms",
                 ),
-                CompressorParamKeys.RELEASE: (
+                CompressorParamKeys.RELEASE: FloatParamSpec(
                     CompressorConstants.MIN_RELEASE_MS,
                     CompressorConstants.MAX_RELEASE_MS,
                     CompressorConstants.MSG_INVALID_RELEASE,
                     "m_release_ms",
                 ),
-                CompressorParamKeys.LOOKAHEAD: (
+                CompressorParamKeys.LOOKAHEAD: FloatParamSpec(
                     CompressorConstants.MIN_LOOKAHEAD_MS,
                     CompressorConstants.MAX_LOOKAHEAD_MS,
                     CompressorConstants.MSG_INVALID_LOOKAHEAD,
                     "m_lookahead_ms",
                 ),
-                CompressorParamKeys.MAKEUP: (
+                CompressorParamKeys.MAKEUP: FloatParamSpec(
                     CompressorConstants.MIN_MAKEUP_DB,
                     CompressorConstants.MAX_MAKEUP_DB,
                     CompressorConstants.MSG_INVALID_MAKEUP,
                     "m_makeup_db",
                 ),
-                CompressorParamKeys.WHISPER_BOOST: (
+                CompressorParamKeys.WHISPER_BOOST: FloatParamSpec(
                     CompressorConstants.MIN_WHISPER_BOOST_DB,
                     CompressorConstants.MAX_WHISPER_BOOST_DB,
                     CompressorConstants.MSG_INVALID_WHISPER_BOOST,
                     "m_whisper_boost_db",
                 ),
-                CompressorParamKeys.YELL_TAME: (
+                CompressorParamKeys.YELL_TAME: FloatParamSpec(
                     CompressorConstants.MIN_YELL_TAME_PCT,
                     CompressorConstants.MAX_YELL_TAME_PCT,
                     CompressorConstants.MSG_INVALID_YELL_TAME,
                     "m_yell_tame_pct",
                 ),
-                CompressorParamKeys.TARGET_VOL: (
+                CompressorParamKeys.TARGET_VOL: FloatParamSpec(
                     CompressorConstants.MIN_TARGET_VOL_DB,
                     CompressorConstants.MAX_TARGET_VOL_DB,
                     CompressorConstants.MSG_INVALID_TARGET_VOL,
                     "m_target_vol_db",
                 ),
-                CompressorParamKeys.RMS_WINDOW_MS: (
+                CompressorParamKeys.RMS_WINDOW_MS: FloatParamSpec(
                     CompressorConstants.MIN_RMS_WINDOW_MS,
                     CompressorConstants.MAX_RMS_WINDOW_MS,
                     CompressorConstants.MSG_INVALID_RMS_WINDOW,
                     "m_rms_window_ms",
                 ),
-                CompressorParamKeys.SIDECHAIN_HPF_HZ: (
+                CompressorParamKeys.SIDECHAIN_HPF_HZ: FloatParamSpec(
                     CompressorConstants.MIN_SIDECHAIN_HPF_HZ,
                     CompressorConstants.MAX_SIDECHAIN_HPF_HZ,
                     CompressorConstants.MSG_INVALID_SC_HPF,

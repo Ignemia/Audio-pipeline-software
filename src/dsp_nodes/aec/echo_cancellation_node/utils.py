@@ -23,8 +23,10 @@ def Aec_Parse_Param(param_name: str, value: object) -> ServiceResult[object]:
     try:
         float_specs = AecParameterConfig.s_FloatParamSpecs()
         if param_name in float_specs:
-            lo, hi, msg, _attr = float_specs[param_name]
-            parsed = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, msg)
+            spec = float_specs[param_name]
+            parsed = DspValueValidator.s_ParseFiniteFloat(
+                value, spec.m_minimum, spec.m_maximum, spec.m_message
+            )
             num = parsed.m_get_data()
             if parsed.m_is_err() or num is None:
                 return ServiceResult.s_Err(
@@ -91,7 +93,7 @@ def Aec_Apply_Validated_Param(
         float_specs = AecParameterConfig.s_FloatParamSpecs()
         bool_attrs = AecParameterConfig.s_BoolParamAttrs()
         if param_name in float_specs and isinstance(norm, float):
-            setattr(cfg, float_specs[param_name][3], norm)
+            setattr(cfg, float_specs[param_name].m_field, norm)
             if (
                 param_name == AecParamKeys.AEC_STRENGTH
                 and config_mode == NodeConfigMode.BASIC

@@ -20,6 +20,7 @@ from src.dsp_core.enums import (
     VoiceActivityReason,
     VoiceActivityState,
 )
+from src.dsp_core.float_param_spec import FloatParamSpec
 from src.dsp_core.hard_bypass_switch import HardBypassSwitch
 from src.dsp_core.i_async_worker_node import IAsyncWorkerNode
 from src.dsp_core.i_audio_tap_sink import IAudioTapSink
@@ -73,6 +74,7 @@ __all__ = [
     "NodeImplementationStatus",
     "DspBaseConstants",
     "DspErrorText",
+    "FloatParamSpec",
     "NodeFaultConstants",
     "NodeFaultState",
     "TelemetryKeys",
