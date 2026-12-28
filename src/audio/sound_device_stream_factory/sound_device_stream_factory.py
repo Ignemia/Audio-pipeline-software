@@ -82,25 +82,15 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                     return ServiceResult.s_Err(sd_res.m_get_message(), code=StatusCode.ERROR)
 
                 max_channels = SoundDeviceStreamFactory.c_QueryMaxInputChannels(sd, device_index)
-                candidates: list[tuple[int, int]] = [
-                    (AudioEngineConstants.CHANNEL_COUNT, block_size),
-                ]
+                channel_counts = [AudioEngineConstants.CHANNEL_COUNT]
                 if max_channels >= AudioEngineConstants.FALLBACK_STEREO_CHANNELS:
-                    candidates.append((AudioEngineConstants.FALLBACK_STEREO_CHANNELS, block_size))
-                if block_size != AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE:
-                    candidates.append(
-                        (
-                            AudioEngineConstants.CHANNEL_COUNT,
-                            AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE,
-                        )
-                    )
-                    if max_channels >= AudioEngineConstants.FALLBACK_STEREO_CHANNELS:
-                        candidates.append(
-                            (
-                                AudioEngineConstants.FALLBACK_STEREO_CHANNELS,
-                                AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE,
-                            )
-                        )
+                    channel_counts.append(AudioEngineConstants.FALLBACK_STEREO_CHANNELS)
+                block_sizes = (block_size, AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE)
+                candidates: list[tuple[int, int]] = [
+                    (channel_count, host_block_size)
+                    for host_block_size in block_sizes
+                    for channel_count in channel_counts
+                ]
 
                 last_exc: Exception | None = None
                 for channels, blk in candidates:

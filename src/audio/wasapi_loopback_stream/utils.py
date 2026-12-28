@@ -85,15 +85,12 @@ def Audio_Query_Period_Frames(client_ptr: ctypes.c_void_p, sample_rate: int) -> 
             [ctypes.POINTER(ctypes.c_int64), ctypes.POINTER(ctypes.c_int64)],
             [ctypes.byref(def_hns), ctypes.byref(min_hns)],
         )
-        period_ms = (
-            float(def_hns.value)
-            * WasapiLoopbackConstants.HNS_TO_NS
-            * WasapiLoopbackConstants.NS_TO_SEC
-            * DspConstants.MS_PER_SEC
+        period_s = (
+            float(def_hns.value) / WasapiLoopbackConstants.HNS_PER_SEC
             if hr_p >= 0 and def_hns.value > 0
-            else WasapiLoopbackConstants.DEFAULT_PERIOD_MS
+            else WasapiLoopbackConstants.DEFAULT_PERIOD_MS / DspConstants.MS_PER_SEC
         )
-        est = round((period_ms / DspConstants.MS_PER_SEC) * float(sample_rate))
+        est = round(period_s * float(sample_rate))
         return max(WasapiLoopbackConstants.MIN_PERIOD_FRAMES, est)
     except Exception:
         return WasapiLoopbackConstants.MIN_PERIOD_FRAMES
