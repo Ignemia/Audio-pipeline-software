@@ -4,6 +4,30 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 
 ---
 
+## Open and Deferred Defects
+
+| Defect | Severity | Status | Problem |
+| :--- | :--- | :--- | :--- |
+| `KD-068` | Critical | Open | A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock) |
+| `KD-069` | Critical | Open | The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound |
+| `KD-070` | Critical | Open | One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges |
+| `KD-071` | Critical | Open | The Windows Output Buffer Holds Only 20 ms and Its Holes Are Never Counted |
+| `KD-072` | High | Open | A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice |
+| `KD-073` | High | Open | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
+| `KD-074` | High | Open | The Output Skips Queued Sound Without a Blend After a Stall |
+| `KD-075` | High | Open | Windows 11 May Slow the App's Timers While Its Window Is Hidden |
+| `KD-076` | High | Open | The Compressor Raises the Voice After the Limiter, and the Output Cuts the Peaks Off |
+| `KD-077` | Medium | Open | A Failed Block in a Node Is Replaced by the Raw Input Without a Fade or the Right Delay |
+| `KD-078` | Medium | Open | Key and Mouse Clicks Pass While the Speech Gate Is Open |
+| `KD-008` | Low | Deferred | Low-Rate (8/16 kHz) Microphones: Output Sink Start-Up Excursion and Extra Latency With Long Blocks |
+| `KD-009` | Low | Deferred | Output Sink Start-Up and Stall Transients (Drift Excursion, Slow Settling, ~15 ms Stall Tolerance) |
+| `KD-061` | Medium | Open | Echo Canceller Resets Itself on the New Test Speech in the Closed-Loop Test |
+| `KD-063` | Very Low | Deferred | Room Noise Gets Past Inworld Behind the Gates |
+| `KD-064` | Low | Deferred | Inworld Answers Late a Few Times After It Starts |
+| `KD-067` | High | Open | The Total Delay Is Too Long, Mostly Because Silero Needs a Long Lookahead |
+
+---
+
 ## 🎯 Open-Speaker Echo Handling Progress Tracker (`MicInputNode` Gain Ladder)
 
 Because live speaker-to-mic loop stability improves monotonically as we fix clock drift, delay lockup, howling protection, and residual suppression, progress on `KD-001` and `KD-002` is benchmarked against the **maximum `Mic Input` gain (`trim`)** at which open-speaker monitoring handles echo cleanly without feedback runaway:
@@ -297,6 +321,211 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ---
 
+### `KD-008` — Low-Rate (8/16 kHz) Microphones: Output Sink Start-Up Excursion and Extra Latency With Long Blocks
+
+- **Status**: `Deferred` until Phase 5 is complete (user, 2026-12-09). Mitigated 2026-12-09: the chunked push removed the constant dropouts (plan m21 §12 V1, T-HOS-07).
+- **Severity**: `Low` (no dropouts in simulation; brief pitch drift after start, a few ms of extra latency, not yet checked on hardware)
+- **Component**: `HardwareOutputStreamService` (`src/audio/hardware_output_stream_service/`), `FillLevelDriftController` (`src/dsp_math/fill_level_drift_controller/`), `MasterOutputConstants.TARGET_FILL_MS`
+- **Reported During**: Task 21-002A verification (2026-12-09)
+
+#### Observed Behavior
+- A 16 kHz or 8 kHz mic is upsampled to the engine rate, so 384–1536 samples reach the output sink per engine block. In simulation, 768–1536-sample blocks start with a 1.5–5k ppm drift excursion that settles in 10–20 s. With 384-sample blocks, the live run started at −3000 ppm and settled within 10 s.
+- The loop holds the pre-push fill at 20 ms, so the average latency grows by about half a block (up to +16 ms with 1536-sample blocks).
+- No live test with a real Bluetooth Hands-Free or other low-rate mic yet.
+
+#### Technical Root-Cause Hypotheses
+1. Priming cannot know the producer phase, so the loop starts up to half a block off target and the 0.25 Hz acquisition bandwidth turns that into an integrator excursion.
+2. The 20 ms target does not scale with the block length.
+
+#### Workaround
+- Use a 48 kHz / 44.1 kHz mic, or a 64/128-sample buffer with a 16 kHz mic.
+
+#### Planned Resolution Path
+- After Phase 5: live test with Bluetooth HFP mics (Test Case 20 step 10), scale the priming level and target with the push length, and re-measure with the fill estimator of `KD-010` (resolved 2026-12-09).
+
+---
+
+### `KD-009` — Output Sink Start-Up and Stall Transients (Drift Excursion, Slow Settling, ~15 ms Stall Tolerance)
+
+- **Status**: `Deferred` until Phase 5 is complete (user, 2026-12-09). Mitigated 2026-12-09 by the `loopback_clock_sync.md` §4 guards (plan m21 §12 V7, T-HOS-09 – T-HOS-12).
+- **Severity**: `Low` (no audible artefacts measured; slight pitch drift for seconds after a start or a hiccup, and a short dropout after a long DSP stall)
+- **Component**: `FillLevelDriftController`, `HardwareOutputStreamService`, `MasterOutputConstants.TARGET_FILL_MS`
+- **Reported During**: Task 21-002A verification (2026-12-09)
+
+#### Observed Behavior
+- Live (WASAPI shared, Steam Streaming Speakers → Steam Streaming Microphone): the start-up drift excursion is −850 ppm with 128-sample pushes and −3000 ppm with 384-sample pushes, settling within ~10 s.
+- Simulation: a 150 ms device stall winds the integrator by ~350 ppm, which decays over ~10 s.
+- With the 20 ms target, a DSP-worker stall longer than ~15 ms (GIL, scheduling) causes a 10–20 ms dropout that recovers in one device period.
+
+#### Technical Root-Cause Hypotheses
+1. The 0.25 Hz acquisition bandwidth turns any priming offset into an integrator excursion that the 0.05 Hz loop then unwinds slowly.
+2. The integrator keeps integrating while the device is stalled (no conditional integration).
+3. The 20 ms target (plan decision A5) leaves ~15 ms of stall tolerance; more costs latency.
+
+#### Workaround
+- None needed for speech. Avoid heavy CPU load on the server while streaming.
+
+#### Planned Resolution Path
+- After Phase 5: P-only acquisition or conditional integration, a target calibrated per device period and push length, and a latency/tolerance decision on the 20 ms target. Re-measure with the fill estimator of `KD-010` (resolved 2026-12-09).
+
+---
+
+### `KD-061` — Echo Canceller Resets Itself on the New Test Speech in the Closed-Loop Test
+
+- **Status**: `Open` (2026-12-21)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_nodes/aec/echo_cancellation_node/`, `tests/test_dsp/test_aec_closed_loop.py`
+- **Reported During**: replacing the old test recording with the six `tests/samples/speaker_*_48k.wav` clips, 2026-12-21
+
+#### Observed Behavior
+- `test_kd002_continuous_speech_closed_loop_high_snr_and_zero_divergence` asserted `divergence_resets == 0` on the old recording. On the new clean clips (all three speakers, several 7 s windows) the echo canceller resets itself once or twice at trim `0 dB`. The test is marked `xfail` until this is understood.
+- The first closed-loop test (`+5 dB` trim, gate and AEC silence the feedback) passes on the new clips.
+
+#### Technical Root Cause
+- Not investigated yet. The new clips are louder and have no long pauses, so the old tuning may sit too close to the divergence check.
+
+#### Resolution
+- Open. Find what triggers the reset, then remove the `xfail` mark.
+
+---
+
+### `KD-063` — Room Noise Gets Past Inworld Behind the Gates
+
+- **Status**: `Deferred` (2026-12-22, maintainer decision: works well enough; fix it in the Rust rewrite, and only if it is still there)
+- **Severity**: `Very Low`
+- **Component**: `src/dsp_nodes/denoise/`, `src/dsp_inference/inworld_hop_handler/`, order of the chain
+- **Reported During**: manual test of M16 with Inworld, 2026-12-22
+
+#### Observed Behavior
+- Quiet static behind and just after words, mostly in the first 3 seconds after the speech gate opens. DPDFNet-8 in the same chain does not show it.
+
+#### Technical Root Cause
+- Inworld learns what background noise is from the pauses between words. The noise gate and the speech gate cut those pauses, so it keeps the room noise as part of the voice. The compressor and the output gain then raise what is left to about -39 dBFS.
+- Not the cause: dropouts, late blocks or clearing the model memory. An offline replay of the raw track gives the same sound (difference -27 dB), and keeping the memory changes nothing.
+
+| Noise removed (one 19 s recording) | Amount |
+|---|---|
+| Inworld in the chain, 0.5 to 3 s after the gate opens | 6 to 8 dB |
+| Inworld on the untouched microphone signal | mostly 25 to 40 dB |
+| DPDFNet-8 in the chain | about 45 dB or more |
+
+#### Workaround
+- Use DPDFNet-8, or remove the noise gate and put AI Denoise before the speech gate.
+
+#### Planned Resolution Path
+- When the speech gate closes, let the fresh Inworld stream hear up to 1 s of ungated room noise, then rest. In an offline test this removed 11 to 32 dB in the first 3 seconds and 49 dB later.
+- It needs the noise gate off in front of it: with the noise gate on, only 6 to 12 dB in the first 3 seconds.
+- Check it on more voices and rooms first; these numbers come from one recording.
+
+---
+
+### `KD-064` — Inworld Answers Late a Few Times After It Starts
+
+- **Status**: `Deferred` (2026-12-22, maintainer decision: keep it in mind for the Rust rewrite)
+- **Severity**: `Low`
+- **Component**: `src/dsp_nodes/denoise/inworld_engine/`, `src/dsp_inference/inworld_child_main/`
+- **Reported During**: live Inworld test (`tests/validation/test_m16_inworld_live.py`, run by hand with `RA_LIVE_GPU=1`), 2026-12-22
+
+#### Observed Behavior
+- In the first 6 seconds after Inworld starts, one block comes late about every 2 seconds. After that it runs clean (half of the blocks are ready within 6.2 to 6.5 ms).
+- AI Denoise plays the fail policy for a late block: the untouched microphone, or silence. The live test failed on it several times (2 late blocks) and passed once later the same day.
+
+#### Technical Root-Cause Hypotheses
+- Unknown. The code before the M16 review shows the same pattern, so it is not a regression. It is probably the short graphics card stall seen earlier.
+
+#### Workaround
+- None needed: it is over a few seconds after the start.
+
+#### Planned Resolution Path
+- Look for the cause in the Rust port, where the child process and its warm-up are written anew. A longer warm-up is the first thing to try.
+
+---
+
+### `KD-067` — The Total Delay Is Too Long, Mostly Because Silero Needs a Long Lookahead
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `High` (every user hears it as late voice or lips out of sync; the default chain is far above the agreed 80-160 ms)
+- **Component**: `src/dsp_nodes/speech_gate/` (`SileroVadRunner`, `VadInferenceWorker`, `SpeechDecisionEngine`), chain order in `DefaultSettingsFactory`, `src/dsp_nodes/denoise/`
+- **Reported During**: user report after the **Total delay** display was added, 2026-12-28
+
+#### Observed Behavior
+- The status bar showed about `226 ms` with the default chain (48 kHz, buffer 512). It did not count the `10.7 ms` of Echo Cancellation then, so the total of that run is about `237 ms`.
+- That was a test copy with silent stand-ins for the audio devices. Real devices come on top. A microphone counts with what its driver reports if that is more than one block (about `22 ms` measured for a WASAPI microphone, `DSP_SPECIFICATION.md` section 13). A virtual cable adds its output buffer (target `20 ms`) and the delay of the device.
+- The speech gate still warns that word starts may be clipped, although it holds the voice back for `120 ms`.
+
+#### Expected Behavior
+- `80-160 ms` from the microphone to the virtual input, and at most `80 ms` for all lookaheads together with the fastest options (user decision, 2026-12-08).
+- Word starts are not cut. A longer delay is better than a cut word (user decision, 2026-12-08).
+- Silero stays the detector until the in-house model (Task 13-002) is trained.
+
+#### Where the Delay Comes From
+
+| Part | Delay | Source |
+| :--- | ---: | :--- |
+| Microphone block | `10.7 ms` | 512 samples |
+| Noise gate lookahead | `20.0 ms` | default setting |
+| Echo Cancellation | `10.7 ms` | default settings: hop buffer `128` samples, overlap `384` |
+| **Speech gate lookahead** | **`120.0 ms`** | default setting |
+| **AI Denoise (DPDFNet)** | **`70.7 ms`** | model `50.0`, hop `10.0`, block `10.7` |
+| Limiter lookahead | `1.6 ms` | default setting |
+| Computing | about `3 ms` | varies |
+| **Total** | **about `237 ms`** | sum of the rows, with silent stand-ins |
+
+#### Technical Root Cause
+1. **Two waits run one after the other.** The default chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> ...`. The voice waits for the detector first, and only then enters the denoiser, where it waits again.
+2. **Silero decides only every `32 ms`.** The model accepts exactly 512 new samples at 16 kHz. A word that starts just after a step waits for a whole further step.
+3. **Minimum Speech Time is `40 ms`** (`onsetMs`), which costs one more step, `32 ms`, than `0`. The research note (`docs/dsp_research/neural_vad_gate.md`, C3) asked for `0` with neural detectors, but the user approved `40` on 2026-12-08 against finger snaps and key clicks (`DSP_SPECIFICATION.md` section 13).
+4. **Silero needs to hear part of the word.** Even without the two points above it is rarely sure within `60 ms`. No setting makes Silero alone work with a lookahead of `20-40 ms`.
+
+Computing time is not the cause: one Silero step takes `0.13-0.36 ms`.
+
+#### Measurements (2026-12-28, offline)
+278 word starts after at least `0.3 s` of silence (LibriSpeech dev-clean with word alignments), the same with MUSAN noise at `10 dB` SNR, and 31 minutes of MUSAN noise alone. The open threshold of each variant was raised until it opened on noise no more often than today (`1.0` per minute), so the rows are comparable.
+
+| How Silero runs | Threshold | Median reaction (clean / noisy) | In time at `80 ms` | at `100 ms` | at `120 ms` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **Today**: every `32 ms`, Minimum Speech Time `40` | `0.50` | `115 / 124 ms` | `2 / 1 %` | `18 / 12 %` | `64 / 48 %` |
+| Every `32 ms`, Minimum Speech Time `0` | `0.63` | `86 / 96 ms` | `42 / 28 %` | `76 / 60 %` | `90 / 80 %` |
+| Four staggered copies, one every `8 ms` | `0.74` | `78 / 84 ms` | `57 / 46 %` | `82 / 74 %` | `91 / 87 %` |
+| **One copy that also looks every `8 ms`** | `0.69` | `76 / 84 ms` | `63 / 46 %` | `84 / 74 %` | `92 / 87 %` |
+
+- The last variant keeps one running memory, updated every `32 ms`, and uses it for three extra looks at the newest 512 samples in between. It costs four steps instead of one per `32 ms`, about 2 to 5 % of one processor core.
+- Keyboard typing and mouse clicks (80 ESC-50 clips, 6.7 minutes) did not open these variants more often than today: 3 openings or fewer against 4. The sample is small.
+- Limits: the detector was measured alone, without the level condition, the probability smoothing (`smoothMs`, `20 ms`) and the noise gate, which can add delay. The word starts come from automatic alignments, which can lie before the first audible sound. Compare the rows with each other; do not read a row as the share of words that sound cut.
+
+#### Workaround
+- Lower **Lookahead** in the speech gate. Every millisecond comes straight off the total delay, but more word starts are cut.
+- Minimum Speech Time `20 ms`, the lowest value (with Silero it acts like `0`), with an open threshold of `0.63` allows about `90 ms` lookahead with nearly the same protection as today (`60 / 44 %` in time against `64 / 48 %`), which saves `30 ms`. Not yet tried with a real microphone; short noises (`KD-018`) must be listened for.
+
+#### Planned Resolution Path
+Nothing is approved yet. Each step needs its research note and an approved plan.
+
+| Step | Change | Expected total |
+| :--- | :--- | ---: |
+| 1 | **Let the waits overlap**: decide where the speech gate is now, but mute after AI Denoise. The denoiser's `70.7 ms` then count as lookahead. Protection stays the same with `50 ms` of own lookahead. | about `167 ms` |
+| 2 | **Ask Silero every `8 ms`**, without Minimum Speech Time and with a higher threshold. Lookahead `20 ms`; more word starts in time than today (`77 / 61 %` against `64 / 48 %`). | about `137 ms` |
+| 3 | **Check the noise gate's `20 ms`**: let the speech detector listen before it, so that this delay counts as lookahead too. | about `117 ms` |
+
+Each total includes the steps above it. They are calculated from the table above, not measured, and exclude the output buffer and device delay of the virtual cable, and what a real microphone takes above one block.
+
+Steps 1 and 2 are the recommended pair, but they may not be enough. With the `20 ms` output buffer they come to about `157 ms`, only `3 ms` under the limit of `160 ms`, before any device delay. With a microphone that takes `22 ms`, like the WASAPI one above, it is about `168 ms`, over the limit. Step 3 would bring that to about `148 ms`, still without the delay of the cable's device.
+
+Step 2 drops Minimum Speech Time and with it the protection of root cause 3. Typing and mouse clicks were measured (see above), finger snaps were not.
+
+To settle in the plan:
+- The denoiser rests while the speech gate before it is closed (`IUpstreamGateAware`). With the mute after it, it would either run all the time or need another way to rest and wake early enough.
+- Without AI Denoise in the chain there is nothing to overlap with. The gate then needs about `90 ms` of its own lookahead, with a total near `136 ms` before the output buffer.
+- Users can reorder the chain, so the gate has to work out its lookahead from the delay that really follows it.
+- Smoothing and hysteresis have to be tuned again for one decision every `8 ms`.
+
+Rejected: opening at once on any sound and closing when Silero disagrees. It needs no lookahead, but lets the start of every key press and click through, which the gate exists to stop.
+
+**Accepted when**: the default chain shows at most `160 ms` with a real virtual cable, no more word starts are cut than today on the recordings above and on the user's own voice, and typing, clicks and noise open the gate no more often than today.
+
+---
+
+## Resolved Defects
+
 ### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above Stable Input Gain Ceiling (`input -> aec`)
 
 - **Status**: `Resolved` (code complete and automatically verified 2026-12-12 in M11.2 Steps 1–4; live `-6.0 dB` verified; the live `0.0 dB` / `+10 dB` speaker check is in `BACKLOG.md`, as `KD-005` did with TC26)
@@ -368,7 +597,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-003` — `AudioPipelineService.m_reset_all_nodes()` Does Not Reset Audition Shadow Clones
 
-- **Status**: `Resolved (M11.2 Step 4)`
+- **Status**: `Resolved` (M11.2 Step 4)
 - **Severity**: `Low`
 - **Component**: `AudioPipelineService` (`src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`)
 - **Reported During**: S4.2 refactor audit (2026-12-02)
@@ -387,7 +616,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-004` — Live Parameter Changes From HTTP Threads Race the DSP Worker (Limiter `lookahead`/`holdMs`/`reactionMode`, AEC `tailMs`)
 
-- **Status**: `Resolved (M12 Task 12-002B Part 3a)`
+- **Status**: `Resolved` (M12 Task 12-002B Part 3a)
 - **Severity**: `High` (the DSP worker thread died silently; the engine kept reporting `RUNNING` with no audio output)
 - **Component**: `AudioNode` parameter setters called from `GraphController.m_update_node` / `SettingsRuntimeHydrator.m_hydrate_runtime` against live nodes; `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`), `SlidingWindowMin` (`src/dsp_math/sliding_window_min/sliding_window_min.py`), `PbfdafEchoCanceller` (`src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py`), `AudioEngineService.__m_dsp_worker_loop` (`src/audio/audio_engine_service/audio_engine_service.py`)
 - **Reported During**: M12 Task 12-002B Part 3 research (2026-12-03), found by stress-probing the live HTTP API while audio flowed
@@ -428,7 +657,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-005` — Live Limiter `lookahead`/`holdMs`/`reactionMode` Change Lets Peaks Through the Ceiling
 
-- **Status**: `Resolved (M12 Task 12-002B Part 3b)`; live hardware re-test deferred to `BACKLOG.md` (MANUAL_TESTING_PLAN.md Test Case 26 part D, M12 finished 2026-12-13)
+- **Status**: `Resolved` (M12 Task 12-002B Part 3b); live hardware re-test deferred to `BACKLOG.md` (MANUAL_TESTING_PLAN.md Test Case 26 part D, M12 finished 2026-12-13)
 - **Severity**: `High` (output reached `+4.7 .. +6.2 dBTP` against a `-1.0 dBTP` ceiling, i.e. above digital full scale)
 - **Component**: `LimiterGeometryCoordinator.m_reconfigure_windows` (`src/dsp_output_controls/limiter_geometry_coordinator/limiter_geometry_coordinator.py`), `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`), `PeakLimiterNode` (`src/dsp_nodes/limiter/peak_limiter_node/peak_limiter_node.py`)
 - **Reported During**: M12 Task 12-002B Part 3 research (2026-12-03), measured single-threaded with no race
@@ -452,7 +681,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-006` — Monitor Output Target Selection Is Ignored; Live Monitor Always Plays on the OS Default Device
 
-- **Status**: `Fixed (Task 6-004, 2026-12-08); verified live by the user 2026-12-12 (MANUAL_TESTING_PLAN.md Test Case 19)`
+- **Status**: `Resolved` (Task 6-004, 2026-12-08); verified live by the user 2026-12-12 (`MANUAL_TESTING_PLAN.md` Test Case 19)
 - **Severity**: `Medium` (no audio loss, but the setting looks functional and is not; users with headphones and speakers can't keep the monitor off the speakers without changing the Windows default device, which also feeds KD-002)
 - **Component**: `SettingsDevices.vue` (`#cfg-phones`), `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/MonitorRingWorklet.ts`), `wsGlobalPopup.ts`, `pipelineDefaults.ts`
 - **Reported During**: User live hardware check, Global Settings → Monitor Output Target = `Headphones (Sony INZONE H9)` (2026-12-08)
@@ -498,58 +727,9 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ---
 
-### `KD-008` — Low-Rate (8/16 kHz) Microphones: Output Sink Start-Up Excursion and Extra Latency With Long Blocks
-
-- **Status**: `Deferred until Phase 5 is complete` (user, 2026-12-09). Mitigated 2026-12-09: the chunked push removed the constant dropouts (plan m21 §12 V1, T-HOS-07).
-- **Severity**: `Low` (no dropouts in simulation; brief pitch drift after start, a few ms of extra latency, not yet checked on hardware)
-- **Component**: `HardwareOutputStreamService` (`src/audio/hardware_output_stream_service/`), `FillLevelDriftController` (`src/dsp_math/fill_level_drift_controller/`), `MasterOutputConstants.TARGET_FILL_MS`
-- **Reported During**: Task 21-002A verification (2026-12-09)
-
-#### Observed Behavior
-- A 16 kHz or 8 kHz mic is upsampled to the engine rate, so 384–1536 samples reach the output sink per engine block. In simulation, 768–1536-sample blocks start with a 1.5–5k ppm drift excursion that settles in 10–20 s. With 384-sample blocks, the live run started at −3000 ppm and settled within 10 s.
-- The loop holds the pre-push fill at 20 ms, so the average latency grows by about half a block (up to +16 ms with 1536-sample blocks).
-- No live test with a real Bluetooth Hands-Free or other low-rate mic yet.
-
-#### Technical Root-Cause Hypotheses
-1. Priming cannot know the producer phase, so the loop starts up to half a block off target and the 0.25 Hz acquisition bandwidth turns that into an integrator excursion.
-2. The 20 ms target does not scale with the block length.
-
-#### Workaround
-- Use a 48 kHz / 44.1 kHz mic, or a 64/128-sample buffer with a 16 kHz mic.
-
-#### Planned Resolution Path
-- After Phase 5: live test with Bluetooth HFP mics (Test Case 20 step 10), scale the priming level and target with the push length, and re-measure with the fill estimator of `KD-010` (resolved 2026-12-09).
-
----
-
-### `KD-009` — Output Sink Start-Up and Stall Transients (Drift Excursion, Slow Settling, ~15 ms Stall Tolerance)
-
-- **Status**: `Deferred until Phase 5 is complete` (user, 2026-12-09). Mitigated 2026-12-09 by the `loopback_clock_sync.md` §4 guards (plan m21 §12 V7, T-HOS-09 – T-HOS-12).
-- **Severity**: `Low` (no audible artefacts measured; slight pitch drift for seconds after a start or a hiccup, and a short dropout after a long DSP stall)
-- **Component**: `FillLevelDriftController`, `HardwareOutputStreamService`, `MasterOutputConstants.TARGET_FILL_MS`
-- **Reported During**: Task 21-002A verification (2026-12-09)
-
-#### Observed Behavior
-- Live (WASAPI shared, Steam Streaming Speakers → Steam Streaming Microphone): the start-up drift excursion is −850 ppm with 128-sample pushes and −3000 ppm with 384-sample pushes, settling within ~10 s.
-- Simulation: a 150 ms device stall winds the integrator by ~350 ppm, which decays over ~10 s.
-- With the 20 ms target, a DSP-worker stall longer than ~15 ms (GIL, scheduling) causes a 10–20 ms dropout that recovers in one device period.
-
-#### Technical Root-Cause Hypotheses
-1. The 0.25 Hz acquisition bandwidth turns any priming offset into an integrator excursion that the 0.05 Hz loop then unwinds slowly.
-2. The integrator keeps integrating while the device is stalled (no conditional integration).
-3. The 20 ms target (plan decision A5) leaves ~15 ms of stall tolerance; more costs latency.
-
-#### Workaround
-- None needed for speech. Avoid heavy CPU load on the server while streaming.
-
-#### Planned Resolution Path
-- After Phase 5: P-only acquisition or conditional integration, a target calibrated per device period and push length, and a latency/tolerance decision on the 20 ms target. Re-measure with the fill estimator of `KD-010` (resolved 2026-12-09).
-
----
-
 ### `KD-010` — Output Fill Loop Aliases the Device Period When Mic and Device Periods Match (Thinner Safety Margin)
 
-- **Status**: `Resolved 2026-12-09 (simulation-verified; live confirmation in manual Test Case 20 pending)`. Fix: plan `docs/plans/m21_output_fill_estimator_plan.md`, research `docs/dsp_research/output_fill_estimator.md`.
+- **Status**: `Resolved` 2026-12-09 (simulation-verified; live confirmation in manual Test Case 20 pending). Fix: plan `docs/plans/m21_output_fill_estimator_plan.md`, research `docs/dsp_research/output_fill_estimator.md`.
 - **Severity**: `Medium` (no dropouts in simulation, but the minimum post-read margin can fall to ~5 ms)
 - **Component**: `FillLevelDriftController` (`src/dsp_math/fill_level_drift_controller/`), `HardwareOutputStreamService.m_push_block` / `m_audio_callback`
 - **Reported During**: Task 21-002A verification (2026-12-09)
@@ -622,7 +802,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-013` — Unhandled `WinError 10053`/`10054` Tracebacks & Unbounded Keep-Alive Threads on Browser Disconnect
 
-- **Status**: `Resolved (2026-12-10)`
+- **Status**: `Resolved` (2026-12-10)
 - **Severity**: `Low` (stderr noise and lingering idle worker threads; server process stayed up and continued serving new connections)
 - **Component**: `SimplyVoiceHttpRequestHandler` (`src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py`), `HttpControlServerService` (`src/api/http_control_server_service/http_control_server_service.py`), `HttpServerConstants` (`src/api/http_server_constants/http_server_constants.py`)
 - **Reported During**: Workbench PC live run (`main.py -w 8765 -hl --test-env`, Windows + Zen Browser, 2026-12-10)
@@ -641,6 +821,8 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Overrode `SimplyVoiceHttpRequestHandler.handle_one_request()` (added `"handle_one_request"` to `StandardsConfig.EXEMPT_STDLIB_OVERRIDES`) to catch `(BrokenPipeError, ConnectionAbortedError, ConnectionResetError, TimeoutError)` and set `self.close_connection = True` silently.
 - Set `self.close_connection = True` on exception paths in `do_GET`, `do_POST`, `do_PUT`, `do_DELETE`, `do_HEAD`, `do_OPTIONS`, and `m_send_bytes_response`, and added `Cache-Control: no-cache, no-store, must-revalidate` to `do_HEAD`.
 - Verified by regression tests in `tests/test_api/test_server.py` (`test_abrupt_keep_alive_disconnect_emits_no_stderr_traceback`, `test_idle_keep_alive_connection_times_out_cleanly`, `test_handler_disconnect_and_write_failure_close_connection`, and `HEAD` no-store check).
+
+---
 
 ### `KD-014` — Wildcard `Access-Control-Allow-Origin: *` on REST, Monitor PCM and Static Responses
 
@@ -683,6 +865,8 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Tests: `tests/test_audio/test_buffer_size_presets.py` and `tests/integration/test_buffer_size_auto_match_integration.py`. The integration test runs the full default chain at `512` and `8192` and checks for zero overruns.
 - **Landing note**: the fix was first committed on 2026-12-10 on the local worktree branch `feat/buffer-size-slider`. It was never merged or pushed, so the workbench PC still had only the 3 old options after pulling. On 2026-12-12 the commit was rebased onto `main` with regenerated deck data and webapp build, and then pushed (`5d80212d`).
 
+---
+
 ### `KD-016` — Speech Gate Silently Runs the Loudness Heuristic When the Silero Model Is Missing
 
 - **Status**: `Resolved` (2026-12-20). Setup is automated by `setup.ps1` / `setup.sh` (2026-12-12), and the node card and popup now show when a fallback detector runs. The Visual C++ runtime check on the workbench PC still needs the maintainer's hardware (backlog).
@@ -708,7 +892,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-017` — Backend Does Not Recover When the Microphone Is Unplugged and Plugged Back In
 
-- **Status**: `Fixed` (2026-12-12). Manual hardware test (Test Case 25) deferred to [`BACKLOG.md`](./BACKLOG.md).
+- **Status**: `Resolved` (2026-12-12). Manual hardware test (Test Case 25) deferred to [`BACKLOG.md`](./BACKLOG.md).
 - **Severity**: `High` (all processing stops until the app is restarted)
 - **Component**: `AudioEngineService` input stream (`src/audio/audio_engine_service/`), `SoundDeviceManagedStream`, `DeviceDiscoveryService` (PortAudio device list), `OutputReconnectSupervisor` (reconnect thread, output side only)
 - **Reported During**: User report, 2026-12-12
@@ -1647,25 +1831,6 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
-### `KD-061` — Echo Canceller Resets Itself on the New Test Speech in the Closed-Loop Test
-
-- **Status**: `Open` (2026-12-21)
-- **Severity**: `Medium`
-- **Component**: `src/dsp_nodes/aec/echo_cancellation_node/`, `tests/test_dsp/test_aec_closed_loop.py`
-- **Reported During**: replacing the old test recording with the six `tests/samples/speaker_*_48k.wav` clips, 2026-12-21
-
-#### Observed Behavior
-- `test_kd002_continuous_speech_closed_loop_high_snr_and_zero_divergence` asserted `divergence_resets == 0` on the old recording. On the new clean clips (all three speakers, several 7 s windows) the echo canceller resets itself once or twice at trim `0 dB`. The test is marked `xfail` until this is understood.
-- The first closed-loop test (`+5 dB` trim, gate and AEC silence the feedback) passes on the new clips.
-
-#### Technical Root Cause
-- Not investigated yet. The new clips are louder and have no long pauses, so the old tuning may sit too close to the divergence check.
-
-#### Resolution
-- Open. Find what triggers the reset, then remove the `xfail` mark.
-
----
-
 ### `KD-062` — Wires Miss Their Sockets After a Card Changes Side
 
 - **Status**: `Resolved` (2026-12-22)
@@ -1682,58 +1847,6 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 #### Resolution
 - Sockets jump to their edge. Only their colour and glow are animated.
 - Tests: checked with screenshots of a fresh full chain and after **+ Add Filter**.
-
----
-
-### `KD-063` — Room Noise Gets Past Inworld Behind the Gates
-
-- **Status**: `Deferred` (2026-12-22, maintainer decision: works well enough; fix it in the Rust rewrite, and only if it is still there)
-- **Severity**: `Very Low`
-- **Component**: `src/dsp_nodes/denoise/`, `src/dsp_inference/inworld_hop_handler/`, order of the chain
-- **Reported During**: manual test of M16 with Inworld, 2026-12-22
-
-#### Observed Behavior
-- Quiet static behind and just after words, mostly in the first 3 seconds after the speech gate opens. DPDFNet-8 in the same chain does not show it.
-
-#### Technical Root Cause
-- Inworld learns what background noise is from the pauses between words. The noise gate and the speech gate cut those pauses, so it keeps the room noise as part of the voice. The compressor and the output gain then raise what is left to about -39 dBFS.
-- Not the cause: dropouts, late blocks or clearing the model memory. An offline replay of the raw track gives the same sound (difference -27 dB), and keeping the memory changes nothing.
-
-| Noise removed (one 19 s recording) | Amount |
-|---|---|
-| Inworld in the chain, 0.5 to 3 s after the gate opens | 6 to 8 dB |
-| Inworld on the untouched microphone signal | mostly 25 to 40 dB |
-| DPDFNet-8 in the chain | about 45 dB or more |
-
-#### Workaround
-- Use DPDFNet-8, or remove the noise gate and put AI Denoise before the speech gate.
-
-#### Planned Resolution Path
-- When the speech gate closes, let the fresh Inworld stream hear up to 1 s of ungated room noise, then rest. In an offline test this removed 11 to 32 dB in the first 3 seconds and 49 dB later.
-- It needs the noise gate off in front of it: with the noise gate on, only 6 to 12 dB in the first 3 seconds.
-- Check it on more voices and rooms first; these numbers come from one recording.
-
----
-
-### `KD-064` — Inworld Answers Late a Few Times After It Starts
-
-- **Status**: `Deferred` (2026-12-22, maintainer decision: keep it in mind for the Rust rewrite)
-- **Severity**: `Low`
-- **Component**: `src/dsp_nodes/denoise/inworld_engine/`, `src/dsp_inference/inworld_child_main/`
-- **Reported During**: live Inworld test (`tests/validation/test_m16_inworld_live.py`, run by hand with `RA_LIVE_GPU=1`), 2026-12-22
-
-#### Observed Behavior
-- In the first 6 seconds after Inworld starts, one block comes late about every 2 seconds. After that it runs clean (half of the blocks are ready within 6.2 to 6.5 ms).
-- AI Denoise plays the fail policy for a late block: the untouched microphone, or silence. The live test failed on it several times (2 late blocks) and passed once later the same day.
-
-#### Technical Root-Cause Hypotheses
-- Unknown. The code before the M16 review shows the same pattern, so it is not a regression. It is probably the short graphics card stall seen earlier.
-
-#### Workaround
-- None needed: it is over a few seconds after the start.
-
-#### Planned Resolution Path
-- Look for the cause in the Rust port, where the child process and its warm-up are written anew. A longer warm-up is the first thing to try.
 
 ---
 
@@ -1756,6 +1869,8 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ----
 
+---
+
 ### `KD-066` — A Background Service Can Run Twice After a Restart
 
 - **Status**: `Resolved` (2026-12-22)
@@ -1774,95 +1889,12 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
-### `KD-067` — The Total Delay Is Too Long, Mostly Because Silero Needs a Long Lookahead
-
-- **Status**: `Open` (2026-12-28)
-- **Severity**: `High` (every user hears it as late voice or lips out of sync; the default chain is far above the agreed 80-160 ms)
-- **Component**: `src/dsp_nodes/speech_gate/` (`SileroVadRunner`, `VadInferenceWorker`, `SpeechDecisionEngine`), chain order in `DefaultSettingsFactory`, `src/dsp_nodes/denoise/`
-- **Reported During**: user report after the **Total delay** display was added, 2026-12-28
-
-#### Observed Behavior
-- The status bar showed about `226 ms` with the default chain (48 kHz, buffer 512). It did not count the `10.7 ms` of Echo Cancellation then, so the total of that run is about `237 ms`.
-- That was a test copy with silent stand-ins for the audio devices. Real devices come on top. A microphone counts with what its driver reports if that is more than one block (about `22 ms` measured for a WASAPI microphone, `DSP_SPECIFICATION.md` section 13). A virtual cable adds its output buffer (target `20 ms`) and the delay of the device.
-- The speech gate still warns that word starts may be clipped, although it holds the voice back for `120 ms`.
-
-#### Expected Behavior
-- `80-160 ms` from the microphone to the virtual input, and at most `80 ms` for all lookaheads together with the fastest options (user decision, 2026-12-08).
-- Word starts are not cut. A longer delay is better than a cut word (user decision, 2026-12-08).
-- Silero stays the detector until the in-house model (Task 13-002) is trained.
-
-#### Where the Delay Comes From
-
-| Part | Delay | Source |
-| :--- | ---: | :--- |
-| Microphone block | `10.7 ms` | 512 samples |
-| Noise gate lookahead | `20.0 ms` | default setting |
-| Echo Cancellation | `10.7 ms` | default settings: hop buffer `128` samples, overlap `384` |
-| **Speech gate lookahead** | **`120.0 ms`** | default setting |
-| **AI Denoise (DPDFNet)** | **`70.7 ms`** | model `50.0`, hop `10.0`, block `10.7` |
-| Limiter lookahead | `1.6 ms` | default setting |
-| Computing | about `3 ms` | varies |
-| **Total** | **about `237 ms`** | sum of the rows, with silent stand-ins |
-
-#### Technical Root Cause
-1. **Two waits run one after the other.** The default chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> ...`. The voice waits for the detector first, and only then enters the denoiser, where it waits again.
-2. **Silero decides only every `32 ms`.** The model accepts exactly 512 new samples at 16 kHz. A word that starts just after a step waits for a whole further step.
-3. **Minimum Speech Time is `40 ms`** (`onsetMs`), which costs one more step, `32 ms`, than `0`. The research note (`docs/dsp_research/neural_vad_gate.md`, C3) asked for `0` with neural detectors, but the user approved `40` on 2026-12-08 against finger snaps and key clicks (`DSP_SPECIFICATION.md` section 13).
-4. **Silero needs to hear part of the word.** Even without the two points above it is rarely sure within `60 ms`. No setting makes Silero alone work with a lookahead of `20-40 ms`.
-
-Computing time is not the cause: one Silero step takes `0.13-0.36 ms`.
-
-#### Measurements (2026-12-28, offline)
-278 word starts after at least `0.3 s` of silence (LibriSpeech dev-clean with word alignments), the same with MUSAN noise at `10 dB` SNR, and 31 minutes of MUSAN noise alone. The open threshold of each variant was raised until it opened on noise no more often than today (`1.0` per minute), so the rows are comparable.
-
-| How Silero runs | Threshold | Median reaction (clean / noisy) | In time at `80 ms` | at `100 ms` | at `120 ms` |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| **Today**: every `32 ms`, Minimum Speech Time `40` | `0.50` | `115 / 124 ms` | `2 / 1 %` | `18 / 12 %` | `64 / 48 %` |
-| Every `32 ms`, Minimum Speech Time `0` | `0.63` | `86 / 96 ms` | `42 / 28 %` | `76 / 60 %` | `90 / 80 %` |
-| Four staggered copies, one every `8 ms` | `0.74` | `78 / 84 ms` | `57 / 46 %` | `82 / 74 %` | `91 / 87 %` |
-| **One copy that also looks every `8 ms`** | `0.69` | `76 / 84 ms` | `63 / 46 %` | `84 / 74 %` | `92 / 87 %` |
-
-- The last variant keeps one running memory, updated every `32 ms`, and uses it for three extra looks at the newest 512 samples in between. It costs four steps instead of one per `32 ms`, about 2 to 5 % of one processor core.
-- Keyboard typing and mouse clicks (80 ESC-50 clips, 6.7 minutes) did not open these variants more often than today: 3 openings or fewer against 4. The sample is small.
-- Limits: the detector was measured alone, without the level condition, the probability smoothing (`smoothMs`, `20 ms`) and the noise gate, which can add delay. The word starts come from automatic alignments, which can lie before the first audible sound. Compare the rows with each other; do not read a row as the share of words that sound cut.
-
-#### Workaround
-- Lower **Lookahead** in the speech gate. Every millisecond comes straight off the total delay, but more word starts are cut.
-- Minimum Speech Time `20 ms`, the lowest value (with Silero it acts like `0`), with an open threshold of `0.63` allows about `90 ms` lookahead with nearly the same protection as today (`60 / 44 %` in time against `64 / 48 %`), which saves `30 ms`. Not yet tried with a real microphone; short noises (`KD-018`) must be listened for.
-
-#### Planned Resolution Path
-Nothing is approved yet. Each step needs its research note and an approved plan.
-
-| Step | Change | Expected total |
-| :--- | :--- | ---: |
-| 1 | **Let the waits overlap**: decide where the speech gate is now, but mute after AI Denoise. The denoiser's `70.7 ms` then count as lookahead. Protection stays the same with `50 ms` of own lookahead. | about `167 ms` |
-| 2 | **Ask Silero every `8 ms`**, without Minimum Speech Time and with a higher threshold. Lookahead `20 ms`; more word starts in time than today (`77 / 61 %` against `64 / 48 %`). | about `137 ms` |
-| 3 | **Check the noise gate's `20 ms`**: let the speech detector listen before it, so that this delay counts as lookahead too. | about `117 ms` |
-
-Each total includes the steps above it. They are calculated from the table above, not measured, and exclude the output buffer and device delay of the virtual cable, and what a real microphone takes above one block.
-
-Steps 1 and 2 are the recommended pair, but they may not be enough. With the `20 ms` output buffer they come to about `157 ms`, only `3 ms` under the limit of `160 ms`, before any device delay. With a microphone that takes `22 ms`, like the WASAPI one above, it is about `168 ms`, over the limit. Step 3 would bring that to about `148 ms`, still without the delay of the cable's device.
-
-Step 2 drops Minimum Speech Time and with it the protection of root cause 3. Typing and mouse clicks were measured (see above), finger snaps were not.
-
-To settle in the plan:
-- The denoiser rests while the speech gate before it is closed (`IUpstreamGateAware`). With the mute after it, it would either run all the time or need another way to rest and wake early enough.
-- Without AI Denoise in the chain there is nothing to overlap with. The gate then needs about `90 ms` of its own lookahead, with a total near `136 ms` before the output buffer.
-- Users can reorder the chain, so the gate has to work out its lookahead from the delay that really follows it.
-- Smoothing and hysteresis have to be tuned again for one decision every `8 ms`.
-
-Rejected: opening at once on any sound and closing when Silero disagrees. It needs no lookahead, but lets the start of every key press and click through, which the gate exists to stop.
-
-**Accepted when**: the default chain shows at most `160 ms` with a real virtual cable, no more word starts are cut than today on the recordings above and on the user's own voice, and typing, clicks and noise open the gate no more often than today.
-
----
-
 ## Defect Log Template
 
 ```markdown
 ### `KD-XXX` — Short Descriptive Title
 
-- **Status**: `Open | In Progress | Resolved`
+- **Status**: `Open | In Progress | Deferred | Resolved`
 - **Severity**: `Low | Medium | High | Critical`
 - **Component**: `module/path.py`
 - **Reported During**: `Milestone / Test Case / Date`
