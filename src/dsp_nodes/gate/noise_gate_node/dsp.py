@@ -108,21 +108,21 @@ def Gate_Run_Block(
         else:
             np.multiply(sanitized_buf[:n], gain_buf[:n], out=out_buf[:n])
         Gate_Publish_Telemetry(
-            telemetry,
-            end_state,
-            peak_env_db,
-            state_machine.m_get_current_gain(),
-            active_thresh,
-            active_close,
-            detect_mode,
-            state_machine.m_get_hold_remaining_samples(),
-            sample_rate,
-            state_machine.m_is_open(),
-            amb_floor_db,
-            open_eff,
-            close_eff,
-            floor_tracker.m_is_calibrating(),
-            sidechain_enabled,
+            telemetry=telemetry,
+            end_state=end_state,
+            peak_env_db=peak_env_db,
+            gain_linear=state_machine.m_get_current_gain(),
+            thresh_db=active_thresh,
+            eff_close_thresh_db=active_close,
+            detect_mode=detect_mode,
+            hold_rem_samples=state_machine.m_get_hold_remaining_samples(),
+            sample_rate=sample_rate,
+            is_open=state_machine.m_is_open(),
+            amb_floor_db=amb_floor_db,
+            open_eff=open_eff,
+            close_eff=close_eff,
+            is_calibrating=floor_tracker.m_is_calibrating(),
+            sidechain_enabled=sidechain_enabled,
         )
         return calibrated_pair
     except Exception as exc:

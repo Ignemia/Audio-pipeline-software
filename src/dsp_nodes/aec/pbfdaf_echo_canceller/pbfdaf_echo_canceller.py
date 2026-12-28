@@ -383,16 +383,9 @@ class PbfdafEchoCanceller:
                 + (DspConstants.UNITY - AecConstants.SXX_DECAY) * inst_pow
             )
             self.__m_adapt_shadow(
-                err_bg,
-                echo_bg_spec,
-                x_ordered,
-                inst_pow,
-                step_size,
-                alpha_dtd,
-                dtd,
-                has_ref,
-                e_ref,
-                e_mic,
+                err_bg=err_bg, echo_bg_spec=echo_bg_spec, x_ordered=x_ordered, inst_pow=inst_pow,
+                step_size=step_size, alpha_dtd=alpha_dtd, dtd=dtd, has_ref=has_ref, e_ref=e_ref,
+                e_mic=e_mic,
             )
 
             if (
@@ -417,7 +410,8 @@ class PbfdafEchoCanceller:
                 self.__m_promote_streak = 0
 
             Aec_Project_Non_Amplifying(
-                mic_hop, echo_fg, err_fg, e_err_fg, e_mic, err_out, echo_out, blk
+                mic_hop=mic_hop, echo_fg=echo_fg, err_fg=err_fg, e_err_fg=e_err_fg, e_mic=e_mic,
+                err_out=err_out, echo_out=echo_out, blk=blk,
             )
 
             if (

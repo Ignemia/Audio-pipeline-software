@@ -489,8 +489,9 @@ class EchoCancellationNode(
                         raise RuntimeError(AecConstants.MSG_HOP_QUEUE_LOSS)
 
             Aec_Publish_Active_Telemetry(
-                self.m_telemetry, ref_slice, self.__m_ref_active, aec_on, erle_db, derev_db,
-                self.__m_delay_est, self.__m_dtd, self.__m_pbfdaf, self.__m_post,
+                telemetry=self.m_telemetry, ref_slice=ref_slice, ref_active=self.__m_ref_active,
+                aec_effective=aec_on, erle_db=erle_db, derev_db=derev_db, post=self.__m_post,
+                delay_est=self.__m_delay_est, dtd=self.__m_dtd, pbfdaf=self.__m_pbfdaf,
             )
             return self.__m_switch_fade.m_finish_block(audio_buffer, self.__m_out_buf[:n])
         except Exception as exc:

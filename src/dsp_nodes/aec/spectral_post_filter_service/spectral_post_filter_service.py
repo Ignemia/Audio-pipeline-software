@@ -385,19 +385,19 @@ class SpectralPostFilterService:
                 )
             )
             Aec_Apply_Res_Spectral_Gain(
-                self.__m_psd_err_smooth,
-                self.__m_psd_echo_smooth,
-                self.__m_psd_ref_hold,
-                self.__m_sub_erle,
-                self.__m_r_linear_buf,
-                self.__m_r_eff_buf,
-                self.__m_g_term,
-                self.__m_g_total,
-                self.__m_res_depth_db,
-                gain_floor,
-                use_linear,
-                use_fallback,
-                dtd_active,
+                psd_err_smooth=self.__m_psd_err_smooth,
+                psd_echo_smooth=self.__m_psd_echo_smooth,
+                psd_ref_hold=self.__m_psd_ref_hold,
+                sub_erle=self.__m_sub_erle,
+                r_linear_buf=self.__m_r_linear_buf,
+                r_eff_buf=self.__m_r_eff_buf,
+                g_term=self.__m_g_term,
+                g_total=self.__m_g_total,
+                res_depth_db=self.__m_res_depth_db,
+                gain_floor=gain_floor,
+                use_linear=use_linear,
+                use_fallback=use_fallback,
+                dtd_active=dtd_active,
             )
             if self.__m_post_reset_hold_hops > 0:
                 self.__m_post_reset_hold_hops -= 1

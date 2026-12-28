@@ -43,14 +43,14 @@ class HighPassFilterNode(AudioNode):
             self.__m_config: HpfParameterConfig = HpfParameterConfig()
             self.__m_response_db: tuple[float, float] = (0.0, 0.0)
             self.__m_fader: HighPassSlopeCrossfader = HighPassSlopeCrossfader(
-                sample_rate,
-                HpfConstants.SLOPE_CROSSFADE_MS,
-                HpfConstants.PARAM_SMOOTH_TAU_MS,
-                HpfConstants.RAMP_SUB_BLOCK_SAMPLES,
-                HpfConstants.INITIAL_SCRATCH_CAPACITY,
-                HpfConstants.DEFAULT_CUTOFF_HZ,
-                self.__m_config.m_get_slope().m_get_order_int(),
-                HighPassSosDesigner.BUTTERWORTH_Q,
+                sample_rate=sample_rate,
+                fade_ms=HpfConstants.SLOPE_CROSSFADE_MS,
+                smooth_ms=HpfConstants.PARAM_SMOOTH_TAU_MS,
+                sub_block=HpfConstants.RAMP_SUB_BLOCK_SAMPLES,
+                max_block=HpfConstants.INITIAL_SCRATCH_CAPACITY,
+                cutoff_hz=HpfConstants.DEFAULT_CUTOFF_HZ,
+                order=self.__m_config.m_get_slope().m_get_order_int(),
+                q_eff=HighPassSosDesigner.BUTTERWORTH_Q,
             )
             self.__m_in_buf: np.ndarray = np.zeros(
                 HpfConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32
