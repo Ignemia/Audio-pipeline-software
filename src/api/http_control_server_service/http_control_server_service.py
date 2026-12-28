@@ -56,7 +56,9 @@ class HttpControlServerService:
             self.__m_api_router: ApiRouter | None = api_router
             self.__m_browser_audio_stream: BrowserAudioStreamService | None = browser_audio_stream
             self.__m_recording_controller: IRecordingFileResolver | None = recording_controller
-            self.__m_keep_alive_timeout_s: float = max(0.05, float(keep_alive_timeout_s))
+            self.__m_keep_alive_timeout_s: float = max(
+                HttpServerConstants.MIN_KEEP_ALIVE_TIMEOUT_SECONDS, float(keep_alive_timeout_s)
+            )
             self.__m_telemetry_stream: TelemetryStreamService | None = telemetry_stream
             self.__m_origin_guard: HostOriginGuard | None = origin_guard
             self.__m_vad_hook: VadHookBroadcasterService | None = vad_hook

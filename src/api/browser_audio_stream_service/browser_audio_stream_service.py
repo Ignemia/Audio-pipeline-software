@@ -28,7 +28,7 @@ class BrowserAudioStreamService:
         """Initialize monitor ring buffer, scratch array, and client synchronization."""
         try:
             self.m_sample_rate: int = sample_rate
-            self.__m_chunk_frames: int = max(64, chunk_frames)
+            self.__m_chunk_frames: int = max(AudioStreamConstants.MIN_CHUNK_FRAMES, chunk_frames)
             self.__m_pcm_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
             self.__m_read_scratch: np.ndarray = np.zeros(self.__m_chunk_frames, dtype=np.float32)
             self.__m_silence_bytes: bytes = np.zeros(self.__m_chunk_frames, dtype="<f4").tobytes()

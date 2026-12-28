@@ -12,6 +12,7 @@ class DebugRouteConstants:
     ROUTE_SAMPLE: str = "/api/debug/samples/<capture_id>"
     MARK_MAX_CHARS: int = 500
     DEFAULT_CAPTURE_SECONDS: float = 5.0
+    STATUS_CAPTURE_COUNT: int = 5
     MSG_STATUS: str = "Debug probe status"
     MSG_MARK_REQUIRED: str = f"note is required (1-{MARK_MAX_CHARS} characters)"
     MSG_TAPS_REQUIRED: str = "taps must be a list of node ids (plus optional 'raw')"

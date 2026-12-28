@@ -144,7 +144,9 @@ class DebugController(BaseApiController):
                 "captures": (
                     [
                         self.c_Summary(manifest.m_to_dict())
-                        for manifest in self.__m_capture.m_list_captures()[:5]
+                        for manifest in self.__m_capture.m_list_captures()[
+                            : DebugRouteConstants.STATUS_CAPTURE_COUNT
+                        ]
                     ]
                     if self.__m_capture is not None
                     else None

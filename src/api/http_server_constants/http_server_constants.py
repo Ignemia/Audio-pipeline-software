@@ -9,6 +9,7 @@ class HttpServerConstants:
     DEFAULT_HOST: str = "127.0.0.1"
     DEFAULT_PORT: int = 8765
     KEEP_ALIVE_TIMEOUT_SECONDS: float = 15.0
+    MIN_KEEP_ALIVE_TIMEOUT_SECONDS: float = 0.05
     SHUTDOWN_TIMEOUT_SECONDS: float = 2.0
     SERVER_THREAD_NAME: str = "SimplyVoiceHttpServerThread"
     WEBAPP_REL_DIR: str = "frontend/webapp/dist"

@@ -6,6 +6,7 @@ class AudioStreamConstants:
 
     MONITOR_RING_CAPACITY: int = 32768
     STREAM_CHUNK_FRAMES: int = 256
+    MIN_CHUNK_FRAMES: int = 64
     CHANNEL_COUNT: int = 1
     SAMPLE_FORMAT: str = "f32le"
     CONTENT_TYPE_PCM: str = "application/octet-stream"

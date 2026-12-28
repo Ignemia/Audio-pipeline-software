@@ -4,6 +4,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
+from src.api.model_download_constants import ModelDownloadConstants
 from src.api.model_download_service.enums import ModelDownloadState
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
@@ -78,7 +79,10 @@ class ModelDownloadService:
                 self.__m_errors[model_id] = ""
                 self.__m_loaded.discard(model_id)
                 self.__m_thread = threading.Thread(
-                    target=self.__m_run, args=(spec,), name="SimplyVoiceModelDownload", daemon=True
+                    target=self.__m_run,
+                    args=(spec,),
+                    name=ModelDownloadConstants.THREAD_NAME,
+                    daemon=True,
                 )
                 self.__m_thread.start()
             return ServiceResult.s_Ok(True, self.MSG_STARTED)

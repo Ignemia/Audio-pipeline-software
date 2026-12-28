@@ -33,7 +33,9 @@ class OutputReconnectSupervisor:
         try:
             self.__m_worker: WorkerThread = WorkerThread(thread_name, self.__m_run)
             self.__m_retry_pass: Callable[[], int] = retry_pass
-            self.__m_base_s: float = max(0.01, float(base_interval_s))
+            self.__m_base_s: float = max(
+                OutputRoutingConstants.RECONNECT_MIN_INTERVAL_S, float(base_interval_s)
+            )
             self.__m_max_s: float = max(self.__m_base_s, float(max_interval_s))
             self.__m_wait_s: float = self.__m_base_s
         except Exception as exc:
@@ -52,11 +54,21 @@ class OutputReconnectSupervisor:
             if attempted <= 0:
                 self.__m_wait_s = self.__m_base_s
             else:
-                self.__m_wait_s = min(self.__m_max_s, self.__m_wait_s * 2.0)
+                self.__m_wait_s = self.__m_backed_off()
             return self.__m_wait_s
         except Exception:
-            self.__m_wait_s = min(self.__m_max_s, self.__m_wait_s * 2.0)
+            self.__m_wait_s = self.__m_backed_off()
             return self.__m_wait_s
+        finally:
+            pass
+
+    def __m_backed_off(self) -> float:
+        """Return the present wait stretched by the backoff factor, up to the maximum."""
+        try:
+            stretched = self.__m_wait_s * OutputRoutingConstants.RECONNECT_BACKOFF_FACTOR
+            return min(self.__m_max_s, stretched)
+        except Exception:
+            return self.__m_max_s
         finally:
             pass
 

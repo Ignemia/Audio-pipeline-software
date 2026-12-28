@@ -4,6 +4,7 @@ import threading
 import time
 
 from src.api.sse_client_channel import SseClientChannel
+from src.api.sse_stream_constants import SseStreamConstants
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -112,7 +113,7 @@ class SseClientRegistry:
                     return True
                 if time.monotonic() >= deadline:
                     return False
-                time.sleep(0.005)
+                time.sleep(SseStreamConstants.DRAIN_POLL_S)
         except Exception:
             return False
         finally:
