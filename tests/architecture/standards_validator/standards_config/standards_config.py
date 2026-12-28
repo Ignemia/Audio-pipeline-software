@@ -55,6 +55,21 @@ class StandardsConfig:
         }
     )
 
+    # Build and type-check tools; a library the pages run belongs in the list above.
+    ALLOWED_JS_DEV_DEPS: frozenset[str] = frozenset(
+        {
+            "@types/lodash-es",
+            "@vitejs/plugin-vue",
+            "stylus",
+            "typescript",
+            "vite",
+            "vue-tsc",
+        }
+    )
+
+    # Import paths of the workspace itself (path alias and workspace package).
+    LOCAL_JS_IMPORTS: tuple[str, ...] = ("@shared/", "@simply-voice/shared")
+
     STRICT_PYTHON_ROOTS: tuple[str, ...] = (
         "tests/architecture/standards_validator",
         "src/package_info_base",

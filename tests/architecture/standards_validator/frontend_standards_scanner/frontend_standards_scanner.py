@@ -15,8 +15,20 @@ from tests.architecture.standards_validator.standards_violation import Standards
 class FrontendStandardsScanner:
     """Validates frontend/.vue, .ts, .js, .styl, and package.json rules."""
 
-    __RE_ID_SELECTOR: re.Pattern[str] = re.compile(r"^\s*#[A-Za-z][A-Za-z0-9_-]*")
+    __RE_ID_SELECTOR: re.Pattern[str] = re.compile(r"#([A-Za-z_][A-Za-z0-9_-]*)")
     __RE_CLASS_SELECTOR: re.Pattern[str] = re.compile(r"\.([A-Za-z][A-Za-z0-9_-]*)")
+    __RE_HEX_COLOR: re.Pattern[str] = re.compile(r"(?:[0-9a-fA-F]{3,4}){1,2}")
+    __RE_BLOCK_COMMENT: re.Pattern[str] = re.compile(r"/\*.*?\*/", re.DOTALL)
+    # Quoted text, interpolation and line comments hold no selectors.
+    __RE_NOT_SELECTOR: re.Pattern[str] = re.compile(r"'[^']*'|\"[^\"]*\"|#\{[^}]*\}|//.*")
+    __RE_STYLE_BLOCK: re.Pattern[str] = re.compile(r"<style\b[^>]*>(.*?)</style>", re.DOTALL)
+    __RE_STATIC_CLASS: re.Pattern[str] = re.compile(r"(?<![:\w-])class=\"([^\"]*)\"")
+    __RE_IMPORTS: tuple[re.Pattern[str], ...] = (
+        re.compile(r"^\s*(?:import|export)\b[^'\";=()]*?\bfrom\s*['\"]([^'\"]+)['\"]", re.M),
+        re.compile(r"^\s*import\s*['\"]([^'\"]+)['\"]", re.M),
+        re.compile(r"\b(?:import|require)\s*\(\s*['\"]([^'\"]+)['\"]"),
+    )
+    __CLASS_PREFIXES: tuple[str, ...] = ("ra-", "is-", "has-")
 
     def __init__(self, repo_root: Path | None = None) -> None:
         """Initialize frontend scanner."""
@@ -58,11 +70,16 @@ class FrontendStandardsScanner:
     def __m_check_code_file(
         self, path: Path, violations: list[StandardsViolation]
     ) -> bool:
-        """Check JS/TS/Vue line limit."""
+        """Check JS/TS/Vue line limit, imports of app sources, and Vue classes and styles."""
         ok: bool = True
         try:
             rel = path.relative_to(self.__m_repo_root).as_posix()
-            lines = len(path.read_text(encoding="utf-8").splitlines())
+            text = path.read_text(encoding="utf-8")
+            if "src" in path.relative_to(self.__m_repo_root).parts:
+                ok = self.__m_check_imports(rel, text, violations)
+            if path.suffix == ".vue":
+                ok = self.__m_check_vue(rel, text, violations) and ok
+            lines = len(text.splitlines())
             if lines > StandardsConfig.HARD_FRONTEND_CODE_LINES:
                 violations.append(
                     StandardsViolation(
@@ -101,37 +118,116 @@ class FrontendStandardsScanner:
                     )
                 )
                 ok = False
-            for idx, line in enumerate(raw_lines, start=1):
-                if self.__RE_ID_SELECTOR.match(line):
-                    violations.append(
-                        StandardsViolation(
-                            StandardsRuleId.STYLUS_NAMING,
-                            ViolationSeverity.ERROR,
-                            rel,
-                            idx,
-                            "Do not style by #id selector; use .ra-* classes",
-                        )
-                    )
+            return self.__m_check_selectors(rel, "\n".join(raw_lines), 1, violations) and ok
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_check_selectors(
+        self, rel: str, source: str, first_line: int, violations: list[StandardsViolation]
+    ) -> bool:
+        """Check every selector of Stylus source that starts at first_line of its file."""
+        ok: bool = True
+        try:
+            code = self.__RE_BLOCK_COMMENT.sub(lambda found: "\n" * found[0].count("\n"), source)
+            lines = [self.__RE_NOT_SELECTOR.sub("", line).rstrip() for line in code.splitlines()]
+            filled = [index for index, line in enumerate(lines) if line.strip()]
+            depths = {index: len(lines[index]) - len(lines[index].lstrip()) for index in filled}
+            for position, index in enumerate(filled):
+                line = lines[index]
+                following = filled[position + 1] if position + 1 < len(filled) else index
+                # A rule line opens a block (brace or deeper indent) or continues a selector list.
+                if "{" in line:
+                    line = line.split("{", 1)[0]
+                elif not line.endswith(",") and depths[following] <= depths[index]:
+                    continue
+                number = first_line + index
+                for found in self.__RE_ID_SELECTOR.finditer(line):
+                    if not self.__RE_HEX_COLOR.fullmatch(found[1]):
+                        text = "Do not style by #id selector; use .ra-* classes"
+                        violations.append(self.__m_naming_error(rel, number, text))
+                        ok = False
+                names = [found[1] for found in self.__RE_CLASS_SELECTOR.finditer(line)]
+                ok = self.__m_check_class_names(rel, number, names, violations) and ok
+            return ok
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_check_class_names(
+        self, rel: str, number: int, names: list[str], violations: list[StandardsViolation]
+    ) -> bool:
+        """Report every class name without the ra-, is- or has- prefix."""
+        ok: bool = True
+        try:
+            for name in names:
+                if not name.startswith(self.__CLASS_PREFIXES):
+                    text = f"Class '.{name}' must use .ra-*, .is-*, or .has-*"
+                    violations.append(self.__m_naming_error(rel, number, text))
                     ok = False
-                stripped = line.strip()
-                if stripped.startswith(".") and not stripped.startswith(".."):
-                    for m in self.__RE_CLASS_SELECTOR.finditer(stripped):
-                        cls_name = m.group(1)
-                        if not (
-                            cls_name.startswith("ra-")
-                            or cls_name.startswith("is-")
-                            or cls_name.startswith("has-")
-                        ):
-                            violations.append(
-                                StandardsViolation(
-                                    StandardsRuleId.STYLUS_NAMING,
-                                    ViolationSeverity.ERROR,
-                                    rel,
-                                    idx,
-                                    f"Stylus class '.{cls_name}' must use .ra-*, .is-*, or .has-*",
-                                )
+            return ok
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_naming_error(self, rel: str, number: int, text: str) -> StandardsViolation:
+        """Build one naming error."""
+        try:
+            return StandardsViolation(
+                StandardsRuleId.STYLUS_NAMING, ViolationSeverity.ERROR, rel, number, text
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_vue(
+        self, rel: str, source: str, violations: list[StandardsViolation]
+    ) -> bool:
+        """Check the static classes of the template and the selectors of every style block."""
+        ok: bool = True
+        try:
+            for found in self.__RE_STATIC_CLASS.finditer(source):
+                number = source.count("\n", 0, found.start()) + 1
+                ok = self.__m_check_class_names(rel, number, found[1].split(), violations) and ok
+            for found in self.__RE_STYLE_BLOCK.finditer(source):
+                number = source.count("\n", 0, found.start(1)) + 1
+                ok = self.__m_check_selectors(rel, found[1], number, violations) and ok
+            return ok
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_check_imports(
+        self, rel: str, source: str, violations: list[StandardsViolation]
+    ) -> bool:
+        """Every library an app source imports must be an allowed runtime dependency."""
+        ok: bool = True
+        try:
+            allowed = StandardsConfig.s_GetAllowedJsDeps()
+            for pattern in self.__RE_IMPORTS:
+                for found in pattern.finditer(source):
+                    target = found[1]
+                    if target.startswith((".", "/", *StandardsConfig.LOCAL_JS_IMPORTS)):
+                        continue
+                    parts = target.split("/")
+                    name = "/".join(parts[: 2 if target.startswith("@") else 1])
+                    if name not in allowed:
+                        number = source.count("\n", 0, found.start(1)) + 1
+                        violations.append(
+                            StandardsViolation(
+                                StandardsRuleId.JS_DEPS,
+                                ViolationSeverity.ERROR,
+                                rel,
+                                number,
+                                f"Disallowed JS import '{target}'",
                             )
-                            ok = False
+                        )
+                        ok = False
             return ok
         except Exception:
             return False
@@ -141,23 +237,25 @@ class FrontendStandardsScanner:
     def __m_check_package_json(
         self, path: Path, violations: list[StandardsViolation]
     ) -> bool:
-        """Verify runtime dependencies belong strictly to the approved allowlist."""
+        """Verify runtime and development dependencies against their approved lists."""
         ok: bool = True
         try:
             rel = path.relative_to(self.__m_repo_root).as_posix()
             data = json.loads(path.read_text(encoding="utf-8"))
-            deps = data.get("dependencies", {})
-            if isinstance(deps, dict):
-                allowed = StandardsConfig.s_GetAllowedJsDeps()
-                for dep_name in deps:
-                    if dep_name not in allowed:
+            runtime = StandardsConfig.s_GetAllowedJsDeps()
+            for section, allowed in (
+                ("dependencies", runtime),
+                ("devDependencies", runtime | StandardsConfig.ALLOWED_JS_DEV_DEPS),
+            ):
+                for dep_name in data.get(section, {}):
+                    if dep_name not in allowed and dep_name not in StandardsConfig.LOCAL_JS_IMPORTS:
                         violations.append(
                             StandardsViolation(
                                 StandardsRuleId.JS_DEPS,
                                 ViolationSeverity.ERROR,
                                 rel,
                                 1,
-                                f"Disallowed JS runtime dependency '{dep_name}'",
+                                f"Disallowed JS dependency '{dep_name}' in {section}",
                             )
                         )
                         ok = False
