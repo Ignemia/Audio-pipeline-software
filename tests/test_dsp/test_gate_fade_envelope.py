@@ -59,18 +59,44 @@ class TestGateFadeEnvelope:
             pass
 
     def test_floor_is_honoured_and_force_close_fades_never_steps(self) -> None:
-        """Closed gain equals floorDb; m_force(False) from open fades over releaseMs."""
+        """Closed gain equals floorDb; m_force(False) closes over releaseMs while speech goes on."""
         try:
             env = self.c_Make(floor_db=-40.0)
+            floor = 10.0 ** (-40.0 / 20.0)
             g = np.zeros(4096, dtype=np.float32)
             env.m_fill_gain(g, g.shape[0], False)
-            assert abs(float(g[-1]) - 10.0 ** (-40.0 / 20.0)) < 1e-6
+            assert abs(float(g[-1]) - floor) < 1e-6
             env.m_fill_gain(g, g.shape[0], True)
+            last = float(g[-1])
+            assert abs(last - 1.0) < 1e-6
+            assert env.m_force(False)
+            env.m_fill_gain(g, g.shape[0], True)
+            n_rel = int(40.0 * K.RATE / 1000.0)
+            bound = 1.05 * (1.0 - floor) * math.pi / (2.0 * n_rel)
+            assert float(np.max(np.abs(np.diff(g, prepend=last)))) <= bound
+            assert g[n_rel - 40] > floor + 1e-4
+            np.testing.assert_allclose(g[n_rel + 1 :], floor, atol=1e-7)
+            env.m_fill_gain(g, g.shape[0], True)  # the force ends at the floor
             assert abs(float(g[-1]) - 1.0) < 1e-6
-            assert env.m_force(False)
-            env.m_fill_gain(g, g.shape[0], False)
-            assert float(np.max(np.abs(np.diff(g)))) < 0.05
-            assert env.m_force(False)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_change_of_direction_mid_fade_does_not_step(self) -> None:
+        """Closing and reopening halfway through a ramp continues from the current gain."""
+        try:
+            env = self.c_Make(floor_db=-40.0)
+            parts: list[np.ndarray] = []
+            for count, target_open in ((120, True), (600, False), (120, True), (2048, False)):
+                g = np.zeros(count, dtype=np.float32)
+                env.m_fill_gain(g, count, target_open)
+                parts.append(g)
+            joined = np.concatenate(parts)
+            bound = 1.05 * math.pi / (2.0 * 5.0 * K.RATE / 1000.0)
+            assert float(np.max(np.abs(np.diff(joined)))) <= bound
+            assert 0.3 < float(parts[0][-1]) < 0.7  # really halfway through the attack
+            assert float(parts[1][-1]) < float(parts[0][-1]) < float(parts[2][-1])
         except Exception:
             raise
         finally:
