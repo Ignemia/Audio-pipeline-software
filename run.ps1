@@ -43,6 +43,11 @@ $ErrLog = Join-Path $StateDir 'server.err.log'
 $SetupHashFile = Join-Path $StateDir 'setup.hash'
 $DefaultPort = 8765
 $StartTimeoutS = 45
+$StopTimeoutS = 10
+$HttpTimeoutS = 3
+$PollIntervalMs = 500
+$LogTailLines = 60
+$FailedStartLogLines = 30
 $Commands = @('start', 'stop', 'restart', 'status', 'logs', 'install-inworld', 'remove-inworld', 'install-npu', 'remove-npu')
 
 function Write-Info([string]$Text) { Write-Host $Text -ForegroundColor Cyan }
@@ -113,14 +118,14 @@ function Invoke-Setup {
 
 function Get-Health([int]$P) {
     try {
-        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://127.0.0.1:$P/api/health"
+        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "http://127.0.0.1:$P/api/health"
         return $r.StatusCode -eq 200
     } catch { return $false }
 }
 
 function Get-SpeechGateBackend([int]$P) {
     try {
-        $raw = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 "http://127.0.0.1:$P/api/telemetry/snapshot").Content
+        $raw = (Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "http://127.0.0.1:$P/api/telemetry/snapshot").Content
         $m = [regex]::Match($raw, '"vad_backend"\s*:\s*"([^"]+)"')
         $l = [regex]::Match($raw, '"model_loaded"\s*:\s*(true|false)')
         if ($m.Success) { return "$($m.Groups[1].Value) (model_loaded: $($l.Groups[1].Value))" }
@@ -136,8 +141,8 @@ function Stop-Server {
         # The child may already be gone with its parent; PowerShell 5.1 would turn that stderr into an error.
         & "$env:ComSpec" /d /c "taskkill /PID $($p.ProcessId) /T /F >nul 2>&1"
     }
-    $deadline = (Get-Date).AddSeconds(10)
-    while ((Get-ServerProcesses).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    $deadline = (Get-Date).AddSeconds($StopTimeoutS)
+    while ((Get-ServerProcesses).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds $PollIntervalMs }
     Remove-Item $StateFile -ErrorAction SilentlyContinue
     Write-Info "Server stopped ($($procs.Count) process(es))."
 }
@@ -173,10 +178,10 @@ function Start-Server([int]$P, [bool]$UseTestEnv, [string[]]$More) {
     while ((Get-Date) -lt $deadline) {
         if (Get-Health $P) { Write-Host "Server is up: http://127.0.0.1:$P" -ForegroundColor Green; Show-Status; return }
         if ($proc.HasExited) { break }
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Milliseconds $PollIntervalMs
     }
     Write-Bad "Server did not come up within $StartTimeoutS s. Last log lines:"
-    Get-Content $ErrLog -Tail 30 -ErrorAction SilentlyContinue
+    Get-Content $ErrLog -Tail $FailedStartLogLines -ErrorAction SilentlyContinue
     Stop-Server
     throw 'Start failed.'
 }
@@ -229,7 +234,7 @@ try {
         }
         'logs' {
             foreach ($log in @($ErrLog, $OutLog)) {
-                if (Test-Path $log) { Write-Info "--- $log"; Get-Content $log -Tail 60 }
+                if (Test-Path $log) { Write-Info "--- $log"; Get-Content $log -Tail $LogTailLines }
             }
             if ($Follow) { Get-Content $ErrLog -Tail 0 -Wait }
         }

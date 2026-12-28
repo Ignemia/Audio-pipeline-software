@@ -34,6 +34,12 @@ LOG_FILE="$STATE_DIR/server.log"
 SETUP_HASH_FILE="$STATE_DIR/setup.hash"
 DEFAULT_PORT=8765
 START_TIMEOUT_S=45
+STOP_TIMEOUT_S=10   # per signal
+HTTP_TIMEOUT_S=3
+POLL_INTERVAL_S=0.5
+POLLS_PER_S=2       # 1 / POLL_INTERVAL_S: sh has no fraction arithmetic
+LOG_TAIL_LINES=60
+FAILED_START_LOG_LINES=30
 
 info() { printf '\033[36m%s\033[0m\n' "$1"; }
 bad() { printf '\033[31m%s\033[0m\n' "$1" >&2; }
@@ -81,9 +87,9 @@ server_pids() {
 }
 
 http_get() {
-    if command -v curl >/dev/null 2>&1; then curl -fsS --max-time 3 "$1" 2>/dev/null
-    elif command -v wget >/dev/null 2>&1; then wget -q -T 3 -O - "$1" 2>/dev/null
-    else "$(venv_python)" -c "import sys, urllib.request; sys.stdout.write(urllib.request.urlopen(sys.argv[1], timeout=3).read().decode())" "$1" 2>/dev/null
+    if command -v curl >/dev/null 2>&1; then curl -fsS --max-time "$HTTP_TIMEOUT_S" "$1" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then wget -q -T "$HTTP_TIMEOUT_S" -O - "$1" 2>/dev/null
+    else "$(venv_python)" -c "import sys, urllib.request; sys.stdout.write(urllib.request.urlopen(sys.argv[1], timeout=float(sys.argv[2])).read().decode())" "$1" "$HTTP_TIMEOUT_S" 2>/dev/null
     fi
 }
 
@@ -118,7 +124,7 @@ stop_server() {
         # shellcheck disable=SC2086
         kill -s "$sig" $pids 2>/dev/null
         waited=0
-        while [ -n "$(server_pids)" ] && [ "$waited" -lt 20 ]; do sleep 0.5; waited=$((waited + 1)); done
+        while [ -n "$(server_pids)" ] && [ "$waited" -lt $((STOP_TIMEOUT_S * POLLS_PER_S)) ]; do sleep "$POLL_INTERVAL_S"; waited=$((waited + 1)); done
         [ -z "$(server_pids)" ] && break
     done
     rm -f "$PID_FILE"
@@ -171,13 +177,13 @@ start_server() {
 
     info "Starting: python main.py $main_args"
     waited=0
-    while [ "$waited" -lt $((START_TIMEOUT_S * 2)) ]; do
+    while [ "$waited" -lt $((START_TIMEOUT_S * POLLS_PER_S)) ]; do
         if healthy "$port"; then printf '\033[32mServer is up: http://127.0.0.1:%s\033[0m\n' "$port"; show_status; return 0; fi
         kill -0 "$pid" 2>/dev/null || break
-        sleep 0.5; waited=$((waited + 1))
+        sleep "$POLL_INTERVAL_S"; waited=$((waited + 1))
     done
     bad "Server did not come up within $START_TIMEOUT_S s. Last log lines:"
-    tail -n 30 "$LOG_FILE" >&2
+    tail -n "$FAILED_START_LOG_LINES" "$LOG_FILE" >&2
     stop_server
     die "Start failed."
 }
@@ -200,7 +206,7 @@ case "$COMMAND" in
     status)
         show_status ;;
     logs)
-        [ -f "$LOG_FILE" ] && tail -n 60 "$LOG_FILE"
+        [ -f "$LOG_FILE" ] && tail -n "$LOG_TAIL_LINES" "$LOG_FILE"
         [ "$FOLLOW" -eq 1 ] && tail -n 0 -f "$LOG_FILE" ;;
 esac
 exit 0
