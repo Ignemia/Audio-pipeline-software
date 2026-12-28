@@ -1,5 +1,9 @@
 """NodeRegistry registration, lookup, and error validation tests (refactor stage S3.3)."""
 
+from typing import cast
+
+import pytest
+
 from src.dsp_core import (
     AudioNode,
     INodeFactory,
@@ -61,6 +65,17 @@ class TestNodeRegistry:
                     ClassNodeFactory(PassthroughAudioNode),
                 )
             assert [m.m_node_id for m in registry.m_list_meta()] == ["b", "a", "c"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_factory_without_meta_reports_the_cause(self) -> None:
+        """A missing NodeMeta surfaces as the factory's own error, not an AttributeError."""
+        try:
+            with pytest.raises(RuntimeError, match="NodeMeta is required"):
+                factory = ClassNodeFactory(PassthroughAudioNode)
+                factory.m_create(cast(NodeMeta, None), RegistryTestConstants.RATE)
         except Exception:
             raise
         finally:
