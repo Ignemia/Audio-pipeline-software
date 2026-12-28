@@ -133,7 +133,7 @@ function scheduleDraw(): void {
 const tempPath = computed(() => {
   const t = tempWire.value;
   if (!t) return '';
-  return computeAdaptiveWireBezier(t.x1, t.y1, t.fromSide || 'right', t.x2, t.y2, tempWireTargetSide(t.x2 - t.x1, t.y2 - t.y1));
+  return computeAdaptiveWireBezier(t.x1, t.y1, t.fromSide, t.x2, t.y2, tempWireTargetSide(t.x2 - t.x1, t.y2 - t.y1));
 });
 
 function pinFromPoint(x: number, y: number, excludeNode: NodeId): { node: NodeId; pin: PinClass } | null {

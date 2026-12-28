@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { LOW_QUALITY_MIC_HINT } from '../../constants/micConstants';
-import { isLowQualityMic, micOptionsFor, STATIC_MICS } from '../../workstation/micOptions';
+import { isLowQualityMic, micOptionsFor } from '../../workstation/micOptions';
 import { applyPopupToggle, handleInputMicChange } from '../../workstation/wsPopup';
 import { bridge, globalState } from '../../workstation/wsState';
 import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
@@ -32,7 +32,7 @@ const micOptions = computed(() => {
   if (live.length > 0 && selectedMic.value && !live.some((d) => d.name === selectedMic.value)) {
     return [{ value: selectedMic.value, label: selectedMic.value }, ...opts];
   }
-  return opts.length > 0 ? opts : STATIC_MICS;
+  return opts;
 });
 const isLowQuality = computed(() => isLowQualityMic(bridge.inputDevices.find((dev) => dev.name === selectedMic.value)));
 const micBadge = computed(() => (selectedMic.value ? selectedMic.value.split(' ').slice(0, 3).join(' ') : 'No Device'));

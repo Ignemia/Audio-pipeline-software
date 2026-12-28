@@ -62,7 +62,7 @@ function pinClasses(pin: PinClass): Record<string, boolean> {
   const dock = props.docks[pin];
   const isIn = pin !== 'pin-out';
   return {
-    'ra-pin-in': pin === 'pin-in' || pin === 'pin-in-main' || pin === 'pin-in-anc',
+    'ra-pin-in': isIn,
     'ra-pin-in-main': pin === 'pin-in-main',
     'ra-pin-in-anc': pin === 'pin-in-anc',
     'ra-pin-out': pin === 'pin-out',

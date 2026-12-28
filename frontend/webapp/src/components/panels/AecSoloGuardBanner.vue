@@ -7,7 +7,6 @@ const visible = computed(
   () =>
     bridge.monitorEnabled &&
     activeNodes.has('aec') &&
-    Boolean(nodeStates.aec) &&
     !nodeStates.aec.bypassed &&
     nodeStates.aec.cancelSpeakerLoop !== false
 );
