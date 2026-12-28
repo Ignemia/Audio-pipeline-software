@@ -108,11 +108,11 @@
       "change": "edit",
       "layer": "webapp",
       "module": "frontend/webapp/src/workstation/wsGlobalPopup.ts",
-      "doc": "openGlobalPopup refreshes the device list; applyGlobalPopup applies the chosen output.",
+      "doc": "openSettingsDraft fills the Settings tab; applySettingsDraft applies the chosen output.",
       "attributes": [],
       "methods": [
         "openGlobalPopup(): void (edit)",
-        "applyGlobalPopup(): void (edit)"
+        "applySettingsDraft(): void (edit)"
       ]
     },
     {
@@ -130,12 +130,12 @@
       ]
     },
     {
-      "name": "GlobalSettingsModal",
+      "name": "SettingsDevices",
       "stereotype": "class",
       "change": "edit",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/GlobalSettingsModal.vue",
-      "doc": "#cfg-phones lists real devices; Show device names button; unsupported-browser note.",
+      "module": "frontend/webapp/src/components/SettingsDevices.vue",
+      "doc": "Devices part of the Settings tab (SettingsPage.vue): #cfg-phones lists real devices; Show device names button; unsupported-browser note.",
       "attributes": [],
       "methods": []
     },
@@ -197,13 +197,13 @@
       "label": "hydrate / watch"
     },
     {
-      "src": "GlobalSettingsModal",
+      "src": "SettingsDevices",
       "dst": "wsMonitorOutput",
       "kind": "uses",
       "label": "device list"
     },
     {
-      "src": "GlobalSettingsModal",
+      "src": "SettingsDevices",
       "dst": "wsGlobalPopup",
       "kind": "uses",
       "label": "OK"
@@ -214,7 +214,7 @@
       "id": "apply",
       "title": "Apply on OK",
       "participants": [
-        "GlobalSettingsModal",
+        "SettingsDevices",
         "wsGlobalPopup",
         "wsMonitorOutput",
         "MonitorOutputDeviceCatalog",
@@ -222,15 +222,15 @@
       ],
       "messages": [
         {
-          "from": "GlobalSettingsModal",
+          "from": "SettingsDevices",
           "to": "wsGlobalPopup",
-          "text": "applyGlobalPopup()",
+          "text": "applySettingsDraft()",
           "note": "phones synced to server as before"
         },
         {
           "from": "wsGlobalPopup",
           "to": "wsMonitorOutput",
-          "text": "applyMonitorOutput(globalState.phones)",
+          "text": "applyMonitorOutput(name)",
           "note": ""
         },
         {
@@ -314,7 +314,7 @@
       "title": "Settings dropdown with real devices; default label",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/components/GlobalSettingsModal.vue",
+        "frontend/webapp/src/components/SettingsDevices.vue",
         "frontend/webapp/src/constants/pipelineDefaults.ts",
         "frontend/webapp/src/styles/ws-3-eq-forms.styl",
         "frontend/webapp/src/workstation/wsTransport.ts"

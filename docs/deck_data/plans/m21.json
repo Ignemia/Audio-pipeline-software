@@ -275,7 +275,7 @@
         "m_apply_saved() -> bool",
         "m_suspend_for_refresh() -> bool",
         "m_resume_after_refresh() -> bool",
-        "m_run_refresh(fn_scan) -> object",
+        "m_run_refresh(scan_devices) -> object",
         "m_retry_failed() -> int",
         "m_shutdown() -> bool",
         "m_is_shut_down() -> bool"
@@ -367,8 +367,7 @@
         "m_tick() -> float",
         "m_start() -> bool",
         "m_stop(timeout_s=2.0) -> bool",
-        "m_is_running() -> bool",
-        "m_is_alive() -> bool"
+        "m_is_running() -> bool"
       ]
     },
     {
@@ -743,7 +742,7 @@
         "frontend/webapp/src/workstation/wsOutputRouting.ts",
         "frontend/webapp/src/components/panels/OutputDestinationPicker.vue",
         "frontend/webapp/src/components/AddVirtualInputDialog.vue",
-        "frontend/webapp/src/components/GlobalSettingsModal.vue",
+        "frontend/webapp/src/components/SettingsDevices.vue",
         "frontend/webapp/src/workstation/wsTransport.ts"
       ],
       "tests": [
@@ -1175,15 +1174,15 @@
     },
     {
       "id": "D10",
-      "text": "v1.3 verification 2026-12-09 (user: 'update as needed'): push renders any block length in <=256-sample chunks (low-rate mics broke the sink); hydrator takes the monitor target from the document; routing re-applies idempotently after settings replace/reset/import and PUT /api/settings keeps omitted routing keys; refresh closes sinks before PortAudio re-init and reopens after; recording devices report error with the reason (D1); a device-stopped stream reports error; picker gains Reconnect. Pre-existing KD-007: refresh still frees the mic input stream."
+      "text": "v1.3 verification 2026-12-09 (user: 'update as needed'): push renders any block length in <=256-sample chunks (low-rate mics broke the sink); hydrator takes the monitor target from the document; routing re-applies idempotently after settings replace/reset/import and PUT /api/settings keeps omitted routing keys; refresh closes sinks before PortAudio re-init and reopens after; recording devices report error with the reason (D1); a device-stopped stream reports error; picker gains Reconnect. KD-007 (resolved 2026-12-20): refresh had freed the mic input stream."
     },
     {
       "id": "D11",
-      "text": "v1.3 stall guards per loopback_clock_sync.md section 4: prime at target + (device period + push)/2 and trim the excess; integrator held while unprimed; fill reseeded after underrun or hard skip; emergency trim past device period + max(4096, 8 pushes) (hard_skips, shown as dropouts); stream opened with blocksize 0 so a callback is one WASAPI period. Open: fill sampled at push time aliases the device period (timestamped sawtooth-free estimator needs a plan); KD-007 refresh stops the mic stream."
+      "text": "v1.3 stall guards per loopback_clock_sync.md section 4: prime at target + (device period + push)/2 and trim the excess; integrator held while unprimed; fill reseeded after underrun or hard skip; emergency trim past device period + max(4096, 8 pushes) (hard_skips, shown as dropouts); stream opened with blocksize 0 so a callback is one WASAPI period. Open: fill sampled at push time aliases the device period (timestamped sawtooth-free estimator needs a plan); KD-007 (refresh stopped the mic stream) was resolved on 2026-12-20."
     },
     {
       "id": "D12",
-      "text": "Robustness follow-up (2026-12-09, m21_output_routing_robustness_plan.md): one write gate shared by settings replace/reset/import, routing PUT, refresh and reconnect; atomic refresh guard; sticky, retryable stopped-stream state; OutputReconnectSupervisor (2 s -> 30 s backoff). Devices first plugged in after startup still need a restart (KD-007, no non-destructive PortAudio rescan)."
+      "text": "Robustness follow-up (2026-12-09, m21_output_routing_robustness_plan.md): one write gate shared by settings replace/reset/import, routing PUT, refresh and reconnect; atomic refresh guard; sticky, retryable stopped-stream state; OutputReconnectSupervisor (2 s -> 30 s backoff). Devices first plugged in after startup still need a restart (no non-destructive PortAudio rescan)."
     },
     {
       "id": "D13",
