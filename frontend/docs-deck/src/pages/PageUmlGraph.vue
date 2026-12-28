@@ -150,14 +150,14 @@ watch(
           :y1="lk.y1"
           :x2="lk.x2"
           :y2="lk.y2"
-          :stroke="lk.kind === 'inherits' ? '#2dce89' : '#5e72e4'"
-          stroke-width="1.6"
-          :stroke-dasharray="lk.kind === 'uses' ? '5 4' : undefined"
+          class="ra-uml-link"
+          :class="`is-${lk.kind}`"
         />
         <g
           v-for="node in umlCoords.nodes"
           :key="node.cls.id"
-          style="cursor: pointer"
+          class="ra-uml-box"
+          :class="{ 'is-center': node.center }"
           @click="emit('navigate', { page: 'uml', cls: node.cls.id, fn: node.cls.methods[0]?.name })"
         >
           <rect
@@ -166,12 +166,9 @@ watch(
             width="170"
             height="44"
             rx="7"
-            :fill="node.center ? '#1f2533' : '#12151d'"
-            :stroke="node.center ? '#38bdf8' : '#262c3b'"
-            stroke-width="2"
           />
-          <text :x="node.x + 10" :y="node.y + 18" fill="#e2e8f0" font-size="11" font-weight="700">{{ truncate(node.cls.name, 22) }}</text>
-          <text :x="node.x + 10" :y="node.y + 34" fill="#8a96a8" font-size="9" font-family="monospace">{{ node.cls.methods.length }} methods</text>
+          <text :x="node.x + 10" :y="node.y + 18" class="ra-uml-box__name">{{ truncate(node.cls.name, 22) }}</text>
+          <text :x="node.x + 10" :y="node.y + 34" class="ra-uml-box__meta">{{ node.cls.methods.length }} methods</text>
         </g>
       </svg>
 

@@ -7,19 +7,6 @@ const props = defineProps<{
   cfg: CfgMethodDoc;
 }>();
 
-const NODE_COLORS: Record<string, string> = {
-  entry: '#5e72e4',
-  try: '#38bdf8',
-  branch: '#fbbf24',
-  loop: '#11cdef',
-  except: '#fb6340',
-  finally: '#a78bfa',
-  return: '#2dce89',
-  raise: '#f5365c',
-  exit: '#546074',
-  stmt: '#404b64',
-};
-
 const laidOutNodes = computed(() => {
   const depth = new Map<number, number>();
   const children = new Map<number, number[]>();
@@ -69,7 +56,7 @@ const svgWidth = computed(() => {
   <svg class="ra-cfg-svg" :viewBox="`0 0 ${svgWidth} ${svgHeight}`">
     <defs>
       <marker id="ra-cfg-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-        <polygon points="0 0, 8 3, 0 6" fill="#7789f2" />
+        <polygon points="0 0, 8 3, 0 6" class="ra-cfg-arrow" />
       </marker>
     </defs>
 
@@ -80,36 +67,31 @@ const svgWidth = computed(() => {
         :y1="laidOutNodes.get(edge[0])!.y + 34"
         :x2="laidOutNodes.get(edge[1])!.x + 100"
         :y2="laidOutNodes.get(edge[1])!.y"
-        stroke="#7789f2"
-        stroke-width="1.6"
+        class="ra-cfg-edge"
         marker-end="url(#ra-cfg-arrow)"
       />
       <text
         v-if="laidOutNodes.get(edge[0]) && laidOutNodes.get(edge[1])"
         :x="(laidOutNodes.get(edge[0])!.x + laidOutNodes.get(edge[1])!.x) / 2 + 106"
         :y="(laidOutNodes.get(edge[0])!.y + 34 + laidOutNodes.get(edge[1])!.y) / 2"
-        fill="#8a96a8"
-        font-size="10"
+        class="ra-cfg-edge__label"
       >
         {{ edge[2] }}
       </text>
     </g>
 
-    <g v-for="[id, pos] in Array.from(laidOutNodes.entries())" :key="id">
+    <g v-for="[id, pos] in Array.from(laidOutNodes.entries())" :key="id" class="ra-cfg-node" :class="`is-${pos.kind}`">
       <rect
         :x="pos.x"
         :y="pos.y"
         width="200"
         height="34"
         rx="6"
-        fill="#161a23"
-        :stroke="NODE_COLORS[pos.kind] ?? '#404b64'"
-        stroke-width="1.6"
       />
-      <text :x="pos.x + 8" :y="pos.y + 13" :fill="NODE_COLORS[pos.kind] ?? '#e2e8f0'" font-size="9" font-weight="700">
+      <text :x="pos.x + 8" :y="pos.y + 13" class="ra-cfg-node__kind">
         {{ pos.kind.toUpperCase() }}
       </text>
-      <text :x="pos.x + 8" :y="pos.y + 26" fill="#e2e8f0" font-size="10" font-family="monospace">
+      <text :x="pos.x + 8" :y="pos.y + 26" class="ra-cfg-node__label">
         {{ truncate(pos.label, 27) }}
       </text>
     </g>

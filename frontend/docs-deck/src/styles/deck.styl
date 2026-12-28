@@ -106,15 +106,89 @@
   width 100%
   height 460px
   border-radius 8px
-  background rgba(8, 10, 16, 0.92)
+  background var(--ra-bg-canvas)
   border 1px solid var(--ra-border)
+
+.ra-uml-link
+  stroke var(--ra-accent)
+  stroke-width 1.6
+  &.is-inherits
+    stroke var(--ra-success)
+  &.is-uses
+    stroke-dasharray 5 4
+
+.ra-uml-box
+  cursor pointer
+  rect
+    fill var(--ra-bg-node-header)
+    stroke var(--ra-border)
+    stroke-width 2
+  &.is-center rect
+    fill var(--ra-bg-input)
+    stroke var(--ra-cyan)
+
+.ra-uml-box__name
+  fill var(--ra-text-main)
+  font-size 11px
+  font-weight 700
+
+.ra-uml-box__meta
+  fill var(--ra-text-muted)
+  font-family var(--ra-font-mono)
+  font-size 9px
 
 .ra-cfg-svg
   width 100%
   min-height 320px
   border-radius 8px
-  background rgba(8, 10, 16, 0.94)
+  background var(--ra-bg-canvas)
   border 1px solid var(--ra-border)
+
+.ra-cfg-edge
+  stroke var(--ra-accent-light)
+  stroke-width 1.6
+
+.ra-cfg-arrow
+  fill var(--ra-accent-light)
+
+.ra-cfg-edge__label
+  fill var(--ra-text-muted)
+  font-size 10px
+
+.ra-cfg-node
+  --ra-cfg-tone var(--ra-border-hover)
+  rect
+    fill var(--ra-bg-node)
+    stroke var(--ra-cfg-tone)
+    stroke-width 1.6
+  &.is-entry
+    --ra-cfg-tone var(--ra-accent)
+  &.is-try
+    --ra-cfg-tone var(--ra-cyan)
+  &.is-branch
+    --ra-cfg-tone var(--ra-amber)
+  &.is-loop
+    --ra-cfg-tone var(--ra-cyan-bright)
+  &.is-except
+    --ra-cfg-tone var(--ra-warning)
+  &.is-finally
+    --ra-cfg-tone var(--ra-violet)
+  &.is-return
+    --ra-cfg-tone var(--ra-success)
+  &.is-raise
+    --ra-cfg-tone var(--ra-danger)
+  &.is-exit
+    --ra-cfg-tone var(--ra-text-dim)
+
+.ra-cfg-node__kind
+  fill var(--ra-cfg-tone)
+  font-size 9px
+  font-weight 700
+
+.ra-cfg-node__label
+  fill var(--ra-text-main)
+  font-family var(--ra-font-mono)
+  font-size 10px
 
 .ra-method-chip
   padding 5px 8px
