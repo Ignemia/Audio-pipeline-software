@@ -11,7 +11,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 ## Try the new look by hand (M-GUI)
 
 - **Tag:** `Manual testing pending`
-- **State:** implemented; automated tests pass; code review in progress (2026-12-27).
+- **State:** implemented, code reviewed and merged (PR #7); automated tests pass.
 - **Covers:** the first start with your real settings (nothing lost in the move to the Simply Voice folder), every tab at the smallest, default and largest window, every node in Basic and Advanced with the right-click menu, and comparing a real recording on the **Compare** tab
 - **Manual tests:** Test Case 32
 - **Issues:** none

@@ -22,7 +22,7 @@ They work in construction, have little money to spare, and want to play League w
 > As someone with a weak PC, I want my friends to hear me clearly without my game getting slower, so that I can relax with them after work.
 
 - **Needs:** almost no load, no graphics card use, no setup, nothing to buy.
-- **We give them:** DPDFNet-2, a light model, on the processor. A lighter one for the graphics card if it has room. Noise removal stops working completely while they are silent.
+- **We give them:** DPDFNet-8 on the processor, or DPDFNet-2, a lighter model, when the speed check finds the PC too slow for it. FastEnhancer on the graphics card if it has room. Noise removal stops working completely while they are silent.
 - **Done when:** the frame rate does not change noticeably, friends stop asking them to repeat, and setup takes less than five minutes.
 
 ## 2. The cinematic streamer
@@ -32,7 +32,7 @@ They stream story games in 4K with every graphics setting at maximum. The room i
 > As a streamer with a good room, I want the last bit of noise gone without anyone hearing that software touched my voice, and without giving up graphics quality.
 
 - **Needs:** nothing extra on the main graphics card, because the game and the video encoder take all of it. A light touch. A delay they can set once in OBS.
-- **We give them:** the choice of the processor, a **second graphics card** (Inworld, the strongest model, on NVIDIA; FastEnhancer on others) or an NPU with FastEnhancer (*all planned*). **Natural** strength, which only lowers noise by 12 dB.
+- **We give them:** the choice of the processor, a **second graphics card** (Inworld, the strongest model, on NVIDIA; FastEnhancer on others) or an NPU with FastEnhancer. **Natural** strength, which only lowers noise by 12 dB.
 - **Done when:** viewers cannot tell which clip was processed, the stream drops no frames, and quiet or emotional speech survives.
 
 ## 3. The Discord streamer
