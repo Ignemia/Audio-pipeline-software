@@ -121,7 +121,6 @@ class CliArgumentParser:
                 block=ns.block,
                 bit_depth=depth,
                 report_path=Path(ns.report) if ns.report else None,
-                overwrite=ns.overwrite,
                 verbose=bool(ns.verbose),
             )
             return ServiceResult.s_Ok(request)

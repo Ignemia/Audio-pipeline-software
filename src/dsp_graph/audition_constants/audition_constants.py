@@ -7,12 +7,10 @@ class AuditionConstants:
     CROSSFADE_MS: float = 5.0
     LABEL_MASTER: str = "Master Output"
     LABEL_INPUT_NODE: str = "Mic Input"
-    LABEL_RAW_MIC: str = "Mic Input"
     LABEL_RAW_BYPASS: str = "Raw Bypass (No Nodes)"
     KEY_MODE: str = "mode"
     KEY_SELECTED_IDS: str = "selected_node_ids"
     KEY_LABEL: str = "label"
-    MIN_MULTI_NODES: int = 2
     MSG_AUDITION_UPDATED: str = "Audition selection updated"
     MSG_AUDITION_NOT_READY: str = (
         "The preview could not be prepared; the monitor still plays the previous selection"

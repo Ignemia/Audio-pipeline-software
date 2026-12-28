@@ -17,7 +17,6 @@ class CliRequest:
         block: int,
         bit_depth: BitDepth,
         report_path: Path | None,
-        overwrite: bool,
         verbose: bool = False,
     ) -> None:
         """Initialize validated CLI request attributes."""
@@ -29,7 +28,6 @@ class CliRequest:
             self.m_block: int = block
             self.m_bit_depth: BitDepth = bit_depth
             self.m_report_path: Path | None = report_path
-            self.m_overwrite: bool = overwrite
             self.m_verbose: bool = verbose
         except Exception as exc:
             raise ValueError("Failed to initialize CliRequest") from exc

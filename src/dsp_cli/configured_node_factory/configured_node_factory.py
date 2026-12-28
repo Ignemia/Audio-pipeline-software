@@ -26,15 +26,6 @@ class ConfiguredNodeFactory:
         finally:
             pass
 
-    def m_get_settings(self) -> NodeSettings:
-        """Return configured NodeSettings instance."""
-        try:
-            return self.__m_settings
-        except Exception:
-            return NodeSettings(enabled=True, mode=None, params={})
-        finally:
-            pass
-
     def __call__(self) -> AudioNode:
         """Construct and configure one AudioNode instance."""
         try:

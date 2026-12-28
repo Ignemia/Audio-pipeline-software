@@ -7,7 +7,6 @@ import numpy as np
 from src.dsp_cli.audio_clip import AudioClip
 from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.render_result import RenderResult
-from src.dsp_cli.sample_array_factory import SampleArrayFactory
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
@@ -90,12 +89,12 @@ class OfflineBlockRenderer:
         """Downmix reference to mono and trim or zero-pad to input length."""
         try:
             mono = np.mean(np.stack(reference.m_channels, axis=0), axis=0).astype(np.float32)
-            fitted = SampleArrayFactory.s_Zeros(frames)
+            fitted = np.zeros(frames, dtype=np.float32)
             count = min(frames, mono.shape[0])
             fitted[:count] = mono[:count]
             return fitted
         except Exception:
-            return SampleArrayFactory.s_Zeros(frames)
+            return np.zeros(frames, dtype=np.float32)
         finally:
             pass
 
@@ -110,13 +109,13 @@ class OfflineBlockRenderer:
         try:
             frames = int(channel.shape[0])
             padded_len = ((frames + block - 1) // block) * block
-            src = SampleArrayFactory.s_Zeros(padded_len)
+            src = np.zeros(padded_len, dtype=np.float32)
             src[:frames] = channel
             ref_src = None
             if ref is not None:
-                ref_src = SampleArrayFactory.s_Zeros(padded_len)
+                ref_src = np.zeros(padded_len, dtype=np.float32)
                 ref_src[:frames] = ref
-            out = SampleArrayFactory.s_Zeros(padded_len)
+            out = np.zeros(padded_len, dtype=np.float32)
             ref_node = node if isinstance(node, IReferenceAwareNode) else None
             for start in range(0, padded_len, block):
                 if ref_src is not None and ref_node is not None:

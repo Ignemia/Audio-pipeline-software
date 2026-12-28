@@ -46,7 +46,6 @@ class CliConstants:
     PCM32_DIVISOR: float = 2147483648.0
     PCM8_OFFSET: float = 128.0
     PCM8_DIVISOR: float = 128.0
-    WAV_PCM_SUFFIX: str = ".wav"
     JSON_INDENT: int = 2
     ENCODING: str = "utf-8"
     MSG_INPUT_MISSING: str = "Input file not found"
@@ -67,7 +66,6 @@ class CliConstants:
     MSG_WAV_WRITE: str = "Cannot write WAV file"
     MSG_RATE_UNSUPPORTED: str = "Sample rate is outside the node-supported range"
     MSG_REF_RATE_MISMATCH: str = "Reference sample rate differs from input"
-    MSG_NODE_FAILED: str = "Node rejected sample rate"
     MSG_NON_FINITE: str = "Node produced non-finite samples"
     MSG_REF_MISSING_WARNING: str = (
         "Node expects a reference signal (-r) but none was given; audio passes through unprocessed"

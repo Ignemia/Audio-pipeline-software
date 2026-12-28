@@ -16,7 +16,6 @@ from src.dsp_cli.node_settings_loader import NodeSettingsLoader
 from src.dsp_cli.non_exiting_argument_parser import NonExitingArgumentParser
 from src.dsp_cli.offline_block_renderer import OfflineBlockRenderer
 from src.dsp_cli.render_result import RenderResult
-from src.dsp_cli.sample_array_factory import SampleArrayFactory
 from src.dsp_cli.wav_file_io import WavFileIo
 
 __all__ = [
@@ -37,6 +36,5 @@ __all__ = [
     "NonExitingArgumentParser",
     "OfflineBlockRenderer",
     "RenderResult",
-    "SampleArrayFactory",
     "WavFileIo",
 ]
