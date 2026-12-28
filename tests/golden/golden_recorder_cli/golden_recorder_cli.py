@@ -28,7 +28,8 @@ class GoldenRecorderCli:
                 return 0
             sys.stdout.write(GoldenConstants.USAGE)
             return 1
-        except Exception:
+        except Exception as exc:
+            sys.stderr.write(f"golden vectors not written: {type(exc).__name__}: {exc}\n")
             return 1
         finally:
             pass

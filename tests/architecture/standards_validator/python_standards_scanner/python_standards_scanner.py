@@ -124,7 +124,7 @@ class PythonStandardsScanner:
             top_classes = [n for n in tree.body if isinstance(n, ast.ClassDef)]
             non_enum = [c for c in top_classes if not Ast_Is_Enum_Class(c)]
             fname = py_path.name
-            if fname == "__init__.py":
+            if fname in ("__init__.py", "__main__.py"):
                 if top_classes:
                     violations.append(
                         StandardsViolation(
@@ -132,7 +132,7 @@ class PythonStandardsScanner:
                             ViolationSeverity.ERROR,
                             rel_str,
                             top_classes[0].lineno,
-                            "__init__.py must not declare classes",
+                            f"{fname} must not declare classes",
                         )
                     )
                     ok = False
