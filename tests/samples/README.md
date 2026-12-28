@@ -24,4 +24,4 @@ They will be replaced as soon as better data exists. Until then they are test in
 
 ## Use as a denoising reference
 
-Each clean file is the ground truth for its noisy twin. When the AI denoise stage (M16: RNNoise / DeepFilterNet) is implemented, run it on every `*_noisy_48k.wav` and compare the result with the matching `*_clean_48k.wav`, for example by SNR improvement and spectral distance. Do not use the clean files as inputs to the noisy-path tests.
+Each clean file is the ground truth for its noisy twin. To judge AI Denoise (M16: DPDFNet, FastEnhancer, Inworld), run it on every `*_noisy_48k.wav` and compare the result with the matching `*_clean_48k.wav`, for example by SNR improvement and spectral distance. Do not use the clean files as inputs to the noisy-path tests.

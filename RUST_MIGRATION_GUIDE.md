@@ -27,8 +27,8 @@ This guide documents the technical roadmap, library ecosystem, and architectural
 | **Speaker AEC & Dereverb** | `EchoCancellationNode` (Dual-Filter PBFDAF + GCC-PHAT + shared-STFT Wiener) | Custom SIMD MDF (`realfft` + `wide`) | Sub-millisecond partitioned block frequency-domain adaptive filter with orthogonal energy guard. |
 | **Dynamics (`comp` / `limiter`, M12)** | `CompressorNode` (`SC-HPF` + dual RMS + $C^1$ soft knee + PDR) & `PeakLimiterNode` (`SafetyLimiter` BS.1770 4× TP + `int64` 3-box FIR) | Custom `f64`-state log dynamics + `i64` box ring + SIMD `4×` FIR | Exact lookahead zero-overshoot brickwall limiting with zero drift and zero hard clipping. |
 | **ANC Subtraction** | NumPy NLMS adaptive filter | Custom SIMD NLMS filter | Pure Rust vector arithmetic with double-talk detection. |
-| **DeepFilterNet** | `df.enhance` (Python package) | [`deep_filter`](https://crates.io/crates/deep_filter) | Official native Rust implementation provided by the DeepFilterNet authors! |
-| **RNNoise Inference** | ONNX Runtime / `nnnoiseless` | [`nnnoiseless`](https://crates.io/crates/nnnoiseless) | Pure Rust port of RNNoise with zero external dependencies. |
+| **AI Denoise (`denoise`, M16)** | DPDFNet and FastEnhancer on ONNX Runtime (processor, DirectML or Windows ML) | [`ort`](https://crates.io/crates/ort) (ONNX Runtime bindings) | The same pinned ONNX model files run unchanged; only framing and resampling are ported. |
+| **Inworld noise remover (optional, M16)** | PyTorch child process over shared memory; MLX on a Mac | Not chosen yet | Needs PyTorch and third-party GPU kernels. |
 | **SIMD Vectorization**| Vectorized NumPy | [`wide`](https://crates.io/crates/wide) or `core::simd` | Explicit 4x/8x float32 parallel sample processing. |
 
 ### 1.1 Structural Mapping: SOLID OOP Microservices $\rightarrow$ Rust Traits & Structs
@@ -117,7 +117,6 @@ A major long-term objective is delivering a unified experience across Windows, m
 | Metric | Python POC | Rust Production | Improvement |
 | :--- | :--- | :--- | :--- |
 | **DSP Loop Overhead (Non-AI)** | $0.8\text{–}2.5\text{ ms}$ | $0.02\text{–}0.08\text{ ms}$ | **~30x faster** |
-| **RNNoise Inference** | $2.0\text{–}4.0\text{ ms}$ | $0.2\text{–}0.5\text{ ms}$ | **~8x faster** |
 | **Minimum Stable Buffer Size** | 256 samples ($5.3\text{ ms}$) | 64 samples ($1.3\text{ ms}$) | **4x lower latency** |
 | **Memory Footprint** | $120\text{–}250\text{ MB}$ | $15\text{–}35\text{ MB}$ | **~80% reduction** |
 | **Startup Time** | $2.0\text{–}4.0\text{ s}$ | $<0.15\text{ s}$ | **Near instantaneous** |
@@ -137,10 +136,11 @@ A major long-term objective is delivering a unified experience across Windows, m
 | `src/win32` | COM calls, GUIDs, process handles, audio thread priority | the `windows` crate replaces nearly all of it | core |
 | `src/dsp_math` | constants, unit conversion, level meter, smoothing, delay line, DC blocker, SOS cascade and Butterworth design, FFT/STFT, resampler, sub-window minimum, scratch helper, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter` | `simply-voice-dsp-math` | core |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `simply-voice-dsp-output-controls` | core, math |
-| `src/dsp_nodes` | `MicInputNode`, `VirtualOutputNode`, `NoiseGateNode`, `EchoCancellationNode`, `CompressorNode`, `PeakLimiterNode`, `PassthroughAudioNode`, `DefaultNodeCatalog` | `simply-voice-dsp-nodes` | core, math, output_controls |
+| `src/dsp_inference` | `OnnxSessionHost`, pinned model files, graphics adapter detection, the Inworld child process | `simply-voice-dsp-inference` (`ort`) | core, common, win32 |
+| `src/dsp_nodes` | `MicInputNode`, `VirtualOutputNode`, `NoiseGateNode`, `EchoCancellationNode`, `HighPassFilterNode`, `SpeechGateNode`, `DenoiseNode`, `EqNode`, `CompressorNode`, `PeakLimiterNode`, `PassthroughAudioNode`, `DefaultNodeCatalog` | `simply-voice-dsp-nodes` | core, math, output_controls, inference, common, win32 |
 | `src/dsp_graph` | `AudioGraphService`, `AudioPipelineService`, audition and crossfade | `simply-voice-dsp-graph` | core, math |
 | `src/dsp_cli` | offline per-node runner (`py <node>/__init__.py -i in.wav -o out.wav -p settings.json`) | a thin binary crate over the nodes crate | core, math, nodes |
-| `src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py` | host: HTTP API, device I/O, settings, telemetry | the application crate (`cpal`, `rtrb`, `egui`) | any library; never concrete node classes |
+| `src/api`, `src/app`, `src/audio`, `src/config`, `src/diagnostics`, `src/visualizer`, `main.py` | host: HTTP API, composition root, device I/O, settings, telemetry, logging and probes | the application crate (`cpal`, `rtrb`, `egui`) | any library; never concrete node classes |
 
 Python modules are one class per file (related enums may share one `enums.py`; `tests/architecture/test_standards.py` enforces both), which maps one file to one Rust module.
 
