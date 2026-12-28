@@ -24,7 +24,7 @@ class GateConstants:
     MIN_LOOKAHEAD_MS: float = 0.0
     MAX_LOOKAHEAD_MS: float = 50.0
     DEFAULT_LOOKAHEAD_MS: float = 0.0  # 0 = no delay line (golden parity); chain default 20
-    CHAIN_DEFAULT_LOOKAHEAD_MS: float = 20.0  # plan 13-001c O1
+    CHAIN_DEFAULT_LOOKAHEAD_MS: float = 20.0  # chain default: opens before the onset
     MIN_RELEASE_MS: float = 10.0
     MAX_RELEASE_MS: float = 1000.0
     DEFAULT_RELEASE_MS: float = 200.0

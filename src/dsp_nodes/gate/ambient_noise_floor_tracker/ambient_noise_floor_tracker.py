@@ -47,7 +47,7 @@ class AmbientNoiseFloorTracker:
             pass
 
     def m_configure(self, sample_rate: int) -> bool:
-        """Update sub-window lengths and startup guard cleanly for sample_rate."""
+        """Update sub-window lengths and startup guard for sample_rate."""
         try:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.m_sample_rate = sr

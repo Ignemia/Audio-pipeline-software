@@ -98,7 +98,7 @@ class SpectralPostFilterService:
         room_rt60_ms: float,
         early_reflect_ms: float,
     ) -> bool:
-        """Update RES and Room Dereverberation spectral parameters cleanly."""
+        """Update RES and Room Dereverberation spectral parameters."""
         try:
             self.__m_res_depth_db = float(res_depth_db)
             self.__m_gain_floor_db = float(gain_floor_db)

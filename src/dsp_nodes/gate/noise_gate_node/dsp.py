@@ -81,7 +81,7 @@ def Gate_Run_Block(
     """Execute Noise Gate DSP block, populate telemetry, and return optional calibration result.
 
     With delay_samples D > 0 the gain multiplies the input delayed by D (look-ahead /
-    pre-open, plan 13-001c); D = 0 keeps the original zero-latency path bit-identical.
+    pre-open); D = 0 keeps the original zero-latency path bit-identical.
     """
     try:
         n = int(audio_buffer.shape[0])

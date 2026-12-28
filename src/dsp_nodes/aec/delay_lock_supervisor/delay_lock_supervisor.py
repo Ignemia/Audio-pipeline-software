@@ -31,7 +31,7 @@ class DelayLockSupervisor:
 
     @staticmethod
     def c_MsToHops(duration_ms: float, sample_rate: int) -> int:
-        """Convert duration in milliseconds to PBFDAF_BLOCK_SIZE hop count cleanly."""
+        """Convert duration in milliseconds to PBFDAF_BLOCK_SIZE hop count."""
         try:
             hops_f = (
                 (float(duration_ms) / DspConstants.MS_PER_SEC)
@@ -45,7 +45,7 @@ class DelayLockSupervisor:
             pass
 
     def m_configure(self, sample_rate: int) -> bool:
-        """Scale millisecond escalation budgets cleanly for sample_rate and reset counters."""
+        """Scale millisecond escalation budgets for sample_rate and reset counters."""
         try:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.m_sample_rate = sr
@@ -96,7 +96,7 @@ class DelayLockSupervisor:
             pass
 
     def m_on_in_tail_confirmed(self, divergence_resets: int) -> bool:
-        """Confirm aligned echo peak sits in front causal tail cleanly."""
+        """Confirm aligned echo peak sits in front causal tail."""
         try:
             self.__m_poor_erle_blocks = 0
             self.__m_div_anchor = max(0, divergence_resets)

@@ -119,7 +119,7 @@ def Gate_Parse_Float_Param(param_name: str, value: object) -> ServiceResult[floa
 def Gate_Parse_Param(param_name: str, value: object) -> ServiceResult[object]:
     """Side-effect-free parse of one gate parameter into its canonical stored value.
 
-    Unknown keys pass through unchanged, matching m_set_parameter (plan 12-003).
+    Unknown keys pass through unchanged, matching m_set_parameter.
     """
     try:
         if param_name == GateParamKeys.DETECT_MODE:

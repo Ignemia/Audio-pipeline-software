@@ -18,7 +18,7 @@ from src.dsp_nodes.aec.spectral_post_filter_service import SpectralPostFilterSer
 def Aec_Parse_Param(param_name: str, value: object) -> ServiceResult[object]:
     """Side-effect-free parse of one AEC parameter into its canonical stored value.
 
-    Unknown keys pass through unchanged, matching m_set_parameter (plan 12-003).
+    Unknown keys pass through unchanged, matching m_set_parameter.
     """
     try:
         float_specs = AecParameterConfig.s_FloatParamSpecs()
@@ -180,7 +180,7 @@ def Aec_Configure_Post_Filter(post: SpectralPostFilterService, cfg: AecParameter
 
 
 def Aec_Publish_Idle_Telemetry(telemetry: NodeTelemetry) -> bool:
-    """Publish idle-bypass AEC telemetry metrics cleanly."""
+    """Publish idle-bypass AEC telemetry metrics."""
     try:
         telemetry.m_set_custom_metric(
             AecTelemetryKeys.LOOPBACK_DBFS, DspBaseConstants.SILENCE_DBFS

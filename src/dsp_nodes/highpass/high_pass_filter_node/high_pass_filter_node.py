@@ -1,4 +1,4 @@
-"""Real-time 1st-4th order Butterworth / variable-Q high-pass filter node (Task 10-001)."""
+"""Real-time 1st-4th order Butterworth / variable-Q high-pass filter node."""
 
 import numpy as np
 

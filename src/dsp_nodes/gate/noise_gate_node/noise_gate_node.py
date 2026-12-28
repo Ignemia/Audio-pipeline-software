@@ -295,7 +295,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             pass
 
     def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
-        """Reconfigure sidechain, floor tracker, detector, and ballistics cleanly."""
+        """Reconfigure sidechain, floor tracker, detector, and ballistics."""
         try:
             res = super().m_set_sample_rate(sample_rate)
             if res.m_is_ok():
@@ -344,7 +344,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             self.__m_batch_preserves_close_thresh = prev_flag
 
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        """Side-effect-free check mirroring m_set_parameter (plan 12-003 batch contract)."""
+        """Side-effect-free check of m_set_parameter: a batch is checked before any is set."""
         try:
             parsed = Gate_Parse_Param(param_name, value)
             if parsed.m_is_err():

@@ -222,7 +222,7 @@ class NoiseGateStateMachine:
             pass
 
     def m_reset(self) -> bool:
-        """Reset state machine cleanly to CLOSED at configured floor."""
+        """Reset state machine to CLOSED at configured floor."""
         try:
             self.__m_state = GateState.CLOSED
             self.__m_gain = self.__m_floor_linear

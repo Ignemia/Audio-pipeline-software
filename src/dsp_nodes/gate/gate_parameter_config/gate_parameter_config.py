@@ -139,7 +139,7 @@ class GateParameterConfig:
             pass
 
     def m_get_effective_hold_ms(self) -> float:
-        """Return hold + lookahead so the delayed tail is not released early (plan 13-001c)."""
+        """Return hold + lookahead so the delayed tail is not released early."""
         try:
             return self.m_hold_ms + self.m_lookahead_ms
         except Exception:

@@ -76,7 +76,7 @@ class PbfdafEchoCanceller:
             pass
 
     def m_configure(self, sample_rate: int, tail_ms: float) -> bool:
-        """Compute partition count P for tail_ms cleanly and preserve compatible partitions."""
+        """Compute partition count P for tail_ms and preserve compatible partitions."""
         try:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             t_ms = max(AecConstants.MIN_TAIL_MS, min(AecConstants.MAX_TAIL_MS, float(tail_ms)))
@@ -443,7 +443,7 @@ class PbfdafEchoCanceller:
         dtd: DoubleTalkDetector | None = None,
         has_ref: bool = True,
     ) -> float:
-        """Run PBFDAF across arbitrary multiples/sub-multiples of 128 samples cleanly."""
+        """Run PBFDAF across arbitrary multiples/sub-multiples of 128 samples."""
         try:
             n = int(mic_blk.shape[0])
             blk = AecConstants.PBFDAF_BLOCK_SIZE

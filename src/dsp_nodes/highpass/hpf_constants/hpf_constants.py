@@ -1,4 +1,4 @@
-"""High-pass filter node ranges, defaults and real-time guard constants (plan v2.1 §4.4)."""
+"""High-pass filter node ranges, defaults and real-time guard constants."""
 
 
 class HpfConstants:

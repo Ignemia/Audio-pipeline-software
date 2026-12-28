@@ -30,7 +30,7 @@ class StationaryPsdTracker:
             pass
 
     def m_configure(self, bins: int) -> bool:
-        """Resize MCRA spectral buffers cleanly for bin count."""
+        """Resize MCRA spectral buffers for bin count."""
         try:
             b = max(3, bins)
             if b != self.__m_bins:

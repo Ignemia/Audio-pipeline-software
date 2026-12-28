@@ -46,7 +46,7 @@ class BulkDelayEstimator:
             pass
 
     def m_configure(self, sample_rate: int) -> bool:
-        """Resize circular delay bounds cleanly for sample_rate."""
+        """Resize circular delay bounds for sample_rate."""
         try:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.m_sample_rate = sr
@@ -126,7 +126,7 @@ class BulkDelayEstimator:
             pass
 
     def m_is_locked(self) -> bool:
-        """Return True once consecutive GCC-PHAT peaks agree cleanly."""
+        """Return True once consecutive GCC-PHAT peaks agree."""
         try:
             return self.__m_is_locked
         except Exception:
