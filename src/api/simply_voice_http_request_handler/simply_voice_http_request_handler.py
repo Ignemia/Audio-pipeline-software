@@ -1,6 +1,7 @@
 """HTTP request handler for static files, REST endpoints, and live PCM streaming."""
 
 import http.server
+import io
 import json
 import socket
 import time
@@ -8,6 +9,7 @@ from typing import Any, ClassVar
 
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.audio_stream_constants import AudioStreamConstants
+from src.api.deadline_socket_reader import DeadlineSocketReader
 from src.api.enums import HttpMethod
 from src.api.http_handler_dependencies import HttpHandlerDependencies
 from src.api.http_server_constants import HttpServerConstants
@@ -27,25 +29,47 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     timeout: ClassVar[float | None] = None  # each server sets its own on the socket
     m_dependencies: HttpHandlerDependencies
 
+    __m_reader: DeadlineSocketReader | None = None
+
     def __init__(
         self,
         dependencies: HttpHandlerDependencies,
         request: socket.socket,
         *address_and_server: Any,
     ) -> None:
-        """Bind the server's services and idle timeout, then serve the connection."""
+        """Bind the server's services, then serve the connection if a slot is free."""
         try:
             self.m_dependencies = dependencies
-            request.settimeout(dependencies.m_timeout_s)
-            super().__init__(request, *address_and_server)
+            # Without a slot nothing is read, and the server closes the connection.
+            if dependencies.m_connection_slots.acquire(blocking=False):
+                try:
+                    request.settimeout(dependencies.m_timeout_s)
+                    super().__init__(request, *address_and_server)
+                finally:
+                    dependencies.m_connection_slots.release()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def setup(self) -> Any:
+        """Read through a reader that also limits the time of a whole request."""
+        try:
+            super().setup()
+            self.rfile.close()
+            self.__m_reader = self.m_dependencies.m_new_input_reader(self.connection)
+            self.rfile = io.BufferedReader(self.__m_reader)
+            return True
         except Exception:
             raise
         finally:
             pass
 
     def handle_one_request(self) -> Any:
-        """Handle one HTTP/1.1 request, closing cleanly on client disconnect or idle timeout."""
+        """Handle one HTTP/1.1 request, closing cleanly on client disconnect or timeout."""
         try:
+            if self.__m_reader is not None:  # set up for a connection
+                self.__m_reader.m_begin_request()
             super().handle_one_request()
             return True
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError, TimeoutError):
@@ -66,6 +90,9 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 return b""
             capped = min(content_length, ApiRouteConstants.MAX_BODY_BYTES + 1)
             return self.rfile.read(capped)
+        except TimeoutError:
+            self.close_connection = True  # the rest of the body is not a next request
+            return b""
         except Exception:
             return b""
         finally:

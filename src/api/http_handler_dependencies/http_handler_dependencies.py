@@ -1,10 +1,13 @@
 """Everything the request handler of one server works with."""
 
+import socket
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from src.api.api_router import ApiRouter
+from src.api.deadline_socket_reader import DeadlineSocketReader
 from src.api.host_origin_guard import HostOriginGuard
+from src.api.http_server_constants import HttpServerConstants
 from src.api.i_recording_file_resolver import IRecordingFileResolver
 from src.api.i_sse_stream_service import ISseStreamService
 from src.api.static_asset_service import StaticAssetService
@@ -23,3 +26,19 @@ class HttpHandlerDependencies:
     m_recording_controller: IRecordingFileResolver | None = None
     m_origin_guard: HostOriginGuard | None = None
     m_streams: tuple[ISseStreamService, ...] = ()
+    m_connection_slots: threading.BoundedSemaphore = field(  # one per open connection
+        default_factory=lambda: threading.BoundedSemaphore(
+            HttpServerConstants.MAX_OPEN_CONNECTIONS
+        )
+    )
+
+    def m_new_input_reader(self, connection: socket.socket) -> DeadlineSocketReader:
+        """Input of one connection, with the idle timeout and the time of a whole request."""
+        try:
+            return DeadlineSocketReader(
+                connection, self.m_timeout_s, HttpServerConstants.REQUEST_TIMEOUT_SECONDS
+            )
+        except Exception:
+            raise
+        finally:
+            pass

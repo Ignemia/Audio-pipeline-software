@@ -33,6 +33,8 @@ class StandardsConfig:
             "do_HEAD",
             "do_OPTIONS",
             "handle_one_request",
+            "setup",
+            "readinto",
             "log_message",
             "format_message",
             "run",

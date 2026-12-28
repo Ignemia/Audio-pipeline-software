@@ -12,6 +12,8 @@ class HttpServerConstants:
     MAX_PORT: int = 65535
     KEEP_ALIVE_TIMEOUT_SECONDS: float = 15.0
     MIN_KEEP_ALIVE_TIMEOUT_SECONDS: float = 0.05
+    REQUEST_TIMEOUT_SECONDS: float = 30.0  # a whole request, from its first bytes
+    MAX_OPEN_CONNECTIONS: int = 64  # a page holds a few; the streams stay open
     SHUTDOWN_TIMEOUT_SECONDS: float = 2.0
     SERVER_THREAD_NAME: str = "SimplyVoiceHttpServerThread"
     WEBAPP_REL_DIR: str = "frontend/webapp/dist"

@@ -9,6 +9,7 @@ from src.api.audio_stream_constants import AudioStreamConstants
 from src.api.base_api_controller import BaseApiController
 from src.api.base_sse_stream_service import BaseSseStreamService
 from src.api.controller_constants import ControllerConstants
+from src.api.deadline_socket_reader import DeadlineSocketReader
 from src.api.debug_controller import DebugController
 from src.api.debug_route_constants import DebugRouteConstants
 from src.api.denoise_controller import DenoiseController
@@ -65,6 +66,7 @@ __all__ = [
     "BaseApiController",
     "BaseSseStreamService",
     "ControllerConstants",
+    "DeadlineSocketReader",
     "DebugController",
     "DebugRouteConstants",
     "DeviceController",
