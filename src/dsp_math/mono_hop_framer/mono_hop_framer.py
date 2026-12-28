@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import PowerOfTwo
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 
@@ -31,7 +32,7 @@ class MonoHopFramer:
             if hop_size < DspPrimitiveConstants.MIN_HOP_SIZE:
                 return False
             min_cap = max(hop_size * 4, capacity, DspPrimitiveConstants.MIN_FRAMER_CAPACITY)
-            cap = 1 << (min_cap - 1).bit_length()
+            cap = PowerOfTwo.s_AtLeast(min_cap)
             self.__m_hop_size = hop_size
             self.__m_capacity = cap
             self.__m_mask = cap - 1

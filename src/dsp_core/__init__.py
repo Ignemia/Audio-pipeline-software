@@ -45,6 +45,7 @@ from src.dsp_core.node_meta import NodeMeta
 from src.dsp_core.node_registry import NodeRegistry
 from src.dsp_core.node_registry_constants import NodeRegistryConstants
 from src.dsp_core.node_telemetry import NodeTelemetry
+from src.dsp_core.power_of_two import PowerOfTwo
 from src.dsp_core.response_curve import ResponseCurve
 from src.dsp_core.service_result import ServiceResult
 from src.dsp_core.service_result_keys import ServiceResultKeys
@@ -83,6 +84,7 @@ __all__ = [
     "ServiceResult",
     "ServiceResultKeys",
     "NodeTelemetry",
+    "PowerOfTwo",
     "AudioNode",
     "AudioNodeConstants",
     "BypassAction",

@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import PowerOfTwo
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 
@@ -22,7 +23,7 @@ class AudioHopFramer:
                 self.__m_hop_size * 4,
                 capacity,
             )
-            cap = 1 << (min_cap - 1).bit_length()
+            cap = PowerOfTwo.s_AtLeast(min_cap)
             self.__m_capacity: int = cap
             self.__m_mask: int = cap - 1
             self.__m_in_a: np.ndarray = np.zeros(cap, dtype=np.float32)

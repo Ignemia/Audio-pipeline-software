@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import PowerOfTwo
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.ring_buffer_constants import RingBufferConstants
 from src.dsp_math.ring_buffer_metrics import RingBufferMetrics
@@ -46,7 +47,7 @@ class SpscRingBuffer:
                 RingBufferConstants.MIN_CAPACITY,
                 min(RingBufferConstants.MAX_CAPACITY, requested),
             )
-            return 1 << (clamped - 1).bit_length()
+            return PowerOfTwo.s_AtLeast(clamped)
         except Exception:
             return RingBufferConstants.DEFAULT_CAPACITY
         finally:

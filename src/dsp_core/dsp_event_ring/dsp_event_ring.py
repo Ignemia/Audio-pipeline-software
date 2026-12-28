@@ -3,6 +3,7 @@
 import numpy as np
 
 from src.dsp_core.dsp_event import DspEvent
+from src.dsp_core.power_of_two import PowerOfTwo
 
 
 class DspEventRing:
@@ -17,9 +18,7 @@ class DspEventRing:
     def __init__(self, capacity: int = DEFAULT_CAPACITY) -> None:
         """Allocate all storage up front (capacity is rounded up to a power of two)."""
         try:
-            ring_capacity = 1
-            while ring_capacity < max(2, capacity):
-                ring_capacity <<= 1
+            ring_capacity = PowerOfTwo.s_AtLeast(max(2, capacity))
             self.__m_capacity: int = ring_capacity
             self.__m_mask: int = ring_capacity - 1
             self.__m_codes: np.ndarray = np.zeros(ring_capacity, dtype=np.int16)
