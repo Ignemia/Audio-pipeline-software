@@ -1,10 +1,10 @@
-"""Scenario values and known-defect reasons for the M10 review tests (2026-12-19)."""
+"""Scenario values for the M10 review tests (2026-12-19)."""
 
 from pathlib import Path
 
 
 class M10ReviewConstants:
-    """Stimuli, tolerances and xfail reasons shared by the M10 review tests."""
+    """Stimuli and tolerances shared by the M10 review tests."""
 
     TONE_AMP: float = 0.5
     RMS_FLOOR: float = 1e-12

@@ -1,3 +1,5 @@
+"""Builds VAD runners and the signals and scores their tests share."""
+
 import importlib.util
 from typing import Any
 

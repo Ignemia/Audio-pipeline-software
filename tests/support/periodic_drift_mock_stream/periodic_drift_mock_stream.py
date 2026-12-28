@@ -6,7 +6,7 @@ from src.audio import ILoopbackStream
 
 
 class PeriodicDriftMockStream(ILoopbackStream):
-    """Periodic 480-frame hardware-like mock exposing native device period and event flags."""
+    """Periodic 480-frame hardware-like mock exposing native device period."""
 
     def __init__(self, sample_rate: int = 48000, period_frames: int = 480) -> None:
         """Initialize mock stream sample rate and hardware frame period."""

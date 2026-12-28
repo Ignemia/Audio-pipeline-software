@@ -1,4 +1,4 @@
-"""Builders and drivers for DenoiseNode tests (single place to adapt to the final API)."""
+"""Builders and drivers for DenoiseNode tests (shared node setup)."""
 
 from typing import Any
 
@@ -9,7 +9,7 @@ from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
 
 class DenoiseHarness:
-    """Assumed contract: plan section 14.5. Synchronous until m_start_async_worker()."""
+    """DenoiseNode(sample_rate, engine_factory); synchronous until m_start_async_worker()."""
 
     RATE: int = 48000
     HOP: int = 480

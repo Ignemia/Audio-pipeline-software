@@ -11,7 +11,7 @@ from tests.support.m10_review_constants import M10ReviewConstants
 
 
 class HpfResponseProbe:
-    """Drives a block processor with sines and builds independent sosfilt references."""
+    """Drives a block processor with sines and filters with HighPassSosDesigner references."""
 
     @staticmethod
     def s_Tone(freq_hz: float, amp: float, count: int, fs: int) -> np.ndarray:

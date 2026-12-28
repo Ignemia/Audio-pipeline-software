@@ -4,7 +4,7 @@ import numpy as np
 
 
 class ScriptedVadRunner:
-    """Duck-typed VadModelRunner (plan section 3). Subclass VadModelRunner once it exists.
+    """Duck-typed VadModelRunner stand-in (it does not subclass it).
 
     Optional second head (P(singing)), fault injection (raise at a hop), NaN injection and a
     not-ready flag make every node test deterministic and independent of onnxruntime.

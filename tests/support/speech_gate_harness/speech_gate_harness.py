@@ -1,4 +1,4 @@
-"""Builders and drivers for SpeechGateNode tests (single place to adapt to the final API)."""
+"""Builders and drivers for SpeechGateNode tests (shared node setup)."""
 
 from typing import Any
 
@@ -9,7 +9,7 @@ from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 
 class SpeechGateHarness:
-    """Assumed contract: SpeechGateNode(sample_rate, runner, execution_mode) - plan section 3."""
+    """Builds SpeechGateNode(sample_rate, runner, execution_mode) and drives it."""
 
     @staticmethod
     def s_NodeClass() -> Any:
@@ -74,7 +74,7 @@ class SpeechGateHarness:
         amp: float = 0.3,
         hz: float = 220.0,
     ) -> np.ndarray:
-        """Constant-amplitude sine used as a gain probe (content is irrelevant to scripted."""
+        """Constant-amplitude sine used as a gain probe (a scripted runner ignores the content)."""
         try:
             t = np.arange(int(seconds * rate), dtype=np.float64) / rate
             return (amp * np.sin(2.0 * np.pi * hz * t)).astype(np.float32)

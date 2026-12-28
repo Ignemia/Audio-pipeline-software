@@ -8,7 +8,7 @@ from src.audio import IManagedAudioStream
 
 
 class MockManagedStream(IManagedAudioStream):
-    """In-memory audio stream stub exposing push_block() to simulate hardware mic callbacks."""
+    """In-memory audio stream stub exposing m_inject_samples() to fake mic callbacks."""
 
     def __init__(self, callback: Callable[[np.ndarray, int, object, object], bool]) -> None:
         """Store audio callback handle and initialize stopped state."""
