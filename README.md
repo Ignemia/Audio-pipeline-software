@@ -203,7 +203,7 @@ To start the server by hand instead:
 | `--debug-dir <dir>` | Moves the output (also `SIMPLY_VOICE_DEBUG_DIR`); default `./debug_probes/` (git- and docker-ignored). |
 
 See [`CONTRIBUTING.md`](./CONTRIBUTING.md) (*Logging and debugging with probes*) and [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md).
-There is no desktop window yet: the GUI is the browser workstation served by the HTTP server (`-hl` only suppresses the startup hint).
+There is no desktop window yet: the GUI is the browser workstation served by the HTTP server. `-hl` (`--no-gui`) only adds one line at start that says the app runs headless.
 
 ### Offline node runner (no audio device, no GUI)
 Every implemented node runs on a recording from its package `__init__.py`:
@@ -211,7 +211,7 @@ Every implemented node runs on a recording from its package `__init__.py`:
 python src/dsp_nodes/aec/__init__.py -i take.wav -o take_aec.wav -p aec_settings.json -r speaker_loopback.wav
 python src/dsp_nodes/gate/__init__.py -i take.wav -o take_gate.wav -p gate_settings.json --report gate_report.json
 ```
-Flags: `-i/--input`, `-o/--output`, `-p/--params`, `-r/--reference`, `--block` (default 128), `--bit-depth` (16, 24, 32f), `--report`, `--overwrite`. Exit codes: `0` OK, `2` usage, `3` settings, `4` audio I/O, `5` processing.
+Flags: `-i/--input`, `-o/--output`, `-p/--params`, `-r/--reference`, `--block` (default 128), `--bit-depth` (16, 24, 32f), `--report`, `--overwrite`, `--verbose`. Exit codes: `0` OK, `2` usage, `3` settings, `4` audio I/O, `5` processing.
 
 ### Docker
 ```bash
