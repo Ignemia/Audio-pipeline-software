@@ -24,7 +24,12 @@ from src.dsp_nodes.io_common import (
     IoNodeParamKeys,
     IoNodeTelemetryKeys,
 )
-from src.dsp_output_controls import GainStage, GainStageConfig, LevelStageConstants
+from src.dsp_output_controls import (
+    FaultFallbackStage,
+    GainStage,
+    GainStageConfig,
+    LevelStageConstants,
+)
 
 
 class MicInputNode(AudioNode):
@@ -46,6 +51,7 @@ class MicInputNode(AudioNode):
                 implementation_status=implementation_status,
             )
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            self.__m_fallback: FaultFallbackStage = FaultFallbackStage()
             self.__m_dc_block: bool = True
             self.__m_dc_filter: DcBlockerFilter = DcBlockerFilter(
                 sample_rate=sample_rate,
@@ -239,17 +245,8 @@ class MicInputNode(AudioNode):
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Fail safe on fault: sanitized, never louder than the trim setting, in [-1, 1]."""
         try:
-            block_length = int(audio_buffer.shape[0])
-            if audio_buffer.ndim != 1:
-                return np.zeros_like(audio_buffer)
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
-            safe = self.__m_out_buf[:block_length]
-            DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
             gain = DspUnitConverter.s_DbToLinear(self.__m_gain.m_get_gain_db())
-            np.multiply(safe, min(DspConstants.UNITY, gain), out=safe)
-            limit = LevelStageConstants.SAFETY_LIMIT
-            np.clip(safe, -limit, limit, out=safe)
-            return safe
+            return self.__m_fallback.m_apply(audio_buffer, gain, LevelStageConstants.SAFETY_LIMIT)
         except Exception:
             return np.zeros_like(audio_buffer)
         finally:

@@ -2,6 +2,7 @@
 
 from src.dsp_output_controls.ceiling_cap import CeilingCap
 from src.dsp_output_controls.enums import GeometryFadePhase
+from src.dsp_output_controls.fault_fallback_stage import FaultFallbackStage
 from src.dsp_output_controls.gain_stage import GainStage
 from src.dsp_output_controls.gain_stage_config import GainStageConfig
 from src.dsp_output_controls.geometry_fade_sequencer import GeometryFadeSequencer
@@ -21,6 +22,7 @@ __all__ = [
     "GainStageConfig",
     "GainStage",
     "CeilingCap",
+    "FaultFallbackStage",
     "GeometryFadePhase",
     "GeometryFadeSequencer",
     "LimiterGeometryCoordinator",

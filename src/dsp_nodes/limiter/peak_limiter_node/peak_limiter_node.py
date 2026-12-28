@@ -15,13 +15,18 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspUnitConverter, ScratchBuffer
+from src.dsp_math import BypassCrossfader, DspConstants, DspUnitConverter, ScratchBuffer
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
 from src.dsp_nodes.limiter.limiter_parameter_config import LimiterParameterConfig
 from src.dsp_nodes.limiter.peak_limiter_node.utils import Limiter_Publish_Telemetry
-from src.dsp_output_controls import HeadroomMeter, LevelStageConstants, SafetyLimiter
+from src.dsp_output_controls import (
+    FaultFallbackStage,
+    HeadroomMeter,
+    LevelStageConstants,
+    SafetyLimiter,
+)
 
 
 class PeakLimiterNode(AudioNode, ILatencyReportingNode):
@@ -43,6 +48,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                 implementation_status=implementation_status,
             )
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            self.__m_fallback: FaultFallbackStage = FaultFallbackStage()
             self.__m_reaction_mode: LimiterReactionMode = LimiterReactionMode.FAST
             self.__m_safety_limiter: SafetyLimiter = SafetyLimiter(
                 sample_rate=sample_rate,
@@ -302,21 +308,11 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
             pass
 
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Return a finite copy hard-clamped to full scale in the preallocated output scratch."""
+        """Return a finite copy hard-clamped to full scale."""
         try:
-            block_length = int(audio_buffer.shape[0])
-            if audio_buffer.ndim != 1:
-                return np.zeros_like(audio_buffer)
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length, fill=0.0)
-            safe = self.__m_out_buf[:block_length]
-            DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
-            np.clip(
-                safe,
-                -LevelStageConstants.SAFETY_LIMIT,
-                LevelStageConstants.SAFETY_LIMIT,
-                out=safe,
+            return self.__m_fallback.m_apply(
+                audio_buffer, DspConstants.UNITY, LevelStageConstants.SAFETY_LIMIT
             )
-            return safe
         except Exception:
             return np.zeros_like(audio_buffer)
         finally:
