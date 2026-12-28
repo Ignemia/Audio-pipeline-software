@@ -9,7 +9,7 @@ from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 
 
 class SpeechGatePresetCatalog(PresetCatalog):
-    """Preset-owned keys: thresholds, hangover, hold, lookahead, release (plan section 4).
+    """Preset-owned keys: thresholds, hangover, hold, lookahead, release, sensitivity.
 
     The whisper preset also sets the minimum input level back to its default: a raised level
     condition forces the speech probability to 0 below it and keeps whispers out whatever the

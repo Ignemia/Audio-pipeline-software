@@ -98,7 +98,7 @@ def Sgate_Publish_Telemetry(
     model_loaded: bool,
     warmup: int,
 ) -> bool:
-    """Publish every SpeechGateTelemetryKeys metric for the last block."""
+    """Publish the decision metrics; Sgate_Publish_Block adds the level and hop-drop ones."""
     try:
         telemetry.m_set_custom_metric(
             T.SPEECH_PROBABILITY,

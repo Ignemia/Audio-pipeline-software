@@ -41,7 +41,7 @@ class GateFadeEnvelope:
             pass
 
     def m_ensure_capacity(self, n: int) -> bool:
-        """Grow the ramp index (non-real-time; call from configuration paths)."""
+        """Grow the ramp index; runs every block and allocates only for a larger block."""
         try:
             if self.__m_ramp.shape[0] < n:
                 grown = ScratchBuffer.s_Ensure(self.__m_ramp, n)

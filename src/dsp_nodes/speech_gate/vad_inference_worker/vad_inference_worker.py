@@ -300,7 +300,7 @@ class VadInferenceWorker:
             pass
 
     def m_get_slot(self) -> LatestValueSlot:
-        """Return the (p_eff, seq) mailbox read by the DSP thread."""
+        """Return the (p_eff, seq) mailbox, written after every hop."""
         try:
             return self.__m_slot
         except Exception as exc:

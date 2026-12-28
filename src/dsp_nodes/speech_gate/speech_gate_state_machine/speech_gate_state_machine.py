@@ -9,7 +9,7 @@ class SpeechGateStateMachine:
     """SILENT -> ONSET_DEBOUNCE -> ACTIVE -> HANGOVER with min-hold and hangover timers."""
 
     def __init__(self) -> None:
-        """Start SILENT with neutral neural-preset timing."""
+        """Start SILENT: thresholds 0.5 and 0.35, all timers zero until m_configure."""
         try:
             self.__m_on: float = 0.5
             self.__m_off: float = 0.35

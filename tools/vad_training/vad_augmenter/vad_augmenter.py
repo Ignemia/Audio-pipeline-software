@@ -1,4 +1,4 @@
-"""Seeded waveform augmentation for VAD training: noise, RIR, gain, clipping, whisper."""
+"""Seeded VAD augmentation: noise, RIR, gain, clipping, clicks, band limit, pitch, whisper."""
 
 import numpy as np
 
