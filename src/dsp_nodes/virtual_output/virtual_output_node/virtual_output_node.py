@@ -129,9 +129,8 @@ class VirtualOutputNode(AudioNode):
         """Restore factory defaults cleanly prior to hydration or rollback."""
         try:
             res = super().m_clear_parameters()
-            gain_ok = self.__m_gain.m_restore_defaults()
-            cap_ok = self.__m_cap.m_restore_defaults()
-            return res and gain_ok and cap_ok
+            restored = self.__m_init_default_parameters()
+            return res and restored
         except Exception:
             return False
         finally:

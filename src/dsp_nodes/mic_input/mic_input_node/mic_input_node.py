@@ -125,10 +125,9 @@ class MicInputNode(AudioNode):
         """Reset cached conditioning fields and parameter map back to defaults before hydration."""
         try:
             res = super().m_clear_parameters()
-            self.__m_dc_block = True
-            gain_ok = self.__m_gain.m_restore_defaults()
+            restored = self.__m_init_default_parameters()
             filter_ok = self.__m_dc_filter.m_reset()
-            return res and gain_ok and filter_ok
+            return res and restored and filter_ok
         except Exception:
             return False
         finally:
