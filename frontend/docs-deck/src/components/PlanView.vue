@@ -46,6 +46,7 @@ function loadStateOf(result: PlanLoadResult): LoadState {
   return result.failed.length > 0 ? 'error' : 'none';
 }
 
+/** Choose the first new class of the shown plan and no step. */
 function resetSelection(): void {
   selected.value = doc.value?.classes.find((c) => c.change === 'new')?.name ?? doc.value?.classes[0]?.name;
   activeStep.value = undefined;
@@ -54,6 +55,7 @@ function resetSelection(): void {
 watch(
   () => props.milestoneId,
   async (id) => {
+    /** False once another milestone was chosen while this one loaded. */
     const isCurrent = (): boolean => props.milestoneId === id;
     state.value = 'loading';
     failedFiles.value = [];

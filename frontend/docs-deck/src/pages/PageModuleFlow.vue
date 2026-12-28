@@ -44,11 +44,13 @@ const hotSet = computed(() => {
   return hot;
 });
 
+/** While a module is hovered, its neighbours stand out and the rest fades. */
 function toneOf(box: ModuleBox): 'normal' | 'hot' | 'dim' {
   if (!hotSet.value) return 'normal';
   return hotSet.value.has(box.mod.module) ? 'hot' : 'dim';
 }
 
+/** The class of a link: out of, into or unrelated to the hovered module. */
 function linkTone(from: string, to: string): string {
   if (!hovered.value) return '';
   if (from === hovered.value) return 'is-out';
@@ -56,6 +58,7 @@ function linkTone(from: string, to: string): string {
   return 'is-dim';
 }
 
+/** Bring the whole map into view. */
 function fitAll(): void {
   canvas.value?.fitTo(layout.value.bounds);
 }
@@ -65,6 +68,7 @@ function wasDrag(): boolean {
   return canvas.value?.wasDrag() ?? false;
 }
 
+/** Open a module and move the view to it. */
 async function focusModule(name: string): Promise<void> {
   if (!visibleModules.value.some((m) => m.module === name)) return;
   expanded.value = new Set([...expanded.value, name]);
@@ -76,6 +80,7 @@ async function focusModule(name: string): Promise<void> {
   canvas.value?.fitTo({ ...origin, ...size }, FOCUS_PAD, FOCUS_MAX_ZOOM);
 }
 
+/** Open or close a module, unless the click only ended a drag. */
 function toggle(name: string): void {
   if (wasDrag()) return;
   const next = new Set(expanded.value);
@@ -84,16 +89,19 @@ function toggle(name: string): void {
   expanded.value = next;
 }
 
+/** Go to the page of a class, unless the click only ended a drag. */
 function openClass(classId: number): void {
   if (wasDrag()) return;
   emit('navigate', { page: 'uml', cls: classId });
 }
 
+/** Open or close every module and show the whole map. */
 function setAllExpanded(open: boolean): void {
   expanded.value = open ? new Set(visibleModules.value.map((m) => m.module)) : new Set();
   void nextTick(fitAll);
 }
 
+/** Go to the module whose name is, or else holds, the searched text. */
 function onSearch(): void {
   const q = search.value.trim().toLowerCase();
   missedSearch.value = '';

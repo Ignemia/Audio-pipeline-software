@@ -13,6 +13,7 @@ export function useClassCfg(
 
   /** Load one class; an answer that arrives after another class was chosen is dropped. */
   async function refreshCfg(clsId: number): Promise<boolean> {
+    /** False once another class was chosen. */
     const isWanted = (): boolean => classId() === clsId;
     cfgBundle.value = null;
     cfgError.value = '';

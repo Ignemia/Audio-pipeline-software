@@ -19,6 +19,7 @@ const MARKS = new RegExp(
   'g'
 );
 
+/** The token of one match, by the named group that took it. */
 function tokenOf(groups: Record<string, string | undefined>): RichToken {
   if (groups.code !== undefined) return { kind: 'code', text: groups.code };
   if (groups.bold !== undefined) return { kind: 'bold', text: groups.bold };

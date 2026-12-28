@@ -1,6 +1,7 @@
 import { sharedHttpClient } from '@shared/api/HttpClient';
 import { DECK_DATA_ROOT } from './deckDataPaths';
 
+/** True for a JSON object: not a list, a text or null. */
 export function isRecord(body: unknown): body is Record<string, unknown> {
   return typeof body === 'object' && body !== null && !Array.isArray(body);
 }

@@ -23,12 +23,14 @@ function selectBox(name: string, wasDrag: boolean): void {
   if (!wasDrag) emit('select', name);
 }
 
+/** The arrow head of a relation; a composition has its mark at the start. */
 function markerEnd(kind: string): string | undefined {
   if (kind === 'inherits' || kind === 'implements') return 'url(#ra-plan-tri)';
   if (kind === 'uses') return 'url(#ra-plan-arrow)';
   return undefined;
 }
 
+/** True when the relation touches the chosen class. */
 function isLinked(src: string, dst: string): boolean {
   return props.selected !== undefined && (props.selected === src || props.selected === dst);
 }

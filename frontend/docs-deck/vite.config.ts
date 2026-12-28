@@ -9,13 +9,16 @@ const DECK_DATA_DIR = resolve(__dirname, '../../docs/deck_data');
 const DECK_DATA_PREFIX = '/deck_data/';
 const DECK_OUT_DIR = resolve(__dirname, '../../docs/plans');
 
+/** Writes the deck's name into index.html. */
 function deckTitlePlugin(): Plugin {
   return {
     name: 'deck-title',
+    /** Replaces the placeholder of the title. */
     transformIndexHtml: (html) => html.replace('%DECK_TITLE%', DECK_TITLE),
   };
 }
 
+/** Answers a request of the dev server with a file of docs/deck_data. */
 function serveDeckData(req: IncomingMessage, res: ServerResponse): void {
   const urlPath = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
   const filePath = resolve(DECK_DATA_DIR, '.' + sep + urlPath);
@@ -33,6 +36,7 @@ function serveDeckData(req: IncomingMessage, res: ServerResponse): void {
 function serveDeckDataPlugin(): Plugin {
   return {
     name: 'serve-deck-data',
+    /** Adds the deck data address to the dev server. */
     configureServer(server) {
       server.middlewares.use(DECK_DATA_PREFIX, serveDeckData);
     },
@@ -60,6 +64,7 @@ export default defineConfig({
     emptyOutDir: false,
     rollupOptions: {
       output: {
+        /** Keeps the libraries in files of their own. */
         manualChunks(id: string): string | undefined {
           if (id.includes('node_modules/vue') || id.includes('node_modules\\vue')) {
             return 'vue';

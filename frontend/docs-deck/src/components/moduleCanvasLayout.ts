@@ -1,7 +1,10 @@
 import type { DecodedClass, DecodedEdge, ModuleEntry } from '../types/deck';
 import { truncate, type Rect } from './svgGeometry';
 
-/** Left-to-right architecture columns of the module canvas (dependencies flow rightwards). */
+/**
+ * Architecture columns of the module canvas, lower layers further left. Most imports therefore run
+ * to the right; some run back to the left.
+ */
 export const MODULE_COLUMNS: readonly string[] = [
   'Shared / Foundation',
   'DSP Contracts',
@@ -102,6 +105,7 @@ export function isHiddenModule(mod: ModuleEntry): boolean {
   return mod.class_ids.length === 0 && mod.module !== 'main';
 }
 
+/** The column of a module, chosen by the package it belongs to. */
 export function columnIndexFor(moduleName: string): number {
   const parts = moduleName.split('.');
   if (parts[0] === 'tools') return COL_TOOLS;
@@ -109,6 +113,7 @@ export function columnIndexFor(moduleName: string): number {
   return SEGMENT_TO_COLUMN[parts[1] ?? ''] ?? 0;
 }
 
+/** Adds the visible imports of a module to `out`, going on through hidden ones. */
 function collectDeps(name: string, byName: Map<string, ModuleEntry>, out: Set<string>, seen: Set<string>): void {
   const mod = byName.get(name);
   if (!mod || seen.has(name)) return;
@@ -129,6 +134,7 @@ export function resolveDeps(name: string, byName: Map<string, ModuleEntry>): str
   return [...out];
 }
 
+/** Where the line from the middle of a box towards a target leaves the box. */
 function clipToRect(cx: number, cy: number, tx: number, ty: number, box: Rect): [number, number] {
   const dx = tx - cx;
   const dy = ty - cy;
@@ -139,6 +145,7 @@ function clipToRect(cx: number, cy: number, tx: number, ty: number, box: Rect): 
   return [cx + dx * s, cy + dy * s];
 }
 
+/** A straight line from edge to edge between two class boxes. */
 function innerLinkPath(a: Rect, b: Rect): string {
   const acx = a.x + a.w / 2;
   const acy = a.y + a.h / 2;
@@ -193,6 +200,7 @@ function layoutClassGrid(mod: ModuleEntry, byId: Map<number, DecodedClass>): Exp
   return { w, h, classes };
 }
 
+/** The relations between the classes inside one open module, each drawn once. */
 function buildInnerLinks(box: ModuleBox, edges: DecodedEdge[]): InnerLink[] {
   const byClass = new Map(box.classes.map((c) => [c.cls.id, c]));
   const links: InnerLink[] = [];
@@ -208,6 +216,7 @@ function buildInnerLinks(box: ModuleBox, edges: DecodedEdge[]): InnerLink[] {
   return links;
 }
 
+/** A curve between two module boxes; it bulges aside within one column. */
 function moduleLinkPath(a: ModuleBox, b: ModuleBox): string {
   const y1 = a.y + Math.min(a.h / 2, MOD_ANCHOR_Y);
   const y2 = b.y + Math.min(b.h / 2, MOD_ANCHOR_Y);
@@ -229,6 +238,7 @@ function moduleLinkPath(a: ModuleBox, b: ModuleBox): string {
   return `M ${x1} ${y1} C ${x1 - dx} ${y1}, ${x2 + dx} ${y2}, ${x2} ${y2}`;
 }
 
+/** The smallest rectangle around all of the rectangles. */
 function boundsOf(rects: Rect[]): Rect {
   if (rects.length === 0) return { x: 0, y: 0, w: 1, h: 1 };
   const minX = Math.min(...rects.map((r) => r.x));
@@ -238,6 +248,7 @@ function boundsOf(rects: Rect[]): Rect {
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 }
 
+/** The modules of a column by name, with the entry point `main` last. */
 function sortColumn(list: ModuleEntry[]): ModuleEntry[] {
   return [...list].sort((a, b) => {
     const am = a.module === 'main' ? 1 : 0;

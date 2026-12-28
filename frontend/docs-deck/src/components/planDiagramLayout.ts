@@ -58,6 +58,7 @@ export interface PlanDiagram {
   height: number;
 }
 
+/** The first methods of a planned class, or its attributes when it has none. */
 function boxLines(cls: PlanClass): string[] {
   const names = cls.methods.map((m) => `${m.name}()`);
   const source = names.length > 0 ? names : cls.attributes.map((a) => a.split(':')[0] ?? a);
@@ -66,11 +67,13 @@ function boxLines(cls: PlanClass): string[] {
   return shown;
 }
 
+/** The place of a layer from left to right; unknown layers come last. */
 function layerIndex(layer: string): number {
   const idx = PLAN_LAYER_ORDER.indexOf(layer);
   return idx >= 0 ? idx : PLAN_LAYER_ORDER.length;
 }
 
+/** Places the planned classes in one column per layer and routes their relations. */
 export function layoutPlanDiagram(classes: PlanClass[], relations: PlanRelation[]): PlanDiagram {
   const layers = [...new Set(classes.map((c) => c.layer))].sort((a, b) => layerIndex(a) - layerIndex(b));
   const columns: PlanColumn[] = layers.map((layer, i) => ({ layer, x: PAD + i * (COL_WIDTH + COL_GAP) }));

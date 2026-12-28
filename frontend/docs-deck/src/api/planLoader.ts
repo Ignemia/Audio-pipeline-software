@@ -19,6 +19,7 @@ export function loadPlanIndex(): Promise<PlanIndex> {
   return indexPromise;
 }
 
+/** One plan document, fetched when first asked for and then kept. */
 async function loadPlanFile(file: string): Promise<PlanDoc> {
   const hit = docCache.get(file);
   if (hit) return hit;

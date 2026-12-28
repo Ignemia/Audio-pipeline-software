@@ -10,6 +10,7 @@ const VALID_PAGES: ReadonlySet<DeckPageId> = new Set([
   'module',
 ]);
 
+/** The page and the choices that an address names. */
 export function parseNavHash(rawHash: string): NavState {
   const clean = rawHash.replace(/^#\/?/, '');
   const [pagePart, queryPart] = clean.split('?');
@@ -30,6 +31,7 @@ export function parseNavHash(rawHash: string): NavState {
   };
 }
 
+/** The address of a page with its choices. */
 export function encodeNavHash(nav: NavState): string {
   const params = new URLSearchParams();
   if (nav.p) params.set('p', nav.p);
@@ -54,13 +56,16 @@ export function mergeNav(current: NavState, next: Partial<NavState> & { page: De
   return merged;
 }
 
+/** The state from the address, and the way to change it. */
 export function useDeckRouter() {
   const nav = ref<NavState>(parseNavHash(window.location.hash));
 
+  /** Follow the address when the browser changes it. */
   function onHashChange(): void {
     nav.value = parseNavHash(window.location.hash);
   }
 
+  /** Go to a page; choices that are not named are kept. */
   function navigate(next: Partial<NavState> & { page: DeckPageId }): void {
     const merged = mergeNav(nav.value, next);
     const hash = encodeNavHash(merged);

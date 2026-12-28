@@ -52,6 +52,7 @@ function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: D
   return { classes, edges };
 }
 
+/** Loads the files every page needs and unpacks the class graph. */
 export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
   const [metadata, phases, milestones, rawUml, modDoc] = await Promise.all([
     getDeckJson<DeckMetadata>(DECK_DATA_PATHS.metadata, isRecord),
@@ -74,6 +75,7 @@ export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
   };
 }
 
+/** The flowcharts of one class, fetched when first asked for and then kept. */
 export async function loadClassCfgLazy(classId: number): Promise<ClassCfgBundle> {
   const hit = cfgCache.get(classId);
   if (hit) return hit;
