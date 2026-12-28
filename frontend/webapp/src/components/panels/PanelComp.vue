@@ -10,6 +10,7 @@ import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
 import { compMetrics, lufsText } from '../../workstation/liveTelemetry';
+import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 deriveCompSimpleFromDsp(props.s);
@@ -19,7 +20,6 @@ const wb = computed(() => num(props.s.whisperBoost, CU.DEFAULT_WHISPER_BOOST_DB)
 const yt = computed(() => num(props.s.yellTame, CU.DEFAULT_YELL_TAME_PCT));
 const tv = computed(() => num(props.s.targetVol, CU.DEFAULT_TARGET_VOL_DB));
 const detMode = computed(() => (props.s.detectMode === CU.DETECT_MODE_PEAK ? CU.DETECT_MODE_PEAK : CU.DETECT_MODE_RMS));
-const signed = (v: number): string => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
 
 // Basic-mode normalizer animation (legacy startCompAnimation).
 const SILENCE_DB = -60;
@@ -110,7 +110,7 @@ onBeforeUnmount(() => {
           <div class="ra-normalizer-telemetry-row">
             <div class="ra-telem-pill ra-pill-whisper"><span>Whisper Lift:</span><strong id="telem-whisper-val">{{ liveWhisper ?? `+${wb.toFixed(1)} dB` }}</strong></div>
             <div class="ra-telem-pill ra-pill-scream"><span>Scream Tamed:</span><strong id="telem-scream-val">{{ liveScream ?? `-${(yt * 0.12).toFixed(1)} dB` }}</strong></div>
-            <div class="ra-telem-pill ra-pill-target"><span>Target Vocal Level:</span><strong id="telem-target-val">{{ signed(tv) }} dB</strong></div>
+            <div class="ra-telem-pill ra-pill-target"><span>Target Vocal Level:</span><strong id="telem-target-val">{{ signedText(tv) }} dB</strong></div>
             <div class="ra-telem-pill ra-pill-lufs"><span>Momentary Loudness:</span><strong id="telem-comp-lufs">{{ lufs }}</strong></div>
           </div>
         </div>
@@ -139,7 +139,7 @@ onBeforeUnmount(() => {
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Target Output Volume (What You Hear)</span><HelpBtn k="comp_target_vol" /></span>
-            <span id="val-comp-tv" class="ra-param-val">{{ signed(tv) }} dB</span>
+            <span id="val-comp-tv" class="ra-param-val">{{ signedText(tv) }} dB</span>
           </div>
           <input id="slider-comp-tv" type="range" class="ra-param-slider" :min="CU.MIN_TARGET_VOL_DB" :max="CU.MAX_TARGET_VOL_DB" step="0.5" :value="tv" @input="onMacro('targetVol', val($event))">
           <div class="ra-target-vol-pills">
@@ -179,7 +179,7 @@ onBeforeUnmount(() => {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Makeup Gain</span><HelpBtn k="comp_makeup" /></span>
-            <span id="val-comp-mk" class="ra-param-val">{{ signed(num(s.makeup)) }} dB</span>
+            <span id="val-comp-mk" class="ra-param-val">{{ signedText(num(s.makeup)) }} dB</span>
           </div>
           <input type="range" class="ra-param-slider" :min="CU.MIN_MAKEUP_DB" :max="CU.MAX_MAKEUP_DB" step="0.5" :value="s.makeup" @input="s.makeup = parseFloat(val($event))">
         </div>

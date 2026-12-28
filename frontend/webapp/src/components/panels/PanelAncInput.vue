@@ -3,11 +3,11 @@ import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
+import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const toNumber = (value: unknown): number => Number(value ?? 0);
 const deviceName = (): string => String(props.s.dev ?? '');
-const signed = (value: number): string => `${value > 0 ? '+' : ''}${value.toFixed(1)}`;
 function setNum(
   key: string,
   event: Event,
@@ -35,7 +35,7 @@ function setNum(
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Ambient Gain Trim</span><HelpBtn k="anc_input_trim" /></span>
-            <span id="val-ancin-trim" class="ra-param-val">{{ signed(toNumber(s.trim)) }} dB</span>
+            <span id="val-ancin-trim" class="ra-param-val">{{ signedText(toNumber(s.trim)) }} dB</span>
           </div>
           <input type="range" class="ra-param-slider" min="-24" max="18" step="0.5" :value="s.trim" @input="setNum('trim', $event)">
         </div>

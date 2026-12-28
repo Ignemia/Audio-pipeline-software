@@ -10,3 +10,8 @@ const NUMBER_HYPHEN = /(?<![A-Za-z0-9])-(?=\d)/g;
 export function withMinusSign(text: string): string {
   return text.replace(NUMBER_HYPHEN, MINUS_SIGN);
 }
+
+/** A number with a plus sign before it when it is above zero; zero has no sign. */
+export function signedText(value: number, digits = 1): string {
+  return `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
+}

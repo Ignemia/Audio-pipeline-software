@@ -10,6 +10,7 @@ import { onPopupBodyMutated } from '../../workstation/wsPopup';
 import { popup } from '../../workstation/wsState';
 import EqCanvas from './EqCanvas.vue';
 import HelpBtn from './HelpBtn.vue';
+import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 
@@ -31,7 +32,6 @@ const hLocked = computed(() => props.s.lockHorizontal !== false);
 const vLocked = computed(() => Boolean(props.s.lockVertical));
 
 const gainAt = (i: number): number => (gains.value[i] !== undefined ? gains.value[i] : 0);
-const fmtGain = (g: number): string => `${g > 0 ? '+' : ''}${g.toFixed(1)}`;
 const target = (ev: Event): HTMLInputElement => ev.target as HTMLInputElement;
 const selectLater = (ev: Event): void => {
   const el = target(ev);
@@ -65,7 +65,7 @@ function onValKeydown(ev: KeyboardEvent, i: number): void {
   else if (ev.key === 'Escape') {
     ev.stopPropagation();
     ev.preventDefault();
-    el.value = fmtGain(gainAt(i));
+    el.value = signedText(gainAt(i));
     el.blur();
   }
 }
@@ -77,7 +77,7 @@ function onValBlur(ev: Event, i: number): void {
   if (isNaN(numVal)) numVal = gains.value[i] || 0;
   numVal = snapGain(numVal);
   gains.value[i] = numVal;
-  el.value = fmtGain(numVal);
+  el.value = signedText(numVal);
   onPopupBodyMutated();
 }
 
@@ -174,9 +174,9 @@ function toggleV(): void {
     <label class="ra-eq-band-label">
       Output gain
       <input type="range" class="ra-eq-output-slider" :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="Number(s.outGain) || 0"
-        aria-label="Output gain" :aria-valuetext="`${fmtGain(Number(s.outGain) || 0)} dB`"
+        aria-label="Output gain" :aria-valuetext="`${signedText(Number(s.outGain) || 0)} dB`"
         @input="s.outGain = Number(target($event).value)">
-      {{ fmtGain(Number(s.outGain) || 0) }} dB
+      {{ signedText(Number(s.outGain) || 0) }} dB
     </label>
 
     <div class="ra-eq-faders-row">
@@ -186,9 +186,9 @@ function toggleV(): void {
         <input :id="`eq-slider-${i}`" type="range" class="ra-fader-slider-v"
           :class="{ 'is-extreme-low': gainTag(gains, i) }"
           :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)"
-          :aria-label="`${spokenHz(f)} gain`" :aria-valuetext="`${fmtGain(gainAt(i))} dB`" @input="onFaderInput(i, target($event).value)">
+          :aria-label="`${spokenHz(f)} gain`" :aria-valuetext="`${signedText(gainAt(i))} dB`" @input="onFaderInput(i, target($event).value)">
         <input :id="`eq-val-${i}`" type="text" class="ra-fader-val-input" :class="{ 'ra-val-extreme': gainTag(gains, i) }"
-          :value="fmtGain(gainAt(i))" :title="GAIN_TITLE"
+          :value="signedText(gainAt(i))" :title="GAIN_TITLE"
           @focus="selectLater" @blur="onValBlur($event, i)" @keydown="onValKeydown($event, i)">
         <input v-if="adv" type="text" class="ra-fader-freq-input" :class="{ 'ra-lbl-extreme': gainTag(gains, i) }" :value="formatHz(f)"
           title="Advanced Mode: Click to type exact frequency in Hz or kHz (e.g. 80Hz, 1.2k)"

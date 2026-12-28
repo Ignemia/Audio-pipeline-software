@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
+import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const alpha = ref(1.4);
@@ -69,7 +70,7 @@ function onStrength(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Fine Phase Alignment</span><HelpBtn k="anc_filter_phase" /></span>
-            <span id="val-anc-phase" class="ra-param-val">{{ n(s.phaseAlign) > 0 ? '+' : '' }}{{ n(s.phaseAlign).toFixed(1) }} ms</span>
+            <span id="val-anc-phase" class="ra-param-val">{{ signedText(n(s.phaseAlign)) }} ms</span>
           </div>
           <input type="range" class="ra-param-slider" min="-3" max="3" step="0.1" :value="s.phaseAlign" @input="s.phaseAlign = parseFloat(val($event))">
         </div>
