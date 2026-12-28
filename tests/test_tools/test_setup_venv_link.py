@@ -25,6 +25,7 @@ class TestSetupVenvLink:
             other.mkdir()
             (other / "sentinel.txt").write_text("keep", encoding="utf-8")
             shutil.copyfile(ROOT / script, checkout / script)
+            shutil.copyfile(ROOT / "requirements_hash.sh", checkout / "requirements_hash.sh")
             if sys.platform == "win32":
                 import _winapi
 

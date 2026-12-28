@@ -12,6 +12,7 @@ import pytest
 from scipy.io import wavfile
 
 from src.audio import Float32WavFileWriter
+from src.common import AtomicFileWriter
 from src.diagnostics import (
     DebugRetentionPolicy,
     DebugSampleCaptureService,
@@ -229,6 +230,30 @@ class TestDebugSampleCaptureService:
             assert not svc.m_poll_once()
             assert manifest.m_get_state() == SampleCaptureState.FAILED
             assert not old.exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_manifest_is_written_whole_or_not_at_all(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A write that cannot finish leaves no manifest.json behind."""
+        try:
+
+            def refuse(source: Path, target: Path) -> bool:
+                """Fail the step that puts the finished file in place."""
+                raise OSError(f"cannot replace {target} with {source}")
+
+            svc = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
+            res = svc.m_request_capture(["raw"], 1.0, "torn", KNOWN, 1000, {})
+            manifest = res.m_get_data()
+            assert manifest is not None
+            monkeypatch.setattr(AtomicFileWriter, "s_Replace", refuse)
+            svc.m_offer("raw", np.zeros(1000, dtype=np.float32))
+            assert not svc.m_poll_once()
+            assert manifest.m_get_state() == SampleCaptureState.FAILED
+            assert not (tmp_path / manifest.m_get_capture_id() / "manifest.json").exists()
         except Exception:
             raise
         finally:

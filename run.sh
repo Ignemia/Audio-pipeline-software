@@ -121,10 +121,8 @@ print("%s (model_loaded: %s)" % (gate["backend"], "true" if gate.get("model_load
 '
 }
 
-requirements_hash() {
-    cat "$ROOT/requirements.txt" "$ROOT/requirements-dev.txt" 2>/dev/null | "$1" -c \
-        "import sys, hashlib; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest().upper())"
-}
+# shellcheck source=requirements_hash.sh
+. "$ROOT/requirements_hash.sh"
 
 setup_needed() {
     vpy=$(venv_python)

@@ -94,10 +94,8 @@ enable_commit_hook() {
     ok "Commit hook on (core.hooksPath $HOOKS_DIR)"
 }
 
-requirements_hash() {
-    cat "$ROOT/requirements.txt" "$ROOT/requirements-dev.txt" 2>/dev/null | "$1" -c \
-        "import sys, hashlib; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest().upper())"
-}
+# shellcheck source=requirements_hash.sh
+. "$ROOT/requirements_hash.sh"
 
 cd "$ROOT" || fail "cannot enter $ROOT"
 mkdir -p "$STATE_DIR"

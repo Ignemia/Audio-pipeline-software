@@ -7,9 +7,9 @@ from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
-from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document.utils import (
     Config_Normalize_Active_Nodes,
@@ -290,17 +290,10 @@ class UserSettingsDocument:
                 SettingsJsonKeys.SCHEMA_VERSION,
                 SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
             )
-            parsed_ver = NumericClampHelper.s_ParseInt(raw_ver)
-            if parsed_ver is None or parsed_ver < SettingsSchemaConstants.MIN_SCHEMA_VERSION:
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_SCHEMA_VERSION,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            if parsed_ver > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
+            version = SettingsSchemaMigrator.s_ParseSchemaVersion(raw_ver)
+            parsed_ver = version.m_get_data()
+            if version.m_is_err() or parsed_ver is None:
+                return ServiceResult.s_Err(version.m_get_message(), code=version.m_get_code())
 
             app_ver = str(raw.get(SettingsJsonKeys.APP_VERSION, AppMetadata.VERSION))
             saved_iso = str(

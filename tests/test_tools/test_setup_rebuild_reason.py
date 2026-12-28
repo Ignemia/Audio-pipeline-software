@@ -32,6 +32,7 @@ class TestSetupRebuildReason:
                     pytest.skip("no PowerShell")
                 command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
             shutil.copyfile(ROOT / script, tmp_path / script)
+            shutil.copyfile(ROOT / "requirements_hash.sh", tmp_path / "requirements_hash.sh")
             name, body = STOP_STUBS[script]
             (tmp_path / name).write_text(body, encoding="utf-8", newline="\n")
             (tmp_path / name).chmod(0o755)

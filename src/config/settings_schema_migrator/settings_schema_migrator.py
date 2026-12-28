@@ -433,6 +433,23 @@ class SettingsSchemaMigrator:
             pass
 
     @staticmethod
+    def s_ParseSchemaVersion(raw_ver: object) -> ServiceResult[int]:
+        """Return the version number; an unreadable, too old or future one is refused."""
+        try:
+            parsed = NumericClampHelper.s_ParseInt(raw_ver)
+            if parsed is None or parsed < SettingsSchemaConstants.MIN_SCHEMA_VERSION:
+                message = SettingsSchemaConstants.MSG_INVALID_SCHEMA_VERSION
+            elif parsed > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
+                message = SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION
+            else:
+                return ServiceResult.s_Ok(parsed)
+            return ServiceResult.s_Err(message, code=StatusCode.INVALID_PARAMETER)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.INVALID_PARAMETER)
+        finally:
+            pass
+
+    @staticmethod
     def s_Migrate(raw: dict[str, object]) -> ServiceResult[dict[str, object]]:
         """Upgrade legacy schema payloads sequentially or reject invalid/future versions."""
         try:
@@ -443,17 +460,10 @@ class SettingsSchemaMigrator:
                 )
 
             raw_ver = raw.get(SettingsJsonKeys.SCHEMA_VERSION, SettingsSchemaConstants.SCHEMA_V0)
-            parsed_ver = NumericClampHelper.s_ParseInt(raw_ver)
-            if parsed_ver is None or parsed_ver < SettingsSchemaConstants.MIN_SCHEMA_VERSION:
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_SCHEMA_VERSION,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            if parsed_ver > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
+            version = SettingsSchemaMigrator.s_ParseSchemaVersion(raw_ver)
+            parsed_ver = version.m_get_data()
+            if version.m_is_err() or parsed_ver is None:
+                return ServiceResult.s_Err(version.m_get_message(), code=version.m_get_code())
 
             upgraded = deepcopy(raw)
             upgrade_steps = (

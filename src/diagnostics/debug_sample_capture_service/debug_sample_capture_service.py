@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from src.common import PeriodicWorker
+from src.common import AtomicFileWriter, PeriodicWorker
 from src.diagnostics.debug_retention_policy import DebugRetentionPolicy
 from src.diagnostics.debug_sample_manifest import DebugSampleManifest
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
@@ -316,9 +316,8 @@ class DebugSampleCaptureService(IAudioTapSink):
             manifest.m_set_results(frames_written, telemetry, excerpt)
             state = SampleCaptureState.FAILED if error else SampleCaptureState.DONE
             document = manifest.m_to_dict(state, error)
-            (folder / self.MANIFEST_NAME).write_text(
-                json.dumps(document, indent=2, default=str), encoding="utf-8"
-            )
+            payload = json.dumps(document, indent=2, default=str).encode("utf-8")
+            AtomicFileWriter.s_Write(folder / self.MANIFEST_NAME, payload)
             # Publish the final state LAST: pollers (the API, tests) treat DONE/FAILED as
             # "everything is recorded", so the file and the log entry must exist by then.
             self.__m_log_result(manifest, state, error, frames_written, folder)
