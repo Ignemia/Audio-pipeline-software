@@ -36,9 +36,9 @@ class CeilingCap(ILevelStage):
                 sample_rate=sample_rate,
                 smooth_ms=default_smooth_ms,
             )
-            cap = LevelStageConstants.INITIAL_RAMP_CAPACITY
-            self.__m_cap_ramp: np.ndarray = np.ones(cap, dtype=np.float32)
-            self.__m_abs_scratch: np.ndarray = np.zeros(cap, dtype=np.float32)
+            capacity = LevelStageConstants.INITIAL_RAMP_CAPACITY
+            self.__m_cap_ramp: np.ndarray = np.ones(capacity, dtype=np.float32)
+            self.__m_abs_scratch: np.ndarray = np.zeros(capacity, dtype=np.float32)
         except Exception as exc:
             raise RuntimeError("Failed to initialize CeilingCap") from exc
         finally:
