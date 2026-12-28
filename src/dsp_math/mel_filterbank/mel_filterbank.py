@@ -49,7 +49,7 @@ class MelFilterbank:
             pass
 
     @staticmethod
-    def s_HzToMel(hz: float) -> float:
+    def c_HzToMel(hz: float) -> float:
         """HTK mel value of a frequency in Hz."""
         try:
             return MelFilterbank.MEL_SCALE * float(
@@ -61,7 +61,7 @@ class MelFilterbank:
             pass
 
     @staticmethod
-    def s_MelToHz(mel: np.ndarray) -> np.ndarray:
+    def c_MelToHz(mel: np.ndarray) -> np.ndarray:
         """Inverse HTK mapping for an array of mel values."""
         try:
             return MelFilterbank.MEL_BREAK_HZ * (
@@ -79,9 +79,9 @@ class MelFilterbank:
         """Return the float64 triangular filter matrix, rows evenly spaced on the mel axis."""
         try:
             edges_mel = np.linspace(
-                MelFilterbank.s_HzToMel(f_min), MelFilterbank.s_HzToMel(f_max), n_mels + 2
+                MelFilterbank.c_HzToMel(f_min), MelFilterbank.c_HzToMel(f_max), n_mels + 2
             )
-            edges_hz = MelFilterbank.s_MelToHz(edges_mel)
+            edges_hz = MelFilterbank.c_MelToHz(edges_mel)
             bins_hz = np.arange(n_fft // 2 + 1) * (sample_rate / n_fft)
             filters = np.zeros((n_mels, bins_hz.shape[0]), dtype=np.float64)
             for m in range(n_mels):

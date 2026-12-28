@@ -46,7 +46,7 @@ class HighPassSosDesigner:
             pass
 
     @staticmethod
-    def s_DominantStageScale(q_eff: float) -> float:
+    def c_DominantStageScale(q_eff: float) -> float:
         """Return rho = q_eff * sqrt(2), the dominant-stage Q multiplier."""
         try:
             return float(q_eff) * DspConstants.SQRT_TWO
@@ -56,7 +56,7 @@ class HighPassSosDesigner:
             pass
 
     @staticmethod
-    def s_WriteIdentitySection(dst_row: np.ndarray) -> bool:
+    def c_WriteIdentitySection(dst_row: np.ndarray) -> bool:
         """Write the pass-through section [1, 0, 0, 1, 0, 0] into dst_row."""
         try:
             dst_row[0] = DspConstants.UNITY
@@ -72,7 +72,7 @@ class HighPassSosDesigner:
             pass
 
     @staticmethod
-    def s_WriteFirstOrderHpf(cutoff_hz: float, sample_rate: int, dst_row: np.ndarray) -> bool:
+    def c_WriteFirstOrderHpf(cutoff_hz: float, sample_rate: int, dst_row: np.ndarray) -> bool:
         """Write the prewarped bilinear 1st-order HPF section into dst_row."""
         try:
             k = math.tan(math.pi * float(cutoff_hz) / float(sample_rate))
@@ -90,7 +90,7 @@ class HighPassSosDesigner:
             pass
 
     @staticmethod
-    def s_WriteRbjBiquadHpf(
+    def c_WriteRbjBiquadHpf(
         cutoff_hz: float, q_factor: float, sample_rate: int, dst_row: np.ndarray
     ) -> bool:
         """Write the RBJ Audio EQ Cookbook 2nd-order HPF section into dst_row."""
@@ -126,24 +126,24 @@ class HighPassSosDesigner:
                 return False
             designer = HighPassSosDesigner
             fc = min(float(cutoff_hz), designer.c_UpperCutoffHz(sample_rate))
-            rho = designer.s_DominantStageScale(q_eff)
+            rho = designer.c_DominantStageScale(q_eff)
             if order == 1:
-                return designer.s_WriteIdentitySection(
+                return designer.c_WriteIdentitySection(
                     dst_sos[0]
-                ) and designer.s_WriteFirstOrderHpf(fc, sample_rate, dst_sos[1])
+                ) and designer.c_WriteFirstOrderHpf(fc, sample_rate, dst_sos[1])
             if order == 2:
-                return designer.s_WriteIdentitySection(
+                return designer.c_WriteIdentitySection(
                     dst_sos[0]
-                ) and designer.s_WriteRbjBiquadHpf(fc, q_eff, sample_rate, dst_sos[1])
+                ) and designer.c_WriteRbjBiquadHpf(fc, q_eff, sample_rate, dst_sos[1])
             if order == 3:
-                return designer.s_WriteFirstOrderHpf(
+                return designer.c_WriteFirstOrderHpf(
                     fc, sample_rate, dst_sos[0]
-                ) and designer.s_WriteRbjBiquadHpf(
+                ) and designer.c_WriteRbjBiquadHpf(
                     fc, designer.Q_3RD_STAGE2 * rho, sample_rate, dst_sos[1]
                 )
-            return designer.s_WriteRbjBiquadHpf(
+            return designer.c_WriteRbjBiquadHpf(
                 fc, designer.Q_4TH_STAGE1, sample_rate, dst_sos[0]
-            ) and designer.s_WriteRbjBiquadHpf(
+            ) and designer.c_WriteRbjBiquadHpf(
                 fc, designer.Q_4TH_STAGE2 * rho, sample_rate, dst_sos[1]
             )
         except Exception:
@@ -164,8 +164,8 @@ class HighPassSosDesigner:
             if not HighPassSosDesigner.s_BuildSosMatrixInto(
                 cutoff_hz, order, q_eff, sample_rate, sos
             ):
-                HighPassSosDesigner.s_WriteIdentitySection(sos[0])
-                HighPassSosDesigner.s_WriteIdentitySection(sos[1])
+                HighPassSosDesigner.c_WriteIdentitySection(sos[0])
+                HighPassSosDesigner.c_WriteIdentitySection(sos[1])
             return sos
         except Exception as exc:
             raise RuntimeError("HighPassSosDesigner.s_BuildSosMatrix failed") from exc

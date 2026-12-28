@@ -33,7 +33,7 @@ class AudioFormatAdapter:
             pass
 
     @staticmethod
-    def s_DownmixToMono(samples: np.ndarray) -> np.ndarray:
+    def c_DownmixToMono(samples: np.ndarray) -> np.ndarray:
         """Downmix multi-channel (N, C) audio to 1D mono float32 by channel averaging."""
         try:
             if samples is None or samples.size == 0:
@@ -44,7 +44,7 @@ class AudioFormatAdapter:
                 return samples[:, 0].astype(np.float32, copy=False)
             return np.mean(samples, axis=1, dtype=np.float32)
         except Exception as exc:
-            raise RuntimeError("AudioFormatAdapter.s_DownmixToMono failed") from exc
+            raise RuntimeError("AudioFormatAdapter.c_DownmixToMono failed") from exc
         finally:
             pass
 
@@ -94,7 +94,7 @@ class AudioFormatAdapter:
                 converted = raw_samples.astype(np.float32) / ResamplerConstants.INT24_SCALE
             else:
                 converted = raw_samples.astype(np.float32, copy=False)
-            mono = AudioFormatAdapter.s_DownmixToMono(converted)
+            mono = AudioFormatAdapter.c_DownmixToMono(converted)
             return AudioFormatAdapter.s_SanitizeNonFinite(mono)
         except Exception as exc:
             raise RuntimeError("AudioFormatAdapter.s_ToFloat32Mono failed") from exc

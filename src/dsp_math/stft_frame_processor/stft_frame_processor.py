@@ -72,7 +72,7 @@ class StftFrameProcessor:
     def __m_set_exact_synthesis(self, squared_window: np.ndarray, hop: int) -> bool:
         """Divide the synthesis window by the window sum of each sample."""
         try:
-            total = StftFrameProcessor.s_OverlapSum(squared_window, hop)
+            total = StftFrameProcessor.c_OverlapSum(squared_window, hop)
             self.__m_synthesis = (self.__m_win / total).astype(np.float32)
             self.__m_cola_inv_scale = DspConstants.UNITY
             return True
@@ -100,7 +100,7 @@ class StftFrameProcessor:
             pass
 
     @staticmethod
-    def s_OverlapSum(squared_window: np.ndarray, hop: int) -> np.ndarray:
+    def c_OverlapSum(squared_window: np.ndarray, hop: int) -> np.ndarray:
         """Return, for each sample of a frame, the sum of all windows that cover it."""
         try:
             size = squared_window.shape[0]
@@ -110,7 +110,7 @@ class StftFrameProcessor:
                 total[:-offset] += squared_window[offset:]
             return np.maximum(total, DspPrimitiveConstants.EPSILON)
         except Exception as exc:
-            raise RuntimeError("StftFrameProcessor.s_OverlapSum failed") from exc
+            raise RuntimeError("StftFrameProcessor.c_OverlapSum failed") from exc
         finally:
             pass
 

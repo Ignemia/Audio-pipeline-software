@@ -26,7 +26,7 @@ class EqSectionDesigner:
                 return False
             # Names follow Vicanek 2016: a/b = filter coefficients, A/B = their squared-magnitude
             # terms (big_*), p0..p2 = frequency terms at the centre, r1/r2 = matching targets.
-            w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
+            w0 = EqSectionDesigner.c_AngularFrequency(center_hz, sample_rate)
             gain = DspUnitConverter.s_DbToLinear(abs(gain_db))
             damping = 1.0 / (2.0 * math.sqrt(gain) * quality)
             decay = math.exp(-damping * w0)
@@ -70,7 +70,7 @@ class EqSectionDesigner:
     ) -> bool:
         """Write an RBJ low shelf into row."""
         try:
-            return EqSectionDesigner.s_WriteShelf(
+            return EqSectionDesigner.c_WriteShelf(
                 center_hz, gain_db, quality, sample_rate, row, 1.0
             )
         except Exception:
@@ -84,7 +84,7 @@ class EqSectionDesigner:
     ) -> bool:
         """Write an RBJ high shelf into row."""
         try:
-            return EqSectionDesigner.s_WriteShelf(
+            return EqSectionDesigner.c_WriteShelf(
                 center_hz, gain_db, quality, sample_rate, row, -1.0
             )
         except Exception:
@@ -93,7 +93,7 @@ class EqSectionDesigner:
             pass
 
     @staticmethod
-    def s_WriteShelf(
+    def c_WriteShelf(
         center_hz: float,
         gain_db: float,
         quality: float,
@@ -106,7 +106,7 @@ class EqSectionDesigner:
             if not EqSectionDesigner.c_IsValidRequest(center_hz, gain_db, quality, sample_rate):
                 return False
             # w0 = centre in radians per sample, a0 = common divisor (RBJ cookbook names).
-            w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
+            w0 = EqSectionDesigner.c_AngularFrequency(center_hz, sample_rate)
             # The cookbook's A is the square root of the shelf's gain, hence half the dB.
             amp = DspUnitConverter.s_DbToLinear(gain_db / 2.0)
             cos_w0 = math.cos(w0)
@@ -145,7 +145,7 @@ class EqSectionDesigner:
             pass
 
     @staticmethod
-    def s_AngularFrequency(center_hz: float, sample_rate: int) -> float:
+    def c_AngularFrequency(center_hz: float, sample_rate: int) -> float:
         """Radians per sample, kept below the usable top of the sample rate."""
         try:
             limit = EqSectionDesigner.MAX_NYQUIST_RATIO * float(sample_rate)
