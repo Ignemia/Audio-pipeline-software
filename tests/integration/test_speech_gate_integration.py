@@ -13,7 +13,7 @@ pytestmark = pytest.mark.integration
 
 
 class TestSpeechGateIntegration:
-    """Full workstation graph with the speech gate present stays finite, bounded and."""
+    """The full workstation graph with the speech gate is finite, repeatable, with telemetry."""
 
     def test_pipeline_with_speech_gate_is_finite_and_deterministic(self) -> None:
         """Two runs of the full graph are bit-identical and every node reports telemetry."""
