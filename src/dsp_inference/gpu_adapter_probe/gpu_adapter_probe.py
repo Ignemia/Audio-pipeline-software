@@ -8,7 +8,7 @@ from src.dsp_inference.enums import GpuVendor
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
 from src.dsp_inference.inference_constants import InferenceConstants
-from src.win32 import ComMethodCaller, GuidStruct
+from src.win32 import ComMethodCaller, DxgiAdapterDescStruct, GuidStruct
 
 
 class GpuAdapterProbe:
@@ -36,29 +36,11 @@ class GpuAdapterProbe:
     def c_Describe(adapter: Any, index: int) -> GpuAdapterInfo | None:
         """Read DXGI_ADAPTER_DESC1; software adapters give None."""
         try:
-
-            class Desc(ctypes.Structure):
-                """DXGI_ADAPTER_DESC1 layout."""
-
-                _fields_ = [
-                    ("Description", ctypes.c_wchar * 128),
-                    ("VendorId", ctypes.c_uint),
-                    ("DeviceId", ctypes.c_uint),
-                    ("SubSysId", ctypes.c_uint),
-                    ("Revision", ctypes.c_uint),
-                    ("DedicatedVideoMemory", ctypes.c_size_t),
-                    ("DedicatedSystemMemory", ctypes.c_size_t),
-                    ("SharedSystemMemory", ctypes.c_size_t),
-                    ("LuidLow", ctypes.c_uint),
-                    ("LuidHigh", ctypes.c_long),
-                    ("Flags", ctypes.c_uint),
-                ]
-
-            desc = Desc()
+            desc = DxgiAdapterDescStruct()
             got = ComMethodCaller.s_CallHr(
                 adapter,
                 GpuAdapterProbe.SLOT_GET_DESC1,
-                [ctypes.POINTER(Desc)],
+                [ctypes.POINTER(DxgiAdapterDescStruct)],
                 [ctypes.byref(desc)],
             )
             if got != 0:

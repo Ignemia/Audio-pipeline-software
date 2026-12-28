@@ -3,6 +3,8 @@
 import ctypes
 import sys
 
+from src.win32 import D3dkmtOpenAdapterStruct, D3dkmtQueryAdapterStruct
+
 
 class GpuBusLocator:
     """Asks the Windows graphics kernel; no driver or card work is started."""
@@ -28,32 +30,12 @@ class GpuBusLocator:
         try:
             if sys.platform != "win32":
                 return None
-
-            class Opening(ctypes.Structure):
-                """D3DKMT_OPENADAPTERFROMLUID layout."""
-
-                _fields_ = [
-                    ("LuidLow", ctypes.c_uint),
-                    ("LuidHigh", ctypes.c_long),
-                    ("Handle", ctypes.c_uint),
-                ]
-
-            class Query(ctypes.Structure):
-                """D3DKMT_QUERYADAPTERINFO layout."""
-
-                _fields_ = [
-                    ("Handle", ctypes.c_uint),
-                    ("Type", ctypes.c_int),
-                    ("Data", ctypes.c_void_p),
-                    ("Size", ctypes.c_uint),
-                ]
-
             gdi = ctypes.WinDLL("gdi32")
-            opening = Opening(luid_low, luid_high, 0)
+            opening = D3dkmtOpenAdapterStruct(luid_low, luid_high, 0)
             if gdi.D3DKMTOpenAdapterFromLuid(ctypes.byref(opening)) != 0:
                 return None
             address = (ctypes.c_uint * 3)()
-            query = Query(
+            query = D3dkmtQueryAdapterStruct(
                 opening.Handle,
                 GpuBusLocator.TYPE_ADAPTER_ADDRESS,
                 ctypes.cast(address, ctypes.c_void_p),

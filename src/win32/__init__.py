@@ -3,6 +3,9 @@
 from src.win32.audio_thread_priority import AudioThreadPriority
 from src.win32.com_guard_constants import ComGuardConstants
 from src.win32.com_method_caller import ComMethodCaller
+from src.win32.d3dkmt_open_adapter_struct import D3dkmtOpenAdapterStruct
+from src.win32.d3dkmt_query_adapter_struct import D3dkmtQueryAdapterStruct
+from src.win32.dxgi_adapter_desc_struct import DxgiAdapterDescStruct
 from src.win32.guid_struct import GuidStruct
 from src.win32.process_handle import ProcessHandle
 from src.win32.windows_com_apartment_scope import WindowsComApartmentScope
@@ -11,6 +14,9 @@ __all__ = [
     "AudioThreadPriority",
     "ComGuardConstants",
     "ComMethodCaller",
+    "D3dkmtOpenAdapterStruct",
+    "D3dkmtQueryAdapterStruct",
+    "DxgiAdapterDescStruct",
     "GuidStruct",
     "ProcessHandle",
     "WindowsComApartmentScope",
