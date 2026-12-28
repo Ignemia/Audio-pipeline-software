@@ -1,7 +1,7 @@
-import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import { CompressorUiConstants, LimiterUiConstants } from './dspUiConstants';
 import { DEFAULT_CURVE_TYPE } from './eqCurveTypes';
 import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits';
+import { MONITOR_DEFAULT_LABEL } from './monitorOutput';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline';
 
 export const SETTINGS_SCHEMA_FALLBACK_VERSION = 9;
@@ -136,7 +136,7 @@ export function createDefaultGlobalState(): GlobalState {
     gameWarning: true,
     mic: '',
     inputDeviceIndex: null,
-    phones: MonitorOutputDeviceCatalog.DEFAULT_LABEL,
+    phones: MONITOR_DEFAULT_LABEL,
     buffer: '128',
   };
 }

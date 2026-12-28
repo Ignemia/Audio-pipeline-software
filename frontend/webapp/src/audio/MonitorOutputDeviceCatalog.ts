@@ -1,8 +1,9 @@
 // Stateless wrapper over navigator.mediaDevices for choosing the live monitor output (KD-006).
+import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
 import type { MonitorOutputDevice, MonitorOutputListing } from '../types/monitorOutput';
 
 export class MonitorOutputDeviceCatalog {
-  static DEFAULT_LABEL = 'Browser Page Output (OS Default)';
+  static DEFAULT_LABEL = MONITOR_DEFAULT_LABEL;
   static DEFAULT_SINK_ID = '';
   static PSEUDO_IDS: readonly string[] = ['default', 'communications'];
 
