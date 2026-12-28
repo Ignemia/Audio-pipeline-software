@@ -20,6 +20,7 @@ from src.audio import (
 )
 from src.common import JsonNumber
 from src.config import SettingsJsonKeys
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import NodeIds, ServiceResult, StatusCode, TelemetryKeys
 from src.dsp_graph import AudioPipelineService, GraphConstants
 from src.dsp_nodes.aec import AecTelemetryKeys
@@ -97,13 +98,19 @@ class RecordingController(BaseApiController):
         """Register recording lifecycle and catalog endpoints."""
         try:
             router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_RECORDINGS, self.m_list_recordings)
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_RECORDINGS,
+                    self.m_list_recordings,
+                    RuntimeEventCategory.RECORDING,
+                )
             )
             router.m_register_route(
                 ApiRoute(
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_RECORDINGS_START,
                     self.m_start_recording,
+                    RuntimeEventCategory.RECORDING,
                 )
             )
             router.m_register_route(
@@ -111,6 +118,7 @@ class RecordingController(BaseApiController):
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_RECORDINGS_STOP,
                     self.m_stop_recording,
+                    RuntimeEventCategory.RECORDING,
                 )
             )
             router.m_register_route(
@@ -118,6 +126,7 @@ class RecordingController(BaseApiController):
                     HttpMethod.DELETE,
                     ApiRouteConstants.ROUTE_RECORDING_ITEM,
                     self.m_delete_recording,
+                    RuntimeEventCategory.RECORDING,
                 )
             )
             return True

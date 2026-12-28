@@ -16,6 +16,7 @@ from src.config import (
     UsageProfileCatalog,
     UsageProfileService,
 )
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -50,10 +51,20 @@ class ProfileController(BaseApiController):
         """Register both routes."""
         try:
             listed = router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_PROFILES, self.m_get_profiles)
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_PROFILES,
+                    self.m_get_profiles,
+                    RuntimeEventCategory.SETTINGS,
+                )
             )
             applied = router.m_register_route(
-                ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_PROFILES_APPLY, self.m_apply)
+                ApiRoute(
+                    HttpMethod.POST,
+                    ApiRouteConstants.ROUTE_PROFILES_APPLY,
+                    self.m_apply,
+                    RuntimeEventCategory.SETTINGS,
+                )
             )
             return listed and applied
         except Exception:

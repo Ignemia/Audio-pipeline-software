@@ -7,6 +7,7 @@ from src.api.enums import HttpMethod
 from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants
 from src.common import JsonNumber
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -26,10 +27,21 @@ class VadHookController(BaseApiController):
         """Register the status and test routes (the SSE stream is served by the HTTP handler)."""
         try:
             ok = router.m_register_route(
-                ApiRoute(HttpMethod.GET, VadHookConstants.ROUTE_VAD_STATUS, self.m_get_status)
+                ApiRoute(
+                    HttpMethod.GET,
+                    VadHookConstants.ROUTE_VAD_STATUS,
+                    self.m_get_status,
+                    RuntimeEventCategory.API,
+                    is_polled=True,
+                )
             )
             return ok and router.m_register_route(
-                ApiRoute(HttpMethod.POST, VadHookConstants.ROUTE_VAD_TEST, self.m_post_test)
+                ApiRoute(
+                    HttpMethod.POST,
+                    VadHookConstants.ROUTE_VAD_TEST,
+                    self.m_post_test,
+                    RuntimeEventCategory.API,
+                )
             )
         except Exception:
             return False

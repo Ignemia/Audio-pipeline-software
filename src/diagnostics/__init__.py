@@ -13,7 +13,6 @@ from src.diagnostics.engine_status_probe import EngineStatusProbe
 from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity, SampleCaptureState
 from src.diagnostics.i_engine_status_view import IEngineStatusView
 from src.diagnostics.process_load_probe import ProcessLoadProbe
-from src.diagnostics.runtime_event_categorizer import RuntimeEventCategorizer
 from src.diagnostics.runtime_log import RuntimeLog
 from src.diagnostics.runtime_log_buffer import RuntimeLogBuffer
 from src.diagnostics.runtime_log_dsp_sink import RuntimeLogDspSink
@@ -36,7 +35,6 @@ __all__ = [
     "DiagnosticsPackageInfo",
     "DspEventDrain",
     "ProcessLoadProbe",
-    "RuntimeEventCategorizer",
     "RuntimeEventCategory",
     "RuntimeLog",
     "RuntimeLogBuffer",

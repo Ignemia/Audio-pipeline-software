@@ -22,6 +22,7 @@ from src.audio import (
 )
 from src.common import JsonNumber, NodeIdNormalizer
 from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy, SettingsJsonKeys
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import (
     AudioNode,
     ICalibratable,
@@ -105,19 +106,48 @@ class GraphController(BaseApiController):
         """Register graph topology, audition, and node parameter endpoints."""
         try:
             routes = (
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_GRAPH, self.m_get_graph),
                 ApiRoute(
-                    HttpMethod.POST, ApiRouteConstants.ROUTE_GRAPH_EDGES, self.m_update_edges
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_GRAPH,
+                    self.m_get_graph,
+                    RuntimeEventCategory.GRAPH,
                 ),
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_AUDITION, self.m_get_audition),
-                ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_AUDITION, self.m_set_audition),
+                ApiRoute(
+                    HttpMethod.POST,
+                    ApiRouteConstants.ROUTE_GRAPH_EDGES,
+                    self.m_update_edges,
+                    RuntimeEventCategory.GRAPH,
+                ),
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_AUDITION,
+                    self.m_get_audition,
+                    RuntimeEventCategory.AUDITION,
+                ),
+                ApiRoute(
+                    HttpMethod.POST,
+                    ApiRouteConstants.ROUTE_AUDITION,
+                    self.m_set_audition,
+                    RuntimeEventCategory.AUDITION,
+                ),
                 ApiRoute(
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_GATE_CALIBRATE,
                     self.m_calibrate_gate,
+                    RuntimeEventCategory.NODE,
                 ),
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_NODE, self.m_get_node),
-                ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_NODE, self.m_update_node),
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_NODE,
+                    self.m_get_node,
+                    RuntimeEventCategory.NODE,
+                ),
+                ApiRoute(
+                    HttpMethod.PUT,
+                    ApiRouteConstants.ROUTE_NODE,
+                    self.m_update_node,
+                    RuntimeEventCategory.NODE,
+                ),
             )
             for route in routes:
                 router.m_register_route(route)

@@ -620,7 +620,7 @@ simply-voice/
     │   └── (one class per directory)
     ├── dsp_cli/                # Offline per-node runner (arguments, settings loader, WAV I/O, block renderer, report writer)
     ├── diagnostics/            # one class per directory: RuntimeLog (static, RAM buffer, 10 s sync), RuntimeLogBuffer/Record/
-    │                           #   Formatter/FileWriter/TailReader, RuntimeEventCategorizer, ApiActionLogger, EngineStatusProbe,
+    │                           #   Formatter/FileWriter/TailReader, ApiActionLogger, EngineStatusProbe,
     │                           #   DspEventDrain, RuntimeLogDspSink, DebugDirectoryResolver, DiagnosticsOptions,
     │                           #   TelemetryTraceRecorder, DebugSampleCaptureService, DebugSampleManifest, DebugRetentionPolicy
     │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)

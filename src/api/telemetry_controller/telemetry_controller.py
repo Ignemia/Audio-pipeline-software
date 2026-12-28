@@ -9,6 +9,7 @@ from src.api.enums import HttpMethod
 from src.api.host_origin_guard import HostOriginGuard
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.telemetry_stream_service import TelemetryStreamService
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult
 from src.visualizer import TelemetryCollectorService
 
@@ -40,6 +41,8 @@ class TelemetryController(BaseApiController):
                     HttpMethod.GET,
                     ApiRouteConstants.ROUTE_TELEMETRY_SNAPSHOT,
                     self.m_get_snapshot,
+                    RuntimeEventCategory.API,
+                    is_polled=True,
                 )
             )
             if self.__m_stream is not None:
@@ -48,6 +51,8 @@ class TelemetryController(BaseApiController):
                         HttpMethod.GET,
                         TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM_STATUS,
                         self.m_get_stream_status,
+                        RuntimeEventCategory.API,
+                        is_polled=True,
                     )
                 )
             return ok

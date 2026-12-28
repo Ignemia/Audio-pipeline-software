@@ -18,6 +18,7 @@ from src.audio import (
     VirtualCableDetector,
     VirtualOutputSource,
 )
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -55,13 +56,20 @@ class DeviceController(BaseApiController):
         """Register hardware device endpoints."""
         try:
             router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_DEVICES, self.m_get_devices)
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_DEVICES,
+                    self.m_get_devices,
+                    RuntimeEventCategory.DEVICE,
+                    is_polled=True,
+                )
             )
             router.m_register_route(
                 ApiRoute(
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_DEVICES_REFRESH,
                     self.m_refresh_devices,
+                    RuntimeEventCategory.DEVICE,
                 )
             )
             return True

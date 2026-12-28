@@ -62,12 +62,3 @@ class DiagnosticsConstants:
     TAIL_MAX_LINES: int = 2000
     ENGINE_PROBE_INTERVAL_S: float = 0.25
     RT_EVENT_MAX_PER_S: int = 10
-    UNLOGGED_GET_ROUTES: tuple[str, ...] = (
-        "/api/telemetry/snapshot",
-        "/api/state",
-        "/api/telemetry/stream/status",
-        "/api/hooks/vad/status",
-        "/api/models/silero",
-        "/api/debug/status",
-        "/api/debug/log/tail",
-    )

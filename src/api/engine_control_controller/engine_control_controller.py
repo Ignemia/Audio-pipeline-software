@@ -30,6 +30,7 @@ from src.config import (
     SettingsJsonKeys,
     SettingsSchemaConstants,
 )
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService, GraphConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
@@ -84,19 +85,36 @@ class EngineControlController(BaseApiController):
         """Register state, global settings, and monitoring toggle endpoints."""
         try:
             router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_STATE, self.m_get_state)
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_STATE,
+                    self.m_get_state,
+                    RuntimeEventCategory.API,
+                    is_polled=True,
+                )
             )
             router.m_register_route(
-                ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_GLOBAL, self.m_update_global)
+                ApiRoute(
+                    HttpMethod.PUT,
+                    ApiRouteConstants.ROUTE_GLOBAL,
+                    self.m_update_global,
+                    RuntimeEventCategory.SETTINGS,
+                )
             )
             router.m_register_route(
-                ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_MONITOR, self.m_set_monitor)
+                ApiRoute(
+                    HttpMethod.POST,
+                    ApiRouteConstants.ROUTE_MONITOR,
+                    self.m_set_monitor,
+                    RuntimeEventCategory.DEVICE,
+                )
             )
             router.m_register_route(
                 ApiRoute(
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_AUDIO_LOOPBACK,
                     self.m_set_loopback,
+                    RuntimeEventCategory.DEVICE,
                 )
             )
             return True

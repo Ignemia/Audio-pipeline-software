@@ -6,6 +6,7 @@ from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
 from src.api.model_download_service import ModelDownloadService
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import ModelAssetCatalog
 
@@ -26,17 +27,20 @@ class ModelController(BaseApiController):
         """Register the list, status and download routes."""
         try:
             routes = (
-                (HttpMethod.GET, ApiRouteConstants.ROUTE_MODELS, self.m_get_all),
-                (HttpMethod.GET, ApiRouteConstants.ROUTE_MODEL_BY_ID, self.m_get_status),
+                (HttpMethod.GET, ApiRouteConstants.ROUTE_MODELS, self.m_get_all, False),
+                (HttpMethod.GET, ApiRouteConstants.ROUTE_MODEL_BY_ID, self.m_get_status, True),
                 (
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_MODEL_DOWNLOAD_BY_ID,
                     self.m_post_download,
+                    False,
                 ),
             )
             registered = [
-                router.m_register_route(ApiRoute(method, path, handler))
-                for method, path, handler in routes
+                router.m_register_route(
+                    ApiRoute(method, path, handler, RuntimeEventCategory.API, is_polled)
+                )
+                for method, path, handler, is_polled in routes
             ]
             return all(registered)
         except Exception:

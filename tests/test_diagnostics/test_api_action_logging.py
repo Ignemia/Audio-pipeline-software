@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 
 from src.api import ApiRoute, ApiRouter, HttpControlServerService, HttpMethod
-from src.diagnostics import RuntimeLog
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult
 
 
@@ -74,9 +74,23 @@ class TestApiActionLogging:
                 s.bind(("127.0.0.1", 0))
                 port = int(s.getsockname()[1])
             router = ApiRouter()
-            router.m_register_route(ApiRoute(HttpMethod.PUT, "/api/nodes/<node_id>", self.c_Ok))
-            router.m_register_route(ApiRoute(HttpMethod.GET, "/api/telemetry/snapshot", self.c_Ok))
-            router.m_register_route(ApiRoute(HttpMethod.GET, "/api/explode", self.c_Boom))
+            router.m_register_route(
+                ApiRoute(
+                    HttpMethod.PUT, "/api/nodes/<node_id>", self.c_Ok, RuntimeEventCategory.NODE
+                )
+            )
+            router.m_register_route(
+                ApiRoute(
+                    HttpMethod.GET,
+                    "/api/telemetry/snapshot",
+                    self.c_Ok,
+                    RuntimeEventCategory.API,
+                    is_polled=True,
+                )
+            )
+            router.m_register_route(
+                ApiRoute(HttpMethod.GET, "/api/explode", self.c_Boom, RuntimeEventCategory.API)
+            )
             logs = tmp_path / "logs"
             RuntimeLog.s_Configure(dev, logs, flush_interval_s=300.0)
             server = HttpControlServerService(host="127.0.0.1", port=port, api_router=router)

@@ -4,8 +4,7 @@ import json
 from collections.abc import Mapping
 from http import HTTPStatus
 
-from src.diagnostics.enums import RuntimeLogSeverity
-from src.diagnostics.runtime_event_categorizer import RuntimeEventCategorizer
+from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
 from src.diagnostics.runtime_log import RuntimeLog
 
 
@@ -15,6 +14,16 @@ class ApiActionLogger:
     HTTP_SERVER_ERROR: int = HTTPStatus.INTERNAL_SERVER_ERROR
     HTTP_CLIENT_ERROR: int = HTTPStatus.BAD_REQUEST
     MS_FORMAT: str = ".1f"
+
+    @staticmethod
+    def c_CleanPath(path: str) -> str:
+        """Strip query, fragment and trailing slash."""
+        try:
+            return path.split("?")[0].split("#")[0].rstrip("/") or "/"
+        except Exception:
+            return "/"
+        finally:
+            pass
 
     @staticmethod
     def c_DecodeBody(body: bytes) -> object:
@@ -40,11 +49,16 @@ class ApiActionLogger:
         duration_ms: float,
         body: bytes,
         response: Mapping[str, object],
+        category: RuntimeEventCategory = RuntimeEventCategory.API,
+        is_polled: bool = False,
     ) -> bool:
-        """Log one dispatched request; returns True when an entry was kept."""
+        """Log one dispatched request; returns True when an entry was kept.
+
+        ``category`` and ``is_polled`` come from the route that answered; a successful GET of
+        a polled route is left out.
+        """
         try:
-            category = RuntimeEventCategorizer.s_FromApiPath(path)
-            clean = RuntimeEventCategorizer.s_CleanPath(path)
+            clean = ApiActionLogger.c_CleanPath(path)
             message = f"{method} {clean} {status} ({duration_ms:{ApiActionLogger.MS_FORMAT}} ms)"
             fields: dict[str, object] = {}
             if status >= ApiActionLogger.HTTP_SERVER_ERROR:
@@ -55,7 +69,7 @@ class ApiActionLogger:
                 )
             if not RuntimeLog.s_IsEnabled(RuntimeLogSeverity.INFO):
                 return False
-            if not RuntimeEventCategorizer.s_IsLogged(method, path):
+            if is_polled and method.upper() == "GET":
                 return False
             decoded = ApiActionLogger.c_DecodeBody(body)
             if decoded is not None:
@@ -71,11 +85,15 @@ class ApiActionLogger:
             pass
 
     @staticmethod
-    def s_LogFailure(method: str, path: str, exc: BaseException) -> bool:
+    def s_LogFailure(
+        method: str,
+        path: str,
+        exc: BaseException,
+        category: RuntimeEventCategory = RuntimeEventCategory.API,
+    ) -> bool:
         """Log an exception that escaped the API dispatch (always written, with traceback)."""
         try:
-            category = RuntimeEventCategorizer.s_FromApiPath(path)
-            clean = RuntimeEventCategorizer.s_CleanPath(path)
+            clean = ApiActionLogger.c_CleanPath(path)
             return RuntimeLog.s_Write(
                 RuntimeLogSeverity.ERROR,
                 f"{method} {clean} dispatch failed",

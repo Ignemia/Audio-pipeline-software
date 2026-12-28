@@ -7,6 +7,7 @@ from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     InferenceConstants,
@@ -53,7 +54,13 @@ class DenoiseController(BaseApiController):
         """Register the status route."""
         try:
             return router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_DENOISE_STATUS, self.m_get_status)
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_DENOISE_STATUS,
+                    self.m_get_status,
+                    RuntimeEventCategory.API,
+                    is_polled=True,
+                )
             )
         except Exception:
             return False

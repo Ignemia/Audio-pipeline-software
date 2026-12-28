@@ -23,7 +23,7 @@ from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.telemetry_stream_service import TelemetryStreamService
 from src.api.vad_hook_constants import VadHookConstants
-from src.diagnostics import ApiActionLogger
+from src.diagnostics import ApiActionLogger, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
 
@@ -74,6 +74,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def __m_handle_api_dispatch(self, method: HttpMethod) -> bool:
         """Dispatch /api/* request through ApiRouter and emit JSON response."""
+        category = RuntimeEventCategory.API
         try:
             if self.m_api_router is None:
                 return self.m_send_json_response(
@@ -86,6 +87,9 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 return self.__m_send_stream_error(
                     TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
                 )
+            route = self.m_api_router.m_find_route(method, self.path)
+            if route is not None:
+                category = route.m_get_category()
             started = time.perf_counter()
             body = self.__m_read_request_body()
             status_code, payload = self.m_api_router.m_dispatch(method, self.path, body)
@@ -96,10 +100,12 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 (time.perf_counter() - started) * DspBaseConstants.MS_PER_SEC,
                 body,
                 payload,
+                category,
+                route is not None and route.m_is_polled(),
             )
             return self.m_send_json_response(status_code=status_code, payload=payload)
         except Exception as exc:
-            ApiActionLogger.s_LogFailure(method.name, self.path, exc)
+            ApiActionLogger.s_LogFailure(method.name, self.path, exc, category)
             return self.m_send_json_response(
                 HttpServerConstants.HTTP_INTERNAL_ERROR,
                 ServiceResult.s_Err(f"API dispatch failed: {exc}", StatusCode.ERROR).m_to_dict(),

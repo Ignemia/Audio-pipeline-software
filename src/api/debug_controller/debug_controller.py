@@ -55,7 +55,13 @@ class DebugController(BaseApiController):
             if not self.__m_options.m_is_any_enabled():
                 return True
             ok = router.m_register_route(
-                ApiRoute(HttpMethod.GET, DebugRouteConstants.ROUTE_STATUS, self.m_get_status)
+                ApiRoute(
+                    HttpMethod.GET,
+                    DebugRouteConstants.ROUTE_STATUS,
+                    self.m_get_status,
+                    RuntimeEventCategory.PROBE,
+                    is_polled=True,
+                )
             )
             if self.__m_options.m_is_dev_enabled():
                 for route in (
@@ -63,24 +69,46 @@ class DebugController(BaseApiController):
                     DebugRouteConstants.ROUTE_LOG_TAIL_LINES,
                 ):
                     ok = ok and router.m_register_route(
-                        ApiRoute(HttpMethod.GET, route, self.m_get_log_tail)
+                        ApiRoute(
+                            HttpMethod.GET,
+                            route,
+                            self.m_get_log_tail,
+                            RuntimeEventCategory.PROBE,
+                            is_polled=True,
+                        )
                     )
                 ok = ok and router.m_register_route(
-                    ApiRoute(HttpMethod.POST, DebugRouteConstants.ROUTE_MARK, self.m_post_mark)
+                    ApiRoute(
+                        HttpMethod.POST,
+                        DebugRouteConstants.ROUTE_MARK,
+                        self.m_post_mark,
+                        RuntimeEventCategory.PROBE,
+                    )
                 )
             if self.__m_options.m_is_telemetry_enabled() and self.__m_capture is not None:
                 ok = ok and router.m_register_route(
                     ApiRoute(
-                        HttpMethod.POST, DebugRouteConstants.ROUTE_SAMPLES, self.m_post_capture
+                        HttpMethod.POST,
+                        DebugRouteConstants.ROUTE_SAMPLES,
+                        self.m_post_capture,
+                        RuntimeEventCategory.PROBE,
                     )
                 )
                 ok = ok and router.m_register_route(
                     ApiRoute(
-                        HttpMethod.GET, DebugRouteConstants.ROUTE_SAMPLES, self.m_list_captures
+                        HttpMethod.GET,
+                        DebugRouteConstants.ROUTE_SAMPLES,
+                        self.m_list_captures,
+                        RuntimeEventCategory.PROBE,
                     )
                 )
                 ok = ok and router.m_register_route(
-                    ApiRoute(HttpMethod.GET, DebugRouteConstants.ROUTE_SAMPLE, self.m_get_capture)
+                    ApiRoute(
+                        HttpMethod.GET,
+                        DebugRouteConstants.ROUTE_SAMPLE,
+                        self.m_get_capture,
+                        RuntimeEventCategory.PROBE,
+                    )
                 )
             return ok
         except Exception:

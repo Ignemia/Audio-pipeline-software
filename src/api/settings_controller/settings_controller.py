@@ -32,6 +32,7 @@ from src.config import (
     TolerantSettingsLoader,
     UserSettingsDocument,
 )
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService
 
@@ -99,16 +100,27 @@ class SettingsController(BaseApiController):
         """Register settings and layout endpoints onto ApiRouter."""
         try:
             router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_SETTINGS, self.m_get_settings)
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_SETTINGS,
+                    self.m_get_settings,
+                    RuntimeEventCategory.SETTINGS,
+                )
             )
             router.m_register_route(
-                ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_SETTINGS, self.m_replace_settings)
+                ApiRoute(
+                    HttpMethod.PUT,
+                    ApiRouteConstants.ROUTE_SETTINGS,
+                    self.m_replace_settings,
+                    RuntimeEventCategory.SETTINGS,
+                )
             )
             router.m_register_route(
                 ApiRoute(
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_SETTINGS_SAVE,
                     self.m_save_settings,
+                    RuntimeEventCategory.SETTINGS,
                 )
             )
             router.m_register_route(
@@ -116,6 +128,7 @@ class SettingsController(BaseApiController):
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_SETTINGS_RESET,
                     self.m_reset_settings,
+                    RuntimeEventCategory.SETTINGS,
                 )
             )
             router.m_register_route(
@@ -123,6 +136,7 @@ class SettingsController(BaseApiController):
                     HttpMethod.GET,
                     ApiRouteConstants.ROUTE_SETTINGS_EXPORT,
                     self.m_export_settings,
+                    RuntimeEventCategory.SETTINGS,
                 )
             )
             router.m_register_route(
@@ -130,6 +144,7 @@ class SettingsController(BaseApiController):
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
                     self.m_import_settings,
+                    RuntimeEventCategory.SETTINGS,
                 )
             )
             router.m_register_route(
@@ -137,6 +152,7 @@ class SettingsController(BaseApiController):
                     HttpMethod.PUT,
                     ApiRouteConstants.ROUTE_LAYOUT,
                     self.__m_layout.m_update_layout,
+                    RuntimeEventCategory.SETTINGS,
                 )
             )
             return True

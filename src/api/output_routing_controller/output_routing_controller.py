@@ -22,6 +22,7 @@ from src.audio import (
     VirtualOutputSource,
 )
 from src.config import OutputRoutingSettings, PipelineStateStoreService, SettingsJsonKeys
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -75,8 +76,16 @@ class OutputRoutingController(BaseApiController):
         """Register GET and PUT /api/output-routing."""
         try:
             route = ApiRouteConstants.ROUTE_OUTPUT_ROUTING
-            router.m_register_route(ApiRoute(HttpMethod.GET, route, self.m_get_routing))
-            router.m_register_route(ApiRoute(HttpMethod.PUT, route, self.m_put_routing))
+            router.m_register_route(ApiRoute(
+                HttpMethod.GET,
+                route,
+                self.m_get_routing,
+                RuntimeEventCategory.DEVICE,
+                is_polled=True,
+            ))
+            router.m_register_route(ApiRoute(
+                HttpMethod.PUT, route, self.m_put_routing, RuntimeEventCategory.DEVICE
+            ))
             return True
         except Exception:
             return False

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.api import ApiRoute, ApiRouter, HostOriginGuard, HttpControlServerService, HttpMethod
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 PATHS = ("/api/probe", "/api/other/nested")
@@ -29,7 +30,12 @@ class TestHttpOriginGuardAllRoutes:
             for path in PATHS:
                 for method in (HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE):
                     router.m_register_route(
-                        ApiRoute(method, path, lambda _p, _b: ServiceResult.s_Ok({"ok": True}))
+                        ApiRoute(
+                            method,
+                            path,
+                            lambda _p, _b: ServiceResult.s_Ok({"ok": True}),
+                            RuntimeEventCategory.API,
+                        )
                     )
             server = HttpControlServerService(
                 host="127.0.0.1",

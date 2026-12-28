@@ -12,6 +12,7 @@ from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.vad_health_reporter import VadHealthReporter
 from src.audio import AudioEngineService
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -35,7 +36,12 @@ class HealthController(BaseApiController):
         """Register GET /api/health."""
         try:
             return router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_HEALTH, self.m_get_health)
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_HEALTH,
+                    self.m_get_health,
+                    RuntimeEventCategory.API,
+                )
             )
         except Exception:
             return False

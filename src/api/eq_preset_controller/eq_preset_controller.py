@@ -10,6 +10,7 @@ from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
 from src.config import EqPresetLibraryConstants, EqPresetLibraryService
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -36,10 +37,16 @@ class EqPresetController(BaseApiController):
             listing = ApiRouteConstants.ROUTE_EQ_PRESETS
             item = ApiRouteConstants.ROUTE_EQ_PRESET_ITEM
             routes = (
-                ApiRoute(HttpMethod.GET, listing, self.m_get_presets),
-                ApiRoute(HttpMethod.POST, listing, self.m_save_preset),
-                ApiRoute(HttpMethod.PUT, item, self.m_update_preset),
-                ApiRoute(HttpMethod.DELETE, item, self.m_delete_preset),
+                ApiRoute(
+                    HttpMethod.GET, listing, self.m_get_presets, RuntimeEventCategory.SETTINGS
+                ),
+                ApiRoute(
+                    HttpMethod.POST, listing, self.m_save_preset, RuntimeEventCategory.SETTINGS
+                ),
+                ApiRoute(HttpMethod.PUT, item, self.m_update_preset, RuntimeEventCategory.SETTINGS),
+                ApiRoute(
+                    HttpMethod.DELETE, item, self.m_delete_preset, RuntimeEventCategory.SETTINGS
+                ),
             )
             return all(router.m_register_route(route) for route in routes)
         except Exception:
