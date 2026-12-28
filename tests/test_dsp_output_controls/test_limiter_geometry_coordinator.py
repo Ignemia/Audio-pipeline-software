@@ -48,7 +48,7 @@ class TestLimiterGeometryCoordinator:
         try:
             geometry = self.c_Coordinator()
             geometry.m_lookahead_ms = 2.0
-            assert geometry.m_request_change(False, TruePeakOversampler(), TruePeakOversampler())
+            assert geometry.m_rebuild_now(TruePeakOversampler(), TruePeakOversampler())
             assert geometry.m_span_samples == 96 and geometry.m_fade.m_is_idle()
             assert not geometry.m_geometry_pending
         except Exception:
@@ -61,10 +61,10 @@ class TestLimiterGeometryCoordinator:
         try:
             geometry = self.c_Coordinator()
             in_tp, out_tp = TruePeakOversampler(), TruePeakOversampler()
-            assert geometry.m_request_change(True, in_tp, out_tp)
+            assert geometry.m_arm_change()
             assert geometry.m_fade.m_is_idle()  # nothing changed, so no fade
             geometry.m_lookahead_ms = 2.0
-            assert geometry.m_request_change(True, in_tp, out_tp)
+            assert geometry.m_arm_change()
             assert geometry.m_geometry_pending and geometry.m_span_samples == SPAN
             assert geometry.m_fade.m_get_phase() is GeometryFadePhase.FADE_OUT
             assert geometry.m_advance_phase(in_tp, out_tp)
@@ -85,7 +85,7 @@ class TestLimiterGeometryCoordinator:
         try:
             geometry = self.c_Coordinator()
             geometry.m_lookahead_ms = 2.0
-            geometry.m_request_change(True, TruePeakOversampler(), TruePeakOversampler())
+            geometry.m_arm_change()
             assert geometry.m_reset()
             assert geometry.m_fade.m_is_idle() and not geometry.m_geometry_pending
             assert geometry.m_span_samples == 96

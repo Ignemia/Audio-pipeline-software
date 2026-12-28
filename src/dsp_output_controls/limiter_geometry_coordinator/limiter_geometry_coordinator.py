@@ -112,18 +112,20 @@ class LimiterGeometryCoordinator:
         finally:
             pass
 
-    def m_request_change(
-        self,
-        has_processed: bool,
-        in_tp: TruePeakOversampler,
-        out_tp: TruePeakOversampler,
-    ) -> bool:
-        """Rebuild immediately when cold; live, arm fade-out transition."""
+    def m_rebuild_now(self, in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool:
+        """Clear the detectors and rebuild the windows at once; only before sound has run."""
         try:
-            if not has_processed:
-                in_tp.m_reset()
-                out_tp.m_reset()
-                return self.m_reconfigure_windows()
+            in_tp.m_reset()
+            out_tp.m_reset()
+            return self.m_reconfigure_windows()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_arm_change(self) -> bool:
+        """Start the fade-out for a staged change; the audio thread rebuilds at the null."""
+        try:
             staged = (
                 self.m_compute_span() != self.m_span_samples
                 or self.m_compute_min_len() != self.m_min_window_len

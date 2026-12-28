@@ -125,6 +125,17 @@ class SafetyLimiter(ILevelStage):
         finally:
             pass
 
+    def __m_apply_geometry(self) -> bool:
+        """Take over staged geometry: at once while silent, else through the fade."""
+        try:
+            if self.__m_has_processed:
+                return self.__m_geom.m_arm_change()
+            return self.__m_geom.m_rebuild_now(self.__m_in_tp, self.__m_out_tp)
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_set_ceiling_db(self, value: object) -> ServiceResult[float]:
         """Validate and set ceiling target in dB within the allowed range."""
         try:
@@ -165,7 +176,7 @@ class SafetyLimiter(ILevelStage):
             if parsed.m_is_err() or lookahead_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             self.__m_geom.m_lookahead_ms = lookahead_ms
-            self.__m_geom.m_request_change(self.__m_has_processed, self.__m_in_tp, self.__m_out_tp)
+            self.__m_apply_geometry()
             return ServiceResult.s_Ok(lookahead_ms)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -180,7 +191,7 @@ class SafetyLimiter(ILevelStage):
             if parsed.m_is_err() or hold_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             self.__m_geom.m_hold_ms = hold_ms
-            self.__m_geom.m_request_change(self.__m_has_processed, self.__m_in_tp, self.__m_out_tp)
+            self.__m_apply_geometry()
             return ServiceResult.s_Ok(hold_ms)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -196,9 +207,7 @@ class SafetyLimiter(ILevelStage):
                 return False
             if enabled != self.__m_geom.m_true_peak:
                 self.__m_geom.m_true_peak = enabled
-                self.__m_geom.m_request_change(
-                    self.__m_has_processed, self.__m_in_tp, self.__m_out_tp
-                )
+                self.__m_apply_geometry()
             return True
         except Exception:
             return False
