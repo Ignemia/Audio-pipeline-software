@@ -18,6 +18,7 @@ from src.api import (
     HttpControlServerService,
     ModelController,
     ModelDownloadService,
+    ModelDownloadSource,
     RecordingController,
     SettingsController,
     TelemetryController,
@@ -42,6 +43,7 @@ from src.config import (
 )
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService
+from src.dsp_inference import ModelAssetId
 from src.visualizer import TelemetryCollectorService
 from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -153,7 +155,11 @@ class M11GateApiHarness:
             self.m_model_gate: threading.Event = threading.Event()
             self.m_model_gate.set()
             self.m_model_service: ModelDownloadService = ModelDownloadService(
-                self.m_fake_fetch, self.m_missing_model
+                {
+                    ModelAssetId.SILERO.value: ModelDownloadSource(
+                        self.m_fake_fetch, self.m_missing_model
+                    )
+                }
             )
             ModelController(self.m_model_service).m_register_routes(self.m_router)
             self.m_vad_hook: VadHookBroadcasterService = VadHookBroadcasterService(

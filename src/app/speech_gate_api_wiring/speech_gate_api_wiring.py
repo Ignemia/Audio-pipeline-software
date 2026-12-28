@@ -1,18 +1,21 @@
 """Composition helper registering the speech gate model and VAD hook routes."""
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from src.api import (
     ApiRouter,
     ModelController,
     ModelDownloadService,
+    ModelDownloadSource,
     VadHookBroadcasterService,
     VadHookController,
 )
 from src.audio import AudioEngineService, INodeCommandExecutor
 from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
+from src.dsp_inference import ModelAssetCatalog, ModelAssetId
 from src.dsp_nodes.speech_gate import VadBackendId
 from tools.model_fetcher import PinnedModelFetcher, SileroModelFetcher
 
@@ -89,12 +92,17 @@ class SpeechGateApiWiring:
         the DSP command executor, so audio keeps flowing and node state has one writer.
         """
         try:
-            downloads = ModelDownloadService(
+            fetch_pinned = PinnedModelFetcher().m_fetch
+            sources = {
+                spec.m_model_id: ModelDownloadSource(partial(fetch_pinned, spec))
+                for spec in ModelAssetCatalog.s_All()
+            }
+            sources[ModelAssetId.SILERO.value] = ModelDownloadSource(
                 fetch_model,
-                model_path,
-                on_complete=lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
-                fetch_spec_file=PinnedModelFetcher().m_fetch,
+                model_path or "",
+                lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
             )
+            downloads = ModelDownloadService(sources)
             models_ok = ModelController(downloads).m_register_routes(router)
             return VadHookController(hook).m_register_routes(router) and models_ok
         except Exception:

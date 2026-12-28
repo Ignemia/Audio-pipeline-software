@@ -2,16 +2,33 @@
 
 import hashlib
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
-from src.api import ModelDownloadService, ModelDownloadState
+from src.api import ModelDownloadService, ModelDownloadSource, ModelDownloadState
 from src.dsp_core import ServiceResult
+from src.dsp_inference import ModelAssetId
 from src.dsp_nodes.speech_gate import SpeechGateConstants
 from tools.model_fetcher import SileroModelFetcher
 
 
 class TestModelDownloadService:
     """The fetch runs on a worker thread and only touches the model directory on success."""
+
+    @staticmethod
+    def c_Silero(
+        fetch: Callable[[Path], ServiceResult[str]],
+        path: str,
+        on_complete: Callable[[], ServiceResult[bool]] | None = None,
+    ) -> ModelDownloadService:
+        """Service that can download the Silero model to path."""
+        try:
+            source = ModelDownloadSource(fetch, path, on_complete)
+            return ModelDownloadService({ModelAssetId.SILERO.value: source})
+        except Exception:
+            raise
+        finally:
+            pass
 
     @staticmethod
     def c_Service(tmp_path: Path, payload: bytes, sha: str | None = None) -> ModelDownloadService:
@@ -25,7 +42,7 @@ class TestModelDownloadService:
                     url="test://model", expected_sha256=digest, opener=lambda _u: payload
                 ).m_fetch(dest)
 
-            return ModelDownloadService(
+            return TestModelDownloadService.c_Silero(
                 fetch, str(tmp_path / "models" / SpeechGateConstants.SILERO_FILE_NAME)
             )
         except Exception:
@@ -75,7 +92,7 @@ class TestModelDownloadService:
                 gate.wait(3.0)
                 return ServiceResult.s_Ok("x")
 
-            svc = ModelDownloadService(slow_fetch, str(tmp_path / "m" / "silero_vad.onnx"))
+            svc = self.c_Silero(slow_fetch, str(tmp_path / "m" / "silero_vad.onnx"))
             assert svc.m_start().m_is_ok()
             second = svc.m_start()
             assert second.m_is_err() and "already running" in second.m_get_message().lower()
@@ -98,7 +115,7 @@ class TestModelDownloadService:
                 calls.append(dest)
                 return ServiceResult.s_Ok("x")
 
-            svc = ModelDownloadService(fetch, str(tmp_path / "silero_vad.onnx"))
+            svc = self.c_Silero(fetch, str(tmp_path / "silero_vad.onnx"))
             assert svc.m_get_status_dict()["state"] == "idle"
             assert calls == [] and not svc.m_is_running()
         except Exception:
@@ -110,13 +127,13 @@ class TestModelDownloadService:
         """The detector reload hook fires once on success and never on failure."""
         try:
             calls: list[int] = []
-            ok = ModelDownloadService(
+            ok = self.c_Silero(
                 lambda _d: ServiceResult.s_Ok("x"),
                 str(tmp_path / "ok" / "silero_vad.onnx"),
                 on_complete=lambda: ServiceResult.s_Ok(calls.append(1) is None),
             )
             assert ok.m_start().m_is_ok() and ok.m_join(3.0)
-            bad = ModelDownloadService(
+            bad = self.c_Silero(
                 lambda _d: ServiceResult.s_Err("boom"),
                 str(tmp_path / "bad" / "silero_vad.onnx"),
                 on_complete=lambda: ServiceResult.s_Ok(calls.append(2) is None),
@@ -133,7 +150,7 @@ class TestModelDownloadService:
     def test_failed_reload_is_reported_as_downloaded_but_not_loaded(self, tmp_path: Path) -> None:
         """A missing onnxruntime or a busy DSP thread must not read as 'loaded'."""
         try:
-            svc = ModelDownloadService(
+            svc = self.c_Silero(
                 lambda _d: ServiceResult.s_Ok("x"),
                 str(tmp_path / "silero_vad.onnx"),
                 on_complete=lambda: ServiceResult.s_Err("fallback detector still running"),

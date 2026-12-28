@@ -1,10 +1,17 @@
 """Model API (M16): list, status and download of any catalog model."""
 
 import hashlib
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
-from src.api import ApiRouter, HttpMethod, ModelController, ModelDownloadService
+from src.api import (
+    ApiRouter,
+    HttpMethod,
+    ModelController,
+    ModelDownloadService,
+    ModelDownloadSource,
+)
 from src.dsp_core import ServiceResult
 from src.dsp_inference import ModelAssetCatalog, ModelAssetSpec
 from tools.model_fetcher import PinnedModelFetcher
@@ -36,7 +43,10 @@ class TestModelApi:
                 return ServiceResult.s_Ok(str(tmp_path / spec.m_file_name), "ok")
 
             service = ModelDownloadService(
-                lambda dest: ServiceResult.s_Ok(str(dest), "ok"), fetch_spec_file=record_spec_fetch
+                {
+                    spec.m_model_id: ModelDownloadSource(partial(record_spec_fetch, spec))
+                    for spec in ModelAssetCatalog.s_All()
+                }
             )
             router = self.c_Router(service)
             status, body = router.m_dispatch(HttpMethod.GET, "/api/models")

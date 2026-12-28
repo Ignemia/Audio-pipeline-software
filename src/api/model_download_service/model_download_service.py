@@ -6,6 +6,7 @@ from pathlib import Path
 
 from src.api.model_download_constants import ModelDownloadConstants
 from src.api.model_download_record import ModelDownloadRecord, ModelDownloadState
+from src.api.model_download_source import ModelDownloadSource
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     ModelAssetCatalog,
@@ -20,25 +21,13 @@ class ModelDownloadService:
 
     MSG_RUNNING: str = "A model download is already running"
     MSG_STARTED: str = "Model download started"
-    MSG_NOT_LOADED: str = "Model downloaded; it loads at the next start"
     MSG_NO_FETCHER: str = "This model cannot be downloaded here"
     MSG_STATUS: str = "Model status"
 
-    def __init__(
-        self,
-        fetch_model: Callable[[Path], ServiceResult[str]],
-        model_path: str | None = None,
-        on_complete: Callable[[], ServiceResult[bool]] | None = None,
-        fetch_spec_file: Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None = None,
-    ) -> None:
-        """Bind the Silero fetcher, its path and reload hook, and the fetcher for other models."""
+    def __init__(self, sources: dict[str, ModelDownloadSource]) -> None:
+        """Bind how each downloadable model is fetched and loaded, by model id."""
         try:
-            self.__m_on_complete: Callable[[], ServiceResult[bool]] | None = on_complete
-            self.__m_fetch: Callable[[Path], ServiceResult[str]] = fetch_model
-            self.__m_fetch_spec_file: (
-                Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None
-            ) = fetch_spec_file
-            self.__m_silero_path: str = model_path or ""
+            self.__m_sources: dict[str, ModelDownloadSource] = dict(sources)
             self.__m_locator: ModelAssetLocator = ModelAssetLocator()
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_thread: threading.Thread | None = None
@@ -49,10 +38,11 @@ class ModelDownloadService:
             pass
 
     def __m_path_for(self, spec: ModelAssetSpec) -> str:
-        """Return the file location of a model (Silero may be overridden)."""
+        """Return the file location of a model (its source may override it)."""
         try:
-            if spec.m_model_id == ModelAssetId.SILERO.value and self.__m_silero_path:
-                return self.__m_silero_path
+            source = self.__m_sources.get(spec.m_model_id)
+            if source is not None and source.m_path:
+                return source.m_path
             return ModelAssetLocator.s_PathFor(spec)
         except Exception:
             return ""
@@ -68,7 +58,7 @@ class ModelDownloadService:
                 return ServiceResult.s_Err(
                     found.m_get_message(), StatusCode.INVALID_PARAMETER, False
                 )
-            if model_id != ModelAssetId.SILERO.value and self.__m_fetch_spec_file is None:
+            if model_id not in self.__m_sources:
                 return ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, False)
             with self.__m_lock:
                 if any(
@@ -100,16 +90,11 @@ class ModelDownloadService:
         """Worker: fetch into the model directory and record DONE or FAILED."""
         model_id = spec.m_model_id
         try:
-            directory = Path(self.__m_path_for(spec)).parent
-            if model_id == ModelAssetId.SILERO.value:
-                res = self.__m_fetch(directory)
-            elif self.__m_fetch_spec_file is not None:
-                res = self.__m_fetch_spec_file(spec, directory)
-            else:
-                res = ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, "")
+            source = self.__m_sources[model_id]
+            res = source.m_fetch(Path(self.__m_path_for(spec)).parent)
             reload_res = None
-            if res.m_is_ok() and model_id == ModelAssetId.SILERO.value:
-                reload_res = self.__m_reload()
+            if res.m_is_ok() and source.m_on_complete is not None:
+                reload_res = self.__m_reload(source.m_on_complete)
             if res.m_is_err():
                 record = ModelDownloadRecord(ModelDownloadState.FAILED, res.m_get_message())
             elif reload_res is None:
@@ -132,12 +117,12 @@ class ModelDownloadService:
         finally:
             pass
 
-    def __m_reload(self) -> ServiceResult[bool]:
+    def __m_reload(
+        self, reload_model: Callable[[], ServiceResult[bool]]
+    ) -> ServiceResult[bool]:
         """Run the reload hook; a failure never turns a finished download into a failed one."""
         try:
-            if self.__m_on_complete is None:
-                return ServiceResult.s_Err(self.MSG_NOT_LOADED, StatusCode.WARNING, False)
-            return self.__m_on_complete()
+            return reload_model()
         except Exception as exc:
             return ServiceResult.s_Err(f"Detector reload failed: {exc}", StatusCode.ERROR, False)
         finally:
