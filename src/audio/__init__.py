@@ -15,6 +15,7 @@ from src.audio.enums import (
     AudioEngineStatus,
     BufferSizePreset,
     HostApiType,
+    LoopbackCaptureState,
     MonitorOutputTarget,
     RecorderStatus,
     TrackKind,
@@ -30,6 +31,7 @@ from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.i_node_command_executor import INodeCommandExecutor, T
 from src.audio.inline_command_executor import InlineCommandExecutor
+from src.audio.loopback_capture_link import LoopbackCaptureLink
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.loopback_diagnostics import LoopbackDiagnostics
 from src.audio.loopback_packet import LoopbackPacket
@@ -88,6 +90,8 @@ __all__ = [
     "IManagedAudioStream",
     "INodeCommandExecutor",
     "InlineCommandExecutor",
+    "LoopbackCaptureLink",
+    "LoopbackCaptureState",
     "LoopbackDeviceInfo",
     "LoopbackDiagnostics",
     "LoopbackPacket",

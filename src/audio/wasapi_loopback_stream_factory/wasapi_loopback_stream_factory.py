@@ -44,3 +44,12 @@ class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
         finally:
             pass
 
+    def m_get_default_endpoint_id(self) -> str:
+        """Return the endpoint ID of the Windows default speaker ('' when it is unknown)."""
+        try:
+            return self.__m_enumerator.m_get_default_endpoint_id()
+        except Exception:
+            return ""
+        finally:
+            pass
+

@@ -242,7 +242,7 @@ class AudioEngineService:
                 clean_id = Audio_Clean_Endpoint_Id(endpoint_id)
                 self.__m_loopback_endpoint = clean_id
                 res = self.__m_loopback.m_set_target_device(endpoint_id=clean_id, enabled=enabled)
-                self.__m_loopback_desired = enabled and res.m_is_ok()
+                self.__m_loopback_desired = enabled  # kept on failure: it is retried
                 return res
         except Exception as exc:
             return ServiceResult.s_Err(f"Set loopback target failed: {exc}", data=False)

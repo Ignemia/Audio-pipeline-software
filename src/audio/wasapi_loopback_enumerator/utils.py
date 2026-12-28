@@ -33,6 +33,29 @@ def Audio_Read_Device_Id(dev_ptr: ctypes.c_void_p) -> str:
                 ctypes.windll.ole32.CoTaskMemFree(str_ptr)
 
 
+def Audio_Read_Default_Render_Id(enum_ptr: ctypes.c_void_p) -> str:
+    """Return the endpoint ID of the Windows default speaker ('' when there is none)."""
+    dev_ptr = ctypes.c_void_p()
+    try:
+        hr = WasapiComVtableCaller.s_CallHr(
+            enum_ptr,
+            WasapiLoopbackConstants.SLOT_GET_DEFAULT_ENDPOINT,
+            [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)],
+            [
+                WasapiLoopbackConstants.E_DATA_FLOW_RENDER,
+                WasapiLoopbackConstants.E_ROLE_CONSOLE,
+                ctypes.byref(dev_ptr),
+            ],
+        )
+        if hr < 0 or not dev_ptr.value:
+            return ""
+        return Audio_Read_Device_Id(dev_ptr)
+    except Exception:
+        return ""
+    finally:
+        WasapiComVtableCaller.s_ReleaseCom(dev_ptr)
+
+
 def Audio_Read_Friendly_Name(dev_ptr: ctypes.c_void_p) -> str:
     """Read PKEY_Device_FriendlyName from IMMDevice property store."""
     prop_ptr = ctypes.c_void_p()

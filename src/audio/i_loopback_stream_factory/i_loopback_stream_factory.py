@@ -31,3 +31,12 @@ class ILoopbackStreamFactory(ABC):
         finally:
             pass
 
+    def m_get_default_endpoint_id(self) -> str:
+        """Return the endpoint ID of the OS default speaker ('' when it is unknown)."""
+        try:
+            return ""
+        except Exception:
+            return ""
+        finally:
+            pass
+

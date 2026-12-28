@@ -72,7 +72,7 @@ class ILoopbackStream(ABC):
                 arrival_s=time.perf_counter(),
             )
         except Exception:
-            return LoopbackPacket(samples=np.zeros(0, dtype=np.float32), is_silent=True)
+            return LoopbackPacket(samples=np.zeros(0, dtype=np.float32), is_error=True)
         finally:
             pass
 

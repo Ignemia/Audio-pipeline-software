@@ -76,6 +76,11 @@ class WasapiLoopbackConstants:
     )
     CAPTURE_POLL_SLEEP_S: float = 0.002
     STOP_JOIN_TIMEOUT_S: float = 1.5
+    READ_ERROR_LIMIT: int = 3  # failed reads in a row before the capture counts as lost
+    REOPEN_WAIT_FIRST_S: float = 0.5
+    REOPEN_WAIT_MAX_S: float = 5.0
+    REOPEN_WAIT_GROWTH: float = 2.0
+    DEFAULT_CHECK_INTERVAL_S: float = 5.0  # one check takes Windows about 6 ms
     THREAD_NAME: str = "SimplyVoiceWasapiLoopbackThread"
 
     SLOT_ENUM_ENDPOINTS: int = 3
@@ -108,6 +113,7 @@ class WasapiLoopbackConstants:
     KEY_CHANNELS: str = "channels"
     KEY_IS_DEFAULT: str = "is_default"
     KEY_ENABLED: str = "enabled"
+    KEY_STATE: str = "state"
     KEY_HAS_SIGNAL: str = "has_signal"
     KEY_LEVEL_DBFS: str = "level_dbfs"
     KEY_DRIFT_PPM: str = "drift_ppm"
@@ -130,4 +136,8 @@ class WasapiLoopbackConstants:
     MSG_READ_MIX_FMT_FAIL: str = "Failed to read loopback mix format"
     MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"
     MSG_GET_RENDER_SVC_FAIL: str = "Failed to get IAudioRenderClient service"
+    MSG_START_FAIL: str = "Failed to start the speaker capture"
+    MSG_CAPTURE_LOST: str = "Speaker capture for echo cancelling lost; waiting for the speaker"
+    MSG_SPEAKER_GONE: str = "Speaker removed, changed, or no longer the default"
+    MSG_CAPTURE_RUNNING: str = "Speaker capture for echo cancelling is running"
 

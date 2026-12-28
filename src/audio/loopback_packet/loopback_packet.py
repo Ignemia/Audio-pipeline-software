@@ -17,6 +17,7 @@ class LoopbackPacket:
         dev_pos: int = 0,
         qpc_ns: int = 0,
         arrival_s: float = DspConstants.ZERO,
+        is_error: bool = False,
     ) -> None:
         """Initialize packet fields for lock-free ring ingestion."""
         try:
@@ -26,6 +27,7 @@ class LoopbackPacket:
             self.m_dev_pos: int = dev_pos
             self.m_qpc_ns: int = qpc_ns
             self.m_arrival_s: float = float(arrival_s)
+            self.m_is_error: bool = is_error  # the read failed; not the same as 'no packet yet'
         except Exception as exc:
             raise RuntimeError(f"Failed initializing LoopbackPacket: {exc}") from exc
         finally:

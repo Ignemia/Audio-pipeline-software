@@ -8,6 +8,7 @@ from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_enumerator.utils import (
     Audio_Probe_Mix_Format,
+    Audio_Read_Default_Render_Id,
     Audio_Read_Device_Id,
     Audio_Read_Friendly_Name,
 )
@@ -26,7 +27,6 @@ class WasapiLoopbackEnumerator:
 
             with WindowsComApartmentScope():
                 coll_ptr = ctypes.c_void_p()
-                def_dev_ptr = ctypes.c_void_p()
                 enum_ptr: ctypes.c_void_p | None = None
                 try:
                     enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
@@ -34,20 +34,7 @@ class WasapiLoopbackEnumerator:
                     if enum_res.m_is_err() or enum_ptr is None:
                         return ServiceResult.s_Err(enum_res.m_get_message(), data=[])
 
-                    default_id = ""
-                    hr_def = WasapiComVtableCaller.s_CallHr(
-                        enum_ptr,
-                        WasapiLoopbackConstants.SLOT_GET_DEFAULT_ENDPOINT,
-                        [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)],
-                        [
-                            WasapiLoopbackConstants.E_DATA_FLOW_RENDER,
-                            WasapiLoopbackConstants.E_ROLE_CONSOLE,
-                            ctypes.byref(def_dev_ptr),
-                        ],
-                    )
-                    if hr_def >= 0 and def_dev_ptr.value:
-                        default_id = Audio_Read_Device_Id(def_dev_ptr)
-
+                    default_id = Audio_Read_Default_Render_Id(enum_ptr)
                     hr_col = WasapiComVtableCaller.s_CallHr(
                         enum_ptr,
                         WasapiLoopbackConstants.SLOT_ENUM_ENDPOINTS,
@@ -101,11 +88,28 @@ class WasapiLoopbackEnumerator:
                     )
                     return ServiceResult.s_Ok(devices)
                 finally:
-                    WasapiComVtableCaller.s_ReleaseCom(def_dev_ptr)
                     WasapiComVtableCaller.s_ReleaseCom(coll_ptr)
                     WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
         except Exception as exc:
             return ServiceResult.s_Err(f"WASAPI render scan error: {exc}", data=[])
+        finally:
+            pass
+
+    def m_get_default_endpoint_id(self) -> str:
+        """Return the ID of the default speaker without scanning the others ('' if unknown)."""
+        try:
+            if sys.platform != ComGuardConstants.PLATFORM_WIN32:
+                return ""
+            with WindowsComApartmentScope():
+                enum_ptr = WasapiComVtableCaller.s_CreateDeviceEnumerator().m_get_data()
+                if enum_ptr is None:
+                    return ""
+                try:
+                    return Audio_Read_Default_Render_Id(enum_ptr)
+                finally:
+                    WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
+        except Exception:
+            return ""
         finally:
             pass
 

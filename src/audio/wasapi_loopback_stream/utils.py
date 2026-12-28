@@ -227,6 +227,7 @@ def Audio_Drain_Capture_Packets(
                 samples=np.zeros(0, dtype=np.float32),
                 is_silent=True,
                 arrival_s=time.perf_counter(),
+                is_error=hr_next < 0,
             )
 
         chunks: list[np.ndarray] = []
@@ -236,6 +237,7 @@ def Audio_Drain_Capture_Packets(
         first_dev_pos = 0
         first_qpc_ns = 0
         have_timing = False
+        read_failed = False
 
         while pkt_len.value > 0 and collected < max_frames:
             data_ptr = ctypes.c_void_p()
@@ -262,6 +264,7 @@ def Audio_Drain_Capture_Packets(
                 ],
             )
             if hr_get < 0:
+                read_failed = True
                 break
             n_frames = frames_read.value
             pkt_flags = flags.value
@@ -308,6 +311,7 @@ def Audio_Drain_Capture_Packets(
                 dev_pos=first_dev_pos,
                 qpc_ns=first_qpc_ns,
                 arrival_s=arrival_s,
+                is_error=read_failed,
             )
         merged = chunks[0] if len(chunks) == 1 else np.concatenate(chunks)
         return LoopbackPacket(
@@ -323,6 +327,7 @@ def Audio_Drain_Capture_Packets(
             samples=np.zeros(0, dtype=np.float32),
             is_silent=True,
             arrival_s=time.perf_counter(),
+            is_error=True,
         )
     finally:
         pass

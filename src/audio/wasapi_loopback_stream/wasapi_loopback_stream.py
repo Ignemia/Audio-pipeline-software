@@ -324,6 +324,7 @@ class WasapiLoopbackStream(ILoopbackStream):
                     samples=np.zeros(0, dtype=np.float32),
                     is_silent=True,
                     arrival_s=time.perf_counter(),
+                    is_error=True,
                 )
             with WindowsComApartmentScope():
                 return Audio_Drain_Capture_Packets(
@@ -339,6 +340,7 @@ class WasapiLoopbackStream(ILoopbackStream):
                 samples=np.zeros(0, dtype=np.float32),
                 is_silent=True,
                 arrival_s=time.perf_counter(),
+                is_error=True,
             )
         finally:
             pass
