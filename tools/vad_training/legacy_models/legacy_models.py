@@ -15,6 +15,7 @@ class LegacyModels:
     FOLDER: str = "legacy"
     ARCHIVE: str = "archive"  # the best networks of all rounds, see WinnerArchive
     LIKED: str = "favourites"  # what the user likes, see FavouriteNetworks
+    TRAITS: str = "traits"  # what each sound has learned about its networks, see TraitStore
     ROUND: str = "round"
     TRIES: int = 5  # a file that is being read cannot be moved on Windows
     WAIT_SECONDS: float = 0.2
@@ -34,7 +35,7 @@ class LegacyModels:
             rounds = [path for path in self.__m_root.glob(f"{self.ROUND}*")
                       if path.is_dir() and path.name.removeprefix(self.ROUND).isdigit()
                       and any(part.is_dir() for part in path.iterdir())]
-            more = [self.__m_root / name for name in (self.ARCHIVE, self.LIKED)]
+            more = [self.__m_root / name for name in (self.ARCHIVE, self.LIKED, self.TRAITS)]
             return [*sorted(rounds), *(path for path in more if path.is_dir())]
         except OSError:
             return []
@@ -48,7 +49,8 @@ class LegacyModels:
         try:
             return sorted([
                 *(path / column for path in self.m_shown() if (path / column).is_dir()),
-                *(self.__m_root / self.ARCHIVE).glob(f"{column}.*")])
+                *(self.__m_root / self.ARCHIVE).glob(f"{column}.*"),
+                *(self.__m_root / self.TRAITS).glob(f"{column}.json")])
         except OSError:
             return []
         finally:

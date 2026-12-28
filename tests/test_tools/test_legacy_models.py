@@ -36,6 +36,8 @@ class TestLegacyModels:
     def test_all_or_nothing(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """Every file is still there, settings stay, and one that cannot move keeps the rest."""
         try:
+            (tmp_path / "traits").mkdir()
+            (tmp_path / "traits/speech.json").write_text("{}", encoding="utf-8")
             for name in ("round1", "round12", "archive", "programs"):
                 (tmp_path / name / "speech").mkdir(parents=True)
                 (tmp_path / name / "file").write_text(name, encoding="utf-8")
@@ -53,8 +55,11 @@ class TestLegacyModels:
                 patch.setattr(Path, "rename", Rename)
                 with pytest.raises(ValueError, match="could not be put away"):
                     legacy.m_put_away()
-            assert (tmp_path / "round1" / "file").is_file() and len(legacy.m_shown()) == 3
-            assert legacy.m_put_away() == 3 and not legacy.m_shown() and not legacy.m_put_away()
+            assert (tmp_path / "round1" / "file").is_file() and len(legacy.m_shown()) == 4
+            assert tmp_path / "traits/speech.json" in legacy.m_of("speech")
+            assert tmp_path / "traits/speech.json" not in legacy.m_of("noise")
+            assert legacy.m_put_away() == 4 and not legacy.m_shown() and not legacy.m_put_away()
+            assert len(list((tmp_path / "legacy").glob("*/traits/speech.json"))) == 1
             for name in ("round1", "round12", "archive"):
                 files = list((tmp_path / "legacy").glob(f"*/{name}/file"))
                 assert [file.read_text(encoding="utf-8") for file in files] == [name]
