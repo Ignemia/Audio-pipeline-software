@@ -1,33 +1,32 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
+import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
 import { micOptionsFor } from '../workstation/micOptions';
-import { globalTemp, MONITOR_BROWSER_PREFIX, MONITOR_SERVER_PREFIX, onSelectGlobalMic } from '../workstation/wsGlobalPopup';
+import { globalTemp, monitorChoiceOf, onSelectGlobalMic } from '../workstation/wsGlobalPopup';
 import { grantMonitorOutputLabels, monitorOutput } from '../workstation/wsMonitorOutput';
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
 
 const micOptions = computed(() => micOptionsFor(bridge.inputDevices));
 const browserMonitorOptions = computed(() => {
-  const opts = [{ value: MONITOR_BROWSER_PREFIX + MonitorOutputDeviceCatalog.DEFAULT_LABEL, label: 'Browser Page Output (Active OS Output Device)' }];
-  if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: MONITOR_BROWSER_PREFIX + d.label, label: d.label });
-  const saved = globalTemp.monitorChoice;
-  if (saved.startsWith(MONITOR_BROWSER_PREFIX) && !opts.some((o) => o.value === saved)) {
-    const name = saved.slice(MONITOR_BROWSER_PREFIX.length);
-    opts.push({ value: saved, label: `${name} (${monitorOutput.labelsHidden ? 'names hidden' : 'not connected'})` });
+  const opts = [{ value: monitorChoiceOf(false, MONITOR_DEFAULT_LABEL), label: 'Browser Page Output (Active OS Output Device)' }];
+  if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, d.label), label: d.label });
+  const { target, device } = globalTemp.monitorChoice;
+  if (target === 'browser' && !opts.some((o) => o.value.device === device)) {
+    opts.push({ value: { target, device }, label: `${device} (${monitorOutput.labelsHidden ? 'names hidden' : 'not connected'})` });
   }
   return opts;
 });
 const serverMonitorOptions = computed(() => {
-  const opts = [{ value: MONITOR_SERVER_PREFIX, label: 'Server default output device' }];
-  for (const d of outputRouting.serverOutputs) if (!d.is_virtual) opts.push({ value: MONITOR_SERVER_PREFIX + d.name, label: d.name });
-  const saved = globalTemp.monitorChoice;
-  if (saved.startsWith(MONITOR_SERVER_PREFIX) && !opts.some((o) => o.value === saved)) {
-    opts.push({ value: saved, label: `${saved.slice(MONITOR_SERVER_PREFIX.length)} (not connected)` });
+  const opts = [{ value: monitorChoiceOf(true, ''), label: 'Server default output device' }];
+  for (const d of outputRouting.serverOutputs) if (!d.is_virtual) opts.push({ value: monitorChoiceOf(true, d.name), label: d.name });
+  const { target, device } = globalTemp.monitorChoice;
+  if (target === 'hardware' && !opts.some((o) => o.value.device === device)) {
+    opts.push({ value: { target, device }, label: `${device} (not connected)` });
   }
   return opts;
 });
-const isServerChoice = computed(() => globalTemp.monitorChoice.startsWith(MONITOR_SERVER_PREFIX));
+const isServerChoice = computed(() => globalTemp.monitorChoice.target === 'hardware');
 
 function onMicChange(ev: Event): void {
   onSelectGlobalMic((ev.target as HTMLSelectElement).value);
@@ -45,10 +44,10 @@ function onMicChange(ev: Event): void {
     <label class="ra-form-label" for="cfg-phones">Monitor Output Target</label>
     <select v-select-face id="cfg-phones" v-model="globalTemp.monitorChoice" class="ra-form-select">
       <optgroup label="Through this browser page">
-        <option v-for="o in browserMonitorOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+        <option v-for="o in browserMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>
       <optgroup v-if="bridge.online" label="Directly from the server (no browser needed)">
-        <option v-for="o in serverMonitorOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+        <option v-for="o in serverMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>
     </select>
     <div v-if="isServerChoice" class="ra-form-hint">

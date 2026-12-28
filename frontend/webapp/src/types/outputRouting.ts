@@ -3,6 +3,12 @@
 export type VirtualSource = 'auto' | 'user';
 /** Where the monitor plays: in this page, or on a device of the app. */
 export type MonitorTarget = 'browser' | 'hardware';
+/** Where the monitor plays; an empty device is the default output of that side. */
+export interface MonitorChoice {
+  target: MonitorTarget;
+  device: string;
+}
+
 /** State of a stream into a device. */
 export type SinkState = 'none' | 'streaming' | 'missing' | 'error';
 

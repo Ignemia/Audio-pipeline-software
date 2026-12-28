@@ -1,14 +1,16 @@
 // Controller of the Settings tab: mode cards, overarching preset, devices.
 import { reactive } from 'vue';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
+import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
 import { CUSTOM_PRESET_ID, isOverarchingPresetId, OVERARCHING_PRESETS } from '../constants/overarchingPresets';
+import type { MonitorChoice } from '../types/outputRouting';
 import type { ConfigMode, NodeId } from '../types/pipeline';
 import { loadVoicePreset } from './eqPresetStore';
 import { gameWarningEdit, keepEdits, type SettingsDraft } from './settingsDraft';
 import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize, showToast } from './wsBridge';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { adoptDetailLevel, adoptInputDevice, closeReplacedNodePopup } from './wsPopup';
-import { outputRouting, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
+import { isServerMonitor, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
 import { syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
 import { player } from './wsTransport';
 import { globalState, nodeStates, ui } from './wsState';
@@ -18,7 +20,7 @@ export const globalTemp = reactive<SettingsDraft>({
   overarching: 'close_balanced',
   presetChanged: false,
   mic: '',
-  monitorChoice: '',
+  monitorChoice: { target: 'browser', device: '' },
   buffer: '128',
   bufferAutoMatched: false,
   bufferAutoNote: '',
@@ -35,7 +37,7 @@ function currentSettings(): SettingsDraft {
     overarching: globalState.activeOverarching,
     presetChanged: false,
     mic: globalState.mic,
-    monitorChoice: monitorChoiceOf(outputRouting.monitorTarget === 'hardware', globalState.phones),
+    monitorChoice: monitorChoiceOf(isServerMonitor(), globalState.phones),
     buffer: globalState.buffer,
     bufferAutoMatched: false,
     bufferAutoNote: '',
@@ -65,21 +67,19 @@ export function refreshSettingsDraft(): void {
   showSettings(keepEdits({ ...globalTemp }, filledWith, fresh), fresh);
 }
 
-export const MONITOR_BROWSER_PREFIX = 'browser|';
-export const MONITOR_SERVER_PREFIX = 'server|';
-
-/** The monitor choice as one value: where it plays and on which device. */
-export function monitorChoiceOf(server: boolean, name: string): string {
-  return (server ? MONITOR_SERVER_PREFIX : MONITOR_BROWSER_PREFIX) + name;
+/** The monitor choice for a saved device name; the browser's default output is saved under its label. */
+export function monitorChoiceOf(server: boolean, name: string): MonitorChoice {
+  const isDefault = !server && name === MONITOR_DEFAULT_LABEL;
+  return { target: server ? 'hardware' : 'browser', device: isDefault ? '' : name };
 }
 
 /** Send the monitor to the chosen place and device. */
-async function applyMonitorChoice(choice: string): Promise<boolean> {
-  const server = choice.startsWith(MONITOR_SERVER_PREFIX);
-  const name = choice.slice((server ? MONITOR_SERVER_PREFIX : MONITOR_BROWSER_PREFIX).length);
+async function applyMonitorChoice({ target, device }: MonitorChoice): Promise<boolean> {
+  const server = target === 'hardware';
+  const name = device || (server ? '' : MONITOR_DEFAULT_LABEL);
   globalState.phones = name;
-  const wasServer = outputRouting.monitorTarget === 'hardware';
-  if (server || wasServer) await setMonitorRoute(server ? 'hardware' : 'browser', name);
+  const wasServer = isServerMonitor();
+  if (server || wasServer) await setMonitorRoute(target, name);
   if (!server) await applyMonitorOutput(name);
   return true;
 }
