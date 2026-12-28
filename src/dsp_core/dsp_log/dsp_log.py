@@ -145,7 +145,7 @@ class DspLog:
 
     @staticmethod
     def s_GetDeferredDropped() -> int:
-        """Return parked entries lost to the bounded queue (for status endpoints)."""
+        """Return parked entries lost to the bounded queue (part of the drain's loss report)."""
         try:
             return DspLog.__c_deferred_dropped
         except Exception:

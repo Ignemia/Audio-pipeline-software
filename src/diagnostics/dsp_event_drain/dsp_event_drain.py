@@ -131,10 +131,14 @@ class DspEventDrain:
                     if self.__m_summary(key, window):
                         written += 1
                     del self.__m_windows[key]
-            dropped = ring.m_get_dropped() + DspLog.s_GetObjectRing().m_get_dropped()
+            dropped = (
+                ring.m_get_dropped()
+                + DspLog.s_GetObjectRing().m_get_dropped()
+                + DspLog.s_GetDeferredDropped()
+            )
             if dropped > self.__m_seen_ring_drops:
                 RuntimeLog.s_Warning(
-                    f"DSP event rings dropped {dropped - self.__m_seen_ring_drops} event(s)",
+                    f"DSP logging dropped {dropped - self.__m_seen_ring_drops} event(s)",
                     RuntimeEventCategory.DSP,
                     total=dropped,
                 )

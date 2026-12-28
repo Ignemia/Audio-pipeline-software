@@ -9,6 +9,7 @@ import numpy as np
 from src.diagnostics import DspEventDrain, RuntimeLog, RuntimeLogTailReader
 from src.dsp_core import DspEventCode, DspLog, DspLogSeverity
 from tests.support.raising_node import RaisingNode
+from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
 
 class TestDspEventDrain:
@@ -105,6 +106,37 @@ class TestDspEventDrain:
         finally:
             RuntimeLog.s_Shutdown()
             DspLog.s_GetEventRing().m_drain(100_000)
+
+    def test_entries_lost_by_the_deferred_queue_are_reported(self, tmp_path: Path) -> None:
+        """A log call of the audio thread that found no room shows up in the loss warning."""
+        try:
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            DspLog.s_InstallSink(RecordingDspLogSink())
+            drain = DspEventDrain()
+            drain.m_drain_once()
+            RuntimeLog.s_Flush()
+            earlier = len(self.c_Text(tmp_path / "logs"))
+
+            def overfill() -> None:
+                """Park three entries more than the queue holds, as the audio thread."""
+                DspLog.s_MarkRealtimeThread()
+                try:
+                    for _ in range(DspLog.DEFERRED_CAPACITY + 3):
+                        DspLog.s_Warning("parked", "gate")
+                finally:
+                    DspLog.s_UnmarkRealtimeThread()
+
+            worker_thread = threading.Thread(target=overfill)
+            worker_thread.start()
+            worker_thread.join(10.0)
+            drain.m_drain_once()
+            RuntimeLog.s_Flush()
+            assert "DSP logging dropped 3 event(s)" in self.c_Text(tmp_path / "logs")[earlier:]
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
+            RuntimeLog.s_Shutdown()
 
     def test_concurrent_drains_never_duplicate_events(self, tmp_path: Path) -> None:
         """Several threads draining at once write every event exactly once."""
