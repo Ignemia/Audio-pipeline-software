@@ -5,7 +5,6 @@ from src.audio.recording_manifest_keys import RecordingManifestKeys
 from src.common import JsonNumber
 from src.dsp_core import DspBaseConstants
 from src.dsp_graph import AuditionConstants
-from src.visualizer import TelemetryConstants
 
 
 class RecordingManifest:
@@ -90,7 +89,7 @@ class RecordingManifest:
         try:
             return self.__m_raw_peak_dbfs
         except Exception:
-            return TelemetryConstants.FLOOR_DBFS
+            return DspBaseConstants.SILENCE_DBFS
         finally:
             pass
 
@@ -99,7 +98,7 @@ class RecordingManifest:
         try:
             return self.__m_proc_peak_dbfs
         except Exception:
-            return TelemetryConstants.FLOOR_DBFS
+            return DspBaseConstants.SILENCE_DBFS
         finally:
             pass
 
@@ -206,28 +205,28 @@ class RecordingManifest:
                 raw_peak_dbfs=float(
                     str(
                         data.get(
-                            RecordingManifestKeys.RAW_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS
+                            RecordingManifestKeys.RAW_PEAK_DBFS, DspBaseConstants.SILENCE_DBFS
                         )
                     )
                 ),
                 raw_rms_dbfs=float(
                     str(
                         data.get(
-                            RecordingManifestKeys.RAW_RMS_DBFS, TelemetryConstants.FLOOR_DBFS
+                            RecordingManifestKeys.RAW_RMS_DBFS, DspBaseConstants.SILENCE_DBFS
                         )
                     )
                 ),
                 proc_peak_dbfs=float(
                     str(
                         data.get(
-                            RecordingManifestKeys.PROC_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS
+                            RecordingManifestKeys.PROC_PEAK_DBFS, DspBaseConstants.SILENCE_DBFS
                         )
                     )
                 ),
                 proc_rms_dbfs=float(
                     str(
                         data.get(
-                            RecordingManifestKeys.PROC_RMS_DBFS, TelemetryConstants.FLOOR_DBFS
+                            RecordingManifestKeys.PROC_RMS_DBFS, DspBaseConstants.SILENCE_DBFS
                         )
                     )
                 ),

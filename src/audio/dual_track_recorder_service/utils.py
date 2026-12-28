@@ -8,8 +8,6 @@ from pathlib import Path
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
 from src.dsp_graph import AuditionSelection
-from src.dsp_math import DspUnitConverter
-from src.visualizer import TelemetryConstants
 
 
 def Audio_Generate_Recording_Id(audition: AuditionSelection) -> str:
@@ -22,16 +20,6 @@ def Audio_Generate_Recording_Id(audition: AuditionSelection) -> str:
         return f"rec_{stamp}_{safe_tag}"
     except Exception:
         return "rec_fallback"
-    finally:
-        pass
-
-
-def Audio_Linear_To_Dbfs(value: float) -> float:
-    """Convert non-negative linear amplitude to clamped dBFS."""
-    try:
-        return DspUnitConverter.s_LinearToDb(value, TelemetryConstants.FLOOR_DBFS)
-    except Exception:
-        return TelemetryConstants.FLOOR_DBFS
     finally:
         pass
 

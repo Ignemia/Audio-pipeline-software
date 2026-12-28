@@ -11,7 +11,6 @@ import numpy as np
 
 from src.audio.dual_track_recorder_service.utils import (
     Audio_Generate_Recording_Id,
-    Audio_Linear_To_Dbfs,
     Audio_Load_Manifests,
     Audio_Write_Manifest_Json,
 )
@@ -23,7 +22,7 @@ from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wav_track_writer import WavTrackWriter
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
-from src.dsp_math import LevelMeter
+from src.dsp_math import DspUnitConverter, LevelMeter
 
 
 class DualTrackRecorderService:
@@ -311,10 +310,18 @@ class DualTrackRecorderService:
                     audition_label=self.__m_active_audition.m_get_display_label(),
                     selected_node_ids=self.__m_active_audition.m_get_selected_ids(),
                     node_params_snapshot=self.__m_active_params,
-                    raw_peak_dbfs=Audio_Linear_To_Dbfs(self.__m_raw_peak_lin),
-                    raw_rms_dbfs=Audio_Linear_To_Dbfs(raw_rms_lin),
-                    proc_peak_dbfs=Audio_Linear_To_Dbfs(self.__m_proc_peak_lin),
-                    proc_rms_dbfs=Audio_Linear_To_Dbfs(proc_rms_lin),
+                    raw_peak_dbfs=DspUnitConverter.s_LinearToDb(
+                        self.__m_raw_peak_lin, DspBaseConstants.SILENCE_DBFS
+                    ),
+                    raw_rms_dbfs=DspUnitConverter.s_LinearToDb(
+                        raw_rms_lin, DspBaseConstants.SILENCE_DBFS
+                    ),
+                    proc_peak_dbfs=DspUnitConverter.s_LinearToDb(
+                        self.__m_proc_peak_lin, DspBaseConstants.SILENCE_DBFS
+                    ),
+                    proc_rms_dbfs=DspUnitConverter.s_LinearToDb(
+                        proc_rms_lin, DspBaseConstants.SILENCE_DBFS
+                    ),
                     environment_mode=self.__m_environment_mode,
                     aec_avg_erle_db=aec_avg_erle_db,
                     loopback_device_name=loopback_device_name,
