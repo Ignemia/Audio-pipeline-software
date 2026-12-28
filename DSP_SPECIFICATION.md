@@ -432,6 +432,8 @@ Both the before and the after level are measured in the live chain around the no
 
 ## 10. Active Noise Cancellation (ANC) Dual-Mic Subtraction Filter
 
+> **Planned, not implemented** (M17): the nodes `anc_input` and `anc_filter` are placeholders that pass the sound through. This section describes the design.
+
 The ANC subsystem utilizes two physical microphones to perform real-time acoustic noise cancellation:
 
 ```

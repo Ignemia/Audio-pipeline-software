@@ -306,6 +306,8 @@ All but the second use 60 ms of speech gate lookahead to keep calls quick. After
 
 ## 7. Active Noise Cancellation (ANC) Dual-Mic Architecture
 
+> **Planned, not implemented** (M17): the nodes `anc_input` and `anc_filter` are placeholders that pass the sound through. This section describes the design.
+
 The workstation supports dual-microphone acoustic cancellation for high-noise environments:
 
 ```
