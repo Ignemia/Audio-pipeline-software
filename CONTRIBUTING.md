@@ -158,7 +158,7 @@ python main.py -w 8765 -hl --test-env --dev                 # log every severity
 python main.py -w 8765 -hl --test-env --dev --telemetry     # plus trace and audio captures
 ```
 
-> ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path while a capture is armed, can use about 46 MB of RAM per capture and writes recordings of your voice and room unencrypted to `debug_probes/`. Use it only on a development machine, never during a live broadcast or call. The directory is untracked (git and docker ignored); delete it when you are done.
+> ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path while a capture is armed, can use up to about 460 MB of RAM per capture (5 minutes with 8 taps) and writes recordings of your voice and room unencrypted to `debug_probes/`. Use it only on a development machine, never during a live broadcast or call. The directory is untracked (git and docker ignored); delete it when you are done.
 
 Output (`--debug-dir` or `SIMPLY_VOICE_DEBUG_DIR` moves it):
 

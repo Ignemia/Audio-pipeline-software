@@ -584,7 +584,7 @@ Run the DSP contract test suite:
 
 **Objective**: Verify the static `RuntimeLog` (RAM buffer, 10 s sync, final push at exit; severity filter with and without `--dev`), DSP-library entries reaching it, and the `--telemetry` trace and on-request captures in the untracked `debug_probes/` directory. *Implemented 2026-12-10 (`docs/plans/m04_003_debug_probes_plan.md` v1.2, automated tests green, live smoke on a scratch instance: capture of `raw`/`input`/`output` with real microphone audio); the full procedure below is not yet verified by you.*
 
-> ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path, uses up to ~46 MB RAM per capture and writes recordings of your voice and room unencrypted to disk. Run this test only on a development machine.
+> ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path, uses up to ~460 MB RAM per capture (5 minutes with 8 taps) and writes recordings of your voice and room unencrypted to disk. Run this test only on a development machine.
 
 ### Steps
 1. Start `py main.py -w 8765 -hl --test-env --dev --telemetry`. The console shows the telemetry risk banner and one line per active probe with its path; `GET /api/debug/status` lists the flags, the log path, `telemetry_warning` and the allowed hosts.
