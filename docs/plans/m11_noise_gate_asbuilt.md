@@ -72,12 +72,13 @@ Zero-allocation Peak and one-pole exponential RMS sidechain level detector.
 - `m_detect_dbfs_into(samples: np.ndarray, out_db: np.ndarray, count: int) -> float` — Compute per-sample level in dBFS into out_db[:count] and return block peak dBFS.
 
 ### `GateSidechainFilter` (dsp_nodes)
-Configurable 4th-order HPF + 2nd-order LPF Butterworth bandpass on detection path only.
+Configurable 4th-order HPF + 2nd-order LPF Butterworth bandpass on detection path only. Subclass of `SwitchableSosFilter` (dsp_math, `src/dsp_math/switchable_sos_filter/`).
 
 - `m_configure(sample_rate: int, enabled: bool, hpf_hz: float, lpf_hz: float) -> bool` — Design float64 Butterworth SOS cascade for vocal sidechain detection.
-- `m_is_enabled() -> bool` — Return True when vocal-band sidechain filtering is active.
-- `m_get_hpf_hz() -> float` — Return configured sidechain high-pass corner frequency in Hz.
-- `m_get_lpf_hz() -> float` — Return configured sidechain low-pass corner frequency in Hz.
+
+Inherited from `SwitchableSosFilter`:
+
+- `m_switch(active: bool, sos: np.ndarray | None=None) -> bool` — Take over new coefficients (None keeps the present ones), then switch on or off.
 - `m_reset() -> bool` — Zero out internal DF2T biquad delay registers cleanly.
 - `m_process_into(src: np.ndarray, dst: np.ndarray, count: int) -> int` — Filter src[:count] into dst[:count] for detection (or pass raw when disabled).
 
