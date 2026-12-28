@@ -34,6 +34,7 @@ from tools.vad_training.hybrid_trainer.utils import (
     Hybrid_Store,
     Hybrid_Write,
 )
+from tools.vad_training.hybrid_traits import HybridTraits
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
 from tools.vad_training.network_groups import NetworkGroups
 from tools.vad_training.network_pruner import NetworkPruner
@@ -107,20 +108,26 @@ class HybridTrainer:
             self.__m_prepare()
             breeder = HybridBreeder(self.__m_plan, seed + self.__m_generation, self.__m_folder)
             self.__m_likes = breeder.m_likes
+            traits = HybridTraits(
+                self.__m_plan, self.__m_folder, breeder.m_new_key, breeder.m_adopt)
             family = self.__m_start(breeder, genome_path)
+            if not self.__m_generation:
+                family = traits.m_start(family)
             self.__m_tell("running")
             while not self.__m_is_evolved():
                 family = self.__m_generate(family)
                 if self.__m_stopped:
                     return ServiceResult.s_Ok(Hybrid_Model(self.__m_folder), "stopped")
+                traits.m_look(family, self.__m_generation - 1)
                 if self.__m_is_enough(self.__m_generation):
                     break
                 RunActivity.s_Say("breeding the next generation")
                 Hybrid_Hear(self.__m_link, self.__m_likes, self.__m_plan)
                 wired = any(getattr(one, "answers", ()) for one in family)
-                family = AnswerWiring.s_Family(breeder.m_next(
+                family = traits.m_pass(AnswerWiring.s_Family(breeder.m_next(
                     family, self.__m_lowest, self.__m_rating.m_rate(self.__m_facts),
-                    self.__m_best[1]), self.__m_plan, self.__m_folder, wired)
+                    self.__m_best[1]), self.__m_plan, self.__m_folder, wired),
+                    family, self.__m_best[1])
                 self.__m_keep(family)
             else:
                 self.__m_finish()
