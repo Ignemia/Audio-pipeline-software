@@ -20,7 +20,7 @@ const TABS: ReadonlyArray<{ id: DeckPageId; label: string }> = [
   { id: 'phase', label: '2. Phase Detail' },
   { id: 'milestones', label: '3. Milestones' },
   { id: 'milestone', label: '4. Milestone Detail' },
-  { id: 'uml', label: '5. UML & Function CFG' },
+  { id: 'uml', label: '5. Classes and flowcharts' },
   { id: 'module', label: '6. Module Flow' },
 ];
 
@@ -55,7 +55,7 @@ onMounted(async () => {
 
     <main class="ra-deck-content">
       <div v-if="loadError" class="ra-deck-card">{{ loadError }}</div>
-      <div v-else-if="!envelope" class="ra-deck-card">Loading AST/CFG & Plan bundles...</div>
+      <div v-else-if="!envelope" class="ra-deck-card">Loading the documentation…</div>
       <template v-else>
         <PageMain
           v-if="nav.page === 'main'"

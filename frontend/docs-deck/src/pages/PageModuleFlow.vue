@@ -117,7 +117,7 @@ onMounted(async () => {
   <section class="ra-modcanvas">
     <div class="ra-modcanvas__toolbar">
       <strong>Module Flow</strong>
-      <span class="ra-text-dim">{{ visibleModules.length }} modules · drag to pan · scroll to zoom · click a module for its UML</span>
+      <span class="ra-text-dim">{{ visibleModules.length }} modules · drag to pan · scroll to zoom · click a module to see its classes</span>
       <span class="ra-modcanvas__spacer" />
       <input
         v-model="search"
@@ -184,7 +184,7 @@ onMounted(async () => {
       </g>
     </svg>
     <div class="ra-modcanvas__legend ra-text-dim">
-      Arrow A → B: B imports A · inside a module: solid = uses, cyan = inherits · click a class for its CFG
+      Arrow A → B: B imports A · inside a module: grey = uses, blue = builds on (inherits) · click a class to see its flowcharts
     </div>
   </section>
 </template>

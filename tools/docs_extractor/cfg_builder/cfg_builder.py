@@ -27,7 +27,7 @@ class CfgBuilder:
             exits = self.__m_walk_block(fn_node.body, [entry], "next")
             end_node = self.__m_add_node("exit", "end")
             for src in exits:
-                self.__m_add_edge(src, end_node, "fallthrough")
+                self.__m_add_edge(src, end_node, "then")
             return {
                 "fn": fn_node.name,
                 "start_line": fn_node.lineno,
@@ -111,9 +111,9 @@ class CfgBuilder:
             if isinstance(stmt, ast.If):
                 cond_node = self.__m_add_node("branch", f"if {ast.unparse(stmt.test)}")
                 self.__m_connect_all(active, cond_node, edge_lbl)
-                then_exits = self.__m_walk_block(stmt.body, [cond_node], "true")
+                then_exits = self.__m_walk_block(stmt.body, [cond_node], "yes")
                 if stmt.orelse:
-                    else_exits = self.__m_walk_block(stmt.orelse, [cond_node], "false")
+                    else_exits = self.__m_walk_block(stmt.orelse, [cond_node], "no")
                     return then_exits + else_exits, "next"
                 return then_exits + [cond_node], "next"
 
@@ -125,24 +125,25 @@ class CfgBuilder:
                 )
                 loop_node = self.__m_add_node("loop", header)
                 self.__m_connect_all(active, loop_node, edge_lbl)
-                body_exits = self.__m_walk_block(stmt.body, [loop_node], "loop")
+                body_exits = self.__m_walk_block(stmt.body, [loop_node], "repeat")
                 self.__m_connect_all(body_exits, loop_node, "back")
                 return [loop_node], "done"
 
             if isinstance(stmt, ast.Try):
-                try_node = self.__m_add_node("try", "try block")
+                try_node = self.__m_add_node("try", "try")
                 self.__m_connect_all(active, try_node, edge_lbl)
                 try_exits = self.__m_walk_block(stmt.body, [try_node], "try")
                 handler_exits: list[int] = []
                 for h in stmt.handlers:
                     exc_type = ast.unparse(h.type) if h.type is not None else "Exception"
                     exc_node = self.__m_add_node("except", f"except {exc_type}")
-                    self.__m_add_edge(try_node, exc_node, "exc")
-                    handler_exits.extend(self.__m_walk_block(h.body, [exc_node], "catch"))
+                    self.__m_add_edge(try_node, exc_node, "if an error occurs")
+                    handler_exits.extend(self.__m_walk_block(h.body, [exc_node], "then"))
                 merged = try_exits + handler_exits
                 if stmt.finalbody:
                     fin_node = self.__m_add_node("finally", "finally")
-                    self.__m_connect_all(merged if merged else [try_node], fin_node, "finally")
+                    sources = merged if merged else [try_node]
+                    self.__m_connect_all(sources, fin_node, "always at the end")
                     return self.__m_walk_block(stmt.finalbody, [fin_node], "next"), "next"
                 return merged, "next"
 

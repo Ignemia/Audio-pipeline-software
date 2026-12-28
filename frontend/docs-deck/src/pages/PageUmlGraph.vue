@@ -126,9 +126,13 @@ const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.cl
           <text :x="node.x + BOX_TEXT_X" :y="node.y + BOX_META_Y" class="ra-uml-box__meta">{{ node.cls.methods.length }} methods</text>
         </g>
       </svg>
+      <div class="ra-legend">
+        <span class="ra-legend__item is-inherits">builds on (inherits)</span>
+        <span class="ra-legend__item is-uses">uses (dashed)</span>
+      </div>
 
       <div>
-        <strong>Methods — Click Any Function to Render Live AST Control-Flow Graph</strong>
+        <strong>Functions — click one to see its flowchart</strong>
         <div class="ra-flex-row ra-flex-row--wrap ra-flex-row--below">
           <button
             v-for="m in activeClass.methods"
@@ -139,11 +143,12 @@ const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.cl
             @click="emit('navigate', { page: 'uml', cls: activeClass.id, fn: m.name })"
           >
             {{ m.name }}{{ m.signature }}
+            <span v-if="m.doc" class="ra-method-chip__doc">{{ m.doc }}</span>
           </button>
         </div>
       </div>
 
-      <div v-if="cfgLoading" class="ra-text-dim">Loading CFG chunk...</div>
+      <div v-if="cfgLoading" class="ra-text-dim">Loading the flowchart…</div>
       <div v-else-if="cfgError" class="ra-deck-card">The flowchart could not be loaded: {{ cfgError }}</div>
       <CfgFlowchartSvg
         v-else-if="cfgBundle && activeMethodName && cfgBundle.methods[activeMethodName]"

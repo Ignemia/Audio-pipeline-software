@@ -25,7 +25,7 @@ const cfgCache = new Map<number, ClassCfgBundle>();
 /**
  * Field order of a packed class, written by position by python_ast_scanner.py:
  * id, name, module, file, line, docstring, bases, methods. Names, texts and bases are positions
- * in the string table; a method is [name, signature, kind].
+ * in the string table; a method is [name, signature, kind, doc].
  */
 function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: DecodedEdge[] } {
   const s = raw.strings;
@@ -37,10 +37,11 @@ function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: D
     line,
     doc: s[docIdx] ?? '',
     bases: basesIdx.map((bi) => s[bi] ?? ''),
-    methods: methods.map(([fnIdx, sigIdx, kindIdx]) => ({
+    methods: methods.map(([fnIdx, sigIdx, kindIdx, methodDocIdx]) => ({
       name: s[fnIdx] ?? '',
       signature: s[sigIdx] ?? '()',
       kind: s[kindIdx] ?? 'member',
+      doc: s[methodDocIdx] ?? '',
     })),
   }));
   const edges: DecodedEdge[] = raw.edges.map(([srcId, dstId, kindIdx]) => ({

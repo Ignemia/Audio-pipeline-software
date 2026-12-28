@@ -142,7 +142,7 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
     </section>
 
     <section class="ra-deck-card">
-      <strong>TDD test matrix</strong>
+      <strong>Tests</strong>
       <PlanTestMatrix :tests="doc.tests" :steps="doc.steps" :active-step="activeStep" @select-step="activeStep = $event" />
     </section>
 

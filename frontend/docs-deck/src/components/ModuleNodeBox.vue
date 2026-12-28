@@ -28,7 +28,7 @@ const displayName = computed(() => truncate(props.box.mod.module, 30));
   >
     <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="10" class="ra-modcanvas-node__frame" />
     <g class="ra-modcanvas-node__header" @click.stop="emit('toggle', box.mod.module)">
-      <title>{{ box.mod.module }} — click to {{ box.expanded ? 'collapse' : 'show internal UML' }}</title>
+      <title>{{ box.mod.module }} — click to {{ box.expanded ? 'collapse' : 'show its classes' }}</title>
       <rect :x="box.x" :y="box.y" :width="box.w" :height="box.expanded ? 40 : box.h" rx="10" class="ra-modcanvas-node__hit" />
       <text :x="box.x + 12" :y="box.y + 23" class="ra-modcanvas-node__name">{{ displayName }}</text>
       <text v-if="!box.expanded" :x="box.x + 12" :y="box.y + 43" class="ra-modcanvas-node__meta">

@@ -26,14 +26,16 @@ function phaseTone(phase: PhaseSummary): PillTone {
       <div>
         <h2>{{ DECK_TITLE }}</h2>
         <p class="ra-text-dim">
-          Live AST-synchronized documentation deck tracking {{ metadata.phase_count }} Phases, {{ metadata.milestone_count }} Milestones, Class UML, Function Flowcharts, and Module Data Flows.
+          Documentation of the app as of the last commit: {{ metadata.phase_count }} phases,
+          {{ metadata.milestone_count }} milestones, the classes, a flowchart for every function
+          and the data flow between modules.
         </p>
         <div class="ra-flex-row ra-flex-row--below">
           <RaPillBadge :label="`${metadata.phase_count} Phases`" tone="accent" />
           <RaPillBadge :label="`${metadata.milestone_count} Milestones`" tone="ok" />
-          <RaPillBadge :label="`${metadata.class_count} AST Classes`" tone="neutral" />
+          <RaPillBadge :label="`${metadata.class_count} Classes`" tone="neutral" />
           <RaPillBadge :label="`${metadata.module_count} Modules`" tone="neutral" />
-          <RaPillBadge :label="`${metadata.edge_count} UML Edges`" tone="neutral" />
+          <RaPillBadge :label="`${metadata.edge_count} Class relations`" tone="neutral" />
         </div>
       </div>
     </section>

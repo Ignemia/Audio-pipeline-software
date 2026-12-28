@@ -223,6 +223,37 @@
   font-family var(--ra-font-mono)
   font-size 10px
 
+.ra-method-chip__doc
+  display block
+  max-width 320px
+  color var(--ra-text-muted)
+  font-family var(--ra-font-sans)
+
+.ra-legend
+  display flex
+  flex-wrap wrap
+  gap 12px
+  font-size 11px
+  color var(--ra-text-muted)
+
+.ra-legend__item::before
+  content ''
+  display inline-block
+  width 14px
+  height 9px
+  margin-right 5px
+  border 2px solid var(--ra-cfg-tone, var(--ra-accent))
+
+.ra-legend__item.is-inherits::before
+  height 0
+  border-width 2px 0 0
+  border-color var(--ra-success)
+
+.ra-legend__item.is-uses::before
+  height 0
+  border-width 2px 0 0
+  border-style dashed
+
 .ra-method-chip
   padding 5px 8px
   border-radius 6px

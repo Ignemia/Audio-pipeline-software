@@ -8,6 +8,19 @@ const props = defineProps<{
   cfg: CfgMethodDoc;
 }>();
 
+/** What each kind of step is called, in the order of the legend. */
+const KIND_WORDS: Record<string, string> = {
+  entry: 'Start',
+  stmt: 'Step',
+  branch: 'Check',
+  loop: 'Repeat',
+  try: 'Try',
+  except: 'On error',
+  finally: 'Always at the end',
+  return: 'Return',
+  raise: 'Raise error',
+  exit: 'End',
+};
 const TEXT_X = 8;
 const KIND_Y = 13;
 const LABEL_Y = 26;
@@ -16,6 +29,12 @@ const layout = computed(() => layoutCfg(props.cfg));
 </script>
 
 <template>
+  <div class="ra-legend">
+    <span v-for="(word, kind) in KIND_WORDS" :key="kind" class="ra-legend__item ra-cfg-node" :class="`is-${kind}`">
+      {{ word }}
+    </span>
+    <span class="ra-text-dim">An arrow shows what runs next; its word says when.</span>
+  </div>
   <svg class="ra-cfg-svg" :viewBox="`0 0 ${layout.width} ${layout.height}`">
     <defs>
       <marker id="ra-cfg-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
@@ -44,7 +63,7 @@ const layout = computed(() => layoutCfg(props.cfg));
         rx="6"
       />
       <text :x="pos.x + TEXT_X" :y="pos.y + KIND_Y" class="ra-cfg-node__kind">
-        {{ pos.kind.toUpperCase() }}
+        {{ KIND_WORDS[pos.kind] ?? pos.kind }}
       </text>
       <text :x="pos.x + TEXT_X" :y="pos.y + LABEL_Y" class="ra-cfg-node__label">
         {{ truncate(pos.label, 27) }}

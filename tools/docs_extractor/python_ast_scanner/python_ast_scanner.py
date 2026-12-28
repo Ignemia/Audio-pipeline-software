@@ -57,7 +57,7 @@ class PythonAstScanner:
             )
             # Field order of a packed class, read by position in the page (deckLoader.ts):
             # id, name, module, file, line, docstring, bases, methods. The *_idx fields and the
-            # bases are positions in the string table; a method is [name, signature, kind].
+            # bases are positions in the string table; a method is [name, signature, kind, doc].
             classes_packed = [
                 [
                     r["id"],
@@ -151,8 +151,9 @@ class PythonAstScanner:
                         continue
                     sig = self.__m_format_signature(item)
                     kind = self.__m_method_kind(item)
+                    summary = (ast.get_docstring(item) or "").split("\n", 1)[0]
                     methods_meta.append(
-                        [strings.m_intern(item.name), strings.m_intern(sig), strings.m_intern(kind)]
+                        [strings.m_intern(text) for text in (item.name, sig, kind, summary)]
                     )
                     cfgs[item.name] = self.__m_cfg_builder.m_build_cfg(item)
 
