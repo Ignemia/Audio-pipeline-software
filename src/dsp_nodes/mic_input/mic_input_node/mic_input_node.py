@@ -102,24 +102,6 @@ class MicInputNode(AudioNode):
         finally:
             pass
 
-    def m_get_dc_filter(self) -> DcBlockerFilter:
-        """Return backing DcBlockerFilter instance."""
-        try:
-            return self.__m_dc_filter
-        except Exception as exc:
-            raise RuntimeError(f"Failed accessing DcBlockerFilter: {exc}") from exc
-        finally:
-            pass
-
-    def m_get_last_output_buffer(self) -> np.ndarray:
-        """Return backing output scratch buffer holding the last processed block."""
-        try:
-            return self.__m_out_buf
-        except Exception as exc:
-            raise RuntimeError(f"Failed accessing MicInputNode output buffer: {exc}") from exc
-        finally:
-            pass
-
     def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Reconfigure DC blocker and smoother coefficients on sample rate change."""
         try:

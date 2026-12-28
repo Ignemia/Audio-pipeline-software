@@ -6,15 +6,16 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pytest
 
 from src.dsp_core import NodeIds
-from src.dsp_graph import GraphConstants
 from src.dsp_nodes.aec import (
     AecOperatingState,
     AecParamKeys,
     AecTelemetryKeys,
     EchoCancellationNode,
 )
+from src.dsp_nodes.mic_input import MicInputNode
 from tests.support.m09_api_harness import M09ApiHarness
 
 
@@ -63,9 +64,24 @@ class TestM09AecLifecycleApi:
             pass
 
     def test_basic_mode_zero_strength_overrides_stale_adv_keys_and_bypasses_cleanly(
-        self, tmp_path: Path
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Basic mode aecStrength=0 overrides stale Advanced keys & stops loopback."""
+        heard: list[np.ndarray] = []  # what the mic input handed on, block by block
+        run_core = MicInputNode.m_process_core
+
+        def record_core(node: MicInputNode, audio_buffer: np.ndarray) -> np.ndarray:
+            """Run the mic input and keep a copy of its output."""
+            try:
+                output = run_core(node, audio_buffer)
+                heard.append(output.copy())
+                return output
+            except Exception:
+                raise
+            finally:
+                pass
+
+        monkeypatch.setattr(MicInputNode, "m_process_core", record_core)
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
@@ -111,13 +127,7 @@ class TestM09AecLifecycleApi:
             t = np.arange(128, dtype=np.float32) / 48000.0
             sig = (0.3 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
             out = h.m_pipeline.m_process_block(sig, far_end_reference=sig, ref_has_signal=True)
-            in_node: Any = h.m_graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
-            assert in_node is not None
-            np.testing.assert_allclose(
-                out.m_get_master_buffer(),
-                in_node.m_get_last_output_buffer()[:128],
-                atol=1e-7,
-            )
+            np.testing.assert_allclose(out.m_get_master_buffer(), heard[-1][:128], atol=1e-7)
         except Exception:
             raise
         finally:

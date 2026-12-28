@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from src.dsp_nodes.limiter import PeakLimiterNode
+from src.dsp_output_controls import SafetyLimiter
 from tests.support.fault_test_constants import FaultTestConstants
 
 
@@ -17,7 +18,7 @@ class TestLimiterFailSafe:
         try:
             node = PeakLimiterNode()
 
-            def Limiter_Explode(_buf: np.ndarray, _n: int) -> bool:
+            def Limiter_Explode(_self: object, _buf: np.ndarray, _n: int) -> bool:
                 """Simulate runtime fault inside safety limiter stage."""
                 try:
                     raise RuntimeError(FaultTestConstants.ERROR_TEXT)
@@ -26,7 +27,7 @@ class TestLimiterFailSafe:
                 finally:
                     pass
 
-            monkeypatch.setattr(node.m_get_safety_limiter(), "m_process_inplace", Limiter_Explode)
+            monkeypatch.setattr(SafetyLimiter, "m_process_inplace", Limiter_Explode)
             loud = np.full(
                 FaultTestConstants.BLOCK, FaultTestConstants.LOUD, dtype=np.float32
             )
@@ -53,7 +54,7 @@ class TestLimiterFailSafe:
         try:
             node = PeakLimiterNode()
 
-            def Limiter_Report_Failure(_buf: np.ndarray, _n: int) -> bool:
+            def Limiter_Report_Failure(_self: object, _buf: np.ndarray, _n: int) -> bool:
                 """Simulate the safety stage swallowing an exception and reporting False."""
                 try:
                     return False
@@ -63,7 +64,7 @@ class TestLimiterFailSafe:
                     pass
 
             monkeypatch.setattr(
-                node.m_get_safety_limiter(), "m_process_inplace", Limiter_Report_Failure
+                SafetyLimiter, "m_process_inplace", Limiter_Report_Failure
             )
             loud = np.full(
                 FaultTestConstants.BLOCK, FaultTestConstants.LOUD, dtype=np.float32

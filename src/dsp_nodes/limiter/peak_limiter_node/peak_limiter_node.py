@@ -118,15 +118,6 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
         finally:
             pass
 
-    def m_get_safety_limiter(self) -> SafetyLimiter:
-        """Return backing SafetyLimiter engine instance."""
-        try:
-            return self.__m_safety_limiter
-        except Exception as exc:
-            raise RuntimeError(f"Failed accessing SafetyLimiter: {exc}") from exc
-        finally:
-            pass
-
     def m_get_latency_samples(self) -> int:
         """Return exact integer audio delay alignment in samples."""
         try:

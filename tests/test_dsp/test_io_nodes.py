@@ -19,6 +19,17 @@ from src.dsp_nodes.virtual_output import VirtualOutputNode
 class TestIoNodes:
     """Verifies DC removal, digital trim, smoothing, 180 deg phase invert, outputCap, & meters."""
 
+    @classmethod
+    def c_DcEstimate(cls, node: MicInputNode) -> float:
+        """Return the DC offset estimate that the node published for its last block."""
+        try:
+            metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
+            return float(metrics[IoNodeTelemetryKeys.DC_OFFSET_EST])
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_mic_input_trim_dc_blocker_phase_invert_and_reset(self) -> None:
         """Verify MicInput validation, gain scaling, phase invert, DC blocker, and bypass."""
         try:
@@ -100,20 +111,22 @@ class TestIoNodes:
             primary_in = MicInputNode(sample_rate=48000)
             clone_in = primary_in.m_create_audition_clone()
             assert isinstance(clone_in, MicInputNode)
+            twin_in = MicInputNode(sample_rate=48000)  # same signal, never synced
 
             t = np.arange(128, dtype=np.float32) / 48000.0
             tone = (0.25 + 0.15 * np.sin(2.0 * math.pi * 300.0 * t)).astype(np.float32)
             for _ in range(20):
                 clone_in.m_process(tone)
+                twin_in.m_process(tone)
 
-            dc_before = clone_in.m_get_dc_filter().m_get_dc_estimate()
+            dc_before = self.c_DcEstimate(clone_in)
             assert abs(dc_before) > 0.05
 
             primary_in.m_set_parameter("trim", 6.0)
             clone_in.m_sync_from(primary_in)
-            assert abs(clone_in.m_get_dc_filter().m_get_dc_estimate() - dc_before) < 1e-6
-
             after = clone_in.m_process(tone)
+            twin_in.m_process(tone)
+            assert abs(self.c_DcEstimate(clone_in) - self.c_DcEstimate(twin_in)) < 1e-6
             assert abs(float(after[0])) < 0.25
             assert np.all(np.isfinite(after))
 

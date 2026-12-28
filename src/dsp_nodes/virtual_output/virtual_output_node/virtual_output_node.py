@@ -100,15 +100,6 @@ class VirtualOutputNode(AudioNode):
         finally:
             pass
 
-    def m_get_gain_stage(self) -> GainStage:
-        """Return backing GainStage instance."""
-        try:
-            return self.__m_gain
-        except Exception as exc:
-            raise RuntimeError(f"Failed accessing GainStage: {exc}") from exc
-        finally:
-            pass
-
     def m_get_clipped_samples(self) -> int:
         """Return cumulative sample count clipped at +-1.0 hardware boundary."""
         try:

@@ -9,7 +9,7 @@ from src.dsp_core import AudioNode
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
-from src.dsp_output_controls import GainStage
+from src.dsp_output_controls import GainStage, SafetyLimiter
 from tests.support.fault_test_constants import FaultTestConstants
 from tests.support.review_fix_constants import ReviewFixConstants as C
 
@@ -89,7 +89,7 @@ class TestOutputFailSafe:
         try:
             node = PeakLimiterNode()
             monkeypatch.setattr(
-                node.m_get_safety_limiter(), "m_process_inplace", lambda _b, _n: False
+                SafetyLimiter, "m_process_inplace", lambda _s, _b, _n: False
             )
             out = node.m_process(self.c_LoudBlock(C.BIG_BLOCK))
             assert out.shape == (C.BIG_BLOCK,)

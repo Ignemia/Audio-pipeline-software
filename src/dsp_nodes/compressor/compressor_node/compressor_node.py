@@ -142,33 +142,6 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         finally:
             pass
 
-    def m_get_ballistics(self) -> CompressorBallisticsSmoother:
-        """Return backing CompressorBallisticsSmoother instance."""
-        try:
-            return self.__m_ballistics
-        except Exception as exc:
-            raise RuntimeError(f"Failed accessing ballistics: {exc}") from exc
-        finally:
-            pass
-
-    def m_get_detector(self) -> CompressorLevelDetector:
-        """Return backing CompressorLevelDetector instance."""
-        try:
-            return self.__m_detector
-        except Exception as exc:
-            raise RuntimeError(f"Failed accessing detector: {exc}") from exc
-        finally:
-            pass
-
-    def m_get_delay(self) -> CircularDelayLine:
-        """Return backing CircularDelayLine instance."""
-        try:
-            return self.__m_delay
-        except Exception as exc:
-            raise RuntimeError(f"Failed accessing delay line: {exc}") from exc
-        finally:
-            pass
-
     def m_get_latency_samples(self) -> int:
         """Return integer lookahead delay latency in samples (0 at default 0.0 ms)."""
         try:

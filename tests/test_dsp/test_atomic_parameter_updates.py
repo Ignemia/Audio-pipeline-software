@@ -10,6 +10,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.api import GraphController
 from src.dsp_core import AudioNode, NodeConfigMode
@@ -23,6 +24,24 @@ from tests.support.reset_counter import ResetCounter
 
 class TestAtomicParameterUpdates:
     """Validate-then-commit batches and value-only rollback never disturb live DSP."""
+
+    @classmethod
+    def c_WrapParts(
+        cls,
+        monkeypatch: pytest.MonkeyPatch,
+        counter: ResetCounter,
+        parts: tuple[tuple[type, str, str], ...],
+    ) -> bool:
+        """Count calls on the classes of a node's parts until the test ends."""
+        try:
+            for part, label, method in parts:
+                monkeypatch.setattr(part, method, getattr(part, method))
+                counter.m_wrap(part, label, method)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
 
     @classmethod
     def c_Blocks(cls, count: int) -> list[np.ndarray]:
@@ -79,20 +98,19 @@ class TestAtomicParameterUpdates:
         finally:
             pass
 
-    def test_limiter_rejected_batch_changes_nothing_and_never_resets(self) -> None:
+    def test_limiter_rejected_batch_changes_nothing_and_never_resets(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify rejected PeakLimiter batch mutates zero state and triggers zero resets."""
         try:
             node = PeakLimiterNode()
             counter = ResetCounter()
             counter.m_wrap(node, "node.reset", "m_reset")
             counter.m_wrap(node, "node.clear_parameters", "m_clear_parameters")
-            counter.m_wrap(node.m_get_safety_limiter(), "limiter.reset", "m_reset")
-            counter.m_wrap(node.m_get_safety_limiter(), "limiter.configure", "m_configure")
-            counter.m_wrap(
-                node.m_get_safety_limiter().m_get_geometry_coordinator(),
-                "limiter.windows",
-                "m_reconfigure_windows",
+            single = PeakLimiterNode().m_set_parameter(
+                LimiterParamKeys.HOLD_MS, AtomicUpdateTestConstants.BAD_HOLD_MS
             )
+            self.c_WrapParts(monkeypatch, counter, AtomicUpdateTestConstants.LIMITER_PARTS)
             before = node.m_get_all_parameters()
             version = node.m_get_param_version()
 
@@ -103,9 +121,6 @@ class TestAtomicParameterUpdates:
             )
 
             assert res.m_is_err()
-            single = PeakLimiterNode().m_set_parameter(
-                LimiterParamKeys.HOLD_MS, AtomicUpdateTestConstants.BAD_HOLD_MS
-            )
             assert res.m_get_message() == single.m_get_message()
             assert node.m_get_all_parameters() == before
             assert node.m_get_param_version() == version
@@ -166,17 +181,16 @@ class TestAtomicParameterUpdates:
         finally:
             pass
 
-    def test_compressor_rejected_batch_changes_nothing_and_never_resets(self) -> None:
+    def test_compressor_rejected_batch_changes_nothing_and_never_resets(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify rejected Compressor batch mutates zero state and triggers zero resets."""
         try:
             node = CompressorNode()
             counter = ResetCounter()
             counter.m_wrap(node, "node.reset", "m_reset")
             counter.m_wrap(node, "node.clear_parameters", "m_clear_parameters")
-            counter.m_wrap(node.m_get_ballistics(), "ballistics.reset", "m_reset")
-            counter.m_wrap(node.m_get_detector(), "detector.reset", "m_reset")
-            counter.m_wrap(node.m_get_delay(), "delay.reset", "m_reset")
-            counter.m_wrap(node.m_get_ballistics(), "ballistics.configure", "m_configure")
+            self.c_WrapParts(monkeypatch, counter, AtomicUpdateTestConstants.COMPRESSOR_PARTS)
             before = node.m_get_all_parameters()
             version = node.m_get_param_version()
 
@@ -315,7 +329,7 @@ class TestAtomicParameterUpdates:
             pass
 
     def test_http_rejected_limiter_batch_returns_400_without_resetting_dsp(
-        self, tmp_path: Path
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Verify HTTP PUT invalid batch returns 400 and leaves live node unreset."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
@@ -326,12 +340,7 @@ class TestAtomicParameterUpdates:
             counter = ResetCounter()
             counter.m_wrap(node, "node.reset", "m_reset")
             counter.m_wrap(node, "node.clear_parameters", "m_clear_parameters")
-            counter.m_wrap(node.m_get_safety_limiter(), "limiter.reset", "m_reset")
-            counter.m_wrap(
-                node.m_get_safety_limiter().m_get_geometry_coordinator(),
-                "limiter.windows",
-                "m_reconfigure_windows",
-            )
+            self.c_WrapParts(monkeypatch, counter, AtomicUpdateTestConstants.LIMITER_PARTS)
             path = f"/api/nodes/{AtomicUpdateTestConstants.LIMITER_ID}"
             _, before = h.m_request_json("GET", path)
 
