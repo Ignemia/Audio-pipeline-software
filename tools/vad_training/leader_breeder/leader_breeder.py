@@ -88,7 +88,8 @@ class LeaderBreeder:
                 child.key, child.fitness = next(breeding.genome_indexer), None
                 del children[self.__m_place(children, order, placed)]
                 children[child.key] = child
-                breeding.ancestors[child.key] = (placed[0],) if number >= self.UNCHANGED else ()
+                living = number >= self.UNCHANGED and placed[0] in members  # else no parent
+                breeding.ancestors[child.key] = (placed[0],) if living else ()
                 placed.append(child.key)
             setattr(self.__m_config, self.STATE, placed)
             return joined + len(placed)
