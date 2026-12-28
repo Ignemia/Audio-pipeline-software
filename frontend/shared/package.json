@@ -2,7 +2,6 @@
   "name": "@simply-voice/shared",
   "license": "AGPL-3.0-or-later",
   "private": true,
-  "version": "1.0.0",
   "type": "module",
   "main": "./src/index.ts",
   "dependencies": {
