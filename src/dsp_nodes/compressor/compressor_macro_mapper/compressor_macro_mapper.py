@@ -66,9 +66,6 @@ class CompressorMacroMapper:
                 m_makeup_db=makeup_db,
                 m_upward_max_db=wb,
                 m_upward_ratio=upward_ratio,
-                m_upward_thresh_db=CompressorConstants.UPWARD_THRESH_DB,
-                m_upward_floor_db=CompressorConstants.UPWARD_FLOOR_DB,
-                m_upward_cutoff_db=CompressorConstants.UPWARD_CUTOFF_DB,
             )
         except Exception as exc:
             raise RuntimeError(f"Basic profile resolution failed: {exc}") from exc
@@ -95,9 +92,6 @@ class CompressorMacroMapper:
                 m_makeup_db=float(makeup_db),
                 m_upward_max_db=DspConstants.ZERO,
                 m_upward_ratio=CompressorConstants.UPWARD_MIN_RATIO,
-                m_upward_thresh_db=CompressorConstants.UPWARD_THRESH_DB,
-                m_upward_floor_db=CompressorConstants.UPWARD_FLOOR_DB,
-                m_upward_cutoff_db=CompressorConstants.UPWARD_CUTOFF_DB,
             )
         except Exception as exc:
             raise RuntimeError(f"Advanced profile resolution failed: {exc}") from exc

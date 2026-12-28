@@ -202,9 +202,7 @@ class SoftKneeGainComputer:
                 pts,
                 profile.m_upward_max_db,
                 profile.m_upward_ratio,
-                profile.m_upward_thresh_db,
-                profile.m_upward_floor_db,
-                profile.m_upward_cutoff_db,
+                CompressorConstants.UPWARD_THRESH_DB,
             )
             y_vals = x_vals - gr + up + profile.m_makeup_db
             return [

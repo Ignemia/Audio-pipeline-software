@@ -12,6 +12,7 @@ from src.dsp_core import DspBaseConstants, NodeConfigMode, TelemetryKeys
 from src.dsp_math import DspUnitConverter, LevelMeter
 from src.dsp_nodes.compressor import (
     CompressorBallisticsSmoother,
+    CompressorConstants,
     CompressorDetectMode,
     CompressorMacroMapper,
     CompressorNode,
@@ -164,9 +165,9 @@ class TestCompressorNode:
                     lv.shape[0],
                     profile.m_upward_max_db,
                     profile.m_upward_ratio,
-                    profile.m_upward_thresh_db,
-                    profile.m_upward_floor_db,
-                    profile.m_upward_cutoff_db,
+                    CompressorConstants.UPWARD_THRESH_DB,
+                    CompressorConstants.UPWARD_FLOOR_DB,
+                    CompressorConstants.UPWARD_CUTOFF_DB,
                 )
                 out = lv - gr + up + profile.m_makeup_db
                 assert bool(np.all(np.diff(out) > 0.0)), f"Non-monotonic curve for preset {pid}"
