@@ -13,7 +13,16 @@ const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; m?: string }): void;
 }>();
 
-const statusFilter = ref<'all' | 'done' | 'in_progress' | 'pending'>('all');
+type StatusFilter = 'all' | 'done' | 'in_progress' | 'pending';
+
+const FILTERS: ReadonlyArray<{ id: StatusFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'done', label: 'Done' },
+  { id: 'in_progress', label: 'Partial / Review' },
+  { id: 'pending', label: 'Pending' },
+];
+
+const statusFilter = ref<StatusFilter>('all');
 const filtered = computed(() =>
   statusFilter.value === 'all'
     ? props.milestones
@@ -29,10 +38,16 @@ const filtered = computed(() =>
         <p class="ra-text-dim">Vertical-slice progression across Phases 1–{{ phaseCount }}.</p>
       </div>
       <div class="ra-flex-row">
-        <button type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': statusFilter === 'all' }" @click="statusFilter = 'all'">All</button>
-        <button type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': statusFilter === 'done' }" @click="statusFilter = 'done'">Done</button>
-        <button type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': statusFilter === 'in_progress' }" @click="statusFilter = 'in_progress'">Partial / Review</button>
-        <button type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': statusFilter === 'pending' }" @click="statusFilter = 'pending'">Pending</button>
+        <button
+          v-for="entry in FILTERS"
+          :key="entry.id"
+          type="button"
+          class="ra-btn ra-btn--sm"
+          :class="{ 'ra-btn--primary': statusFilter === entry.id }"
+          @click="statusFilter = entry.id"
+        >
+          {{ entry.label }}
+        </button>
       </div>
     </div>
 

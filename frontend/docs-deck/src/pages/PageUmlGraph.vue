@@ -18,6 +18,21 @@ const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; cls?: number; fn?: string; mod?: string }): void;
 }>();
 
+interface UmlBox {
+  cls: DecodedClass;
+  x: number;
+  y: number;
+  center: boolean;
+}
+
+interface UmlLink {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  kind: string;
+}
+
 const search = ref('');
 const moduleFilter = ref('all');
 const cfgBundle = ref<ClassCfgBundle | null>(null);
@@ -51,12 +66,12 @@ const relatedEdges = computed(() => {
 });
 
 const umlCoords = computed(() => {
-  if (!activeClass.value) return { nodes: [] as Array<{ cls: DecodedClass; x: number; y: number; center: boolean }>, links: [] as Array<{ x1: number; y1: number; x2: number; y2: number; kind: string }> };
+  if (!activeClass.value) return { nodes: [] as UmlBox[], links: [] as UmlLink[] };
   const centerCls = activeClass.value;
   const neighbors = uniq(relatedEdges.value.map((e) => (e.srcId === centerCls.id ? e.dstId : e.srcId)))
     .map((id) => props.classes.find((c) => c.id === id))
     .filter((c): c is DecodedClass => Boolean(c));
-  const nodes: Array<{ cls: DecodedClass; x: number; y: number; center: boolean }> = [{ cls: centerCls, x: 310, y: 185, center: true }];
+  const nodes: UmlBox[] = [{ cls: centerCls, x: 310, y: 185, center: true }];
   neighbors.forEach((nb, i) => {
     const angle = (i / Math.max(1, neighbors.length)) * Math.PI * 2;
     nodes.push({ cls: nb, x: 310 + Math.cos(angle) * 240, y: 185 + Math.sin(angle) * 145, center: false });
@@ -69,7 +84,7 @@ const umlCoords = computed(() => {
       if (!a || !b) return null;
       return { x1: a.x + 85, y1: a.y + 22, x2: b.x + 85, y2: b.y + 22, kind: e.kind };
     })
-    .filter((l): l is { x1: number; y1: number; x2: number; y2: number; kind: string } => Boolean(l));
+    .filter((l): l is UmlLink => Boolean(l));
   return { nodes, links };
 });
 
