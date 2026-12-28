@@ -142,3 +142,42 @@ class TestBypassTransitionContract:
             raise
         finally:
             pass
+
+    def test_a_single_failure_costs_one_block(self) -> None:
+        """A node that fails once is passed through for that block and works in the next."""
+        try:
+            node, x = ResumeProbeNode(B.FS), self.c_Block()
+            node.m_process(x)
+            node.m_broken = True
+            assert node.m_process(x) is x
+            node.m_broken = False
+            np.testing.assert_array_equal(node.m_process(x), x * B.PROBE_GAIN)
+            assert not node.m_get_telemetry().m_is_bypassed()
+            fault = node.m_get_fault_state()
+            assert fault.m_get_consecutive_failures() == 0 and fault.m_get_total_failures() == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_tripped_node_that_recovers_processes_again(self) -> None:
+        """A parameter change re-arms the breaker; a clean block closes it completely."""
+        try:
+            node, x = ResumeProbeNode(B.FS), self.c_Block()
+            node.m_broken = True
+            for _ in range(FaultTestConstants.LIMIT):
+                node.m_process(x)
+            node.m_broken = False
+            assert node.m_process(x) is x  # still open: nothing changed
+            assert node.m_set_parameter(DummyGainNode.PARAM_GAIN, 3.0).m_is_ok()
+            np.testing.assert_array_equal(node.m_process(x), x * 3.0)
+            assert not node.m_get_telemetry().m_is_bypassed()
+            fault = node.m_get_fault_state()
+            assert not fault.m_is_tripped() and fault.m_get_consecutive_failures() == 0
+            node.m_broken = True
+            assert node.m_process(x) is x
+            assert not fault.m_is_tripped()
+        except Exception:
+            raise
+        finally:
+            pass
