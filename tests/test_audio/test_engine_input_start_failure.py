@@ -36,7 +36,8 @@ class TestEngineInputStartFailure:
                 assert stack.m_engine.m_get_status() == AudioEngineStatus.ERROR
                 assert not stack.m_engine.m_is_running()
                 assert len(closed) == 1
-                assert stack.m_engine.m_input_stream is None
+                closed[0].m_latency_ms = 5.0  # a stream the engine still held would report it
+                assert stack.m_engine.m_get_input_latency_ms() == 0.0
                 assert stack.m_engine.m_worker_thread is None
                 assert stack.m_engine.m_start().m_is_ok()
                 assert stack.m_engine.m_is_running()

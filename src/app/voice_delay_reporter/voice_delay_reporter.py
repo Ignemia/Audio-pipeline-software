@@ -108,8 +108,7 @@ class VoiceDelayReporter:
                 * DspConstants.MS_PER_SEC
                 / config.m_get_input_sample_rate()  # the microphone's own rate
             )
-            stream = self.__m_engine.m_input_stream
-            stream_ms = stream.m_get_latency_ms() if stream is not None else 0.0
+            stream_ms = self.__m_engine.m_get_input_latency_ms()
             if not VoiceDelayReporter.c_IsValidMs(block_ms):
                 raise ValueError(f"Invalid block delay: {block_ms}")
             if not VoiceDelayReporter.c_IsValidMs(stream_ms):

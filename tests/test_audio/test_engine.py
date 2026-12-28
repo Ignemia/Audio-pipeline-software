@@ -179,20 +179,21 @@ class TestAudioEngineService:
     def test_observed_callback_block_size_differs_from_preset_without_failing(
         self, tmp_path: Path
     ) -> None:
-        """Oversized callback frames are logged diagnostically without stopping the engine."""
+        """Oversized callback frames are processed without stopping the engine."""
         try:
             engine, factory, _, _, _ = self.s_CreateStack(tmp_path)
-            assert engine.m_get_negotiated_input_block_size() == 0
             assert engine.m_start().m_is_ok()
 
             assert factory.m_last_stream is not None
             oversized = np.zeros((1024, 1), dtype=np.float32)
             assert factory.m_last_stream.m_inject_samples(oversized) is True
-            assert engine.m_get_negotiated_input_block_size() == 1024
+            deadline = time.monotonic() + 20.0
+            while engine.m_get_blocks_processed() == 0 and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert engine.m_get_blocks_processed() > 0
             assert engine.m_is_running() is True
 
             assert engine.m_stop().m_is_ok()
-            assert engine.m_get_negotiated_input_block_size() == 0
         except Exception:
             raise
         finally:

@@ -97,11 +97,10 @@ class AudioEngineService:
             self.__m_scratch_ref: np.ndarray = np.zeros(
                 self.__m_config.m_get_buffer_size_samples() * 2, dtype=np.float32
             )
-            self.m_input_stream: IManagedAudioStream | None = None
+            self.__m_input_stream: IManagedAudioStream | None = None
             self.m_worker_thread: threading.Thread | None = None
             self.__m_stop_event: threading.Event = threading.Event()
             self.__m_blocks_processed: int = 0
-            self.__m_negotiated_input_block_size: int = 0
             self.m_command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
             self.__m_dsp_error_count: int = 0
             self.__m_dsp_consecutive_errors: int = 0
@@ -148,12 +147,13 @@ class AudioEngineService:
         finally:
             pass
 
-    def m_get_negotiated_input_block_size(self) -> int:
-        """Return frames per block actually delivered by hardware callback."""
+    def m_get_input_latency_ms(self) -> float:
+        """Return the delay the open microphone stream reports; 0.0 without a stream."""
         try:
-            return self.__m_negotiated_input_block_size
-        except Exception:
-            return 0
+            stream = self.__m_input_stream
+            return stream.m_get_latency_ms() if stream is not None else 0.0
+        except Exception as exc:
+            raise RuntimeError(f"Microphone delay unavailable: {exc}") from exc
         finally:
             pass
 
@@ -286,8 +286,6 @@ class AudioEngineService:
     ) -> bool:
         """Hard real-time audio callback: converts to mono float32 lock-free."""
         try:
-            if self.__m_negotiated_input_block_size == 0:
-                self.__m_negotiated_input_block_size = int(indata.shape[0])
             mono = AudioFormatAdapter.s_ToFloat32Mono(indata, InputSampleType.FLOAT32)
             self.__m_in_ring.m_write(mono)
             return True
@@ -339,7 +337,7 @@ class AudioEngineService:
 
                 new_worker: threading.Thread | None = None
                 try:
-                    self.m_input_stream = stream_handle
+                    self.__m_input_stream = stream_handle
                     self.__m_stop_event.clear()
                     new_worker = threading.Thread(
                         target=Audio_Run_At_Audio_Priority,
@@ -351,7 +349,7 @@ class AudioEngineService:
                     self.m_command_executor.m_attach_worker(new_worker)
                     self.__m_pipeline.m_start_async_workers()
                     new_worker.start()
-                    if not self.m_input_stream.m_start():
+                    if not self.__m_input_stream.m_start():
                         raise RuntimeError(AudioEngineConstants.MSG_INPUT_NOT_STARTED)
                     if self.__m_loopback_desired and not self.__m_loopback.m_is_enabled():
                         self.__m_loopback.m_set_target_device(
@@ -363,8 +361,8 @@ class AudioEngineService:
                     self.__m_stop_event.set()
                     if Audio_Retire_Worker(new_worker, self.m_command_executor, self.__m_pipeline):
                         self.m_worker_thread = None
-                    Audio_Close_Stream_Handles(self.m_input_stream)
-                    self.m_input_stream = None
+                    Audio_Close_Stream_Handles(self.__m_input_stream)
+                    self.__m_input_stream = None
                     self.__m_status = AudioEngineStatus.ERROR
                     return ServiceResult.s_Err(f"Audio stream start failed: {exc}", data=False)
         except Exception as exc:
@@ -384,9 +382,8 @@ class AudioEngineService:
 
                 self.__m_status = AudioEngineStatus.STOPPING
                 self.__m_stop_event.set()
-                Audio_Close_Stream_Handles(self.m_input_stream)
-                self.m_input_stream = None
-                self.__m_negotiated_input_block_size = 0
+                Audio_Close_Stream_Handles(self.__m_input_stream)
+                self.__m_input_stream = None
                 retired = Audio_Retire_Worker(
                     self.m_worker_thread, self.m_command_executor, self.__m_pipeline
                 )
