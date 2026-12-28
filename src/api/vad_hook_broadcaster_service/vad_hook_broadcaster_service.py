@@ -15,7 +15,6 @@ from src.dsp_core import (
     IVoiceActivitySource,
     ServiceResult,
     StatusCode,
-    VadStatusKeys,
     VoiceActivityEvent,
     VoiceActivityReason,
     VoiceActivityState,
@@ -332,13 +331,13 @@ class VadHookBroadcasterService(BaseSseStreamService):
             nodes: list[dict[str, object]] = []
             for source in self.__m_provider():
                 entry = source.m_get_vad_status()
-                entry[VadStatusKeys.CLIENTS] = clients
+                entry[VadHookConstants.KEY_CLIENTS] = clients
                 nodes.append(entry)
             with self.__m_lock:
                 last = self.__m_last_event_s
             return {
                 "nodes": nodes,
-                "clients": clients,
+                VadHookConstants.KEY_CLIENTS: clients,
                 "max_clients": VadHookConstants.MAX_CLIENTS,
                 "dropped": self.__m_registry.m_get_total_dropped(),
                 "last_event_age_ms": (

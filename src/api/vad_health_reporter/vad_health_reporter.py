@@ -9,6 +9,13 @@ from src.dsp_inference import ModelAssetCatalog, ModelAssetId, ModelAssetLocator
 class VadHealthReporter:
     """Aggregates backend, model_loaded and vad_fault of every primary speech gate node."""
 
+    HEALTH_NODE_KEYS: tuple[str, ...] = (
+        VadStatusKeys.NODE_ID,
+        VadStatusKeys.BACKEND,
+        VadStatusKeys.MODEL_LOADED,
+        VadStatusKeys.VAD_FAULT,
+    )
+
     def __init__(
         self,
         source_provider: Callable[[], list[IVoiceActivitySource]],
@@ -30,7 +37,7 @@ class VadHealthReporter:
             nodes: list[dict[str, object]] = []
             for source in self.__m_provider():
                 status = source.m_get_vad_status()
-                nodes.append({key: status.get(key) for key in VadStatusKeys.HEALTH_NODE_KEYS})
+                nodes.append({key: status.get(key) for key in self.HEALTH_NODE_KEYS})
             return {
                 "nodes": nodes,
                 "any_fault": any(bool(node[VadStatusKeys.VAD_FAULT]) for node in nodes),

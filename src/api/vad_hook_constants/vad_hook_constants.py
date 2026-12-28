@@ -22,6 +22,7 @@ class VadHookConstants:
     DRAIN_TIMEOUT_S: float = 0.5
     THREAD_NAME: str = "SimplyVoiceVadHookBroadcaster"
     KEY_ACTIVE: str = "active"
+    KEY_CLIENTS: str = "clients"
     KEY_HOLD_MS: str = "hold_ms"
     KEY_HOLD_MS_ALIAS: str = "holdMs"
     MSG_STATUS: str = "VAD hook status"
