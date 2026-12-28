@@ -14,6 +14,8 @@ from src.audio import (
     AudioEngineService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
+    RecordingManifest,
+    RecordingManifestKeys,
     TrackKind,
 )
 from src.common import JsonNumber
@@ -70,6 +72,24 @@ class RecordingController(BaseApiController):
             return ("", dev_idx)
         except Exception:
             return ("", dev_idx)
+        finally:
+            pass
+
+    def __m_to_payload(self, manifest: RecordingManifest) -> dict[str, object]:
+        """Serialize a take for the page, adding the addresses of its two audio tracks."""
+        try:
+            payload = manifest.m_to_dict()
+            prefix = (
+                f"{ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX}{manifest.m_get_recording_id()}"
+                f"{ApiRouteConstants.ROUTE_RECORDING_AUDIO_SEGMENT}"
+            )
+            payload[RecordingManifestKeys.RAW_AUDIO_URL] = f"{prefix}{TrackKind.RAW_INPUT.value}"
+            payload[RecordingManifestKeys.PROC_AUDIO_URL] = (
+                f"{prefix}{TrackKind.PROCESSED_MONITOR.value}"
+            )
+            return payload
+        except Exception:
+            return {}
         finally:
             pass
 
@@ -189,7 +209,7 @@ class RecordingController(BaseApiController):
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:
                 return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
-            return ServiceResult.s_Ok(manifest.m_to_dict(), res.m_get_message())
+            return ServiceResult.s_Ok(self.__m_to_payload(manifest), res.m_get_message())
         except Exception as exc:
             self.__m_browser_stream.m_set_recording_mute(False)
             return ServiceResult.s_Err(f"Failed to stop recording: {exc}")
@@ -203,7 +223,8 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return newest-first list of saved dual-track recording manifests."""
         try:
-            manifests = [manifest.m_to_dict() for manifest in self.__m_recorder.m_list_recordings()]
+            takes = self.__m_recorder.m_list_recordings()
+            manifests = [self.__m_to_payload(take) for take in takes]
             return ServiceResult.s_Ok(
                 {
                     ApiResponseKeys.RECORDINGS: manifests,

@@ -171,6 +171,9 @@ class TestPhase3EnvAndRecordingApi:
             assert code == 200
             manifest = stop_resp["data"]
             assert manifest["environment_mode"] == "implemented_only"
+            audio_base = f"/api/recordings/{manifest['recording_id']}/audio/"
+            assert manifest["raw_audio_url"] == f"{audio_base}raw"
+            assert manifest["processed_audio_url"] == f"{audio_base}processed"
             assert manifest["frame_count"] > 0
             assert manifest["rms_delta_db"] < -5.0
             assert manifest["input_device_name"] == "Legacy Headset Mic"

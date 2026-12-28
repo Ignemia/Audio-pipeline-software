@@ -10,7 +10,6 @@ class DeviceConstants:
     PROBE_CHANNELS: int = 1
     DEFAULT_SAMPLE_RATE_FALLBACK: int = 48000
     INVALID_DEVICE_INDEX: int = -1
-    ROUTE_DEVICES: str = "/api/devices"
     MSG_SCAN_OK: str = "Hardware audio device scan completed"
     MSG_NO_BACKEND: str = "Audio backend sounddevice is unavailable"
     MSG_REFRESH_FAILED: str = "Audio devices could not be refreshed; the device list is unchanged"

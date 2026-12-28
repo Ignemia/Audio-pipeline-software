@@ -1,6 +1,5 @@
 """Immutable metadata record for one synchronized Raw + Processed A/B recording."""
 
-from src.audio.enums import TrackKind
 from src.audio.recording_manifest_keys import RecordingManifestKeys
 from src.common import JsonNumber
 from src.dsp_core import DspBaseConstants
@@ -67,7 +66,7 @@ class RecordingManifest:
             pass
 
     def m_to_dict(self) -> dict[str, object]:
-        """Serialize manifest to JSON dictionary including track audio URLs."""
+        """Serialize manifest to JSON dictionary."""
         try:
             payload: dict[str, object] = {
                 RecordingManifestKeys.RECORDING_ID: self.__m_recording_id,
@@ -88,13 +87,6 @@ class RecordingManifest:
                 ),
                 RecordingManifestKeys.RMS_DELTA_DB: round(
                     self.__m_proc_rms_dbfs - self.__m_raw_rms_dbfs, 2
-                ),
-                RecordingManifestKeys.RAW_AUDIO_URL: (
-                    f"/api/recordings/{self.__m_recording_id}/audio/{TrackKind.RAW_INPUT.value}"
-                ),
-                RecordingManifestKeys.PROC_AUDIO_URL: (
-                    f"/api/recordings/{self.__m_recording_id}/audio/"
-                    f"{TrackKind.PROCESSED_MONITOR.value}"
                 ),
                 RecordingManifestKeys.ENVIRONMENT_MODE: self.__m_environment_mode,
             }
