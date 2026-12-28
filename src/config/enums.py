@@ -90,15 +90,6 @@ class SettingsExportSections(TextEnum):
     POSITIONS = "positions"
     EQ_PRESETS = "eq_presets"
 
-    def m_get_selector(self) -> str:
-        """Return the selector name a caller uses to request this section."""
-        try:
-            return str(self.value)
-        except Exception:
-            return ""
-        finally:
-            pass
-
     def m_get_payload_key(self) -> str:
         """Return the canonical document key this section is written under."""
         try:
@@ -117,22 +108,10 @@ class SettingsExportSections(TextEnum):
             pass
 
     @classmethod
-    def s_GetOrdered(cls) -> tuple["SettingsExportSections", ...]:
-        """Return sections in canonical document emission order."""
-        try:
-            return (cls.GLOBAL, cls.NODES, cls.EDGES, cls.POSITIONS, cls.EQ_PRESETS)
-        except Exception:
-            return ()
-        finally:
-            pass
-
-    @classmethod
     def s_GetNames(cls, members: frozenset["SettingsExportSections"]) -> list[str]:
         """Return selector names for the supplied members in canonical order."""
         try:
-            return [
-                section.m_get_selector() for section in cls.s_GetOrdered() if section in members
-            ]
+            return [section.value for section in cls if section in members]
         except Exception:
             return []
         finally:

@@ -37,14 +37,14 @@ class SettingsExportService:
                 SettingsExportConstants.EXPORTED_AT_ISO: DefaultSettingsFactory.s_UtcNowIso(),
                 SettingsExportConstants.SECTIONS: SettingsExportSections.s_GetNames(sections),
             }
-            for section in SettingsExportSections.s_GetOrdered():
+            for section in SettingsExportSections:
                 if section not in sections:
                     continue
                 payload = self.__m_extract_section(section, full)
                 if payload is None:
                     return ServiceResult.s_Err(
                         f"{SettingsExportConstants.MSG_MISSING_SECTION}: "
-                        f"{section.m_get_selector()}",
+                        f"{section.value}",
                         code=StatusCode.INVALID_PARAMETER,
                     )
                 envelope[section.m_get_payload_key()] = payload
