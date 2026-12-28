@@ -101,7 +101,7 @@ class SpeechDecisionEngine:
     def m_switch_backend(
         self, key: str, value: object, config: SpeechGateParameterConfig
     ) -> ServiceResult[bool]:
-        """Build the backend for a backend/modelPath edit; errors keep the old runner (G6).
+        """Build the backend for a backend/modelPath edit; errors keep the old runner.
 
         A backend that was configured since the settings were loaded stays selectable without
         its model, so Cancel and rollback can always return to it (KD-046, KD-050).

@@ -67,7 +67,7 @@ def Sgate_Onset_Clip_Risk(
     is_async: bool,
     onset_ms: float = 0.0,
 ) -> bool:
-    """True when L < estimated T_det + ONSET_SAFETY_MS (plan G1 budget, diagnostic only).
+    """True when L < estimated T_det + ONSET_SAFETY_MS (latency budget, diagnostic only).
 
     T_det includes the minimum speech time (onsetMs): longer onsets clip word starts.
     """

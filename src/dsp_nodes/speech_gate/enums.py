@@ -4,7 +4,7 @@ from src.common import TextEnum
 
 
 class FailPolicy(TextEnum):
-    """Gate behaviour while the detector is faulted, stalled or not ready (decision D3)."""
+    """Gate behaviour while the detector is faulted, stalled or not ready."""
 
     FAIL_OPEN = "fail_open"
     FAIL_CLOSED = "fail_closed"

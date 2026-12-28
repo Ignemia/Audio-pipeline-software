@@ -1,4 +1,4 @@
-"""Click-free raised-cosine gate gain with independent attack/release ramps (plan G2)."""
+"""Click-free raised-cosine gate gain with independent attack/release ramps."""
 
 import math
 

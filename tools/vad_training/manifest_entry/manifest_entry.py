@@ -42,7 +42,7 @@ class ManifestEntry:
             pass
 
     def m_is_shippable(self) -> bool:
-        """Return True when weights trained on this clip may be released (D4)."""
+        """Return True when weights trained on this clip may be released."""
         try:
             return self.m_licence in K.SHIPPABLE_LICENSES
         except Exception:

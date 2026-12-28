@@ -53,7 +53,7 @@ class SpeechGateParameterConfig:
 
     @staticmethod
     def s_Defaults() -> dict[str, object]:
-        """Return the default parameter map (plan section 4 table)."""
+        """Return the default parameter map."""
         try:
             return {
                 P.PRESET: SpeechGatePresetId.CONVERSATION.value,
@@ -260,7 +260,7 @@ class SpeechGateParameterConfig:
             pass
 
     def m_apply_sensitivity(self, sens: float, params: dict[str, object]) -> bool:
-        """theta_on = 0.80 - 0.60 s/100; theta_off = max(0.01, theta_on - 0.15) (C-R1)."""
+        """theta_on = 0.80 - 0.60 s/100; theta_off = max(0.01, theta_on - 0.15)."""
         try:
             on = C.SENS_ON_AT_ZERO - C.SENS_ON_SPAN * sens / C.MAX_SENSITIVITY
             on = round(min(C.MAX_ON_THRESH, max(C.MIN_ON_THRESH, on)), 6)

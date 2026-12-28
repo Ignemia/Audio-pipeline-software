@@ -1,4 +1,4 @@
-"""Silero VAD v5 ONNX runner mirroring silero_vad/utils_vad.py OnnxWrapper (plan section 5)."""
+"""Silero VAD v5 ONNX runner mirroring silero_vad/utils_vad.py OnnxWrapper."""
 
 import math
 

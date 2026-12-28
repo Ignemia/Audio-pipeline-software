@@ -1,4 +1,4 @@
-"""Builds VadModelRunner backends; errors leave the caller's current runner in place (G6)."""
+"""Builds VadModelRunner backends; errors leave the caller's current runner in place."""
 
 from typing import Any
 

@@ -1,4 +1,4 @@
-"""Pre-allocated SPSC ring of gate edge events: DSP thread -> hook broadcaster (plan G7)."""
+"""Pre-allocated SPSC ring of gate edge events: DSP thread -> hook broadcaster."""
 
 from src.dsp_core import VoiceActivityEvent
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants

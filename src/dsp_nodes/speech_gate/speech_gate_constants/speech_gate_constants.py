@@ -1,4 +1,4 @@
-"""Bounds, defaults, model pins and messages for SpeechGateNode (plan section 4)."""
+"""Bounds, defaults, model pins and messages for SpeechGateNode."""
 
 from src.dsp_inference.inference_constants import InferenceConstants
 
@@ -11,7 +11,7 @@ class SpeechGateConstants:
     MS_PER_S: float = 1000.0
     US_PER_S: float = 1_000_000.0
 
-    # Silero VAD v5 (MIT), fetched by the user, never redistributed (Q2).
+    # Silero VAD v5 (MIT), fetched by the user, never redistributed.
     SILERO_HOP_SAMPLES: int = 512
     SILERO_CONTEXT_SAMPLES: int = 64
     SILERO_STATE_SHAPE: tuple[int, int, int] = (2, 1, 128)
@@ -41,8 +41,8 @@ class SpeechGateConstants:
     # Engine geometry.
     SAMPLE_RING_CAPACITY: int = 16384
     MIN_LOOKAHEAD_MS: int = 20
-    MAX_LOOKAHEAD_MS: int = 4000  # plan 13-001c: user range 20 ms - 4 s
-    DEFAULT_LOOKAHEAD_MS: int = 120  # plan 13-001c: no clipped soft onsets
+    MAX_LOOKAHEAD_MS: int = 4000  # user range 20 ms - 4 s
+    DEFAULT_LOOKAHEAD_MS: int = 120  # no clipped soft onsets
     INITIAL_SCRATCH_CAPACITY: int = 4096
     SYNC_RESULT_CAPACITY: int = 64
     HOP_QUEUE_CAPACITY: int = 256  # KD-018 C1: every async hop decision reaches the FSM
@@ -94,7 +94,7 @@ class SpeechGateConstants:
     MAX_FLOOR_DB: float = 0.0
     DEFAULT_FLOOR_DB: float = -120.0
     SILENT_FLOOR_DB: float = -80.0  # at or below this a closed gate counts as silence
-    # Minimum input level (plan 13-001b): MIN_LEVEL_OFF_DB disables the level condition.
+    # Minimum input level: MIN_LEVEL_OFF_DB disables the level condition.
     MIN_LEVEL_OFF_DB: float = -80.0
     MAX_LEVEL_DB: float = -10.0
     DEFAULT_MIN_LEVEL_DB: float = -50.0

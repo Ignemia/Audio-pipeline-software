@@ -1,4 +1,4 @@
-"""Per-hop one-pole smoother for P(speech): alpha = 1 - exp(-hop_ms / smooth_ms) (plan G1)."""
+"""Per-hop one-pole smoother for P(speech): alpha = 1 - exp(-hop_ms / smooth_ms)."""
 
 import math
 

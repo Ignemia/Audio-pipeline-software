@@ -1,4 +1,4 @@
-"""Geometry, file names and ONNX I/O contract of the ResonantVAD-CNN (plan 13-002)."""
+"""Geometry, file names and ONNX I/O contract of the ResonantVAD-CNN."""
 
 
 class ResonantCnnConstants:

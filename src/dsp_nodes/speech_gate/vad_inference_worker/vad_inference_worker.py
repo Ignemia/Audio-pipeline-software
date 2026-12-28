@@ -83,7 +83,7 @@ class VadInferenceWorker:
             pass
 
     def m_set_singing_opens_gate(self, enabled: bool) -> bool:
-        """Toggle p_eff = max(speech, singing) for runners with a singing head (Q5)."""
+        """Toggle p_eff = max(speech, singing) for runners with a singing head."""
         try:
             self.__m_singing_opens = enabled
             return True

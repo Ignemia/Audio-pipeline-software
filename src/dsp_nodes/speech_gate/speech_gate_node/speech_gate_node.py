@@ -226,7 +226,7 @@ class SpeechGateNode(
             pass
 
     def m_keeps_delay_when_tripped(self) -> bool:
-        """The fault output goes through the lookahead line too (G8)."""
+        """The fault output goes through the lookahead line too, so the delay stays."""
         try:
             return True
         except Exception:
@@ -250,7 +250,7 @@ class SpeechGateNode(
             pass
 
     def m_sync_from(self, source: AudioNode) -> bool:
-        """Copy parameters only; detector state is not copied, so warm-up restarts (D10)."""
+        """Copy parameters only; detector state is not copied, so warm-up restarts."""
         try:
             backend = source.m_get_parameter(P.BACKEND).m_get_data()
             if backend != self.m_parameters.get(P.BACKEND):
@@ -415,7 +415,7 @@ class SpeechGateNode(
             pass
 
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Delayed fail-open (or silent fail-closed) output keeps the latency constant (G8)."""
+        """Delayed fail-open (or silent fail-closed) output keeps the latency constant."""
         try:
             self.__m_silent = False
             self.__m_publisher.m_force_inactive(VoiceActivityReason.FAULT)

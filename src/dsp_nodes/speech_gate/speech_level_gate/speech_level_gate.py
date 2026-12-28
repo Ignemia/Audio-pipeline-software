@@ -1,4 +1,4 @@
-"""Minimum-input-level condition for the speech gate (plan 13-001b)."""
+"""Minimum-input-level condition for the speech gate."""
 
 import numpy as np
 

@@ -1,4 +1,4 @@
-"""Single lazy-import facade for torch (decision Q3): CI type-checks the tools without torch."""
+"""Single lazy-import facade for torch: CI type-checks the tools without torch."""
 
 import importlib
 import importlib.util

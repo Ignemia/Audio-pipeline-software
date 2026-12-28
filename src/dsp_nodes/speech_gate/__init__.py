@@ -1,5 +1,7 @@
 """Neural speech gate node package (M13).
 
+Design and decisions: docs/plans/m13_neural_speech_gate_plan.md.
+
 Directly runnable for offline testing:
     py <path>/speech_gate/__init__.py -i in.wav -o out.wav -p settings.json
 """

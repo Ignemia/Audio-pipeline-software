@@ -1,4 +1,4 @@
-"""Canonical parameter keys for SpeechGateNode (plan section 4)."""
+"""Canonical parameter keys for SpeechGateNode."""
 
 
 class SpeechGateParamKeys:

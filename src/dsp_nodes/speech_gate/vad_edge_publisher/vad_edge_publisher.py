@@ -1,4 +1,4 @@
-"""Turns per-block hook decisions into edge events with PTT release alignment (plan 2.3)."""
+"""Turns per-block hook decisions into edge events with PTT release alignment."""
 
 import time
 

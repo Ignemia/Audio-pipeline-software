@@ -1,4 +1,4 @@
-"""Four-state hysteretic speech decision FSM stepped once per detector hop (plan section 5)."""
+"""Four-state hysteretic speech decision FSM stepped once per detector hop."""
 
 import math
 
