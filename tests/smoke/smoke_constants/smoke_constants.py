@@ -24,6 +24,10 @@ class SmokeConstants:
     PEAK_LIMIT: float = 1.0
     GATE_THRESH: float = -35.0
     GATE_CLOSE: float = -45.0
+    # Noise the speech gate must close on, and by how much it has to lower it.
+    NOISE_SEED: int = 0
+    SPEECH_GATE_NOISE_DBFS: float = -50.0
+    SPEECH_GATE_MIN_DROP_DB: float = 40.0
     # A curve on the ten default bands, and what it does between two frequencies.
     EQ_GAINS: tuple[float, ...] = (6.0, 6.0, 6.0, 6.0, 6.0, 0.0, -6.0, -12.0, -12.0, -12.0)
     EQ_REGIONS: tuple[tuple[float, float, float], ...] = (
