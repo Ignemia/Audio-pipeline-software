@@ -77,10 +77,12 @@ class TestAudioEngineService:
                 factory.m_last_stream.m_inject_samples(block)
 
             deadline = time.monotonic() + 2.0
-            while not browser_stream.m_has_chunk_ready(256) and time.monotonic() < deadline:
+            while time.monotonic() < deadline:
+                if browser_stream.m_drop_stale_and_check_chunk(256):
+                    break
                 time.sleep(0.005)
 
-            assert browser_stream.m_has_chunk_ready(256)
+            assert browser_stream.m_drop_stale_and_check_chunk(256)
             pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(256), dtype="<f4")
             np.testing.assert_allclose(pcm, 0.25, atol=1e-5)
 

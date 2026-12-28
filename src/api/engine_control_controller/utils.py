@@ -23,8 +23,7 @@ def Api_Resolve_Input_Device(
     dev_idx = current_cfg.m_get_input_device_index()
     in_rate = current_cfg.m_get_input_sample_rate()
     try:
-        if not discovery.m_get_cached_devices():
-            discovery.m_scan_devices()
+        discovery.m_ensure_scanned()
 
         std_rate = current_cfg.m_get_sample_rate() or DspBaseConstants.DEFAULT_SAMPLE_RATE
         dev_name: str | None = None

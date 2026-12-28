@@ -11,7 +11,7 @@ class DenoiseApiWiring:
     """Binds the device list and the Inworld runtime probe to GET /api/denoise/status."""
 
     @staticmethod
-    def s_GetNodeStatus(graph: AudioGraphService) -> dict[str, object]:
+    def s_RetryLoadAndGetNodeStatus(graph: AudioGraphService) -> dict[str, object]:
         """Let the live node retry a missing model, then return its report or "not built"."""
         try:
             node = graph.m_get_node(NodeIds.DENOISE).m_get_data()
@@ -34,7 +34,7 @@ class DenoiseApiWiring:
             controller = DenoiseController(
                 InferenceDeviceCatalog(),
                 InworldRuntimeProbe.s_Probe,
-                lambda: DenoiseApiWiring.s_GetNodeStatus(graph),
+                lambda: DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(graph),
             )
             return controller.m_register_routes(router)
         except Exception:

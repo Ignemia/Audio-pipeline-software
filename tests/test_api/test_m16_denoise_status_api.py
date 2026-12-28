@@ -36,7 +36,7 @@ class TestDenoiseStatusApi:
             controller = DenoiseController(
                 probe,
                 lambda: state,
-                lambda: DenoiseApiWiring.s_GetNodeStatus(AudioGraphService()),
+                lambda: DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(AudioGraphService()),
             )
             assert controller.m_register_routes(router)
             status, body = router.m_dispatch(HttpMethod.GET, "/api/denoise/status")

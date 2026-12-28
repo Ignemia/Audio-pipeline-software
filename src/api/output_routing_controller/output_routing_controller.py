@@ -111,8 +111,7 @@ class OutputRoutingController(BaseApiController):
     def __m_output_names(self) -> list[tuple[int, str]]:
         """Return (index, name) for every discovered output, scanning once if needed."""
         try:
-            if not self.__m_discovery.m_get_cached_devices():
-                self.__m_discovery.m_scan_devices()
+            self.__m_discovery.m_ensure_scanned()
             return [
                 (device.m_get_index(), device.m_get_name())
                 for device in self.__m_discovery.m_get_output_devices()

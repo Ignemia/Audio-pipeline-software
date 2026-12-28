@@ -174,8 +174,8 @@ class BrowserAudioStreamService:
         finally:
             pass
 
-    def m_has_chunk_ready(self, frame_count: int | None = None) -> bool:
-        """Return True when frame_count samples are queued or recording mute is active."""
+    def m_drop_stale_and_check_chunk(self, frame_count: int | None = None) -> bool:
+        """Apply a pending flush, then say whether a chunk is queued or recording mute is on."""
         try:
             target = self.__m_chunk_frames if frame_count is None else max(1, frame_count)
             with self.__m_client_lock:  # HTTP threads only; the DSP producer never takes it

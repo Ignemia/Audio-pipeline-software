@@ -146,7 +146,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             while (
                 self.m_shutdown_flag is None or not self.m_shutdown_flag.is_set()
             ) and stream_svc.m_is_session_current(session_id):
-                if not stream_svc.m_has_chunk_ready():
+                if not stream_svc.m_drop_stale_and_check_chunk():
                     time.sleep(AudioStreamConstants.IDLE_POLL_SECONDS)
                     continue
                 pcm_bytes = stream_svc.m_read_pcm_chunk(session_id=session_id)

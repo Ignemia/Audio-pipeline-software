@@ -190,6 +190,17 @@ class DeviceDiscoveryService:
         finally:
             pass
 
+    def m_ensure_scanned(self) -> bool:
+        """Scan the devices when none are cached; True when a list is cached afterwards."""
+        try:
+            if not self.__m_cached_devices:
+                self.m_scan_devices()
+            return bool(self.__m_cached_devices)
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_get_cached_devices(self) -> list[AudioDeviceInfo]:
         """Return shallow copy of all cached hardware endpoints."""
         try:

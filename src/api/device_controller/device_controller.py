@@ -150,8 +150,7 @@ class DeviceController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Scan devices if cache is empty and return API payload."""
         try:
-            if not self.__m_discovery.m_get_cached_devices():
-                self.__m_discovery.m_scan_devices()
+            self.__m_discovery.m_ensure_scanned()
             return ServiceResult.s_Ok(
                 self.__m_build_device_payload(),
                 ControllerConstants.MSG_DEVICES_LISTED,

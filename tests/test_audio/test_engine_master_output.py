@@ -23,7 +23,7 @@ class TestEngineMasterOutput:
                 monitor = stack.m_drain(monitor=True)
                 np.testing.assert_allclose(master[64:, 0], 0.25, atol=2e-3)
                 np.testing.assert_allclose(monitor[64:, 1], 0.25, atol=2e-3)
-                assert not stack.m_browser.m_has_chunk_ready(256)
+                assert not stack.m_browser.m_drop_stale_and_check_chunk(256)
                 manifest = stack.m_recorder.m_stop_recording().m_get_data()
                 assert manifest is not None
                 assert manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT] == 16 * 128
@@ -41,7 +41,7 @@ class TestEngineMasterOutput:
             try:
                 assert stack.m_recorder.m_start_recording(AuditionSelection()).m_is_ok()
                 assert stack.m_feed(16, 0.5)
-                assert stack.m_browser.m_has_chunk_ready(256)
+                assert stack.m_browser.m_drop_stale_and_check_chunk(256)
                 np.testing.assert_allclose(stack.m_drain(monitor=False)[64:, 0], 0.5, atol=2e-3)
                 assert not stack.m_drain(monitor=True).any()
             finally:
