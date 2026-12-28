@@ -154,6 +154,121 @@
           "doc": "Best first; empty hides the device."
         }
       ]
+    },
+    {
+      "name": "DenoiseEngineChoice",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_choice/denoise_engine_choice.py",
+      "doc": "What the factory proposes and the loader starts.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(engine_id: DenoiseEngineId, device: InferenceDeviceInfo) -> None",
+          "doc": "Pair a model with where it runs."
+        },
+        {
+          "name": "s_Name",
+          "signature": "(engine: str) -> str",
+          "doc": "Return the name people know a model by."
+        },
+        {
+          "name": "m_is_same",
+          "signature": "(other: DenoiseEngineChoice | None) -> bool",
+          "doc": "Return True for the same model on the same device."
+        },
+        {
+          "name": "m_describe",
+          "signature": "() -> str",
+          "doc": "Return a sentence part such as \"DPDFNet-8 on the processor\"."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseEnginePlanner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_planner/denoise_engine_planner.py",
+      "doc": "Device placement, fallback order and the words that explain a substitution.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(devices: InferenceDeviceCatalog | None = None, locator: ModelAssetLocator | None = None, inworld_state: Callable[[], InworldRuntimeState] | None = None) -> None",
+          "doc": "Tests pass scripted parts; None uses the real PC."
+        },
+        {
+          "name": "m_model_path",
+          "signature": "(model_id: str) -> ServiceResult[str]",
+          "doc": "Return the verified file of a model."
+        },
+        {
+          "name": "m_plan",
+          "signature": "(model: str, device: str) -> ServiceResult[tuple[DenoiseEngineChoice, ...]]",
+          "doc": "Return what to try at startup, best first; the processor always comes last."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseEngineQualifier",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_qualifier/denoise_engine_qualifier.py",
+      "doc": "Starts an engine, times it, and compares its sound on kinds of chips that are new.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(factory: IDenoiseEngineFactory) -> None",
+          "doc": "factory builds the engine under test and the reference on the processor."
+        },
+        {
+          "name": "m_start",
+          "signature": "(choice: DenoiseEngineChoice, is_preview: bool) -> ServiceResult[DenoiseEngine]",
+          "doc": "Start one choice, time it, and compare its sound on kinds of chips that are new."
+        }
+      ]
+    },
+    {
+      "name": "InferenceDeviceKey",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/enums.py",
+      "doc": "Saved name of a device. Graphics cards have a key of their own behind KEY_CARD_PREFIX.",
+      "attributes": [
+        "AUTO = 'auto'",
+        "CPU = 'cpu'",
+        "ANY_CARD = 'gpu'",
+        "NPU = 'npu'",
+        "APPLE = 'apple'"
+      ],
+      "methods": []
+    },
+    {
+      "name": "GpuBusLocator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/gpu_bus_locator/gpu_bus_locator.py",
+      "doc": "Asks the Windows graphics kernel; no driver or card work is started.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "c_ToSlot",
+          "signature": "(bus: int, device: int, function: int) -> tuple[int, int, int] | None",
+          "doc": "Virtual displays copy a card's name but have no slot: they give None."
+        },
+        {
+          "name": "s_Locate",
+          "signature": "(luid_low: int, luid_high: int) -> tuple[int, int, int] | None",
+          "doc": "Return bus, device and function of an adapter, or None when Windows does not say."
+        }
+      ]
     }
   ],
   "relations": [

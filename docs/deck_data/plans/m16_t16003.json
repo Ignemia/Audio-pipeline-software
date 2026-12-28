@@ -619,6 +619,343 @@
       "doc": "What the warning service needs from a window.",
       "attributes": [],
       "methods": []
+    },
+    {
+      "name": "DenoiseStreamAligner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_stream_aligner/denoise_stream_aligner.py",
+      "doc": "Owns the block buffers. Every array is sized before audio starts.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(worker: DenoiseInferenceWorker, mixer: DryWetMixer) -> None",
+          "doc": "Nothing is sized for an engine until m_size."
+        },
+        {
+          "name": "m_size",
+          "signature": "(host_rate: int) -> bool",
+          "doc": "An engine is loaded: size the delay line for the longest delay it can need."
+        },
+        {
+          "name": "m_forget_geometry",
+          "signature": "() -> bool",
+          "doc": "Fresh stream: the next block sets the delay again."
+        },
+        {
+          "name": "m_request_geometry",
+          "signature": "() -> bool",
+          "doc": "The stability buffer changed: the next block sets the delay again."
+        },
+        {
+          "name": "m_is_unstarted",
+          "signature": "() -> bool",
+          "doc": "Return True while no block has been played with the engine."
+        },
+        {
+          "name": "m_needs_geometry",
+          "signature": "(sample_count: int) -> bool",
+          "doc": "Return True before a block of this size can be processed."
+        },
+        {
+          "name": "m_set_geometry",
+          "signature": "(sample_count: int, stability_ms: float) -> bool",
+          "doc": "First block, a larger block or a new stability buffer: the delay changes."
+        },
+        {
+          "name": "m_get_latency_samples",
+          "signature": "(stability_ms: float) -> int",
+          "doc": "Return engine delay + hop + block + stability, also before the next block."
+        },
+        {
+          "name": "m_get_delay_samples",
+          "signature": "() -> int",
+          "doc": "Return the delay of the blocks that are playing now."
+        },
+        {
+          "name": "m_get_reduction_db",
+          "signature": "() -> float",
+          "doc": "Return how much quieter the output is than the microphone."
+        },
+        {
+          "name": "m_get_spare",
+          "signature": "(sample_count: int) -> np.ndarray",
+          "doc": "Return a buffer for a block that is not processed."
+        },
+        {
+          "name": "m_get_silence",
+          "signature": "(sample_count: int) -> np.ndarray",
+          "doc": "Return a block of silence."
+        },
+        {
+          "name": "m_restart_stream",
+          "signature": "(clear_model: bool = True) -> bool",
+          "doc": "Forget all queued and delayed audio."
+        },
+        {
+          "name": "m_process",
+          "signature": "(audio_buffer: np.ndarray, sample_count: int, run_async: bool) -> np.ndarray",
+          "doc": "Queue the block, take what is clean, mix it with the equally delayed microphone."
+        }
+      ]
+    },
+    {
+      "name": "DenoisePriorityController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_priority_controller/denoise_priority_controller.py",
+      "doc": "Remembers the setting, so that a restarted engine gets its priority back.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(worker: DenoiseInferenceWorker, priority: GpuSchedulingPriority, choice_source: Callable[[], DenoiseEngineChoice | None]) -> None",
+          "doc": "choice_source says which model runs on which device."
+        },
+        {
+          "name": "m_apply",
+          "signature": "(setting: str) -> bool",
+          "doc": "Apply \"auto\", \"on\" or \"off\"; True when denoise now goes before games."
+        },
+        {
+          "name": "m_is_on",
+          "signature": "() -> bool",
+          "doc": "Return True when Windows accepted the higher priority."
+        },
+        {
+          "name": "m_get_message",
+          "signature": "() -> str",
+          "doc": "Return why the priority was refused, or an empty string."
+        }
+      ]
+    },
+    {
+      "name": "DenoisePreviewCopies",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_preview_copies/denoise_preview_copies.py",
+      "doc": "The graph asks for a copy on the audio thread and keeps it for the whole session.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(build: Callable[[], AudioNode]) -> None",
+          "doc": "build returns one new copy of the node; nothing is built yet."
+        },
+        {
+          "name": "m_start",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Audio starts: build the missing copies and put every copy on its threads."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Audio stops: join the threads of every copy and unload its model."
+        },
+        {
+          "name": "m_take",
+          "signature": "() -> AudioNode",
+          "doc": "Return a copy nobody has yet; it is built here only when audio never started."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseStatusReporter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_status_reporter/denoise_status_reporter.py",
+      "doc": "Never changes what runs.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(worker: DenoiseInferenceWorker, loader: DenoiseEngineLoader, priority: DenoisePriorityController) -> None",
+          "doc": "Bind the parts that know what runs."
+        },
+        {
+          "name": "m_set_restart_problem",
+          "signature": "(message: str) -> bool",
+          "doc": "Keep why a needed restart did not happen, for the next status."
+        },
+        {
+          "name": "m_publish_block",
+          "signature": "(telemetry: NodeTelemetry, reduction_db: float) -> bool",
+          "doc": "Audio thread: the two values that change with every block."
+        },
+        {
+          "name": "m_get_health",
+          "signature": "(enabled: bool, ready: bool) -> DenoiseHealth",
+          "doc": "Return the state for the panel."
+        },
+        {
+          "name": "m_build",
+          "signature": "(health: DenoiseHealth, latency_ms: float, reduction_db: float) -> dict[str, object]",
+          "doc": "Return the panel's view: the telemetry names without their prefix, plus the reasons."
+        },
+        {
+          "name": "m_publish",
+          "signature": "(telemetry: NodeTelemetry, status: dict[str, object]) -> dict[str, object]",
+          "doc": "Copy the simple values into the telemetry and return the status unchanged."
+        }
+      ]
+    },
+    {
+      "name": "IDenoiseEngineFactory",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/i_denoise_engine_factory/i_denoise_engine_factory.py",
+      "doc": "What the node and its loader need; tests script it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_plan",
+          "signature": "(model: str, device: str) -> ServiceResult[tuple[DenoiseEngineChoice, ...]]",
+          "doc": "Return what to try at startup, best first."
+        },
+        {
+          "name": "m_create",
+          "signature": "(choice: DenoiseEngineChoice) -> ServiceResult[DenoiseEngine]",
+          "doc": "Build (not start) the engine of a choice."
+        },
+        {
+          "name": "m_create_speed_check",
+          "signature": "() -> DenoiseSpeedCheck",
+          "doc": "Return the startup timer."
+        }
+      ]
+    },
+    {
+      "name": "IDenoiseStatusSource",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_denoise_status_source/i_denoise_status_source.py",
+      "doc": "Answers GET /api/denoise/status for the live node.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_retry_load_after_download",
+          "signature": "() -> bool",
+          "doc": "Allow another load when the missing model has been downloaded meanwhile."
+        },
+        {
+          "name": "m_publish_denoise_status",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return what runs and whether a restart is needed; copy it into the telemetry."
+        },
+        {
+          "name": "m_set_restart_problem",
+          "signature": "(message: str) -> bool",
+          "doc": "Say why a needed restart did not happen; an empty message clears it."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseGpuPriority",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/enums.py",
+      "doc": "Whether denoise goes ahead of games on the graphics card.",
+      "attributes": [
+        "AUTO = 'auto'",
+        "ON = 'on'",
+        "OFF = 'off'"
+      ],
+      "methods": []
+    },
+    {
+      "name": "GameWarningActions",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_warning_actions/game_warning_actions.py",
+      "doc": "Reads the denoise node and the settings; the two buttons only save a setting.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(launcher: ApplicationLauncher, models: ModelAssetLocator | None = None) -> None",
+          "doc": "models says whether the smaller model is installed (tests pass a stub)."
+        },
+        {
+          "name": "m_get_engine_beside_games",
+          "signature": "() -> DenoiseEngineId | None",
+          "doc": "Return the model only while it shares the graphics card with games."
+        },
+        {
+          "name": "m_is_warning_enabled",
+          "signature": "() -> bool",
+          "doc": "Return the global setting."
+        },
+        {
+          "name": "m_disable_warning",
+          "signature": "() -> bool",
+          "doc": "Store \"Don't warn me again\"."
+        },
+        {
+          "name": "m_use_smaller_model",
+          "signature": "() -> bool",
+          "doc": "Save FastEnhancer-S, or the processor without it; the supervisor then restarts."
+        }
+      ]
+    },
+    {
+      "name": "GameWarningButton",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_warning_button/game_warning_button.py",
+      "doc": "One button of the game-start warning: what it does, its texts and its hotkey.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GameWarningMessageHandler",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/game_warning_message_handler/game_warning_message_handler.py",
+      "doc": "State of one open warning; lives on the window's thread and as long as the window.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(user: ctypes.CDLL, window: int, painter: GameWarningPainter, auto_dismiss_s: float) -> None",
+          "doc": "The countdown starts now; nothing is chosen yet."
+        },
+        {
+          "name": "m_attach",
+          "signature": "() -> bool",
+          "doc": "Route the window's messages here; keep this object as long as the window."
+        },
+        {
+          "name": "m_get_choice",
+          "signature": "() -> GameWarningAction | None",
+          "doc": "Return the first button chosen; None when the window was only closed."
+        },
+        {
+          "name": "m_choose",
+          "signature": "(index: int | None) -> int",
+          "doc": "Remember the first choice and close; a place beside the buttons does nothing."
+        },
+        {
+          "name": "m_refresh",
+          "signature": "() -> int",
+          "doc": "Count down and follow the mouse; redraw only when something changed."
+        },
+        {
+          "name": "m_handle",
+          "signature": "(target: int, message: int, value: int, extra: int) -> int",
+          "doc": "Drawing, mouse, countdown and closing; the rest is standard behaviour."
+        }
+      ]
     }
   ],
   "relations": [

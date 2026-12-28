@@ -121,6 +121,130 @@
       "doc": "Inworld on a Mac: one thread of the app does all the MLX work.",
       "attributes": [],
       "methods": []
+    },
+    {
+      "name": "NpuProbe",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/npu_probe/npu_probe.py",
+      "doc": "Only NPUs that a denoise model may run on: Intel, from Core Ultra 200 on.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(reader: Callable[[], tuple[tuple[str, str], ...]] | None = None) -> None",
+          "doc": "reader replaces the registry in tests: (name, hardware id) of each NPU."
+        },
+        {
+          "name": "c_ReadRegistry",
+          "signature": "() -> tuple[tuple[str, str], ...]",
+          "doc": "Return the devices of the Windows class \"Neural processors\"."
+        },
+        {
+          "name": "m_find_name",
+          "signature": "() -> str",
+          "doc": "Return the name of a supported NPU, or an empty string."
+        }
+      ]
+    },
+    {
+      "name": "MlxRuntimeLocator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/mlx_runtime_locator/mlx_runtime_locator.py",
+      "doc": "Checks every file against its pin before use; one of them is program code.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(folder: str | None = None, has_mlx: bool | None = None) -> None",
+          "doc": "Default to <repo>/assets/models/inworld-mlx; has_mlx replaces the package check."
+        },
+        {
+          "name": "m_get_dir",
+          "signature": "() -> Path",
+          "doc": "Return the folder of the files."
+        },
+        {
+          "name": "m_check_files",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Return Ok when every file is there and unchanged."
+        },
+        {
+          "name": "m_probe",
+          "signature": "() -> ServiceResult[InworldRuntimeState]",
+          "doc": "Return installed, reason, version and the install command, as on Windows."
+        }
+      ]
+    },
+    {
+      "name": "MlxRuntimeInstaller",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/inworld_runtime/mlx_runtime_installer/mlx_runtime_installer.py",
+      "doc": "About 120 MB; not tried on a Mac yet.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(locator: MlxRuntimeLocator | None = None, run_command: Callable[[list[str]], int] | None = None, opener: Callable[[str], bytes] | None = None) -> None",
+          "doc": "run_command and opener are replaced in tests."
+        },
+        {
+          "name": "m_install",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Install MLX, then the licence, the program file and the weights."
+        },
+        {
+          "name": "m_verify",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Check the files against their pins."
+        },
+        {
+          "name": "m_remove",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Delete the downloaded files; the mlx package stays."
+        }
+      ]
+    },
+    {
+      "name": "NpuRuntimeInstaller",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/npu_runtime/npu_runtime_installer/npu_runtime_installer.py",
+      "doc": "Not tried on real hardware yet; when a step fails, the normal packages come back.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(probe: NpuProbe | None = None, run_command: Callable[[list[str]], int] | None = None) -> None",
+          "doc": "probe and run_command are replaced in tests."
+        },
+        {
+          "name": "m_get_steps",
+          "signature": "() -> list[list[str]]",
+          "doc": "Return the install commands in order."
+        },
+        {
+          "name": "m_install",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Install everything, or put the normal packages back."
+        },
+        {
+          "name": "m_remove",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Return to the packages of requirements.txt."
+        },
+        {
+          "name": "s_Main",
+          "signature": "(argv: list[str]) -> int",
+          "doc": "CLI entry point."
+        }
+      ]
     }
   ],
   "relations": [

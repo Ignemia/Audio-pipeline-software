@@ -524,6 +524,38 @@
       "doc": "Registers the status route (added during implementation).",
       "attributes": [],
       "methods": []
+    },
+    {
+      "name": "ModelAssetId",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/enums.py",
+      "doc": "Model files the app knows, by the id used in the API and in settings.",
+      "attributes": [
+        "DPDFNET_8 = 'dpdfnet8'",
+        "DPDFNET_2 = 'dpdfnet2'",
+        "FASTENHANCER_S = 'fastenhancer_s'",
+        "FASTENHANCER_M = 'fastenhancer_m'",
+        "SILERO = 'silero'"
+      ],
+      "methods": []
+    },
+    {
+      "name": "DenoisePresetId",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/enums.py",
+      "doc": "Suppression strength presets.",
+      "attributes": [
+        "NATURAL = 'natural'",
+        "BALANCED = 'balanced'",
+        "STRONG = 'strong'",
+        "MAXIMUM = 'maximum'",
+        "CUSTOM = 'custom'"
+      ],
+      "methods": []
     }
   ],
   "relations": [

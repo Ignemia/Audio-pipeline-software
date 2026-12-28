@@ -107,6 +107,47 @@
       "doc": "Passes the state of the nearest gate on while it walks the chain (Pipeline_Inject_Gate_State).",
       "attributes": [],
       "methods": []
+    },
+    {
+      "name": "DenoiseRestController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_rest_controller/denoise_rest_controller.py",
+      "doc": "Keeps what the gate last said and advances the sleep state block by block.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(stream: DenoiseStreamAligner) -> None",
+          "doc": "stream says how long sound needs to leave the model."
+        },
+        {
+          "name": "m_set_upstream_gate",
+          "signature": "(is_present: bool, is_silent: bool, delay_samples: int) -> bool",
+          "doc": "Audio thread, before each block: what the speech gate earlier in the chain does."
+        },
+        {
+          "name": "m_update",
+          "signature": "(sample_count: int, sample_rate: int) -> SleepState",
+          "doc": "Advance the sleep state by one block and return it."
+        },
+        {
+          "name": "m_get_state",
+          "signature": "() -> SleepState",
+          "doc": "Return the state after the last block."
+        },
+        {
+          "name": "m_is_gate_first",
+          "signature": "() -> bool",
+          "doc": "Return True while a speech gate stands before this node."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Awake again; what the gate said stays."
+        }
+      ]
     }
   ],
   "relations": [
