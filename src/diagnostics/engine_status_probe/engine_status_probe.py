@@ -110,26 +110,26 @@ class EngineStatusProbe:
             if load is None:
                 return 0
             sample = load.m_sample()
-            if not sample:
+            if sample is None:
                 return 0
             logged = 0
             engine = RuntimeEventCategory.ENGINE
-            pause_ms = float(sample["gc_max_pause_ms"])
-            if sample["gc_pauses"] > 0 and pause_ms >= load.m_get_gc_warn_ms():
+            pause_ms = sample.m_gc_max_pause_ms
+            if sample.m_gc_pauses > 0 and pause_ms >= load.m_get_gc_warn_ms():
                 RuntimeLog.s_Warning(
                     f"garbage collector paused all Python threads for {pause_ms:.2f} ms",
                     engine,
-                    generation=sample["gc_worst_gen"],
-                    collections=sample["gc_pauses"],
+                    generation=sample.m_gc_worst_gen,
+                    collections=sample.m_gc_pauses,
                     deadline_note="a pause longer than the block deadline causes a deadline miss",
                 )
                 logged += 1
-            high = float(sample["cpu_pct"]) >= load.m_get_cpu_warn_pct()
+            high = sample.m_cpu_pct >= load.m_get_cpu_warn_pct()
             if high != self.__m_cpu_high:
                 self.__m_cpu_high = high
                 text = "process CPU high" if high else "process CPU back to normal"
                 log = RuntimeLog.s_Warning if high else RuntimeLog.s_Info
-                log(f"{text}: {sample['cpu_pct']} % of one core", engine, threads=sample["threads"])
+                log(f"{text}: {sample.m_cpu_pct} % of one core", engine, threads=sample.m_threads)
                 logged += 1
             return logged
         except Exception:

@@ -20,12 +20,14 @@ class TestProcessLoadProbe:
             probe.m_sample()
             gc.collect()
             sample = probe.m_sample()
-            assert sample["gc_pauses"] >= 1
-            assert sample["gc_max_pause_ms"] >= 0.0
-            assert sample["gc_worst_gen"] in (0, 1, 2)
-            assert len(sample["gc_collections"]) == 3
-            assert sample["threads"] >= 1
-            assert probe.m_sample()["gc_pauses"] == 0
+            assert sample is not None
+            assert sample.m_gc_pauses >= 1
+            assert sample.m_gc_max_pause_ms >= 0.0
+            assert sample.m_gc_worst_gen in (0, 1, 2)
+            assert len(sample.m_gc_collections) == 3
+            assert sample.m_threads >= 1
+            after = probe.m_sample()
+            assert after is not None and after.m_gc_pauses == 0
             assert probe.m_stop()
             assert len(gc.callbacks) == before
         except Exception:
@@ -42,7 +44,8 @@ class TestProcessLoadProbe:
             while time.perf_counter() < end:
                 _ = sum(range(1000))
             sample = probe.m_sample()
-            assert 20.0 < sample["cpu_pct"] < 400.0
+            assert sample is not None
+            assert 20.0 < sample.m_cpu_pct < 400.0
             assert probe.m_get_last() == sample
         except Exception:
             raise

@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from src.diagnostics import DiagnosticsConstants, TelemetryTraceRecorder
+from src.diagnostics import DiagnosticsConstants, ProcessLoadSample, TelemetryTraceRecorder
 from tests.support.fake_telemetry_source import FakeTelemetrySource
 
 
@@ -69,13 +69,14 @@ class TestTelemetryTraceRecorder:
         try:
             source = FakeTelemetrySource(fresh=True)
             rec = TelemetryTraceRecorder(
-                source, tmp_path, read_load=lambda: {"cpu_pct": 12.5, "gc_pauses": 1}
+                source, tmp_path, read_load=lambda: ProcessLoadSample(12.5, 3, (4, 1, 0), 1, 0.5, 0)
             )
             assert rec.m_poll_once(1_000)
             trace = rec.m_get_trace_path()
             assert trace is not None
             line = json.loads(trace.read_text(encoding="utf-8").strip())
-            assert line["load"] == {"cpu_pct": 12.5, "gc_pauses": 1}
+            assert line["load"]["cpu_pct"] == 12.5 and line["load"]["gc_pauses"] == 1
+            assert line["load"]["gc_collections"] == [4, 1, 0]
         except Exception:
             raise
         finally:

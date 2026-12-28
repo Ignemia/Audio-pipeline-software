@@ -12,6 +12,7 @@ from typing import Any
 from src.common import WorkerThread
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
+from src.diagnostics.process_load_sample import ProcessLoadSample
 from src.diagnostics.runtime_log import RuntimeLog
 from src.visualizer import ITelemetryPacketSource
 
@@ -29,14 +30,14 @@ class TelemetryTraceRecorder:
         rate_hz: float = DiagnosticsConstants.TRACE_RATE_HZ,
         max_bytes: int = DiagnosticsConstants.TRACE_MAX_BYTES,
         recent_capacity: int = DiagnosticsConstants.TRACE_RECENT_CAPACITY,
-        read_load: Callable[[], dict[str, Any]] | None = None,
+        read_load: Callable[[], ProcessLoadSample | None] | None = None,
         run_stamp: str | None = None,
     ) -> None:
         """Bind the packet source and output directory; no file is created until the first line."""
         try:
             self.__m_source: ITelemetryPacketSource = source
             self.__m_dir: Path = trace_dir
-            self.__m_read_load: Callable[[], dict[str, Any]] | None = read_load
+            self.__m_read_load: Callable[[], ProcessLoadSample | None] | None = read_load
             self.__m_period_s: float = 1.0 / max(0.1, rate_hz)
             self.__m_max_bytes: int = max(1, max_bytes)
             self.__m_recent: deque[dict[str, Any]] = deque(maxlen=max(1, recent_capacity))
@@ -68,9 +69,9 @@ class TelemetryTraceRecorder:
                 "mono_ns": now_ns,
                 "data": packet.m_to_dict(),
             }
-            load = self.__m_read_load() if self.__m_read_load is not None else {}
-            if load:
-                record["load"] = load
+            load = self.__m_read_load() if self.__m_read_load is not None else None
+            if load is not None:
+                record["load"] = load.m_to_dict()
             with self.__m_lock:
                 self.__m_recent.append(record)
             self.__m_write_line(record)
