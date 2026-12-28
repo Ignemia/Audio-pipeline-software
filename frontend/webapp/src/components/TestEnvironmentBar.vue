@@ -5,7 +5,8 @@ import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import { WIN_BOUNDS } from '../constants/pipelineDefaults';
 import type { HardwareTier } from '../types/pipeline';
 import { openAppTab } from '../workstation/useAppTab';
-import { cycleHardwareTier, setHardwareTier, setWindowSize } from '../workstation/wsGraph';
+import { cycleHardwareTier, setHardwareTier } from '../workstation/hardwareTier';
+import { setWindowSize } from '../workstation/windowLayout';
 import { bridge, globalState, windowSize } from '../workstation/wsState';
 import ChoiceRow from './ChoiceRow.vue';
 

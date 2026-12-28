@@ -1,0 +1,18 @@
+// The class of computer the test environment pretends to run on.
+import { HARDWARE_TIERS } from '../types/pipeline';
+import type { HardwareTier } from '../types/pipeline';
+import { bridge, globalState } from './wsState';
+import { syncGlobalSettings } from './wsSync';
+
+/** Choose the assumed class of computer. */
+export function setHardwareTier(tier: HardwareTier, skipSync = false): void {
+  if (!HARDWARE_TIERS.includes(tier)) return;
+  globalState.hardwareTier = tier;
+  if (!skipSync && !bridge.isHydrating) void syncGlobalSettings({ hardware_tier: tier, silent: true });
+}
+
+/** Go on to the next class of computer. */
+export function cycleHardwareTier(): void {
+  const current = globalState.hardwareTier || 'high';
+  setHardwareTier(HARDWARE_TIERS[(HARDWARE_TIERS.indexOf(current) + 1) % HARDWARE_TIERS.length]);
+}

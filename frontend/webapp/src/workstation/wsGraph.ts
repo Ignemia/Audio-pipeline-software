@@ -1,8 +1,7 @@
-// Canvas graph editing (connect and remove edges, add, remove and toggle nodes,
-// auto-arrange, default wiring), plus window sizing and hardware tier simulation.
-import { WIN_BOUNDS, createDefaultNodePositions } from '../constants/pipelineDefaults';
-import { HARDWARE_TIERS } from '../types/pipeline';
-import type { GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
+// Canvas graph editing: connect and remove edges, add, remove and toggle nodes,
+// auto-arrange, default wiring.
+import { createDefaultNodePositions } from '../constants/pipelineDefaults';
+import type { GraphEdge, NodeId } from '../types/pipeline';
 import { applyWhenSaved } from './savedChange';
 import { showToast } from './wsBridge';
 import { layoutPositionsPayload, syncGlobalSettings, syncGraphEdges, syncLayout, syncNodeParams } from './wsSync';
@@ -16,7 +15,6 @@ import {
   isNodeLocked,
   nodePositions,
   nodeStates,
-  windowSize,
 } from './wsState';
 
 /** An input pin of a card. */
@@ -206,30 +204,4 @@ export function toggleNode(type: NodeId): void {
   }
   if (isNodeActive(type)) removeNode(type);
   else addNode(type);
-}
-
-/** Set the size of the window within its limits. */
-export function setWindowSize(w: number, h: number, skipSync = false): void {
-  windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(w)));
-  windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(h)));
-  if (!skipSync && !bridge.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
-}
-
-/** Switch between the largest and the usual window size. */
-export function toggleMaxWindow(): void {
-  if (windowSize.width === WIN_BOUNDS.MAX_W && windowSize.height === WIN_BOUNDS.MAX_H) setWindowSize(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H);
-  else setWindowSize(WIN_BOUNDS.MAX_W, WIN_BOUNDS.MAX_H);
-}
-
-/** Choose the assumed class of computer. */
-export function setHardwareTier(tier: HardwareTier, skipSync = false): void {
-  if (!HARDWARE_TIERS.includes(tier)) return;
-  globalState.hardwareTier = tier;
-  if (!skipSync && !bridge.isHydrating) void syncGlobalSettings({ hardware_tier: tier, silent: true });
-}
-
-/** Go on to the next class of computer. */
-export function cycleHardwareTier(): void {
-  const current = globalState.hardwareTier || 'high';
-  setHardwareTier(HARDWARE_TIERS[(HARDWARE_TIERS.indexOf(current) + 1) % HARDWARE_TIERS.length]);
 }

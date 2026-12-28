@@ -1,4 +1,4 @@
-// How the size of the app window changes the layout.
+// The size of the app window: how it is set and how it changes the layout.
 import { computed } from 'vue';
 import {
   COMPACT_BELOW,
@@ -8,7 +8,9 @@ import {
   TIGHT_DIALOG_BELOW,
   TIGHT_STATS_BELOW,
 } from '../constants/windowLayout';
-import { windowSize } from './wsState';
+import { WIN_BOUNDS } from '../constants/pipelineDefaults';
+import { bridge, windowSize } from './wsState';
+import { syncLayout } from './wsSync';
 
 export const isCompact = computed(() => windowSize.width < COMPACT_BELOW.width || windowSize.height < COMPACT_BELOW.height);
 
@@ -26,3 +28,16 @@ export const isSplitCompare = computed(() => isCompact.value || windowSize.heigh
 
 /** Screen distance for one unit of a saved card place; the whole default graph fits the smallest window. */
 export const canvasScale = computed(() => (isCompact.value ? COMPACT_CANVAS_SCALE : { x: 1, y: 1 }));
+
+/** Set the size of the window within its limits. */
+export function setWindowSize(w: number, h: number, skipSync = false): void {
+  windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(w)));
+  windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(h)));
+  if (!skipSync && !bridge.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
+}
+
+/** Switch between the largest and the usual window size. */
+export function toggleMaxWindow(): void {
+  if (windowSize.width === WIN_BOUNDS.MAX_W && windowSize.height === WIN_BOUNDS.MAX_H) setWindowSize(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H);
+  else setWindowSize(WIN_BOUNDS.MAX_W, WIN_BOUNDS.MAX_H);
+}

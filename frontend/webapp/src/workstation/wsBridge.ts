@@ -11,7 +11,7 @@ import { fetchDenoiseStatus } from './denoiseApi';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { refillSettings } from './settingsSession';
 import { TelemetryStreamClient } from './telemetryStreamClient';
-import { setWindowSize } from './wsGraph';
+import { setWindowSize } from './windowLayout';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import { applyMonitorOutput, initMonitorOutputWatcher } from './wsMonitorOutput';
 import { refreshOutputRouting } from './wsOutputRouting';
