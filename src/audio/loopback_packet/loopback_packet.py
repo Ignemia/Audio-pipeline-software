@@ -1,5 +1,7 @@
 """Captured speaker loopback packet with PCM samples, buffer flags, and QPC timing."""
 
+import time
+
 import numpy as np
 
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
@@ -30,6 +32,29 @@ class LoopbackPacket:
             self.m_is_error: bool = is_error  # the read failed; not the same as 'no packet yet'
         except Exception as exc:
             raise RuntimeError(f"Failed initializing LoopbackPacket: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Empty(
+        is_error: bool = False,
+        is_discontinuity: bool = False,
+        dev_pos: int = 0,
+        qpc_ns: int = 0,
+    ) -> "LoopbackPacket":
+        """Return a packet without sound, stamped with the time of the call."""
+        try:
+            return LoopbackPacket(
+                samples=np.zeros(0, dtype=np.float32),
+                is_silent=True,
+                is_discontinuity=is_discontinuity,
+                dev_pos=dev_pos,
+                qpc_ns=qpc_ns,
+                arrival_s=time.perf_counter(),
+                is_error=is_error,
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Failed creating an empty LoopbackPacket: {exc}") from exc
         finally:
             pass
 

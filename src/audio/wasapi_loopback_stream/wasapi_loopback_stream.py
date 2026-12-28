@@ -3,7 +3,6 @@
 import contextlib
 import ctypes
 import sys
-import time
 
 import numpy as np
 
@@ -135,30 +134,21 @@ class WasapiLoopbackStream(ILoopbackStream):
                         client_ptr, self.m_sample_rate
                     )
 
-                    init_client, ev_handle, ev_driven, init_hr = (
-                        Audio_Init_Event_Or_Polling_Client(dev_ptr, client_ptr, fmt_ptr)
-                    )
-                    if init_client is None:
-                        msg = (
-                            WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL
-                            if init_hr == -1
-                            else (
-                                "IAudioClient::Initialize loopback failed: "
-                                f"0x{init_hr & 0xFFFFFFFF:08X}"
-                            )
-                        )
-                        return ServiceResult.s_Err(msg, data=False)
+                    init_res = Audio_Init_Event_Or_Polling_Client(dev_ptr, client_ptr, fmt_ptr)
+                    handles = init_res.m_get_data()
+                    if init_res.m_is_err() or handles is None:
+                        return ServiceResult.s_Err(init_res.m_get_message(), data=False)
 
-                    self.__m_audio_client = init_client
-                    self.__m_event_handle = ev_handle
-                    self.__m_event_driven = ev_driven
+                    self.__m_audio_client = handles.m_client
+                    self.__m_event_handle = handles.m_event_handle
+                    self.__m_event_driven = handles.m_event_handle is not None
 
                     cap_ptr = ctypes.c_void_p()
                     iid_cap = GuidStruct.s_FromUuidStr(
                         WasapiLoopbackConstants.IID_IAUDIO_CAPTURE_CLIENT
                     )
                     hr_svc = WasapiComVtableCaller.s_CallHr(
-                        init_client,
+                        handles.m_client,
                         WasapiLoopbackConstants.SLOT_AC_GET_SERVICE,
                         [ctypes.POINTER(GuidStruct), ctypes.POINTER(ctypes.c_void_p)],
                         [ctypes.byref(iid_cap), ctypes.byref(cap_ptr)],
@@ -324,12 +314,7 @@ class WasapiLoopbackStream(ILoopbackStream):
         """Pull queued WASAPI loopback packets up to max_frames with QPC metadata."""
         try:
             if self.__m_capture_client is None or not self.__m_started:
-                return LoopbackPacket(
-                    samples=np.zeros(0, dtype=np.float32),
-                    is_silent=True,
-                    arrival_s=time.perf_counter(),
-                    is_error=True,
-                )
+                return LoopbackPacket.s_Empty(is_error=True)
             with WindowsComApartmentScope():
                 return Audio_Drain_Capture_Packets(
                     self.__m_capture_client,
@@ -340,12 +325,7 @@ class WasapiLoopbackStream(ILoopbackStream):
                     self.__m_is_float,
                 )
         except Exception:
-            return LoopbackPacket(
-                samples=np.zeros(0, dtype=np.float32),
-                is_silent=True,
-                arrival_s=time.perf_counter(),
-                is_error=True,
-            )
+            return LoopbackPacket.s_Empty(is_error=True)
         finally:
             pass
 

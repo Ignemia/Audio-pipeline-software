@@ -6,13 +6,14 @@ import time
 
 import numpy as np
 
+from src.audio.loopback_client_handles import LoopbackClientHandles
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
 from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import DspBaseConstants, ServiceResult
 from src.dsp_math import DspConstants
 from src.win32 import GuidStruct
 
@@ -133,7 +134,7 @@ def Audio_Init_Event_Or_Polling_Client(
     dev_ptr: ctypes.c_void_p,
     initial_client: ctypes.c_void_p,
     fmt_ptr: ctypes.c_void_p,
-) -> tuple[ctypes.c_void_p | None, ctypes.c_void_p | None, bool, int]:
+) -> ServiceResult[LoopbackClientHandles]:
     """Initialize loopback IAudioClient in event-driven mode with polling fallback."""
     try:
         init_argtypes = [
@@ -171,14 +172,16 @@ def Audio_Init_Event_Or_Polling_Client(
                     [event_handle],
                 )
                 if hr_ev >= 0:
-                    return (initial_client, ctypes.c_void_p(event_handle), True, 0)
+                    return ServiceResult.s_Ok(
+                        LoopbackClientHandles(initial_client, ctypes.c_void_p(event_handle))
+                    )
                 with contextlib.suppress(Exception):
                     ctypes.windll.kernel32.CloseHandle(event_handle)
 
         WasapiComVtableCaller.s_ReleaseCom(initial_client)
         fallback_client = Audio_Activate_Audio_Client(dev_ptr)
         if fallback_client is None:
-            return (None, None, False, -1)
+            return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL)
         hr_fb = WasapiComVtableCaller.s_CallHr(
             fallback_client,
             WasapiLoopbackConstants.SLOT_AC_INITIALIZE,
@@ -194,10 +197,14 @@ def Audio_Init_Event_Or_Polling_Client(
         )
         if hr_fb < 0:
             WasapiComVtableCaller.s_ReleaseCom(fallback_client)
-            return (None, None, False, hr_fb)
-        return (fallback_client, None, False, 0)
-    except Exception:
-        return (None, None, False, -1)
+            return ServiceResult.s_Err(
+                WasapiLoopbackConstants.MSG_INITIALIZE_FAIL.format(code=hr_fb & 0xFFFFFFFF)
+            )
+        return ServiceResult.s_Ok(LoopbackClientHandles(fallback_client))
+    except Exception as exc:
+        return ServiceResult.s_Err(
+            WasapiLoopbackConstants.MSG_CLIENT_SETUP_FAIL.format(error=exc)
+        )
     finally:
         pass
 
@@ -217,6 +224,92 @@ def Audio_Resolve_Packet_Qpc_Ns(flags: int, qpc_position: int) -> int:
         pass
 
 
+def Audio_Query_Next_Packet_Frames(capture_client: ctypes.c_void_p) -> tuple[int, int]:
+    """Return (HRESULT, frames) of IAudioCaptureClient::GetNextPacketSize."""
+    try:
+        packet_frames = ctypes.c_uint32(0)
+        hr_next = WasapiComVtableCaller.s_CallHr(
+            capture_client,
+            WasapiLoopbackConstants.SLOT_ACC_GET_NEXT_PACKET,
+            [ctypes.POINTER(ctypes.c_uint32)],
+            [ctypes.byref(packet_frames)],
+        )
+        return (hr_next, packet_frames.value)
+    except Exception:
+        return (-1, 0)
+    finally:
+        pass
+
+
+def Audio_Read_Capture_Packet(
+    capture_client: ctypes.c_void_p,
+    block_align: int,
+    channels: int,
+    bits_per_sample: int,
+    is_float: bool,
+) -> LoopbackPacket:
+    """Take one queued packet out of IAudioCaptureClient and give its buffer back."""
+    try:
+        data_ptr = ctypes.c_void_p()
+        frames_read = ctypes.c_uint32(0)
+        flags = ctypes.c_uint32(0)
+        dev_pos = ctypes.c_uint64(0)
+        qpc_pos = ctypes.c_uint64(0)
+        hr_get = WasapiComVtableCaller.s_CallHr(
+            capture_client,
+            WasapiLoopbackConstants.SLOT_ACC_GET_BUFFER,
+            [
+                ctypes.POINTER(ctypes.c_void_p),
+                ctypes.POINTER(ctypes.c_uint32),
+                ctypes.POINTER(ctypes.c_uint32),
+                ctypes.POINTER(ctypes.c_uint64),
+                ctypes.POINTER(ctypes.c_uint64),
+            ],
+            [
+                ctypes.byref(data_ptr),
+                ctypes.byref(frames_read),
+                ctypes.byref(flags),
+                ctypes.byref(dev_pos),
+                ctypes.byref(qpc_pos),
+            ],
+        )
+        if hr_get < 0:
+            return LoopbackPacket.s_Empty(is_error=True)
+        n_frames = frames_read.value
+        pkt_flags = flags.value
+        try:
+            samples = np.zeros(0, dtype=np.float32)
+            is_silent = True
+            if n_frames > 0 and pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_SILENT:
+                samples = np.zeros(n_frames, dtype=np.float32)
+            elif n_frames > 0 and data_ptr.value:
+                raw = ctypes.string_at(data_ptr.value, n_frames * block_align)
+                samples = Audio_Decode_Loopback_Bytes(
+                    raw, n_frames, channels, bits_per_sample, is_float
+                )
+                is_silent = False
+            return LoopbackPacket(
+                samples=samples,
+                is_silent=is_silent,
+                is_discontinuity=bool(
+                    pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY
+                ),
+                dev_pos=dev_pos.value,
+                qpc_ns=Audio_Resolve_Packet_Qpc_Ns(pkt_flags, qpc_pos.value),
+            )
+        finally:
+            WasapiComVtableCaller.s_CallHr(
+                capture_client,
+                WasapiLoopbackConstants.SLOT_ACC_RELEASE_BUFFER,
+                [ctypes.c_uint32],
+                [n_frames],
+            )
+    except Exception:
+        return LoopbackPacket.s_Empty(is_error=True)
+    finally:
+        pass
+
+
 def Audio_Drain_Capture_Packets(
     capture_client: ctypes.c_void_p,
     max_frames: int,
@@ -227,119 +320,42 @@ def Audio_Drain_Capture_Packets(
 ) -> LoopbackPacket:
     """Drain queued IAudioCaptureClient packets into one merged LoopbackPacket."""
     try:
-        pkt_len = ctypes.c_uint32(0)
-        hr_next = WasapiComVtableCaller.s_CallHr(
-            capture_client,
-            WasapiLoopbackConstants.SLOT_ACC_GET_NEXT_PACKET,
-            [ctypes.POINTER(ctypes.c_uint32)],
-            [ctypes.byref(pkt_len)],
-        )
-        if hr_next < 0 or pkt_len.value == 0:
-            return LoopbackPacket(
-                samples=np.zeros(0, dtype=np.float32),
-                is_silent=True,
-                arrival_s=time.perf_counter(),
-                is_error=hr_next < 0,
-            )
+        hr_next, queued_frames = Audio_Query_Next_Packet_Frames(capture_client)
+        if hr_next < 0 or queued_frames == 0:
+            return LoopbackPacket.s_Empty(is_error=hr_next < 0)
 
-        chunks: list[np.ndarray] = []
+        sounding: list[LoopbackPacket] = []  # packets that carry frames
         collected = 0
-        all_silent = True
         any_discontinuity = False
-        first_dev_pos = 0
-        first_qpc_ns = 0
-        have_timing = False
         read_failed = False
 
-        while pkt_len.value > 0 and collected < max_frames:
-            data_ptr = ctypes.c_void_p()
-            frames_read = ctypes.c_uint32(0)
-            flags = ctypes.c_uint32(0)
-            dev_pos = ctypes.c_uint64(0)
-            qpc_pos = ctypes.c_uint64(0)
-            hr_get = WasapiComVtableCaller.s_CallHr(
-                capture_client,
-                WasapiLoopbackConstants.SLOT_ACC_GET_BUFFER,
-                [
-                    ctypes.POINTER(ctypes.c_void_p),
-                    ctypes.POINTER(ctypes.c_uint32),
-                    ctypes.POINTER(ctypes.c_uint32),
-                    ctypes.POINTER(ctypes.c_uint64),
-                    ctypes.POINTER(ctypes.c_uint64),
-                ],
-                [
-                    ctypes.byref(data_ptr),
-                    ctypes.byref(frames_read),
-                    ctypes.byref(flags),
-                    ctypes.byref(dev_pos),
-                    ctypes.byref(qpc_pos),
-                ],
+        while queued_frames > 0 and collected < max_frames:
+            packet = Audio_Read_Capture_Packet(
+                capture_client, block_align, channels, bits_per_sample, is_float
             )
-            if hr_get < 0:
+            if packet.m_is_error:
                 read_failed = True
                 break
-            n_frames = frames_read.value
-            pkt_flags = flags.value
-            try:
-                if n_frames > 0:
-                    if not have_timing:
-                        first_dev_pos = dev_pos.value
-                        first_qpc_ns = Audio_Resolve_Packet_Qpc_Ns(pkt_flags, qpc_pos.value)
-                        have_timing = True
-                    if pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY:
-                        any_discontinuity = True
-                    if pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_SILENT:
-                        chunks.append(np.zeros(n_frames, dtype=np.float32))
-                    elif data_ptr.value:
-                        raw = ctypes.string_at(data_ptr.value, n_frames * block_align)
-                        chunks.append(
-                            Audio_Decode_Loopback_Bytes(
-                                raw, n_frames, channels, bits_per_sample, is_float
-                            )
-                        )
-                        all_silent = False
-                    collected += n_frames
-            finally:
-                WasapiComVtableCaller.s_CallHr(
-                    capture_client,
-                    WasapiLoopbackConstants.SLOT_ACC_RELEASE_BUFFER,
-                    [ctypes.c_uint32],
-                    [n_frames],
-                )
-            pkt_len.value = 0
-            WasapiComVtableCaller.s_CallHr(
-                capture_client,
-                WasapiLoopbackConstants.SLOT_ACC_GET_NEXT_PACKET,
-                [ctypes.POINTER(ctypes.c_uint32)],
-                [ctypes.byref(pkt_len)],
-            )
+            any_discontinuity = any_discontinuity or packet.m_is_discontinuity
+            if packet.m_frame_count() > 0:
+                sounding.append(packet)
+                collected += packet.m_frame_count()
+            queued_frames = Audio_Query_Next_Packet_Frames(capture_client)[1]
 
-        arrival_s = time.perf_counter()
-        if not chunks:
-            return LoopbackPacket(
-                samples=np.zeros(0, dtype=np.float32),
-                is_silent=True,
-                is_discontinuity=any_discontinuity,
-                dev_pos=first_dev_pos,
-                qpc_ns=first_qpc_ns,
-                arrival_s=arrival_s,
-                is_error=read_failed,
+        if not sounding:
+            return LoopbackPacket.s_Empty(
+                is_error=read_failed, is_discontinuity=any_discontinuity
             )
-        merged = chunks[0] if len(chunks) == 1 else np.concatenate(chunks)
+        chunks = [packet.m_samples for packet in sounding]
         return LoopbackPacket(
-            samples=merged,
-            is_silent=all_silent,
+            samples=chunks[0] if len(chunks) == 1 else np.concatenate(chunks),
+            is_silent=all(packet.m_is_silent for packet in sounding),
             is_discontinuity=any_discontinuity,
-            dev_pos=first_dev_pos,
-            qpc_ns=first_qpc_ns,
-            arrival_s=arrival_s,
+            dev_pos=sounding[0].m_dev_pos,
+            qpc_ns=sounding[0].m_qpc_ns,
+            arrival_s=time.perf_counter(),
         )
     except Exception:
-        return LoopbackPacket(
-            samples=np.zeros(0, dtype=np.float32),
-            is_silent=True,
-            arrival_s=time.perf_counter(),
-            is_error=True,
-        )
+        return LoopbackPacket.s_Empty(is_error=True)
     finally:
         pass

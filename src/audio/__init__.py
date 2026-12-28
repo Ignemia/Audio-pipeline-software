@@ -34,6 +34,7 @@ from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.i_node_command_executor import INodeCommandExecutor
 from src.audio.inline_command_executor import InlineCommandExecutor
 from src.audio.loopback_capture_link import LoopbackCaptureLink
+from src.audio.loopback_client_handles import LoopbackClientHandles
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.loopback_diagnostics import LoopbackDiagnostics
 from src.audio.loopback_json_keys import LoopbackJsonKeys
@@ -73,6 +74,7 @@ from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
 from src.audio.worker_command_executor import WorkerCommandExecutor
 
 __all__ = [
+    "LoopbackClientHandles",
     "OutputSinkState",
     "TrackLevels",
     "AudioEngineJsonKeys",

@@ -14,6 +14,7 @@ from src.audio import (
     WasapiSilentRenderKeeper,
 )
 from src.audio.wasapi_loopback_enumerator import wasapi_loopback_enumerator as enum_mod
+from src.audio.wasapi_loopback_stream import utils as stream_utils
 from src.audio.wasapi_loopback_stream import wasapi_loopback_stream as stream_mod
 from src.audio.wasapi_silent_render_keeper import wasapi_silent_render_keeper as keeper_mod
 from src.dsp_core import ServiceResult
@@ -167,6 +168,36 @@ class TestWasapiComLifetime:
             res = WasapiSilentRenderKeeper().m_start()
             assert res.m_is_err()
             assert events == ["com_enter", f"release:{fake_enum.value}", "com_exit"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("activates", "reason"),
+        [(True, "Initialize loopback failed: 0x88890008"), (False, "Failed to activate")],
+    )
+    def test_loopback_client_setup_names_the_call_that_failed(
+        self, monkeypatch: pytest.MonkeyPatch, activates: bool, reason: str
+    ) -> None:
+        """A rejected format and a client that cannot be activated read differently."""
+        try:
+            unsupported_format = -2004287480  # AUDCLNT_E_UNSUPPORTED_FORMAT
+            monkeypatch.setattr(
+                WasapiComVtableCaller, "s_CallHr", staticmethod(lambda *_a: unsupported_format)
+            )
+            monkeypatch.setattr(
+                WasapiComVtableCaller, "s_ReleaseCom", staticmethod(lambda _ptr: True)
+            )
+            fallback = ctypes.c_void_p(0x4004) if activates else None
+            monkeypatch.setattr(
+                stream_utils, "Audio_Activate_Audio_Client", lambda _device: fallback
+            )
+            res = stream_utils.Audio_Init_Event_Or_Polling_Client(
+                ctypes.c_void_p(1), ctypes.c_void_p(2), ctypes.c_void_p(3)
+            )
+            assert res.m_is_err()
+            assert reason in res.m_get_message()
         except Exception:
             raise
         finally:
