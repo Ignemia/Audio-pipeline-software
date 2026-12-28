@@ -19,6 +19,7 @@ from src.audio import (
     LoopbackReferenceService,
     RecorderConstants,
     RecordingManifestKeys,
+    TrackKind,
 )
 from src.config import (
     LocalJsonSettingsRepository,
@@ -193,9 +194,10 @@ class TestBufferSizeAutoMatchIntegration:
                 assert frame_count >= min_blocks * preset.value
 
                 rec_id = manifest.m_get_recording_id()
-                raw_wav = self.s_ReadWavFloat(rec_dir / f"{rec_id}{RecorderConstants.RAW_SUFFIX}")
+                suffixes = RecorderConstants.TRACK_SUFFIXES
+                raw_wav = self.s_ReadWavFloat(rec_dir / f"{rec_id}{suffixes[TrackKind.RAW_INPUT]}")
                 proc_wav = self.s_ReadWavFloat(
-                    rec_dir / f"{rec_id}{RecorderConstants.PROCESSED_SUFFIX}"
+                    rec_dir / f"{rec_id}{suffixes[TrackKind.PROCESSED_MONITOR]}"
                 )
                 assert raw_wav.shape[0] == frame_count
                 assert proc_wav.shape[0] == frame_count

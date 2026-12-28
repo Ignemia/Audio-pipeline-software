@@ -3,6 +3,8 @@
 import math
 from enum import Enum
 
+from src.common import TextEnum
+
 
 class AudioDeviceDirection(Enum):
     """Supported signal flow direction of a hardware audio endpoint."""
@@ -45,7 +47,7 @@ class RecorderStatus(Enum):
     ERROR = "ERROR"
 
 
-class TrackKind(Enum):
+class TrackKind(TextEnum):
     """Dual-track identifiers for raw vs. filtered A/B review."""
 
     RAW_INPUT = "raw"

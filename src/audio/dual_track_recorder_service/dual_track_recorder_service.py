@@ -124,8 +124,11 @@ class DualTrackRecorderService:
 
                 rec_id = Audio_Generate_Recording_Id(audition)
                 self.__m_storage_dir.mkdir(parents=True, exist_ok=True)
-                raw_path = self.__m_storage_dir / f"{rec_id}{RecorderConstants.RAW_SUFFIX}"
-                proc_path = self.__m_storage_dir / f"{rec_id}{RecorderConstants.PROCESSED_SUFFIX}"
+                suffixes = RecorderConstants.TRACK_SUFFIXES
+                raw_path = self.__m_storage_dir / f"{rec_id}{suffixes[TrackKind.RAW_INPUT]}"
+                proc_path = (
+                    self.__m_storage_dir / f"{rec_id}{suffixes[TrackKind.PROCESSED_MONITOR]}"
+                )
 
                 open_res = self.__m_wav_writer.m_open_pair(
                     raw_path=raw_path,
@@ -314,11 +317,7 @@ class DualTrackRecorderService:
                     RecorderConstants.MSG_INVALID_ID,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            suffix = (
-                RecorderConstants.RAW_SUFFIX
-                if track == TrackKind.RAW_INPUT
-                else RecorderConstants.PROCESSED_SUFFIX
-            )
+            suffix = RecorderConstants.TRACK_SUFFIXES[track]
             candidate = (self.__m_storage_dir / f"{recording_id}{suffix}").resolve()
             if not candidate.is_relative_to(self.__m_storage_dir) or not candidate.is_file():
                 return ServiceResult.s_Err(
@@ -351,8 +350,7 @@ class DualTrackRecorderService:
                 )
             removed_any = False
             for suffix in (
-                RecorderConstants.RAW_SUFFIX,
-                RecorderConstants.PROCESSED_SUFFIX,
+                *RecorderConstants.TRACK_SUFFIXES.values(),
                 RecorderConstants.META_SUFFIX,
             ):
                 target = (self.__m_storage_dir / f"{recording_id}{suffix}").resolve()

@@ -257,11 +257,8 @@ class RecordingController(BaseApiController):
     def m_resolve_audio_file(self, rec_id: str, track_name: str) -> ServiceResult[Path]:
         """Resolve validated WAV file path for GET /api/recordings/<rec_id>/audio/<track>."""
         try:
-            if track_name == TrackKind.RAW_INPUT.value:
-                track = TrackKind.RAW_INPUT
-            elif track_name == TrackKind.PROCESSED_MONITOR.value:
-                track = TrackKind.PROCESSED_MONITOR
-            else:
+            track = TrackKind.s_TryFromStr(track_name)
+            if track is None:
                 return ServiceResult.s_Err(
                     f"Track '{track_name}' not found",
                     code=StatusCode.INVALID_PARAMETER,
