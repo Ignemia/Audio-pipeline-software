@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
           <input id="slider-comp-tv" type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_TARGET_VOL_DB" :max="CompressorUiConstants.MAX_TARGET_VOL_DB" step="0.5" :value="tv" @input="onMacro('targetVol', val($event))">
           <div class="ra-target-vol-pills">
             <button v-for="p in TARGET_VOL_CHOICES" :key="p.value"
-              type="button" class="ra-target-vol-pill ra-two-line" :class="{ 'is-active': tv === p.value }" :data-val="p.value" @click="onMacro('targetVol', p.value)"><ChipLabel :text="p.label" /></button>
+              type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': tv === p.value }" :data-val="p.value" @click="onMacro('targetVol', p.value)"><ChipLabel :text="p.label" /></button>
           </div>
         </div>
       </template>

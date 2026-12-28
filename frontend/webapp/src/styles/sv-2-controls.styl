@@ -2,7 +2,7 @@
 
 // Every single-line control is a pill.
 .ra-btn-primary, .ra-btn-secondary, .ra-btn-bypass-badge, .ra-live-pill-btn, .ra-node-preset-bar, .ra-seg-opt-btn,
-.ra-target-vol-pill, .ra-lim-reaction-btn, .ra-eq-chip-btn, .ra-eq-toggle-btn, .ra-eq-lock-group,
+.ra-eq-chip-btn, .ra-eq-toggle-btn, .ra-eq-lock-group,
 .ra-eq-band-count-group, .ra-eq-band-input, .ra-eq-curve-select-wrap, .ra-eq-curve-select, .ra-eq-preset-name__input,
 .ra-btn-adv-reset-log, .ra-dropup-tool-btn, .ra-dropup-tag, .ra-btn-gate-calibrate,
 .ra-btn-echo-burst, .ra-gate-state-pill, .ra-diag-led, .ra-normalizer-status-pill, .ra-scream-blocked-badge,
@@ -13,8 +13,7 @@
 }
 
 // Buttons
-.ra-btn-secondary, .ra-live-pill-btn, .ra-seg-opt-btn:not(.is-active), .ra-target-vol-pill:not(.is-active),
-.ra-lim-reaction-btn:not(.is-active) {
+.ra-btn-secondary, .ra-live-pill-btn, .ra-seg-opt-btn:not(.is-active) {
   background: var(--bg-control);
   border-color: transparent;
 }
@@ -35,13 +34,24 @@
   color: var(--text-on-tile);
 }
 
-.ra-seg-opt-btn, .ra-target-vol-pill, .ra-lim-reaction-btn {
+.ra-seg-opt-btn {
   min-height: 34px;
 }
 
-// Two-line choices: the label and its value below
-.ra-target-vol-pill, .ra-lim-reaction-btn {
-  line-height: 1.25;
+// The quieter choice of loudness and limiter: tinted when picked, not filled
+.ra-seg-opt-btn--tinted {
+  transition: all 0.15s;
+}
+
+.ra-seg-opt-btn--tinted:hover {
+  color: var(--text-on-accent);
+}
+
+.ra-seg-opt-btn--tinted.is-active {
+  background: token-mix('accent-sky', 22%);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 700;
 }
 
 // Inputs

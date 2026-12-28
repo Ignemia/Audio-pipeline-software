@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
           </div>
           <input id="slider-lim-ceil" type="range" class="ra-param-slider" :min="LimiterUiConstants.MIN_CEILING_DB" :max="LimiterUiConstants.MAX_CEILING_DB" step="0.1" :value="ceil" @input="handleLimiterCeiling(val($event))">
           <div class="ra-target-vol-pills ra-target-vol-pills--grid">
-            <button v-for="chip in LimiterPresetUiCatalog.CEILING_CHIPS" :key="chip.db" type="button" class="ra-target-vol-pill ra-lim-chip-btn ra-two-line"
+            <button v-for="chip in LimiterPresetUiCatalog.CEILING_CHIPS" :key="chip.db" type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-lim-chip-btn ra-two-line"
               :class="{ 'is-active': ceil === chip.db }" :data-val="chip.db" @click="handleLimiterCeiling(chip.db)"><ChipLabel :text="chip.label" /></button>
           </div>
         </div>
@@ -125,8 +125,8 @@ onBeforeUnmount(() => {
             <span id="val-lim-reaction" class="ra-param-val ra-param-val--below">{{ reactionLabel }}</span>
           </div>
           <div class="ra-lim-reaction-group">
-            <button type="button" class="ra-lim-reaction-btn ra-two-line" :class="{ 'is-active': rMode === LimiterUiConstants.REACTION_FAST }" :data-mode="LimiterUiConstants.REACTION_FAST" @click="setLimiterReaction(LimiterUiConstants.REACTION_FAST)"><ChipLabel text="Fast (Gaming / Screams)" /></button>
-            <button type="button" class="ra-lim-reaction-btn ra-two-line" :class="{ 'is-active': rMode === LimiterUiConstants.REACTION_SMOOTH }" :data-mode="LimiterUiConstants.REACTION_SMOOTH" @click="setLimiterReaction(LimiterUiConstants.REACTION_SMOOTH)"><ChipLabel text="Smooth (Radio / Podcast)" /></button>
+            <button type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': rMode === LimiterUiConstants.REACTION_FAST }" :data-mode="LimiterUiConstants.REACTION_FAST" @click="setLimiterReaction(LimiterUiConstants.REACTION_FAST)"><ChipLabel text="Fast (Gaming / Screams)" /></button>
+            <button type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': rMode === LimiterUiConstants.REACTION_SMOOTH }" :data-mode="LimiterUiConstants.REACTION_SMOOTH" @click="setLimiterReaction(LimiterUiConstants.REACTION_SMOOTH)"><ChipLabel text="Smooth (Radio / Podcast)" /></button>
           </div>
           <div class="ra-form-hint ra-param-note">
             {{ rMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
