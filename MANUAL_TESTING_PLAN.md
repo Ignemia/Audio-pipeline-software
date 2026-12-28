@@ -620,7 +620,7 @@ Run the DSP contract test suite:
 
 **Objective**: The hands-on leftovers of Test Case 16: hear and measure `comp` and `limiter` on real audio, see the Basic-mode `Scream Blocked` badge react to real peaks, and confirm that changing limiter timing while audio flows never lets a peak through the ceiling (`KD-005`, fixed in code).
 
-**Setup**: start the app with `.\run.ps1 --test-env` and open `http://127.0.0.1:8765`. Use **headphones** for the monitor (part D is loud). The chain is `input -> aec -> gate -> … -> comp -> limiter -> output`.
+**Setup**: start the app with `.\run.ps1 --test-env` and open `http://127.0.0.1:8765`. Use **headphones** for the monitor (part D is loud). The chain is `input -> gate -> aec -> … -> limiter -> comp -> output`.
 
 ### Steps:
 **A. Compressor A/B (Raw vs. Compressed)**
@@ -631,18 +631,18 @@ Run the DSP contract test suite:
 
 **B. Limiter A/B (Raw vs. Limited)**
 5. Open the **Limiter**, pick **Gamer Scream Shield** (ceiling **-1.0 dBFS**), click **OK**.
-6. Open **Mic Input** and raise **Trim** to **+12 dB** so loud speech goes over full scale. Click **OK**.
+6. Open **Mic Input** and raise **Microphone Input Gain** to **+12 dB** so loud speech goes over full scale. Click **OK**.
 7. Open the **Limiter** again, click **Rec Solo A/B**, shout or clap near the mic a few times, then click **Stop** and **Compare ↗**.
 
-**C. `Scream Blocked` badge** (keep Trim at +12 dB)
+**C. `Scream Blocked` badge** (keep Microphone Input Gain at +12 dB)
 8. Open the **Limiter** in **Basic** mode and watch the badge in the **Brickwall Peak & Scream Guard** card (above the tabs, or on the **Live** tab) while you speak quietly, then shout.
 9. Click the **Headphones (-3.0 dBFS)** ceiling chip and shout again.
 
-**D. `KD-005` live re-test** (keep Trim at +12 dB, keep making loud sound: talk loudly, clap, or play loud music near the mic)
+**D. `KD-005` live re-test** (keep Microphone Input Gain at +12 dB, keep making loud sound: talk loudly, clap, or play loud music near the mic)
 10. Switch the Limiter popup to **Advanced**. While the sound keeps going, open the **Timing** tab, drag **Lookahead Buffer** from 0.5 to 5.0 ms and back several times, drag **Peak Hold Time** from 0 to 5 ms and back, then switch to Basic and click **Fast** / **Smooth** back and forth about 10 times.
 11. Watch the **Output True Peak** pill in **Live Limiter Telemetry** and **DSP Healthy** in the status bar the whole time.
 12. Optional: repeat step 10 while a **Rec Solo A/B** take of the limiter is recording, then check Track B in the **Compare** tab.
-13. Set **Mic Input → Trim** back to your normal value and click **OK**.
+13. Set **Mic Input → Microphone Input Gain** back to your normal value and click **OK**.
 
 ### Expected Results:
 - **A**: on Track B the loud sentence is clearly quieter than on Track A and the whisper is a little louder, so the three sentences sound more even. **Peak Δ** is negative. No pumping or clicks.
