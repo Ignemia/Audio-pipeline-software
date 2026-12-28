@@ -9,20 +9,20 @@ import PageMilestones from './pages/PageMilestones.vue';
 import PageModuleFlow from './pages/PageModuleFlow.vue';
 import PagePhaseDetail from './pages/PagePhaseDetail.vue';
 import PageUmlGraph from './pages/PageUmlGraph.vue';
-import type { DeckPageId } from './types/deck';
+import { DECK_PAGES, type DeckPageId } from './types/deck';
 
 const { nav, navigate } = useDeckRouter();
 const envelope = ref<StandardizedDeckEnvelope | null>(null);
 const loadError = ref('');
 
-const TABS: ReadonlyArray<{ id: DeckPageId; label: string }> = [
-  { id: 'main', label: '1. Main Phases' },
-  { id: 'phase', label: '2. Phase Detail' },
-  { id: 'milestones', label: '3. Milestones' },
-  { id: 'milestone', label: '4. Milestone Detail' },
-  { id: 'uml', label: '5. Classes and flowcharts' },
-  { id: 'module', label: '6. Module Flow' },
-];
+const PAGE_LABELS: Readonly<Record<DeckPageId, string>> = {
+  main: '1. Main Phases',
+  phase: '2. Phase Detail',
+  milestones: '3. Milestones',
+  milestone: '4. Milestone Detail',
+  uml: '5. Classes and flowcharts',
+  module: '6. Module Flow',
+};
 
 /** Load everything the pages show; also run again by "Try again". */
 async function startDeck(): Promise<void> {
@@ -45,14 +45,14 @@ onMounted(startDeck);
       </div>
       <div class="ra-deck-tabs">
         <button
-          v-for="tab in TABS"
-          :key="tab.id"
+          v-for="page in DECK_PAGES"
+          :key="page"
           type="button"
           class="ra-btn ra-btn--sm"
-          :class="{ 'ra-btn--primary': nav.page === tab.id }"
-          @click="navigate({ page: tab.id })"
+          :class="{ 'ra-btn--primary': nav.page === page }"
+          @click="navigate({ page })"
         >
-          {{ tab.label }}
+          {{ PAGE_LABELS[page] }}
         </button>
       </div>
     </nav>

@@ -1,6 +1,10 @@
-export type DeckPageId = 'main' | 'phase' | 'milestones' | 'milestone' | 'uml' | 'module';
+/** The pages of the deck, in the order of their tabs. */
+export const DECK_PAGES = ['main', 'phase', 'milestones', 'milestone', 'uml', 'module'] as const;
+export type DeckPageId = (typeof DECK_PAGES)[number];
 
-export type MilestoneTabId = 'progress' | 'plan';
+/** The tabs of a milestone's page, the first one shown when none is named. */
+export const MILESTONE_TABS = ['progress', 'plan'] as const;
+export type MilestoneTabId = (typeof MILESTONE_TABS)[number];
 
 export interface NavState {
   page: DeckPageId;

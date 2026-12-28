@@ -6,7 +6,13 @@ import RichText from '../components/RichText.vue';
 import { milestoneProgress } from '../components/milestoneProgress';
 import { MILESTONE_STATUS } from '../components/milestoneStatus';
 import { plainText } from '../components/richTextTokens';
-import type { DecodedClass, DeckPageId, MilestoneDetail, MilestoneTabId } from '../types/deck';
+import {
+  MILESTONE_TABS,
+  type DecodedClass,
+  type DeckPageId,
+  type MilestoneDetail,
+  type MilestoneTabId,
+} from '../types/deck';
 
 const props = defineProps<{
   milestones: MilestoneDetail[];
@@ -23,12 +29,9 @@ const emit = defineEmits<{
   ): void;
 }>();
 
-const TABS: ReadonlyArray<{ id: MilestoneTabId; label: string }> = [
-  { id: 'progress', label: 'Progress' },
-  { id: 'plan', label: 'Plan' },
-];
+const TAB_LABELS: Readonly<Record<MilestoneTabId, string>> = { progress: 'Progress', plan: 'Plan' };
 
-const activeTab = computed<MilestoneTabId>(() => props.tab ?? 'progress');
+const activeTab = computed<MilestoneTabId>(() => props.tab ?? MILESTONE_TABS[0]);
 
 /** The named milestone, the first one when none is named, nothing for an unknown name. */
 const milestone = computed(() =>
@@ -65,14 +68,14 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
 
     <div class="ra-deck-tabs">
       <button
-        v-for="entry in TABS"
-        :key="entry.id"
+        v-for="entry in MILESTONE_TABS"
+        :key="entry"
         type="button"
         class="ra-btn ra-btn--sm"
-        :class="{ 'ra-btn--primary': activeTab === entry.id }"
-        @click="emit('navigate', { page: 'milestone', m: milestone.id, tab: entry.id })"
+        :class="{ 'ra-btn--primary': activeTab === entry }"
+        @click="emit('navigate', { page: 'milestone', m: milestone.id, tab: entry })"
       >
-        {{ entry.label }}
+        {{ TAB_LABELS[entry] }}
       </button>
     </div>
 

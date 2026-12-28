@@ -1,14 +1,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import type { DeckPageId, MilestoneTabId, NavState } from '../types/deck';
+import { DECK_PAGES, MILESTONE_TABS, type DeckPageId, type NavState } from '../types/deck';
 
-const VALID_PAGES: ReadonlySet<DeckPageId> = new Set([
-  'main',
-  'phase',
-  'milestones',
-  'milestone',
-  'uml',
-  'module',
-]);
+const VALID_PAGES: ReadonlySet<DeckPageId> = new Set(DECK_PAGES);
 
 /** The page and the choices that an address names. */
 export function parseNavHash(rawHash: string): NavState {
@@ -18,7 +11,7 @@ export function parseNavHash(rawHash: string): NavState {
   const params = new URLSearchParams(queryPart ?? '');
   const clsRaw = params.get('cls');
   const tabRaw = params.get('tab');
-  const tab: MilestoneTabId | undefined = tabRaw === 'plan' || tabRaw === 'progress' ? tabRaw : undefined;
+  const tab = MILESTONE_TABS.find((id) => id === tabRaw);
   return {
     page,
     tab,
