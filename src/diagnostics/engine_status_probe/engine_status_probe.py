@@ -21,8 +21,8 @@ if TYPE_CHECKING:
 class EngineStatusProbe:
     """Gives audio-thread visibility without any logging code on the audio thread.
 
-    New DSP errors, the engine status ERROR, a failed output and a failed poll are logged as ERROR
-    (always written); everything else is INFO/WARNING (written only with --dev): engine status,
+    New DSP errors, the engine status ERROR or INPUT_LOST, a failed output and a failed poll are
+    logged as ERROR (always written); the rest is INFO/WARNING (only with --dev): engine status,
     configuration, ring and loopback changes, output-sink underruns/overruns/state, DSP deadline
     misses and changes of the audio devices.
     """

@@ -85,9 +85,9 @@ class AudioEngineStatus(Enum):
             pass
 
     def m_is_failed(self) -> bool:
-        """Return True for the error state, which is always logged."""
+        """Return True for a failed engine or a lost microphone; both are always logged."""
         try:
-            return self == AudioEngineStatus.ERROR
+            return self in (AudioEngineStatus.ERROR, AudioEngineStatus.INPUT_LOST)
         except Exception:
             return True
         finally:

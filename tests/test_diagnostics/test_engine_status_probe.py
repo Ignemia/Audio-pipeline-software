@@ -63,6 +63,24 @@ class TestEngineStatusProbe:
         finally:
             RuntimeLog.s_Shutdown()
 
+    def test_a_lost_microphone_is_logged_without_dev(self, tmp_path: Path) -> None:
+        """INPUT_LOST leaves an ERROR entry even when only errors are written."""
+        try:
+            logs = tmp_path / "logs"
+            RuntimeLog.s_Configure(False, logs, flush_interval_s=300.0)
+            view = FakeEngineStatusView()
+            probe = EngineStatusProbe(view)
+            assert probe.m_poll_once() == 0
+            view.m_status = AudioEngineStatus.INPUT_LOST
+            assert probe.m_poll_once() == 1
+            RuntimeLog.s_Flush()
+            text = self.c_Text(logs)
+            assert "engine status RUNNING -> INPUT_LOST" in text and "ERROR" in text
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
     def test_only_the_error_state_of_an_output_counts_as_failed(self) -> None:
         """The probe asks the status itself, so that it holds no copy of a state value."""
         try:
