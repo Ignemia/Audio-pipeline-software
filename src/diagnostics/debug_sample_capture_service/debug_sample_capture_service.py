@@ -66,7 +66,6 @@ class DebugSampleCaptureService(IAudioTapSink):
             self.__m_slots: dict[str, int] = {}
             self.__m_buffers: list[np.ndarray] = []
             self.__m_positions: list[int] = []
-            self.__m_tap_names: list[str] = []
             self.__m_active: DebugSampleManifest | None = None
             self.__m_deadline: float = 0.0
             self.__m_start_mono_ns: int = 0
@@ -179,7 +178,6 @@ class DebugSampleCaptureService(IAudioTapSink):
                     unique,
                     context,
                 )
-                self.__m_tap_names = list(unique)
                 self.__m_buffers = [np.zeros(frames, dtype=np.float32) for _ in unique]
                 self.__m_positions = [0 for _ in unique]
                 self.__m_slots = {tap: i for i, tap in enumerate(unique)}
@@ -248,7 +246,7 @@ class DebugSampleCaptureService(IAudioTapSink):
                     failure = "timed out waiting for audio (is the audio engine running?)"
             self.__m_armed = False
             manifest.m_set_state(SampleCaptureState.WRITING)
-            names, buffers = list(self.__m_tap_names), list(self.__m_buffers)
+            names, buffers = list(manifest.m_get_taps()), list(self.__m_buffers)
             self.__m_buffers, self.__m_positions, self.__m_slots = [], [], {}
             return (manifest, failure, names, buffers)
         except Exception:

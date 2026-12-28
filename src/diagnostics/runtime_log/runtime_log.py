@@ -30,7 +30,6 @@ class RuntimeLog:
     ALWAYS_ON: frozenset[RuntimeLogSeverity] = frozenset(
         {RuntimeLogSeverity.DEBUG, RuntimeLogSeverity.ERROR, RuntimeLogSeverity.CRITICAL}
     )
-    STACK_SEVERITIES: frozenset[RuntimeLogSeverity] = ALWAYS_ON
     THREAD_NAME: str = "RuntimeLogFlush"
     JOIN_TIMEOUT_S: float = 2.0
     LOCATION_UNKNOWN: str = "unknown:0 unknown"
@@ -123,9 +122,7 @@ class RuntimeLog:
         """
         try:
             buffer = RuntimeLog.__c_buffer
-            if buffer is None:
-                return False
-            if not RuntimeLog.__c_dev and severity not in RuntimeLog.ALWAYS_ON:
+            if buffer is None or not RuntimeLog.s_IsEnabled(severity):
                 return False
             frame: FrameType | None = None
             if stack_skip >= 0:
@@ -141,7 +138,7 @@ class RuntimeLog:
             stack: tuple[str, ...] = ()
             if exc is not None:
                 stack = tuple(traceback.format_exception(type(exc), exc, exc.__traceback__))
-            elif frame is not None and severity in RuntimeLog.STACK_SEVERITIES:
+            elif frame is not None and severity in RuntimeLog.ALWAYS_ON:
                 stack = tuple(
                     traceback.format_stack(frame, limit=DiagnosticsConstants.STACK_MAX_FRAMES)
                 )
