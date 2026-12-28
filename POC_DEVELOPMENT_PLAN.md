@@ -539,7 +539,7 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [x] Plan review *(Approved & implemented)*
   - [x] Implement
   - [x] Implementation code review
-  - [x] Write unit tests (`tests/test_dsp/test_clock_drift.py`, `test_packet_timing_dll.py`, `test_variable_rate_resampler.py`, `test_delay_lock_supervisor.py`, `test_aec_recovery_and_howl.py`, `tests/test_audio/test_periodic_clock_drift_loopback.py`)
+  - [x] Write unit tests (`tests/test_dsp_math/test_clock_drift.py`, `tests/test_dsp_math/test_packet_timing_dll.py`, `tests/test_dsp/test_variable_rate_resampler.py`, `test_delay_lock_supervisor.py`, `test_aec_recovery_and_howl.py`, `tests/test_audio/test_periodic_clock_drift_loopback.py`)
   - [ ] Testing
     - [x] Integration testing
     - [x] Smoke tests

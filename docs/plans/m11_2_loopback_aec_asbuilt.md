@@ -140,7 +140,7 @@ sequenceDiagram
 ## 5. Implementation Steps (bottom-up, as built)
 | Step | Title | Layer | Gate |
 |---|---|---|---|
-| S1 | Clock-drift control and resampling | dsp_math | `pytest tests/test_dsp/test_clock_drift.py tests/test_dsp/test_packet_timing_dll.py tests/test_dsp/test_variable_rate_resampler.py -q` |
+| S1 | Clock-drift control and resampling | dsp_math | `pytest tests/test_dsp_math/test_clock_drift.py tests/test_dsp_math/test_packet_timing_dll.py tests/test_dsp/test_variable_rate_resampler.py -q` |
 | S2 | Delay re-unlock and lifecycle | dsp_nodes | `pytest tests/test_dsp/test_delay_lock_supervisor.py -q` |
 | S3 | Howl override and RES fallback | dsp_nodes | `pytest tests/test_dsp/test_aec_recovery_and_howl.py -q` |
 | S4 | Loopback periodic drift and shadow reset (KD-003) | audio | `pytest tests/test_audio/test_periodic_clock_drift_loopback.py tests/test_dsp/test_audition_shadow_pool.py -q` |
@@ -148,8 +148,8 @@ sequenceDiagram
 ## 6. Tests (existing)
 | Id | File | Verifies |
 |---|---|---|
-| T-M112-01 | `tests/test_dsp/test_clock_drift.py` | Clock drift controller |
-| T-M112-02 | `tests/test_dsp/test_packet_timing_dll.py` | Packet timing DLL |
+| T-M112-01 | `tests/test_dsp_math/test_clock_drift.py` | Clock drift controller |
+| T-M112-02 | `tests/test_dsp_math/test_packet_timing_dll.py` | Packet timing DLL |
 | T-M112-03 | `tests/test_dsp/test_variable_rate_resampler.py` | Variable-rate resampler |
 | T-M112-04 | `tests/test_dsp/test_delay_lock_supervisor.py` | Delay lock supervisor |
 | T-M112-05 | `tests/test_dsp/test_aec_recovery_and_howl.py` | Recovery and howl |
