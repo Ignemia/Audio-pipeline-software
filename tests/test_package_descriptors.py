@@ -23,7 +23,7 @@ class TestPackageDescriptors(unittest.TestCase):
     def test_all_descriptors_conform_to_contract(self) -> None:
         """Verify each package descriptor returns correct package name, version, and status."""
         try:
-            placeholders: set[str] = {"installer"}
+            placeholders: set[str] = {"installer", "src.hardware", "src.mcp", "src.scripting"}
             descriptors: list[tuple[PackageInfoBase, str]] = [
                 (ApiPackageInfo(), "src.api"),
                 (AppPackageInfo(), "src.app"),

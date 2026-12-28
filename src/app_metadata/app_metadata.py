@@ -1,14 +1,15 @@
 """Application-level metadata and compatibility validator."""
 
-from src.enums import PackageStatus
 from src.package_info_base import PackageInfoBase
+from src.version_constants import VersionConstants
 
 
 class AppMetadata(PackageInfoBase):
     """Application-level metadata and compatibility validator."""
 
+    PACKAGE_NAME: str = "src"
     NAME: str = "Simply Voice"
-    VERSION: str = "0.1.0"
+    VERSION: str = VersionConstants.VERSION
     MAJOR: int = 0
     MINOR: int = 1
     PATCH: int = 0
@@ -16,28 +17,10 @@ class AppMetadata(PackageInfoBase):
     MIN_PYTHON_MAJOR: int = 3
     MIN_PYTHON_MINOR: int = 12
 
-    def m_get_package_name(self) -> str:
-        """Return root source package identifier."""
-        try:
-            return "src"
-        except Exception:
-            return ""
-        finally:
-            pass
-
     def m_get_name(self) -> str:
         """Return application name."""
         try:
             return self.NAME
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    def m_get_version(self) -> str:
-        """Return SemVer string."""
-        try:
-            return self.VERSION
         except Exception:
             return ""
         finally:
@@ -71,13 +54,3 @@ class AppMetadata(PackageInfoBase):
             return False
         finally:
             pass
-
-    def m_get_status(self) -> PackageStatus:
-        """Return application package status."""
-        try:
-            return PackageStatus.READY
-        except Exception:
-            return PackageStatus.DEPRECATED
-        finally:
-            pass
-
