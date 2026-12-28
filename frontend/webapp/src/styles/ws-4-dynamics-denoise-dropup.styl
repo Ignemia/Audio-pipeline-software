@@ -1,10 +1,6 @@
 // Base rules of limiter meter, ANC pins, the add-node menu and the AI Denoise panel; sv-*.styl is loaded later and wins.
 .ra-scream-meter-lane {
-  position: relative;
-  height: 28px;
-  background: var(--bg-inset);
-  border: 1px solid var(--border);
-  overflow: hidden;
+  meter-track(28px, var(--bg-inset), var(--border))
 }
 
 .ra-scream-live-bar {
@@ -20,9 +16,7 @@
 }
 
 .ra-scream-ceiling-marker {
-  position: absolute;
-  top: 0;
-  bottom: 0;
+  meter-line()
   width: 3px;
   background: var(--status-red);
   box-shadow: var(--status-red) 0px 0px 10px;

@@ -269,38 +269,23 @@
 }
 
 .ra-gate-live-track {
-  position: relative;
-  height: 12px;
-  background: token-mix('bg-inset', 85%);
-  border: 1px solid token-mix('text-muted-soft', 25%);
-  overflow: hidden;
+  meter-track(12px)
 }
 
 .ra-gate-live-fill {
-  height: 100%;
-  width: 0%;
-  background: var(--status-success);
-  transition: width 0.06s linear;
+  meter-fill()
 }
 
 .ra-gate-close-marker {
-  position: absolute;
-  top: 0;
-  bottom: 0;
+  meter-line()
   width: 0;
   border-left: 2px dashed var(--status-purple);
   box-shadow: token-mix('status-purple', 65%) 0px 0px 5px;
-  pointer-events: none;
 }
 
 .ra-gate-thresh-marker {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--accent-sky);
+  meter-marker('accent-sky')
   box-shadow: var(--accent-sky) 0px 0px 6px;
-  pointer-events: none;
 }
 
 /* Per-Node Headphones Monitor Toggle */
@@ -399,19 +384,12 @@
 }
 
 .ra-io-meter-track {
-  position: relative;
-  height: 11px;
-  background: token-mix('bg-inset', 88%);
-  border: 1px solid token-mix('text-muted-soft', 25%);
-  overflow: hidden;
+  meter-track(11px)
   margin-bottom: 6px;
 }
 
 .ra-io-meter-fill {
-  height: 100%;
-  width: 0%;
-  background: var(--status-success);
-  transition: width 0.06s linear;
+  meter-fill()
 }
 
 .ra-io-meter-foot {
@@ -454,22 +432,14 @@
 }
 
 .ra-gate-floor-marker {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--status-amber);
+  meter-marker('status-amber')
   box-shadow: token-mix('status-amber', 80%) 0px 0px 6px;
-  pointer-events: none;
 }
 
 .ra-gate-eff-marker {
-  position: absolute;
-  top: 0;
-  bottom: 0;
+  meter-line()
   width: 0;
   border-left: 2px dashed token-mix('accent-sky', 90%);
-  pointer-events: none;
 }
 
 .ra-gate-eff-marker.is-close {
