@@ -41,7 +41,7 @@ class ParameterSmoother:
             pass
 
     def m_configure(self, sample_rate: int, smooth_ms: float) -> bool:
-        """Update sample rate and smoothing time constant cleanly."""
+        """Update sample rate and smoothing time constant."""
         try:
             clamped_ms = max(
                 DspPrimitiveConstants.MIN_SMOOTH_MS,

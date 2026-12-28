@@ -2,7 +2,7 @@
 
 
 class RingBufferConstants:
-    """Power-of-two capacity limits and sentinel values for SPSC ring buffers."""
+    """Values the SPSC ring buffer is sized and checked with."""
 
     DEFAULT_CAPACITY: int = 4096
     MIN_CAPACITY: int = 256

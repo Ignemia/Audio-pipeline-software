@@ -4,7 +4,7 @@ from src.dsp_core import DspBaseConstants
 
 
 class DspPrimitiveConstants:
-    """Numerical epsilons, smoothing bounds, STFT geometry, and validation messages."""
+    """Limits and messages shared by the DSP math classes."""
 
     EPSILON: float = 1e-12
     DEFAULT_FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS

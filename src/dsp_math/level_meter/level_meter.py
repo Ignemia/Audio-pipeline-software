@@ -86,7 +86,7 @@ class LevelMeter:
         samples: np.ndarray,
         floor_db: float = DspBaseConstants.SILENCE_DBFS,
     ) -> float:
-        """Peak expressed in dBFS clamped above floor_db cleanly."""
+        """Peak expressed in dBFS clamped above floor_db."""
         try:
             return DspUnitConverter.s_LinearToDb(LevelMeter.s_Peak(samples), floor_db)
         except Exception:

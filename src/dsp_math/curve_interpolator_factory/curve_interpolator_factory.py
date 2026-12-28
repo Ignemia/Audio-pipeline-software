@@ -1,4 +1,4 @@
-"""Interpolator for a curve type."""
+"""Factory of the interpolator that draws a curve type."""
 
 from typing import ClassVar
 
@@ -13,7 +13,7 @@ from src.dsp_math.polyline_interpolator import PolylineInterpolator
 
 
 class CurveInterpolatorFactory:
-    """Interpolator for a curve type."""
+    """Creates the interpolator of a curve type, the monotone spline for an unknown one."""
 
     TYPES: ClassVar[dict[CurveType, type[ICurveInterpolator]]] = {
         CurveType.PCHIP: MonotoneSplineInterpolator,

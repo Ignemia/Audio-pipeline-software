@@ -6,7 +6,7 @@ from src.dsp_math.ring_buffer_keys import RingBufferKeys
 
 
 class RingBufferMetrics:
-    """Immutable telemetry snapshot for a single SpscRingBuffer."""
+    """Holds the fill level and loss counts read from a ring buffer."""
 
     def __init__(
         self,

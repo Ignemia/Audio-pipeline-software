@@ -136,7 +136,7 @@ class StreamingResampler:
             pass
 
     def m_process(self, chunk: np.ndarray) -> np.ndarray:
-        """Resample incoming 1D float32 audio chunk with seamless boundary state."""
+        """Resample incoming 1D float32 audio chunk keeping the state across chunks."""
         try:
             if chunk is None:
                 return np.zeros(0, dtype=np.float32)

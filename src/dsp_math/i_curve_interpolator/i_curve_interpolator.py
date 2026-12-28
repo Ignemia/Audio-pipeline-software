@@ -1,4 +1,4 @@
-"""One way of drawing a curve through points."""
+"""Interface of the equalizer curve interpolators."""
 
 from abc import ABC, abstractmethod
 
@@ -8,7 +8,7 @@ from src.dsp_math.curve_knots import CurveKnots
 
 
 class ICurveInterpolator(ABC):
-    """One way of drawing a curve through points."""
+    """Draws a gain curve through the points; implement one per curve type."""
 
     @abstractmethod
     def m_evaluate(self, knots: CurveKnots, query_x: np.ndarray) -> np.ndarray:

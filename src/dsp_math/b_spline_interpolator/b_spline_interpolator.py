@@ -7,7 +7,7 @@ from src.dsp_math.i_curve_interpolator import ICurveInterpolator
 
 
 class BSplineInterpolator(ICurveInterpolator):
-    """Uniform cubic B-spline with a mirrored phantom point of equal gain at each end."""
+    """Draws a very smooth curve that passes near the points rather than through them."""
 
     SAMPLES_PER_SEGMENT: int = 256
 

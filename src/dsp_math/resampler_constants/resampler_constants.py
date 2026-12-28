@@ -2,7 +2,7 @@
 
 
 class ResamplerConstants:
-    """Normalization divisors, clipping bounds, and polyphase FIR filter parameters."""
+    """Values the resamplers share."""
 
     INT16_SCALE: float = 32768.0
     INT24_SCALE: float = 8388608.0

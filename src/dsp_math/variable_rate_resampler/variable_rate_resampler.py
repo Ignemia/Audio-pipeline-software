@@ -259,7 +259,7 @@ class VariableRateResampler:
             pass
 
     def m_reset(self) -> bool:
-        """Clear filter history tail and reset fractional accumulator cleanly."""
+        """Clear filter history tail and reset fractional accumulator."""
         try:
             self.__m_work_buf.fill(DspConstants.ZERO)
             self.__m_work_len = self.__m_taps

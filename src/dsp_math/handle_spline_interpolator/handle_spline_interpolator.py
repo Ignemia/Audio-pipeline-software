@@ -8,7 +8,7 @@ from src.dsp_math.i_curve_interpolator import ICurveInterpolator
 
 
 class HandleSplineInterpolator(ICurveInterpolator):
-    """Cubic Hermite with chosen slopes; untouched points use the monotone slopes."""
+    """Draws a smooth curve that follows the slopes the user set on the points."""
 
     def m_evaluate(self, knots: CurveKnots, query_x: np.ndarray) -> np.ndarray:
         """Return the gain in dB at query_x, flat beyond the end points."""

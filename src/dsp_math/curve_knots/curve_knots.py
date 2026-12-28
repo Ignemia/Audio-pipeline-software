@@ -7,7 +7,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class CurveKnots:
-    """Curve points: x = log2 Hz, y = dB, slopes and manual flags."""
+    """Holds the points a gain curve is drawn through; pass it to an interpolator."""
 
     m_x: np.ndarray
     m_y: np.ndarray

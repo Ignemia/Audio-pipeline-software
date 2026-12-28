@@ -4,7 +4,7 @@ import numpy as np
 
 
 class SosResponseEvaluator:
-    """Magnitude response of an SOS cascade."""
+    """Computes what a filter cascade does to each frequency, for curves and fitting."""
 
     MAG_FLOOR: float = 1e-300
     DB_PER_DECADE: float = 20.0
