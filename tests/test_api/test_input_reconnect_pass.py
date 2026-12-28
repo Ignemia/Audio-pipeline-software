@@ -312,3 +312,27 @@ class TestInputReconnectPass:
             raise
         finally:
             rig.m_close()
+
+    def test_a_crashing_pass_raises(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A pass that fails must not answer 0, or the supervisor never backs off."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+
+            def Break_Status() -> object:
+                """Fail where the pass reads the engine."""
+                try:
+                    raise OSError("engine gone")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(rig.m_engine, "m_get_status", Break_Status)
+            with pytest.raises(RuntimeError, match="engine gone"):
+                rig.m_pass.m_run()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()

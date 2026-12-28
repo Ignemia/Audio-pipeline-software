@@ -224,3 +224,27 @@ class TestOutputRoutingRobustness:
             raise
         finally:
             pass
+
+    def test_a_crashing_reconnect_pass_raises(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A pass that fails must not answer 0, or the supervisor never backs off."""
+        rig = OutputRoutingRig()
+        try:
+
+            def Break_Bus() -> object:
+                """Fail where the pass reads the sinks."""
+                try:
+                    raise OSError("bus gone")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(rig.m_engine.m_output_bus, "m_get_master", Break_Bus)
+            with pytest.raises(RuntimeError, match="bus gone"):
+                rig.m_ctrl.m_retry_failed()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()

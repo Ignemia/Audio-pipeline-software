@@ -270,6 +270,7 @@ class OutputRoutingController(BaseApiController):
         A sink needs it when its open failed or its device stopped the stream. A recording
         device, a missing device or no destination is never retried. Returns 0 when all is well
         and after m_shutdown, so a pass that was blocked on the gate never reopens a sink.
+        A pass that fails raises.
         The count is of attempts, not failures: a successful reopen still counts as 1.
         """
         try:
@@ -288,8 +289,8 @@ class OutputRoutingController(BaseApiController):
                         attempted += 1
                         apply_sink()
                 return attempted
-        except Exception:
-            return 0
+        except Exception as exc:  # the supervisor backs off on it
+            raise RuntimeError(f"Output reconnect pass failed: {exc}") from exc
         finally:
             pass
 

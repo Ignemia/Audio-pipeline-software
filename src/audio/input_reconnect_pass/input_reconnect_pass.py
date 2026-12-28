@@ -54,7 +54,10 @@ class InputReconnectPass:
             pass
 
     def m_run(self) -> int:
-        """Run one pass; return 1 when it declared the mic lost or tried to reopen it, else 0."""
+        """Run one pass; 1 when it declared the mic lost or tried to reopen it, else 0.
+
+        A pass that fails raises.
+        """
         try:
             with self.__m_lock:
                 if self.__m_is_shut_down():
@@ -69,8 +72,8 @@ class InputReconnectPass:
                     return self.__m_try_reopen()
                 self.__m_lost_name = ""  # stopped or reconfigured by the user: nothing to wait for
                 return 0
-        except Exception:
-            return 0
+        except Exception as exc:  # the supervisor backs off on it
+            raise RuntimeError(f"Microphone reconnect pass failed: {exc}") from exc
         finally:
             pass
 
@@ -95,8 +98,8 @@ class InputReconnectPass:
                 device=self.__m_lost_name,
             )
             return 1
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError(f"Microphone watch failed: {exc}") from exc
         finally:
             pass
 
