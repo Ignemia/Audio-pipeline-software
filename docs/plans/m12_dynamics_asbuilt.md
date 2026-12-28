@@ -3,7 +3,7 @@
 > **Status**: As-built (documentation of existing code; no approval gate). Generated from the code at commit 6f78316 (branch docs/phase1-3-gap-closure) on 2026-12-09 and cross-checked with the legacy deck [`docs/plans/_legacy/m12_compressor_and_limiter_plan.html`](./_legacy/m12_compressor_and_limiter_plan.html) (left unedited) and git history (6b12047, 8433e63, 62800a3). Deck data: `docs/deck_data/plans/m12.json` (Plan tab `#/milestone?m=m12&tab=plan`).
 
 ## 0. Recap
-Shared dynamics primitives and SafetyLimiter, soft-knee vocal compressor with whisper-boost/yell-tame leveler, lookahead true-peak limiter (fast/smooth reaction modes), KD-005 geometry fade, Schema V4 and the dsp_health UI. KD-004 residual items move to the new Task 12-003 plan.
+Shared dynamics primitives and SafetyLimiter, soft-knee vocal compressor with whisper-boost/yell-tame leveler, lookahead true-peak limiter (fast/smooth reaction modes), KD-005 geometry fade, Schema V4 and the dsp_health UI. KD-004 residual items moved to Task 12-003 (done 2026-12-12).
 
 Tasks covered: `12-000..12-002B`.
 
@@ -217,7 +217,7 @@ sequenceDiagram
 | T-M12-08 | `tests/test_dsp_core/test_limiter_fail_safe.py` | Limiter fail-safe |
 
 ## 7. Decisions & Deviations from the Legacy Deck
-- **D1**: KD-005 resolved (Part 3b, 6b12047); KD-004 resolved with residuals tracked in Task 12-003.
+- **D1**: KD-005 resolved (Part 3b, 6b12047); KD-004 resolved with residuals resolved by Task 12-003 (done 2026-12-12).
 - **D2**: Giannoulis 2012 DOI in older docs was wrong; cite AES e-lib 16354 (research audit 2026-12-09).
 - **D3**: Open: manual A/B captures on review.html and KD-005 live re-test (hardware checklist).
 

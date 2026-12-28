@@ -43,7 +43,7 @@ Microservice discovering, filtering, probing, and caching hardware audio endpoin
 - `m_get_output_devices() -> list[AudioDeviceInfo]` — Return all output-capable endpoints.
 - `m_find_device_by_index(device_index: int) -> ServiceResult[AudioDeviceInfo]` — Look up a cached device by its backend index.
 - `m_find_device_by_name(name: str, direction: AudioDeviceDirection=AudioDeviceDirection.INPUT) -> ServiceResult[AudioDeviceInfo]` — Find first matching device by exact or substring name for direction.
-- `m_get_default_input() -> ServiceResult[AudioDeviceInfo]` — Return default input microphone descriptor if available.
+- `m_get_default_input() -> ServiceResult[AudioDeviceInfo]` — Return the default physical (non-virtual) input microphone if available, else the first physical one (a virtual one only when no physical input exists).
 - `m_build_api_payload() -> dict[str, object]` — Serialize input/output hardware endpoints for GET /api/devices.
 
 ### `AudioDeviceInfo` (audio)
