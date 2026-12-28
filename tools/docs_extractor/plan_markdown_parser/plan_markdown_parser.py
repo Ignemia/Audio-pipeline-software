@@ -125,75 +125,109 @@ class PlanMarkdownParser:
         cur_task: dict[str, object] | None = None
         try:
             for raw in lines:
-                phase_match = self.__RE_PHASE.match(raw.strip())
-                if phase_match:
+                line = raw.strip()
+                if phase_match := self.__RE_PHASE.match(line):
                     cur_phase_num = int(phase_match.group("number"))
-                    phases.append(
-                        {
-                            "id": f"phase-{cur_phase_num}",
-                            "number": cur_phase_num,
-                            "title": Plan_Plain_Text(phase_match.group("title")),
-                            "goal": "",
-                            "milestone_ids": [],
-                            "done_count": 0,
-                            "total_count": 0,
-                        }
-                    )
+                    phases.append(self.c_PhaseRecord(phase_match))
                     cur_milestone = None
                     cur_task = None
-                    continue
-
-                goal_match = self.__RE_GOAL.match(raw.strip())
-                if goal_match and phases and cur_milestone is None:
+                elif (goal_match := self.__RE_GOAL.match(line)) and phases and not cur_milestone:
                     phases[-1]["goal"] = Plan_Plain_Text(goal_match.group("goal"))
-                    continue
-
-                milestone_match = self.__RE_MILESTONE.match(raw.strip())
-                if milestone_match:
-                    label = self.c_ToLabel(milestone_match.group("mark"))
-                    meta = status_map.get(label, {})
-                    cur_milestone = {
-                        "id": label.lower(),
-                        "label": label,
-                        "phase_id": f"phase-{cur_phase_num}",
-                        "title": Plan_Plain_Text(milestone_match.group("title")),
-                        "focus": meta.get("focus", ""),
-                        "status": meta.get("status", MilestoneStatus.PENDING),
-                        "tasks": [],
-                        "done_tasks": 0,
-                        "total_tasks": 0,
-                    }
+                elif milestone_match := self.__RE_MILESTONE.match(line):
+                    cur_milestone = self.c_MilestoneRecord(
+                        milestone_match, cur_phase_num, status_map
+                    )
                     milestones.append(cur_milestone)
                     cur_task = None
-                    continue
-
-                task_match = self.__RE_TASK.match(raw.strip())
-                if task_match and cur_milestone is not None:
-                    cur_task = {
-                        "id": task_match.group("task_id").strip(),
-                        "title": Plan_Plain_Text(task_match.group("title")),
-                        "done": 0,
-                        "total": 0,
-                        "deliverables": [],
-                    }
+                elif (task_match := self.__RE_TASK.match(line)) and cur_milestone:
+                    cur_task = self.c_TaskRecord(task_match)
                     tasks_list = cur_milestone["tasks"]
                     if isinstance(tasks_list, list):
                         tasks_list.append(cur_task)
-                    continue
-
-                item_match = self.__RE_ITEM.match(raw)
-                if item_match and cur_task is not None:
-                    checked = item_match.group("mark").lower() == "x"
-                    deliv = cur_task["deliverables"]
-                    if isinstance(deliv, list):
-                        text = Plan_Plain_Text(item_match.group("text"))
-                        deliv.append({"done": checked, "text": text})
-                    cur_task["total"] = int(str(cur_task["total"])) + 1
-                    if checked:
-                        cur_task["done"] = int(str(cur_task["done"])) + 1
+                elif (item_match := self.__RE_ITEM.match(raw)) and cur_task:
+                    self.c_AddDeliverable(cur_task, item_match)
             return phases, milestones
         except Exception:
             raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_PhaseRecord(phase_match: re.Match[str]) -> dict[str, object]:
+        """Return the record of a phase heading, without goal and milestones."""
+        try:
+            number = int(phase_match.group("number"))
+            return {
+                "id": f"phase-{number}",
+                "number": number,
+                "title": Plan_Plain_Text(phase_match.group("title")),
+                "goal": "",
+                "milestone_ids": [],
+                "done_count": 0,
+                "total_count": 0,
+            }
+        except Exception as exc:
+            raise ValueError(f"Unreadable phase heading: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_MilestoneRecord(
+        milestone_match: re.Match[str],
+        phase_number: int,
+        status_map: dict[str, dict[str, str]],
+    ) -> dict[str, object]:
+        """Return the record of a milestone heading, with focus and status of the table."""
+        try:
+            label = PlanMarkdownParser.c_ToLabel(milestone_match.group("mark"))
+            meta = status_map.get(label, {})
+            return {
+                "id": label.lower(),
+                "label": label,
+                "phase_id": f"phase-{phase_number}",
+                "title": Plan_Plain_Text(milestone_match.group("title")),
+                "focus": meta.get("focus", ""),
+                "status": meta.get("status", MilestoneStatus.PENDING),
+                "tasks": [],
+                "done_tasks": 0,
+                "total_tasks": 0,
+            }
+        except Exception as exc:
+            raise ValueError(f"Unreadable milestone heading: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_TaskRecord(task_match: re.Match[str]) -> dict[str, object]:
+        """Return the record of a task heading, without its deliverables."""
+        try:
+            return {
+                "id": task_match.group("task_id").strip(),
+                "title": Plan_Plain_Text(task_match.group("title")),
+                "done": 0,
+                "total": 0,
+                "deliverables": [],
+            }
+        except Exception as exc:
+            raise ValueError(f"Unreadable task heading: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_AddDeliverable(task: dict[str, object], item_match: re.Match[str]) -> bool:
+        """Add one checkbox line to its task and count it."""
+        try:
+            checked = item_match.group("mark").lower() == "x"
+            deliverables = task["deliverables"]
+            if isinstance(deliverables, list):
+                text = Plan_Plain_Text(item_match.group("text"))
+                deliverables.append({"done": checked, "text": text})
+            task["total"] = int(str(task["total"])) + 1
+            if checked:
+                task["done"] = int(str(task["done"])) + 1
+            return True
+        except Exception as exc:
+            raise ValueError(f"Unreadable task item: {exc}") from exc
         finally:
             pass
 
