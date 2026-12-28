@@ -79,7 +79,8 @@ class MicInputNode(AudioNode):
             self.__m_dc_filter.m_configure(
                 sample_rate=self.m_sample_rate, cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ
             )
-            self.__m_gain.m_restore_defaults()
+            if not self.__m_gain.m_restore_defaults():
+                return False
             self.m_parameters[IoNodeParamKeys.DEV] = IoNodeConstants.DEFAULT_INPUT_DEV
             self.m_parameters[IoNodeParamKeys.TRIM] = self.__m_gain.m_get_gain_db()
             self.m_parameters[IoNodeParamKeys.DC_BLOCK] = self.__m_dc_block
@@ -125,9 +126,9 @@ class MicInputNode(AudioNode):
         try:
             res = super().m_clear_parameters()
             self.__m_dc_block = True
-            self.__m_gain.m_restore_defaults()
-            self.__m_dc_filter.m_reset()
-            return res
+            gain_ok = self.__m_gain.m_restore_defaults()
+            filter_ok = self.__m_dc_filter.m_reset()
+            return res and gain_ok and filter_ok
         except Exception:
             return False
         finally:
@@ -192,7 +193,10 @@ class MicInputNode(AudioNode):
                     return ServiceResult.s_Err(
                         parsed_p.m_get_message(), code=parsed_p.m_get_code(), data=False
                     )
-                self.__m_gain.m_set_invert(inv)
+                if not self.__m_gain.m_set_invert(inv):
+                    return ServiceResult.s_Err(
+                        "Polarity was not applied", code=StatusCode.ERROR, data=False
+                    )
                 return super().m_set_parameter(param_name, inv)
 
             if param_name == IoNodeParamKeys.GAIN_SMOOTH_MS:
@@ -215,10 +219,10 @@ class MicInputNode(AudioNode):
     def m_reset(self) -> bool:
         """Reset DC blocker state and snap gain smoother cleanly to target."""
         try:
-            super().m_reset()
-            self.__m_dc_filter.m_reset()
-            self.__m_gain.m_reset()
-            return True
+            base_ok = super().m_reset()
+            filter_ok = self.__m_dc_filter.m_reset()
+            gain_ok = self.__m_gain.m_reset()
+            return base_ok and filter_ok and gain_ok
         except Exception:
             return False
         finally:

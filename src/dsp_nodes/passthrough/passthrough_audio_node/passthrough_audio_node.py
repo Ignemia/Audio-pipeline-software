@@ -77,10 +77,10 @@ class PassthroughAudioNode(AudioNode):
         ok = False
         try:
             self.__m_cap_enabled = self.m_node_id == NodeIds.OUTPUT
-            self.__m_gain.m_restore_defaults()
-            self.__m_cap.m_restore_defaults()
+            gain_ok = self.__m_gain.m_restore_defaults()
+            cap_ok = self.__m_cap.m_restore_defaults()
             ok = super().m_clear_parameters()
-            return ok
+            return ok and gain_ok and cap_ok
         except Exception:
             return False
         finally:
@@ -126,7 +126,10 @@ class PassthroughAudioNode(AudioNode):
                         code=StatusCode.INVALID_PARAMETER,
                         data=False,
                     )
-                self.__m_gain.m_set_invert(flag)
+                if not self.__m_gain.m_set_invert(flag):
+                    return ServiceResult.s_Err(
+                        "Polarity was not applied", code=StatusCode.ERROR, data=False
+                    )
                 return super().m_set_parameter(param_name, flag)
 
             return super().m_set_parameter(param_name, value)

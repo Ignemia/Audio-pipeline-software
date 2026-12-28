@@ -22,6 +22,7 @@ from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_filter_bank import EqFilterBank
 from src.dsp_nodes.eq.eq_node.utils import Eq_Publish_Telemetry
+from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
 from src.dsp_nodes.eq.eq_response_reporter import EqResponseReporter
 from src.dsp_nodes.eq.eq_settings import EqSettings
@@ -132,7 +133,11 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
                 return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
             canonical = parsed.m_get_data()
             stored = list(canonical) if isinstance(canonical, list) else canonical
-            self.__m_config.m_store(param_name, canonical)
+            known = param_name in EqParamKeys.ALL_KEYS  # other keys are kept by the base only
+            if known and not self.__m_config.m_store(param_name, canonical):
+                return ServiceResult.s_Err(
+                    f"Failed storing EQ parameter {param_name}", StatusCode.ERROR, False
+                )
             return super().m_set_parameter(param_name, stored)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -160,7 +165,10 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         try:
             result = super().m_set_sample_rate(sample_rate)
             if result.m_is_ok():
-                self.__m_bank.m_configure(self.m_sample_rate)
+                if not self.__m_bank.m_configure(self.m_sample_rate):
+                    return ServiceResult.s_Err(
+                        "EQ filters refused the sample rate", StatusCode.ERROR, False
+                    )
                 self.__m_request_design()
             return result
         except Exception as exc:
@@ -194,7 +202,8 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_prepare_resume(self) -> int:
         """Start cold after a bypass; there is no latency to fill."""
         try:
-            self.__m_bank.m_reset()
+            if not self.__m_bank.m_reset():
+                raise RuntimeError("EQ filters were not reset")
             return 0
         except Exception as exc:
             raise RuntimeError(f"EqNode resume failed: {exc}") from exc

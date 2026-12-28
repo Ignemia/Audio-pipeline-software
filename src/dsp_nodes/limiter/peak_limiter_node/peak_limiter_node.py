@@ -67,12 +67,17 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
         """Restore calibrated default parameters and configure SafetyLimiter."""
         try:
             self.__m_reaction_mode = LimiterReactionMode.FAST
-            self.__m_safety_limiter.m_set_ceiling_db(LimiterConstants.DEFAULT_CEILING_DB)
-            self.__m_safety_limiter.m_set_release_ms(LimiterConstants.DEFAULT_RELEASE_MS)
-            self.__m_safety_limiter.m_set_lookahead_ms(LimiterConstants.DEFAULT_LOOKAHEAD_MS)
-            self.__m_safety_limiter.m_set_hold_ms(LimiterConstants.DEFAULT_HOLD_MS)
-            self.__m_safety_limiter.m_set_true_peak(LimiterConstants.DEFAULT_TRUE_PEAK)
-            self.__m_safety_limiter.m_set_auto_release(LimiterConstants.DEFAULT_AUTO_RELEASE)
+            limiter = self.__m_safety_limiter
+            results: list[ServiceResult[float] | ServiceResult[bool]] = [
+                limiter.m_set_ceiling_db(LimiterConstants.DEFAULT_CEILING_DB),
+                limiter.m_set_release_ms(LimiterConstants.DEFAULT_RELEASE_MS),
+                limiter.m_set_lookahead_ms(LimiterConstants.DEFAULT_LOOKAHEAD_MS),
+                limiter.m_set_hold_ms(LimiterConstants.DEFAULT_HOLD_MS),
+                limiter.m_set_true_peak(LimiterConstants.DEFAULT_TRUE_PEAK),
+                limiter.m_set_auto_release(LimiterConstants.DEFAULT_AUTO_RELEASE),
+            ]
+            if any(result.m_is_err() for result in results):
+                return False
             self.m_parameters = {
                 LimiterParamKeys.CEILING: LimiterConstants.DEFAULT_CEILING_DB,
                 LimiterParamKeys.RELEASE: LimiterConstants.DEFAULT_RELEASE_MS,
@@ -239,9 +244,9 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
         """Restore calibrated default parameters and reset SafetyLimiter before hydration."""
         try:
             res = super().m_clear_parameters()
-            self.__m_init_default_parameters()
-            self.m_reset()
-            return res
+            restored = self.__m_init_default_parameters()
+            was_reset = self.m_reset()
+            return res and restored and was_reset
         except Exception:
             return False
         finally:
@@ -250,8 +255,9 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
     def m_reset(self) -> bool:
         """Reset SafetyLimiter delay, detector, smoother, and telemetry states."""
         try:
-            super().m_reset()
-            return self.__m_safety_limiter.m_reset()
+            base_ok = super().m_reset()
+            limiter_ok = self.__m_safety_limiter.m_reset()
+            return base_ok and limiter_ok
         except Exception:
             return False
         finally:
@@ -260,7 +266,8 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
     def m_prepare_resume(self) -> int:
         """Clear the lookahead and gain state from before a bypass; refill the lookahead."""
         try:
-            self.__m_safety_limiter.m_reset()
+            if not self.__m_safety_limiter.m_reset():
+                raise RuntimeError("SafetyLimiter was not reset")
             return self.m_get_latency_samples()
         except Exception as exc:
             raise RuntimeError(f"PeakLimiterNode resume failed: {exc}") from exc

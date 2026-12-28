@@ -78,8 +78,9 @@ class VirtualOutputNode(AudioNode):
     def __m_init_default_parameters(self) -> bool:
         """Initialize canonical master output parameters."""
         try:
-            self.__m_gain.m_restore_defaults()
-            self.__m_cap.m_restore_defaults()
+            restored = [self.__m_gain.m_restore_defaults(), self.__m_cap.m_restore_defaults()]
+            if not all(restored):
+                return False
             self.m_parameters[IoNodeParamKeys.DEST] = IoNodeConstants.DEFAULT_OUTPUT_DEST
             self.m_parameters[IoNodeParamKeys.GAIN] = self.__m_gain.m_get_gain_db()
             self.m_parameters[IoNodeParamKeys.OUTPUT_CAP] = self.__m_cap.m_get_cap_db()
@@ -128,9 +129,9 @@ class VirtualOutputNode(AudioNode):
         """Restore factory defaults cleanly prior to hydration or rollback."""
         try:
             res = super().m_clear_parameters()
-            self.__m_gain.m_restore_defaults()
-            self.__m_cap.m_restore_defaults()
-            return res
+            gain_ok = self.__m_gain.m_restore_defaults()
+            cap_ok = self.__m_cap.m_restore_defaults()
+            return res and gain_ok and cap_ok
         except Exception:
             return False
         finally:
@@ -188,7 +189,12 @@ class VirtualOutputNode(AudioNode):
                     return ServiceResult.s_Err(
                         smooth_res.m_get_message(), code=smooth_res.m_get_code(), data=False
                     )
-                self.__m_cap.m_set_smooth_ms(ms_val)
+                if not self.__m_cap.m_set_smooth_ms(ms_val):
+                    return ServiceResult.s_Err(
+                        "Output cap refused the smoothing time",
+                        code=StatusCode.ERROR,
+                        data=False,
+                    )
                 return super().m_set_parameter(param_name, ms_val)
 
             return super().m_set_parameter(param_name, value)
@@ -204,10 +210,10 @@ class VirtualOutputNode(AudioNode):
     def m_reset(self) -> bool:
         """Reset clip counter and snap smoothers cleanly."""
         try:
-            super().m_reset()
-            self.__m_gain.m_reset()
-            self.__m_cap.m_reset()
-            return True
+            base_ok = super().m_reset()
+            gain_ok = self.__m_gain.m_reset()
+            cap_ok = self.__m_cap.m_reset()
+            return base_ok and gain_ok and cap_ok
         except Exception:
             return False
         finally:

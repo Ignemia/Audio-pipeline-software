@@ -1,13 +1,19 @@
 """A math helper that reports failure on the audio path is a node fault, not a silent reuse."""
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import AudioNode, NodeConfigMode
 from src.dsp_math import BiquadSosCascade, DspUnitConverter, ParameterSmoother
-from src.dsp_nodes.compressor import CompressorNode
+from src.dsp_nodes.compressor import CompressorNode, CompressorSidechainFilter
 from src.dsp_nodes.eq import EqDesigner, EqFilterBank
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
+from src.dsp_nodes.limiter import PeakLimiterNode
+from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.virtual_output import VirtualOutputNode
+from src.dsp_output_controls import CeilingCap, GainStage, SafetyLimiter
 
 
 class TestNodeHelperFailures:
@@ -15,6 +21,35 @@ class TestNodeHelperFailures:
 
     BLOCK: int = 128
     LEVEL: float = 0.5
+
+    @pytest.mark.parametrize(
+        ("make_node", "part", "restore_step"),  # restore_step: what clearing asks of the part
+        [
+            (CompressorNode, CompressorSidechainFilter, "m_reset"),
+            (PeakLimiterNode, SafetyLimiter, "m_reset"),
+            (MicInputNode, GainStage, "m_restore_defaults"),
+            (VirtualOutputNode, CeilingCap, "m_restore_defaults"),
+        ],
+    )
+    def test_reset_reports_a_part_that_refused(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        make_node: Callable[[], AudioNode],
+        part: type,
+        restore_step: str,
+    ) -> None:
+        """A node does not claim a reset or a restore that one of its parts refused."""
+        try:
+            node = make_node()
+            assert node.m_reset() is True
+            monkeypatch.setattr(part, "m_reset", lambda *_args: False)
+            assert node.m_reset() is False
+            monkeypatch.setattr(part, restore_step, lambda *_args: False)
+            assert node.m_clear_parameters() is False
+        except Exception:
+            raise
+        finally:
+            pass
 
     @pytest.mark.parametrize(
         ("owner", "helper"),

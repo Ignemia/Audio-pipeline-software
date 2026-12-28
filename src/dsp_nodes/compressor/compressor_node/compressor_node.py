@@ -122,21 +122,25 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         """Reconfigure SC filter, detector, ballistics, and makeup target."""
         try:
             profile = self.__m_resolve_active_profile()
-            self.__m_sc_filter.m_configure(self.m_sample_rate, self.__m_cfg.m_sidechain_hpf_hz)
-            self.__m_detector.m_configure(
-                self.m_sample_rate, self.__m_cfg.m_detect_mode, self.__m_cfg.m_rms_window_ms
-            )
-            self.__m_ballistics.m_configure(
-                sample_rate=self.m_sample_rate,
-                attack_ms=profile.m_attack_ms,
-                release_ms=profile.m_release_ms,
-                auto_release=self.__m_cfg.m_auto_release,
-            )
-            self.__m_mk_smoother.m_set_target(
-                profile.m_makeup_db,
-                immediate=snap_makeup or (not self.__m_has_processed),
-            )
-            return True
+            results = [
+                self.__m_sc_filter.m_configure(
+                    self.m_sample_rate, self.__m_cfg.m_sidechain_hpf_hz
+                ),
+                self.__m_detector.m_configure(
+                    self.m_sample_rate, self.__m_cfg.m_detect_mode, self.__m_cfg.m_rms_window_ms
+                ),
+                self.__m_ballistics.m_configure(
+                    sample_rate=self.m_sample_rate,
+                    attack_ms=profile.m_attack_ms,
+                    release_ms=profile.m_release_ms,
+                    auto_release=self.__m_cfg.m_auto_release,
+                ),
+                self.__m_mk_smoother.m_set_target(
+                    profile.m_makeup_db,
+                    immediate=snap_makeup or (not self.__m_has_processed),
+                ),
+            ]
+            return all(results)
         except Exception:
             return False
         finally:
@@ -282,9 +286,9 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         """Restore calibrated default parameters and clear DSP state before hydration."""
         try:
             res = super().m_clear_parameters()
-            self.__m_init_default_parameters()
-            self.m_reset()
-            return res
+            restored = self.__m_init_default_parameters()
+            was_reset = self.m_reset()
+            return res and restored and was_reset
         except Exception:
             return False
         finally:
@@ -295,19 +299,16 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         try:
             base_ok = super().m_reset()
             self.__m_has_processed = False
-            self.__m_sc_filter.m_reset()
-            self.__m_detector.m_reset()
-            self.__m_ballistics.m_reset()
-            self.__m_clear_lookahead()
-            self.__m_lufs.m_reset()
+            history_ok = self.__m_reset_history()
+            meter_ok = self.__m_lufs.m_reset()
             profile = self.__m_resolve_active_profile()
-            self.__m_mk_smoother.m_reset(profile.m_makeup_db)
+            makeup_ok = self.__m_mk_smoother.m_reset(profile.m_makeup_db)
             idle_ok = Comp_Publish_Idle_Telemetry(
                 self.m_telemetry, profile, self.__m_lufs.m_get_momentary_lufs(),
                 self.__m_cfg.m_detect_mode, self.m_get_latency_samples(),
                 self.__m_cfg.m_auto_release,
             )
-            return base_ok and idle_ok
+            return base_ok and history_ok and meter_ok and makeup_ok and idle_ok
         except Exception:
             return False
         finally:
@@ -316,10 +317,8 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
     def m_prepare_resume(self) -> int:
         """Clear level history and lookahead; keep the loudness meter and makeup gain."""
         try:
-            self.__m_sc_filter.m_reset()
-            self.__m_detector.m_reset()
-            self.__m_ballistics.m_reset()
-            self.__m_clear_lookahead()
+            if not self.__m_reset_history():
+                raise RuntimeError("level history or lookahead was not cleared")
             return self.m_get_latency_samples()
         except Exception as exc:
             raise RuntimeError(f"CompressorNode resume failed: {exc}") from exc
@@ -332,6 +331,21 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             return self.m_clone_by_construction()
         except Exception as exc:
             raise RuntimeError(f"Failed cloning CompressorNode: {exc}") from exc
+        finally:
+            pass
+
+    def __m_reset_history(self) -> bool:
+        """Reset side-chain filter, detector, ballistics and lookahead; False if one refused."""
+        try:
+            results = [
+                self.__m_sc_filter.m_reset(),
+                self.__m_detector.m_reset(),
+                self.__m_ballistics.m_reset(),
+                self.__m_clear_lookahead(),
+            ]
+            return all(results)
+        except Exception:
+            return False
         finally:
             pass
 
