@@ -1,5 +1,6 @@
 """M09 AEC lifecycle, basic-mode override, telemetry state, and static UI contract tests."""
 
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -30,8 +31,20 @@ class TestM09AecLifecycleApi:
                 for p in sorted(src_dir.rglob(ext))
             )
 
+            # The card builds its element id from the node id, so read that rule from the sources.
+            card = (src_dir / "components" / "NodeCard.vue").read_text(encoding="utf-8")
+            assert ':id="toDomNodeId(meta.id)"' in card, "Card id is not built from the node id"
+            id_rule = re.search(
+                r"function toDomNodeId\(canonicalId: string\)[^}]*?"
+                r"return `(?P<prefix>[a-z-]*)\$\{canonicalId\.replace\(/_/g, '-'\)\}`;",
+                combined,
+            )
+            assert id_rule is not None, "Missing the toDomNodeId rule"
+            aec_id = NodeIds.AEC
+            assert f"{aec_id}: {{ id: '{aec_id}'" in combined, "Missing the echo canceller card"
+            assert id_rule.group("prefix") + aec_id.replace("_", "-") == "node-aec"
+
             for token in (
-                "node-aec",
                 "mon-btn-${meta.id}",
                 "stat-aec-erle",
                 "class AecEchoTestBurstPlayer",
