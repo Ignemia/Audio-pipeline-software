@@ -2,6 +2,8 @@
 import { computed } from 'vue';
 import { RaPillBadge } from '@shared/index';
 import MilestoneCard from '../components/MilestoneCard.vue';
+import RichText from '../components/RichText.vue';
+import { plainText } from '../components/richTextTokens';
 import type { DeckPageId, MilestoneDetail, PhaseSummary } from '../types/deck';
 
 const props = defineProps<{
@@ -27,15 +29,15 @@ const phaseMilestones = computed(() =>
   <div v-if="phase" class="ra-ctrl-stack">
     <div class="ra-flex-row ra-flex-row--between">
       <select class="ra-field-input ra-deck-select" aria-label="Phase" :value="phase.id" @change="emit('navigate', { page: 'phase', p: ($event.target as HTMLSelectElement).value })">
-        <option v-for="ph in phases" :key="ph.id" :value="ph.id">Phase {{ ph.number }}: {{ ph.title }}</option>
+        <option v-for="ph in phases" :key="ph.id" :value="ph.id">Phase {{ ph.number }}: {{ plainText(ph.title) }}</option>
       </select>
       <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'main' })">Back to Main Hub</button>
     </div>
 
     <section class="ra-deck-hero">
       <div>
-        <h2>Phase {{ phase.number }}: {{ phase.title }}</h2>
-        <p class="ra-deck-hero__goal">{{ phase.goal }}</p>
+        <h2>Phase {{ phase.number }}: <RichText :text="phase.title" /></h2>
+        <p class="ra-deck-hero__goal"><RichText :text="phase.goal" /></p>
       </div>
       <RaPillBadge :label="`${phase.done_count}/${phase.total_count} Milestones Complete`" tone="accent" />
     </section>

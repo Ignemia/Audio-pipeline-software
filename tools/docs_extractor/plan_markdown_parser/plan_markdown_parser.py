@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from tools.docs_extractor.extractor_constants import ExtractorConstants
+from tools.docs_extractor.plan_markdown_parser.utils import Plan_Plain_Text
 
 
 class PlanMarkdownParser:
@@ -73,8 +74,8 @@ class PlanMarkdownParser:
                 raw_status = m.group("status").strip()
                 norm = self.__m_normalize_status(raw_status)
                 status_by_label[label] = {
-                    "title": m.group("title").strip(),
-                    "focus": m.group("focus").strip(),
+                    "title": Plan_Plain_Text(m.group("title")),
+                    "focus": Plan_Plain_Text(m.group("focus")),
                     "status_label": raw_status,
                     "status": norm,
                 }
@@ -136,7 +137,7 @@ class PlanMarkdownParser:
                         {
                             "id": f"phase-{cur_phase_num}",
                             "number": cur_phase_num,
-                            "title": pm.group("title").strip(),
+                            "title": Plan_Plain_Text(pm.group("title")),
                             "goal": "",
                             "milestone_ids": [],
                             "done_count": 0,
@@ -149,7 +150,7 @@ class PlanMarkdownParser:
 
                 goal_match = self.__RE_GOAL.match(raw.strip())
                 if goal_match and phases and cur_milestone is None:
-                    phases[-1]["goal"] = goal_match.group("goal").strip()
+                    phases[-1]["goal"] = Plan_Plain_Text(goal_match.group("goal"))
                     continue
 
                 mm = self.__RE_MILESTONE.match(raw.strip())
@@ -160,7 +161,7 @@ class PlanMarkdownParser:
                         "id": label.lower(),
                         "label": label,
                         "phase_id": f"phase-{cur_phase_num}",
-                        "title": mm.group("title").strip(),
+                        "title": Plan_Plain_Text(mm.group("title")),
                         "focus": meta.get("focus", ""),
                         "status": meta.get("status", "pending"),
                         "status_label": meta.get("status_label", "Pending"),
@@ -176,7 +177,7 @@ class PlanMarkdownParser:
                 if tm and cur_milestone is not None:
                     cur_task = {
                         "id": tm.group("task_id").strip(),
-                        "title": tm.group("title").strip(),
+                        "title": Plan_Plain_Text(tm.group("title")),
                         "done": 0,
                         "total": 0,
                         "deliverables": [],
@@ -191,7 +192,7 @@ class PlanMarkdownParser:
                     checked = im.group("mark").lower() == "x"
                     deliv = cur_task["deliverables"]
                     if isinstance(deliv, list):
-                        deliv.append({"done": checked, "text": im.group("text").strip()})
+                        deliv.append({"done": checked, "text": Plan_Plain_Text(im.group("text"))})
                     cur_task["total"] = int(str(cur_task["total"])) + 1
                     if checked:
                         cur_task["done"] = int(str(cur_task["done"])) + 1

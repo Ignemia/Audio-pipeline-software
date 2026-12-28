@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RaPillBadge, type PillTone } from '@shared/index';
 import DeckProgressBar from '../components/DeckProgressBar.vue';
+import RichText from '../components/RichText.vue';
 import { encodeNavHash } from '../composables/useDeckRouter';
 import { DECK_TITLE } from '../deckTitle';
 import type { DeckMetadata, DeckPageId, PhaseSummary } from '../types/deck';
@@ -56,8 +57,8 @@ function phaseTone(phase: PhaseSummary): PillTone {
             :tone="phaseTone(phase)"
           />
         </div>
-        <h3>{{ phase.title }}</h3>
-        <p class="ra-text-dim">{{ phase.goal }}</p>
+        <h3><RichText :text="phase.title" no-links /></h3>
+        <p class="ra-text-dim"><RichText :text="phase.goal" no-links /></p>
         <DeckProgressBar :done="phase.done_count" :total="phase.total_count" />
       </a>
     </section>

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from tools.docs_extractor import PlanMarkdownParser
+from tools.docs_extractor.plan_markdown_parser.utils import Plan_Plain_Text
 
 YELLOW = "\U0001f7e1"
 GREEN = "\U0001f7e2"
@@ -94,6 +95,17 @@ class TestPlanMarkdownParser:
             phases = PlanMarkdownParser(tmp_path).m_parse_plan()["phases"]
             assert isinstance(phases, list)
             assert (phases[0]["title"], phases[0]["goal"]) == ("P", "A clear voice.")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_formulas_become_plain_characters_outside_code(self) -> None:
+        """A $...$ formula is turned into characters; a dollar inside a code span stays."""
+        try:
+            text = r"$5\text{ ms}$ fade, $\le 32$ and $45^\circ$ in `$HOME` $\to$ `$PATH`"
+            expected = "5 ms fade, \u2264 32 and 45\u00b0 in `$HOME` \u2192 `$PATH`"
+            assert Plan_Plain_Text(text) == expected
         except Exception:
             raise
         finally:

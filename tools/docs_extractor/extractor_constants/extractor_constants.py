@@ -28,6 +28,17 @@ class ExtractorConstants:
     STATUS_PROGRESS_KEYWORDS: tuple[str, ...] = ("Partial", "Review", "In Progress")
     STATUS_DONE_KEYWORDS: tuple[str, ...] = ("Completed", "Implemented")
 
+    FORMULA_SYMBOLS: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("\\leftrightarrow", "\u2194"),
+        ("\\rightarrow", "\u2192"),
+        ("\\to", "\u2192"),
+        ("\\le", "\u2264"),
+        ("\\tau", "\u03c4"),
+        ("^\\circ", "\u00b0"),
+        ("^1", "\u00b9"),
+        ("^2", "\u00b2"),
+    )
+
     LAYER_MAP: ClassVar[dict[str, str]] = {
         "src.common": "General Helpers",
         "src.win32": "Windows Calls",

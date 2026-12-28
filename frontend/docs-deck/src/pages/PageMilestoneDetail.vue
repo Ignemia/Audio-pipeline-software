@@ -2,6 +2,8 @@
 import { computed } from 'vue';
 import { RaPillBadge } from '@shared/index';
 import PlanView from '../components/PlanView.vue';
+import RichText from '../components/RichText.vue';
+import { plainText } from '../components/richTextTokens';
 import type { DecodedClass, DeckPageId, MilestoneDetail, MilestoneTabId } from '../types/deck';
 
 const props = defineProps<{
@@ -41,15 +43,15 @@ const milestone = computed(() =>
         :value="milestone.id"
         @change="emit('navigate', { page: 'milestone', m: ($event.target as HTMLSelectElement).value, tab: activeTab })"
       >
-        <option v-for="ms in milestones" :key="ms.id" :value="ms.id">{{ ms.label }}: {{ ms.title }}</option>
+        <option v-for="ms in milestones" :key="ms.id" :value="ms.id">{{ ms.label }}: {{ plainText(ms.title) }}</option>
       </select>
       <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'milestones' })">All Milestones</button>
     </div>
 
     <section class="ra-deck-hero">
       <div>
-        <h2>Milestone {{ milestone.label }} — {{ milestone.title }}</h2>
-        <p class="ra-text-dim ra-deck-hero__note">{{ milestone.focus }}</p>
+        <h2>Milestone {{ milestone.label }} — <RichText :text="milestone.title" /></h2>
+        <p class="ra-text-dim ra-deck-hero__note"><RichText :text="milestone.focus" /></p>
       </div>
       <RaPillBadge
         :label="`${milestone.done_tasks}/${milestone.total_tasks} Tasks Done`"
@@ -82,7 +84,7 @@ const milestone = computed(() =>
     <div v-else class="ra-deck-grid">
       <article v-for="task in milestone.tasks" :key="task.id" class="ra-deck-card">
         <div class="ra-flex-row ra-flex-row--between">
-          <strong>{{ task.id }}: {{ task.title }}</strong>
+          <strong>{{ task.id }}: <RichText :text="task.title" /></strong>
           <RaPillBadge
             :label="`${task.done}/${task.total}`"
             :tone="task.total > 0 && task.done === task.total ? 'ok' : 'neutral'"
@@ -95,7 +97,7 @@ const milestone = computed(() =>
             class="ra-task-list__item"
             :class="{ 'is-done': d.done }"
           >
-            {{ d.done ? '[x]' : '[ ]' }} {{ d.text }}
+            {{ d.done ? '[x]' : '[ ]' }} <RichText :text="d.text" />
           </li>
         </ul>
       </article>
