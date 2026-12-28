@@ -115,7 +115,7 @@ class TeacherJudge:
         Only the bias of that output moves. The training scenes decide.
         """
         try:
-            scenes = tuple(part[: self.SCENES] for part in self.__m_data.m_get("train"))
+            scenes = self.__m_data.m_take("train", slice(self.SCENES))
             best = genome
             for steps in (self.COARSE, self.FINE):
                 family = []

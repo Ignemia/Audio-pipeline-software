@@ -42,6 +42,7 @@ class GruGenerationTrainer:
     RUNNERS: str = "runners"  # command: another number of runners, sent to any of the runs
     SOUND_SCENES: int = 48  # on which the important units are found
     RESERVED: float = 0.4  # most of the card's memory this process may take
+    SCENES_SHARE: float = 0.5  # of that, for the training scenes; larger ones stay off the card
     THREADS: int = 6  # of the processor, for a GRU that trains there
     ROUND_SEEDS: int = 1000  # apart, so that no round repeats the random networks of another
 
@@ -80,7 +81,11 @@ class GruGenerationTrainer:
                 torch.set_num_threads(self.THREADS)
             elif GpuGovernor.s_Reserve(torch, self.RESERVED):
                 self.__m_governor = GpuGovernor()
-            data = FormantTensorData(self.__m_store, torch, self.__m_device)
+            most = float("inf")
+            if self.__m_governor is not None:
+                card = torch.cuda.get_device_properties(0).total_memory
+                most = card * self.RESERVED * self.SCENES_SHARE
+            data = FormantTensorData(self.__m_store, torch, self.__m_device, most=most)
             for line, folder in zip(self.__m_lines, self.__m_folders, strict=True):
                 seed = line.s_Seed(folder) + self.ROUND_SEEDS * line.s_Seed(folder.parent)
                 line.m_open(torch, data, seed)
@@ -88,7 +93,7 @@ class GruGenerationTrainer:
             if self.__m_governor is not None:
                 torch.cuda.empty_cache()
             judge = TeacherJudge(torch, data, TrainingRating.s_Load(self.__m_folders[0]))
-            sound = data.m_get("train")[0][: self.SOUND_SCENES].float()
+            sound = data.m_take("train", slice(self.SOUND_SCENES))[0]
             recombiner, joins = GruRecombiner(torch, judge, sound), self.__m_device != "cpu"
             pool: list[GruChild] = []
             plan = TrainingSettings.s_Load(self.__m_folders[0], "gru")

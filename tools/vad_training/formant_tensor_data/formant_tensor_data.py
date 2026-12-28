@@ -13,12 +13,14 @@ class FormantTensorData:
     """Each split is (features, labels, band targets); the scale comes from the training scenes."""
 
     def __init__(
-        self, store: FormantFeatureStore, torch: Any, device: str = "", near: bool = True
+        self, store: FormantFeatureStore, torch: Any, device: str = "", near: bool = True,
+        most: float = float("inf"),
     ) -> None:
         """Read both splits and move them to device, by default the graphics card if any.
 
         near=False leaves the training scenes in the computer's memory: that saves about a
-        gigabyte of the card for every run, and picking a few scenes there takes no time.
+        gigabyte of the card for every run, and picking a few scenes there takes no time. The
+        same happens when they are larger than most bytes. m_take serves both cases.
         """
         try:
             self.m_device: str = TorchModuleHost.s_Device(torch, device)
@@ -39,7 +41,8 @@ class FormantTensorData:
                 standard = ((features - mean) / std).astype(np.float16 if small else np.float32)
                 targets = Formant_Band_Targets(bands).astype(np.float32)
                 arrays = (standard, labels, targets)
-                place = self.m_device if near or split != "train" else "cpu"
+                fits = near and standard.nbytes <= most
+                place = self.m_device if fits or split != "train" else "cpu"
                 first, second, third = (torch.from_numpy(array).to(place) for array in arrays)
                 self.__m_splits[split] = (first, second, third)
         except Exception as exc:
@@ -53,5 +56,15 @@ class FormantTensorData:
             return self.__m_splits[split]
         except KeyError as exc:
             raise ValueError(f"there are no '{split}' scenes") from exc
+        finally:
+            pass
+
+    def m_take(self, split: str, pick: Any) -> tuple[Any, Any, Any]:
+        """Return the picked scenes on the device, their features in full precision."""
+        try:
+            features, labels, targets = (part[pick].to(self.m_device) for part in self.m_get(split))
+            return features.float(), labels, targets
+        except (IndexError, RuntimeError) as exc:
+            raise ValueError(f"these '{split}' scenes cannot be taken: {exc}") from exc
         finally:
             pass

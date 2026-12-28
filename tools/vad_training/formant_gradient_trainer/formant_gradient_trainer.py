@@ -352,7 +352,7 @@ class FormantGradientTrainer:
                 return None
             values = GruTailor.s_Deepen(torch, values, len(widths))
             step, best, chosen = plan.m_get("seed_step") / 100.0, float("inf"), values
-            scenes = tuple(part[: self.FIRST_SCENES] for part in self.__m_data.m_get("train"))
+            scenes = self.__m_data.m_take("train", slice(self.FIRST_SCENES))
             for number in range(int(plan.m_get("seeds"))):
                 family = Champion_Vary_Gru(torch, values, step) if number else values
                 answers = GruPlayer(torch, family, scenes[0].device).m_answers(scenes[0])
@@ -371,7 +371,7 @@ class FormantGradientTrainer:
             began, torch, plan = time.time(), self.__m_torch, self.__m_settings
             if self.__m_stack is None or self.__m_data is None or self.__m_judge is None:
                 raise ValueError("m_open comes first")
-            features, labels, _ = self.__m_data.m_get("train")
+            features = self.__m_data.m_get("train")[0]
             count = min(int(plan.m_get("scenes")), features.shape[0])
             pick = torch.randperm(features.shape[0])[:count].to(features.device)
             done, wanted = self.__m_step - self.__m_began, plan.m_get("steps")
@@ -380,12 +380,12 @@ class FormantGradientTrainer:
                     plan.m_get("learning_rate"), self.__m_step - self.__m_turned,
                     max(done / wanted, self.__m_pressed),
                 )
-            heard = features[pick].float()
+            heard, known, _ = self.__m_data.m_take("train", pick)
             heard = heard + plan.m_get("variation") * torch.randn_like(heard[:, :1])
             self.__m_stack.m_practise(True)
             losses = Teacher_Losses(torch, self.__m_judge.m_rule,
-                                    self.__m_stack.m_forward(heard)[None], labels[pick], False)
-            losses += self.__m_stack.m_job_loss(labels[pick], plan.m_get("trait_jobs") / 100)
+                                    self.__m_stack.m_forward(heard)[None], known, False)
+            losses += self.__m_stack.m_job_loss(known, plan.m_get("trait_jobs") / 100)
             self.__m_optimiser.zero_grad()
             self.__m_scaler.scale(losses.sum()).backward()
             self.__m_scaler.unscale_(self.__m_optimiser)
