@@ -6,34 +6,62 @@ import {
   deleteTake,
   getDurationSec,
   onReviewKeydown,
+  refreshTakes,
   releaseAudio,
   review,
   seekTo,
   selectTake,
+  setActiveTrack,
+  setVolume,
   toggleLoop,
   togglePlay,
 } from '../src/review/reviewController.ts';
 
 const calls: string[] = [];
-const activeSources: Array<{ loop: boolean; stopped: boolean; startOffset: number }> = [];
+/** A gain stage that keeps the value it was last set to and where it leads. */
+interface FakeGain {
+  gain: { value: number; setValueAtTime: (value: number) => void; setTargetAtTime: (value: number) => void };
+  next: FakeGain | null;
+  connect: (node: FakeGain) => void;
+}
+interface FakeSource {
+  buffer: { duration: number } | null;
+  loop: boolean;
+  stopped: boolean;
+  startOffset: number;
+  target: FakeGain | null;
+  onended: (() => void) | null;
+}
+const activeSources: FakeSource[] = [];
+let context: { currentTime: number }; // the one the controller made; a test moves its clock
+let frame: () => void = () => {}; // the frame the controller asked for last
 
 /** Just enough of the browser's audio for loading a take. */
 class FakeAudioContext {
   state = 'running';
   currentTime = 0;
   destination = {};
-  createGain(): object {
-    const gain = { value: 0, setValueAtTime: () => {}, setTargetAtTime: () => {} };
-    return { gain, connect: () => {} };
+  constructor() {
+    context = this;
+  }
+  createGain(): FakeGain {
+    const gain = {
+      value: 0,
+      setValueAtTime: (value: number) => { gain.value = value; },
+      setTargetAtTime: (value: number) => { gain.value = value; },
+    };
+    const stage: FakeGain = { gain, next: null, connect: (node) => { stage.next = node; } };
+    return stage;
   }
   createBufferSource(): object {
     const src = {
-      buffer: null as unknown,
+      buffer: null as { duration: number } | null,
       loop: false,
       stopped: false,
       startOffset: 0,
+      target: null as FakeGain | null,
       onended: null as (() => void) | null,
-      connect: () => {},
+      connect: (node: FakeGain) => { src.target = node; },
       start: (_when?: number, offset?: number) => {
         src.startOffset = offset ?? 0;
       },
@@ -64,7 +92,7 @@ const okResponse = (bytes: number): Response =>
 Object.assign(globalThis, {
   window: { AudioContext: FakeAudioContext },
   fetch: async () => okResponse(0),
-  requestAnimationFrame: () => 1,
+  requestAnimationFrame: (callback: () => void) => { frame = callback; return 1; },
   cancelAnimationFrame: () => {},
 });
 const TAKE = { recording_id: 'one', raw_audio_url: '/raw', processed_audio_url: '/proc' };
@@ -286,6 +314,130 @@ test('playback, seeking with clamping, and loop toggling stay synchronized', asy
     assert.equal(activeSources[1].stopped, true);
   } finally {
     review.isLooping = false;
+    releaseAudio();
+    globalThis.fetch = prevFetch;
+  }
+});
+
+const RAW_SEC = 10;
+const PROC_SEC = 12;
+const CLOCK_TOL_SEC = 1e-9;
+/** The raw and the processed track have different lengths, so a test can tell them apart. */
+const twoTracks = async (url: unknown): Promise<Response> => okResponse(String(url) === '/raw' ? RAW_SEC : PROC_SEC);
+/** The two sources of the playback that runs. */
+const playing = (): FakeSource[] => activeSources.filter((source) => !source.stopped);
+/** The lengths of the tracks that can be heard. */
+const audible = (): number[] => playing()
+  .filter((source) => source.target?.gain.value === 1)
+  .map((source) => source.buffer?.duration ?? 0);
+const near = (actual: number, expected: number): void => assert.ok(
+  Math.abs(actual - expected) < CLOCK_TOL_SEC, `${actual} s instead of ${expected} s`,
+);
+/** Press one of the keys of Compare. */
+const press = (key: string): void => onReviewKeydown({ key, code: '', target: null } as unknown as KeyboardEvent);
+/** Move the sound clock on to `elapsed` seconds after the start of the sound, and draw a frame. */
+function playFor(elapsed: number, startedAt: number): void {
+  context.currentTime = startedAt + START_DELAY_SEC + elapsed;
+  frame();
+}
+const START_DELAY_SEC = 0.015; // the controller starts both tracks this much later
+
+test('exactly the chosen track of the two is heard', async () => {
+  const prevFetch = globalThis.fetch;
+  try {
+    activeSources.length = 0;
+    review.activeTrack = RC.TRACK_B;
+    globalThis.fetch = twoTracks;
+    assert.equal(await selectTake(TAKE), true);
+    assert.equal(togglePlay(), true);
+    assert.equal(playing().length, 2);
+    assert.deepEqual(audible(), [PROC_SEC]);
+    press('a');
+    assert.deepEqual(audible(), [RAW_SEC]);
+    press('b');
+    assert.deepEqual(audible(), [PROC_SEC]);
+    press('t');
+    assert.deepEqual(audible(), [RAW_SEC]);
+    togglePlay();
+    setActiveTrack(RC.TRACK_B); // chosen while paused
+    togglePlay();
+    assert.deepEqual(audible(), [PROC_SEC]);
+  } finally {
+    releaseAudio();
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('the position follows the sound clock, goes round with Loop and ends without it', async () => {
+  const prevFetch = globalThis.fetch;
+  try {
+    activeSources.length = 0;
+    review.isLooping = false;
+    globalThis.fetch = twoTracks;
+    assert.equal(await selectTake(TAKE), true);
+    assert.equal(getDurationSec(), RAW_SEC, 'the shorter track sets the length');
+    seekTo(2);
+    let startedAt = context.currentTime;
+    togglePlay();
+    playFor(3, startedAt);
+    near(review.positionSec, 5);
+    togglePlay();
+    near(review.positionSec, 5);
+    startedAt = context.currentTime;
+    togglePlay();
+    assert.deepEqual(playing().map((source) => source.startOffset.toFixed(3)), ['5.000', '5.000']);
+    playFor(20, startedAt);
+    near(review.positionSec, RAW_SEC);
+    playing()[0].onended?.();
+    assert.equal(review.isPlaying, false);
+    assert.equal(review.positionSec, 0);
+
+    toggleLoop();
+    startedAt = context.currentTime;
+    togglePlay();
+    playFor(RAW_SEC + 4, startedAt);
+    near(review.positionSec, 4);
+  } finally {
+    review.isLooping = false;
+    releaseAudio();
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('the volume reaches the sound output', async () => {
+  const prevFetch = globalThis.fetch;
+  try {
+    activeSources.length = 0;
+    globalThis.fetch = twoTracks;
+    await selectTake(TAKE);
+    togglePlay();
+    const master = playing()[0].target?.next;
+    assert.equal(master?.gain.value, 1);
+    setVolume('0.25');
+    assert.equal(review.volume, '0.25');
+    assert.equal(master?.gain.value, 0.25);
+  } finally {
+    setVolume('1.0');
+    releaseAudio();
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('a refresh that gets no answer says so and keeps the takes', async () => {
+  const prevFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = twoTracks;
+    await selectTake(TAKE);
+    review.takes = [TAKE] as never;
+    globalThis.fetch = async () => { throw new Error('no answer'); };
+    assert.equal(await refreshTakes(), false);
+    assert.equal(review.loadError, true);
+    assert.equal(review.takes.length, 1);
+    assert.equal(review.selectedTake?.recording_id, TAKE.recording_id);
+    assert.equal(getDurationSec(), RAW_SEC);
+  } finally {
+    review.takes = [];
+    review.loadError = false;
     releaseAudio();
     globalThis.fetch = prevFetch;
   }
