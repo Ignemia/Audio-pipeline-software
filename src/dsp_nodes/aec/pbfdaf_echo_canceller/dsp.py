@@ -7,7 +7,7 @@ from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
 def Aec_Project_Non_Amplifying(
-    mic_128: np.ndarray,
+    mic_hop: np.ndarray,
     echo_fg: np.ndarray,
     err_fg: np.ndarray,
     e_err_fg: float,
@@ -24,16 +24,16 @@ def Aec_Project_Non_Amplifying(
             return True
         echo_pow = float(np.dot(echo_fg, echo_fg))
         if echo_pow > DspPrimitiveConstants.EPSILON:
-            beta = float(np.dot(mic_128[:blk], echo_fg)) / echo_pow
+            beta = float(np.dot(mic_hop[:blk], echo_fg)) / echo_pow
             beta = max(DspConstants.ZERO, min(DspConstants.UNITY, beta))
         else:
             beta = DspConstants.ZERO
         if beta <= DspConstants.ZERO:
-            np.copyto(err_out[:blk], mic_128[:blk], casting="unsafe")
+            np.copyto(err_out[:blk], mic_hop[:blk], casting="unsafe")
             echo_out[:blk] = DspConstants.ZERO
         else:
             scaled_echo = (echo_fg * np.float32(beta)).astype(np.float32, copy=False)
-            np.subtract(mic_128[:blk], scaled_echo, out=err_out[:blk])
+            np.subtract(mic_hop[:blk], scaled_echo, out=err_out[:blk])
             np.copyto(echo_out[:blk], scaled_echo, casting="unsafe")
         return True
     except Exception:

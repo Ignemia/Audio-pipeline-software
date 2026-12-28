@@ -289,7 +289,7 @@ class SpectralPostFilterService:
         finally:
             pass
 
-    def __m_process_128_hop(
+    def __m_process_hop(
         self,
         err_hop: np.ndarray,
         echo_hop: np.ndarray,
@@ -458,7 +458,7 @@ class SpectralPostFilterService:
 
             hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
             if n == hop:
-                return self.__m_process_128_hop(
+                return self.__m_process_hop(
                     err_blk,
                     echo_est,
                     aec_active,
@@ -476,7 +476,7 @@ class SpectralPostFilterService:
                     if aligned_ref is not None and aligned_ref.shape[0] >= offset + hop
                     else None
                 )
-                last_red = self.__m_process_128_hop(
+                last_red = self.__m_process_hop(
                     err_blk[offset : offset + hop],
                     echo_est[offset : offset + hop],
                     aec_active,

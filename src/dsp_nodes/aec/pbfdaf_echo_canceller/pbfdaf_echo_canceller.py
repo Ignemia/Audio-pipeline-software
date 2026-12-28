@@ -283,10 +283,10 @@ class PbfdafEchoCanceller:
         finally:
             pass
 
-    def __m_process_128_frame(
+    def __m_process_hop(
         self,
-        mic_128: np.ndarray,
-        ref_128: np.ndarray,
+        mic_hop: np.ndarray,
+        ref_hop: np.ndarray,
         step_size: float,
         alpha_dtd: float,
         divergence_guard: bool,
@@ -302,7 +302,7 @@ class PbfdafEchoCanceller:
             p_count = self.__m_partitions
 
             self.__m_ref_overlap[:blk] = self.__m_ref_overlap[blk:]
-            self.__m_ref_overlap[blk:] = ref_128[:blk]
+            self.__m_ref_overlap[blk:] = ref_hop[:blk]
             x_spec = FftEngine.s_Rfft(self.__m_ref_overlap, n=n_fft).astype(
                 np.complex64, copy=False
             )
@@ -321,17 +321,17 @@ class PbfdafEchoCanceller:
             )
             if dtd is not None:
                 alpha_dtd = dtd.m_evaluate(
-                    mic_blk=mic_128[:blk],
-                    ref_blk=ref_128[:blk],
+                    mic_blk=mic_hop[:blk],
+                    ref_blk=ref_hop[:blk],
                     echo_est_blk=echo_fg,
                     has_ref=has_ref,
                     erle_db=self.__m_erle_db,
                 )
 
-            err_fg = mic_128[:blk] - echo_fg
-            err_bg = mic_128[:blk] - echo_bg
-            e_mic = LevelMeter.s_Power(mic_128[:blk])
-            e_ref = LevelMeter.s_Power(ref_128[:blk])
+            err_fg = mic_hop[:blk] - echo_fg
+            err_bg = mic_hop[:blk] - echo_bg
+            e_mic = LevelMeter.s_Power(mic_hop[:blk])
+            e_ref = LevelMeter.s_Power(ref_hop[:blk])
             e_err_fg = LevelMeter.s_Power(err_fg)
             e_err_bg = LevelMeter.s_Power(err_bg)
 
@@ -417,7 +417,7 @@ class PbfdafEchoCanceller:
                 self.__m_promote_streak = 0
 
             Aec_Project_Non_Amplifying(
-                mic_128, echo_fg, err_fg, e_err_fg, e_mic, err_out, echo_out, blk
+                mic_hop, echo_fg, err_fg, e_err_fg, e_mic, err_out, echo_out, blk
             )
 
             if (
@@ -454,7 +454,7 @@ class PbfdafEchoCanceller:
             n = int(mic_blk.shape[0])
             blk = AecConstants.PBFDAF_BLOCK_SIZE
             if n == blk:
-                return self.__m_process_128_frame(
+                return self.__m_process_hop(
                     mic_blk,
                     aligned_ref,
                     step_size,
@@ -469,7 +469,7 @@ class PbfdafEchoCanceller:
             offset = 0
             last_erle = self.__m_erle_db
             while offset + blk <= n:
-                last_erle = self.__m_process_128_frame(
+                last_erle = self.__m_process_hop(
                     mic_blk[offset : offset + blk],
                     aligned_ref[offset : offset + blk],
                     step_size,

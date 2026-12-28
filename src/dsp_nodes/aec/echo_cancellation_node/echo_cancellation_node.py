@@ -355,14 +355,14 @@ class EchoCancellationNode(
         finally:
             pass
 
-    def __m_run_128_hop_pipeline(
+    def __m_run_hop_pipeline(
         self,
-        mic_128: np.ndarray,
-        ref_128: np.ndarray,
-        aligned_128: np.ndarray,
-        err_128: np.ndarray,
-        echo_128: np.ndarray,
-        out_128: np.ndarray,
+        mic_hop: np.ndarray,
+        ref_hop: np.ndarray,
+        aligned_hop: np.ndarray,
+        error_hop: np.ndarray,
+        echo_hop: np.ndarray,
+        out_hop: np.ndarray,
         aec_on: bool,
     ) -> tuple[float, float]:
         """Run one 128-sample hop through GCC-PHAT, DTD, PBFDAF, and Wiener post-filter."""
@@ -371,9 +371,9 @@ class EchoCancellationNode(
             if aec_on:
                 tail_spl = self.__m_pbfdaf.m_get_partitions() * AecConstants.PBFDAF_BLOCK_SIZE
                 self.__m_delay_est.m_push_and_align(
-                    ref_in=ref_128,
-                    mic_in=mic_128,
-                    aligned_out=aligned_128,
+                    ref_in=ref_hop,
+                    mic_in=mic_hop,
+                    aligned_out=aligned_hop,
                     manual_ms=self.__m_cfg.m_manual_delay_ms,
                     auto_mode=(self.__m_cfg.m_delay_mode == AecDelayMode.AUTO),
                     current_erle_db=self.__m_pbfdaf.m_get_erle_db(),
@@ -386,30 +386,30 @@ class EchoCancellationNode(
                     self.__m_pbfdaf.m_reset()
                     self.__m_dtd.m_reset()
                     self.__m_post.m_notify_linear_reset()
-                    echo_128.fill(DspConstants.ZERO)
+                    echo_hop.fill(DspConstants.ZERO)
                 erle_db = self.__m_pbfdaf.m_process_block(
-                    mic_blk=mic_128,
-                    aligned_ref=aligned_128,
+                    mic_blk=mic_hop,
+                    aligned_ref=aligned_hop,
                     step_size=self.__m_cfg.m_step_size,
                     alpha_dtd=AecConstants.DTD_MAX_ALPHA,
                     divergence_guard=self.__m_cfg.m_divergence_guard,
-                    err_out=err_128,
-                    echo_out=echo_128,
+                    err_out=error_hop,
+                    echo_out=echo_hop,
                     dtd=self.__m_dtd,
                     has_ref=self.__m_ref_active,
                 )
             else:
-                np.copyto(err_128, mic_128, casting="unsafe")
-                echo_128.fill(DspConstants.ZERO)
+                np.copyto(error_hop, mic_hop, casting="unsafe")
+                echo_hop.fill(DspConstants.ZERO)
 
             derev_db = self.__m_post.m_process_block(
-                err_blk=err_128,
-                echo_est=echo_128,
+                err_blk=error_hop,
+                echo_est=echo_hop,
                 aec_active=(aec_on and self.__m_ref_active),
-                out_blk=out_128,
+                out_blk=out_hop,
                 stft_required=aec_on,
                 dtd_active=self.__m_dtd.m_is_double_talk(),
-                aligned_ref=(aligned_128 if aec_on else None),
+                aligned_ref=(aligned_hop if aec_on else None),
                 linear_erle_db=erle_db,
                 keep_path=self.__m_is_fading_out,
             )
@@ -462,10 +462,10 @@ class EchoCancellationNode(
             hop = AecConstants.PBFDAF_BLOCK_SIZE
             self.__m_is_framed = n != hop or not self.__m_framer.m_is_clean_aligned()
             if not self.__m_is_framed:
-                erle_db, derev_db = self.__m_run_128_hop_pipeline(
-                    mic_128=self.__m_mic_clean[:hop], ref_128=ref_slice[:hop],
-                    aligned_128=self.__m_hop_aligned, err_128=self.__m_hop_err,
-                    echo_128=self.__m_hop_echo, out_128=self.__m_out_buf[:hop], aec_on=aec_on,
+                erle_db, derev_db = self.__m_run_hop_pipeline(
+                    mic_hop=self.__m_mic_clean[:hop], ref_hop=ref_slice[:hop],
+                    aligned_hop=self.__m_hop_aligned, error_hop=self.__m_hop_err,
+                    echo_hop=self.__m_hop_echo, out_hop=self.__m_out_buf[:hop], aec_on=aec_on,
                 )
             else:
                 erle_db, derev_db = Aec_Held_Db(self.__m_pbfdaf, self.__m_post, aec_on, derev_on)
@@ -477,10 +477,10 @@ class EchoCancellationNode(
                     )
                     while self.__m_framer.m_has_hop():
                         self.__m_framer.m_pop_hop_pair(self.__m_hop_mic, self.__m_hop_ref)
-                        erle_db, derev_db = self.__m_run_128_hop_pipeline(
-                            mic_128=self.__m_hop_mic, ref_128=self.__m_hop_ref,
-                            aligned_128=self.__m_hop_aligned, err_128=self.__m_hop_err,
-                            echo_128=self.__m_hop_echo, out_128=self.__m_hop_out, aec_on=aec_on,
+                        erle_db, derev_db = self.__m_run_hop_pipeline(
+                            mic_hop=self.__m_hop_mic, ref_hop=self.__m_hop_ref,
+                            aligned_hop=self.__m_hop_aligned, error_hop=self.__m_hop_err,
+                            echo_hop=self.__m_hop_echo, out_hop=self.__m_hop_out, aec_on=aec_on,
                         )
                         if self.__m_framer.m_push_output_hop(self.__m_hop_out) != hop:
                             raise RuntimeError(AecConstants.MSG_HOP_QUEUE_LOSS)
