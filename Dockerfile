@@ -2,14 +2,10 @@
 # Multi-stage image: `base` (runtime deps) -> `test` (pytest env) / `runtime` (headless app).
 #
 # All dependencies are installed into a virtual environment at /opt/venv (put first on PATH).
-# onnxruntime (speech detection and noise removal models) is installed by default to match requirements.txt;
-# build with --build-arg INSTALL_AI=false for a lean image without it (heuristic detector, no AI denoise).
 
 ARG PYTHON_VERSION=3.12
 
 FROM python:${PYTHON_VERSION}-slim AS base
-
-ARG INSTALL_AI=true
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -25,21 +21,18 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY requirements.txt requirements-dev.txt ./
+COPY requirements.txt ./
 RUN python -m venv "$VIRTUAL_ENV" \
     && pip install --upgrade pip \
-    && if [ "$INSTALL_AI" = "true" ]; then \
-        pip install -r requirements.txt; \
-    else \
-        grep -v -E '^onnxruntime' requirements.txt > /tmp/requirements.lean.txt \
-        && pip install -r /tmp/requirements.lean.txt; \
-    fi
+    && pip install -r requirements.txt
 
 # ---------------------------------------------------------------------------
 # Test environment: dev tooling + sources + tests. Default command runs the suite.
 # ---------------------------------------------------------------------------
 FROM base AS test
 
+# Copied here, so a changed development package does not rebuild the app image.
+COPY requirements-dev.txt ./
 RUN pip install -r requirements-dev.txt
 
 COPY . .
