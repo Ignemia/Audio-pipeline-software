@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from src.api.model_download_constants import ModelDownloadConstants
-from src.api.model_download_service.enums import ModelDownloadState
+from src.api.model_download_record import ModelDownloadRecord, ModelDownloadState
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     ModelAssetCatalog,
@@ -42,9 +42,7 @@ class ModelDownloadService:
             self.__m_locator: ModelAssetLocator = ModelAssetLocator()
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_thread: threading.Thread | None = None
-            self.__m_states: dict[str, ModelDownloadState] = {}
-            self.__m_errors: dict[str, str] = {}
-            self.__m_loaded: set[str] = set()
+            self.__m_records: dict[str, ModelDownloadRecord] = {}
         except Exception:
             raise
         finally:
@@ -73,11 +71,12 @@ class ModelDownloadService:
             if model_id != ModelAssetId.SILERO.value and self.__m_fetch_spec_file is None:
                 return ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, False)
             with self.__m_lock:
-                if ModelDownloadState.RUNNING in self.__m_states.values():
+                if any(
+                    record.m_state == ModelDownloadState.RUNNING
+                    for record in self.__m_records.values()
+                ):
                     return ServiceResult.s_Err(self.MSG_RUNNING, StatusCode.CONFLICT, False)
-                self.__m_states[model_id] = ModelDownloadState.RUNNING
-                self.__m_errors[model_id] = ""
-                self.__m_loaded.discard(model_id)
+                self.__m_records[model_id] = ModelDownloadRecord(ModelDownloadState.RUNNING)
                 self.__m_thread = threading.Thread(
                     target=self.__m_run,
                     args=(spec,),
@@ -88,8 +87,9 @@ class ModelDownloadService:
             return ServiceResult.s_Ok(True, self.MSG_STARTED)
         except Exception as exc:
             with self.__m_lock:
-                self.__m_states[model_id] = ModelDownloadState.FAILED
-                self.__m_errors[model_id] = str(exc)
+                self.__m_records[model_id] = ModelDownloadRecord(
+                    ModelDownloadState.FAILED, str(exc)
+                )
             return ServiceResult.s_Err(
                 f"Model download start failed: {exc}", StatusCode.ERROR, False
             )
@@ -110,21 +110,24 @@ class ModelDownloadService:
             reload_res = None
             if res.m_is_ok() and model_id == ModelAssetId.SILERO.value:
                 reload_res = self.__m_reload()
+            if res.m_is_err():
+                record = ModelDownloadRecord(ModelDownloadState.FAILED, res.m_get_message())
+            elif reload_res is None:
+                record = ModelDownloadRecord(ModelDownloadState.DONE)
+            else:
+                record = ModelDownloadRecord(
+                    ModelDownloadState.DONE,
+                    "" if reload_res.m_is_ok() else reload_res.m_get_message(),
+                    reload_res.m_is_ok(),
+                )
             with self.__m_lock:
-                if res.m_is_err():
-                    self.__m_states[model_id] = ModelDownloadState.FAILED
-                    self.__m_errors[model_id] = res.m_get_message()
-                else:
-                    self.__m_states[model_id] = ModelDownloadState.DONE
-                    if reload_res is not None and reload_res.m_is_ok():
-                        self.__m_loaded.add(model_id)
-                    elif reload_res is not None:
-                        self.__m_errors[model_id] = reload_res.m_get_message()
+                self.__m_records[model_id] = record
             return res.m_is_ok()
         except Exception as exc:
             with self.__m_lock:
-                self.__m_states[model_id] = ModelDownloadState.FAILED
-                self.__m_errors[model_id] = str(exc)
+                self.__m_records[model_id] = ModelDownloadRecord(
+                    ModelDownloadState.FAILED, str(exc)
+                )
             return False
         finally:
             pass
@@ -174,17 +177,15 @@ class ModelDownloadService:
             present = path.is_file()
             sha_ok = present and self.__m_locator.m_resolve(spec, str(path)).m_is_ok()
             with self.__m_lock:
-                state = self.__m_states.get(model_id, ModelDownloadState.IDLE)
-                error = self.__m_errors.get(model_id, "")
-                loaded = model_id in self.__m_loaded
+                record = self.__m_records.get(model_id, ModelDownloadRecord())
             return {
                 **spec.m_to_dict(),
-                "state": state.value,
+                "state": record.m_state.value,
                 "present": present,
                 "sha256_ok": sha_ok,
                 "size_bytes": path.stat().st_size if present else 0,
-                "error": error,
-                "loaded": loaded,
+                "error": record.m_error,
+                "loaded": record.m_is_loaded,
                 "path": str(path),
             }
         except Exception:
