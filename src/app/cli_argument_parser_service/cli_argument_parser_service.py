@@ -110,6 +110,8 @@ class CliArgumentParserService:
 
             try:
                 parsed = parser.parse_args(args)
+                if not HttpServerConstants.MIN_PORT <= parsed.http <= HttpServerConstants.MAX_PORT:
+                    parser.error(LauncherConstants.MSG_PORT_RANGE.format(port=parsed.http))
                 cfg_dir = Path(parsed.config_dir) if parsed.config_dir else None
                 dbg_dir = Path(parsed.debug_dir) if parsed.debug_dir else None
                 env_mode = (

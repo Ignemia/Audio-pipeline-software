@@ -28,6 +28,17 @@ class TestCliArgumentParserService:
         finally:
             pass
 
+    @pytest.mark.parametrize("port", ["-1", "65536"])
+    def test_port_outside_the_range_is_refused(self, port: str) -> None:
+        """The parser names a port that cannot exist as a usage error."""
+        try:
+            res = CliArgumentParserService.s_ParseArguments(["-w", port])
+            assert res.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_short_form_flags(self) -> None:
         """Verify -w (http port), -hh (host), and -hl (headless) flag aliases."""
         try:

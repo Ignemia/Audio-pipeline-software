@@ -159,10 +159,12 @@ class HttpControlServerService:
                 f"HTTP Server successfully started at {self.m_get_server_url()} "
                 f"serving {self.__m_webapp_dir}",
             )
-        except OSError as exc:
+        except Exception as exc:  # also OverflowError for a port outside the range
             if self.__m_spectrum_stream is not None:
                 self.__m_spectrum_stream.m_stop()
             if self.__m_server is not None:
+                if self.__m_thread is not None and self.__m_thread.is_alive():
+                    self.__m_server.shutdown()
                 self.__m_server.server_close()
                 self.__m_server = None
             self.__m_status = HttpServerStatus.ERROR

@@ -17,6 +17,17 @@ class TestHttpServerStatusAndMime:
         finally:
             pass
 
+    def test_port_outside_the_range_ends_in_error(self) -> None:
+        """A port that cannot exist is a failed start, not a server left starting."""
+        try:
+            server = HttpControlServerService(port=70000)
+            assert server.m_start().m_is_err()
+            assert server.m_get_status() == HttpServerStatus.ERROR
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_mime_type_resolution(self) -> None:
         """Verify authoritative MIME mappings for web assets."""
         try:

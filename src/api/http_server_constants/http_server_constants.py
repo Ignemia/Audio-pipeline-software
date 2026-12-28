@@ -8,6 +8,8 @@ class HttpServerConstants:
 
     DEFAULT_HOST: str = "127.0.0.1"
     DEFAULT_PORT: int = 8765
+    MIN_PORT: int = 0  # the system picks a free port
+    MAX_PORT: int = 65535
     KEEP_ALIVE_TIMEOUT_SECONDS: float = 15.0
     MIN_KEEP_ALIVE_TIMEOUT_SECONDS: float = 0.05
     SHUTDOWN_TIMEOUT_SECONDS: float = 2.0
