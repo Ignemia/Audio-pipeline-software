@@ -37,9 +37,7 @@ class TestDspPrimitives:
             dst = np.zeros_like(src)
             scrubbed = DspUnitConverter.s_SanitizeInto(src, dst)
             assert scrubbed == 3
-            np.testing.assert_allclose(
-                dst, np.array([0.25, 0.0, 0.0, 0.0, -0.5], dtype=np.float32)
-            )
+            np.testing.assert_allclose(dst, np.array([0.25, 0.0, 0.0, 0.0, -0.5], dtype=np.float32))
         except Exception:
             raise
         finally:
@@ -75,18 +73,18 @@ class TestDspPrimitives:
     def test_parameter_smoother_zipper_free_ramp_and_instant_mode(self) -> None:
         """Verify smooth parameter ramping and instant zero-ms jump behavior."""
         try:
-            sm = ParameterSmoother(initial_value=1.0, sample_rate=48000, smooth_ms=5.0)
-            sm.m_set_target(2.0, immediate=False)
+            smoother = ParameterSmoother(initial_value=1.0, sample_rate=48000, smooth_ms=5.0)
+            smoother.m_set_target(2.0, immediate=False)
             out = np.zeros(128, dtype=np.float32)
-            assert sm.m_fill_ramp(out, 128) is True
+            assert smoother.m_fill_ramp(out, 128) is True
             diffs = np.diff(out)
             assert np.all(diffs >= 0.0)
             assert float(np.max(diffs)) < 0.01
             assert 1.3 < float(out[-1]) < 2.0
 
-            sm.m_configure(48000, 0.0)
-            sm.m_set_target(0.25, immediate=False)
-            assert sm.m_fill_ramp(out, 128) is True
+            smoother.m_configure(48000, 0.0)
+            smoother.m_set_target(0.25, immediate=False)
+            assert smoother.m_fill_ramp(out, 128) is True
             np.testing.assert_allclose(out, 0.25, atol=1e-6)
         except Exception:
             raise
@@ -96,14 +94,14 @@ class TestDspPrimitives:
     def test_circular_delay_line_alignment_across_wraparound(self) -> None:
         """Verify circular delay line read/write stays sample-exact across wraparound."""
         try:
-            dl = CircularDelayLine(max_delay_samples=200)
+            delay_line = CircularDelayLine(max_delay_samples=200)
             out = np.zeros(64, dtype=np.float32)
             imp = np.zeros(64, dtype=np.float32)
             imp[10] = 0.75
-            dl.m_write_and_read(imp, out, delay_samples=64)
+            delay_line.m_write_and_read(imp, out, delay_samples=64)
             np.testing.assert_allclose(out, 0.0, atol=1e-6)
             zeros = np.zeros(64, dtype=np.float32)
-            dl.m_write_and_read(zeros, out, delay_samples=64)
+            delay_line.m_write_and_read(zeros, out, delay_samples=64)
             assert abs(float(out[10]) - 0.75) < 1e-6
         except Exception:
             raise
@@ -113,14 +111,14 @@ class TestDspPrimitives:
     def test_dc_blocker_removes_dc_and_preserves_1khz_sine(self) -> None:
         """Verify DC blocker removes offset while passing 1 kHz audio cleanly."""
         try:
-            dc = DcBlockerFilter(sample_rate=48000, cutoff_hz=5.0)
+            dc_blocker = DcBlockerFilter(sample_rate=48000, cutoff_hz=5.0)
             t = np.arange(24000, dtype=np.float32) / 48000.0
             tone = (0.4 + 0.25 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
             out = np.zeros(128, dtype=np.float32)
             tail_blocks: list[np.ndarray] = []
             for idx in range(0, len(tone), 128):
                 blk = tone[idx : idx + 128]
-                dc.m_process_into(blk, out[: len(blk)])
+                dc_blocker.m_process_into(blk, out[: len(blk)])
                 if idx >= 18000:
                     tail_blocks.append(out[: len(blk)].copy())
             tail = np.concatenate(tail_blocks)

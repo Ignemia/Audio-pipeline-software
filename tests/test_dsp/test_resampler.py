@@ -13,13 +13,13 @@ class TestStreamingResampler:
     def test_identity_48k_to_48k_is_passthrough(self) -> None:
         """Verify matched sample rates enable zero-delay identity passthrough."""
         try:
-            rs = StreamingResampler(src_rate=48000, dst_rate=48000)
-            assert rs.m_is_identity() is True
-            assert rs.m_get_ratio() == (1, 1)
-            assert rs.m_get_group_delay_samples() == 0.0
+            resampler = StreamingResampler(src_rate=48000, dst_rate=48000)
+            assert resampler.m_is_identity() is True
+            assert resampler.m_get_ratio() == (1, 1)
+            assert resampler.m_get_group_delay_samples() == 0.0
 
             sig = np.linspace(-0.5, 0.5, 128, dtype=np.float32)
-            out = rs.m_process(sig)
+            out = resampler.m_process(sig)
             np.testing.assert_array_equal(out, sig)
         except Exception:
             raise
@@ -29,8 +29,8 @@ class TestStreamingResampler:
     def test_invalid_sample_rate_rejected(self) -> None:
         """Verify out-of-range source rates return an error result."""
         try:
-            rs = StreamingResampler()
-            res = rs.m_configure(src_rate=1000, dst_rate=48000)
+            resampler = StreamingResampler()
+            res = resampler.m_configure(src_rate=1000, dst_rate=48000)
             assert res.m_is_err()
         except Exception:
             raise
@@ -40,9 +40,9 @@ class TestStreamingResampler:
     def test_16k_to_48k_streaming_sine_continuity(self) -> None:
         """Verify 3x rational upsampling preserves amplitude and 1 kHz peak frequency."""
         try:
-            rs = StreamingResampler(src_rate=16000, dst_rate=48000)
-            assert rs.m_is_identity() is False
-            assert rs.m_get_ratio() == (3, 1)
+            resampler = StreamingResampler(src_rate=16000, dst_rate=48000)
+            assert resampler.m_is_identity() is False
+            assert resampler.m_get_ratio() == (3, 1)
 
             freq = 1000.0
             total_in = 1600
@@ -51,7 +51,7 @@ class TestStreamingResampler:
 
             chunks: list[np.ndarray] = []
             for idx in range(0, total_in, 128):
-                chunks.append(rs.m_process(sine_in[idx : idx + 128]))
+                chunks.append(resampler.m_process(sine_in[idx : idx + 128]))
             out = np.concatenate(chunks)
 
             assert out.dtype == np.float32
@@ -71,21 +71,21 @@ class TestStreamingResampler:
     def test_44100_to_48000_dc_and_sine_seamless_chunks(self) -> None:
         """Verify 44.1k->48k polyphase branch normalization preserves DC and slope continuity."""
         try:
-            rs = StreamingResampler(src_rate=44100, dst_rate=48000)
-            assert rs.m_get_ratio() == (160, 147)
+            resampler = StreamingResampler(src_rate=44100, dst_rate=48000)
+            assert resampler.m_get_ratio() == (160, 147)
 
             dc_in = np.full(1024, 0.5, dtype=np.float32)
-            dc_chunks = [rs.m_process(dc_in[i : i + 128]) for i in range(0, 1024, 128)]
+            dc_chunks = [resampler.m_process(dc_in[i : i + 128]) for i in range(0, 1024, 128)]
             dc_out = np.concatenate(dc_chunks)
             np.testing.assert_allclose(dc_out[100:], 0.5, atol=1e-4)
 
-            assert rs.m_reset() is True
+            assert resampler.m_reset() is True
 
             total_in = 4410
             t = np.arange(total_in, dtype=np.float64) / 44100.0
             sine_in = (0.6 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
             out = np.concatenate(
-                [rs.m_process(sine_in[i : i + 128]) for i in range(0, total_in, 128)]
+                [resampler.m_process(sine_in[i : i + 128]) for i in range(0, total_in, 128)]
             )
             assert abs(out.shape[0] - 4800) <= 2
 
