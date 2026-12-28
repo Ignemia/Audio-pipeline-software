@@ -83,6 +83,15 @@ class TestWindowsComApartmentScope:
         finally:
             pass
 
+    def test_the_changed_mode_code_is_the_one_windows_returns(self) -> None:
+        """RPC_E_CHANGED_MODE is 0x80010106; ctypes hands it over as a signed 32-bit number."""
+        try:
+            assert ctypes.c_int32(0x80010106).value == ComGuardConstants.RPC_E_CHANGED_MODE_HRESULT
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_other_systems_never_call_com(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Outside Windows the scope does nothing."""
         try:

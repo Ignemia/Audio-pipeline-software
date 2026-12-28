@@ -8,6 +8,6 @@ class ComGuardConstants:
     COINIT_APARTMENTTHREADED: int = 0x2
     S_OK_HRESULT: int = 0x0
     S_FALSE_HRESULT: int = 0x1
-    RPC_E_CHANGED_MODE_HRESULT: int = -0x7FFEFFFA  # 0x80010106 signed 32-bit
+    RPC_E_CHANGED_MODE_HRESULT: int = -0x7FFEFEFA  # 0x80010106 signed 32-bit
     OLE32_DLL_NAME: str = "ole32"
     PLATFORM_WIN32: str = "win32"
