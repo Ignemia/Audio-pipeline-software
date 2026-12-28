@@ -5,6 +5,7 @@ remove the marker together with the fix.
 """
 
 import re
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -41,6 +42,19 @@ class TestHighPassReview:
             assert node.m_set_parameter(HpfParamKeys.SLOPE, "24 dB/oct").m_is_ok()
             assert node.m_set_parameter(HpfParamKeys.SLOPE, "6 dB/oct").m_is_ok()
             return node
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_ResolvedSource(source: Path) -> str:
+        """Return a webapp source with the neutral Q constant replaced by its declared value."""
+        try:
+            declared = re.search(R.TS_NEUTRAL_Q_PATTERN, R.DSP_UI_TS.read_text(encoding="utf-8"))
+            assert declared is not None
+            text = source.read_text(encoding="utf-8").replace("\r\n", "\n")
+            return text.replace(R.TS_NEUTRAL_Q_NAME, declared.group(1))
         except Exception:
             raise
         finally:
@@ -149,7 +163,7 @@ class TestHighPassReview:
     def test_t_rev_10_whole_pipeline_presets_set_the_neutral_q(self) -> None:
         """T-REV-10: each whole-pipeline preset sets the high-pass Q next to its cutoff."""
         try:
-            text = R.OVERARCHING_TS.read_text(encoding="utf-8")
+            text = self.c_ResolvedSource(R.OVERARCHING_TS)
             lines = re.findall(R.TS_OVERARCHING_HPF_PATTERN, text)
             assert len(lines) == R.OVERARCHING_COUNT
             assert all(R.TS_OVERARCHING_Q in line for line in lines), lines
@@ -197,7 +211,7 @@ class TestHighPassReview:
     def test_t_rev_07_webapp_presets_equal_backend_catalog(self) -> None:
         """T-REV-07: nodePresets.ts hpf entries hold exactly the HpfPresetCatalog values."""
         try:
-            text = R.PRESETS_TS.read_text(encoding="utf-8").replace("\r\n", "\n")
+            text = self.c_ResolvedSource(R.PRESETS_TS)
             block = re.search(R.TS_HPF_BLOCK_PATTERN, text, re.DOTALL)
             assert block is not None
             webapp: dict[str, dict[str, Any]] = {}
