@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { RaPillBadge } from '@shared/index';
 import PlanView from '../components/PlanView.vue';
 import RichText from '../components/RichText.vue';
+import { milestoneProgress } from '../components/milestoneProgress';
 import { plainText } from '../components/richTextTokens';
 import type { DecodedClass, DeckPageId, MilestoneDetail, MilestoneTabId } from '../types/deck';
 
@@ -32,6 +33,7 @@ const activeTab = computed<MilestoneTabId>(() => props.tab ?? 'progress');
 const milestone = computed(() =>
   props.selectedId ? props.milestones.find((m) => m.id === props.selectedId) : props.milestones[0]
 );
+const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []));
 </script>
 
 <template>
@@ -52,9 +54,10 @@ const milestone = computed(() =>
       <div>
         <h2>Milestone {{ milestone.label }} — <RichText :text="milestone.title" /></h2>
         <p class="ra-text-dim ra-deck-hero__note"><RichText :text="milestone.focus" /></p>
+        <p v-if="progress.open" class="ra-text-dim ra-deck-hero__note">Open: {{ progress.open }}</p>
       </div>
       <RaPillBadge
-        :label="`${milestone.done_tasks}/${milestone.total_tasks} Tasks Done`"
+        :label="progress.summary"
         :tone="milestone.status === 'done' ? 'ok' : milestone.status === 'in_progress' ? 'warn' : 'neutral'"
       />
     </section>
