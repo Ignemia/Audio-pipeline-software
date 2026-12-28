@@ -2,6 +2,7 @@
 
 import contextlib
 import threading
+import time
 from collections.abc import Callable
 
 import numpy as np
@@ -40,8 +41,6 @@ def Audio_Process_Engine_Block(
     ring_metrics: dict[str, RingBufferMetrics],
 ) -> np.ndarray:
     """Pull mic+loopback audio, run DSP DAG, route monitor/recorder, and emit telemetry."""
-    import time
-
     try:
         in_ring.m_read_into(scratch_in)
         raw_norm = resampler.m_process(scratch_in)
