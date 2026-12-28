@@ -31,6 +31,20 @@ from tests.support.stub_mlx_runtime_locator import StubMlxRuntimeLocator
 class TestStallsAndRestarts:
     """Scripted models; no graphics card needed."""
 
+    @staticmethod
+    def c_WaitForHops(engine: FakeDenoiseEngine, count: int) -> bool:
+        """Wait until the worker thread has given the engine this many hops."""
+        try:
+            deadline = time.perf_counter() + 5.0
+            while engine.m_hops < count and time.perf_counter() < deadline:
+                time.sleep(0.001)
+            assert engine.m_hops >= count
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
     def test_child_keeps_its_delay_after_a_stall(self) -> None:
         """Blocks lost in a stall do not shift the voice: it is on time once they have passed."""
@@ -127,6 +141,50 @@ class TestStallsAndRestarts:
         finally:
             engine.m_open.set()
             node.m_stop_async_worker()
+
+    def test_new_stream_keeps_the_blocks_that_arrive_while_the_engine_resets(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Switched on again in the middle of a word: nothing of the voice may be missing."""
+        hop = DenoiseHarness.HOP
+        engine = FakeDenoiseEngine()
+        worker = DenoiseInferenceWorker()
+        is_released = threading.Event()
+        reset_engine = engine.m_reset
+
+        def reset_slowly() -> bool:
+            """Keep the worker thread busy, as Inworld does with its silent blocks."""
+            is_released.wait(5.0)
+            return reset_engine()
+
+        try:
+            assert engine.m_start().m_is_ok()
+            assert worker.m_configure(DenoiseHarness.RATE, engine).m_is_ok()
+            lag = worker.m_get_lag(hop, 0.0)
+            noise = np.random.default_rng(3).standard_normal(40 * hop).astype(np.float32)
+            out = np.zeros_like(noise)
+            old = np.ones(hop, np.float32)
+            assert worker.m_start().m_is_ok()
+            for _ in range(5):
+                worker.m_push(old, hop)
+            self.c_WaitForHops(engine, 5)
+            monkeypatch.setattr(engine, "m_reset", reset_slowly)
+            worker.m_restart_stream()
+            for index in range(40):
+                part = slice(index * hop, (index + 1) * hop)
+                if index == 4:
+                    is_released.set()
+                assert worker.m_push(noise[part], hop) == hop
+                if index >= 4:
+                    self.c_WaitForHops(engine, 5 + index + 1)
+                worker.m_pull(out[part], hop, lag)
+            delay = lag + engine.m_get_core_latency_samples()
+            assert np.array_equal(out[delay:], noise[:-delay])
+        except Exception:
+            raise
+        finally:
+            is_released.set()
+            worker.m_stop()
 
     def test_restarted_engine_gets_its_priority_back(self) -> None:
         """A new child process starts with the normal priority."""

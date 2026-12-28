@@ -61,7 +61,7 @@ class DenoiseInferenceWorker:
             self.__m_host_rate: int = self.RATE
             self.__m_wanted_stream: int = 0
             self.__m_done_stream: int = 0
-            self.__m_paused: bool = True
+            self.__m_stream_start: int = 0  # where the wanted stream begins in the input ring
             self.__m_position: int = 0
             self.__m_base: int = 0
             self.__m_missing: bool = False
@@ -181,12 +181,15 @@ class DenoiseInferenceWorker:
     def m_restart_stream(self, clear_model: bool = True) -> bool:
         """Audio thread: forget everything queued; the next block starts a new stream.
 
+        Blocks that arrive before the engine is ready for it wait in the input ring.
+
         clear_model False keeps what the model has learned about the room noise.
         """
         try:
             self.__m_clear_model = self.__m_clear_model or clear_model
+            self.__m_stream_start = self.__m_input.m_get_write_position()
             self.__m_wanted_stream += 1
-            self.__m_paused = True
+            self.__m_position = 0
             self.__m_missing = False
             if not self.m_is_running():
                 self.__m_begin_stream()
@@ -197,16 +200,19 @@ class DenoiseInferenceWorker:
             pass
 
     def __m_begin_stream(self) -> bool:
-        """Worker side of m_restart_stream."""
+        """Worker side of m_restart_stream: keep what was queued after it, and say where the
+        output of the new stream begins.
+        """
         try:
             wanted = self.__m_wanted_stream
-            self.__m_input.m_skip(self.__m_input.m_available_read())
+            self.__m_input.m_skip_to(self.__m_stream_start)
             self.__m_framer.m_reset()
             self.__m_to_model.m_reset()
             self.__m_to_host.m_reset()
             clear, self.__m_clear_model = self.__m_clear_model, False
             if clear and self.__m_engine is not None:
                 self.__m_engine.m_reset()
+            self.__m_base = self.__m_output.m_get_write_position()
             self.__m_done_stream = wanted
             return True
         except Exception:
@@ -215,16 +221,8 @@ class DenoiseInferenceWorker:
             pass
 
     def m_push(self, buf: np.ndarray, sample_count: int) -> int:
-        """Audio thread: queue one block; 0 while a new stream is being prepared."""
+        """Audio thread: queue one block, also while the engine prepares a new stream."""
         try:
-            if self.__m_wanted_stream != self.__m_done_stream:
-                return 0
-            if self.__m_paused:
-                self.__m_base = self.__m_output.m_get_write_position()
-                self.__m_output.m_skip_to(self.__m_base)
-                self.__m_marks.m_skip_to(self.__m_base)
-                self.__m_position = 0
-                self.__m_paused = False
             if self.__m_input.m_available_write() < sample_count:
                 self.m_restart_stream()
                 self.__m_missing = True
@@ -240,7 +238,7 @@ class DenoiseInferenceWorker:
         """Audio thread: write the block that is lag samples old; returns its usable length."""
         try:
             start = self.__m_position - sample_count - lag
-            if self.__m_paused or start < 0:
+            if self.__m_wanted_stream != self.__m_done_stream or start < 0:
                 return 0
             target = self.__m_base + start
             ready = min(sample_count, self.__m_output.m_get_write_position() - target)
@@ -275,10 +273,10 @@ class DenoiseInferenceWorker:
     def __m_drain(self) -> int:
         """Run every complete hop that is queued."""
         try:
+            count = self.__m_input.m_available_read()  # first: later blocks may be a new stream
             if self.__m_wanted_stream != self.__m_done_stream:
                 self.__m_begin_stream()
                 return 0
-            count = self.__m_input.m_available_read()
             if count <= 0:
                 return 0
             samples = self.__m_drained[:count]
