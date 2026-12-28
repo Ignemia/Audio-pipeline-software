@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import './appHarness.ts';
+
+const { createDefaultNodePositions } = await import('../src/constants/pipelineDefaults.ts');
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const python = read('../../../src/config/canvas_layout_constants/canvas_layout_constants.py');
 const cardStyle = read('../src/styles/sv-4-nodes.styl').match(/^\.ra-audio-node \{\n([^}]*)\}/m)?.[1] ?? '';
-// Read as text: the module's own imports are written for Vite, not for Node.
-const page = read('../src/constants/pipelineDefaults.ts').match(/createDefaultNodePositions\(\)[^{]*\{([\s\S]*?)\n\}/)?.[1] ?? '';
+const page = createDefaultNodePositions();
 
 test('the card has the size the server arranges with', () => {
   for (const [side, name] of [['width', 'CARD_WIDTH'], ['height', 'CARD_HEIGHT']]) {
@@ -26,12 +28,11 @@ test('the default places are the same on both sides', () => {
     })
   );
   assert.equal(places.length, 12);
-  const shown = [...page.matchAll(/^ {4}([a-z_]+): \{ x: ([\d.]+), y: ([\d.]+) \},$/gm)];
-  assert.deepEqual(Object.fromEntries(shown.map(([, id, x, y]) => [id, { x: Number(x), y: Number(y) }])), server);
+  assert.deepEqual(page, server);
 });
 
 test('the canvas is as wide as the last column of the default places and a card', () => {
-  const columns = [...page.matchAll(/\{ x: ([\d.]+),/g)].map(([, x]) => Number(x));
+  const columns = Object.values(page).map((place) => place.x);
   const card = Number(cardStyle.match(/^  width: (\d+)px;/m)?.[1]);
   const sheet = read('../src/styles/sv-4-nodes.styl');
   const canvas = sheet.match(/\.ra-wires-svg \{\n  min-width: (\d+)px;/)?.[1];
