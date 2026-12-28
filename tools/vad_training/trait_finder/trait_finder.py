@@ -22,7 +22,10 @@ class TraitFinder:
     matter what its neurons are linked to besides, and a good ancestor alone makes no trait.
     """
 
-    BEAM: int = 16  # pieces that grow on
+    BEAM: int = 48  # pieces that grow on, half of them the better ones
+    BEST: float = 0.25  # the share of the networks that counts as the best ones
+    LIFT: float = 1.2  # how much more often a dominant piece is among them than elsewhere
+    WEIGHT: float = 2.0  # power of the rank; more: the best networks count more
     LEAST: int = 8  # networks with and without it, and different surroundings
     GROUPS: int = 3  # of surroundings
     ALIKE: float = 0.7  # of the networks: two pieces that mostly come together are one trait
@@ -39,7 +42,9 @@ class TraitFinder:
             self.m_graphs: list[Graph] = [
                 {} if goal is None else TraitReader.s_Graph(member, goal)
                 for member, goal in zip(members, goals, strict=True)]
-            values = np.asarray(quality, dtype=np.float64)
+            ranks = TraitFinder.s_Ranks(quality)
+            self.__m_best: np.ndarray = ranks > 1.0 - self.BEST
+            values = ranks ** self.WEIGHT  # a few broken networks must not drown the rest
             neurons = np.array([len(graph) - (Trait.GATE in graph)
                                 for graph in self.m_graphs], dtype=np.float64)
             links = np.array([len(member.connections) for member in members], dtype=np.float64)
@@ -50,6 +55,32 @@ class TraitFinder:
             self.__m_sum: float = float(rest.sum())
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize TraitFinder: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Ranks(quality: np.ndarray) -> np.ndarray:
+        """Return where each network stands, 0 the worst to 1 the best; equal ones alike."""
+        try:
+            values = np.asarray(quality, dtype=np.float64)
+            order = np.sort(values)
+            places = (np.searchsorted(order, values, "left")
+                      + np.searchsorted(order, values, "right") - 1) / 2.0
+            return places / max(1, len(values) - 1)
+        except Exception as exc:
+            raise ValueError(f"the networks cannot be ranked: {exc}") from exc
+        finally:
+            pass
+
+    def m_lift(self, places: Any) -> float:
+        """Return how much more often these networks are among the best than any are."""
+        try:
+            if not places:
+                return 0.0
+            return float(self.__m_best[list(places)].mean()) / max(
+                1e-9, float(self.__m_best.mean()))
+        except Exception as exc:
+            raise ValueError(f"the best ones cannot be counted: {exc}") from exc
         finally:
             pass
 
@@ -172,6 +203,8 @@ class TraitFinder:
             found = {place: own for place, graph in enumerate(self.m_graphs)
                      if (own := TraitReader.s_Match(graph, trait)) is not None}
             effect, sure = self.__m_alone({place: [own] for place, own in found.items()})
+            if effect > 0.0 and self.m_lift(found) < 1.0:
+                return -effect, -sure, found  # the best ones do without it
             return effect, sure, found
         except Exception:
             raise
@@ -205,6 +238,8 @@ class TraitFinder:
             for effect, certain, links, places in sorted(alone, key=lambda one: -abs(one[1])):
                 if abs(certain) < sure:
                     break
+                if effect > 0.0 and self.m_lift(places) < self.LIFT:
+                    continue  # better than the failures, but not what the best ones have
                 if any(self.s_IsAlike(places, other) for _, other in found):
                     continue
                 found.append((Trait(

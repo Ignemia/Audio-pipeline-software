@@ -83,7 +83,9 @@ class TraitPool:
                                and finder.s_IsAlike(places, theirs) for known, theirs in kept):
                         kept.append((trait, places))
             kept.sort(key=lambda one: -abs(one[0].m_sure))
-            kept = kept[: int(settings.m_get("trait_most"))]
+            most = int(settings.m_get("trait_most"))
+            bad = [one for one in kept if one[0].m_effect <= 0.0][: max(1, most // 4)]
+            kept = [one for one in kept if one[0].m_effect > 0.0][: most - len(bad)] + bad
             self.m_traits = [self.__m_sampled(members, quality, trait, places)
                              for trait, places in kept]
             self.__m_carriers = {trait.m_key(): {
