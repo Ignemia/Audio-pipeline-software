@@ -1,6 +1,6 @@
 """Helper functions for PeakLimiterNode validation and telemetry emission."""
 
-from src.dsp_core import NodeTelemetry, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, NodeTelemetry, ServiceResult, StatusCode
 from src.dsp_math import DspValueValidator
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
@@ -57,9 +57,10 @@ def Limiter_Publish_Telemetry(
 ) -> bool:
     """Publish PeakLimiterNode telemetry custom metrics from current SafetyLimiter state."""
     try:
+        decimals = DspBaseConstants.TELEMETRY_DECIMALS
         telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.GAIN_REDUCTION_DB,
-            round(safety_limiter.m_get_last_gain_reduction_db(), 2),
+            round(safety_limiter.m_get_last_gain_reduction_db(), decimals),
         )
         telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.IS_LIMITING,
@@ -67,19 +68,19 @@ def Limiter_Publish_Telemetry(
         )
         telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.CEILING_DBFS,
-            round(safety_limiter.m_get_ceiling_db(), 2),
+            round(safety_limiter.m_get_ceiling_db(), decimals),
         )
         telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.INPUT_TRUE_PEAK_DBTP,
-            round(safety_limiter.m_get_last_input_true_peak_dbtp(), 2),
+            round(safety_limiter.m_get_last_input_true_peak_dbtp(), decimals),
         )
         telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.OUTPUT_TRUE_PEAK_DBTP,
-            round(safety_limiter.m_get_last_output_true_peak_dbtp(), 2),
+            round(safety_limiter.m_get_last_output_true_peak_dbtp(), decimals),
         )
         telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.HEADROOM_DB,
-            round(headroom_db, 2),
+            round(headroom_db, decimals),
         )
         telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.LATENCY_SAMPLES,

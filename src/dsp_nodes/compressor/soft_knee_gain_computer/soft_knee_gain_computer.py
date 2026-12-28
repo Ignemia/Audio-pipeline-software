@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspConstants
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
@@ -11,8 +12,6 @@ from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompr
 
 class SoftKneeGainComputer:
     """Stateless vectorized C1 soft-knee downward gain computer & 3-zone upward booster."""
-
-    MIN_TAPER_SPAN_DB: float = 1e-6
 
     @staticmethod
     def s_ComputeDownwardGrInto(
@@ -99,7 +98,7 @@ class SoftKneeGainComputer:
             np.multiply(slope_up, work, out=work)
             np.minimum(float(max_boost_db), work, out=work)
             span = max(
-                SoftKneeGainComputer.MIN_TAPER_SPAN_DB, float(floor_db) - float(cutoff_db)
+                CompressorConstants.MIN_TAPER_SPAN_DB, float(floor_db) - float(cutoff_db)
             )
             np.subtract(x_view, float(cutoff_db), out=taper)
             np.divide(taper, span, out=taper)
@@ -184,6 +183,7 @@ class SoftKneeGainComputer:
     ) -> list[list[float]]:
         """Sample static input->output transfer curve in dBFS for UI visualization."""
         try:
+            decimals = DspBaseConstants.TELEMETRY_DECIMALS
             pts = max(2, num_points)
             x_vals = np.linspace(
                 CompressorConstants.CURVE_MIN_DB,
@@ -208,7 +208,7 @@ class SoftKneeGainComputer:
             )
             y_vals = x_vals - gr + up + profile.m_makeup_db
             return [
-                [round(float(x_vals[i]), 2), round(float(y_vals[i]), 2)]
+                [round(float(x_vals[i]), decimals), round(float(y_vals[i]), decimals)]
                 for i in range(pts)
             ]
         except Exception:

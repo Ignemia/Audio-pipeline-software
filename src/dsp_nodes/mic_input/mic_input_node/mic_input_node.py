@@ -293,7 +293,10 @@ class MicInputNode(AudioNode):
                 IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self.__m_gain.m_get_smooth_ms()
             )
             dc_est = (
-                round(self.__m_dc_filter.m_get_dc_estimate(), 6)
+                round(
+                    self.__m_dc_filter.m_get_dc_estimate(),
+                    DspBaseConstants.TELEMETRY_OFFSET_DECIMALS,
+                )
                 if self.__m_dc_block
                 else DspConstants.ZERO
             )

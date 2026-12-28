@@ -17,12 +17,13 @@ def Comp_Publish_Descriptor_Telemetry(
 ) -> bool:
     """Publish active compressor detector/threshold/ratio/latency descriptors."""
     try:
+        decimals = DspBaseConstants.TELEMETRY_DECIMALS
         telemetry.m_set_custom_metric(CompressorTelemetryKeys.DETECT_MODE, detect_mode.value)
         telemetry.m_set_custom_metric(
-            CompressorTelemetryKeys.EFFECTIVE_THRESH_DB, round(profile.m_thresh_db, 2)
+            CompressorTelemetryKeys.EFFECTIVE_THRESH_DB, round(profile.m_thresh_db, decimals)
         )
         telemetry.m_set_custom_metric(
-            CompressorTelemetryKeys.EFFECTIVE_RATIO, round(profile.m_ratio, 2)
+            CompressorTelemetryKeys.EFFECTIVE_RATIO, round(profile.m_ratio, decimals)
         )
         telemetry.m_set_custom_metric(CompressorTelemetryKeys.LATENCY_SAMPLES, latency_samples)
         telemetry.m_set_custom_metric(CompressorTelemetryKeys.AUTO_RELEASE, auto_release)
@@ -43,8 +44,9 @@ def Comp_Publish_Idle_Telemetry(
 ) -> bool:
     """Publish idle compressor meter state after reset."""
     try:
+        decimals = DspBaseConstants.TELEMETRY_DECIMALS
         silence = DspBaseConstants.SILENCE_DBFS
-        rest_makeup = round(profile.m_makeup_db, 2)
+        rest_makeup = round(profile.m_makeup_db, decimals)
         telemetry.m_set_custom_metric(CompressorTelemetryKeys.INPUT_DBFS, silence)
         telemetry.m_set_custom_metric(CompressorTelemetryKeys.OUTPUT_DBFS, silence)
         telemetry.m_set_custom_metric(
@@ -83,18 +85,23 @@ def Comp_Publish_Block_Telemetry(
 ) -> bool:
     """Publish processed block meter telemetry onto NodeTelemetry."""
     try:
-        telemetry.m_set_custom_metric(CompressorTelemetryKeys.INPUT_DBFS, round(in_dbfs, 2))
-        telemetry.m_set_custom_metric(CompressorTelemetryKeys.OUTPUT_DBFS, round(out_dbfs, 2))
+        decimals = DspBaseConstants.TELEMETRY_DECIMALS
+        telemetry.m_set_custom_metric(CompressorTelemetryKeys.INPUT_DBFS, round(in_dbfs, decimals))
         telemetry.m_set_custom_metric(
-            CompressorTelemetryKeys.GAIN_REDUCTION_DB, round(-max_gr_pos, 2)
+            CompressorTelemetryKeys.OUTPUT_DBFS, round(out_dbfs, decimals)
         )
         telemetry.m_set_custom_metric(
-            CompressorTelemetryKeys.WHISPER_BOOST_DB, round(max_up_pos, 2)
+            CompressorTelemetryKeys.GAIN_REDUCTION_DB, round(-max_gr_pos, decimals)
         )
-        telemetry.m_set_custom_metric(CompressorTelemetryKeys.MAKEUP_DB, round(end_mk, 2))
-        telemetry.m_set_custom_metric(CompressorTelemetryKeys.TOTAL_GAIN_DB, round(end_tot, 2))
         telemetry.m_set_custom_metric(
-            CompressorTelemetryKeys.MOMENTARY_LUFS, round(momentary_lufs, 2)
+            CompressorTelemetryKeys.WHISPER_BOOST_DB, round(max_up_pos, decimals)
+        )
+        telemetry.m_set_custom_metric(CompressorTelemetryKeys.MAKEUP_DB, round(end_mk, decimals))
+        telemetry.m_set_custom_metric(
+            CompressorTelemetryKeys.TOTAL_GAIN_DB, round(end_tot, decimals)
+        )
+        telemetry.m_set_custom_metric(
+            CompressorTelemetryKeys.MOMENTARY_LUFS, round(momentary_lufs, decimals)
         )
         telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.IS_COMPRESSING,

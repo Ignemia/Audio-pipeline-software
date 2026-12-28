@@ -20,6 +20,8 @@ class DspBaseConstants:
     MS_PER_SEC: int = 1_000
     SILENCE_DBFS: float = -120.0
     PROBABILITY_DECIMALS: int = 4  # speech probability
+    TELEMETRY_DECIMALS: int = 2  # node card values: levels in dB, ratios
+    TELEMETRY_OFFSET_DECIMALS: int = 6  # DC offset estimate, in full-scale units
     MSG_BATCH_VALIDATED: str = "Parameter batch validated"
     MSG_NO_SCHEMA: str = "Parameter '{name}' ({kind}) accepted without a validation schema"
     MSG_SNAPSHOT_RESTORED: str = "Parameter snapshot restored"

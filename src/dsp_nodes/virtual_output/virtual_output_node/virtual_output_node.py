@@ -288,7 +288,8 @@ class VirtualOutputNode(AudioNode):
                 IoNodeTelemetryKeys.CAP_ENGAGED, self.__m_cap.m_get_last_cap_hits() > 0
             )
             self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.HEADROOM_DB, round(headroom_db, 2)
+                IoNodeTelemetryKeys.HEADROOM_DB,
+                round(headroom_db, DspBaseConstants.TELEMETRY_DECIMALS),
             )
             return self.__m_out_buf[:n]
         except Exception as exc:

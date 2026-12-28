@@ -94,6 +94,7 @@ class CompressorConstants:
     CURVE_MIN_DB: float = -60.0
     CURVE_MAX_DB: float = 0.0
     CURVE_POINTS: int = 61
+    MIN_TAPER_SPAN_DB: float = 1e-6  # keeps the upward taper division finite
     TWO_FACTOR: float = 2.0
 
     MSG_INVALID_THRESH: str = (
