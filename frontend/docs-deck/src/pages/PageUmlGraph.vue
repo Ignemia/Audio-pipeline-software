@@ -60,6 +60,12 @@ const activeMethodName = computed(() => {
 const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.classes, props.edges));
 const UML_CONTENT = { x: 0, y: 0, w: UML_VIEW_W, h: UML_VIEW_H };
 
+/** What the list is narrowed to, as the empty list names it. */
+const filterText = computed(() => {
+  const parts = [search.value.trim(), moduleFilter.value === 'all' ? '' : moduleFilter.value];
+  return parts.filter(Boolean).map((part) => `"${part}"`).join(' in ');
+});
+
 /** Show another class of the picture, unless the click only ended a drag. */
 function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
   if (!wasDrag) emit('navigate', { page: 'uml', cls: cls.id, fn: cls.methods[0]?.name });
@@ -76,6 +82,7 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
         <option v-for="m in allModules" :key="m" :value="m">{{ m }}</option>
       </select>
 
+      <p v-if="filteredClasses.length === 0">No class found for {{ filterText }}.</p>
       <div
         v-for="cls in filteredClasses"
         :key="cls.id"
@@ -146,7 +153,8 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
       </div>
 
       <div>
-        <strong>Functions — click one to see its flowchart</strong>
+        <strong v-if="activeClass.methods.length > 0">Functions — click one to see its flowchart</strong>
+        <p v-else class="ra-text-dim">This class has no functions.</p>
         <div class="ra-flex-row ra-flex-row--wrap ra-flex-row--below">
           <button
             v-for="m in activeClass.methods"
@@ -168,6 +176,9 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
         v-else-if="cfgBundle && activeMethodName && cfgBundle.methods[activeMethodName]"
         :cfg="cfgBundle.methods[activeMethodName]"
       />
+    </section>
+    <section v-else class="ra-uml-canvas-wrap">
+      <p>No class found for {{ filterText }}.</p>
     </section>
   </div>
 </template>

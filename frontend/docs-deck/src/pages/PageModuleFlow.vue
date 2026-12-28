@@ -28,6 +28,7 @@ const canvas = ref<InstanceType<typeof PanZoomCanvas> | null>(null);
 const expanded = ref<Set<string>>(new Set());
 const hovered = ref<string | null>(null);
 const search = ref('');
+const missedSearch = ref('');
 
 const visibleModules = computed(() => props.modules.filter((m) => !isHiddenModule(m)));
 const layout = computed(() => buildModuleCanvasLayout(props.modules, props.classes, props.edges, expanded.value));
@@ -95,11 +96,15 @@ function setAllExpanded(open: boolean): void {
 
 function onSearch(): void {
   const q = search.value.trim().toLowerCase();
+  missedSearch.value = '';
   if (!q) return;
   const hit =
     visibleModules.value.find((m) => m.module.toLowerCase() === q) ??
     visibleModules.value.find((m) => m.module.toLowerCase().includes(q));
-  if (!hit) return;
+  if (!hit) {
+    missedSearch.value = search.value.trim();
+    return;
+  }
   // the same module again changes no address, so the view is moved here
   if (hit.module === props.selectedMod) void focusModule(hit.module);
   else emit('navigate', { page: 'module', mod: hit.module });
@@ -144,6 +149,7 @@ onMounted(async () => {
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(false)">Collapse all</button>
     </div>
     <div v-if="unknownMod" class="ra-modcanvas__legend">There is no module "{{ selectedMod }}".</div>
+    <div v-if="missedSearch" class="ra-modcanvas__legend" role="status">No module found for "{{ missedSearch }}".</div>
 
     <PanZoomCanvas ref="canvas" class="ra-panzoom--fill" svg-class="ra-modcanvas__svg" :content="layout.bounds">
       <template #defs>

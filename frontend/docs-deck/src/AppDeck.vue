@@ -24,13 +24,17 @@ const TABS: ReadonlyArray<{ id: DeckPageId; label: string }> = [
   { id: 'module', label: '6. Module Flow' },
 ];
 
-onMounted(async () => {
+/** Load everything the pages show; also run again by "Try again". */
+async function startDeck(): Promise<void> {
+  loadError.value = '';
   try {
     envelope.value = await loadDeckEnvelope();
   } catch (err) {
-    loadError.value = `Failed to load deck bundles: ${String(err)}`;
+    loadError.value = String(err);
   }
-});
+}
+
+onMounted(startDeck);
 </script>
 
 <template>
@@ -54,7 +58,11 @@ onMounted(async () => {
     </nav>
 
     <main class="ra-deck-content">
-      <div v-if="loadError" class="ra-deck-card">{{ loadError }}</div>
+      <div v-if="loadError" class="ra-deck-card" role="alert">
+        <strong>The documentation could not be loaded.</strong>
+        <span class="ra-text-dim ra-mono">{{ loadError }}</span>
+        <button type="button" class="ra-btn ra-btn--sm" @click="startDeck">Try again</button>
+      </div>
       <div v-else-if="!envelope" class="ra-deck-card">Loading the documentation…</div>
       <template v-else>
         <PageMain
