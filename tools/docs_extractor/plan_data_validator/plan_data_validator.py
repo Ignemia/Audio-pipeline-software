@@ -5,15 +5,13 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.docs_extractor.extractor_constants import ExtractorConstants
 
 
 class PlanDataValidator:
     """Checks plans/index.json and every plan document for schema and cross-references."""
 
     SCHEMA_VERSION: int = 1
-    PLANS_SUBDIR: str = "docs/deck_data/plans"
-    INDEX_FILE: str = "index.json"
-    MILESTONES_FILE: str = "docs/deck_data/milestones.json"
     RESEARCH_KEYS: ClassVar[tuple[str, ...]] = ("id", "label", "url")
     STATUSES: frozenset = frozenset({"plan", "plan_review", "approved", "implementing", "done"})
     STEREOTYPES: frozenset = frozenset({"class", "enum", "interface", "constants"})
@@ -50,21 +48,22 @@ class PlanDataValidator:
     def m_validate_all(self) -> ServiceResult[list[str]]:
         """Validate the index and each listed plan; data is the list of errors (empty = valid)."""
         try:
-            plans_dir = self.__m_root / self.PLANS_SUBDIR
-            index_path = plans_dir / self.INDEX_FILE
+            deck_dir = self.__m_root / ExtractorConstants.DECK_DATA_REL
+            index_name = ExtractorConstants.PLANS_INDEX_FILE
+            index_path = deck_dir / ExtractorConstants.PLANS_SUBDIR / index_name
             if not index_path.is_file():
                 return ServiceResult.s_Ok([])
             index = json.loads(index_path.read_text(encoding="utf-8"))
             errors: list[str] = []
             if index.get("schema") != self.SCHEMA_VERSION:
-                errors.append(f"{self.INDEX_FILE}: schema must be {self.SCHEMA_VERSION}")
+                errors.append(f"{index_name}: schema must be {self.SCHEMA_VERSION}")
             known_milestones = self.__m_load_milestone_ids()
             seen_tasks: set[tuple[str, str]] = set()
             for entry in index.get("plans", []):
                 rel = str(entry.get("file", ""))
-                path = self.__m_root / "docs/deck_data" / rel
+                path = deck_dir / rel
                 if not path.is_file():
-                    errors.append(f"{self.INDEX_FILE}: missing plan file '{rel}'")
+                    errors.append(f"{index_name}: missing plan file '{rel}'")
                     continue
                 doc = json.loads(path.read_text(encoding="utf-8"))
                 milestone_id = str(entry.get("milestone_id", ""))
@@ -111,7 +110,8 @@ class PlanDataValidator:
     def __m_load_milestone_ids(self) -> set[str]:
         """Return the milestone ids in milestones.json (empty when the file is absent)."""
         try:
-            path = self.__m_root / self.MILESTONES_FILE
+            deck_dir = self.__m_root / ExtractorConstants.DECK_DATA_REL
+            path = deck_dir / ExtractorConstants.MILESTONES_FILE
             if not path.is_file():
                 return set()
             data = json.loads(path.read_text(encoding="utf-8"))

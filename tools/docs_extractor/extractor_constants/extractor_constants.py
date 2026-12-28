@@ -10,6 +10,8 @@ class ExtractorConstants:
     SCAN_FILES: tuple[str, ...] = ("main.py",)
     DECK_DATA_REL: str = "docs/deck_data"
     CFG_SUBDIR: str = "cfg"
+    PLANS_SUBDIR: str = "plans"
+    PLANS_INDEX_FILE: str = "index.json"
     UML_BUNDLE_FILE: str = "uml.bundle.json"
     MODULES_BUNDLE_FILE: str = "modules.bundle.json"
     PHASES_FILE: str = "phases.json"
