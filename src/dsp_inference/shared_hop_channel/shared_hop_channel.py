@@ -4,21 +4,19 @@ Windows only (the Inworld engine it serves is Windows with an NVIDIA card). The 
 channel; the child attaches by name, answers one hop at a time and exits when the parent dies.
 """
 
-import ctypes
 import math
 import os
 import sys
 import time
 import uuid
 from multiprocessing import shared_memory
-from typing import Any
 
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.i_hop_handler import IHopHandler
 from src.dsp_inference.inference_constants import InferenceConstants
-from src.win32 import ProcessHandle
+from src.win32 import NamedEvent, ProcessHandle
 
 
 class SharedHopChannel:
@@ -38,10 +36,7 @@ class SharedHopChannel:
     HEADER_WORDS: int = 7
     HEADER_BYTES: int = HEADER_WORDS * np.dtype(np.int64).itemsize
     SAMPLE_BYTES: int = np.dtype(np.float32).itemsize
-    WAIT_SIGNALLED: int = 0
     WAIT_PARENT_EXITED: int = 1  # the second handle the child waits on
-    INFINITE: int = 0xFFFFFFFF
-    EVENT_ACCESS: int = 0x001F0003
 
     def __init__(self, hop_size: int = InferenceConstants.HOP_SAMPLES) -> None:
         """Start unopened."""
@@ -53,9 +48,8 @@ class SharedHopChannel:
             self.__m_words: np.ndarray = np.zeros(self.HEADER_WORDS, np.int64)
             self.__m_input: np.ndarray = np.zeros(hop_size, np.float32)
             self.__m_output: np.ndarray = np.zeros(hop_size, np.float32)
-            self.__m_request: Any = None
-            self.__m_reply: Any = None
-            self.__m_kernel: Any = None
+            self.__m_request: NamedEvent = NamedEvent()
+            self.__m_reply: NamedEvent = NamedEvent()
         except Exception as exc:
             raise RuntimeError("Failed to initialize SharedHopChannel") from exc
         finally:
@@ -68,30 +62,6 @@ class SharedHopChannel:
             return sys.platform == "win32"
         except Exception:
             return False
-        finally:
-            pass
-
-    def __m_load_kernel(self) -> Any:
-        """Return kernel32 with the handle-returning signatures set."""
-        try:
-            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-            handle = ctypes.c_void_p
-            kernel.CreateEventW.restype = handle
-            kernel.CreateEventW.argtypes = [handle, ctypes.c_int, ctypes.c_int, ctypes.c_wchar_p]
-            kernel.OpenEventW.restype = handle
-            kernel.OpenEventW.argtypes = [ctypes.c_uint, ctypes.c_int, ctypes.c_wchar_p]
-            kernel.SetEvent.argtypes = [handle]
-            kernel.CloseHandle.argtypes = [handle]
-            kernel.WaitForSingleObject.argtypes = [handle, ctypes.c_uint]
-            kernel.WaitForMultipleObjects.argtypes = [
-                ctypes.c_uint,
-                ctypes.POINTER(handle),
-                ctypes.c_int,
-                ctypes.c_uint,
-            ]
-            return kernel
-        except Exception as exc:
-            raise RuntimeError("kernel32 is unavailable") from exc
         finally:
             pass
 
@@ -117,7 +87,6 @@ class SharedHopChannel:
                 return ServiceResult.s_Err(
                     InferenceConstants.MSG_CHANNEL_UNSUPPORTED, StatusCode.ERROR, ""
                 )
-            self.__m_kernel = self.__m_load_kernel()
             self.__m_name = f"{InferenceConstants.CHANNEL_NAME_PREFIX}{uuid.uuid4().hex}"
             size = self.HEADER_BYTES + 2 * self.__m_hop * self.SAMPLE_BYTES
             memory = shared_memory.SharedMemory(self.__m_name, create=True, size=size)
@@ -129,9 +98,9 @@ class SharedHopChannel:
             self.__m_words.fill(0)
             request_name = self.__m_name + InferenceConstants.CHANNEL_REQUEST_SUFFIX
             reply_name = self.__m_name + InferenceConstants.CHANNEL_REPLY_SUFFIX
-            self.__m_request = self.__m_kernel.CreateEventW(None, 0, 0, request_name)
-            self.__m_reply = self.__m_kernel.CreateEventW(None, 0, 0, reply_name)
-            if not self.__m_request or not self.__m_reply:
+            self.__m_request = NamedEvent(request_name, create=True)
+            self.__m_reply = NamedEvent(reply_name, create=True)
+            if not (self.__m_request.m_is_open() and self.__m_reply.m_is_open()):
                 return ServiceResult.s_Err(
                     InferenceConstants.MSG_CHANNEL_FAILED, StatusCode.ERROR, ""
                 )
@@ -146,7 +115,6 @@ class SharedHopChannel:
     def m_attach(self, name: str) -> ServiceResult[bool]:
         """Child: open the parent's memory and events."""
         try:
-            self.__m_kernel = self.__m_load_kernel()
             self.__m_name = name
             if not self.__m_map(shared_memory.SharedMemory(name)):
                 return ServiceResult.s_Err(
@@ -154,9 +122,9 @@ class SharedHopChannel:
                 )
             request_name = name + InferenceConstants.CHANNEL_REQUEST_SUFFIX
             reply_name = name + InferenceConstants.CHANNEL_REPLY_SUFFIX
-            self.__m_request = self.__m_kernel.OpenEventW(self.EVENT_ACCESS, 0, request_name)
-            self.__m_reply = self.__m_kernel.OpenEventW(self.EVENT_ACCESS, 0, reply_name)
-            if not self.__m_request or not self.__m_reply:
+            self.__m_request = NamedEvent(request_name)
+            self.__m_reply = NamedEvent(reply_name)
+            if not (self.__m_request.m_is_open() and self.__m_reply.m_is_open()):
                 return ServiceResult.s_Err(
                     InferenceConstants.MSG_CHANNEL_FAILED, StatusCode.ERROR, False
                 )
@@ -211,8 +179,7 @@ class SharedHopChannel:
         """Parent: ask for a fresh stream now, so that the next hop does not wait for it."""
         try:
             self.__m_words[self.WORD_RESET] += 1
-            self.__m_kernel.SetEvent(self.__m_request)
-            return True
+            return self.__m_request.m_set()
         except Exception:
             return False
         finally:
@@ -226,7 +193,7 @@ class SharedHopChannel:
                 left = deadline - time.perf_counter()
                 if left <= 0.0 or self.m_get_status() != self.STATUS_READY:
                     return False
-                self.__m_kernel.WaitForSingleObject(self.__m_reply, math.ceil(left * 1000))
+                self.__m_reply.m_wait(math.ceil(left * 1000))
             return True
         except Exception:
             return False
@@ -241,15 +208,15 @@ class SharedHopChannel:
             sequence = int(self.__m_words[self.WORD_REQUEST]) + 1
             self.__m_input[:] = hop_in
             self.__m_words[self.WORD_REQUEST] = sequence
-            self.__m_kernel.SetEvent(self.__m_request)
+            self.__m_request.m_set()
             deadline = time.perf_counter() + timeout_ms / 1000.0
             while True:
                 left = max(0.0, deadline - time.perf_counter())
-                state = self.__m_kernel.WaitForSingleObject(self.__m_reply, math.ceil(left * 1000))
+                state = self.__m_reply.m_wait(math.ceil(left * 1000))
                 if int(self.__m_words[self.WORD_REPLY]) == sequence:
                     hop_out[:] = self.__m_output
                     return True
-                if state != self.WAIT_SIGNALLED and time.perf_counter() >= deadline:
+                if state != NamedEvent.WAIT_SIGNALLED and time.perf_counter() >= deadline:
                     return False
         except Exception:
             return False
@@ -260,18 +227,18 @@ class SharedHopChannel:
         """Child: answer hops until the end; True when the parent said stop or exited."""
         parent = ProcessHandle(parent_pid, ProcessHandle.ACCESS_SYNCHRONIZE)
         try:
-            if parent.m_get_value() is None:
+            parent_handle = parent.m_get_value()
+            if parent_handle is None:
                 return False
-            handles = (ctypes.c_void_p * 2)(self.__m_request, parent.m_get_value())
             seen_reset = int(self.__m_words[self.WORD_RESET])
             answered = int(self.__m_words[self.WORD_REPLY])
             incoming = np.zeros(self.__m_hop, np.float32)
             outgoing = np.zeros(self.__m_hop, np.float32)
             while True:
-                woke = self.__m_kernel.WaitForMultipleObjects(2, handles, 0, self.INFINITE)
+                woke = self.__m_request.m_wait_or(parent_handle)
                 if self.m_get_status() == self.STATUS_STOP:
                     return True
-                if woke != self.WAIT_SIGNALLED:
+                if woke != NamedEvent.WAIT_SIGNALLED:
                     return woke == self.WAIT_PARENT_EXITED
                 sequence = int(self.__m_words[self.WORD_REQUEST])
                 incoming[:] = self.__m_input
@@ -279,7 +246,7 @@ class SharedHopChannel:
                     seen_reset = int(self.__m_words[self.WORD_RESET])
                     handler.m_reset()
                     self.__m_words[self.WORD_RESET_DONE] = seen_reset
-                    self.__m_kernel.SetEvent(self.__m_reply)
+                    self.__m_reply.m_set()
                 if sequence == answered:
                     continue  # woken for the reset only
                 if not handler.m_handle(incoming, outgoing):
@@ -288,7 +255,7 @@ class SharedHopChannel:
                 self.__m_output[:] = outgoing
                 self.__m_words[self.WORD_REPLY] = sequence
                 answered = sequence
-                self.__m_kernel.SetEvent(self.__m_reply)
+                self.__m_reply.m_set()
         except Exception:
             self.m_set_status(self.STATUS_FAILED)
             return False
@@ -299,8 +266,7 @@ class SharedHopChannel:
         """Parent: tell the child to exit."""
         try:
             self.__m_words[self.WORD_STATUS] = self.STATUS_STOP
-            self.__m_kernel.SetEvent(self.__m_request)
-            return True
+            return self.__m_request.m_set()
         except Exception:
             return False
         finally:
@@ -309,11 +275,8 @@ class SharedHopChannel:
     def m_close(self) -> bool:
         """Release the handles and the memory (the owner unlinks it)."""
         try:
-            for handle in (self.__m_request, self.__m_reply):
-                if handle:
-                    self.__m_kernel.CloseHandle(handle)
-            self.__m_request = None
-            self.__m_reply = None
+            self.__m_request.m_close()
+            self.__m_reply.m_close()
             self.__m_words = np.full(self.HEADER_WORDS, self.STATUS_FAILED, np.int64)
             self.__m_input = np.zeros(self.__m_hop, np.float32)
             self.__m_output = np.zeros(self.__m_hop, np.float32)

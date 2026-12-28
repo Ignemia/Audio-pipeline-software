@@ -1,11 +1,10 @@
 """Windows GPU scheduling class of a process: who goes first when the card is busy."""
 
-import ctypes
-import sys
 from collections.abc import Callable
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.inference_constants import InferenceConstants
+from src.win32 import GraphicsKernel
 
 
 class GpuSchedulingPriority:
@@ -23,40 +22,10 @@ class GpuSchedulingPriority:
     ) -> None:
         """setter and getter replace the Windows calls in tests."""
         try:
-            self.__m_set: Callable[[int, int], int] = setter or GpuSchedulingPriority.c_WindowsSet
-            self.__m_get: Callable[[int], int] = getter or GpuSchedulingPriority.c_WindowsGet
+            self.__m_set: Callable[[int, int], int] = setter or GraphicsKernel.s_SetSchedulingClass
+            self.__m_get: Callable[[int], int] = getter or GraphicsKernel.s_GetSchedulingClass
         except Exception as exc:
             raise RuntimeError("Failed to initialize GpuSchedulingPriority") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def c_WindowsSet(handle: int, level: int) -> int:
-        """Call D3DKMTSetProcessSchedulingPriorityClass; 0 is success."""
-        try:
-            if sys.platform != "win32":
-                return -1
-            call = ctypes.WinDLL("gdi32").D3DKMTSetProcessSchedulingPriorityClass
-            call.argtypes = [ctypes.c_void_p, ctypes.c_int]
-            return int(call(ctypes.c_void_p(handle), level))
-        except Exception:
-            return -1
-        finally:
-            pass
-
-    @staticmethod
-    def c_WindowsGet(handle: int) -> int:
-        """Call D3DKMTGetProcessSchedulingPriorityClass."""
-        try:
-            if sys.platform != "win32":
-                return GpuSchedulingPriority.LEVEL_UNKNOWN
-            level = ctypes.c_int(GpuSchedulingPriority.LEVEL_UNKNOWN)
-            call = ctypes.WinDLL("gdi32").D3DKMTGetProcessSchedulingPriorityClass
-            call.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int)]
-            status = int(call(ctypes.c_void_p(handle), ctypes.byref(level)))
-            return level.value if status == 0 else GpuSchedulingPriority.LEVEL_UNKNOWN
-        except Exception:
-            return GpuSchedulingPriority.LEVEL_UNKNOWN
         finally:
             pass
 
