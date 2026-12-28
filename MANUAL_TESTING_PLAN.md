@@ -1,7 +1,7 @@
-# Simply Voice — Manual Testing Plan (Phases 1–3)
+# Simply Voice — Manual Testing Plan
 
-This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M04)**, **Phase 2 (M05–M08)** and **Phase 3 (M09–M13)** (a consolidated pending-items list is in `POC_DEVELOPMENT_PLAN.md`, *Phase 1–3 Hardware Verification Checklist*):
-1. Virtual environment and the full automated pytest suite (`867` passed / `6` skipped as of 2026-12-10 on `main`, was `522` on 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
+This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M04)**, **Phase 2 (M05–M08)**, **Phase 3 (M09–M13)** and the later milestones **M14–M16** and **M-GUI** (Test Cases 27–32) (a consolidated pending-items list is in `POC_DEVELOPMENT_PLAN.md`, *Phase 1–3 Hardware Verification Checklist*):
+1. Virtual environment and the full automated pytest suite (unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
 3. Embedded HTTP server serving the live Vue workstation GUI (`frontend/webapp/dist/`); the former `/review.html` address forwards to the **Compare** tab.
 4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and 8-step buffer slider switching (`64`–`8192` samples, with per-microphone automatic matching and manual override).
@@ -31,7 +31,7 @@ This document provides step-by-step manual testing verification procedures cover
 
 ## 🧪 Test Case 1: Automated Test Suite Sanity Check
 
-**Objective**: Verify all (currently `751` passed, `6` skipped) automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on 2026-12-10 on `main`).
+**Objective**: Verify all automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings.
 
 ### Steps:
 ```powershell
@@ -39,7 +39,7 @@ This document provides step-by-step manual testing verification procedures cover
 ```
 
 ### Expected Results:
-- Output shows `1018 passed, 4 skipped` (counts as of 2026-12-19; the skips need torch from the training venv or labelled recordings).
+- Output shows no failed test (skipped tests are those that need torch from the training venv or labelled recordings).
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
   - `tests/test_audio/test_devices.py`, `tests/test_dsp_math/test_spsc_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
@@ -158,7 +158,7 @@ Run the DSP contract test suite:
 ```
 
 ### Expected Results:
-- All 11 DSP contract tests pass.
+- All DSP contract tests pass.
 - Bypassed nodes return unmodified audio buffers with zero timing latency.
 - Enabled nodes record positive processing latency in nanoseconds.
 
@@ -275,7 +275,7 @@ Run the DSP contract test suite:
 6. Click **Cancel** without saving to confirm settings revert cleanly, or click **OK** and refresh the page to verify persistence.
 
 ### Expected Results:
-- Live Peak/RMS dBFS meters track your microphone smoothly at ~6 FPS; DC Estimate settles near `0` when `dcBlock` is active.
+- Live Peak/RMS dBFS meters track your microphone smoothly (the app sends 30 readings a second); DC Estimate settles near `0` when `dcBlock` is active.
 - Segmented toggles (`dcBlock`, `phaseInvert`, `gainSmoothMs` mode switching) take effect immediately in live monitor audio without waiting for **OK**.
 - Lowering `outputCap` caps output cleanly at the target ceiling and flips the LED badge from **`SAFE`** to **`CAP ENGAGED`** (or **`CLIPPING (N)`** if pushed hard into `[-1.0, +1.0]`).
 
@@ -467,7 +467,7 @@ Run the DSP contract test suite:
 - Rumble below the cutoff is audibly reduced; speech above ~150 Hz is unchanged at the 65 / 85 Hz presets.
 - No audible clicks during cutoff sweeps, Q drags or slope changes (automated bounds: ≤ −45 dBFS HF click energy for sweeps, ≤ −50 dBFS for slope changes).
 - Advanced Q never makes the filter unstable; Basic Mode always sounds like the Q = 0.707 response.
-- **Step 9**: no thump, pop or click for any of the five nodes. The sound changes smoothly, and the card shows the new state at once. Words are not cut; a very short dip in level (a few milliseconds) is possible with the Noise Gate, Compressor or Limiter because of their lookahead.
+- **Step 9**: no thump, pop or click for any of the eight nodes. The sound changes smoothly, and the card shows the new state at once. Words are not cut; a very short dip in level (a few milliseconds) is possible with the Noise Gate, Compressor or Limiter because of their lookahead.
 - **Step 10**: the tone is equally loud before and after the slope is re-selected.
 - **Step 11**: the Q readout returns to `0.707` and the voice has no bass bump near 85 Hz.
 - **Step 12**: cutoff, slope, Q and Advanced mode are restored.
