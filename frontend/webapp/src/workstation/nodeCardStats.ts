@@ -3,7 +3,7 @@
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { AecUiConstants } from '../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
-import { num } from './apiValues';
+import { num, numOrNull, record, text } from './apiValues';
 import { denoiseStore, type DenoiseHealth } from './denoiseApi';
 import { eqPresetName } from './eqPresets';
 import { withMinusSign } from './minusSign';
@@ -36,10 +36,8 @@ const LEVEL_FLOOR_DBFS = -80.0;
 
 /** Same peak source and -80..0 dBFS scale as the popup IoLiveMeter. */
 function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): number {
-  const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
-  const nodeMetrics = map[key] || {};
-  const fallback = telem[`${key}_peak_dbfs`];
-  const peakDb = typeof nodeMetrics.peak_dbfs === 'number' ? nodeMetrics.peak_dbfs : typeof fallback === 'number' ? fallback : -120.0;
+  const nodeMetrics = record(record(telem.node_metrics)[key]);
+  const peakDb = num(nodeMetrics.peak_dbfs, num(telem[`${key}_peak_dbfs`], -120.0));
   return Math.max(0, Math.min(100, ((peakDb - LEVEL_FLOOR_DBFS) / -LEVEL_FLOOR_DBFS) * 100));
 }
 
@@ -234,24 +232,24 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
 /** Lays the values of the latest telemetry over the card of a node. */
 export function applyTelemetryToCard(type: NodeId, view: CardView, nodeState: NodeBaseState, telem: Record<string, unknown> | null): CardView {
   if (!telem) return view;
-  const metrics = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
+  const metrics = record(telem.node_metrics);
   if (type === 'aec') {
-    const custom = ((metrics.aec || {}).custom_metrics as Record<string, unknown>) || {};
+    const custom = record(record(metrics.aec).custom_metrics);
     const idle = !custom[AecUiConstants.TELEM_LOOPBACK_ACTIVE] || custom[AecUiConstants.TELEM_STATE] === AecUiConstants.STATE_IDLE;
     const erle = view.rows.find((r) => r.id === 'stat-aec-erle');
     if (erle) {
       if (idle) erle.value = 'Idle';
       else {
-        const erleDb = custom[AecUiConstants.TELEM_ERLE_DB];
-        if (typeof erleDb === 'number') erle.value = `${fixed(erleDb)} dB`;
+        const erleDb = numOrNull(custom[AecUiConstants.TELEM_ERLE_DB]);
+        if (erleDb !== null) erle.value = `${fixed(erleDb)} dB`;
       }
     }
   }
   if (type === 'gate' && metrics.gate) {
     if (nodeState.bypassed) view.badge = 'BYPASS';
     else {
-      const custom = (metrics.gate.custom_metrics as Record<string, unknown>) || {};
-      const gateState = typeof custom.gate_state === 'string' ? custom.gate_state.toUpperCase() : '';
+      const custom = record(record(metrics.gate).custom_metrics);
+      const gateState = text(custom.gate_state).toUpperCase();
       if (gateState === 'OPEN' || gateState === 'ATTACK') view.badge = 'OPEN';
       else if (gateState === 'HOLD') view.badge = 'HOLD';
       else if (gateState === 'CLOSED' || gateState === 'RELEASE') view.badge = 'GATED';
@@ -259,8 +257,8 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, nodeState: No
   }
   if (type === 'input' || type === 'output') view.meter = { kind: 'level', percent: levelPercent(telem, type) };
   if (type === 'speech_gate' && metrics.speech_gate && !nodeState.bypassed) {
-    const custom = (metrics.speech_gate.custom_metrics as Record<string, unknown>) || {};
-    const active = typeof custom.vad_backend === 'string' ? custom.vad_backend : '';
+    const custom = record(record(metrics.speech_gate).custom_metrics);
+    const active = text(custom.vad_backend);
     const detRow = view.rows.find((r) => r.id === 'stat-sgate-backend');
     if (detRow && active) detRow.value = active === 'heuristic' ? 'Heuristic' : active.startsWith('silero') ? 'Silero' : active === 'resonant_cnn' ? 'ResonantVAD' : active;
     // The chosen detector's model is missing and another one runs instead: say so (KD-016).

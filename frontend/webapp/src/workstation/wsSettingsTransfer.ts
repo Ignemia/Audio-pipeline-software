@@ -2,6 +2,7 @@
 // ImportReportModal.vue.
 import { APP_NOT_RUNNING_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { applyHydratedSettings, showToast } from './wsBridge';
+import { list, record, recordOrNull, text } from './apiValues';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { refillSettings } from './settingsSession';
 import { refreshOutputRouting } from './wsOutputRouting';
@@ -73,7 +74,7 @@ function formatValue(value: unknown): string {
 
 /** How many fields had each result. */
 export function buildReportChips(report: Record<string, unknown> | null): Array<{ action: ImportAction; label: string; count: number }> {
-  const counts = ((report && report.summary) as Record<string, unknown>) || {};
+  const counts = record(report?.summary);
   return IMPORT_ACTIONS.map((action) => ({
     action,
     label: SettingsTransferConstants.ACTION_LABELS[action],
@@ -89,7 +90,7 @@ export function buildReportNotes(report: Record<string, unknown> | null): string
 
 /** The report's fields grouped by part of the settings. */
 export function buildReportGroups(report: Record<string, unknown> | null): ImportReportGroup[] {
-  const entries = report && Array.isArray(report.entries) ? (report.entries as Array<Record<string, unknown>>) : [];
+  const entries = list(report?.entries);
   const order: string[] = [];
   const grouped = new Map<string, ImportReportGroup>();
   for (const entry of entries) {
@@ -145,7 +146,7 @@ export async function exportSettings(): Promise<boolean> {
       showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', messageOf(res, 'server refused the export')), 'error', TOAST_NORMAL_MS);
       return false;
     }
-    const filename = typeof data.filename === 'string' && data.filename ? data.filename : SettingsTransferConstants.FALLBACK_FILENAME;
+    const filename = text(data.filename) || SettingsTransferConstants.FALLBACK_FILENAME;
     const written = triggerBrowserDownload(JSON.stringify(data.document, null, 2), filename, SettingsTransferConstants.MIME_JSON);
     if (written) showToast(SettingsTransferConstants.TOASTS.exported.replace('{filename}', filename), 'success', TOAST_BRIEF_MS);
     return written;
@@ -184,7 +185,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', messageOf(res, 'no report returned')), 'error', TOAST_LONG_MS);
       return false;
     }
-    ui.importReport = (data.report as Record<string, unknown>) || {};
+    ui.importReport = record(data.report);
     ui.importReportOpen = true;
     if (!res.ok || !isSuccess(res)) {
       const reason = messageOf(res, 'the settings file was refused');
@@ -196,10 +197,10 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       return false;
     }
     closeReplacedNodePopup();
-    applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
+    applyHydratedSettings(record(data.settings), recordOrNull(data.settings_status));
     await refreshOutputRouting(); // an imported file may carry its own destination / server monitor
     refillSettings();
-    const summary = ((data.report as Record<string, unknown>)?.summary as Record<string, unknown>) || {};
+    const summary = record(record(data.report).summary);
     showToast(
       SettingsTransferConstants.TOASTS.imported
         .replace('{applied}', String(Number(summary.applied || 0)))

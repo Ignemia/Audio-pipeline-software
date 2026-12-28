@@ -7,7 +7,7 @@ import type { EngineStatus } from '../types/engineStatus';
 import { HARDWARE_TIERS } from '../types/pipeline';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
-import { num } from './apiValues';
+import { list, num, numOrNull, record, recordOrNull, text } from './apiValues';
 import { fetchDenoiseStatus } from './denoiseApi';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { refillSettings } from './settingsSession';
@@ -87,23 +87,23 @@ export function micDeviceIndex(name: string): number | null {
 /** The block size that suits a microphone; null when the app names none. */
 export function micRecommendedBufferSize(name: string): number | null {
   const dev = bridge.inputDevices.find((device) => device.name === name);
-  const rec = dev?.recommended_buffer_size;
-  return typeof rec === 'number' && Number.isFinite(rec) && rec > 0 ? rec : null;
+  const rec = num(dev?.recommended_buffer_size);
+  return rec > 0 ? rec : null;
 }
 
 /** The delay of a microphone itself; null when the app names none. */
 export function micDefaultLatencyMs(name: string): number | null {
   const dev = bridge.inputDevices.find((device) => device.name === name);
-  const lat = dev?.default_input_latency_ms;
-  return typeof lat === 'number' && Number.isFinite(lat) && lat > 0 ? lat : null;
+  const lat = num(dev?.default_input_latency_ms);
+  return lat > 0 ? lat : null;
 }
 
 /** Find the saved microphone in the list, or take the default one. */
 function resolveHydratedMic(savedGlobal: Record<string, unknown>, engineInputIndex: number | null = null): void {
   const devices = bridge.inputDevices;
   if (devices.length === 0) return;
-  const targetName = typeof savedGlobal.input_device_name === 'string' ? savedGlobal.input_device_name.trim().toLowerCase() : '';
-  const targetIdx = typeof savedGlobal.input_device_index === 'number' ? savedGlobal.input_device_index : null;
+  const targetName = text(savedGlobal.input_device_name).trim().toLowerCase();
+  const targetIdx = numOrNull(savedGlobal.input_device_index);
   let match: AudioDeviceItem | undefined;
   if (targetName) match = devices.find((device) => device.name.toLowerCase() === targetName);
   if (!match && !targetName && targetIdx !== null) match = devices.find((device) => device.index === targetIdx);
@@ -125,7 +125,7 @@ export function applyHydratedSettings(
   }
   bridge.isHydrating = true;
   try {
-    const savedGlobal = (settings.global as Record<string, unknown>) || {};
+    const savedGlobal = record(settings.global);
     if (savedGlobal.app_mode === 'adv' || savedGlobal.app_mode === 'basic') {
       globalState.appMode = savedGlobal.app_mode as ConfigMode;
       if (popup.nodeType === null) popup.configMode = savedGlobal.app_mode as ConfigMode; // an open dialog stays on its tab
@@ -139,12 +139,12 @@ export function applyHydratedSettings(
     if (typeof savedGlobal.monitor_device_name === 'string' && savedGlobal.monitor_device_name) globalState.phones = savedGlobal.monitor_device_name;
     void applyMonitorOutput(globalState.phones);
 
-    const savedNodes = (settings.nodes as Record<string, Record<string, unknown>>) || {};
-    for (const [nid, saved] of Object.entries(savedNodes)) {
-      if (!saved || typeof saved !== 'object') continue;
+    for (const [nid, raw] of Object.entries(record(settings.nodes))) {
+      const saved = recordOrNull(raw);
+      if (!saved) continue;
       const key = nid as NodeId;
       if (!nodeStates[key]) nodeStates[key] = { bypassed: false };
-      if (saved.params && typeof saved.params === 'object') Object.assign(nodeStates[key], deepCopy(saved.params));
+      Object.assign(nodeStates[key], deepCopy(record(saved.params)));
       nodeStates[key].mode = saved.mode === 'adv' ? 'adv' : 'basic';
       nodeStates[key].bypassed = Boolean(saved.bypassed);
       if (saved.active_preset) nodeStates[key]._activePreset = String(saved.active_preset);
@@ -152,39 +152,36 @@ export function applyHydratedSettings(
     }
     resolveHydratedMic(savedGlobal, engineInputIndex);
 
-    const graphSec = (settings.graph as Record<string, unknown>) || {};
+    const graphSec = record(settings.graph);
     if (Array.isArray(graphSec.active_nodes) && graphSec.active_nodes.length > 0) {
       activeNodes.clear();
       for (const nid of graphSec.active_nodes as NodeId[]) activeNodes.add(nid);
     }
     if (Array.isArray(graphSec.edges)) {
-      graphEdges.value = (graphSec.edges as Array<Record<string, string>>).map((edge, idx): GraphEdge => {
-        const toNode = fromDomNodeId(edge.target_id);
+      graphEdges.value = list(graphSec.edges).map((edge, idx): GraphEdge => {
+        const toNode = fromDomNodeId(text(edge.target_id));
         let toPin: GraphEdge['toPin'] = 'pin-in';
         if (toNode === 'anc_filter') toPin = edge.target_port === 'anc' ? 'pin-in-anc' : 'pin-in-main';
-        return { id: `hydrated_e_${idx + 1}`, fromNode: fromDomNodeId(edge.source_id), fromPin: 'pin-out', toNode, toPin };
+        return { id: `hydrated_e_${idx + 1}`, fromNode: fromDomNodeId(text(edge.source_id)), fromPin: 'pin-out', toNode, toPin };
       });
     }
 
-    const layoutSec = (settings.layout as Record<string, unknown>) || {};
-    const positions = layoutSec.node_positions as Record<string, { x: number; y: number }> | undefined;
-    if (positions && typeof positions === 'object') {
-      for (const [domId, pos] of Object.entries(positions)) {
-        if (!pos || typeof pos.x !== 'number' || typeof pos.y !== 'number') continue;
-        const nid = fromDomNodeId(domId);
-        if (ALL_CANVAS_NODES.includes(nid)) nodePositions[nid] = { x: pos.x, y: pos.y };
-      }
+    for (const [domId, raw] of Object.entries(record(record(settings.layout).node_positions))) {
+      const x = numOrNull(record(raw).x);
+      const y = numOrNull(record(raw).y);
+      const nid = fromDomNodeId(domId);
+      if (x !== null && y !== null && ALL_CANVAS_NODES.includes(nid)) nodePositions[nid] = { x, y };
     }
 
-    const uiSec = (settings.ui as Record<string, unknown>) || {};
-    if (typeof uiSec.window_width === 'number' && typeof uiSec.window_height === 'number') {
-      showWindowSize(uiSec.window_width, uiSec.window_height);
-    }
+    const uiSec = record(settings.ui);
+    const width = numOrNull(uiSec.window_width);
+    const height = numOrNull(uiSec.window_height);
+    if (width !== null && height !== null) showWindowSize(width, height);
 
-    const aud = graphSec.audition as Record<string, unknown> | undefined;
-    if (aud && Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
+    const aud = record(graphSec.audition);
+    if (Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
 
-    if (status && typeof status.storage_location === 'string') ui.storagePath = status.storage_location;
+    ui.storagePath = text(status?.storage_location, ui.storagePath);
     return true;
   } finally {
     bridge.isHydrating = false;
@@ -198,7 +195,7 @@ export async function loadDevices(): Promise<boolean> {
     const data = dataOf(res);
     if (!isSuccess(res) || !data) return false;
     bridge.playbackOutputs = Array.isArray(data.playback_outputs) ? (data.playback_outputs as AudioDeviceItem[]) : [];
-    const inputs = (data.inputs as AudioDeviceItem[]) || [];
+    const inputs = Array.isArray(data.inputs) ? (data.inputs as AudioDeviceItem[]) : [];
     bridge.inputDevices = inputs;
     if (inputs.length === 0) return false;
     const active = pickDefaultInputDevice(inputs);
@@ -212,8 +209,8 @@ export async function loadDevices(): Promise<boolean> {
 
 /** Keep the health report of the filters. */
 export function applyDspHealth(health: unknown, errors: unknown): boolean {
-  bridge.latestDspHealth = health && typeof health === 'object' ? (health as Record<string, unknown>) : null;
-  bridge.latestDspErrors = errors && typeof errors === 'object' ? (errors as Record<string, unknown>) : null;
+  bridge.latestDspHealth = recordOrNull(health);
+  bridge.latestDspErrors = recordOrNull(errors);
   return true;
 }
 
@@ -223,23 +220,18 @@ export async function loadInitialState(): Promise<boolean> {
     const res = await apiCall('GET', '/api/state');
     const data = dataOf(res);
     if (!isSuccess(res) || !data) return false;
-    if (typeof data.instance === 'number') serverInstance = data.instance;
-    const cfg = (data.engine_config as Record<string, unknown>) || {};
+    serverInstance = numOrNull(data.instance) ?? serverInstance;
+    const cfg = record(data.engine_config);
     if (cfg.buffer_size) adoptBufferSize(Number(cfg.buffer_size));
     bridge.monitorEnabled = Boolean(cfg.monitor_enabled);
     if (!bridge.monitorEnabled && player.isPlaying()) await player.stop();
     if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
     if (data.settings) {
-      const engineInputIdx = typeof cfg.input_device_index === 'number' ? cfg.input_device_index : null;
-      applyHydratedSettings(
-        data.settings as Record<string, unknown>,
-        (data.settings_status as Record<string, unknown>) || null,
-        engineInputIdx,
-      );
+      applyHydratedSettings(record(data.settings), recordOrNull(data.settings_status), numOrNull(cfg.input_device_index));
     }
     if (cfg.buffer_size) adoptBufferSize(Number(cfg.buffer_size));
-    const aud = data.audition as Record<string, unknown> | undefined;
-    if (aud && Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
+    const aud = record(data.audition);
+    if (Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
     if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
     bridge.isRecording = Boolean(data.is_recording);
     bridge.voiceDelayMs = num(data.voice_delay_ms);
@@ -266,7 +258,7 @@ export async function refreshRecordingCount(): Promise<number> {
 
 /** Say when the microphone stream stops and when it is back. */
 function noteEngineStatus(raw: unknown): boolean {
-  const status = (typeof raw === 'string' ? raw : '') as EngineStatus | '';
+  const status = text(raw) as EngineStatus | '';
   if (status === ENGINE_INPUT_LOST && lastEngineStatus !== ENGINE_INPUT_LOST) {
     showToast('🎙️ Microphone stream stopped. Reconnecting…', 'error', TOAST_MIC_LOST_MS);
   } else if (status === 'RUNNING' && lastEngineStatus === ENGINE_INPUT_LOST) {
@@ -278,8 +270,7 @@ function noteEngineStatus(raw: unknown): boolean {
 
 /** "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it. */
 function noteGameWarning(settings: unknown): boolean {
-  const global = settings && typeof settings === 'object' ? (settings as Record<string, unknown>).global : null;
-  const enabled = global && typeof global === 'object' ? (global as Record<string, unknown>).game_warning : null;
+  const enabled = record(record(settings).global).game_warning;
   if (typeof enabled === 'boolean') globalState.gameWarning = enabled;
   return typeof enabled === 'boolean';
 }
@@ -341,8 +332,8 @@ export function applyTelemetryPacket(packet: Record<string, unknown>): boolean {
   bridge.latestTelemetry = packet;
   bridge.telemetryAtMs = performance.now();
   bridge.isOffline = false;
-  bridge.outputPeakDb = typeof packet.output_peak_dbfs === 'number' ? packet.output_peak_dbfs : -120.0;
-  bridge.dspTimeUs = typeof packet.total_dsp_us === 'number' ? packet.total_dsp_us : 0;
+  bridge.outputPeakDb = num(packet.output_peak_dbfs, -120.0);
+  bridge.dspTimeUs = num(packet.total_dsp_us);
   return true;
 }
 

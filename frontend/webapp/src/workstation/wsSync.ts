@@ -6,6 +6,7 @@ import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
 import { DEFAULT_SPEAKER_ID } from '../constants/pipelineDefaults';
 import { APP_NOT_RUNNING_TOAST, NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
+import { num, numOrNull, record, recordOrNull } from './apiValues';
 import { createThrottle } from './eqThrottle';
 import { parseResponse, type EqResponse } from './eqView';
 import { restoreUnlessSaved } from './savedChange';
@@ -104,12 +105,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
       showToast(`Audio config error: ${messageOf(res, 'undefined')}`, 'error');
       return false;
     }
-    const data = dataOf(res);
-    const engineCfg = data && (data.engine_config as Record<string, unknown> | undefined);
-    const serverBuf =
-      engineCfg && typeof engineCfg.buffer_size === 'number' && Number.isFinite(engineCfg.buffer_size)
-        ? engineCfg.buffer_size
-        : null;
+    const serverBuf = numOrNull(record(dataOf(res)?.engine_config).buffer_size);
     if (serverBuf !== null) adoptBufferSize(serverBuf);
     return true;
   } catch {
@@ -233,9 +229,9 @@ export async function resetAllSettings(): Promise<boolean> {
     bridge.monitorEnabled = false;
     syncPlayerFlag();
     closeReplacedNodePopup();
-    applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
-    const hyd = data.hydration as Record<string, unknown> | undefined;
-    if (hyd && typeof hyd.buffer_size === 'number' && Number.isFinite(hyd.buffer_size)) adoptBufferSize(hyd.buffer_size);
+    applyHydratedSettings(record(data.settings), recordOrNull(data.settings_status));
+    const bufferSize = numOrNull(record(data.hydration).buffer_size);
+    if (bufferSize !== null) adoptBufferSize(bufferSize);
     await refreshOutputRouting(); // reset closes the virtual-input stream and the server monitor
     refillSettings();
     showToast('↺ Settings reset to factory defaults', 'success', TOAST_BRIEF_MS);
@@ -402,11 +398,12 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
     await new Promise((resolve) => window.setTimeout(resolve, waitMs));
     const getRes = await apiCall('GET', '/api/nodes/gate');
     const data = dataOf(getRes);
-    const params = data && (data.params as Record<string, unknown> | undefined);
-    if (getRes.ok && params && typeof params.thresh === 'number') {
+    const params = record(data?.params);
+    const thresh = numOrNull(params.thresh);
+    if (getRes.ok && thresh !== null) {
       const gate = nodeStates.gate;
-      gate.thresh = params.thresh;
-      gate.closeThresh = typeof params.closeThresh === 'number' ? params.closeThresh : Math.max(GateUiConstants.MIN_THRESH_DB, params.thresh - GateUiConstants.BASIC_HYSTERESIS_DB);
+      gate.thresh = thresh;
+      gate.closeThresh = num(params.closeThresh, Math.max(GateUiConstants.MIN_THRESH_DB, thresh - GateUiConstants.BASIC_HYSTERESIS_DB));
       if (popup.nodeType === 'gate' && popup.tempState) {
         popup.tempState.thresh = gate.thresh;
         popup.tempState.closeThresh = gate.closeThresh;

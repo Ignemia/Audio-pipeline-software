@@ -3,6 +3,7 @@ import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
 import { showToast } from './wsBridge';
+import { record, recordOrNull, text } from './apiValues';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { bridge } from './wsState';
 
@@ -30,17 +31,17 @@ function asDevices(raw: unknown): ServerAudioDevice[] {
 
 /** The state of a stream in an answer; null without one. */
 function asSink(raw: unknown): SinkStatus | null {
-  return raw && typeof raw === 'object' ? (raw as SinkStatus) : null;
+  return recordOrNull(raw) as SinkStatus | null;
 }
 
 /** Take the routing of an answer over. */
 function applyRouting(data: Record<string, unknown>): boolean {
-  outputRouting.masterDevice = typeof data.master_output_device === 'string' ? data.master_output_device : '';
+  outputRouting.masterDevice = text(data.master_output_device);
   outputRouting.monitorTarget = data.monitor_output_target === 'hardware' ? 'hardware' : 'browser';
-  outputRouting.monitorDevice = typeof data.monitor_device_name === 'string' ? data.monitor_device_name : '';
+  outputRouting.monitorDevice = text(data.monitor_device_name);
   outputRouting.userFlags = Array.isArray(data.user_virtual_outputs) ? (data.user_virtual_outputs as string[]) : [];
   outputRouting.virtualOutputs = asDevices(data.virtual_outputs);
-  const status = (data.status as Record<string, unknown> | undefined) || {};
+  const status = record(data.status);
   outputRouting.master = asSink(status.master);
   outputRouting.monitor = asSink(status.monitor);
   return true;

@@ -10,5 +10,8 @@ export const text = (value: unknown, fallback = ''): string => (typeof value ===
 /** The value when it is an object, else an empty one. */
 export const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+/** The value when it is an object, else null. */
+export const recordOrNull = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
 /** The value as a list of objects; empty when it is no list. */
 export const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);
