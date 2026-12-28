@@ -5,15 +5,17 @@
 
 ---
 
+> Sections 0 to 5 are the plan of 2026-12-07: they describe the state before the view was built. Names in them that changed since are corrected.
+
 ## 0. Problem
 
 - The deck's UML page (`#/uml`) is generated from existing code, so planned classes are invisible until they are implemented.
 - The milestone page (`#/milestone`) shows task checkboxes only.
-- AGENTS.md (Plan → Plan review gate) requires the plan's classes, enums, method signatures, constants and algorithm to be in `docs/deck_data/` before `Implement`. No such format exists yet.
+- AGENTS.md (Plan → Plan review gate) requires the plan's classes, enums, method signatures, constants and algorithm to be in `docs/deck_data/` before `Implement`. No such format existed at that time.
 
 ## 1. Solution Overview
 
-1. **Plan data format**: one hand-authored JSON file per planned task, `docs/deck_data/plans/<milestone_id>.json`, plus `docs/deck_data/plans/index.json`, which lists the milestones that have plan data. The Vite `copy-deck-data` plugin already copies all of `docs/deck_data/` into `docs/plans/deck_data/`.
+1. **Plan data format**: one hand-authored JSON file per planned task, `docs/deck_data/plans/<milestone_id>.json` (a milestone can have several, e.g. `m10_t10002.json`), plus `docs/deck_data/plans/index.json`, which lists the milestones that have plan data. The Vite `copy-deck-data` plugin already copies all of `docs/deck_data/` into `docs/plans/deck_data/`.
 2. **Deck UI**: the milestone page (`#/milestone?m=m10`) gets a two-tab switch, **Progress** (today's view) and **Plan** (new), encoded as `&tab=plan` in the existing `NavState` hash. No 7th page, so the AGENTS.md 6-page set is unchanged. The Plan tab has these sections:
    - Header: status, version, source markdown path, research links.
    - **Planned UML class diagram** (SVG, layered by library layer).
@@ -69,15 +71,17 @@
 | `frontend/docs-deck/src/types/plan.ts` | `PlanDoc`, `PlanClass`, `PlanMethod`, `PlanRelation`, `PlanSequence`, `PlanStep`, `PlanTest`, `PlanIndex` | new |
 | `frontend/docs-deck/src/types/deck.ts` | `NavState.tab?: 'progress' \| 'plan'` | edit |
 | `frontend/docs-deck/src/composables/useDeckRouter.ts` | parse/encode `tab` | edit |
-| `frontend/docs-deck/src/api/planLoader.ts` | `loadPlanIndex()`, `loadPlanDocLazy(milestoneId)` (cached, axios via `sharedHttpClient`) | new |
+| `frontend/docs-deck/src/api/planLoader.ts` | `loadPlanIndex()`, `loadPlanDocsLazy(milestoneId)` (all plan files of the milestone, cached, axios via `sharedHttpClient`) | new |
 | `frontend/docs-deck/src/components/PlanClassDiagram.vue` | Layered SVG UML: column per layer (`dsp_core` → `dsp_math` → `dsp_nodes` → `config` → `api` → `webapp` → `tests`), boxes with name, stereotype, change badge and method count, orthogonal edges with UML markers (triangle = inherits/implements, diamond = composes, open arrow = uses), click to select | new |
+| `frontend/docs-deck/src/components/planDiagramLayout.ts` | Pure layout geometry of the class diagram (§4) | new |
+| `frontend/docs-deck/src/components/PlanView.vue` | Plan tab body: loads the milestone's plan files and renders the Plan components | new |
 | `frontend/docs-deck/src/components/PlanClassCard.vue` | Selected class detail: module, doc, attributes, method signature table, "in code" link | new |
 | `frontend/docs-deck/src/components/PlanSequenceSvg.vue` | Lifelines + ordered message arrows + notes | new |
 | `frontend/docs-deck/src/components/PlanStepList.vue` | Ordered steps with layer pill, files, linked test ids, gate command | new |
 | `frontend/docs-deck/src/components/PlanTestMatrix.vue` | Table of tests (id, file, verifies, threshold, status pill); filter by step | new |
-| `frontend/docs-deck/src/pages/PageMilestoneDetail.vue` | Progress / Plan tab switch; renders the Plan components when plan data exists, otherwise "No plan data" | edit |
+| `frontend/docs-deck/src/pages/PageMilestoneDetail.vue` | Progress / Plan tab switch; renders `PlanView`, which shows "No plan data" when there is none | edit |
 | `frontend/docs-deck/src/styles/plan.styl` | `.ra-plan-*` BEM styles using shared tokens | new |
-| `tools/docs_extractor/plan_data_validator/` | `PlanDataValidator.m_validate_all(root) -> ServiceResult[list[str]]` (error list) | new |
+| `tools/docs_extractor/plan_data_validator/` | `PlanDataValidator(repo_root).m_validate_all() -> ServiceResult[list[str]]` (error list) | new |
 | `tools/docs_extractor/docs_extractor_cli/…` | Call the validator in `--verify` | edit |
 | `tests/architecture/test_plan_data.py` | Validator passes on the repo; negative cases (dangling relation, missing test file) fail | new |
 | `docs/deck_data/plans/index.json`, `docs/deck_data/plans/m10.json` | First plan data (M10 v2.1) | new |
