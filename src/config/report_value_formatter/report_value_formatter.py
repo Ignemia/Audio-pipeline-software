@@ -13,8 +13,6 @@ class ReportValueFormatter:
         try:
             if raw is None or isinstance(raw, (bool, int, float)):
                 return raw
-            if isinstance(raw, str):
-                return ReportValueFormatter.s_Truncate(raw)
             return ReportValueFormatter.s_DescribeShape(raw)
         except Exception:
             return ImportReportConstants.NULL_LABEL
@@ -33,8 +31,6 @@ class ReportValueFormatter:
                 return ImportReportConstants.OBJECT_LABEL
             if isinstance(raw, (list, tuple)):
                 return ImportReportConstants.ARRAY_LABEL
-            if isinstance(raw, str):
-                return ReportValueFormatter.s_Truncate(raw)
             return ReportValueFormatter.s_Truncate(str(raw))
         except Exception:
             return ImportReportConstants.NULL_LABEL
@@ -45,8 +41,6 @@ class ReportValueFormatter:
     def s_Truncate(text: str) -> str:
         """Bound a reported string so a 1 MiB file cannot inflate the response."""
         try:
-            if len(text) <= ImportReportConstants.MAX_REPORT_VALUE_CHARS:
-                return text
             return text[: ImportReportConstants.MAX_REPORT_VALUE_CHARS]
         except Exception:
             return ""
@@ -59,12 +53,11 @@ class ReportValueFormatter:
         try:
             parsed_num = NumericClampHelper.s_ParseFloat(parsed)
             clamped_num = NumericClampHelper.s_ParseFloat(clamped)
-            if parsed_num is None or clamped_num is None:
-                return ImportReportConstants.ABOVE_LABEL
-            if parsed_num < clamped_num:
+            was_smaller = (
+                parsed_num is not None and clamped_num is not None and parsed_num < clamped_num
+            )
+            if was_smaller:
                 return ImportReportConstants.BELOW_LABEL
-            if parsed_num > clamped_num:
-                return ImportReportConstants.ABOVE_LABEL
             return ImportReportConstants.ABOVE_LABEL
         except Exception:
             return ImportReportConstants.ABOVE_LABEL
