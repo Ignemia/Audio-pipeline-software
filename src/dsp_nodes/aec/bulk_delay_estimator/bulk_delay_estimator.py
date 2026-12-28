@@ -65,19 +65,28 @@ class BulkDelayEstimator:
     def m_reset(self) -> bool:
         """Clear correlation history, lock supervisor, and delay estimate."""
         try:
-            self.__m_delay_line.m_reset()
             self.__m_lock_supervisor.m_reset()
-            self.__m_ref_hist.fill(DspConstants.ZERO)
-            self.__m_mic_hist.fill(DspConstants.ZERO)
-            self.__m_block_counter = 0
             self.__m_estimated_lag = 0
             self.__m_applied_delay = 0
-            self.__m_prev_candidate_lag = -1
-            self.__m_cand_streak = 0
-            self.__m_missed_peaks = 0
             self.__m_is_locked = False
             self.__m_delay_jumped = False
             self.__m_psr_score = DspConstants.ZERO
+            return self.m_clear_history()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_clear_history(self) -> bool:
+        """Forget stored sound and delay candidates; keep the applied delay and its lock."""
+        try:
+            self.__m_delay_line.m_reset()
+            self.__m_ref_hist.fill(DspConstants.ZERO)
+            self.__m_mic_hist.fill(DspConstants.ZERO)
+            self.__m_block_counter = 0
+            self.__m_prev_candidate_lag = -1
+            self.__m_cand_streak = 0
+            self.__m_missed_peaks = 0
             return True
         except Exception:
             return False

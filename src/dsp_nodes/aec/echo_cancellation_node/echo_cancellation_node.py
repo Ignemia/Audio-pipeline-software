@@ -27,6 +27,7 @@ from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.echo_cancellation_node.utils import (
     Aec_Apply_Validated_Param,
+    Aec_Clear_Reference_History,
     Aec_Configure_Post_Filter,
     Aec_Held_Db,
     Aec_Parse_Param,
@@ -77,6 +78,7 @@ class EchoCancellationNode(
                 hop_size=hop, capacity=AecConstants.HOP_QUEUE_CAPACITY
             )
             self.__m_was_active: bool = False
+            self.__m_was_aec_on: bool = False
             self.__m_is_framed: bool = True  # last block went through the hop FIFO
             self.__m_ref_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_ref_len: int = 0
@@ -90,19 +92,10 @@ class EchoCancellationNode(
             self.__m_hop_echo: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_out: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_cfg.m_restore_defaults(self.m_parameters)
-            if not self.__m_sync_post_filter():
+            if not Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg):
                 raise RuntimeError("Failed initializing EchoCancellationNode default parameters")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing EchoCancellationNode: {exc}") from exc
-        finally:
-            pass
-
-    def __m_sync_post_filter(self) -> bool:
-        """Push post-filter config down cleanly."""
-        try:
-            return Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg)
-        except Exception:
-            return False
         finally:
             pass
 
@@ -174,7 +167,7 @@ class EchoCancellationNode(
             self.__m_cfg.m_restore_defaults()
             self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity)
             self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms)
-            self.__m_sync_post_filter()
+            Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg)
             return res
         except Exception:
             return False
@@ -237,7 +230,7 @@ class EchoCancellationNode(
                 return False
             self.__m_cfg.m_apply_basic_macros(self.m_parameters)
             self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity)
-            return self.__m_sync_post_filter()
+            return Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg)
         except Exception:
             return False
         finally:
@@ -288,6 +281,7 @@ class EchoCancellationNode(
             self.__m_ref_len = 0
             self.__m_ref_active = False
             self.__m_was_active = False
+            self.__m_was_aec_on = False
             self.__m_is_framed = True
             return True
         except Exception:
@@ -321,7 +315,7 @@ class EchoCancellationNode(
                 self.m_apply_basic_macros,
                 self.__m_pbfdaf,
                 self.__m_dtd,
-                self.__m_sync_post_filter,
+                lambda: Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg),
             )
             if res.m_is_err():
                 return res
@@ -339,6 +333,7 @@ class EchoCancellationNode(
             if not self.m_is_aec_effective() and not self.m_is_dereverb_effective():
                 return 0
             self.__m_was_active = False
+            self.__m_was_aec_on = False
             return AecConstants.RESUME_WARMUP_SAMPLES
         except Exception as exc:
             raise RuntimeError(f"EchoCancellationNode resume failed: {exc}") from exc
@@ -436,6 +431,11 @@ class EchoCancellationNode(
                 self.__m_post.m_reset()
                 self.__m_hop_echo.fill(DspConstants.ZERO)
                 self.__m_was_active = True
+            if aec_on and not self.__m_was_aec_on:
+                Aec_Clear_Reference_History(
+                    self.__m_delay_est, self.__m_dtd, self.__m_pbfdaf, self.__m_post
+                )
+            self.__m_was_aec_on = aec_on
 
             if not self.__m_ensure_scratch_capacity(n):
                 return audio_buffer

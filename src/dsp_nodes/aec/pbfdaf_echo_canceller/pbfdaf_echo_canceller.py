@@ -140,20 +140,29 @@ class PbfdafEchoCanceller:
     def m_reset(self) -> bool:
         """Clear frequency-domain histories, dual adaptive weights, and ERLE telemetry."""
         try:
-            self.__m_x_hist.fill(0.0)
             self.__m_weights.fill(0.0)
             self.__m_w_shadow.fill(0.0)
             self.__m_sxx.fill(AecConstants.NLMS_REG_DELTA)
             self.__m_see.fill(AecConstants.VALIN_SPEC_INIT)
             self.__m_syy.fill(AecConstants.VALIN_SPEC_INIT)
             self.__m_leak_est = AecConstants.VALIN_LEAK_INIT
-            self.__m_ref_overlap.fill(DspConstants.ZERO)
             self.__m_err_padded.fill(DspConstants.ZERO)
-            self.__m_x_head = 0
             self.__m_mic_energy_erle = DspPrimitiveConstants.EPSILON
             self.__m_err_energy_erle = DspPrimitiveConstants.EPSILON
             self.__m_bg_err_smooth = DspPrimitiveConstants.EPSILON
             self.__m_erle_db = DspConstants.ZERO
+            return self.m_clear_history()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_clear_history(self) -> bool:
+        """Forget the stored reference spectra; keep both sets of learned weights."""
+        try:
+            self.__m_x_hist.fill(0.0)
+            self.__m_ref_overlap.fill(DspConstants.ZERO)
+            self.__m_x_head = 0
             self.__m_divergence_streak = 0
             self.__m_promote_streak = 0
             return True

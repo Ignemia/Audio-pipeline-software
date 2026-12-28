@@ -141,6 +141,27 @@ def Aec_Held_Db(
         pass
 
 
+def Aec_Clear_Reference_History(
+    delay_est: BulkDelayEstimator,
+    dtd: DoubleTalkDetector,
+    pbfdaf: PbfdafEchoCanceller,
+    post: SpectralPostFilterService,
+) -> bool:
+    """Forget speaker sound from before a pause; keep the learned echo path and delay."""
+    try:
+        cleared = (
+            delay_est.m_clear_history(),
+            dtd.m_clear_history(),
+            pbfdaf.m_clear_history(),
+            post.m_clear_reference_history(),
+        )
+        return all(cleared)
+    except Exception:
+        return False
+    finally:
+        pass
+
+
 def Aec_Configure_Post_Filter(post: SpectralPostFilterService, cfg: AecParameterConfig) -> bool:
     """Push the residual-echo and dereverb settings of cfg into the STFT post-filter."""
     try:

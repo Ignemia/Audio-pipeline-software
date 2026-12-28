@@ -160,6 +160,17 @@ class SpectralPostFilterService:
         finally:
             pass
 
+    def m_clear_reference_history(self) -> bool:
+        """Forget the stored speaker spectra; the microphone path keeps running."""
+        try:
+            self.__m_ref_stft.m_reset()
+            self.__m_psd_ref_hold.fill(DspConstants.ZERO)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_reset(self) -> bool:
         """Clear STFT analysis/synthesis histories, PSD smoothers, MCRA, howl, and reverb."""
         try:

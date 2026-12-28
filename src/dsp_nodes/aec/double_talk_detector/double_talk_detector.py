@@ -70,12 +70,21 @@ class DoubleTalkDetector:
     def m_reset(self) -> bool:
         """Reset energy trackers, adaptive path gain, and hold counter."""
         try:
+            self.__m_path_gain_est = DspConstants.UNITY
+            return self.m_clear_history()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_clear_history(self) -> bool:
+        """Forget block energies and the hold; keep the learned echo path gain."""
+        try:
             self.__m_ref_tail_window.fill(DspConstants.ZERO)
             self.__m_tail_head = 0
             self.__m_mic_energy_smooth = DspConstants.ZERO
             self.__m_echo_energy_smooth = DspConstants.ZERO
             self.__m_corr_smooth = DspConstants.UNITY
-            self.__m_path_gain_est = DspConstants.UNITY
             self.__m_hold_blocks = 0
             self.__m_is_dtd = False
             self.__m_alpha_dtd = AecConstants.DTD_MAX_ALPHA
