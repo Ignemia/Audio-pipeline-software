@@ -127,5 +127,4 @@ class CompressorConstants:
         "sidechainHpfHz must be finite within "
         f"[{MIN_SIDECHAIN_HPF_HZ}, {MAX_SIDECHAIN_HPF_HZ}] Hz"
     )
-    MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
 

@@ -14,6 +14,7 @@ from src.dsp_math import (
     BypassCrossfader,
     DcBlockerFilter,
     DspConstants,
+    DspPrimitiveConstants,
     DspUnitConverter,
     DspValueValidator,
     ScratchBuffer,
@@ -156,7 +157,9 @@ class MicInputNode(AudioNode):
             if param_name in IoNodeParamKeys.INPUT_GAIN_ALIASES:
                 parsed = self.__m_gain.m_validate_gain_db(value)
             elif param_name in (IoNodeParamKeys.DC_BLOCK, IoNodeParamKeys.PHASE_INVERT):
-                parsed = DspValueValidator.s_ParseBool(value, IoNodeConstants.MSG_INVALID_BOOL)
+                parsed = DspValueValidator.s_ParseBool(
+                    value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
+                )
             elif param_name == IoNodeParamKeys.GAIN_SMOOTH_MS:
                 parsed = self.__m_gain.m_validate_smooth_ms(value)
             else:
@@ -187,7 +190,9 @@ class MicInputNode(AudioNode):
                 return super().m_set_parameter(IoNodeParamKeys.TRIM, numeric)
 
             if param_name == IoNodeParamKeys.DC_BLOCK:
-                parsed_b = DspValueValidator.s_ParseBool(value, IoNodeConstants.MSG_INVALID_BOOL)
+                parsed_b = DspValueValidator.s_ParseBool(
+                    value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
+                )
                 flag = parsed_b.m_get_data()
                 if parsed_b.m_is_err() or flag is None:
                     return ServiceResult.s_Err(
@@ -197,7 +202,9 @@ class MicInputNode(AudioNode):
                 return super().m_set_parameter(param_name, flag)
 
             if param_name == IoNodeParamKeys.PHASE_INVERT:
-                parsed_p = DspValueValidator.s_ParseBool(value, IoNodeConstants.MSG_INVALID_BOOL)
+                parsed_p = DspValueValidator.s_ParseBool(
+                    value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
+                )
                 inv = parsed_p.m_get_data()
                 if parsed_p.m_is_err() or inv is None:
                     return ServiceResult.s_Err(

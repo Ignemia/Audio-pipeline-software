@@ -16,6 +16,7 @@ from src.dsp_math import (
     BypassCrossfader,
     CircularDelayLine,
     DspConstants,
+    DspPrimitiveConstants,
     DspUnitConverter,
     DspValueValidator,
     KWeightingLoudnessMeter,
@@ -245,7 +246,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                     )
             elif param_name == CompressorParamKeys.AUTO_RELEASE:
                 parsed_b = DspValueValidator.s_ParseBool(
-                    value, CompressorConstants.MSG_INVALID_BOOL
+                    value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
                 )
                 if parsed_b.m_is_err() or parsed_b.m_get_data() is None:
                     return ServiceResult.s_Err(
@@ -289,7 +290,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                 return super().m_set_parameter(param_name, mode.value)
             if param_name == CompressorParamKeys.AUTO_RELEASE:
                 parsed_b = DspValueValidator.s_ParseBool(
-                    value, CompressorConstants.MSG_INVALID_BOOL
+                    value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
                 )
                 flag = parsed_b.m_get_data()
                 if parsed_b.m_is_err() or flag is None:

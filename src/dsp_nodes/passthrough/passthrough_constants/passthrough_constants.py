@@ -24,5 +24,4 @@ class PassthroughConstants:
     DEFAULT_SMOOTH_MS: float = 0.0
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     MSG_INVALID_SMOOTH: str = "Smoothing is fixed at 0 ms for passthrough nodes"
-    MSG_INVALID_BOOL: str = "Boolean flag expected"
 

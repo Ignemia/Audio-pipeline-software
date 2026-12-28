@@ -28,5 +28,4 @@ class IoNodeConstants:
     MSG_INVALID_SMOOTH: str = (
         f"Smoothing duration must be a finite number in [{MIN_SMOOTH_MS}, {MAX_SMOOTH_MS}] ms"
     )
-    MSG_INVALID_BOOL: str = "Boolean parameter expected"
 

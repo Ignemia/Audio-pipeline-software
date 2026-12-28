@@ -1,5 +1,7 @@
 """Constants of the SafetyLimiter and the parts it is built from."""
 
+from src.dsp_math import DspPrimitiveConstants
+
 
 class SafetyLimiterConstants:
     """Ranges, defaults, release timing, geometry fade and error texts of the limiter."""
@@ -37,5 +39,10 @@ class SafetyLimiterConstants:
     MSG_INVALID_LOOKAHEAD: str = (
         f"lookahead must be finite within [{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
     )
-    MSG_INVALID_SWITCH: str = "Expected a strict boolean flag"
+    MSG_INVALID_TRUE_PEAK: str = DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(
+        name="truePeak"
+    )
+    MSG_INVALID_AUTO_RELEASE: str = DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(
+        name="autoRelease"
+    )
     MSG_INVALID_HOLD: str = f"holdMs must be finite within [{MIN_HOLD_MS}, {MAX_HOLD_MS}]"

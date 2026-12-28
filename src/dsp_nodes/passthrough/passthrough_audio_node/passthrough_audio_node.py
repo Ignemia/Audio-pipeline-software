@@ -10,7 +10,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import DspConstants, DspValueValidator, ScratchBuffer
+from src.dsp_math import DspConstants, DspPrimitiveConstants, DspValueValidator, ScratchBuffer
 from src.dsp_nodes.passthrough.passthrough_constants import PassthroughConstants
 from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, LevelStageConstants
 
@@ -123,7 +123,7 @@ class PassthroughAudioNode(AudioNode):
 
             if param_name == PassthroughConstants.PARAM_PHASE_INVERT:
                 parsed = DspValueValidator.s_ParseBool(
-                    value, PassthroughConstants.MSG_INVALID_BOOL
+                    value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
                 )
                 flag = parsed.m_get_data()
                 if parsed.m_is_err() or flag is None:

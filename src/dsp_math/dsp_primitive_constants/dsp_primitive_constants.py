@@ -25,4 +25,5 @@ class DspPrimitiveConstants:
     MIN_HOP_SIZE: int = 16
     MSG_INVALID_FLOAT: str = "Expected a finite numeric value within allowed range"
     MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
+    MSG_INVALID_PARAM_BOOL: str = "{name} must be true or false"
     MSG_INVALID_CHOICE: str = "Value is not one of the permitted options"

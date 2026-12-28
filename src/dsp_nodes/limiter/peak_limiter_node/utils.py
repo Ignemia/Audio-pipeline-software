@@ -1,7 +1,7 @@
 """Helper functions for PeakLimiterNode validation and telemetry emission."""
 
 from src.dsp_core import DspBaseConstants, NodeTelemetry, ServiceResult, StatusCode
-from src.dsp_math import DspValueValidator
+from src.dsp_math import DspPrimitiveConstants, DspValueValidator
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
@@ -22,7 +22,9 @@ def Limiter_Validate_Param(param_name: str, value: object) -> ServiceResult[bool
         elif param_name == LimiterParamKeys.HOLD_MS:
             checked = SafetyLimiter.s_ParseHoldMs(value)
         elif param_name in (LimiterParamKeys.TRUE_PEAK, LimiterParamKeys.AUTO_RELEASE):
-            checked = DspValueValidator.s_ParseBool(value, LimiterConstants.MSG_INVALID_BOOL)
+            checked = DspValueValidator.s_ParseBool(
+                value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
+            )
         elif (
             param_name == LimiterParamKeys.REACTION_MODE
             and LimiterReactionMode.s_TryFromStr(value) is None
