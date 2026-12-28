@@ -164,8 +164,9 @@ try {
         Write-Notice ".venv is a link to $venvLink; packages are installed there, for every folder that uses it"
     }
     if ((Test-Path $VenvDir) -and ($WantRebuild -or -not (Test-Supported $venvVersion))) {
-        if ($venvVersion) { Write-Notice ".venv uses Python $venvVersion (supported: 3.12-3.14); rebuilding it" }
-        else { Write-Notice '.venv is broken or forced to rebuild; recreating it' }
+        if ($WantRebuild) { Write-Notice 'Rebuilding .venv as asked (--rebuild)' }
+        elseif ($venvVersion) { Write-Notice ".venv uses Python $venvVersion (supported: 3.12-3.14); rebuilding it" }
+        else { Write-Notice '.venv is broken; recreating it' }
         Remove-Venv
     }
     if (-not (Test-Path $VenvPython)) {

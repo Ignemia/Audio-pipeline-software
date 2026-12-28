@@ -92,8 +92,9 @@ if [ -L "$VENV_DIR" ]; then
     warn ".venv is a link to $VENV_TARGET; packages are installed there, for every folder that uses it"
 fi
 if [ -d "$VENV_DIR" ] && { [ "$WANT_REBUILD" -eq 1 ] || ! is_supported "$VVER"; }; then
-    if [ -n "$VVER" ]; then warn ".venv uses Python $VVER (supported: 3.12-3.14); rebuilding it"
-    else warn ".venv is broken or forced to rebuild; recreating it"; fi
+    if [ "$WANT_REBUILD" -eq 1 ]; then warn "Rebuilding .venv as asked (--rebuild)"
+    elif [ -n "$VVER" ]; then warn ".venv uses Python $VVER (supported: 3.12-3.14); rebuilding it"
+    else warn ".venv is broken; recreating it"; fi
     [ -x "$ROOT/run.sh" ] && "$ROOT/run.sh" stop >/dev/null 2>&1
     rm -rf "$VENV_DIR"
 fi
