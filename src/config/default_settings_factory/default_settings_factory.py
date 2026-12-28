@@ -17,6 +17,7 @@ from src.dsp_math import CurveType
 from src.dsp_nodes.compressor import CompressorConstants
 from src.dsp_nodes.denoise import DenoiseParameterConfig
 from src.dsp_nodes.eq import EqConstants
+from src.dsp_nodes.io_common import IoNodeConstants
 from src.dsp_nodes.limiter import LimiterConstants
 
 if TYPE_CHECKING:
@@ -170,7 +171,7 @@ class DefaultSettingsFactory:
             "autoRelease": LimiterConstants.DEFAULT_AUTO_RELEASE,
         },
         "output": {
-            "dest": "VB-Cable In",
+            "dest": IoNodeConstants.DEFAULT_OUTPUT_DEST,
             "gain": 0.0,
             "outputCap": 0.0,
             "gainSmoothMs": 5.0,
