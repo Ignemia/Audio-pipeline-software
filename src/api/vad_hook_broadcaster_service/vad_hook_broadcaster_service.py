@@ -297,7 +297,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
         try:
             return K.HEARTBEAT_S
         except Exception:
-            return 1.0
+            return K.HEARTBEAT_S
         finally:
             pass
 
@@ -306,7 +306,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
         try:
             return K.RETRY_MS
         except Exception:
-            return 500
+            return K.RETRY_MS
         finally:
             pass
 

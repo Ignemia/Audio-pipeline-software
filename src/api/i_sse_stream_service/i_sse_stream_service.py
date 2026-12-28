@@ -3,6 +3,7 @@
 from typing import Protocol
 
 from src.api.sse_client_channel import SseClientChannel
+from src.api.sse_stream_constants import SseStreamConstants
 from src.dsp_core import ServiceResult
 
 
@@ -40,18 +41,18 @@ class ISseStreamService(Protocol):
     def m_get_keepalive_s(self) -> float:
         """Return the idle interval after which a keep-alive comment is written."""
         try:
-            return 15.0
+            return SseStreamConstants.KEEPALIVE_S
         except Exception:
-            return 15.0
+            return SseStreamConstants.KEEPALIVE_S
         finally:
             pass
 
     def m_get_retry_ms(self) -> int:
         """Return the reconnect hint sent once as the SSE retry field."""
         try:
-            return 1000
+            return SseStreamConstants.RETRY_MS
         except Exception:
-            return 1000
+            return SseStreamConstants.RETRY_MS
         finally:
             pass
 
