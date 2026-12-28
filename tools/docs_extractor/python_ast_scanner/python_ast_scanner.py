@@ -142,6 +142,8 @@ class PythonAstScanner:
                 for item in node.body:
                     if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         continue
+                    if self.__m_is_overload(item):
+                        continue
                     sig = self.__m_format_signature(item)
                     summary = (ast.get_docstring(item) or "").split("\n", 1)[0]
                     methods_meta.append(
@@ -219,15 +221,24 @@ class PythonAstScanner:
             pass
 
     def __m_format_signature(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
-        """Render clean typed method signature string."""
+        """Render the method signature with every argument, its type and its default."""
         try:
-            arg_names = [arg.arg for arg in func_node.args.args]
             return_annotation = (
                 ast.unparse(func_node.returns) if func_node.returns is not None else "Any"
             )
-            return f"({', '.join(arg_names)}) -> {return_annotation}"
+            return f"({ast.unparse(func_node.args)}) -> {return_annotation}"
         except Exception:
             return "()"
+        finally:
+            pass
+
+    def __m_is_overload(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+        """True for a typing-only @overload line, which is not a method of its own."""
+        try:
+            decorators = {ast.unparse(decorator) for decorator in func_node.decorator_list}
+            return bool(decorators & {"overload", "typing.overload"})
+        except Exception:
+            return False
         finally:
             pass
 

@@ -48,3 +48,26 @@ class TestPythonAstScanner:
             raise
         finally:
             pass
+
+    def test_a_signature_holds_types_defaults_and_all_arguments(self, tmp_path: Path) -> None:
+        """A changed default is drift; the @overload lines are not methods of their own."""
+        try:
+            (tmp_path / "src").mkdir()
+            source = (
+                "from typing import overload\n\n\n"
+                "class Meter:\n"
+                "    @overload\n"
+                "    def m_read(self, level: int) -> int: ...\n\n"
+                "    def m_read(self, level: int = 0, *, peak: bool = False, **rest) -> int:\n"
+                "        return level\n"
+            )
+            (tmp_path / "src" / "meter.py").write_text(source, encoding="utf-8")
+            bundle = PythonAstScanner(tmp_path).m_scan()["uml_bundle"]
+            assert isinstance(bundle, dict)
+            strings = bundle["strings"]
+            signatures = [strings[method[1]] for method in bundle["classes"][0][7]]
+            assert signatures == ["(self, level: int=0, *, peak: bool=False, **rest) -> int"]
+        except Exception:
+            raise
+        finally:
+            pass
