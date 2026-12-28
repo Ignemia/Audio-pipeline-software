@@ -41,22 +41,36 @@ class EqFilterBank:
         finally:
             pass
 
+    def m_can_take(self, design: EqDesign) -> bool:
+        """False while a switch runs or for another sample rate: offer the design again later."""
+        try:
+            return design is self.__m_design or (
+                design.m_sample_rate == self.__m_sample_rate and not self.__m_is_switching()
+            )
+        except Exception as exc:
+            raise RuntimeError("EqFilterBank.m_can_take failed") from exc
+        finally:
+            pass
+
     def m_apply(self, design: EqDesign) -> bool:
-        """Take over a design: at once when cold, else by warm-up and crossfade."""
+        """Take over a design: at once when cold, else by warm-up and crossfade.
+
+        False if m_can_take says not now; a design that the filters refuse raises.
+        """
         try:
             if design is self.__m_design:
                 return True
-            if design.m_sample_rate != self.__m_sample_rate or self.__m_is_switching():
+            if not self.m_can_take(design):
                 return False
             gain = DspUnitConverter.s_DbToLinear(design.m_output_gain_db)
             if not self.__m_primed:
                 if not self.__m_current.m_set_sos(design.m_sos):
-                    return False
+                    raise RuntimeError("the filters refused the coefficients")
                 self.__m_current.m_reset()
                 self.__m_current_gain = gain
             else:
                 if not self.__m_next.m_set_sos(design.m_sos):
-                    return False
+                    raise RuntimeError("the filters refused the coefficients")
                 self.__m_next.m_reset()
                 self.__m_next_gain = gain
                 self.__m_warmup_left = DspUnitConverter.s_MsToSamples(
@@ -64,8 +78,8 @@ class EqFilterBank:
                 )
             self.__m_design = design
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"EqFilterBank.m_apply failed: {exc}") from exc
         finally:
             pass
 

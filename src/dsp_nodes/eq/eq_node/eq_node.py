@@ -275,6 +275,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             design = self.__m_slot.m_read()
             if (
                 design is not None
+                and self.__m_bank.m_can_take(design)
                 and self.__m_bank.m_apply(design)
                 and design is not self.__m_published_design
             ):

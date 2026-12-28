@@ -73,18 +73,22 @@ class TestNodeHelperFailures:
         finally:
             pass
 
-    def test_eq_bank_does_not_take_over_refused_coefficients(
+    def test_eq_bank_reports_refused_coefficients_as_an_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A design that the filter refuses stays not applied."""
+        """A design that the filter refuses is an error, not a wish to be asked again."""
         try:
             config = EqParameterConfig()
             designed = EqDesigner.s_Design(config.m_get_settings(NodeConfigMode.BASIC), 48000)
             design = designed.m_get_data()
             assert design is not None
             bank = EqFilterBank(48000)
+            assert EqFilterBank(44100).m_can_take(design) is False
+            assert EqFilterBank(44100).m_apply(design) is False
             monkeypatch.setattr(BiquadSosCascade, "m_set_sos", lambda *_args: False)
-            assert bank.m_apply(design) is False
+            assert bank.m_can_take(design) is True
+            with pytest.raises(RuntimeError):
+                bank.m_apply(design)
         except Exception:
             raise
         finally:
