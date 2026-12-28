@@ -34,14 +34,15 @@ class RuntimeLogDspSink(IDspLogSink):
             if component:
                 merged["component"] = component
             merged.update(fields)
-            skip = stack_skip + 1 if stack_skip >= 0 else -1
+            is_deferred = stack_skip < 0  # the DSP contract for "no call stack"
             return RuntimeLog.s_Write(
                 RuntimeLogSeverity(int(severity)),
                 message,
                 RuntimeEventCategory.DSP,
                 merged,
                 exc,
-                skip,
+                0 if is_deferred else stack_skip + 1,
+                location=RuntimeLog.LOCATION_DEFERRED if is_deferred else None,
             )
         except Exception:
             return False

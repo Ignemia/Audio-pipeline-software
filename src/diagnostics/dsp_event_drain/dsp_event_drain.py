@@ -54,8 +54,8 @@ class DspEventDrain:
                 RuntimeEventCategory.DSP,
                 {"component": name},
                 exc,
-                -1,
-                event_ns,
+                event_mono_ns=event_ns,
+                location=RuntimeLog.LOCATION_DEFERRED,
             )
         except Exception:
             return False

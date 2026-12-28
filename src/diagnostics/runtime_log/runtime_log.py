@@ -117,6 +117,22 @@ class RuntimeLog:
             pass
 
     @staticmethod
+    def c_RaiseLocation(trace: TracebackType | None) -> str:
+        """Return 'module:line function' of the place where an exception was raised."""
+        try:
+            if trace is None:
+                return RuntimeLog.LOCATION_UNKNOWN
+            while trace.tb_next is not None:
+                trace = trace.tb_next
+            frame = trace.tb_frame
+            module = str(frame.f_globals.get("__name__", "?"))
+            return f"{module}:{trace.tb_lineno} {frame.f_code.co_name}"
+        except Exception:
+            return RuntimeLog.LOCATION_UNKNOWN
+        finally:
+            pass
+
+    @staticmethod
     def s_Write(
         severity: RuntimeLogSeverity,
         message: str,
@@ -125,9 +141,12 @@ class RuntimeLog:
         exc: BaseException | None = None,
         stack_skip: int = 0,
         event_mono_ns: int = 0,
+        location: str | None = None,
     ) -> bool:
-        """Keep one entry when the severity filter allows it; stack_skip < 0 means no call stack.
+        """Keep one entry when the severity filter allows it.
 
+        ``stack_skip`` counts the logging frames above the caller. A given ``location`` replaces
+        the caller's place and no call stack is taken: the entry is about another place.
         event_mono_ns (perf_counter_ns) back-dates an entry to the real time of a drained event.
         """
         try:
@@ -135,16 +154,12 @@ class RuntimeLog:
             if buffer is None or not RuntimeLog.s_IsEnabled(severity):
                 return False
             frame: FrameType | None = None
-            if stack_skip >= 0:
+            if location is None:
                 try:
                     frame = sys._getframe(1 + stack_skip)  # noqa: SLF001
                 except ValueError:
                     frame = None
-            location = (
-                RuntimeLog.c_FrameLocation(frame)
-                if stack_skip >= 0
-                else (RuntimeLog.LOCATION_DEFERRED)
-            )
+                location = RuntimeLog.c_FrameLocation(frame)
             stack: tuple[str, ...] = ()
             if exc is not None:
                 stack = tuple(traceback.format_exception(type(exc), exc, exc.__traceback__))
@@ -329,7 +344,7 @@ class RuntimeLog:
                 RuntimeEventCategory.LIFECYCLE,
                 None,
                 exc,
-                -1,
+                location=RuntimeLog.c_RaiseLocation(tb),
             )
             RuntimeLog.s_Flush()
             previous = RuntimeLog.__c_prev_excepthook
@@ -353,7 +368,7 @@ class RuntimeLog:
                     RuntimeEventCategory.LIFECYCLE,
                     {"thread": thread_name},
                     args.exc_value,
-                    -1,
+                    location=RuntimeLog.c_RaiseLocation(args.exc_traceback),
                 )
             previous = RuntimeLog.__c_prev_thread_hook
             if previous is not None:

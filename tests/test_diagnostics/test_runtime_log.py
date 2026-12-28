@@ -147,6 +147,36 @@ class TestRuntimeLog:
         finally:
             RuntimeLog.s_Shutdown()
 
+    def test_unhandled_exception_names_the_place_that_raised(self, tmp_path: Path) -> None:
+        """Not the audio thread: the hooks take the last frame of the traceback."""
+
+        def break_the_worker() -> bool:
+            """Raise, as a thread with a defect does."""
+            try:
+                raise ValueError("worker broke")
+            finally:
+                pass
+
+        try:
+            RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
+            try:
+                break_the_worker()
+            except ValueError as exc:
+                assert RuntimeLog.c_ProcessHook(type(exc), exc, exc.__traceback__)
+            path = RuntimeLog.s_GetLogPath()
+            assert path is not None
+            header = next(
+                line
+                for line in path.read_text(encoding="utf-8").splitlines()
+                if "Unhandled exception" in line
+            )
+            assert "break_the_worker" in header
+            assert RuntimeLog.LOCATION_DEFERRED not in header
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
     def test_unconfigured_log_keeps_nothing_and_clean_run_creates_no_file(
         self, tmp_path: Path
     ) -> None:
