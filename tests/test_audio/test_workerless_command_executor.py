@@ -1,13 +1,13 @@
-"""Unit tests for InlineCommandExecutor."""
+"""Unit tests for a WorkerCommandExecutor without a worker."""
 
 import threading
 
-from src.audio import CommandExecutorConstants, InlineCommandExecutor
+from src.audio import CommandExecutorConstants, WorkerCommandExecutor
 from src.dsp_core import ServiceResult, StatusCode
 from tests.support.executor_test_constants import ExecutorTestConstants
 
 
-class TestInlineCommandExecutor:
+class TestWorkerlessCommandExecutor:
     """Inline execution is the safe default whenever no DSP worker is processing audio."""
 
     def test_runs_on_caller_thread_and_returns_the_command_result(self) -> None:
@@ -25,7 +25,7 @@ class TestInlineCommandExecutor:
                 finally:
                     pass
 
-            res = InlineCommandExecutor().m_execute(command)
+            res = WorkerCommandExecutor().m_execute(command)
             assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
             assert names == [threading.current_thread().name]
         except Exception:
@@ -44,7 +44,7 @@ class TestInlineCommandExecutor:
                 finally:
                     pass
 
-            res = InlineCommandExecutor().m_execute(command)
+            res = WorkerCommandExecutor().m_execute(command)
             assert res.m_is_err() and res.m_get_code() == StatusCode.ERROR
             assert CommandExecutorConstants.MSG_COMMAND_FAILED in res.m_get_message()
             assert ExecutorTestConstants.MSG_BOOM in res.m_get_message()

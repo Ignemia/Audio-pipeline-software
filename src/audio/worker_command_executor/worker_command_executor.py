@@ -131,15 +131,11 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         try:
             pending: PendingCommand[CommandResult] = PendingCommand(command)
             if self.__m_active and threading.current_thread() is self.__m_worker:
-                pending.m_try_claim()
-                pending.m_run_claimed()
-                return pending.m_get_result()
+                return pending.m_run_now()
             if not self.__m_active:
                 with self.__m_inline_lock:
                     if not self.__m_active:
-                        pending.m_try_claim()
-                        pending.m_run_claimed()
-                        return pending.m_get_result()
+                        return pending.m_run_now()
 
             self.m_queue.put(pending)
             limit = self.__m_default_timeout_s if timeout_s is None else timeout_s

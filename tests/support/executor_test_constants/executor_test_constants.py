@@ -1,4 +1,4 @@
-"""Constants for WorkerCommandExecutor and InlineCommandExecutor tests."""
+"""Constants for WorkerCommandExecutor tests."""
 
 
 class ExecutorTestConstants:

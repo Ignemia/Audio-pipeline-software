@@ -48,6 +48,17 @@ class PendingCommand(Generic[CommandResult]):
         finally:
             self.__m_done.set()
 
+    def m_run_now(self) -> ServiceResult[CommandResult]:
+        """Claim and run a command that was never queued, on the calling thread."""
+        try:
+            if self.m_try_claim():
+                self.m_run_claimed()
+            return self.m_get_result()
+        except Exception as exc:
+            return ServiceResult.s_Err(f"PendingCommand failed: {exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
     def m_fail_claimed(self, message: str) -> bool:
         """Publish an error result without running the command (caller owns claim)."""
         try:

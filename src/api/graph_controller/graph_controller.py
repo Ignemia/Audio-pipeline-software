@@ -16,9 +16,9 @@ from src.api.graph_controller.utils import (
 )
 from src.audio import (
     AudioEngineService,
-    InlineCommandExecutor,
     INodeCommandExecutor,
     LoopbackTargetResolver,
+    WorkerCommandExecutor,
 )
 from src.common import JsonNumber, NodeIdNormalizer
 from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy, SettingsJsonKeys
@@ -80,9 +80,9 @@ class GraphController(BaseApiController):
                 return command_executor
             if engine is not None:
                 return engine.m_get_command_executor()
-            return InlineCommandExecutor()
+            return WorkerCommandExecutor()
         except Exception:
-            return InlineCommandExecutor()
+            return WorkerCommandExecutor()
         finally:
             pass
 
