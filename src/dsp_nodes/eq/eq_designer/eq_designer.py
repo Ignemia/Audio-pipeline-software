@@ -54,14 +54,14 @@ class EqDesigner:
                 fit_hz = np.concatenate([grid, np.minimum(points, top)])
                 order = np.argsort(fit_hz, kind="stable")
                 fit_hz = fit_hz[order]
-                weights = EqDesigner.s_Weights(fit_hz, points, removed)
+                weights = EqDesigner.c_Weights(fit_hz, points, removed)
                 weights[order >= len(grid)] *= EqConstants.POINT_WEIGHT
                 goal = curve.m_evaluate(knots, np.log2(fit_hz))
                 positions, used = frequencies, kept
                 if settings.m_curve_type is CurveType.HANDLES:
                     manual = np.asarray(settings.m_slope_manual, dtype=bool)
                     positions, used = EqBandLayout.s_HandlePositions(frequencies, kept, manual)
-                sos = EqDesigner.s_Sections(positions, used, fit_hz, goal, weights, sample_rate)
+                sos = EqDesigner.c_Sections(positions, used, fit_hz, goal, weights, sample_rate)
                 sos = EqRemovalDesigner.s_Append(sos, frequencies[kept], removed, sample_rate)
             if not np.all(np.isfinite(sos)):
                 return ServiceResult.s_Err(
@@ -91,7 +91,7 @@ class EqDesigner:
             pass
 
     @staticmethod
-    def s_Weights(grid: np.ndarray, kept_hz: np.ndarray, removed: np.ndarray) -> np.ndarray:
+    def c_Weights(grid: np.ndarray, kept_hz: np.ndarray, removed: np.ndarray) -> np.ndarray:
         """Zero from the kept point below to the kept point above every removed region."""
         try:
             weights = np.ones_like(grid)
@@ -102,12 +102,12 @@ class EqDesigner:
                 weights[(grid > start) & (grid < end)] = 0.0
             return weights
         except Exception as exc:
-            raise RuntimeError("EqDesigner.s_Weights failed") from exc
+            raise RuntimeError("EqDesigner.c_Weights failed") from exc
         finally:
             pass
 
     @staticmethod
-    def s_Sections(
+    def c_Sections(
         frequencies: np.ndarray,
         kept: np.ndarray,
         grid: np.ndarray,
@@ -132,6 +132,6 @@ class EqDesigner:
                     raise ValueError(f"Failed writing EQ section {i}")
             return sos
         except Exception as exc:
-            raise RuntimeError("EqDesigner.s_Sections failed") from exc
+            raise RuntimeError("EqDesigner.c_Sections failed") from exc
         finally:
             pass

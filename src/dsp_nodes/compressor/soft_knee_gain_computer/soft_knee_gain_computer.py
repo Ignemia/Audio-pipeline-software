@@ -37,7 +37,7 @@ class SoftKneeGainComputer:
                 out_gr[:n].fill(DspConstants.ZERO)
                 return n
             inv_slope = DspConstants.UNITY - (DspConstants.UNITY / float(ratio))
-            work, tmp, sel = SoftKneeGainComputer.s_ResolveWorkViews(x_db, out_gr, n, scratch, mask)
+            work, tmp, sel = SoftKneeGainComputer.c_ResolveWorkViews(x_db, out_gr, n, scratch, mask)
             np.subtract(x_db[:n], float(thresh_db), out=work)
             if knee_db <= DspConstants.ZERO:
                 np.greater(work, DspConstants.ZERO, out=sel)
@@ -90,7 +90,7 @@ class SoftKneeGainComputer:
                 out_up[:n].fill(DspConstants.ZERO)
                 return n
             slope_up = DspConstants.UNITY - (DspConstants.UNITY / float(ratio_up))
-            work, taper, sel = SoftKneeGainComputer.s_ResolveWorkViews(
+            work, taper, sel = SoftKneeGainComputer.c_ResolveWorkViews(
                 rms_db, out_up, n, scratch, mask
             )
             x_view = rms_db[:n]
@@ -121,7 +121,7 @@ class SoftKneeGainComputer:
             pass
 
     @staticmethod
-    def s_ResolveWorkViews(
+    def c_ResolveWorkViews(
         x_db: np.ndarray,
         out: np.ndarray,
         n: int,
