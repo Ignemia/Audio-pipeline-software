@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { uniq } from 'lodash-es';
 import { RaPillBadge } from '@shared/index';
-import { loadClassCfgLazy } from '../api/deckLoader';
 import CfgFlowchartSvg from '../components/CfgFlowchartSvg.vue';
 import { truncate } from '../components/svgGeometry';
-import type { ClassCfgBundle, DecodedClass, DecodedEdge, DeckPageId } from '../types/deck';
+import { layoutUmlNeighbours } from '../components/umlNeighbourLayout';
+import { useClassCfg } from '../composables/useClassCfg';
+import type { DecodedClass, DecodedEdge, DeckPageId } from '../types/deck';
 
 const props = defineProps<{
   classes: DecodedClass[];
@@ -18,25 +19,8 @@ const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; cls?: number; fn?: string; mod?: string }): void;
 }>();
 
-interface UmlBox {
-  cls: DecodedClass;
-  x: number;
-  y: number;
-  center: boolean;
-}
-
-interface UmlLink {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  kind: string;
-}
-
 const search = ref('');
 const moduleFilter = ref('all');
-const cfgBundle = ref<ClassCfgBundle | null>(null);
-const cfgLoading = ref(false);
 
 const allModules = computed(() => uniq(props.classes.map((c) => c.module)).sort());
 
@@ -53,57 +37,15 @@ const activeClass = computed(
   () => props.classes.find((c) => c.id === props.selectedClassId) ?? filteredClasses.value[0] ?? null
 );
 
+const { cfgBundle, cfgLoading, cfgError } = useClassCfg(() => activeClass.value?.id);
+
 const activeMethodName = computed(() => {
   if (props.selectedFnName && cfgBundle.value?.methods[props.selectedFnName]) return props.selectedFnName;
   const first = activeClass.value?.methods[0]?.name;
   return first ?? '';
 });
 
-const relatedEdges = computed(() => {
-  if (!activeClass.value) return [];
-  const cid = activeClass.value.id;
-  return props.edges.filter((e) => e.srcId === cid || e.dstId === cid).slice(0, 14);
-});
-
-const umlCoords = computed(() => {
-  if (!activeClass.value) return { nodes: [] as UmlBox[], links: [] as UmlLink[] };
-  const centerCls = activeClass.value;
-  const neighbors = uniq(relatedEdges.value.map((e) => (e.srcId === centerCls.id ? e.dstId : e.srcId)))
-    .map((id) => props.classes.find((c) => c.id === id))
-    .filter((c): c is DecodedClass => Boolean(c));
-  const nodes: UmlBox[] = [{ cls: centerCls, x: 310, y: 185, center: true }];
-  neighbors.forEach((nb, i) => {
-    const angle = (i / Math.max(1, neighbors.length)) * Math.PI * 2;
-    nodes.push({ cls: nb, x: 310 + Math.cos(angle) * 240, y: 185 + Math.sin(angle) * 145, center: false });
-  });
-  const byId = new Map(nodes.map((n) => [n.cls.id, n]));
-  const links = relatedEdges.value
-    .map((e) => {
-      const a = byId.get(e.srcId);
-      const b = byId.get(e.dstId);
-      if (!a || !b) return null;
-      return { x1: a.x + 85, y1: a.y + 22, x2: b.x + 85, y2: b.y + 22, kind: e.kind };
-    })
-    .filter((l): l is UmlLink => Boolean(l));
-  return { nodes, links };
-});
-
-async function refreshCfg(clsId: number): Promise<void> {
-  cfgLoading.value = true;
-  try {
-    cfgBundle.value = await loadClassCfgLazy(clsId);
-  } finally {
-    cfgLoading.value = false;
-  }
-}
-
-watch(
-  () => activeClass.value?.id,
-  (id) => {
-    if (id !== undefined) void refreshCfg(id);
-  },
-  { immediate: true }
-);
+const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.classes, props.edges));
 </script>
 
 <template>
@@ -189,6 +131,7 @@ watch(
       </div>
 
       <div v-if="cfgLoading" class="ra-text-dim">Loading CFG chunk...</div>
+      <div v-else-if="cfgError" class="ra-deck-card">The flowchart could not be loaded: {{ cfgError }}</div>
       <CfgFlowchartSvg
         v-else-if="cfgBundle && activeMethodName && cfgBundle.methods[activeMethodName]"
         :cfg="cfgBundle.methods[activeMethodName]"
