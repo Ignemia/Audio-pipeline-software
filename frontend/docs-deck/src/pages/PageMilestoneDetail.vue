@@ -8,11 +8,15 @@ const props = defineProps<{
   milestones: MilestoneDetail[];
   selectedId?: string;
   tab?: MilestoneTabId;
+  task?: string;
   classes: DecodedClass[];
 }>();
 
 const emit = defineEmits<{
-  (e: 'navigate', target: { page: DeckPageId; m?: string; tab?: MilestoneTabId; cls?: number }): void;
+  (
+    e: 'navigate',
+    target: { page: DeckPageId; m?: string; tab?: MilestoneTabId; task?: string; cls?: number }
+  ): void;
 }>();
 
 const TABS: ReadonlyArray<{ id: MilestoneTabId; label: string }> = [
@@ -22,8 +26,9 @@ const TABS: ReadonlyArray<{ id: MilestoneTabId; label: string }> = [
 
 const activeTab = computed<MilestoneTabId>(() => props.tab ?? 'progress');
 
-const milestone = computed(
-  () => props.milestones.find((m) => m.id === props.selectedId) ?? props.milestones[0]
+/** The named milestone, the first one when none is named, nothing for an unknown name. */
+const milestone = computed(() =>
+  props.selectedId ? props.milestones.find((m) => m.id === props.selectedId) : props.milestones[0]
 );
 </script>
 
@@ -68,6 +73,8 @@ const milestone = computed(
       v-if="activeTab === 'plan'"
       :milestone-id="milestone.id"
       :code-classes="classes"
+      :task="task"
+      @pick-task="emit('navigate', { page: 'milestone', m: milestone.id, tab: 'plan', task: $event })"
       @open-uml="emit('navigate', { page: 'uml', cls: $event })"
     />
 
@@ -92,5 +99,9 @@ const milestone = computed(
         </ul>
       </article>
     </div>
+  </div>
+  <div v-else class="ra-deck-card">
+    <p>There is no milestone "{{ selectedId }}".</p>
+    <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'milestones' })">All Milestones</button>
   </div>
 </template>

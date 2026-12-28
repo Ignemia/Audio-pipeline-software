@@ -96,8 +96,15 @@ function onSearch(): void {
   const hit =
     visibleModules.value.find((m) => m.module.toLowerCase() === q) ??
     visibleModules.value.find((m) => m.module.toLowerCase().includes(q));
-  if (hit) emit('navigate', { page: 'module', mod: hit.module });
+  if (!hit) return;
+  // the same module again changes no address, so the view is moved here
+  if (hit.module === props.selectedMod) void focusModule(hit.module);
+  else emit('navigate', { page: 'module', mod: hit.module });
 }
+
+const unknownMod = computed(
+  () => Boolean(props.selectedMod) && !visibleModules.value.some((m) => m.module === props.selectedMod)
+);
 
 watch(
   () => props.selectedMod,
@@ -108,7 +115,7 @@ watch(
 
 onMounted(async () => {
   await nextTick();
-  if (props.selectedMod) await focusModule(props.selectedMod);
+  if (props.selectedMod && !unknownMod.value) await focusModule(props.selectedMod);
   else fitAll();
 });
 </script>
@@ -136,6 +143,7 @@ onMounted(async () => {
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(true)">Expand all</button>
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(false)">Collapse all</button>
     </div>
+    <div v-if="unknownMod" class="ra-modcanvas__legend">There is no module "{{ selectedMod }}".</div>
 
     <svg ref="svgRef" class="ra-modcanvas__svg" @wheel.prevent="onWheel" @pointerdown="onPointerDown">
       <defs>

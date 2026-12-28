@@ -7,6 +7,7 @@ export interface NavState {
   tab?: MilestoneTabId;
   p?: string;
   m?: string;
+  task?: string;
   mod?: string;
   cls?: number;
   fn?: string;

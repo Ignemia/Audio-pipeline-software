@@ -14,11 +14,12 @@ const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; p?: string; m?: string }): void;
 }>();
 
-const phase = computed(
-  () => props.phases.find((x) => x.id === props.selectedPhaseId) ?? props.phases[0]
+/** The named phase, the first one when none is named, nothing for an unknown name. */
+const phase = computed(() =>
+  props.selectedPhaseId ? props.phases.find((x) => x.id === props.selectedPhaseId) : props.phases[0]
 );
 const phaseMilestones = computed(() =>
-  phase.value ? props.milestones.filter((m) => m.phase_id === phase.value.id) : []
+  phase.value ? props.milestones.filter((m) => m.phase_id === phase.value?.id) : []
 );
 </script>
 
@@ -47,5 +48,9 @@ const phaseMilestones = computed(() =>
         @open="emit('navigate', { page: 'milestone', m: $event })"
       />
     </section>
+  </div>
+  <div v-else class="ra-deck-card">
+    <p>There is no phase "{{ selectedPhaseId }}".</p>
+    <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'main' })">Back to Main Hub</button>
   </div>
 </template>

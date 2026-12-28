@@ -46,7 +46,7 @@ onMounted(async () => {
           type="button"
           class="ra-btn ra-btn--sm"
           :class="{ 'ra-btn--primary': nav.page === tab.id }"
-          @click="navigate({ page: tab.id, p: nav.p, m: nav.m, mod: nav.mod, cls: nav.cls, fn: nav.fn })"
+          @click="navigate({ page: tab.id })"
         >
           {{ tab.label }}
         </button>
@@ -81,6 +81,7 @@ onMounted(async () => {
           :milestones="envelope.milestones"
           :selected-id="nav.m"
           :tab="nav.tab"
+          :task="nav.task"
           :classes="envelope.classes"
           @navigate="navigate"
         />

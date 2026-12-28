@@ -13,17 +13,18 @@ import PlanTestMatrix from './PlanTestMatrix.vue';
 const props = defineProps<{
   milestoneId: string;
   codeClasses: DecodedClass[];
+  task?: string;
 }>();
 
 const emit = defineEmits<{
   (e: 'open-uml', classId: number): void;
+  (e: 'pick-task', taskId: string): void;
 }>();
 
 const docs = ref<PlanDoc[]>([]);
 const failedFiles = ref<string[]>([]);
-const activeTask = ref<string | undefined>(undefined);
 const doc = computed<PlanDoc | null>(
-  () => docs.value.find((d) => d.task_id === activeTask.value) ?? docs.value[0] ?? null
+  () => docs.value.find((d) => d.task_id === props.task) ?? docs.value[0] ?? null
 );
 const state = ref<LoadState>('loading');
 const selected = ref<string | undefined>(undefined);
@@ -50,11 +51,6 @@ function resetSelection(): void {
   activeStep.value = undefined;
 }
 
-function pickTask(taskId: string): void {
-  activeTask.value = taskId;
-  resetSelection();
-}
-
 watch(
   () => props.milestoneId,
   async (id) => {
@@ -68,7 +64,6 @@ watch(
       if (!isCurrent()) return;
       docs.value = result.docs;
       failedFiles.value = result.failed;
-      activeTask.value = docs.value[0]?.task_id;
       state.value = loadStateOf(result);
       resetSelection();
     } catch {
@@ -79,6 +74,9 @@ watch(
   },
   { immediate: true }
 );
+
+// another plan of the same milestone was chosen: select one of its classes
+watch(() => doc.value?.task_id, resetSelection);
 
 const codeIdByName = computed(() => {
   const map = new Map<string, number>();
@@ -103,7 +101,7 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
         type="button"
         class="ra-btn ra-btn--sm"
         :class="{ 'ra-btn--primary': d.task_id === doc.task_id }"
-        @click="pickTask(d.task_id)"
+        @click="emit('pick-task', d.task_id)"
       >
         {{ d.task_id }} · {{ d.status }}
       </button>
