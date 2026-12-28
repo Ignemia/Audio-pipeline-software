@@ -99,10 +99,10 @@ class AudioEngineConfig:
             pass
 
     def m_get_deadline_us(self) -> float:
-        """Return real-time buffer processing deadline in microseconds."""
+        """Return the time one microphone block lasts, the real-time deadline, in microseconds."""
         try:
             return (
-                float(self.__m_buffer_size.value) / float(self.__m_sample_rate)
+                float(self.__m_buffer_size.value) / float(self.__m_input_sample_rate)
             ) * DspBaseConstants.US_PER_SEC
         except Exception:
             return 0.0

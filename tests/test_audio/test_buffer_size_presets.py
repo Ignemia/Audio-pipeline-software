@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.api import BrowserAudioStreamService
 from src.audio import (
@@ -49,6 +50,21 @@ class TestBufferSizePresets:
                 assert BufferSizePreset.s_FromInt(bad) is None
                 res = GlobalSettingsModel.s_FromDict({SettingsJsonKeys.BUFFER_SIZE: bad})
                 assert res.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_deadline_follows_the_microphone_rate(self) -> None:
+        """A 16 kHz microphone block of 512 samples lasts 32 ms, whatever the engine rate is."""
+        try:
+            config = AudioEngineConfig(
+                sample_rate=48000,
+                input_sample_rate=16000,
+                buffer_size=BufferSizePreset.STABLE,
+            )
+            assert config.m_get_buffer_size_samples() == 512
+            assert config.m_get_deadline_us() == pytest.approx(32000.0)
         except Exception:
             raise
         finally:
