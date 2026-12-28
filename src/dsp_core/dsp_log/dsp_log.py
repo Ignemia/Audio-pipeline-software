@@ -1,4 +1,4 @@
-"""Static logging facade for every DSP library (lane B: control paths, lane C: real-time ring)."""
+"""Static logging facade for every DSP library (control threads; audio-thread ring)."""
 
 import threading
 import time
@@ -17,7 +17,7 @@ _Deferred = tuple[DspLogSeverity, str, str, BaseException | None, Mapping[str, o
 class DspLog:
     """Forwards DSP-library log entries to the host-installed sink; silent without a sink.
 
-    Lane B (s_Debug..s_Critical) is for control paths only. Calls arriving on the thread marked as
+    s_Debug..s_Critical are for control threads only. Calls arriving on the thread marked as
     real-time are parked and delivered later from a drain thread, without a stack.
     """
 
@@ -155,7 +155,7 @@ class DspLog:
 
     @staticmethod
     def s_RtEvent(code: DspEventCode, slot: int, a: float = 0.0, b: float = 0.0) -> bool:
-        """Lane C (audio thread): one numeric record into the ring; never locks or formats."""
+        """Audio thread: one numeric record into the ring; never locks or formats."""
         try:
             return DspLog.__c_events.m_push(code, slot, a, b, time.perf_counter_ns())
         except Exception:
@@ -165,7 +165,7 @@ class DspLog:
 
     @staticmethod
     def s_RtException(slot: int, exc: BaseException, count: float = 0.0) -> bool:
-        """Lane C (audio thread): park the caught exception and push a NODE_EXCEPTION event."""
+        """Audio thread: park the caught exception and push a NODE_EXCEPTION event."""
         try:
             index = DspLog.__c_objects.m_put(exc)
             pushed = DspLog.__c_events.m_push(

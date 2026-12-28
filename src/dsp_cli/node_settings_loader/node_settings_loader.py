@@ -87,7 +87,7 @@ class NodeSettingsLoader:
             pass
 
     @staticmethod
-    def s_KnownKeys(param_keys: type) -> set[str]:
+    def c_KnownKeys(param_keys: type) -> set[str]:
         """Collect every string value declared on a ParamKeys class."""
         try:
             return {
@@ -104,7 +104,7 @@ class NodeSettingsLoader:
     def s_ValidateKeys(settings: NodeSettings, param_keys: type) -> ServiceResult[bool]:
         """Reject parameter names the node does not define."""
         try:
-            known = NodeSettingsLoader.s_KnownKeys(param_keys)
+            known = NodeSettingsLoader.c_KnownKeys(param_keys)
             unknown = sorted(k for k in settings.m_params if k not in known)
             if unknown:
                 return ServiceResult.s_Err(

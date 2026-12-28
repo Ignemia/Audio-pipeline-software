@@ -1,4 +1,4 @@
-"""Offline-runner log sink: lane-B entries and ring events go to stderr (never real-time)."""
+"""Offline-runner log sink: control-thread entries and ring events go to stderr."""
 
 import sys
 import traceback
@@ -57,7 +57,7 @@ class CliDspLogSink(IDspLogSink):
         fields: Mapping[str, object],
         stack_skip: int,
     ) -> bool:
-        """Print one lane-B entry (the offline run is not real-time)."""
+        """Print one control-thread entry (the offline run is not real-time)."""
         try:
             _ = stack_skip
             who = f" {component}:" if component else ""
