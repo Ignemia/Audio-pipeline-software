@@ -1,13 +1,17 @@
 #!/bin/sh
-# One-shot Simply Voice setup for Linux/macOS: Python, .venv, dependencies and the Silero VAD model.
+# One-shot Simply Voice setup for Linux/macOS: Python, .venv, dependencies and the models.
 #
 # Safe to run again at any time (for example after every git pull). Steps:
 #   1. Find Python 3.12-3.14 (python3.13, python3.14, python3.12, python3, python).
 #   2. Create .venv, or rebuild it when it is broken or on an unsupported Python version.
+#      A .venv that is a link to another folder is never deleted or rebuilt.
 #   3. Install requirements.txt.
-#   4. Download silero_vad.onnx into assets/models/ unless a verified copy is already there.
-#   5. Check that onnxruntime opens the model, so the speech gate runs Silero instead of the
+#   4. Download the speech model (Silero VAD) and the AI Denoise models (DPDFNet, FastEnhancer),
+#      about 31 MB, into assets/models/; verified copies are kept.
+#   5. Check that onnxruntime opens the speech model, so the speech gate runs Silero instead of the
 #      loudness heuristic.
+#
+# The optional Inworld extra is not installed; see the last lines of this script's output.
 #
 # Usage: ./setup.sh [--dev] [--rebuild]
 #   --dev      also install test/lint tools (requirements-dev.txt)
@@ -79,6 +83,14 @@ step "Checking .venv"
 VPY=$(venv_python)
 VVER=""
 [ -n "$VPY" ] && VVER=$(py_version "$VPY")
+if [ -L "$VENV_DIR" ]; then
+    # Deleting or rebuilding through a link would change a folder another checkout may be using.
+    VENV_TARGET=$(readlink "$VENV_DIR" 2>/dev/null || echo "another folder")
+    if [ "$WANT_REBUILD" -eq 1 ] || ! is_supported "$VVER"; then
+        fail ".venv is a link to $VENV_TARGET, so setup will not delete or rebuild it. To give this folder its own .venv, remove only the link (rm \"$VENV_DIR\") and run setup again."
+    fi
+    warn ".venv is a link to $VENV_TARGET; packages are installed there, for every folder that uses it"
+fi
 if [ -d "$VENV_DIR" ] && { [ "$WANT_REBUILD" -eq 1 ] || ! is_supported "$VVER"; }; then
     if [ -n "$VVER" ]; then warn ".venv uses Python $VVER (supported: 3.12-3.14); rebuilding it"
     else warn ".venv is broken or forced to rebuild; recreating it"; fi
@@ -108,13 +120,14 @@ if ! "$VPY" -c "import sounddevice" >/dev/null 2>&1; then
 fi
 ok "Dependencies installed"
 
-# 4. Silero model
-step "Checking the Silero VAD model"
-RESOLVE="import sys; sys.path.insert(0, '.'); from src.dsp_inference import ModelAssetLocator as L, ModelAssetCatalog as M; r = L().m_resolve(M.s_Get('silero').m_get_data()); sys.exit(0 if r.m_is_ok() else 1)"
-if ! "$VPY" -c "$RESOLVE" >/dev/null 2>&1; then
-    warn "Model missing or wrong hash; downloading it"
-    "$VPY" "$ROOT/tools/model_fetcher/__init__.py" || fail "downloading the Silero model failed (network or hash mismatch)"
-fi
+# 4. Speech and AI denoise models. Exit 3: only denoise models could not be downloaded.
+step "Checking the speech and AI Denoise models"
+"$VPY" "$ROOT/tools/model_fetcher/__init__.py" --all
+case $? in
+    0) ok "Models ready" ;;
+    3) warn "Some AI Denoise models could not be downloaded. Run setup again, or download them in the app." ;;
+    *) fail "downloading the Silero model failed (network or hash mismatch)" ;;
+esac
 
 # 5. End-to-end check: onnxruntime must open the verified model
 VERIFY="import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_inference import ModelAssetLocator as L, ModelAssetCatalog as M; r = L().m_resolve(M.s_Get('silero').m_get_data()); assert r.m_is_ok(), r.m_get_message(); ort.InferenceSession(r.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + r.m_get_data())"
@@ -122,6 +135,11 @@ VERIFY_OUT=$("$VPY" -c "$VERIFY" 2>&1) || fail "Silero check failed; the speech 
 $VERIFY_OUT"
 ok "Silero ready: $VERIFY_OUT"
 
+[ -f "$ROOT/frontend/webapp/dist/index.html" ] \
+    || warn "The built web interface is missing; restore it with: git checkout -- frontend/webapp/dist"
+
 requirements_hash "$VPY" > "$STATE_DIR/setup.hash"
 printf '\n\033[32mSetup complete. Start the server with:  ./run.sh --test-env\033[0m\n'
+echo "Optional extra that setup does not install (NVIDIA or Apple chips only, several GB, its own licence):"
+echo "  $VPY tools/inworld_runtime/__init__.py install   Inworld noise remover"
 exit 0

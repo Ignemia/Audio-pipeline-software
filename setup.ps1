@@ -1,15 +1,19 @@
 <#
 .SYNOPSIS
-    One-shot Simply Voice setup for Windows: Python, .venv, dependencies and the Silero VAD model.
+    One-shot Simply Voice setup for Windows: Python, .venv, dependencies and the models.
 
 .DESCRIPTION
     Safe to run again at any time (for example after every git pull). Steps:
       1. Find Python 3.12-3.14 (py launcher, then PATH); install Python 3.13 with winget if none.
       2. Create .venv, or rebuild it when it is broken or on an unsupported Python version.
+         A .venv that is a link to another folder is never deleted or rebuilt.
       3. Install requirements.txt.
-      4. Download silero_vad.onnx into assets/models/ unless a verified copy is already there.
-      5. Check that onnxruntime opens the model, so the speech gate runs Silero instead of the
-         loudness heuristic.
+      4. Download the speech model (Silero VAD) and the AI Denoise models (DPDFNet, FastEnhancer),
+         about 31 MB, into assets/models/; verified copies are kept.
+      5. Check that onnxruntime opens the speech model, so the speech gate runs Silero instead of
+         the loudness heuristic.
+
+    The optional Inworld and NPU extras are not installed; see run.ps1.
 
 .EXAMPLE
     .\setup.ps1            # runtime setup
@@ -115,6 +119,13 @@ function Install-VcRuntime {
     # A non-zero code can also mean "already installed"; the caller re-checks onnxruntime.
 }
 
+function Get-LinkTarget([string]$Path) {
+    # Returns where a linked folder points, or "" when it is a real folder or absent.
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if (-not $item -or $item.LinkType -notin @('Junction', 'SymbolicLink')) { return '' }
+    return "$($item.Target)"
+}
+
 function Remove-Venv {
     $runScript = Join-Path $Root 'run.ps1'
     if (Test-Path $runScript) { & $runScript stop | Out-Null }   # a running server locks .venv
@@ -140,6 +151,14 @@ try {
     Write-Step 'Checking .venv'
     $venvVersion = ''
     if (Test-Path $VenvPython) { $venvVersion = Get-PyVersion @($VenvPython) }
+    $venvLink = Get-LinkTarget $VenvDir
+    if ($venvLink) {
+        # Deleting through a link would empty a folder that another checkout may be using.
+        if ($WantRebuild -or -not (Test-Supported $venvVersion)) {
+            throw ".venv is a link to $venvLink, so setup will not delete or rebuild it. To give this folder its own .venv, remove only the link (cmd /c rmdir `"$VenvDir`") and run setup again."
+        }
+        Write-Warn2 ".venv is a link to $venvLink; packages are installed there, for every folder that uses it"
+    }
     if ((Test-Path $VenvDir) -and ($WantRebuild -or -not (Test-Supported $venvVersion))) {
         if ($venvVersion) { Write-Warn2 ".venv uses Python $venvVersion (supported: 3.12-3.14); rebuilding it" }
         else { Write-Warn2 '.venv is broken or forced to rebuild; recreating it' }
@@ -188,14 +207,16 @@ try {
     }
     Write-Ok 'Dependencies installed'
 
-    # 4. Silero model
-    Write-Step 'Checking the Silero VAD model'
-    $resolve = "import sys; sys.path.insert(0, '.'); from src.dsp_inference import ModelAssetLocator as L, ModelAssetCatalog as M; r = L().m_resolve(M.s_Get('silero').m_get_data()); print(r.m_get_message()); sys.exit(0 if r.m_is_ok() else 1)"
-    & $VenvPython -c $resolve | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warn2 'Model missing or wrong hash; downloading it'
-        & $VenvPython (Join-Path $Root 'tools\model_fetcher\__init__.py')
-        if ($LASTEXITCODE -ne 0) { throw 'Downloading the Silero model failed (network or hash mismatch).' }
+    # 4. Speech and AI denoise models. Exit 3: only denoise models could not be downloaded.
+    Write-Step 'Checking the speech and AI Denoise models'
+    & $VenvPython (Join-Path $Root 'tools\model_fetcher\__init__.py') --all
+    $modelsCode = $LASTEXITCODE
+    if ($modelsCode -eq 3) {
+        Write-Warn2 'Some AI Denoise models could not be downloaded. Run setup again, or download them in the app.'
+    } elseif ($modelsCode -ne 0) {
+        throw 'Downloading the Silero model failed (network or hash mismatch).'
+    } else {
+        Write-Ok 'Models ready'
     }
 
     # 5. End-to-end check: onnxruntime must open the verified model
@@ -214,9 +235,16 @@ try {
     }
     Write-Ok "Silero ready: $($check.Text)"
 
+    if (-not (Test-Path (Join-Path $Root 'frontend\webapp\dist\index.html'))) {
+        Write-Warn2 'The built web interface is missing; restore it with: git checkout -- frontend/webapp/dist'
+    }
+
     Set-Content (Join-Path $StateDir 'setup.hash') (Get-RequirementsHash)
     Write-Host ''
     Write-Host 'Setup complete. Start the server with:  .\run.ps1 --test-env' -ForegroundColor Green
+    Write-Host 'Optional extras that setup does not install:'
+    Write-Host '  .\run.ps1 install-inworld   Inworld noise remover: NVIDIA only, several GB, its own licence'
+    Write-Host '  .\run.ps1 install-npu       noise removal on an Intel NPU (not tried yet)'
     exit 0
 } catch {
     Write-Host ''

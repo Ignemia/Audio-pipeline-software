@@ -21,6 +21,10 @@ class PinnedModelFetcher:
     SILERO_LICENSE_FILE_NAME: str = "LICENSE-silero-vad"  # the name installed copies have
     MSG_OK: str = "Model fetched and verified"
     MSG_LICENSE_MISSING: str = "Model fetched, but its licence text could not be saved"
+    EXIT_READY: int = 0
+    EXIT_REQUIRED_MISSING: int = 1  # the speech model: setup cannot do without it
+    EXIT_OPTIONAL_MISSING: int = 3  # AI denoise models: the app can download them later
+    BYTES_PER_MB: int = 1_000_000
 
     def __init__(self, opener: Callable[[str], bytes] | None = None) -> None:
         """Opener defaults to a urllib GET (injected in tests)."""
@@ -81,6 +85,63 @@ class PinnedModelFetcher:
             return ServiceResult.s_Ok(str(model), self.MSG_OK)
         except Exception as exc:
             return ServiceResult.s_Err(f"Model fetch failed: {exc}", StatusCode.ERROR, "")
+        finally:
+            pass
+
+    @staticmethod
+    def s_Missing() -> tuple[ModelAssetSpec, ...]:
+        """Return the catalog models that are absent or do not match their pinned hash."""
+        try:
+            locator = ModelAssetLocator()
+            return tuple(
+                spec for spec in ModelAssetCatalog.s_All() if locator.m_resolve(spec).m_is_err()
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Failed to check the models: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Check() -> int:
+        """CLI: name the models still to download; never touches the network."""
+        try:
+            missing = PinnedModelFetcher.s_Missing()
+            for spec in missing:
+                print(f"Missing or wrong hash: {spec.m_file_name}")
+            if missing:
+                return PinnedModelFetcher.EXIT_REQUIRED_MISSING
+            return PinnedModelFetcher.EXIT_READY
+        except Exception as exc:
+            print(f"Model check failed: {exc}", file=sys.stderr)
+            return PinnedModelFetcher.EXIT_REQUIRED_MISSING
+        finally:
+            pass
+
+    @staticmethod
+    def s_FetchMissing(opener: Callable[[str], bytes] | None = None) -> int:
+        """CLI: download every catalog model that is not verified yet, licence text first."""
+        try:
+            status = PinnedModelFetcher.EXIT_READY
+            fetcher = PinnedModelFetcher(opener)
+            missing = PinnedModelFetcher.s_Missing()
+            if not missing:
+                print("All models are present and verified")
+            for spec in missing:
+                size_bytes = int(str(spec.m_to_dict().get("download_bytes", 0)))
+                size_mb = size_bytes / PinnedModelFetcher.BYTES_PER_MB
+                print(f"Downloading {spec.m_file_name} ({size_mb:.1f} MB)", flush=True)
+                result = fetcher.m_fetch_license_first(spec, ModelAssetLocator.s_ModelDir())
+                if result.m_is_ok():
+                    continue
+                print(f"{spec.m_file_name}: {result.m_get_message()}", file=sys.stderr, flush=True)
+                if spec.m_model_id == ModelAssetId.SILERO:
+                    status = PinnedModelFetcher.EXIT_REQUIRED_MISSING
+                elif status == PinnedModelFetcher.EXIT_READY:
+                    status = PinnedModelFetcher.EXIT_OPTIONAL_MISSING
+            return status
+        except Exception as exc:
+            print(f"Model fetch failed: {exc}", file=sys.stderr)
+            return PinnedModelFetcher.EXIT_REQUIRED_MISSING
         finally:
             pass
 

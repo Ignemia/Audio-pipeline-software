@@ -8,7 +8,7 @@
     Commands
       start     (default) start the server in the background and wait until it answers
       stop      stop the server (also one started by hand from this folder)
-      restart   stop, re-run setup if requirements changed or the model is missing, start again
+      restart   stop, re-run setup if requirements changed or a model is missing, start again
                 with the same flags as last time (or with the flags given now). Use after git pull.
       status    show whether it runs, its flags, URL and which speech-gate backend is active
       logs      show the last 60 log lines; --follow keeps streaming
@@ -103,11 +103,12 @@ function Get-RequirementsHash {
 function Test-SetupNeeded {
     if ($ForceSetup -or -not (Test-Path $VenvPython) -or -not (Test-Path $SetupHashFile)) { return $true }
     if ((Get-Content $SetupHashFile -Raw).Trim() -ne (Get-RequirementsHash)) { return $true }
-    return -not (Test-Path (Join-Path $Root 'assets\models\silero_vad.onnx'))
+    & $VenvPython (Join-Path $Root 'tools\model_fetcher\__init__.py') --check | Out-Null
+    return $LASTEXITCODE -ne 0
 }
 
 function Invoke-Setup {
-    Write-Info 'Running setup.ps1 (dependencies or model changed / missing)...'
+    Write-Info 'Running setup.ps1 (dependencies or models changed / missing)...'
     & (Join-Path $Root 'setup.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'setup.ps1 failed; the server was not started.' }
 }

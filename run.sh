@@ -6,7 +6,7 @@
 # Commands
 #   start     (default) start the server in the background and wait until it answers
 #   stop      stop the server (SIGINT for a clean shutdown, then SIGTERM/SIGKILL)
-#   restart   stop, re-run setup if requirements changed or the model is missing, start again
+#   restart   stop, re-run setup if requirements changed or a model is missing, start again
 #             with the same flags as last time (or with the flags given now). Use after git pull.
 #   status    show whether it runs, its flags, URL and which speech-gate backend is active
 #   logs      show the last 60 log lines; --follow keeps streaming
@@ -107,7 +107,7 @@ setup_needed() {
     [ -z "$vpy" ] && return 0
     [ -f "$SETUP_HASH_FILE" ] || return 0
     [ "$(cat "$SETUP_HASH_FILE")" = "$(requirements_hash "$vpy")" ] || return 0
-    [ -f "$ROOT/assets/models/silero_vad.onnx" ] || return 0
+    "$vpy" "$ROOT/tools/model_fetcher/__init__.py" --check >/dev/null 2>&1 || return 0
     return 1
 }
 
@@ -143,7 +143,7 @@ start_server() {
     port=$1; use_test=$2; more=$3
     if [ -n "$(server_pids)" ]; then info "Server is already running. Use: ./run.sh restart"; show_status; return 0; fi
     if setup_needed; then
-        info "Running setup.sh (dependencies or model changed / missing)..."
+        info "Running setup.sh (dependencies or models changed / missing)..."
         "$ROOT/setup.sh" || die "setup.sh failed; the server was not started."
     fi
     healthy "$port" && die "Port $port already answers; another server is running there. Stop it or use --port."
