@@ -12,6 +12,7 @@ from src.config.node_settings_model import NodeSettingsModel
 from src.config.pipeline_state_store_service.utils import (
     Config_Apply_Global_Patch,
     Config_Create_Environment_Default_Document,
+    Config_Drop_Locked_Nodes,
     Config_Merge_Node_Positions_Map,
     Config_Migrate_And_Parse_Document,
 )
@@ -87,7 +88,9 @@ class PipelineStateStoreService:
                         self.__m_defaults, self.__m_env_policy, self.__m_graph
                     )
                 else:
-                    self.__m_document = outcome.m_get_document().m_clone()
+                    self.__m_document = Config_Drop_Locked_Nodes(
+                        outcome.m_get_document().m_clone(), self.__m_env_policy
+                    )
                 self.__m_origin = outcome.m_get_origin()
                 dropped = self.__m_document.m_get_eq_presets().m_get_problems()
                 self.__m_warnings = [*outcome.m_get_warnings(), *dropped]

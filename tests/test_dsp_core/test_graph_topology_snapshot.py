@@ -9,13 +9,11 @@ class TestGraphTopologySnapshot:
     """s_BuildGraph output equals the pre-registry behaviour."""
 
     def test_full_workstation_graph(self) -> None:
-        """Verify full workstation graph includes full default chain and optional ANC nodes."""
+        """Verify full workstation graph holds the default chain and no unimplemented node."""
         try:
             graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
             ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
-            assert tuple(ids) == (
-                RegistryTestConstants.DEFAULT_CHAIN + RegistryTestConstants.OPTIONAL
-            )
+            assert tuple(ids) == RegistryTestConstants.DEFAULT_CHAIN
             edges = [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()]
             chain = RegistryTestConstants.DEFAULT_CHAIN
             assert edges == [(chain[i], chain[i + 1]) for i in range(len(chain) - 1)]

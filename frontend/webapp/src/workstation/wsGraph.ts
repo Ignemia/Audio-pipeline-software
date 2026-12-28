@@ -31,7 +31,7 @@ function edge(id: string, fromNode: NodeId, toNode: NodeId, toPin: InPin, isAnc 
 export function connectNodes(fromNode: NodeId, fromPin: string, toNode: NodeId, toPin: InPin): boolean {
   if (fromNode === toNode) return false;
   if (isNodeLocked(fromNode) || isNodeLocked(toNode)) {
-    showToast('Cannot wire locked node in Implemented-Only Test Env.', 'error');
+    showToast('Cannot wire a filter that is not implemented yet.', 'error');
     return false;
   }
   const previousEdges = cloneEdges();
@@ -79,8 +79,7 @@ export function autoArrangeNodes(): void {
 export function resetDefaultWiring(): void {
   const previousEdges = cloneEdges();
   const previousActiveNodes = Array.from(activeNodes);
-  const implOnly = Boolean(bridge.environment && bridge.environment.implemented_only);
-  const isAvailable = (nid: NodeId): boolean => isNodeActive(nid) && (!implOnly || !isNodeLocked(nid));
+  const isAvailable = (nid: NodeId): boolean => isNodeActive(nid) && !isNodeLocked(nid);
   const chain = CANONICAL_MAIN_CHAIN.filter(isAvailable);
   const rebuilt: GraphEdge[] = [];
   for (let i = 0; i < chain.length - 1; i++) {
@@ -138,7 +137,7 @@ function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
 
 export function addNode(type: NodeId): void {
   if (isNodeLocked(type)) {
-    showToast(`'${type}' is locked in Implemented-Only Test Env until implemented.`, 'error');
+    showToast(`'${type}' is locked: it is not implemented yet.`, 'error');
     return;
   }
   if (type === 'anc_filter' && !isNodeActive('anc_input')) {
@@ -188,7 +187,7 @@ export function removeNode(type: NodeId): void {
 
 export function toggleNode(type: NodeId): void {
   if (isNodeLocked(type)) {
-    showToast(`'${type}' is locked in Implemented-Only Test Env until implemented.`, 'error');
+    showToast(`'${type}' is locked: it is not implemented yet.`, 'error');
     return;
   }
   if (isNodeActive(type)) removeNode(type);

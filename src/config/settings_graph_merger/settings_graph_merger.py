@@ -152,7 +152,7 @@ class SettingsGraphMerger:
                         ImportAction.REJECTED,
                         item,
                         None,
-                        SettingsImportConstants.MSG_EDGE_NODE_UNKNOWN,
+                        SettingsImportConstants.MSG_NODE_LOCKED,
                     )
                     continue
                 cleaned.append(nid)
@@ -187,6 +187,7 @@ class SettingsGraphMerger:
             active_ids = set(active_nodes)
             kept: list[GraphEdge] = []
             seen: set[tuple[str, str, str]] = set()
+            requested: list[GraphEdge] = []
             for index, item in enumerate(raw_edges):
                 entry_path = Config_Indexed_Path(path, index)
                 if not isinstance(item, dict):
@@ -209,6 +210,7 @@ class SettingsGraphMerger:
                         parse_res.m_get_message(),
                     )
                     continue
+                requested.append(edge)
                 label = Config_Describe_Edge(edge)
                 rejection = Config_Describe_Edge_Rejection(
                     edge, active_ids, known_ids, seen, kept, self.m_is_node_usable
@@ -218,6 +220,17 @@ class SettingsGraphMerger:
                     continue
                 seen.add(Config_Edge_Signature(edge))
                 kept.append(edge)
+            if self.__m_env_policy is not None:
+                # Join the chain again where a locked node was taken out of it.
+                for edge in self.__m_env_policy.m_drop_locked_edges(requested):
+                    if (
+                        Config_Describe_Edge_Rejection(
+                            edge, active_ids, known_ids, seen, kept, self.m_is_node_usable
+                        )
+                        is None
+                    ):
+                        seen.add(Config_Edge_Signature(edge))
+                        kept.append(edge)
             return kept
         except Exception:
             return fallback

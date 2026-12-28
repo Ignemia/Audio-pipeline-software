@@ -74,7 +74,7 @@ function pinClasses(pin: PinClass): Record<string, boolean> {
 }
 
 const monitorTitle = computed(() => {
-  if (props.locked) return 'Locked in Implemented-Only Test Env';
+  if (props.locked) return 'Locked: not implemented yet';
   return props.monitored
     ? 'Applied to monitor — Click to exclude from general monitor'
     : 'Not applied to monitor — Click to include in general monitor';

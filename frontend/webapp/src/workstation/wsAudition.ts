@@ -179,7 +179,7 @@ function setMaster(): void {
 
 export function toggleGeneralMonitorNode(nodeType: NodeId): boolean {
   if (isNodeLocked(nodeType)) {
-    showToast(`'${nodeType}' is locked in Implemented-Only Test Env.`, 'error');
+    showToast(`'${nodeType}' is locked: it is not implemented yet.`, 'error');
     return false;
   }
   if (!activeNodes.has(nodeType)) return false;

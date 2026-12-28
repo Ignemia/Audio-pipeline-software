@@ -56,15 +56,18 @@ class TestRuntimeEnvironmentPolicy:
         finally:
             pass
 
-    def test_full_workstation_allows_stubs_and_implemented(self) -> None:
-        """Verify FULL_WORKSTATION permits stubbed nodes, edges, and audition targets."""
+    def test_full_workstation_blocks_stubs_and_allows_implemented(self) -> None:
+        """Verify FULL_WORKSTATION refuses stubbed nodes, edges, and audition targets."""
         try:
             graph = self.s_BuildMixedGraph()
             policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
             assert policy.m_is_implemented_only() is False
-            assert policy.m_validate_node_id("gate", graph).m_is_ok()
-            assert policy.m_validate_edges([GraphEdge("input", "gate")], graph).m_is_ok()
-            assert policy.m_validate_audition_ids(["gate"], graph).m_is_ok()
+            assert policy.m_validate_node_id("input", graph).m_is_ok()
+            assert policy.m_validate_node_id("gate", graph).m_is_err()
+            assert policy.m_validate_edges([GraphEdge("input", "gate")], graph).m_is_err()
+            assert policy.m_validate_audition_ids(["gate"], graph).m_is_err()
+            # An id nobody knows is not "locked": the caller answers "not found" for it.
+            assert policy.m_validate_node_id("ghost", graph).m_is_ok()
         except Exception:
             raise
         finally:

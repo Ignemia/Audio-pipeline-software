@@ -101,8 +101,10 @@ def Config_Describe_Edge_Rejection(
         if edge.m_get_source_id() == edge.m_get_target_id():
             return f"{GraphConstants.MSG_SELF_LOOP}: '{edge.m_get_source_id()}'"
         for nid in (edge.m_get_source_id(), edge.m_get_target_id()):
-            if nid not in known_ids or not is_node_usable(nid):
+            if nid not in known_ids:
                 return f"{SettingsImportConstants.MSG_EDGE_NODE_UNKNOWN}: '{nid}'"
+            if not is_node_usable(nid):
+                return f"{SettingsImportConstants.MSG_NODE_LOCKED}: '{nid}'"
         for nid in (edge.m_get_source_id(), edge.m_get_target_id()):
             if nid not in active_ids:
                 return f"{SettingsImportConstants.MSG_EDGE_NODE_INACTIVE}: '{nid}'"

@@ -17,6 +17,7 @@ import { refreshOutputRouting } from './wsOutputRouting';
 import { refillNodePopup } from './wsPopup';
 import {
   activeNodes,
+  isNodeLocked,
   ALL_CANVAS_NODES,
   bridge,
   deepCopy,
@@ -65,9 +66,7 @@ export function applyEnvironmentState(env: EnvironmentState | null | undefined):
   if (!env || typeof env !== 'object') return false;
   bridge.environment = env;
   for (const nid of Array.from(bridge.generalMonitorIds)) {
-    if (env.implemented_only && Array.isArray(env.locked_nodes) && env.locked_nodes.includes(nid)) {
-      bridge.generalMonitorIds.delete(nid);
-    }
+    if (isNodeLocked(nid)) bridge.generalMonitorIds.delete(nid);
   }
   return true;
 }

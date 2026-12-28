@@ -10,7 +10,7 @@ from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService, GraphConstants
+from src.dsp_graph import AudioGraphService, AuditionSelection, GraphConstants
 
 
 def Config_Create_Environment_Default_Document(
@@ -45,6 +45,35 @@ def Config_Create_Environment_Default_Document(
         return parsed if parsed is not None else base_doc
     except Exception:
         return defaults.s_CreateDefaultDocument()
+    finally:
+        pass
+
+
+def Config_Drop_Locked_Nodes(
+    document: UserSettingsDocument,
+    env_policy: RuntimeEnvironmentPolicy | None,
+) -> UserSettingsDocument:
+    """Take locked nodes out of the active chain and monitor; their stored values stay."""
+    try:
+        if env_policy is None:
+            return document
+        active_nodes = [
+            nid for nid in document.m_get_active_nodes() if not env_policy.m_is_node_locked(nid)
+        ]
+        audition = document.m_get_audition()
+        selected = audition.m_get_selected_ids()
+        usable = [nid for nid in selected if not env_policy.m_is_node_locked(nid)]
+        if len(usable) != len(selected):
+            audition = AuditionSelection.s_FromNodeIds(
+                usable or [GraphConstants.OUTPUT_NODE_ID]
+            )
+        return document.m_with_updates(
+            active_nodes=active_nodes,
+            edges=env_policy.m_drop_locked_edges(document.m_get_edges()),
+            audition=audition,
+        )
+    except Exception:
+        return document
     finally:
         pass
 

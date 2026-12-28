@@ -213,7 +213,7 @@ export function setLimiterReaction(mode: string): boolean {
 export function openNodePopup(type: NodeId, shiftKey = false): void {
   if (ui.justDraggedNode) return;
   if (isNodeLocked(type)) {
-    showToast(`'${type}' is locked in Implemented-Only Test Env until implemented.`, 'error');
+    showToast(`'${type}' is locked: it is not implemented yet.`, 'error');
     return;
   }
   if (shiftKey) {

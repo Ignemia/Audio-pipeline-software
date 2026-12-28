@@ -9,7 +9,7 @@ const wrapperRef = ref<HTMLElement | null>(null);
 
 /** Why a node cannot be added now, or null. */
 function blockedReason(id: NodeId): string | null {
-  if (isNodeLocked(id)) return 'Not yet implemented (locked in Test Env).';
+  if (isNodeLocked(id)) return 'Not yet implemented.';
   const needsReference = id === 'anc_filter' && !isNodeActive('anc_input');
   return needsReference ? 'Locked: Requires ANC Mic Input first as reference stream.' : null;
 }

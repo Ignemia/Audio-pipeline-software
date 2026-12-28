@@ -121,20 +121,19 @@ def Api_Validate_Document_Against_Graph(
                     data=False,
                 )
 
-        if env_policy.m_is_implemented_only():
-            edge_res = env_policy.m_validate_edges(doc.m_get_edges(), graph)
-            if edge_res.m_is_err():
-                return edge_res
-            aud_res = env_policy.m_validate_audition_ids(
-                doc.m_get_audition().m_get_selected_ids(),
-                graph,
-            )
-            if aud_res.m_is_err():
-                return aud_res
-            for nid in doc.m_get_active_nodes():
-                node_res = env_policy.m_validate_node_id(nid, graph)
-                if node_res.m_is_err():
-                    return node_res
+        edge_res = env_policy.m_validate_edges(doc.m_get_edges(), graph)
+        if edge_res.m_is_err():
+            return edge_res
+        aud_res = env_policy.m_validate_audition_ids(
+            doc.m_get_audition().m_get_selected_ids(),
+            graph,
+        )
+        if aud_res.m_is_err():
+            return aud_res
+        for nid in doc.m_get_active_nodes():
+            node_res = env_policy.m_validate_node_id(nid, graph)
+            if node_res.m_is_err():
+                return node_res
 
         return ServiceResult.s_Ok(True)
     except Exception as exc:

@@ -122,9 +122,8 @@ export function isNodeActive(type: NodeId): boolean {
 }
 
 export function isNodeLocked(nodeId: string): boolean {
-  const env = bridge.environment;
-  if (!env || !env.implemented_only) return false;
-  return Array.isArray(env.locked_nodes) && env.locked_nodes.includes(nodeId);
+  const locked = bridge.environment?.locked_nodes;
+  return Array.isArray(locked) && locked.includes(nodeId);
 }
 
 export function deepCopy<T>(value: T): T {

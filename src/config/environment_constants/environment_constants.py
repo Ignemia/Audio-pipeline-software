@@ -19,15 +19,10 @@ class EnvironmentConstants:
     LABEL_FULL_WORKSTATION: str = "Full Workstation"
     LABEL_IMPLEMENTED_ONLY: str = "Implemented-Only Test Env"
 
-    MSG_NODE_LOCKED_PREFIX: str = (
-        "Node is not usable in implemented-only testing environment "
-        "because it is not yet implemented"
-    )
-    MSG_EDGE_LOCKED: str = (
-        "Graph edge references a node that is locked in implemented-only testing environment"
-    )
+    MSG_NODE_LOCKED_PREFIX: str = "Node is locked because it is not implemented yet"
+    MSG_EDGE_LOCKED: str = "Graph edge references a node that is locked (not implemented yet)"
     MSG_AUDITION_LOCKED: str = (
-        "Audition target references a node that is locked in implemented-only testing environment"
+        "Audition target references a node that is locked (not implemented yet)"
     )
     MSG_ENV_USABLE: str = "Node is usable in active runtime environment"
 

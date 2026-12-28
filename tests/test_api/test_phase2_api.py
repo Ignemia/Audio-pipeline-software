@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 
 from src.api import AudioStreamConstants
+from src.dsp_core import NodeImplementationStatus
+from src.dsp_nodes.passthrough import PassthroughAudioNode
 from tests.support.live_api_harness import LiveApiHarness
 
 
@@ -68,6 +70,12 @@ class TestPhase2LiveHttpApi:
         """Verify graph rewire, cycle guard, solo audition, and live f32le HTTP stream."""
         h = LiveApiHarness(tmp_path)
         try:
+            # ANC is locked until it is built; stand-ins keep its two-input routing covered.
+            for anc_id in ("anc_input", "anc_filter"):
+                stand_in = PassthroughAudioNode(
+                    anc_id, anc_id, implementation_status=NodeImplementationStatus.IMPLEMENTED
+                )
+                assert h.m_graph.m_register_node(stand_in).m_is_ok()
             anc_edges = [
                 {"fromNode": "node-input", "toNode": "node-anc-filter", "toPin": "pin-in-main"},
                 {"fromNode": "node-anc-input", "toNode": "node-anc-filter", "toPin": "pin-in-anc"},

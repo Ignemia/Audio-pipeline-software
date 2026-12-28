@@ -92,6 +92,7 @@ class SettingsImportConstants:
     MSG_INVALID_POSITION_ENTRY: str = SettingsSchemaConstants.MSG_INVALID_POSITION_ENTRY
     MSG_INVALID_POSITION_COORDS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_COORDS
     MSG_EDGE_NODE_UNKNOWN: str = "Edge references an unrecognised node; the edge was dropped"
+    MSG_NODE_LOCKED: str = "This filter is not implemented yet; it was left out"
     MSG_EDGE_NODE_INACTIVE: str = "Edge references a node that is not on the canvas; dropped"
     MSG_SKIPPED_UI_SECTION: str = "Exports are audio-only; window state is never imported"
     MSG_SKIPPED_AUDITION: str = "Monitor routing is transient session state and is never imported"

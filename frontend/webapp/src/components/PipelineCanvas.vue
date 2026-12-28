@@ -179,7 +179,7 @@ function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
   if (ev.button !== 0) return;
   ev.stopPropagation();
   if (isNodeLocked(nodeId)) {
-    showToast('Cannot wire locked node in Implemented-Only Test Env.', 'error');
+    showToast('Cannot wire a filter that is not implemented yet.', 'error');
     return;
   }
   if (pin === 'pin-out') {

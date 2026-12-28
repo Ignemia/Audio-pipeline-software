@@ -16,7 +16,7 @@ class LauncherConstants:
     FLAG_IMPLEMENTED_ONLY: str = EnvironmentConstants.CLI_FLAG_IMPLEMENTED_ONLY
     DEST_TEST_ENV: str = "test_env"
     HELP_TEST_ENV: str = (
-        "Launch isolated implemented-only testing environment (locks unimplemented DSP stubs)"
+        "Launch isolated testing environment with its own settings and recordings"
     )
     COMPARE_PAGE_HASH: str = "#compare"  # the webapp's address of the Compare page
     MSG_SETTINGS_LOAD_ERR: str = "Settings load warning"

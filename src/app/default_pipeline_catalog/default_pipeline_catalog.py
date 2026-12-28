@@ -48,11 +48,8 @@ class DefaultPipelineCatalog:
                 policy.m_register_catalog_node(
                     meta.m_node_id, meta.m_display_name, meta.m_implementation_status
                 )
-                if (
-                    env_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
-                    and meta.m_implementation_status != NodeImplementationStatus.IMPLEMENTED
-                ):
-                    continue
+                if meta.m_implementation_status != NodeImplementationStatus.IMPLEMENTED:
+                    continue  # locked: listed for the interface, never part of the graph
                 node = registry.m_create(
                     meta.m_node_id, DspBaseConstants.DEFAULT_SAMPLE_RATE
                 ).m_get_data()
