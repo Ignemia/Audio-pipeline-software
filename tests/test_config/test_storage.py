@@ -31,6 +31,8 @@ class TestLocalSettingsStorage:
                 [sys.executable, "-c", "import src.config; print('STANDALONE_IMPORT_OK')"],
                 capture_output=True,
                 text=True,
+                cwd=Path(__file__).resolve().parents[2],
+                timeout=60,
                 check=False,
             )
             assert proc.returncode == 0, proc.stderr
