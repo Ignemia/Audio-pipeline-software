@@ -8,8 +8,8 @@ import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
 import { micDeviceIndex, showToast } from './wsBridge';
 import { loadEqLibrary } from './eqPresetStore';
 import { cancelNodePreview, markPresetCustom, refreshEqResponse, saveGlobalSettingsAndSay, scheduleNodePreview, syncGlobalSettings, syncLoopbackDevice, syncNodeParams } from './wsSync';
-import { bridge, deepCopy, globalState, isNodeLocked, nodeStates, popup, ui } from './wsState';
-import { burstPlayer, player } from './wsTransport';
+import { adoptMicrophone, bridge, deepCopy, globalState, isNodeLocked, nodeStates, popup, ui } from './wsState';
+import { adoptBufferSize, burstPlayer } from './wsTransport';
 
 let inputPopupPriorBuffer: string | null = null;
 
@@ -344,7 +344,7 @@ function commitNodePopup(): void {
   nodeStates[type] = deepCopy(nodeState);
   void syncNodeParams(type, nodeState, false);
   if (type === 'input' && typeof nodeState.dev === 'string' && nodeState.dev) {
-    globalState.mic = nodeState.dev;
+    adoptMicrophone(nodeState.dev);
     markPresetCustom({ mic: nodeState.dev, input_device_index: micDeviceIndex(nodeState.dev) });
   } else {
     markPresetCustom();
@@ -364,13 +364,9 @@ export function cancelNodePopup(): void {
     if (queue) queue.cancelled = true;
     void syncNodeParams(type, snap, true);
     if (type === 'input' && nodeState && snap.dev && snap.dev !== nodeState.dev) {
-      globalState.mic = String(snap.dev);
-      nodeStates.input.dev = snap.dev;
+      adoptMicrophone(String(snap.dev));
       const restoreBuf = inputPopupPriorBuffer ? parseInt(inputPopupPriorBuffer, 10) : undefined;
-      if (restoreBuf) {
-        globalState.buffer = String(restoreBuf);
-        player.setEngineBufferSize(restoreBuf);
-      }
+      if (restoreBuf) adoptBufferSize(restoreBuf);
       void syncGlobalSettings({
         mic: String(snap.dev),
         input_device_index: micDeviceIndex(String(snap.dev)),
@@ -385,8 +381,7 @@ export function cancelNodePopup(): void {
 /** Choose a microphone in the Mic Input dialog. */
 export function handleInputMicChange(micName: string): void {
   if (popup.tempState) popup.tempState.dev = micName;
-  globalState.mic = micName;
-  nodeStates.input.dev = micName;
+  adoptMicrophone(micName);
   void saveGlobalSettingsAndSay({ mic: micName, input_device_index: micDeviceIndex(micName) });
   if (popup.tempState) void syncNodeParams('input', popup.tempState, true);
 }

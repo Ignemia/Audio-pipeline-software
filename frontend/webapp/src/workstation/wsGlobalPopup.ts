@@ -12,8 +12,8 @@ import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { adoptDetailLevel, adoptInputDevice, closeReplacedNodePopup } from './wsPopup';
 import { isServerMonitor, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
 import { saveGlobalSettingsAndSay, syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
-import { player } from './wsTransport';
-import { globalState, nodeStates, ui } from './wsState';
+import { adoptBufferSize } from './wsTransport';
+import { adoptMicrophone, globalState, nodeStates, ui } from './wsState';
 
 export const globalTemp = reactive<SettingsDraft>({
   mode: 'basic',
@@ -159,10 +159,8 @@ export function applySettingsDraft(): void {
   pendingFullSnapshot = pendingFullSnapshot || shouldApplyPreset;
   applyGameWarning();
 
-  globalState.mic = globalTemp.mic;
-  nodeStates.input.dev = globalState.mic;
-  globalState.buffer = globalTemp.buffer;
-  player.setEngineBufferSize(parseInt(globalState.buffer, 10));
+  adoptMicrophone(globalTemp.mic);
+  adoptBufferSize(parseInt(globalTemp.buffer, 10));
   const equalizer = shouldApplyPreset && preset?.eqPreset
     ? loadChainEqualizer(preset.eqPreset, serial)
     : Promise.resolve(true);

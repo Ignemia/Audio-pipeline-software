@@ -133,6 +133,12 @@ export function isNodeLocked(nodeId: string): boolean {
   return Array.isArray(locked) && locked.includes(nodeId);
 }
 
+/** Take a microphone over, for the settings and for the Mic Input node. */
+export function adoptMicrophone(name: string): void {
+  globalState.mic = name;
+  nodeStates.input.dev = name;
+}
+
 /** A copy that shares nothing with the value. */
 export function deepCopy<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;

@@ -19,6 +19,7 @@ import { refreshOutputRouting } from './wsOutputRouting';
 import { refillNodePopup } from './wsPopup';
 import {
   activeNodes,
+  adoptMicrophone,
   isNodeLocked,
   ALL_CANVAS_NODES,
   bridge,
@@ -33,7 +34,7 @@ import {
   type ToastLink,
   type ToastVariant,
 } from './wsState';
-import { player, syncPlayerFlag } from './wsTransport';
+import { adoptBufferSize, player, syncPlayerFlag } from './wsTransport';
 
 let serverInstance: number | null = null;
 
@@ -109,8 +110,7 @@ function resolveHydratedMic(savedGlobal: Record<string, unknown>, engineInputInd
   if (!match && !targetName && engineInputIndex !== null) match = devices.find((device) => device.index === engineInputIndex);
   if (!match) match = pickDefaultInputDevice(devices);
   if (!match) return;
-  globalState.mic = match.name;
-  nodeStates.input.dev = match.name;
+  adoptMicrophone(match.name);
 }
 
 /** Take the saved settings over into the page. */
@@ -135,10 +135,7 @@ export function applyHydratedSettings(
       globalState.hardwareTier = savedGlobal.hardware_tier as HardwareTier;
     }
     if (typeof savedGlobal.game_warning === 'boolean') globalState.gameWarning = savedGlobal.game_warning;
-    if (savedGlobal.buffer_size) {
-      globalState.buffer = String(savedGlobal.buffer_size);
-      player.setEngineBufferSize(Number(savedGlobal.buffer_size));
-    }
+    if (savedGlobal.buffer_size) adoptBufferSize(Number(savedGlobal.buffer_size));
     if (typeof savedGlobal.monitor_device_name === 'string' && savedGlobal.monitor_device_name) globalState.phones = savedGlobal.monitor_device_name;
     void applyMonitorOutput(globalState.phones);
 
@@ -206,8 +203,7 @@ export async function loadDevices(): Promise<boolean> {
     if (inputs.length === 0) return false;
     const active = pickDefaultInputDevice(inputs);
     if (!active) return false;
-    globalState.mic = active.name;
-    nodeStates.input.dev = active.name;
+    adoptMicrophone(active.name);
     return true;
   } catch {
     return false;
@@ -229,10 +225,7 @@ export async function loadInitialState(): Promise<boolean> {
     if (!isSuccess(res) || !data) return false;
     if (typeof data.instance === 'number') serverInstance = data.instance;
     const cfg = (data.engine_config as Record<string, unknown>) || {};
-    if (cfg.buffer_size) {
-      globalState.buffer = String(cfg.buffer_size);
-      player.setEngineBufferSize(Number(cfg.buffer_size));
-    }
+    if (cfg.buffer_size) adoptBufferSize(Number(cfg.buffer_size));
     bridge.monitorEnabled = Boolean(cfg.monitor_enabled);
     if (!bridge.monitorEnabled && player.isPlaying()) await player.stop();
     if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
@@ -244,10 +237,7 @@ export async function loadInitialState(): Promise<boolean> {
         engineInputIdx,
       );
     }
-    if (cfg.buffer_size) {
-      globalState.buffer = String(cfg.buffer_size);
-      player.setEngineBufferSize(Number(cfg.buffer_size));
-    }
+    if (cfg.buffer_size) adoptBufferSize(Number(cfg.buffer_size));
     const aud = data.audition as Record<string, unknown> | undefined;
     if (aud && Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
     if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);

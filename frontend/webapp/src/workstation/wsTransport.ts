@@ -18,6 +18,12 @@ export function syncPlayerFlag(): void {
   bridge.playerPlaying = player.isPlaying();
 }
 
+/** Take a buffer size over, for the settings and for the monitor player. */
+export function adoptBufferSize(samples: number): void {
+  globalState.buffer = String(samples);
+  player.setEngineBufferSize(samples);
+}
+
 /** Lets another sound of the app play alone: the echo test, or a take in Compare. */
 const monitorHost: PausableMonitor = {
   /** True while the monitor plays in this page. */

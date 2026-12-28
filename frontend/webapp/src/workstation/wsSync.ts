@@ -30,7 +30,7 @@ import {
   ui,
   windowSize,
 } from './wsState';
-import { player, syncPlayerFlag } from './wsTransport';
+import { adoptBufferSize, player, syncPlayerFlag } from './wsTransport';
 
 export const PREVIEW_DEBOUNCE_MS = 50;
 let previewTimerId: number | null = null;
@@ -110,10 +110,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
       engineCfg && typeof engineCfg.buffer_size === 'number' && Number.isFinite(engineCfg.buffer_size)
         ? engineCfg.buffer_size
         : null;
-    if (serverBuf !== null) {
-      globalState.buffer = String(serverBuf);
-      player.setEngineBufferSize(serverBuf);
-    }
+    if (serverBuf !== null) adoptBufferSize(serverBuf);
     return true;
   } catch {
     return tellChangeLost();
@@ -238,10 +235,7 @@ export async function resetAllSettings(): Promise<boolean> {
     closeReplacedNodePopup();
     applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
     const hyd = data.hydration as Record<string, unknown> | undefined;
-    if (hyd && typeof hyd.buffer_size === 'number' && Number.isFinite(hyd.buffer_size)) {
-      globalState.buffer = String(hyd.buffer_size);
-      player.setEngineBufferSize(hyd.buffer_size);
-    }
+    if (hyd && typeof hyd.buffer_size === 'number' && Number.isFinite(hyd.buffer_size)) adoptBufferSize(hyd.buffer_size);
     await refreshOutputRouting(); // reset closes the virtual-input stream and the server monitor
     refillSettings();
     showToast('↺ Settings reset to factory defaults', 'success', TOAST_BRIEF_MS);
