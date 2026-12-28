@@ -5,6 +5,7 @@ from src.dsp_core.calibration_result import CalibrationResult
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.dsp_component_registry import DspComponentRegistry
 from src.dsp_core.dsp_error_text import DspErrorText
+from src.dsp_core.dsp_event import DspEvent
 from src.dsp_core.dsp_event_catalog import DspEventCatalog
 from src.dsp_core.dsp_event_ring import DspEventRing
 from src.dsp_core.dsp_log import DspLog
@@ -51,6 +52,7 @@ from src.dsp_core.voice_activity_event import VoiceActivityEvent
 __all__ = [
     "DspComponentRegistry",
     "DspEventCatalog",
+    "DspEvent",
     "DspEventCode",
     "DspEventRing",
     "DspObjectRing",

@@ -71,7 +71,8 @@ class NodeRegistry:
                     f"{NodeRegistryConstants.MSG_UNKNOWN}: {node_id}",
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            return ServiceResult.s_Ok(entry[0])
+            meta, _factory = entry
+            return ServiceResult.s_Ok(meta)
         except Exception as exc:
             return ServiceResult.s_Err(f"Metadata lookup error: {exc}", code=StatusCode.ERROR)
         finally:

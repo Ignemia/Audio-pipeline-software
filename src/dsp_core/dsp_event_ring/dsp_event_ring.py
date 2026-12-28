@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from src.dsp_core.dsp_event import DspEvent
+
 
 class DspEventRing:
     """Preallocated NumPy storage; the producer (DSP thread) never locks, formats or allocates.
@@ -62,16 +64,16 @@ class DspEventRing:
         finally:
             pass
 
-    def m_drain(self, max_items: int) -> list[tuple[int, int, float, float, int]]:
-        """Consumer: return up to max_items events as (code, slot, a, b, t_ns), oldest first."""
+    def m_drain(self, max_items: int) -> list[DspEvent]:
+        """Consumer: return up to max_items events, oldest first."""
         try:
             read_idx = self.__m_read
             count = min(self.__m_write - read_idx, max(0, max_items))
-            events: list[tuple[int, int, float, float, int]] = []
+            events: list[DspEvent] = []
             for offset in range(count):
                 slot_idx = (read_idx + offset) & self.__m_mask
                 events.append(
-                    (
+                    DspEvent(
                         int(self.__m_codes[slot_idx]),
                         int(self.__m_slots[slot_idx]),
                         float(self.__m_arg_a[slot_idx]),
