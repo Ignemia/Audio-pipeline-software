@@ -1,8 +1,9 @@
 """Unit and integration tests for PipelineStateStoreService and SettingsRuntimeHydrator."""
 
 import json
-import time
 from pathlib import Path
+
+import pytest
 
 from main import DefaultPipelineCatalog
 from src.audio import (
@@ -27,9 +28,11 @@ from src.config import (
     StorageOrigin,
     UserSettingsDocument,
 )
+from src.config.debounced_flush_timer import debounced_flush_timer
 from src.dsp_core import NodeConfigMode
 from src.dsp_graph import AudioPipelineService, AuditionSelection, GraphEdge
 from src.visualizer import TelemetryCollectorService
+from tests.support.manual_timer import ManualTimer
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
@@ -100,9 +103,11 @@ class TestStateStoreAndHydrator:
     def test_debounced_layout_coalescing_shutdown_and_stale_timer_guard(
         self,
         tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Verify debounce coalescing, reset timer cancel, and shutdown synchronous flush."""
         try:
+            timers = ManualTimer.s_Install(monkeypatch, debounced_flush_timer)
             repo = LocalJsonSettingsRepository(config_dir=tmp_path)
             store = PipelineStateStoreService(repository=repo, debounce_sec=0.12)
             assert store.m_initialize().m_is_ok()
@@ -114,9 +119,9 @@ class TestStateStoreAndHydrator:
             assert store.m_get_sync_status().m_is_dirty() is True
             assert store.m_get_sync_status().m_get_save_count() == initial_saves
 
-            deadline = time.monotonic() + 1.5
-            while store.m_get_sync_status().m_is_dirty() and time.monotonic() < deadline:
-                time.sleep(0.02)
+            assert len(timers) == 20
+            assert all(timer.m_cancelled for timer in timers[:-1])
+            assert timers[-1].m_fire() is True
             assert store.m_get_sync_status().m_is_dirty() is False
             assert store.m_get_sync_status().m_get_save_count() == initial_saves + 1
 
@@ -133,8 +138,10 @@ class TestStateStoreAndHydrator:
 
             saves_before_reset = store.m_get_sync_status().m_get_save_count()
             assert store.m_update_ui_window(1400, 820).m_is_ok()
+            pending = timers[-1]
             assert store.m_reset_to_defaults(persist=False).m_is_ok()
-            time.sleep(0.18)
+            assert pending.m_cancelled
+            assert pending.m_fire() is False
             assert store.m_get_sync_status().m_get_save_count() == saves_before_reset
 
             assert store.m_update_ui_window(1600, 900).m_is_ok()
