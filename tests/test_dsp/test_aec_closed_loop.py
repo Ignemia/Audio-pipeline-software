@@ -2,6 +2,7 @@
 
 import math
 import wave
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -12,10 +13,33 @@ from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.support.sample_audio import SampleAudio
+from tests.test_dsp.utils import Aec_Run_Speaker_Loop
 
 
 class TestAecClosedLoopFeedback:
     """Verifies closed-loop feedback silencing, high-gain DTD tracking, and continuous speech."""
+
+    @staticmethod
+    def c_AecThenGate(
+        inp: MicInputNode,
+        aec: EchoCancellationNode,
+        gate: NoiseGateNode,
+        outn: VirtualOutputNode,
+        mic: np.ndarray,
+        ref: np.ndarray,
+        has_ref: bool,
+    ) -> np.ndarray:
+        """Run one block through mic input, echo canceller, gate and output."""
+        try:
+            x = inp.m_process(mic)
+            aec.m_set_reference_buffer(ref, has_ref)
+            x = aec.m_process(x)
+            x = gate.m_process(x)
+            return outn.m_process(x)
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_closed_loop_speaker_feedback_with_positive_trim_and_gate_silences(self) -> None:
         """Closed-loop monitor feedback with +5 dB mic trim must be killed by Gate + AEC."""
@@ -23,19 +47,6 @@ class TestAecClosedLoopFeedback:
             sr = 48000
             speech = SampleAudio.s_Named("speaker_1_clean", 3.0)[int(0.5 * sr) :]
             burst = np.concatenate([speech, np.zeros(int(3.0 * sr), dtype=np.float32)])
-
-            rir_len = int(0.08 * sr)
-            rir = np.zeros(rir_len, dtype=np.float32)
-            d_air = int(0.010 * sr)
-            rng = np.random.default_rng(42)
-            t_dec = np.arange(rir_len - d_air, dtype=np.float32) / float(sr)
-            rir[d_air] = 1.0
-            rir[d_air + 1 :] = (
-                rng.standard_normal(rir_len - d_air - 1).astype(np.float32)
-                * 0.18
-                * np.exp(-6.9078 * t_dec[1:] / 0.30).astype(np.float32)
-            )
-            rir *= 0.85 / (float(np.sqrt(np.sum(rir**2))) + 1e-12)
 
             inp = MicInputNode(sample_rate=sr)
             inp.m_set_parameter("trim", 5.0)
@@ -48,31 +59,15 @@ class TestAecClosedLoopFeedback:
             outn = VirtualOutputNode(sample_rate=sr)
             outn.m_set_parameter("outputCap", 0.0)
 
-            mon_delay = int(0.085 * sr)
-            blk = 256
-            n_blocks = len(burst) // blk
-            out_sig = np.zeros(n_blocks * blk, dtype=np.float32)
-            spk_hist = np.zeros(n_blocks * blk + mon_delay + rir_len + 1024, dtype=np.float32)
-
-            for b_idx in range(n_blocks):
-                s0, s1 = b_idx * blk, (b_idx + 1) * blk
-                mic = burst[s0:s1].copy()
-                start_i = max(0, s0 - rir_len + 1)
-                seg = spk_hist[start_i:s1]
-                if seg.size > 0 and np.any(seg):
-                    conv = np.convolve(seg, rir, mode="full")
-                    off = s0 - start_i
-                    mic = np.clip(mic + conv[off : off + blk].astype(np.float32), -1.0, 1.0)
-                ref = spk_hist[s0:s1]
-                has_ref = float(np.max(np.abs(ref))) > 1e-4
-
+            def process_block(mic: np.ndarray, ref: np.ndarray, has_ref: bool) -> np.ndarray:
+                """Mic input, gate, echo canceller, output."""
                 x = inp.m_process(mic)
                 x = gate.m_process(x)
                 aec.m_set_reference_buffer(ref, has_ref)
                 x = aec.m_process(x)
-                y = outn.m_process(x)
-                out_sig[s0:s1] = y
-                spk_hist[s0 + mon_delay : s1 + mon_delay] = y
+                return outn.m_process(x)
+
+            out_sig = Aec_Run_Speaker_Loop(burst, sr, 256, process_block)
 
             assert np.all(np.isfinite(out_sig))
             tail = out_sig[int(4.0 * sr) : int(5.5 * sr)]
@@ -142,19 +137,6 @@ class TestAecClosedLoopFeedback:
             dry_voice_only = np.concatenate([speech, np.zeros_like(room_tail)])
             mic_scenario = np.concatenate([speech, room_tail])
 
-            rir_len = int(0.08 * sr)
-            rir = np.zeros(rir_len, dtype=np.float32)
-            d_air = int(0.010 * sr)
-            rng = np.random.default_rng(42)
-            t_dec = np.arange(rir_len - d_air, dtype=np.float32) / float(sr)
-            rir[d_air] = 1.0
-            rir[d_air + 1 :] = (
-                rng.standard_normal(rir_len - d_air - 1).astype(np.float32)
-                * 0.18
-                * np.exp(-6.9078 * t_dec[1:] / 0.30).astype(np.float32)
-            )
-            rir *= 0.85 / (float(np.sqrt(np.sum(rir**2))) + 1e-12)
-
             for trim_db in (0.0, 5.0):
                 inp = MicInputNode(sample_rate=sr)
                 inp.m_set_parameter("trim", trim_db)
@@ -168,30 +150,8 @@ class TestAecClosedLoopFeedback:
                 outn = VirtualOutputNode(sample_rate=sr)
                 outn.m_set_parameter("outputCap", 0.0)
 
-                mon_delay = int(0.085 * sr)
-                blk = 128
-                n_blk = len(mic_scenario) // blk
-                out_sig = np.zeros(n_blk * blk, dtype=np.float32)
-                spk_hist = np.zeros(n_blk * blk + mon_delay + rir_len + 1024, dtype=np.float32)
-                for bi in range(n_blk):
-                    s0, s1 = bi * blk, (bi + 1) * blk
-                    mic = mic_scenario[s0:s1].copy()
-                    st = max(0, s0 - rir_len + 1)
-                    seg = spk_hist[st:s1]
-                    if seg.size > 0 and np.any(seg):
-                        conv = np.convolve(seg, rir, mode="full")
-                        off = s0 - st
-                        mic = np.clip(mic + conv[off : off + blk].astype(np.float32), -1.0, 1.0)
-                    ref = spk_hist[s0:s1]
-                    has_r = float(np.max(np.abs(ref))) > 1e-4
-
-                    x = inp.m_process(mic)
-                    aec.m_set_reference_buffer(ref, has_r)
-                    x = aec.m_process(x)
-                    x = gate.m_process(x)
-                    y = outn.m_process(x)
-                    out_sig[s0:s1] = y
-                    spk_hist[s0 + mon_delay : s1 + mon_delay] = y
+                process_block = partial(self.c_AecThenGate, inp, aec, gate, outn)
+                out_sig = Aec_Run_Speaker_Loop(mic_scenario, sr, 128, process_block)
 
                 telem = aec.m_get_telemetry().m_to_dict()["custom_metrics"]
                 assert isinstance(telem, dict)

@@ -1,7 +1,6 @@
 """M10 review (2026-12-19): lifecycle, bypass and preset behaviour of HighPassFilterNode.
 
-KD-020 and KD-021 are fixed (Task 10-002). Tests marked xfail(strict) reproduce open defects;
-remove the marker together with the fix.
+KD-020 and KD-021 are fixed (Task 10-002).
 """
 
 import re
@@ -21,7 +20,7 @@ from tests.support.m10_review_constants import M10ReviewConstants as R
 
 
 class TestHighPassReview:
-    """T-REV-01..09."""
+    """T-REV-01..11."""
 
     @staticmethod
     def c_Gain(node: HighPassFilterNode, freq: float, fs: int = K.FS) -> float:

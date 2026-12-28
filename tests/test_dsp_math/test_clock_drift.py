@@ -1,4 +1,4 @@
-"""30-second clock-drift soak tests for ClockDriftController."""
+"""25-second clock-drift soak tests for ClockDriftController."""
 
 from src.dsp_math import ClockDriftController
 from tests.test_dsp_math.utils import Clock_Run_Drift_Soak

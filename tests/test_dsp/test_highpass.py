@@ -7,12 +7,13 @@ from typing import Any
 import numpy as np
 from scipy import signal
 
+from tests.support.hpf_response_probe import HpfResponseProbe
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
 from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 
 class TestHighPassFilterNode:
-    """T-CFG-01..02, T-NODE-01..12."""
+    """T-CFG-01..02, T-NODE-01..10."""
 
     @staticmethod
     def c_Sym(name: str) -> Any:
@@ -39,24 +40,9 @@ class TestHighPassFilterNode:
 
     @staticmethod
     def c_GainDb(node: Any, freq: float, fs: int = K.FS) -> float:
-        """Steady-state sine gain (dB) at freq: 1 s in 512-sample blocks, RMS of last 0.5 s."""
+        """Steady-state sine gain (dB) of the node at freq."""
         try:
-            t = np.arange(fs, dtype=np.float64) / fs
-            x = (0.5 * np.sin(2.0 * np.pi * freq * t)).astype(np.float32)
-            y = np.concatenate(
-                [
-                    np.array(node.m_process(x[s : s + K.BLOCK]), dtype=np.float64)
-                    for s in range(0, fs, K.BLOCK)
-                ]
-            )
-            half = fs // 2
-            return float(
-                20.0
-                * np.log10(
-                    np.sqrt(np.mean(y[half:] ** 2))
-                    / np.sqrt(np.mean(x[half:].astype(np.float64) ** 2))
-                )
-            )
+            return HpfResponseProbe.s_MeasuredGainDb(node.m_process, freq, fs, K.BLOCK)
         except Exception:
             raise
         finally:
@@ -299,22 +285,6 @@ class TestHighPassFilterNode:
                 x.astype(np.float64),
             )
             assert np.allclose(y, ref, atol=1e-6)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_t_node_11_sample_rate_change(self) -> None:
-        """T-NODE-11: after a live change to 44.1 or 96 kHz the filter is still -3.01 dB at fc."""
-        try:
-            for fs in (44100, 96000):
-                node = self.c_Node()
-                node.m_process(np.ones(K.BLOCK, dtype=np.float32))
-                assert node.m_set_sample_rate(fs).m_is_ok()
-                assert (
-                    abs(self.c_GainDb(node, K.DEFAULT_CUTOFF_HZ, fs) - K.GAIN_AT_FC_DB)
-                    < K.STEADY_TOL_DB
-                )
         except Exception:
             raise
         finally:

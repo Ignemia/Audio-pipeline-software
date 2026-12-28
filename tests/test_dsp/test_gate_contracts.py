@@ -107,7 +107,7 @@ class TestNoiseGateContractsAndPerformance:
             pass
 
     def test_telemetry_keys_complete(self) -> None:
-        """All 9 canonical GateTelemetryKeys are populated after processing."""
+        """The nine state, level and threshold GateTelemetryKeys are populated after processing."""
         try:
             node = NoiseGateNode()
             node.m_process(GateSignalFactory.s_DcDbfs(-20.0, 128))

@@ -19,7 +19,7 @@ class TestNoiseGateCoreBehavior:
     """Verify attenuation floor, speech opening, hysteresis, hold, and mid-release recovery."""
 
     def test_silence_attenuation_floor_and_mute_snap(self) -> None:
-        """Closed gate attenuates by -80 dB (+-0.1 dB) and snaps to bit-exact 0.0 at -96 dB."""
+        """Closed gate attenuates by -40 dB, the default (+-0.1 dB); -96 dB gives bit-exact 0.0."""
         try:
             node = NoiseGateNode()
             assert node.m_get_implementation_status() == NodeImplementationStatus.IMPLEMENTED

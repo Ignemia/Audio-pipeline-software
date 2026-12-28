@@ -1,6 +1,7 @@
 """Shared Capital_Snake_Case utilities for tests/test_dsp."""
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
@@ -30,6 +31,57 @@ def Aec_Apply_Sparse_Rir(ref: np.ndarray, delay_samples: int = 5280) -> np.ndarr
         h[delay_samples + 210] = 0.12
         conv = np.convolve(ref, h)[: len(ref)]
         return conv.astype(np.float32)
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Aec_Run_Speaker_Loop(
+    source: np.ndarray,
+    sample_rate: int,
+    block: int,
+    process_block: Callable[[np.ndarray, np.ndarray, bool], np.ndarray],
+) -> np.ndarray:
+    """Play the chain output back into the mic over a monitor delay and a synthetic room.
+
+    process_block(mic, ref, has_ref) returns the speaker block.
+    """
+    try:
+        rir_len = int(0.08 * sample_rate)
+        rir = np.zeros(rir_len, dtype=np.float32)
+        d_air = int(0.010 * sample_rate)
+        rng = np.random.default_rng(42)
+        t_dec = np.arange(rir_len - d_air, dtype=np.float32) / float(sample_rate)
+        rir[d_air] = 1.0
+        rir[d_air + 1 :] = (
+            rng.standard_normal(rir_len - d_air - 1).astype(np.float32)
+            * 0.18
+            * np.exp(-6.9078 * t_dec[1:] / 0.30).astype(np.float32)
+        )
+        rir *= 0.85 / (float(np.sqrt(np.sum(rir**2))) + 1e-12)
+
+        mon_delay = int(0.085 * sample_rate)
+        n_blocks = len(source) // block
+        out_sig = np.zeros(n_blocks * block, dtype=np.float32)
+        spk_hist = np.zeros(n_blocks * block + mon_delay + rir_len + 1024, dtype=np.float32)
+
+        for b_idx in range(n_blocks):
+            s0, s1 = b_idx * block, (b_idx + 1) * block
+            mic = source[s0:s1].copy()
+            start_i = max(0, s0 - rir_len + 1)
+            seg = spk_hist[start_i:s1]
+            if seg.size > 0 and np.any(seg):
+                conv = np.convolve(seg, rir, mode="full")
+                off = s0 - start_i
+                mic = np.clip(mic + conv[off : off + block].astype(np.float32), -1.0, 1.0)
+            ref = spk_hist[s0:s1]
+            has_ref = float(np.max(np.abs(ref))) > 1e-4
+
+            y = process_block(mic, ref, has_ref)
+            out_sig[s0:s1] = y
+            spk_hist[s0 + mon_delay : s1 + mon_delay] = y
+        return out_sig
     except Exception:
         raise
     finally:
