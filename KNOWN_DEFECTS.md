@@ -546,12 +546,12 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
    While `PbfdafEchoCanceller`'s per-frame orthogonal projection guard strictly guarantees $E_{\text{out}} \le E_{\text{mic}}$ inside the linear echo canceller (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`), pushing `MicInputNode` trim above `-8 dB` adds net pre-AEC acoustic gain between the speakers and microphone across every round-trip of the live monitor stream.
 
 #### Workaround
-- Keep `Mic Input` gain (`trim`) at or below **`-8.0 dB`** when auditioning `input -> aec` over open speakers.
+- Keep `Mic Input` gain (`trim`) at or below **`-6.0 dB`** (verified live after M11.2 Step 1; `-8.0 dB` was the limit when this was reported) when auditioning `input -> aec` over open speakers.
 - Use headphones for continuous live monitoring (as noted in the amber `.aec-loop-warning` banner inside `#node-modal`), or keep live browser monitor **OFF** when testing high microphone trim while recording Dual-Track A/B via `⏺ Rec Solo A/B`.
 
 #### Planned Resolution Path
 1. **Milestone 11.1 (`Tasks 11-002A..D` — Implemented)**:
-   - Reordered canonical default pipeline to `input -> aec -> gate -> ... -> output` (Schema V3 migration) so `EchoCancellationNode` models a strictly linear echo path and `NoiseGateNode` cleanly closes on residual echo tails without gate-modulated nonlinearity.
+   - Reordered canonical default pipeline to `input -> aec -> gate -> ... -> output` (Schema V3 migration) so `EchoCancellationNode` models a strictly linear echo path and `NoiseGateNode` cleanly closes on residual echo tails without gate-modulated nonlinearity. Reversed on 2026-12-08 (user decision): the default chain is again `input -> gate -> aec -> ...`.
    - Added 4th-order `250 Hz` HPF + 2nd-order `4,500 Hz` LPF voice-band sidechain, `15.0 ms` RMS smoothing, `12 × 200 ms` stationarity-gated Min-Stats anti-latch margin guard, and non-blocking `POST /api/nodes/gate/calibrate` P95 room-floor calibration in `src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`.
    - Added Cohen & Berdugo (2002) MCRA stationary-noise-transparent dereverb and DTD-gated narrowband howl suppressor in `src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`.
 2. **Milestone 11.2 (`Loopback Clock Sync & AEC Hardening` — Step 1 Verified Live @ `-6.0 dB`; Steps 2–4 Targeting `0.0 dB` / `+10.0 dB`)**:
@@ -569,13 +569,13 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 
 #### Observed Behavior
 - When **live Monitor** is enabled and routed to desktop speakers that are audible to the microphone (`Mic Input -> Noise Gate -> Echo Cancellation -> Output -> Browser Monitor -> Speakers -> Mic`), speaking into the microphone causes the **cleaned vocal output** playing from the speakers to be picked back up by the microphone and **feedback-loop onto itself** (audible echo/re-circulation on top of live speech).
-- During **Dual-Track A/B Recording** (`⏺ Rec Solo A/B`), live browser monitoring was automatically muted so no feedback loop occurred, causing live monitor output and recorded output to sound noticeably different when using open speakers. **Since Task 21-002A (D6, 2026-12-08) the monitor keeps playing while recording**, so on open speakers the take now contains the same echo the monitor produces. Use headphones (or the server monitor on a headset) while recording until this defect is closed.
+- During **Dual-Track A/B Recording** (`⏺ Rec Solo A/B`), live browser monitoring was automatically muted so no feedback loop occurred, causing live monitor output and recorded output to sound noticeably different when using open speakers. **Since Task 21-002A (D6, 2026-12-08) the monitor keeps playing while recording**, so on open speakers the take now contains the same echo the monitor produces. Use headphones (or the server monitor on a headset) while recording.
 - Commit `78fbf951` fixed the 100% false-DTD freeze under positive mic trim (`+5 dB`) and the 128-sample DTD coherence lag, significantly improving stability and preventing runaway full-scale howling, but live vocal self-monitoring over audible speakers still exhibits residual vocal feedback-looping.
 
 #### Technical Root-Cause Hypotheses
 1. **Self-Monitoring Round-Trip Latency & Closed-Loop Vocal Recirculation**:
    Browser Web Audio monitoring (`BrowserAudioStreamService` + `MonitorRingProcessor` buffering + OS/WASAPI output) introduces ~60–110 ms of round-trip latency. While speaking continuously, the delayed cleaned voice from the speakers overlaps with ongoing near-end speech (continuous double-talk), limiting PBFDAF convergence rate and allowing residual vocal energy to re-enter the mic.
-2. **Non-Linear Noise Gate Upstream of AEC (`input -> gate -> aec -> output`)** *(note 2026-12-09: the current default chain is again `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output`, a user decision (entries 20261208-002/003) that is not re-litigated; this hypothesis stays open for the live re-test)*:
+2. **Non-Linear Noise Gate Upstream of AEC (`input -> gate -> aec -> output`)** *(note 2026-12-09: the current default chain is again `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output`, a user decision (entries 20261208-002/003) that is not re-litigated; this hypothesis stays open for the live re-test)*:
    Because `NoiseGateNode` currently sits upstream of `EchoCancellationNode`, gate `ATTACK`/`RELEASE` gain envelopes non-linearly modulate speaker echo before AEC sees it, and speaker echo above threshold can hold or re-trigger the gate open.
 3. **Click-to-Audition Solo Bypass**:
    Opening a node settings popup (`Mic Input` or `Noise Gate`) while Monitor is ON switches live monitoring to Solo Audition (`input` or `input -> gate`), bypassing `EchoCancellationNode` until the popup is closed.
@@ -588,7 +588,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 #### Planned Resolution Path
 1. **Milestone 11.1 (`Tasks 11-002B..C` — Implemented)**:
    - Replaced binary shadow freeze with **Valin (2007)** continuous per-bin error-normalized NLMS step, upgraded RES to **WebRTC AEC3** subtractive Wiener filtering, added active-tail non-destructive `BulkDelayEstimator` lock hysteresis + DTD re-lock freeze, and added DTD-gated `ClosedLoopHowlSuppressor` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`).
-   - Promoted canonical `input -> aec -> gate -> ... -> output` default topology (`Schema V3`), tightened HTTP monitor streaming (`512 -> 256` frames, `2 ms` poll) and `MonitorRingProcessor` (`1536/6144/2048 -> 768/3072/1024`), and added `keepAecOnMonitor` Solo-Audition AEC Guard in `design/mockup/mockup.js`.
+   - Promoted canonical `input -> aec -> gate -> ... -> output` default topology (`Schema V3`, reversed on 2026-12-08, see hypothesis 2), tightened HTTP monitor streaming (`512 -> 256` frames, `2 ms` poll) and `MonitorRingProcessor` (`1536/6144/2048 -> 768/3072/1024`), and added `keepAecOnMonitor` Solo-Audition AEC Guard in `design/mockup/mockup.js`.
 2. **Milestone 11.2 (Step 1 Live `-6.0 dB` Verified → Steps 2–4 Targeting `0.0 dB` & `+10.0 dB`)**:
    - Step 1 (`34eaa223`) stabilized loopback timing (`event_driven=True`, QPC DLL/PI, Smith-Gossett ASRC), enabling clean live echo cancellation at `-6.0 dB` `MicInputNode` trim.
    - Steps 2–3 target unity `0.0 dB` input trim live on speakers, with `+10.0 dB` tracked as our future high-gain stretch target.
