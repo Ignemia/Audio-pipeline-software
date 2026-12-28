@@ -1,17 +1,21 @@
 """Unit tests for DebugSampleCaptureService (arm, copy on the audio thread, write off-thread)."""
 
 import json
+import shutil
 import threading
 import time
 import tracemalloc
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy.io import wavfile
 
 from src.audio import Float32WavFileWriter
 from src.diagnostics import (
+    DebugRetentionPolicy,
     DebugSampleCaptureService,
+    DebugSampleManifest,
     DiagnosticsConstants,
     RuntimeLog,
     SampleCaptureState,
@@ -175,6 +179,70 @@ class TestDebugSampleCaptureService:
                 assert doc["incomplete"] and doc["frames_written"]["gate"] == 40
                 assert wavfile.read(folder / "gate.wav")[1].shape[0] == 40
                 assert wavfile.read(folder / "raw.wav")[1].shape[0] == int(seconds * 1000)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_manifest_file_is_written_before_done_is_published(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A poller that reads DONE finds manifest.json on disk."""
+        try:
+            seen: list[bool] = []
+            original = DebugSampleManifest.m_set_state
+
+            def spy(
+                manifest: DebugSampleManifest, state: SampleCaptureState, error: str = ""
+            ) -> bool:
+                """Record whether the file exists at the moment DONE is published."""
+                if state == SampleCaptureState.DONE:
+                    path = tmp_path / manifest.m_get_capture_id() / "manifest.json"
+                    seen.append(path.is_file())
+                return original(manifest, state, error)
+
+            svc = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
+            assert svc.m_request_capture(["raw"], 1.0, "order", KNOWN, 1000, {}).m_is_ok()
+            monkeypatch.setattr(DebugSampleManifest, "m_set_state", spy)
+            svc.m_offer("raw", np.zeros(1000, dtype=np.float32))
+            assert svc.m_poll_once()
+            assert seen == [True]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_failed_manifest_write_still_enforces_retention(self, tmp_path: Path) -> None:
+        """When manifest.json cannot be written, old captures are still deleted over the cap."""
+        try:
+            old = tmp_path / "00000000-000000-old"
+            old.mkdir()
+            (old / "raw.wav").write_bytes(bytes(1000))
+            svc = DebugSampleCaptureService(
+                tmp_path, Float32WavFileWriter.s_Write, retention_bytes=100
+            )
+            res = svc.m_request_capture(["raw"], 1.0, "blocked", KNOWN, 1000, {})
+            manifest = res.m_get_data()
+            assert manifest is not None
+            (tmp_path / manifest.m_get_capture_id() / "manifest.json").mkdir(parents=True)
+            svc.m_offer("raw", np.zeros(1000, dtype=np.float32))
+            assert not svc.m_poll_once()
+            assert manifest.m_get_state() == SampleCaptureState.FAILED
+            assert not old.exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_retention_counts_only_what_is_gone(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A folder that could not be deleted does not count as freed."""
+        try:
+            (tmp_path / "a").mkdir()
+            (tmp_path / "a" / "raw.wav").write_bytes(bytes(1000))
+            monkeypatch.setattr(shutil, "rmtree", lambda *_args, **_kwargs: None)
+            assert DebugRetentionPolicy.s_Enforce(tmp_path, 100, None).m_get_data() == 0
         except Exception:
             raise
         finally:

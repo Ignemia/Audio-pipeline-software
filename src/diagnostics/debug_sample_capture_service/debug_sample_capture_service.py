@@ -314,16 +314,14 @@ class DebugSampleCaptureService(IAudioTapSink):
             )
             manifest.m_set_results(frames_written, telemetry, excerpt)
             state = SampleCaptureState.FAILED if error else SampleCaptureState.DONE
-            # Log BEFORE publishing the final state: pollers (the API, tests) treat DONE/FAILED as
-            # "everything is recorded", so the log entry must already be buffered by then.
+            document = manifest.m_to_dict(state, error)
+            (folder / self.MANIFEST_NAME).write_text(
+                json.dumps(document, indent=2, default=str), encoding="utf-8"
+            )
+            # Publish the final state LAST: pollers (the API, tests) treat DONE/FAILED as
+            # "everything is recorded", so the file and the log entry must exist by then.
             self.__m_log_result(manifest, state, error, frames_written, folder)
             manifest.m_set_state(state, error)
-            (folder / self.MANIFEST_NAME).write_text(
-                json.dumps(manifest.m_to_dict(), indent=2, default=str), encoding="utf-8"
-            )
-            DebugRetentionPolicy.s_Enforce(
-                self.__m_samples_dir, self.__m_retention_bytes, manifest.m_get_capture_id()
-            )
             return state == SampleCaptureState.DONE
         except Exception as exc:
             failure_text = f"capture finalisation failed: {exc}"
@@ -331,7 +329,9 @@ class DebugSampleCaptureService(IAudioTapSink):
             manifest.m_set_state(SampleCaptureState.FAILED, failure_text)
             return False
         finally:
-            pass
+            DebugRetentionPolicy.s_Enforce(
+                self.__m_samples_dir, self.__m_retention_bytes, manifest.m_get_capture_id()
+            )
 
     def m_poll_once(self) -> bool:
         """Writer thread step: finish a complete capture, or fail one that cannot complete."""

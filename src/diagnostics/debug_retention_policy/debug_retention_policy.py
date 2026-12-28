@@ -35,8 +35,9 @@ class DebugRetentionPolicy:
                 if keep_id is not None and folder.name == keep_id:
                     continue
                 shutil.rmtree(folder, ignore_errors=True)
-                total -= sizes[folder]
-                freed += sizes[folder]
+                gone = sizes[folder] - DebugRetentionPolicy.c_DirSize(folder)
+                total -= gone
+                freed += gone
             return ServiceResult.s_Ok(freed)
         except Exception as exc:
             return ServiceResult.s_Err(f"Retention enforcement failed: {exc}")
