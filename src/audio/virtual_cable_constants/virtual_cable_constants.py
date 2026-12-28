@@ -31,5 +31,4 @@ class VirtualCableConstants:
         r"\bOBS Virtual\b",
         r"\bVoicemod Virtual\b",
     )
-    LEGACY_DEFAULT_DEST: str = "VB-Cable In"
     MAX_USER_FLAGGED: int = 16

@@ -21,6 +21,8 @@ class SettingsSchemaConstants:
     SCHEMA_V8: int = 8
     SCHEMA_V9: int = 9
     PARAM_MATCH_TOLERANCE: float = 1e-3
+    # Old default master destination; settings that still hold it read as None.
+    LEGACY_DEFAULT_DEST: str = "VB-Cable In"
     # Moved bands keep a little more than the eq node requires (EQ-R13), as in the webapp.
     EQ_BAND_GAP_MARGIN_HZ: float = 0.01
     EQ_BAND_DIGITS: int = 2

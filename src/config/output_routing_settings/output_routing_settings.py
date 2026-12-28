@@ -1,6 +1,6 @@
 """Persisted server-side output routing: master destination, monitor target, flagged inputs."""
 
-from src.audio import MonitorOutputTarget, VirtualCableConstants, VirtualCableDetector
+from src.audio import MonitorOutputTarget, VirtualCableDetector
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import ServiceResult, StatusCode
@@ -28,7 +28,7 @@ class OutputRoutingSettings:
         """Initialize routing values; the legacy 'VB-Cable In' destination reads as None."""
         try:
             dest = master_output_device.strip()
-            if dest == VirtualCableConstants.LEGACY_DEFAULT_DEST:
+            if dest == SettingsSchemaConstants.LEGACY_DEFAULT_DEST:
                 dest = ""
             self.__m_master_output_device: str = dest
             self.__m_monitor_output_target: str = (
