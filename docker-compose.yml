@@ -11,36 +11,42 @@
 # container has no access to host audio hardware: the control API / web GUI work, but device
 # discovery is empty.
 
+# The dev image of "tests" and "sca".
+x-test-image: &test-image
+  build:
+    context: .
+    target: test
+  image: simply-voice:test
+  environment:
+    PYTHONPATH: /app
+
+# The app image of "app" and "app-test-env"; the fixed start options are in docker/entrypoint.sh.
+x-runtime-image: &runtime-image
+  build:
+    context: .
+    target: runtime
+  image: simply-voice:latest
+
 services:
   tests:
-    build:
-      context: .
-      target: test
-    image: simply-voice:test
+    <<: *test-image
     profiles: ["test"]
-    environment:
-      PYTHONPATH: /app
     # Mount sources so edits on the host are picked up without rebuilding.
     volumes:
       - ./src:/app/src
       - ./tests:/app/tests
-      - ./main.py:/app/main.py:ro
-      - ./pyproject.toml:/app/pyproject.toml:ro
+      - &main-mount ./main.py:/app/main.py:ro
+      - &project-mount ./pyproject.toml:/app/pyproject.toml:ro
     command: ["python", "-m", "pytest"]
 
   sca:
-    build:
-      context: .
-      target: test
-    image: simply-voice:test
+    <<: *test-image
     profiles: ["sca", "test"]
-    environment:
-      PYTHONPATH: /app
     volumes:
       - ./src:/app/src:ro
       - ./tests:/app/tests:ro
-      - ./main.py:/app/main.py:ro
-      - ./pyproject.toml:/app/pyproject.toml:ro
+      - *main-mount
+      - *project-mount
       - ./reports:/app/reports
     command:
       - "sh"
@@ -57,10 +63,7 @@ services:
         exit $$((ruff_rc || pyrefly_rc))
 
   app:
-    build:
-      context: .
-      target: runtime
-    image: simply-voice:latest
+    <<: *runtime-image
     restart: unless-stopped
     ports:
       - "${SIMPLY_VOICE_HTTP_PORT:-${RESONANT_HTTP_PORT:-8765}}:8765"
@@ -68,29 +71,18 @@ services:
       - resonant-config:/data/config
       - resonant-recordings:/app/recordings
       # --dev / --telemetry output (untracked; see docs/plans/m04_003_debug_probes_plan.md)
-      - ./debug_probes:/app/debug_probes
+      - &debug-mount ./debug_probes:/app/debug_probes
 
   # Same runtime image, launched with --test-env (locks unimplemented DSP stubs, isolated settings).
   app-test-env:
-    build:
-      context: .
-      target: runtime
-    image: simply-voice:latest
+    <<: *runtime-image
     profiles: ["test"]
     ports:
       - "${SIMPLY_VOICE_TEST_ENV_HTTP_PORT:-${RESONANT_TEST_ENV_HTTP_PORT:-8766}}:8766"
     volumes:
       - resonant-config-test:/data/config
-      - ./debug_probes:/app/debug_probes
-    command:
-      - "--headless"
-      - "--test-env"
-      - "--http"
-      - "8766"
-      - "--http-host"
-      - "0.0.0.0"
-      - "--config-dir"
-      - "/data/config"
+      - *debug-mount
+    command: ["--test-env", "--http", "8766"]
 
 # These names stay: a renamed volume would start empty, without the saved settings and recordings.
 volumes:

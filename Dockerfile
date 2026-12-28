@@ -60,6 +60,7 @@ RUN apt-get update \
     && mkdir -p /etc/simply-voice \
     && printf 'pcm.!default {\n  type pulse\n  fallback "sysdefault"\n}\nctl.!default {\n  type pulse\n  fallback "sysdefault"\n}\npcm.pulse {\n  type pulse\n}\nctl.pulse {\n  type pulse\n}\n' > /etc/simply-voice/asound-pulse.conf
 
+COPY docker/entrypoint.sh /usr/local/bin/simply-voice-entrypoint
 COPY pyproject.toml main.py ./
 COPY src ./src
 # The app imports the explicit Silero model fetcher (src/app/speech_gate_api_wiring).
@@ -79,5 +80,6 @@ EXPOSE 8765
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import socket,sys; s=socket.create_connection(('127.0.0.1',8765),3); s.close()" || exit 1
 
-ENTRYPOINT ["/bin/sh", "-c", "if [ -n \"${PULSE_SERVER:-}\" ]; then cp /etc/simply-voice/asound-pulse.conf \"$HOME/.asoundrc\"; fi; exec python main.py \"$@\"", "simply-voice"]
-CMD ["--headless", "--http", "8765", "--http-host", "0.0.0.0", "--config-dir", "/data/config"]
+# The fixed start options stand in the entrypoint script; CMD holds what a caller may change.
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/simply-voice-entrypoint"]
+CMD ["--http", "8765"]
