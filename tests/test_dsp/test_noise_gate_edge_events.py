@@ -7,6 +7,8 @@ from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 
 RATE = 48000
 BLOCK = 256
+# An id of its own, so the event slot is not shared with any other gate in the process.
+NODE_ID = "gate_edge_events"
 
 
 class TestNoiseGateEdgeEvents:
@@ -17,7 +19,7 @@ class TestNoiseGateEdgeEvents:
         try:
             ring = DspLog.s_GetEventRing()
             ring.m_drain(100_000)
-            node = NoiseGateNode(sample_rate=RATE)
+            node = NoiseGateNode(node_id=NODE_ID, sample_rate=RATE)
             params: dict[str, object] = {
                 GateParamKeys.THRESH: -30.0,
                 GateParamKeys.CLOSE_THRESH: -36.0,
@@ -40,14 +42,15 @@ class TestNoiseGateEdgeEvents:
                 node.m_process(tone)
             for _ in range(60):
                 node.m_process(silence)
-            events = [e for e in ring.m_drain(1000) if e[0] in (4, 5)]
-            assert [e[0] for e in events] == [
-                int(DspEventCode.GATE_OPENED),
-                int(DspEventCode.GATE_CLOSED),
+            edges = (DspEventCode.GATE_OPENED, DspEventCode.GATE_CLOSED)
+            events = [
+                event
+                for event in ring.m_drain(1000)
+                if event.m_slot == node.m_log_slot and event.m_code in edges
             ]
+            assert [event.m_code for event in events] == list(edges)
             opened = events[0]
-            assert opened[1] == node.m_log_slot
-            assert opened[2] > -30.0 and opened[3] == -30.0
+            assert opened.m_arg_a > -30.0 and opened.m_arg_b == -30.0
         except Exception:
             raise
         finally:
