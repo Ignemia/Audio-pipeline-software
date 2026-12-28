@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Idle-Room Gate Hardening, KD-001 & KD-002 (As-Built, Tasks 11-002A..D)",
-  "summary": "Idle-room calibration (1.5 s), adaptive floor with autoFloorMargin, hysteresis hardening and recording behaviour fixes for open-speaker use. KD-001/KD-002 stay In Progress pending live speaker re-test.",
+  "summary": "Idle-room calibration (1.5 s), adaptive floor with autoFloorMargin, hysteresis hardening and recording behaviour fixes for open-speaker use. KD-001/KD-002 were resolved on 2026-12-12 (M11.2); the live speaker re-test is in BACKLOG.md.",
   "source_md": "docs/plans/m11_1_idle_room_asbuilt.md",
   "research": [
     {
@@ -321,7 +321,7 @@
     },
     {
       "id": "D2",
-      "text": "Open: KD-001 and KD-002 live open-speaker re-test (Task 11-002D manual)."
+      "text": "KD-001 and KD-002 resolved 2026-12-12; the live open-speaker re-test (Task 11-002D manual) is deferred to BACKLOG.md."
     }
   ]
 }

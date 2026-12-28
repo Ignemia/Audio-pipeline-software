@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Mic Input, Virtual Output, Loopback & Speaker AEC + Dereverb (As-Built, incl. Task 9-000 test env)",
-  "summary": "I/O conditioning nodes (DC blocker, smoothed trim/gain, outputCap), pure-ctypes WASAPI loopback reference, dual-filter PBFDAF AEC with GCC-PHAT delay lock, double-talk detection, shared-STFT Wiener dereverb and howl/RES guards, plus the --test-env implemented-only environment (Task 9-000). KD-001 (open-speaker residual echo) remains In Progress.",
+  "summary": "I/O conditioning nodes (DC blocker, smoothed trim/gain, outputCap), pure-ctypes WASAPI loopback reference, dual-filter PBFDAF AEC with GCC-PHAT delay lock, double-talk detection, shared-STFT Wiener dereverb and howl/RES guards, plus the --test-env implemented-only environment (Task 9-000). KD-001 (open-speaker residual echo) was resolved on 2026-12-12 (M11.2); the live 0 dB / +10 dB speaker check is in BACKLOG.md.",
   "source_md": "docs/plans/m09_io_and_aec_asbuilt.md",
   "research": [
     {
@@ -887,7 +887,7 @@
     },
     {
       "id": "D4",
-      "text": "Open: KD-001 0 dB live speaker check; TC13 verified with KD-001 notes."
+      "text": "KD-001 resolved 2026-12-12; TC13 verified with KD-001 notes; the live 0 dB speaker check is deferred to BACKLOG.md."
     }
   ]
 }

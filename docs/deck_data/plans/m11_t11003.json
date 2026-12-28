@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Loopback Sync, Delay Re-Unlock, Howl/RES & Lifecycle Fixes (As-Built, M11.2 Steps 1-4)",
-  "summary": "Step 1 clock-drift control and adaptive resampling for the loopback reference; Step 2 adaptive delay re-unlock; Step 3 DTD-independent howl override and render-envelope RES fallback; Step 4 per-node dBFS metering, KD-003 shadow reset and Schema V3. Live 0 dB / +10 dB speaker checks pending. (Task id 11-003 is introduced by this back-fill; the POC plan gets a matching block.)",
+  "summary": "Step 1 clock-drift control and adaptive resampling for the loopback reference; Step 2 adaptive delay re-unlock; Step 3 DTD-independent howl override and render-envelope RES fallback; Step 4 per-node dBFS metering, KD-003 shadow reset and Schema V3. Live 0 dB / +10 dB speaker checks are deferred to BACKLOG.md. (Task id 11-003 was introduced by this back-fill and has its block in the POC plan.)",
   "source_md": "docs/plans/m11_2_loopback_aec_asbuilt.md",
   "research": [
     {
@@ -561,7 +561,7 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "KD-003 resolved via Step 4; KD-001/KD-002 remain In Progress."
+      "text": "KD-003 resolved via Step 4; KD-001/KD-002 resolved 2026-12-12 (live speaker check in BACKLOG.md)."
     },
     {
       "id": "D2",
