@@ -1,8 +1,10 @@
 """Periodic 480-frame hardware-like mock exposing native device period."""
 
+import time
+
 import numpy as np
 
-from src.audio import ILoopbackStream
+from src.audio import ILoopbackStream, LoopbackPacket
 
 
 class PeriodicDriftMockStream(ILoopbackStream):
@@ -67,11 +69,11 @@ class PeriodicDriftMockStream(ILoopbackStream):
         finally:
             pass
 
-    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
+    def m_read_packet(self, max_frames: int) -> LoopbackPacket:
         """Return silent empty packet."""
         try:
             _ = max_frames
-            return (np.zeros(0, dtype=np.float32), True)
+            return LoopbackPacket(np.zeros(0, dtype=np.float32), arrival_s=time.perf_counter())
         except Exception:
             raise
         finally:

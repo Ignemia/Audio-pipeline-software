@@ -4,7 +4,7 @@ import time
 
 import numpy as np
 
-from src.audio import ILoopbackStream
+from src.audio import ILoopbackStream, LoopbackPacket
 
 
 class ToneLoopbackStream(ILoopbackStream):
@@ -71,18 +71,19 @@ class ToneLoopbackStream(ILoopbackStream):
         finally:
             pass
 
-    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
+    def m_read_packet(self, max_frames: int) -> LoopbackPacket:
         """Return one tone period when it is due, otherwise an empty packet."""
         try:
             now = time.perf_counter()
             if now < self.__m_next_s:
-                return (np.zeros(0, dtype=np.float32), True)
+                return LoopbackPacket(np.zeros(0, dtype=np.float32), arrival_s=now)
             n = min(max_frames, ToneLoopbackStream.PERIOD_FRAMES)
             idx = np.arange(self.__m_pos, self.__m_pos + n, dtype=np.float64)
             self.__m_pos += n
             self.__m_next_s += n / float(ToneLoopbackStream.SAMPLE_RATE)
             tone = np.sin(2.0 * np.pi * ToneLoopbackStream.TONE_HZ * idx / self.SAMPLE_RATE)
-            return ((ToneLoopbackStream.AMP * tone).astype(np.float32), False)
+            samples = (ToneLoopbackStream.AMP * tone).astype(np.float32)
+            return LoopbackPacket(samples, is_silent=False, arrival_s=time.perf_counter())
         except Exception:
             raise
         finally:

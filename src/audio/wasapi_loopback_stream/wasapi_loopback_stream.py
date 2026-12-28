@@ -4,8 +4,6 @@ import contextlib
 import ctypes
 import sys
 
-import numpy as np
-
 from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.wasapi_audio_client import WasapiAudioClient
@@ -15,7 +13,6 @@ from src.audio.wasapi_com_vtable_caller.utils import (
     Audio_Resolve_Device_Ptr,
 )
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.audio.wasapi_loopback_stream.utils import (
     Audio_Drain_Capture_Packets,
     Audio_Init_Event_Or_Polling_Client,
@@ -48,22 +45,6 @@ class WasapiLoopbackStream(ILoopbackStream):
             self.__m_started: bool = False
         except Exception as exc:
             raise RuntimeError(f"Failed initializing WasapiLoopbackStream: {exc}") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_DecodePcmBytes(
-        raw: bytes,
-        frames: int,
-        channels: int,
-        bits_per_sample: int,
-        is_float: bool,
-    ) -> np.ndarray:
-        """Decode raw interleaved PCM/float bytes into normalized mono float32 frames."""
-        try:
-            return Audio_Decode_Loopback_Bytes(raw, frames, channels, bits_per_sample, is_float)
-        except Exception:
-            return np.zeros(0, dtype=np.float32)
         finally:
             pass
 
@@ -309,15 +290,5 @@ class WasapiLoopbackStream(ILoopbackStream):
                 )
         except Exception:
             return LoopbackPacket.s_Empty(is_error=True)
-        finally:
-            pass
-
-    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
-        """Pull queued WASAPI loopback packets up to max_frames without blocking."""
-        try:
-            pkt = self.m_read_packet(max_frames)
-            return (pkt.m_samples, pkt.m_is_silent)
-        except Exception:
-            return (np.zeros(0, dtype=np.float32), True)
         finally:
             pass

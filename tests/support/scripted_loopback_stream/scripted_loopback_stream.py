@@ -80,16 +80,6 @@ class ScriptedLoopbackStream(ILoopbackStream):
         finally:
             pass
 
-    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
-        """Return the samples of the next packet."""
-        try:
-            packet = self.m_read_packet(max_frames)
-            return (packet.m_samples, packet.m_is_silent)
-        except Exception:
-            raise
-        finally:
-            pass
-
     def m_read_packet(self, max_frames: int) -> LoopbackPacket:
         """Return the next queued packet, an empty one, or an error once the speaker is gone."""
         try:

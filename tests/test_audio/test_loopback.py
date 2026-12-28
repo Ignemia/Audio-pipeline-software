@@ -8,8 +8,8 @@ from src.audio import (
     LoopbackJsonKeys,
     LoopbackPacket,
     LoopbackReferenceService,
-    WasapiLoopbackStream,
 )
+from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -25,21 +25,21 @@ class TestLoopbackReferenceService:
         try:
             f32_raw = np.array([[0.5, -0.1], [0.2, 0.4]], dtype="<f4").tobytes()
             np.testing.assert_allclose(
-                WasapiLoopbackStream.s_DecodePcmBytes(f32_raw, 2, 2, 32, True),
+                Audio_Decode_Loopback_Bytes(f32_raw, 2, 2, 32, True),
                 np.array([0.2, 0.3], dtype=np.float32),
                 atol=1e-6,
             )
 
             i16_raw = np.array([[16384, 16384], [-16384, -16384]], dtype="<i2").tobytes()
             np.testing.assert_allclose(
-                WasapiLoopbackStream.s_DecodePcmBytes(i16_raw, 2, 2, 16, False),
+                Audio_Decode_Loopback_Bytes(i16_raw, 2, 2, 16, False),
                 np.array([0.5, -0.5], dtype=np.float32),
                 atol=1e-4,
             )
 
             i24_raw = bytes([0x00, 0x00, 0x40])
             np.testing.assert_allclose(
-                WasapiLoopbackStream.s_DecodePcmBytes(i24_raw, 1, 1, 24, False),
+                Audio_Decode_Loopback_Bytes(i24_raw, 1, 1, 24, False),
                 np.array([0.5], dtype=np.float32),
                 atol=1e-5,
             )
@@ -130,7 +130,7 @@ class TestLoopbackReferenceService:
             stereo = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
             buf[:, 0] = stereo
             buf[:, 1] = stereo
-            decoded = WasapiLoopbackStream.s_DecodePcmBytes(buf.tobytes(), frames, 8, 32, True)
+            decoded = Audio_Decode_Loopback_Bytes(buf.tobytes(), frames, 8, 32, True)
             np.testing.assert_allclose(decoded, stereo, atol=1e-5)
         except Exception:
             raise
@@ -170,7 +170,6 @@ class TestLoopbackReferenceService:
                 samples=np.full(480, 0.2, dtype=np.float32),
                 is_silent=False,
                 is_discontinuity=True,
-                dev_pos=960,
                 qpc_ns=123_456_000,
                 arrival_s=0.0,
             )

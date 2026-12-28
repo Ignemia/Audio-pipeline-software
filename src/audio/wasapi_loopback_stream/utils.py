@@ -210,7 +210,6 @@ def Audio_Read_Capture_Packet(
                 is_discontinuity=bool(
                     pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY
                 ),
-                dev_pos=dev_pos.value,
                 qpc_ns=Audio_Resolve_Packet_Qpc_Ns(pkt_flags, qpc_pos.value),
             )
         finally:
@@ -267,7 +266,6 @@ def Audio_Drain_Capture_Packets(
             samples=chunks[0] if len(chunks) == 1 else np.concatenate(chunks),
             is_silent=all(packet.m_is_silent for packet in sounding),
             is_discontinuity=any_discontinuity,
-            dev_pos=sounding[0].m_dev_pos,
             qpc_ns=sounding[0].m_qpc_ns,
             arrival_s=time.perf_counter(),
         )

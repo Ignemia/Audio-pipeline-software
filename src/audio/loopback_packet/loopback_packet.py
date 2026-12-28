@@ -16,7 +16,6 @@ class LoopbackPacket:
         samples: np.ndarray,
         is_silent: bool = True,
         is_discontinuity: bool = False,
-        dev_pos: int = 0,
         qpc_ns: int = 0,
         arrival_s: float = DspConstants.ZERO,
         is_error: bool = False,
@@ -26,7 +25,6 @@ class LoopbackPacket:
             self.m_samples: np.ndarray = samples
             self.m_is_silent: bool = is_silent
             self.m_is_discontinuity: bool = is_discontinuity
-            self.m_dev_pos: int = dev_pos
             self.m_qpc_ns: int = qpc_ns
             self.m_arrival_s: float = float(arrival_s)
             self.m_is_error: bool = is_error  # the read failed; not the same as 'no packet yet'
@@ -39,7 +37,6 @@ class LoopbackPacket:
     def s_Empty(
         is_error: bool = False,
         is_discontinuity: bool = False,
-        dev_pos: int = 0,
         qpc_ns: int = 0,
     ) -> "LoopbackPacket":
         """Return a packet without sound, stamped with the time of the call."""
@@ -48,7 +45,6 @@ class LoopbackPacket:
                 samples=np.zeros(0, dtype=np.float32),
                 is_silent=True,
                 is_discontinuity=is_discontinuity,
-                dev_pos=dev_pos,
                 qpc_ns=qpc_ns,
                 arrival_s=time.perf_counter(),
                 is_error=is_error,

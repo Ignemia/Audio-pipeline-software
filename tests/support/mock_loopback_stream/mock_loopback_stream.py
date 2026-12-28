@@ -1,8 +1,10 @@
 """Deterministic speaker packet source for loopback thread and drift tests."""
 
+import time
+
 import numpy as np
 
-from src.audio import ILoopbackStream
+from src.audio import ILoopbackStream, LoopbackPacket
 
 
 class MockLoopbackStream(ILoopbackStream):
@@ -68,13 +70,13 @@ class MockLoopbackStream(ILoopbackStream):
         finally:
             pass
 
-    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
+    def m_read_packet(self, max_frames: int) -> LoopbackPacket:
         """Pop oldest queued packet truncated to ``max_frames``."""
         try:
             if not self.__m_packets:
-                return (np.zeros(0, dtype=np.float32), True)
+                return LoopbackPacket(np.zeros(0, dtype=np.float32), arrival_s=time.perf_counter())
             pkt, silent = self.__m_packets.pop(0)
-            return (pkt[:max_frames], silent)
+            return LoopbackPacket(pkt[:max_frames], is_silent=silent, arrival_s=time.perf_counter())
         except Exception:
             raise
         finally:
