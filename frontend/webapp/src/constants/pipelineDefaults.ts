@@ -4,7 +4,7 @@ import { DEFAULT_CURVE_TYPE } from './eqCurveTypes';
 import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline';
 
-export const SETTINGS_SCHEMA_FALLBACK_VERSION = 8;
+export const SETTINGS_SCHEMA_FALLBACK_VERSION = 9;
 
 export const WIN_BOUNDS = {
   MIN_W: 720,
@@ -45,18 +45,18 @@ export const CANONICAL_MAIN_CHAIN: readonly NodeId[] = [
 ];
 
 export const NODE_CATALOG_META: Record<NodeId, NodeMeta> = {
-  input: { id: 'input', domId: 'node-input', title: 'Mic Input', cardTitle: 'Mic Input', dot: 'dot-io', pins: 'out', removable: false, removeTitle: '' },
-  anc_input: { id: 'anc_input', domId: 'node-anc-input', title: 'ANC Mic Input', cardTitle: 'ANC Mic Input', dot: 'dot-anc-in', pins: 'out', removable: true, removeTitle: 'Remove ANC Mic Input' },
-  anc_filter: { id: 'anc_filter', domId: 'node-anc-filter', title: 'ANC Filter', cardTitle: 'ANC Filter', dot: 'dot-anc', pins: 'two-in', removable: true, removeTitle: 'Remove ANC Filter' },
-  aec: { id: 'aec', domId: 'node-aec', title: 'Echo Cancellation', cardTitle: 'Echo Cancellation', dot: 'dot-aec', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
-  gate: { id: 'gate', domId: 'node-gate', title: 'Noise Gate', cardTitle: 'Noise Gate', dot: 'dot-dynamics', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
-  speech_gate: { id: 'speech_gate', domId: 'node-speech-gate', title: 'Speech Gate (VAD)', cardTitle: 'Speech Gate', dot: 'dot-ai', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
-  denoise: { id: 'denoise', domId: 'node-denoise', title: 'AI Denoise', cardTitle: 'AI Denoise', dot: 'dot-ai', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
-  hpf: { id: 'hpf', domId: 'node-hpf', title: 'High-Pass Filter', cardTitle: 'High-Pass', dot: 'dot-filter', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
-  comp: { id: 'comp', domId: 'node-comp', title: 'Compressor', cardTitle: 'Compressor', dot: 'dot-dynamics', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
-  eq: { id: 'eq', domId: 'node-eq', title: 'Graphic EQ', cardTitle: 'Graphic EQ', dot: 'dot-filter', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
-  limiter: { id: 'limiter', domId: 'node-limiter', title: 'Peak Limiter', cardTitle: 'Limiter', dot: 'dot-dynamics', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
-  output: { id: 'output', domId: 'node-output', title: 'Virtual Output', cardTitle: 'Virtual Cable', dot: 'dot-io', pins: 'in', removable: false, removeTitle: '' },
+  input: { id: 'input', domId: 'node-input', title: 'Mic Input', cardTitle: 'Mic Input', category: 'io', pins: 'out', removable: false },
+  anc_input: { id: 'anc_input', domId: 'node-anc-input', title: 'ANC Mic Input', cardTitle: 'ANC Mic Input', category: 'io', pins: 'out', removable: true },
+  anc_filter: { id: 'anc_filter', domId: 'node-anc-filter', title: 'ANC Filter', cardTitle: 'ANC Filter', category: 'filter', pins: 'two-in', removable: true },
+  aec: { id: 'aec', domId: 'node-aec', title: 'Echo Cancellation', cardTitle: 'Echo Cancellation', category: 'echo', pins: 'in-out', removable: true },
+  gate: { id: 'gate', domId: 'node-gate', title: 'Noise Gate', cardTitle: 'Noise Gate', category: 'dynamics', pins: 'in-out', removable: true },
+  speech_gate: { id: 'speech_gate', domId: 'node-speech-gate', title: 'Speech Gate (VAD)', cardTitle: 'Speech Gate', category: 'ai', pins: 'in-out', removable: true },
+  denoise: { id: 'denoise', domId: 'node-denoise', title: 'AI Denoise', cardTitle: 'AI Denoise', category: 'ai', pins: 'in-out', removable: true },
+  hpf: { id: 'hpf', domId: 'node-hpf', title: 'High-Pass Filter', cardTitle: 'High-Pass', category: 'filter', pins: 'in-out', removable: true },
+  comp: { id: 'comp', domId: 'node-comp', title: 'Compressor', cardTitle: 'Compressor', category: 'dynamics', pins: 'in-out', removable: true },
+  eq: { id: 'eq', domId: 'node-eq', title: 'Graphic EQ', cardTitle: 'Graphic EQ', category: 'filter', pins: 'in-out', removable: true },
+  limiter: { id: 'limiter', domId: 'node-limiter', title: 'Peak Limiter', cardTitle: 'Limiter', category: 'dynamics', pins: 'in-out', removable: true },
+  output: { id: 'output', domId: 'node-output', title: 'Virtual Output', cardTitle: 'Virtual Cable', category: 'io', pins: 'in', removable: false },
 };
 
 export function createDefaultNodeStates(): NodeStateMap {
@@ -143,18 +143,18 @@ export function createDefaultGlobalState(): GlobalState {
 
 export function createDefaultNodePositions(): NodePositionMap {
   return {
-    input: { x: 40, y: 70 },
-    gate: { x: 300, y: 70 },
-    aec: { x: 520, y: 70 },
-    hpf: { x: 745, y: 70 },
-    speech_gate: { x: 975, y: 70 },
-    denoise: { x: 975, y: 235 },
-    limiter: { x: 745, y: 235 },
-    comp: { x: 520, y: 235 },
-    output: { x: 300, y: 235 },
-    anc_input: { x: 40, y: 390 },
-    anc_filter: { x: 260, y: 390 },
-    eq: { x: 860, y: 390 },
+    input: { x: 57, y: 40 },
+    gate: { x: 340, y: 40 },
+    aec: { x: 623, y: 40 },
+    hpf: { x: 906, y: 40 },
+    speech_gate: { x: 906, y: 234 },
+    denoise: { x: 623, y: 234 },
+    eq: { x: 340, y: 234 },
+    limiter: { x: 57, y: 234 },
+    comp: { x: 57, y: 428 },
+    output: { x: 340, y: 428 },
+    anc_input: { x: 623, y: 428 },
+    anc_filter: { x: 906, y: 428 },
   };
 }
 

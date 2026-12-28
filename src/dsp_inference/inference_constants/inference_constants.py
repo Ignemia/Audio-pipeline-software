@@ -103,7 +103,7 @@ class InferenceConstants:
     MSG_CHANNEL_FAILED: str = "The hop channel could not be opened"
 
     INWORLD_RUNTIME_DIR: str = ".venv-inworld"
-    INWORLD_STAMP_FILE: str = "resonant-inworld.json"
+    INWORLD_STAMP_FILE: str = "resonant-inworld.json"  # name kept: marks existing installs
     INWORLD_LOG_FILE: str = "inworld-child.log"
     INWORLD_INSTALL_COMMAND: str = "run.ps1 install-inworld"
     INWORLD_COMMIT: str = "2c7fa05d72bc006e2dfa98ccc347dbb2e97286c9"
@@ -148,7 +148,7 @@ class InferenceConstants:
     MLX_VERSION: str = "0.33.0"
     MLX_DIR: str = "inworld-mlx"
     MLX_BUILD: str = "bf16/"
-    MLX_MODULE_NAME: str = "resonant_inworld_mlx"
+    MLX_MODULE_NAME: str = "simply_voice_inworld_mlx"
     MLX_CODE_FILE: str = "mlx_model.py"
     MLX_INSTALL_COMMAND: str = "python tools/inworld_runtime/__init__.py install"
     MLX_URL_PREFIX: str = (

@@ -22,13 +22,8 @@ export function showHelp(ev: MouseEvent, key: string): void {
   closeHelp();
   const target = ev.currentTarget as HTMLElement | null;
   if (!target) return;
-  const rect = target.getBoundingClientRect();
-  const pWidth = 290;
-  let top = rect.bottom + 8;
-  let left = rect.left - 20;
-  if (left + pWidth > window.innerWidth - 16) left = window.innerWidth - pWidth - 16;
-  if (top + 220 > window.innerHeight) top = Math.max(10, rect.top - 220);
-  ui.help = { key, top, left: Math.max(12, left) };
+  const { left, top, bottom } = target.getBoundingClientRect();
+  ui.help = { key, anchor: { left, top, bottom } };
 }
 
 function rerender(): void {
@@ -259,6 +254,54 @@ function closeNodeModal(): void {
   popup.tempState = null;
   popup.snapshot = null;
   restoreGeneralMonitor();
+}
+
+/** Forget what the open dialog was still going to send. */
+function dropWaitingSends(): void {
+  cancelNodePreview();
+  const queue = popup.tempState ? toggleQueues.get(popup.tempState) : undefined;
+  if (queue) queue.cancelled = true;
+  inputPopupPriorBuffer = null;
+}
+
+/** Settings replaced every node's values: a dialog that holds the old ones closes and sends nothing. */
+export function closeReplacedNodePopup(): boolean {
+  if (!popup.nodeType) return false;
+  dropWaitingSends();
+  closeNodeModal();
+  return true;
+}
+
+/** The app restarted: an open dialog stays on its tab and takes the new process's values. */
+export function refillNodePopup(): boolean {
+  const type = popup.nodeType;
+  if (!type) return false;
+  dropWaitingSends();
+  popup.snapshot = deepCopy(nodeStates[type]);
+  popup.tempState = { ...deepCopy(nodeStates[type]), mode: popup.configMode };
+  if (type === 'eq') void refreshEqResponse();
+  rerender();
+  return true;
+}
+
+/** Settings saved another detail level for every node: the dialog and what Cancel restores take it too. */
+export function adoptDetailLevel(mode: ConfigMode): boolean {
+  if (!popup.tempState || !popup.snapshot) return false;
+  popup.configMode = mode;
+  popup.tempState.mode = mode;
+  popup.snapshot.mode = mode;
+  return true;
+}
+
+/** Settings saved another microphone or buffer: the Mic Input dialog must not put the old ones back. */
+export function adoptInputDevice(newMic: string | null): boolean {
+  if (popup.nodeType !== 'input' || !popup.tempState || !popup.snapshot) return false;
+  inputPopupPriorBuffer = null;
+  if (newMic !== null) {
+    popup.tempState.dev = newMic;
+    popup.snapshot.dev = newMic;
+  }
+  return true;
 }
 
 export function applyNodePopup(): void {

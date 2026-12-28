@@ -55,7 +55,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
   },
   far_quiet: {
     label: 'Mic Further (30–50cm) · Quiet Room',
-    summary: 'For desk stand mics placed 30–50 cm away in a quiet room. Adds +5.0 dB digital preamp lift, sensitive -48 dB Gate, gentle 65 Hz HPF to preserve chest tone, makeup leveling (+6.5 dB), and the Radio Host equalizer preset for warmth and clarity.',
+    summary: 'For desk stand mics 30–50 cm away in a quiet room. Adds +5.0 dB digital preamp lift, sensitive -48 dB Gate, gentle 65 Hz HPF to preserve chest tone, makeup leveling (+6.5 dB), and the Radio Host equalizer preset for warmth and clarity.',
     eqPreset: 'radio',
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.input.trim = 5.0;

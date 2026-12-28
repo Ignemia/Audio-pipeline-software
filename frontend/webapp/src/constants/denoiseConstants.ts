@@ -38,6 +38,11 @@ export function denoisePresetFor(limit: number): string {
   return DENOISE_PRESETS.find((preset) => Math.abs(preset.limit - limit) <= 0.5)?.id ?? 'custom';
 }
 
+/** The words for a noise removal strength in dB. */
+export function denoiseStrengthText(limit: unknown): string {
+  return Number(limit) >= DENOISE_LIMIT_MAX_DB ? 'Full' : `${limit} dB`;
+}
+
 /** The display name of an engine id. */
 export function denoiseEngineName(engine: string): string {
   const names: Record<string, string> = {

@@ -9,10 +9,11 @@ class SettingsExportConstants:
     """Envelope keys, filename templates, and export diagnostics."""
 
     DOCUMENT_KIND: str = "document_kind"
-    DOCUMENT_KIND_VALUE: str = "resonantaudio-settings"
+    DOCUMENT_KIND_VALUE: str = "simplyvoice-settings"
     EXPORTED_AT_ISO: str = "exported_at_iso"
     SECTIONS: str = "sections"
-    FILENAME_TEMPLATE: str = "resonantaudio-settings-v{version}-{date}.json"
+    FILENAME_TEMPLATE: str = "simplyvoice-settings-v{version}-{date}.json"
+    FALLBACK_FILENAME: str = "simplyvoice-settings.json"  # when no dated name can be built
     EXPORT_DATE_FORMAT: str = "%Y%m%d"
     HEADER_CONTENT_DISPOSITION: str = "Content-Disposition"
     CONTENT_DISPOSITION_TEMPLATE: str = 'attachment; filename="{filename}"'

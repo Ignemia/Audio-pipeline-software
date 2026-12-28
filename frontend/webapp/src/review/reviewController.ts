@@ -1,9 +1,9 @@
 // Port of legacy review.js SideBySideReviewController: synchronized dual-track Web Audio playback
 // with click-free A/B gain switching. Reactive `review` state drives the Vue templates.
 import { reactive } from 'vue';
-import type { RecordingTake } from '../types/review';
-import { ReviewConstants as RC } from './ReviewConstants';
-import { WaveformRenderer } from './WaveformRenderer';
+import type { RecordingTake, ReviewTrack } from '../types/review';
+import { ReviewConstants as RC } from './ReviewConstants.ts';
+import { WaveformRenderer } from './WaveformRenderer.ts';
 
 export const review = reactive({
   takes: [] as RecordingTake[],
@@ -11,13 +11,14 @@ export const review = reactive({
   activeTrack: RC.TRACK_B,
   isPlaying: false,
   isLooping: false,
-  timeText: '0:00.00 / 0:00.00',
+  positionSec: 0,
+  durationSec: 0,
   loadError: false,
   volume: '1.0',
 });
 
-// Canvases registered by ReviewWorkspace once mounted.
-export const reviewCanvases = { raw: null as HTMLCanvasElement | null, proc: null as HTMLCanvasElement | null };
+// Canvases registered by the track cards once mounted.
+export const reviewCanvases: Record<ReviewTrack, HTMLCanvasElement | null> = { raw: null, proc: null };
 
 let audioCtx: AudioContext | null = null;
 let gainA: GainNode | null = null;
@@ -30,6 +31,7 @@ let procSource: AudioBufferSourceNode | null = null;
 let offsetSec = 0;
 let startCtxTime = 0;
 let rafId: number | null = null;
+let releaseCount = 0; // a take that is still loading when Compare is left is dropped
 
 function ensureAudioContext(): AudioContext {
   if (!audioCtx) {
@@ -55,6 +57,7 @@ export function setVolume(value: string): void {
 }
 
 export async function refreshTakes(preferredId: string | null = null): Promise<boolean> {
+  const visit = releaseCount;
   try {
     const res = await fetch(RC.API_RECORDINGS, { cache: 'no-store' });
     const json = await res.json();
@@ -66,9 +69,9 @@ export async function refreshTakes(preferredId: string | null = null): Promise<b
       stopPlayback(true);
       return true;
     }
-    const urlId = new URLSearchParams(window.location.search).get('id');
-    const targetId = preferredId || (review.selectedTake && review.selectedTake.recording_id) || urlId;
+    const targetId = preferredId || (review.selectedTake && review.selectedTake.recording_id);
     const found = list.find((t) => t.recording_id === targetId) || list[0];
+    if (visit !== releaseCount) return false;
     await selectTake(found);
     return true;
   } catch {
@@ -93,9 +96,12 @@ export async function deleteTake(recId: string): Promise<boolean> {
   }
 }
 
+const isChosen = (take: RecordingTake): boolean => review.selectedTake?.recording_id === take.recording_id;
+
 export async function selectTake(take: RecordingTake): Promise<boolean> {
   stopPlayback(true);
   review.selectedTake = take;
+  const visit = releaseCount;
   const ctx = ensureAudioContext();
   try {
     const [rawResp, procResp] = await Promise.all([
@@ -104,6 +110,7 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
     ]);
     const [rawArr, procArr] = await Promise.all([rawResp.arrayBuffer(), procResp.arrayBuffer()]);
     const [rawBuf, procBuf] = await Promise.all([ctx.decodeAudioData(rawArr), ctx.decodeAudioData(procArr)]);
+    if (!isChosen(take) || visit !== releaseCount) return false; // another take was chosen, or Compare was left
     rawBuffer = rawBuf;
     procBuffer = procBuf;
     offsetSec = 0;
@@ -112,8 +119,10 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
     setActiveTrack(review.activeTrack);
     return true;
   } catch {
+    if (!isChosen(take)) return false;
     rawBuffer = null;
     procBuffer = null;
+    updateTimeReadout();
     renderWaveforms();
     return false;
   }
@@ -128,13 +137,13 @@ function getCurrentPositionSec(): number {
   const duration = getDurationSec();
   if (duration <= 0) return 0;
   if (!review.isPlaying || !audioCtx) return Math.min(offsetSec, duration);
-  const pos = offsetSec + (audioCtx.currentTime - startCtxTime);
+  const pos = offsetSec + Math.max(0, audioCtx.currentTime - startCtxTime); // the sound starts a moment later
   if (review.isLooping) return pos % duration;
   return Math.min(pos, duration);
 }
 
-export function setActiveTrack(track: string): boolean {
-  review.activeTrack = track === RC.TRACK_A ? RC.TRACK_A : RC.TRACK_B;
+export function setActiveTrack(track: ReviewTrack): boolean {
+  review.activeTrack = track;
   applyTrackGains(false);
   return true;
 }
@@ -209,6 +218,16 @@ export function stopPlayback(resetToZero: boolean): boolean {
   return true;
 }
 
+/** Leaving Compare: stop, free both decoded tracks and let the sound device rest until the next take. */
+export function releaseAudio(): void {
+  releaseCount += 1;
+  stopPlayback(true);
+  rawBuffer = null;
+  procBuffer = null;
+  updateTimeReadout();
+  if (audioCtx && audioCtx.state === 'running') void audioCtx.suspend();
+}
+
 export function seekTo(targetSec: number): boolean {
   offsetSec = Math.max(0, Math.min(getDurationSec(), targetSec));
   if (review.isPlaying) startPlayback();
@@ -258,24 +277,22 @@ function cancelRaf(): void {
   }
 }
 
-function formatTime(sec: number): string {
-  const mins = Math.floor(sec / 60);
-  const rem = sec % 60;
-  return `${mins}:${rem < 10 ? '0' : ''}${rem.toFixed(2)}`;
-}
-
 function updateTimeReadout(): void {
-  review.timeText = `${formatTime(getCurrentPositionSec())} / ${formatTime(getDurationSec())}`;
+  review.positionSec = getCurrentPositionSec();
+  review.durationSec = getDurationSec();
 }
 
 export function renderWaveforms(): void {
   const dur = getDurationSec();
   const ratio = dur > 0 ? getCurrentPositionSec() / dur : 0;
-  WaveformRenderer.draw(reviewCanvases.raw, rawBuffer, ratio, RC.COLOR_RAW, RC.COLOR_RAW_FILL);
-  WaveformRenderer.draw(reviewCanvases.proc, procBuffer, ratio, RC.COLOR_PROC, RC.COLOR_PROC_FILL);
+  WaveformRenderer.draw(reviewCanvases.raw, rawBuffer, ratio, RC.TRACKS.raw.color);
+  WaveformRenderer.draw(reviewCanvases.proc, procBuffer, ratio, RC.TRACKS.proc.color);
 }
 
-export function onReviewKeydown(e: KeyboardEvent): void {
+/** The keys of Compare; under an open dialog they belong to the dialog. */
+export function onReviewKeydown(e: KeyboardEvent, isUnderDialog = false): void {
+  if (isUnderDialog) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return; // a shortcut of the browser
   const target = e.target as HTMLElement | null;
   if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
   if (e.code === 'Space') {

@@ -18,7 +18,7 @@ class SpectrumStreamConstants:
     KEY_FREQS_HZ: str = "freqs_hz"
     KEY_BEFORE_DB: str = "before_db"
     KEY_AFTER_DB: str = "after_db"
-    THREAD_NAME: str = "ResonantSpectrumStreamPublisher"
+    THREAD_NAME: str = "SimplyVoiceSpectrumStreamPublisher"
     NAME: str = "Spectrum stream"
     MSG_CAPACITY: str = "Spectrum stream client limit reached"
     MSG_STOPPED: str = "Spectrum stream is stopped"

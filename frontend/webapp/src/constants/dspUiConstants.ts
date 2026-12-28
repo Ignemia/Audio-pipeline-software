@@ -5,6 +5,20 @@ export interface PresetOption {
   values: Record<string, unknown>;
 }
 
+/** Shown in place of a level that is below what the meters read. */
+export const SILENCE_TEXT = 'Silence';
+
+/** Echo cancellation values of the live telemetry. */
+export class AecUiConstants {
+  static TELEM_ERLE_DB = 'erle_db';
+  static TELEM_LOOPBACK_DBFS = 'loopback_dbfs';
+  static TELEM_LOOPBACK_ACTIVE = 'loopback_active';
+  static TELEM_STATE = 'aec_state';
+  static TELEM_HOWL_BINS = 'howl_bins_suppressed';
+  static TELEM_DEREVERB_DB = 'dereverb_reduction_db';
+  static STATE_IDLE = 'IDLE_NO_REF';
+}
+
 /* =========================================================================
  * Backend-Aligned DSP Constants (GUI mirrors of the authoritative Python source)
  *
@@ -78,6 +92,7 @@ export class CompressorUiConstants {
   static TELEM_MOMENTARY_LUFS = 'momentary_lufs';
   static TELEM_IS_COMPRESSING = 'is_compressing';
   static TELEM_IS_BOOSTING_WHISPERS = 'is_boosting_whispers';
+  static TELEM_WHISPER_BOOST_DB = 'whisper_boost_db';
   static TELEM_EFFECTIVE_THRESH_DB = 'effective_thresh_db';
   static TELEM_EFFECTIVE_RATIO = 'effective_ratio';
 
@@ -347,10 +362,10 @@ export class LimiterPresetUiCatalog {
 
   // Distinct ceilings of LimiterPresetCatalog.PRESETS, deepest first.
   static CEILING_CHIPS: Array<{ db: number; label: string }> = [
-    { db: -3.0, label: 'Headphones (-3.0)' },
-    { db: -1.5, label: 'Opus / Discord (-1.5)' },
-    { db: -1.0, label: 'Gamer / Broadcast (-1.0)' },
-    { db: -0.3, label: 'Loud Max (-0.3)' }
+    { db: -3.0, label: 'Headphones (-3.0 dBFS)' },
+    { db: -1.5, label: 'Opus / Discord (-1.5 dBFS)' },
+    { db: -1.0, label: 'Gamer / Broadcast (-1.0 dBFS)' },
+    { db: -0.3, label: 'Loud Max (-0.3 dBFS)' }
   ];
 }
 

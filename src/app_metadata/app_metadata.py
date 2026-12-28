@@ -7,7 +7,7 @@ from src.package_info_base import PackageInfoBase
 class AppMetadata(PackageInfoBase):
     """Application-level metadata and compatibility validator."""
 
-    NAME: str = "ResonantAudio"
+    NAME: str = "Simply Voice"
     VERSION: str = "0.1.0"
     MAJOR: int = 0
     MINOR: int = 1

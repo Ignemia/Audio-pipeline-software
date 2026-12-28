@@ -6,7 +6,7 @@ from src.dsp_cli.enums import BitDepth
 class CliConstants:
     """Flag names, defaults, bounds, and user-facing messages."""
 
-    PROG_DESCRIPTION: str = "Run one ResonantAudio DSP node offline on a WAV recording."
+    PROG_DESCRIPTION: str = "Run one Simply Voice DSP node offline on a WAV recording."
     FLAG_INPUT: tuple[str, str] = ("-i", "--input")
     FLAG_OUTPUT: tuple[str, str] = ("-o", "--output")
     FLAG_PARAMS: tuple[str, str] = ("-p", "--params")

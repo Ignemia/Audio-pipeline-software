@@ -1,6 +1,7 @@
 // Reactive singletons mirroring the legacy mockup.js globals (nodeStates, globalState,
 // activeNodes, graphEdges, nodePositions, popup working copy) plus the bridge fields.
 import { reactive, ref } from 'vue';
+import { compareHash } from '../constants/appTabs';
 import {
   SETTINGS_SCHEMA_FALLBACK_VERSION,
   WIN_BOUNDS,
@@ -56,7 +57,7 @@ export const ui = reactive({
   globalOpen: false,
   importReportOpen: false,
   importReport: null as Record<string, unknown> | null,
-  help: null as { key: string; top: number; left: number } | null,
+  help: null as { key: string; anchor: { left: number; top: number; bottom: number } } | null,
   toast: { visible: false, message: '', variant: '', link: null as ToastLink | null },
   storagePath: 'Not connected (Mockup Mode)',
 });
@@ -74,7 +75,11 @@ export const bridge = reactive({
   latestRecordingId: null as string | null,
   backendDot: 'dot-offline',
   telemetryText: 'Offline',
+  outputPeakText: '',
+  dspTimeText: '',
+  voiceDelayText: '', // total delay, unlike dspTimeText
   latestTelemetry: null as Record<string, unknown> | null,
+  telemetryAtMs: 0, // performance.now() of the newest packet
   latestDspHealth: null as Record<string, unknown> | null,
   latestDspErrors: null as Record<string, unknown> | null,
   inputDevices: [] as AudioDeviceItem[],
@@ -97,7 +102,7 @@ export const bridge = reactive({
   calibrating: false,
 });
 
-export const reviewHref = ref('review.html');
+export const reviewHref = ref(compareHash());
 
 export { ALL_CANVAS_NODES, CANONICAL_MAIN_CHAIN } from '../constants/pipelineDefaults';
 

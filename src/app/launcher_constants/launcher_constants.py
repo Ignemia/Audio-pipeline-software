@@ -18,6 +18,7 @@ class LauncherConstants:
     HELP_TEST_ENV: str = (
         "Launch isolated implemented-only testing environment (locks unimplemented DSP stubs)"
     )
+    COMPARE_PAGE_HASH: str = "#compare"  # the webapp's address of the Compare page
     MSG_SETTINGS_LOAD_ERR: str = "Settings load warning"
     MSG_SETTINGS_STORAGE: str = "Settings storage"
     MSG_ENV_MODE: str = "Environment mode"

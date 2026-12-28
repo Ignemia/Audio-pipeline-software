@@ -129,6 +129,27 @@ class SpectralPostFilterService:
         finally:
             pass
 
+    def __m_is_stft_used(self, aec_in_use: bool) -> bool:
+        """Return True when dereverb or residual echo suppression needs the STFT."""
+        try:
+            suppresses = aec_in_use and self.__m_res_depth_db > DspConstants.ZERO
+            return self.__m_dereverb_enabled or suppresses
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_latency_samples(self, aec_in_use: bool) -> int:
+        """Return the overlap-add delay of the STFT; 0 while the sound skips it."""
+        try:
+            if not self.__m_is_stft_used(aec_in_use):
+                return 0
+            return DspPrimitiveConstants.DEFAULT_STFT_SIZE - DspPrimitiveConstants.DEFAULT_STFT_HOP
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_notify_linear_reset(self) -> bool:
         """Arm post-reset non-linear render-envelope RES hold after PBFDAF resets."""
         try:
@@ -411,10 +432,8 @@ class SpectralPostFilterService:
         """Apply single-STFT post-filter (or passthrough if neither RES nor Dereverb needed)."""
         try:
             n = int(err_blk.shape[0])
-            res_enabled = (
-                stft_required if stft_required is not None else aec_active
-            ) and self.__m_res_depth_db > DspConstants.ZERO
-            if not self.__m_dereverb_enabled and not res_enabled:
+            aec_in_use = stft_required if stft_required is not None else aec_active
+            if not self.__m_is_stft_used(aec_in_use):
                 np.copyto(out_blk[:n], err_blk[:n], casting="unsafe")
                 self.__m_dereverb_reduction_db = DspConstants.ZERO
                 return DspConstants.ZERO

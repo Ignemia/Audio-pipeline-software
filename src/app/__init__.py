@@ -1,4 +1,4 @@
-"""ResonantAudio application bootstrap, CLI parser, and composition root subsystem."""
+"""Simply Voice application bootstrap, CLI parser, and composition root subsystem."""
 
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.app_package_info import AppPackageInfo
@@ -31,6 +31,7 @@ from src.app.running_game_detector import RunningGameDetector
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.spectrum_bootstrapper import SpectrumBootstrapper
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
+from src.app.voice_delay_reporter import VoiceDelayReporter
 
 __all__ = [
     "GameWarningThemeConstants",
@@ -50,6 +51,7 @@ __all__ = [
     "SpeechGateApiWiring",
     "AppRestartService",
     "ChainDelayReporter",
+    "VoiceDelayReporter",
     "DenoiseSupervisor",
     "GameActivityProbe",
     "GameWarningActions",

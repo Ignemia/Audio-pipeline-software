@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
@@ -30,17 +29,15 @@ class ProfileController(BaseApiController):
     def __init__(
         self,
         service: UsageProfileService,
-        delay_ms: Callable[[], float],
         write_lock: threading.RLock | None = None,
     ) -> None:
-        """delay_ms returns how long the nodes hold the voice back at this moment.
+        """Bind the profile service.
 
         write_lock is shared with the other settings writers: a profile is built from the
         saved settings, so a change made before it is applied would be lost.
         """
         try:
             self.__m_service: UsageProfileService = service
-            self.__m_delay_ms: Callable[[], float] = delay_ms
             self.__m_write_lock: threading.RLock = (
                 write_lock if write_lock is not None else threading.RLock()
             )
@@ -67,13 +64,12 @@ class ProfileController(BaseApiController):
     def m_get_profiles(
         self, _params: dict[str, str], _payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
-        """Return the choices, the saved answer and the delay of the voice."""
+        """Return the choices and the saved answer."""
         try:
             return ServiceResult.s_Ok(
                 {
                     ApiResponseKeys.PROFILES: UsageProfileCatalog.s_List(),
                     ApiResponseKeys.PROFILE_CURRENT: self.__m_service.m_get_current(),
-                    ApiResponseKeys.PROFILE_DELAY_MS: self.__m_delay_ms(),
                 },
                 "",
             )

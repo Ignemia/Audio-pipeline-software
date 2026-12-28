@@ -30,6 +30,7 @@ from src.api import (
 )
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.application_launcher.utils import App_Read_Device_Facts
+from src.app.chain_delay_reporter import ChainDelayReporter
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
@@ -38,6 +39,7 @@ from src.app.launcher_constants import LauncherConstants
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.spectrum_bootstrapper import SpectrumBootstrapper
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
+from src.app.voice_delay_reporter import VoiceDelayReporter
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -194,6 +196,11 @@ class ApplicationLauncher:
     def __m_wire_api_controllers(self) -> bool:
         """Register all REST controllers onto the shared ApiRouter."""
         try:
+            voice_delay = VoiceDelayReporter(
+                ChainDelayReporter(self.__m_graph, self.__m_state_store),
+                self.__m_engine,
+                self.m_telemetry,
+            )
             HealthController(
                 engine=self.__m_engine,
                 vad_reporter=VadHealthReporter(self.__m_pipeline.m_get_voice_activity_sources),
@@ -220,6 +227,7 @@ class ApplicationLauncher:
                 browser_stream=self.__m_browser_stream,
                 state_store=self.__m_state_store,
                 env_policy=self.__m_env_policy,
+                get_voice_delay_ms=voice_delay.m_get_total_ms,
             ).m_register_routes(self.__m_api_router)
             GraphController(
                 graph=self.__m_graph,
@@ -392,7 +400,7 @@ class ApplicationLauncher:
                 url = self.__m_http_server.m_get_server_url()
                 print(
                     f"[{AppMetadata.NAME}] Open Workstation: {url}/"
-                    f"  |  A/B Filter Review: {url}/review.html"
+                    f"  |  Compare recordings: {url}/{LauncherConstants.COMPARE_PAGE_HASH}"
                 )
 
             self.__m_running = True

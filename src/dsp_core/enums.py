@@ -1,4 +1,4 @@
-"""Core enumerations shared across ResonantAudio DSP libraries."""
+"""Core enumerations shared across Simply Voice DSP libraries."""
 
 from enum import Enum, IntEnum
 

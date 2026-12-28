@@ -8,7 +8,7 @@ class HttpServerConstants:
     DEFAULT_PORT: int = 8765
     KEEP_ALIVE_TIMEOUT_SECONDS: float = 15.0
     SHUTDOWN_TIMEOUT_SECONDS: float = 2.0
-    SERVER_THREAD_NAME: str = "ResonantAudioHttpServerThread"
+    SERVER_THREAD_NAME: str = "SimplyVoiceHttpServerThread"
     MOCKUP_REL_DIR: str = "frontend/webapp/dist"
     DEFAULT_INDEX_FILE: str = "index.html"
     HTTP_OK: int = 200

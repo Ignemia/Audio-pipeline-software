@@ -1,5 +1,6 @@
 """Texts, hotkeys and Windows constants of the game-start warning."""
 
+from src import AppMetadata
 from src.app.enums import GameWarningAction
 from src.app.game_warning_button import GameWarningButton
 
@@ -10,8 +11,8 @@ class GameWarningConstants:
     MESSAGE: str = (
         "You are running a GPU demanding AI denoise model, your game performance might take a hit."
     )
-    TITLE: str = "ResonantAudio"
-    HEADING: str = "ResonantAudio  \u00b7  AI Denoise"
+    TITLE: str = AppMetadata.NAME
+    HEADING: str = f"{AppMetadata.NAME}  \u00b7  AI Denoise"
     NOTE: str = "Switching restarts the app. Your microphone pauses for a few seconds."
     AUTO_DISMISS_S: float = 30.0
     # Ctrl+Shift+F-keys: Ctrl+Alt is AltGr, which types letters on many keyboards.

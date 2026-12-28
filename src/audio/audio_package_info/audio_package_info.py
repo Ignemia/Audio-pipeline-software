@@ -1,10 +1,10 @@
-"""Package descriptor for the ResonantAudio audio subsystem."""
+"""Package descriptor for the Simply Voice audio subsystem."""
 
 from src import AppMetadata, PackageInfoBase, PackageStatus
 
 
 class AudioPackageInfo(PackageInfoBase):
-    """Package descriptor for the ResonantAudio audio subsystem."""
+    """Package descriptor for the Simply Voice audio subsystem."""
 
     PACKAGE_NAME: str = "src.audio"
     m_name: str = "audio"

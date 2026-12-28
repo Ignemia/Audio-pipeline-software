@@ -76,7 +76,7 @@ class WasapiLoopbackConstants:
     )
     CAPTURE_POLL_SLEEP_S: float = 0.002
     STOP_JOIN_TIMEOUT_S: float = 1.5
-    THREAD_NAME: str = "ResonantAudioWasapiLoopbackThread"
+    THREAD_NAME: str = "SimplyVoiceWasapiLoopbackThread"
 
     SLOT_ENUM_ENDPOINTS: int = 3
     SLOT_GET_DEFAULT_ENDPOINT: int = 4

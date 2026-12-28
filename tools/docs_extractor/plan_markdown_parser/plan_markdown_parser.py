@@ -7,14 +7,14 @@ from tools.docs_extractor.extractor_constants import ExtractorConstants
 
 
 class PlanMarkdownParser:
-    """Extracts 5 phases and 21 milestones with tasks from POC_DEVELOPMENT_PLAN.md."""
+    """Extracts the phases and milestones with their tasks from POC_DEVELOPMENT_PLAN.md."""
 
     __RE_PHASE: re.Pattern[str] = re.compile(r"^#\s+PHASE\s+(\d+):\s+(.+)$")
-    __RE_MILESTONE: re.Pattern[str] = re.compile(r"^##\s+MILESTONE\s+(\d+):\s+(.+)$")
+    __RE_MILESTONE: re.Pattern[str] = re.compile(r"^##\s+MILESTONE\s+(\d+|M-[A-Z]+):\s+(.+)$")
     __RE_TASK: re.Pattern[str] = re.compile(r"^###\s+(?:Task\s+)?([A-Za-z0-9_.\-]+):\s+(.+)$")
     __RE_ITEM: re.Pattern[str] = re.compile(r"^\s*[-*]\s+\[(x| )\]\s+(.+)$")
     __RE_TABLE_ROW: re.Pattern[str] = re.compile(
-        r"^\|\s*\*\*(Phase\s+\d+)[^|]*\|\s*\*\*(\d+)\*\*\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|"
+        r"^\|\s*\*\*(Phase\s+\d+)[^|]*\|\s*\*\*(\d+|M-[A-Z]+)\*\*\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|"
     )
 
     def __init__(self, repo_root: Path | None = None) -> None:
@@ -41,7 +41,7 @@ class PlanMarkdownParser:
             phases, milestones = self.__m_parse_sections(lines, status_map)
             self.__m_attach_phase_rollups(phases, milestones)
             metadata: dict[str, object] = {
-                "project": "ResonantAudio",
+                "project": "Simply Voice",
                 "phase_count": len(phases),
                 "milestone_count": len(milestones),
             }
@@ -55,26 +55,36 @@ class PlanMarkdownParser:
         finally:
             pass
 
-    def __m_parse_summary_table(self, lines: list[str]) -> dict[int, dict[str, str]]:
+    def __m_parse_summary_table(self, lines: list[str]) -> dict[str, dict[str, str]]:
         """Extract milestone overview statuses from the Markdown roadmap table."""
-        status_by_num: dict[int, dict[str, str]] = {}
+        status_by_label: dict[str, dict[str, str]] = {}
         try:
             for line in lines:
                 m = self.__RE_TABLE_ROW.match(line.strip())
                 if not m:
                     continue
-                m_num = int(m.group(2))
+                label = self.c_ToLabel(m.group(2))
                 raw_status = m.group(5).strip()
                 norm = self.__m_normalize_status(raw_status)
-                status_by_num[m_num] = {
+                status_by_label[label] = {
                     "title": m.group(3).strip(),
                     "focus": m.group(4).strip(),
                     "status_label": raw_status,
                     "status": norm,
                 }
-            return status_by_num
+            return status_by_label
         except Exception:
-            return status_by_num
+            return status_by_label
+        finally:
+            pass
+
+    @staticmethod
+    def c_ToLabel(mark: str) -> str:
+        """Return how a milestone is shown: M07 for number 7, or its name such as M-GUI."""
+        try:
+            return f"M{int(mark):02d}" if mark.isdigit() else mark
+        except Exception as exc:
+            raise ValueError(f"No milestone label for '{mark}': {exc}") from exc
         finally:
             pass
 
@@ -103,7 +113,7 @@ class PlanMarkdownParser:
     def __m_parse_sections(
         self,
         lines: list[str],
-        status_map: dict[int, dict[str, str]],
+        status_map: dict[str, dict[str, str]],
     ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
         """Walk Markdown headings to extract phases, milestones, and deliverables."""
         phases: list[dict[str, object]] = []
@@ -133,11 +143,11 @@ class PlanMarkdownParser:
 
                 mm = self.__RE_MILESTONE.match(raw.strip())
                 if mm:
-                    m_num = int(mm.group(1))
-                    meta = status_map.get(m_num, {})
+                    label = self.c_ToLabel(mm.group(1))
+                    meta = status_map.get(label, {})
                     cur_milestone = {
-                        "id": f"m{m_num:02d}",
-                        "number": m_num,
+                        "id": label.lower(),
+                        "label": label,
                         "phase_id": f"phase-{cur_phase_num}",
                         "title": mm.group(2).strip(),
                         "focus": meta.get("focus", ""),

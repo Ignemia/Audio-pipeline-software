@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.audio.i_managed_audio_stream import IManagedAudioStream
+from src.dsp_math import DspConstants
 from src.win32 import WindowsComApartmentScope
 
 
@@ -61,3 +62,11 @@ class SoundDeviceManagedStream(IManagedAudioStream):
         finally:
             pass
 
+    def m_get_latency_ms(self) -> float:
+        """Return the delay PortAudio reports for the open stream (0.0 if unreported)."""
+        try:
+            return max(0.0, float(self.__m_stream.latency) * DspConstants.MS_PER_SEC)
+        except Exception:
+            return 0.0
+        finally:
+            pass

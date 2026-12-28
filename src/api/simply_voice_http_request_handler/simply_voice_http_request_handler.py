@@ -27,7 +27,7 @@ from src.diagnostics import ApiActionLogger
 from src.dsp_core import ServiceResult, StatusCode
 
 
-class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
+class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     """HTTP request handler routing requests to static files, REST endpoints, and live PCM stream.
     """
 

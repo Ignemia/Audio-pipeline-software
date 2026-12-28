@@ -1,8 +1,8 @@
-// Port of legacy review.js WaveformRenderer: mono peak envelope + played tint + playhead on a HiDPI canvas.
-import { ReviewConstants } from './ReviewConstants';
+// Port of legacy review.js WaveformRenderer: mono peak envelope + middle line + playhead on a HiDPI canvas.
+import { ReviewConstants } from './ReviewConstants.ts';
 
 export class WaveformRenderer {
-  static draw(canvas: HTMLCanvasElement | null, audioBuffer: AudioBuffer | null, progressRatio: number, strokeColor: string, fillColor: string): boolean {
+  static draw(canvas: HTMLCanvasElement | null, audioBuffer: AudioBuffer | null, progressRatio: number, strokeColor: string): boolean {
     if (!canvas) return false;
     const dpr = window.devicePixelRatio || 1;
     const width = Math.max(1, Math.floor(canvas.clientWidth));
@@ -18,14 +18,12 @@ export class WaveformRenderer {
     ctx.clearRect(0, 0, width, height);
     ctx.strokeStyle = ReviewConstants.COLOR_GRID;
     ctx.lineWidth = 1;
-    for (const frac of [0.25, 0.5, 0.75]) {
-      const y = Math.round(height * frac) + 0.5;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
     const midY = height * 0.5;
+    const lineY = Math.round(midY) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, lineY);
+    ctx.lineTo(width, lineY);
+    ctx.stroke();
     if (audioBuffer && audioBuffer.length > 0) {
       const data = audioBuffer.getChannelData(0);
       const step = Math.max(1, Math.floor(data.length / width));
@@ -53,10 +51,6 @@ export class WaveformRenderer {
       ctx.lineWidth = 1.1;
       ctx.stroke();
       const playX = Math.max(0, Math.min(width, progressRatio * width));
-      if (playX > 0) {
-        ctx.fillStyle = fillColor;
-        ctx.fillRect(0, 0, playX, height);
-      }
       ctx.strokeStyle = ReviewConstants.COLOR_PLAYHEAD;
       ctx.lineWidth = 2;
       ctx.beginPath();

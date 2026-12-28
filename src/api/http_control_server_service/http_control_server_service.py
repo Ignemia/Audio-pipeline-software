@@ -11,7 +11,7 @@ from src.api.enums import HttpServerStatus
 from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_server_constants import HttpServerConstants
 from src.api.i_recording_file_resolver import IRecordingFileResolver
-from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
+from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
 from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_service import TelemetryStreamService
@@ -121,12 +121,12 @@ class HttpControlServerService:
         finally:
             pass
 
-    def __m_create_bound_handler_class(self) -> type[ResonantHttpRequestHandler]:
+    def __m_create_bound_handler_class(self) -> type[SimplyVoiceHttpRequestHandler]:
         """Create an isolated handler subclass bound to this server instance's dependencies."""
         try:
             bound_cls = type(
-                "BoundResonantHandler",
-                (ResonantHttpRequestHandler,),
+                "BoundSimplyVoiceHandler",
+                (SimplyVoiceHttpRequestHandler,),
                 {
                     "static_service": self.__m_static_service,
                     "api_router": self.__m_api_router,
@@ -140,7 +140,7 @@ class HttpControlServerService:
                     "timeout": self.__m_keep_alive_timeout_s,
                 },
             )
-            return cast(type[ResonantHttpRequestHandler], bound_cls)
+            return cast(type[SimplyVoiceHttpRequestHandler], bound_cls)
         except Exception as exc:
             raise RuntimeError(f"Failed to bind HTTP request handler: {exc}") from exc
         finally:

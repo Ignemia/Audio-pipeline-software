@@ -1,4 +1,4 @@
-"""Shared enumerations for ResonantAudio configuration, storage, export, and import."""
+"""Shared enumerations for Simply Voice configuration, storage, export, and import."""
 
 from enum import Enum
 

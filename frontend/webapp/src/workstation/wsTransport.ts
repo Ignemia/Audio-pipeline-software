@@ -1,7 +1,9 @@
 // Port of the bridge transport: live browser monitor, dual-track A/B recording, AEC echo burst.
 import { computed } from 'vue';
-import { AecEchoTestBurstPlayer } from '../audio/AecEchoBurstPlayer';
+import { AecEchoTestBurstPlayer, type AecBurstMonitorHost } from '../audio/AecEchoBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
+import { compareHash } from '../constants/appTabs';
+import { createSpeakerShare } from './speakerShare';
 import { refreshRecordingCount, showToast } from './wsBridge';
 import { isServerMonitor, monitorTargetLabel } from './wsOutputRouting';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
@@ -14,7 +16,8 @@ function syncPlayerFlag(): void {
   bridge.playerPlaying = player.isPlaying();
 }
 
-export const burstPlayer = new AecEchoTestBurstPlayer({
+/** Lets another sound of the app play alone: the echo test, or a take in Compare. */
+export const monitorHost: Omit<AecBurstMonitorHost, 'onBurstStateChange'> = {
   isMonitorPlaying: () => bridge.monitorEnabled && player.isPlaying(),
   pauseMonitor: async () => {
     await player.stop();
@@ -26,6 +29,13 @@ export const burstPlayer = new AecEchoTestBurstPlayer({
       syncPlayerFlag();
     }
   },
+};
+
+/** The live monitor waits while a take plays in Compare. */
+export const shareSpeakers = createSpeakerShare(monitorHost);
+
+export const burstPlayer = new AecEchoTestBurstPlayer({
+  ...monitorHost,
   onBurstStateChange: (playing) => {
     bridge.burstPlaying = playing;
   },
@@ -150,11 +160,11 @@ export async function toggleRecord(): Promise<boolean> {
     const d = dataOf(res);
     if (res.ok && isSuccess(res) && d) {
       bridge.latestRecordingId = typeof d.recording_id === 'string' ? d.recording_id : null;
-      const href = `review.html?id=${encodeURIComponent(String(d.recording_id))}`;
+      const href = compareHash(String(d.recording_id));
       reviewHref.value = href;
       showToast(`✓ Saved ${String(d.audition_label)} (${Number(d.duration_sec).toFixed(1)}s)`, 'success', 6500, {
         href,
-        text: 'Open Side-by-Side A/B Review ↗',
+        text: 'Open in Compare ↗',
       });
       return true;
     }

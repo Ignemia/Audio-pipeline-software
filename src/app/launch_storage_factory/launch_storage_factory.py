@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from src import AppMetadata
 from src.app.app_launch_options import AppLaunchOptions
 from src.audio import RecorderConstants
 from src.config import (
@@ -9,8 +10,11 @@ from src.config import (
     InMemorySettingsRepository,
     ISettingsRepository,
     LocalJsonSettingsRepository,
+    SettingsFolderMigrator,
     SettingsPathResolver,
 )
+from src.diagnostics import RuntimeLog
+from src.dsp_core import StatusCode
 
 
 class LaunchStorageFactory:
@@ -44,13 +48,43 @@ class LaunchStorageFactory:
             if self.__m_options.m_is_no_persist():
                 return InMemorySettingsRepository()
             config_dir = self.__m_options.m_get_config_dir()
-            if config_dir is None and self.__m_options.m_is_test_env():
-                config_dir = (
-                    SettingsPathResolver.s_ResolveConfigDir()
-                    / EnvironmentConstants.TEST_ENV_CONFIG_SUBDIR
-                )
+            if config_dir is None:
+                config_dir = self.__m_prepare_config_dir()
             return LocalJsonSettingsRepository(config_dir=config_dir)
         except Exception as exc:
             raise RuntimeError(f"No settings repository: {exc}") from exc
+        finally:
+            pass
+
+    def __m_prepare_config_dir(self) -> Path:
+        """Copy the former application folder into an empty one; return the folder to use."""
+        try:
+            current = self.__m_scoped(SettingsPathResolver.s_ResolveConfigDir())
+            if SettingsPathResolver.s_ResolveEnvironmentDir() is not None:
+                return current
+            former = self.__m_scoped(SettingsPathResolver.s_ResolveFormerConfigDir())
+            copied = SettingsFolderMigrator.s_Migrate(former, current)
+            if copied.m_get_message():
+                print(f"[{AppMetadata.NAME}] {copied.m_get_message()}")
+                if copied.m_is_err():  # the server may run hidden, where nobody reads the console
+                    RuntimeLog.s_Error(copied.m_get_message())
+                elif copied.m_get_code() == StatusCode.WARNING:  # not marked as copied
+                    RuntimeLog.s_Warning(copied.m_get_message())
+                else:
+                    RuntimeLog.s_Info(copied.m_get_message())
+            return former if copied.m_is_err() else current
+        except Exception as exc:
+            raise RuntimeError(f"No settings folder: {exc}") from exc
+        finally:
+            pass
+
+    def __m_scoped(self, folder: Path) -> Path:
+        """Return the subfolder of the test environment, or the folder itself."""
+        try:
+            if self.__m_options.m_is_test_env():
+                return folder / EnvironmentConstants.TEST_ENV_CONFIG_SUBDIR
+            return folder
+        except Exception as exc:
+            raise RuntimeError("Failed to choose the settings folder") from exc
         finally:
             pass

@@ -41,3 +41,9 @@ export function isInstalled(status: DenoiseStatus | null, model: string): boolea
   if (model === 'inworld') return status.inworld.installed;
   return Boolean(status.models.find((item) => item.id === model)?.installed);
 }
+
+/** True while the AI processor is chosen or suggested and still needs its extra download. */
+export function needsNpuInstall(status: DenoiseStatus | null, device: string): boolean {
+  if (!status?.npu.present || status.npu.installed) return false;
+  return device === 'npu' || (device === 'auto' && findDevice(status, status.recommended_device)?.kind === 'npu');
+}

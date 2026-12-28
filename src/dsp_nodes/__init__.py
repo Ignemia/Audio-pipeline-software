@@ -1,1 +1,1 @@
-"""ResonantAudio DSP node implementations, one package per node."""
+"""Simply Voice DSP node implementations, one package per node."""

@@ -2,7 +2,7 @@
 
 
 class GameWarningThemeConstants:
-    """Colours come from ws-1-shell-canvas-nodes.styl; sizes are for 96 dpi."""
+    """Colours come from sv-0-tokens.styl; sizes are for 96 dpi."""
 
     WIDTH: int = 440
     HEIGHT: int = 240
@@ -19,22 +19,22 @@ class GameWarningThemeConstants:
     )
     LABEL_TOP: int = 5
     HOTKEY_TOP: int = 25
-    RADIUS: int = 6
+    RADIUS: int = 14  # the design's two-line choices
 
-    BACKGROUND: int = 0xFF161A23
-    HEADER_COLOR: int = 0xFF12151D
-    BORDER: int = 0xFF262C3B
-    WARNING: int = 0xFFFB6340
-    TEXT: int = 0xFFE2E8F0
-    TEXT_MUTED: int = 0xFF8A96A8
-    TEXT_ON_COLOR: int = 0xFFFFFFFF
-    # Per button: fill, fill under the mouse, outline, label, hotkey.
-    BUTTON_COLORS: tuple[tuple[int, int, int, int, int], ...] = (
-        (0xFF1F2533, 0xFF2A3347, 0xFF404B64, TEXT, TEXT_MUTED),
-        (0xFF7C4FE0, 0xFF8E64EE, 0xFF9A78F2, TEXT_ON_COLOR, 0xFFE9E1FF),
-        (0xFFC42C4D, 0xFFDA3A5D, 0xFFF5365C, TEXT_ON_COLOR, 0xFFFFE3E9),
+    BACKGROUND: int = 0xFF252334
+    HEADER_COLOR: int = 0xFF252334
+    BORDER: int = 0xFF3A374E
+    WARNING: int = 0xFFFFC6A5
+    TEXT: int = 0xFFF7F5FF
+    TEXT_MUTED: int = 0xFFB7B2CC
+    TEXT_ON_COLOR: int = 0xFF221F31
+    # Per button: fill, fill under the mouse, label, hotkey. The design's buttons have no outline.
+    BUTTON_COLORS: tuple[tuple[int, int, int, int], ...] = (
+        (0xFF37344B, 0xFF403D56, TEXT, TEXT_MUTED),
+        (0xFFC3B8FF, 0xFFD5CEFF, TEXT_ON_COLOR, 0xFF403D56),
+        (0xFFFFADB8, 0xFFFFC6D9, TEXT_ON_COLOR, 0xFF403D56),
     )
     FONT_NAME: str = "Segoe UI"
     BOLD_FONT_NAME: str = "Segoe UI Semibold"
-    # The window frame as 0x00BBGGRR: --border-hover.
-    BORDER_COLOR: int = 0x00644B40
+    # The window frame as 0x00BBGGRR: --border-strong.
+    BORDER_COLOR: int = 0x006F5155

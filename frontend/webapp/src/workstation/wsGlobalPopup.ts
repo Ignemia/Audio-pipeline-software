@@ -4,43 +4,66 @@ import { PRESET_TEXT } from '../constants/eqPresetConstants';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import type { ConfigMode, NodeId } from '../types/pipeline';
 import { loadVoicePreset } from './eqPresetStore';
+import { gameWarningEdit, keepEdits, type SettingsDraft } from './settingsDraft';
 import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize, showToast } from './wsBridge';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
+import { adoptDetailLevel, adoptInputDevice, closeReplacedNodePopup } from './wsPopup';
 import { outputRouting, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
 import { syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
 import { player } from './wsTransport';
-import { globalState, nodeStates, popup, ui } from './wsState';
+import { globalState, nodeStates, ui } from './wsState';
 
-export const globalTemp = reactive({
-  mode: 'basic' as ConfigMode,
+export const globalTemp = reactive<SettingsDraft>({
+  mode: 'basic',
   overarching: 'close_balanced',
   presetChanged: false,
   mic: '',
   phones: '',
-  monitorChoice: '', // 'browser|<label>' or 'server|<device name>' (Task 21-002A)
+  monitorChoice: '',
   buffer: '128',
   bufferAutoMatched: false,
   bufferAutoNote: '',
-  snapshotMode: 'basic' as ConfigMode,
-  snapshotOverarching: 'close_balanced',
+  gameWarning: null,
 });
 
-export function openGlobalPopup(): void {
+/** What the page was last filled with: a field that differs was changed by the user. */
+let filledWith: SettingsDraft = { ...globalTemp };
+
+/** The values in use now. */
+function currentSettings(): SettingsDraft {
+  return {
+    mode: globalState.appMode,
+    overarching: globalState.activeOverarching,
+    presetChanged: false,
+    mic: globalState.mic,
+    phones: globalState.phones,
+    monitorChoice: monitorChoiceOf(outputRouting.monitorTarget === 'hardware', globalState.phones),
+    buffer: globalState.buffer,
+    bufferAutoMatched: false,
+    bufferAutoNote: '',
+    gameWarning: null,
+  };
+}
+
+function showSettings(shown: SettingsDraft, fresh: SettingsDraft): void {
   ui.help = null;
-  globalTemp.snapshotMode = globalState.appMode;
-  globalTemp.snapshotOverarching = globalState.activeOverarching;
-  globalTemp.mode = globalState.appMode;
-  globalTemp.overarching = globalState.activeOverarching;
-  globalTemp.presetChanged = false;
-  globalTemp.mic = globalState.mic;
-  globalTemp.phones = globalState.phones;
-  globalTemp.monitorChoice = monitorChoiceOf(outputRouting.monitorTarget === 'hardware', globalState.phones);
-  globalTemp.buffer = globalState.buffer;
-  globalTemp.bufferAutoMatched = false;
-  globalTemp.bufferAutoNote = '';
+  Object.assign(globalTemp, shown);
+  filledWith = fresh;
   void refreshMonitorOutputs();
   void refreshOutputRouting();
   ui.globalOpen = true;
+}
+
+/** Fill the page with the values in use; unsaved changes are dropped. */
+export function openGlobalPopup(): void {
+  const fresh = currentSettings();
+  showSettings(fresh, fresh);
+}
+
+/** Back on a page with unsaved changes: they stay, everything else is read again. */
+export function refreshGlobalPopup(): void {
+  const fresh = currentSettings();
+  showSettings(keepEdits({ ...globalTemp }, filledWith, fresh), fresh);
 }
 
 export const MONITOR_BROWSER_PREFIX = 'browser|';
@@ -60,10 +83,16 @@ async function applyMonitorChoice(choice: string): Promise<boolean> {
   return true;
 }
 
-/** Saved at once, like the monitor device: "Don't warn me again" is undone here. */
+/** "Don't warn me again" is undone here; like the other settings it waits for OK. */
 export function setGameWarning(enabled: boolean): void {
-  globalState.gameWarning = enabled;
-  void syncGlobalSettings({ game_warning: enabled, silent: true });
+  globalTemp.gameWarning = gameWarningEdit(enabled, globalState.gameWarning);
+}
+
+/** Sent only when the user changed it, so a choice made with the hotkey is not undone. */
+function applyGameWarning(): void {
+  if (globalTemp.gameWarning === null) return;
+  globalState.gameWarning = globalTemp.gameWarning;
+  void syncGlobalSettings({ game_warning: globalTemp.gameWarning, silent: true });
 }
 
 export function selectGlobalMode(mode: ConfigMode): void {
@@ -103,8 +132,10 @@ let pendingFullSnapshot = false;
 
 export function applyGlobalPopup(): void {
   const serial = ++globalApplySerial;
+  if (globalTemp.mode !== globalState.appMode) adoptDetailLevel(globalTemp.mode);
+  const isNewMic = globalTemp.mic !== globalState.mic;
+  if (isNewMic || globalTemp.buffer !== globalState.buffer) adoptInputDevice(isNewMic ? globalTemp.mic : null);
   globalState.appMode = globalTemp.mode;
-  popup.configMode = globalTemp.mode;
   for (const key of Object.keys(nodeStates) as NodeId[]) nodeStates[key].mode = globalTemp.mode;
 
   const preset = OVERARCHING_PRESETS[globalTemp.overarching];
@@ -112,12 +143,14 @@ export function applyGlobalPopup(): void {
     globalTemp.presetChanged && globalTemp.overarching && globalTemp.overarching !== 'custom' && preset && typeof preset.apply === 'function'
   );
   if (shouldApplyPreset && preset.apply) {
+    closeReplacedNodePopup();
     globalState.activeOverarching = globalTemp.overarching;
     preset.apply(nodeStates);
     // The equalizer keeps its preset name until its new voice preset is in.
     for (const key of Object.keys(nodeStates) as NodeId[]) if (key !== 'eq') delete nodeStates[key]._activePreset;
   }
   pendingFullSnapshot = pendingFullSnapshot || shouldApplyPreset;
+  applyGameWarning();
 
   globalState.mic = globalTemp.mic;
   globalState.inputDeviceIndex = micDeviceIndex(globalTemp.mic);
@@ -175,7 +208,6 @@ function finishGlobalApply(shouldApplyPreset: boolean): void {
 }
 
 export function cancelGlobalPopup(): void {
-  globalTemp.mode = globalTemp.snapshotMode;
-  globalTemp.overarching = globalTemp.snapshotOverarching;
+  Object.assign(globalTemp, filledWith);
   ui.globalOpen = false;
 }

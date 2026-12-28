@@ -8,7 +8,7 @@ from src.app.game_warning_theme_constants import GameWarningThemeConstants as Th
 
 
 class GameWarningPainter:
-    """Colours and measures come from ws-1-shell-canvas-nodes.styl; sizes are for 96 dpi."""
+    """Colours and measures come from sv-0-tokens.styl; sizes are for 96 dpi."""
 
     PIXEL_UNIT: int = 2
     PIXEL_FORMAT: int = 0x0026200A  # 32 bit with alpha
@@ -121,11 +121,9 @@ class GameWarningPainter:
                 canvas, GameWarningConstants.NOTE, Theme.NOTE, 12, Theme.TEXT_MUTED, False, False
             )
             for index, box in enumerate(Theme.BUTTONS):
-                fill, hover, outline, text, dim = Theme.BUTTON_COLORS[index]
-                left, top, width, height = box
-                self.__m_box(canvas, box, Theme.RADIUS, outline)
-                inner = (left + 1, top + 1, width - 2, height - 2)
-                self.__m_box(canvas, inner, Theme.RADIUS - 1, hover if index == hovered else fill)
+                fill, hover, text, dim = Theme.BUTTON_COLORS[index]
+                left, top, width, _ = box
+                self.__m_box(canvas, box, Theme.RADIUS, hover if index == hovered else fill)
                 label = self.s_Label(index, seconds_left)
                 row = (left, top + Theme.LABEL_TOP, width, 20)
                 self.__m_text(canvas, label, row, 14, text, True, True)

@@ -134,6 +134,15 @@ export function saveAsPreset(title: string): Promise<PresetChange> {
 export const renamePreset = (id: string, title: string): Promise<PresetChange> =>
   change(() => updatePreset(id, { title }));
 
+/**
+ * Where the bar's error is told. A tight dialog has no line for it: a refused change is a message there, and
+ * the reason a list did not load is the tooltip of the list.
+ */
+export function errorPlace(isTight: boolean, hasLibrary: boolean): 'line' | 'message' | 'tooltip' {
+  if (!isTight) return 'line';
+  return hasLibrary ? 'message' : 'tooltip';
+}
+
 /** Show a refused change in the bar; true only when the change was made. */
 function reportInBar(result: PresetChange): boolean {
   if (result.outcome === 'failed') eqPresetState.error = result.error;

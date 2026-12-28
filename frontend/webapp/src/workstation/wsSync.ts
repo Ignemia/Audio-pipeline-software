@@ -1,15 +1,17 @@
 // Port of the bridge persistence calls: global/layout/full-snapshot sync, graph edges, node params,
 // debounced live preview, loopback switching and gate room calibration.
 import { ref } from 'vue';
-import { TOAST_BRIEF_MS } from '../constants/toastConstants';
+import { NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
 import { createThrottle } from './eqThrottle';
 import { parseResponse, type EqResponse } from './eqView';
+import { restoreUnlessSaved } from './savedChange';
 import { onGraphTopologyChanged } from './wsAudition';
 import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
-import { openGlobalPopup } from './wsGlobalPopup';
+import { refillSettings } from './settingsSession';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { refreshOutputRouting } from './wsOutputRouting';
+import { closeReplacedNodePopup } from './wsPopup';
 import {
   activeNodes,
   bridge,
@@ -21,6 +23,7 @@ import {
   nodeStates,
   popup,
   toDomNodeId,
+  ui,
   windowSize,
 } from './wsState';
 import { player, updateTransportAfterStateLoad } from './wsTransport';
@@ -34,6 +37,14 @@ export const eqResponse = ref<EqResponse | null>(null);
 /** True while there are no lines because the backend did not send them. */
 export const eqResponseFailed = ref(false);
 export const EQ_DRAG_INTERVAL_MS = 40;
+
+/** Say that a request failed, so there is no reply with a reason. Only a save is said to be lost. */
+function tellNoAnswer(isSave = true): false {
+  // A preview that fails beside a save must not take the save's message away.
+  if (!isSave && ui.toast.visible && ui.toast.message === NO_ANSWER_TOAST) return false;
+  showToast(isSave ? NO_ANSWER_TOAST : NO_ANSWER_PREVIEW_TOAST, 'error', TOAST_LONG_MS);
+  return false;
+}
 
 /** Take the lines of a reply; the last good ones stay when it has none. */
 function takeEqResponse(data: Record<string, unknown> | null): void {
@@ -113,7 +124,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
     }
     return true;
   } catch {
-    return false;
+    return tellNoAnswer();
   }
 }
 
@@ -190,7 +201,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
     showToast(`Preset & settings saved (${globalState.buffer} samples)`, 'success', 2600);
     return true;
   } catch {
-    return false;
+    return tellNoAnswer();
   }
 }
 
@@ -209,6 +220,7 @@ export async function resetAllSettings(): Promise<boolean> {
     if (player.isPlaying()) await player.stop();
     bridge.monitorEnabled = false;
     updateTransportAfterStateLoad();
+    closeReplacedNodePopup();
     applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
     const hyd = data.hydration as Record<string, unknown> | undefined;
     if (hyd && typeof hyd.buffer_size === 'number' && Number.isFinite(hyd.buffer_size)) {
@@ -216,7 +228,7 @@ export async function resetAllSettings(): Promise<boolean> {
       player.setEngineBufferSize(hyd.buffer_size);
     }
     await refreshOutputRouting(); // reset closes the virtual-input stream and the server monitor
-    openGlobalPopup();
+    refillSettings();
     showToast('↺ Settings reset to factory defaults', 'success', TOAST_BRIEF_MS);
     return true;
   } catch (err) {
@@ -228,23 +240,24 @@ export async function resetAllSettings(): Promise<boolean> {
 export async function syncGraphEdges(previousEdges: GraphEdge[] | null): Promise<boolean> {
   onGraphTopologyChanged();
   if (!bridge.online) return false;
-  try {
-    const res = await apiCall('POST', '/api/graph/edges', {
-      edges: edgesPayload(graphEdges.value),
-      active_nodes: Array.from(activeNodes),
-    });
-    if (!res.ok || !isSuccess(res)) {
-      if (Array.isArray(previousEdges)) {
-        graphEdges.value = previousEdges;
-        onGraphTopologyChanged();
-      }
+  const send = async (): Promise<boolean> => {
+    try {
+      const res = await apiCall('POST', '/api/graph/edges', {
+        edges: edgesPayload(graphEdges.value),
+        active_nodes: Array.from(activeNodes),
+      });
+      if (res.ok && isSuccess(res)) return true;
       showToast(`Graph rejected: ${messageOf(res, 'Cycle detected')}`, 'error');
       return false;
+    } catch {
+      return tellNoAnswer();
     }
-    return true;
-  } catch {
-    return false;
-  }
+  };
+  return restoreUnlessSaved(send, () => {
+    if (!Array.isArray(previousEdges)) return;
+    graphEdges.value = previousEdges;
+    onGraphTopologyChanged();
+  });
 }
 
 async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Promise<boolean> {
@@ -257,7 +270,7 @@ async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Pro
     if (nodeId === 'eq') takeEqResponse(dataOf(res));
     return true;
   } catch {
-    return false;
+    return tellNoAnswer(!body.preview);
   }
 }
 
@@ -339,7 +352,7 @@ export async function syncLoopbackDevice(deviceId: string, enabled = true): Prom
     }
     return true;
   } catch {
-    return false;
+    return tellNoAnswer();
   }
 }
 

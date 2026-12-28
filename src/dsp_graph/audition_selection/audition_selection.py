@@ -89,7 +89,7 @@ class AuditionSelection:
             pass
 
     def m_get_display_label(self) -> str:
-        """Return human-readable monitoring label for top bar and manifests."""
+        """Return human-readable monitoring label for the status bar and manifests."""
         try:
             if self.__m_mode == AuditionMode.MASTER_OUTPUT:
                 return AuditionConstants.LABEL_MASTER

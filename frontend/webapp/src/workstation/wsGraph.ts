@@ -2,8 +2,9 @@
 // auto-arrange, default wiring) plus window sizing and hardware-tier simulation.
 import { WIN_BOUNDS, createDefaultNodePositions } from '../constants/pipelineDefaults';
 import type { GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
+import { applyWhenSaved } from './savedChange';
 import { showToast } from './wsBridge';
-import { layoutPositionsPayload, syncGlobalSettings, syncGraphEdges, syncLayout } from './wsSync';
+import { layoutPositionsPayload, syncGlobalSettings, syncGraphEdges, syncLayout, syncNodeParams } from './wsSync';
 import {
   activeNodes,
   CANONICAL_MAIN_CHAIN,
@@ -13,6 +14,7 @@ import {
   isNodeActive,
   isNodeLocked,
   nodePositions,
+  nodeStates,
   windowSize,
 } from './wsState';
 
@@ -47,6 +49,26 @@ export function removeEdge(edgeId: string): void {
   const previousEdges = cloneEdges();
   graphEdges.value = graphEdges.value.filter((e) => e.id !== edgeId);
   void syncGraphEdges(previousEdges);
+}
+
+/** Take a node out of the signal path without removing its card. */
+export function disconnectNode(id: NodeId): void {
+  const previousEdges = cloneEdges();
+  graphEdges.value = graphEdges.value.filter((graphEdge) => graphEdge.fromNode !== id && graphEdge.toNode !== id);
+  void syncGraphEdges(previousEdges);
+}
+
+/** Turn a node off or on, saved like the switch in its settings: the application preset becomes "custom". */
+export async function setNodeBypassed(id: NodeId, bypassed: boolean): Promise<void> {
+  await applyWhenSaved(
+    () => syncNodeParams(id, { ...nodeStates[id], bypassed }),
+    () => bridge.online,
+    () => {
+      nodeStates[id].bypassed = bypassed;
+      globalState.activeOverarching = 'custom';
+      void syncGlobalSettings({ active_overarching: 'custom', silent: true });
+    }
+  );
 }
 
 export function autoArrangeNodes(): void {
@@ -118,7 +140,7 @@ export function addNode(type: NodeId): void {
     return;
   }
   if (type === 'anc_filter' && !isNodeActive('anc_input')) {
-    window.alert('ANC Filter requires an ANC Mic Input node first to provide the room noise reference stream.');
+    showToast('Add the ANC Mic Input first. The ANC Filter needs it to hear the room noise.', 'error');
     return;
   }
   activeNodes.add(type);

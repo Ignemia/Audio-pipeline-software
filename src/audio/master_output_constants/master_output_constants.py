@@ -30,6 +30,7 @@ class MasterOutputConstants:
     KEY_CHANNELS: str = "channels"
     KEY_DRIFT_PPM: str = "drift_ppm"
     KEY_FILL_MS: str = "fill_ms"
+    KEY_DEVICE_LATENCY_MS: str = "device_latency_ms"
     KEY_UNDERRUNS: str = "underruns"
     KEY_OVERRUNS: str = "overruns"
     KEY_HARD_SKIPS: str = "hard_skips"

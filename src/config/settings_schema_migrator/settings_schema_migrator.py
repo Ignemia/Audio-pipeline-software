@@ -4,6 +4,7 @@ from copy import deepcopy
 from typing import ClassVar
 
 from src.config.canvas_layout_constants import CanvasLayoutConstants
+from src.config.canvas_layout_upgrader import CanvasLayoutUpgrader
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import UsageProfile
 from src.config.numeric_clamp_helper import NumericClampHelper
@@ -301,12 +302,8 @@ class SettingsSchemaMigrator:
                 if isinstance(raw_positions, dict) and Config_Matches_V2_Gate_Aec_Coords(
                     raw_positions, cls.COORD_MATCH_TOLERANCE
                 ):
-                    aec_coords = CanvasLayoutConstants.DEFAULT_NODE_POSITIONS[
-                        SettingsSchemaConstants.AEC_DOM_ID
-                    ]
-                    gate_coords = CanvasLayoutConstants.DEFAULT_NODE_POSITIONS[
-                        SettingsSchemaConstants.GATE_DOM_ID
-                    ]
+                    aec_coords = CanvasLayoutConstants.LEGACY_AEC_PLACE
+                    gate_coords = CanvasLayoutConstants.LEGACY_GATE_PLACE
                     raw_positions[SettingsSchemaConstants.AEC_DOM_ID] = {
                         SettingsJsonKeys.X: aec_coords[0],
                         SettingsJsonKeys.Y: aec_coords[1],
@@ -473,6 +470,7 @@ class SettingsSchemaMigrator:
                 SettingsSchemaMigrator.c_UpgradeV5ToV6,
                 SettingsSchemaMigrator.c_UpgradeV6ToV7,
                 SettingsSchemaMigrator.c_UpgradeV7ToV8,
+                CanvasLayoutUpgrader.s_UpgradeV8ToV9,
             )
             for run_upgrade in upgrade_steps[parsed_ver:]:
                 if not run_upgrade(upgraded):

@@ -1,4 +1,4 @@
-"""ResonantAudio visualizer, RTA spectrum, and telemetry collection package."""
+"""Simply Voice visualizer, RTA spectrum, and telemetry collection package."""
 
 from src.visualizer.i_spectrum_audio_reader import ISpectrumAudioReader
 from src.visualizer.i_spectrum_source import ISpectrumSource
