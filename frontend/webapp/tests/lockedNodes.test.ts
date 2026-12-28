@@ -1,6 +1,9 @@
 // Filters that are not implemented stay locked in normal mode too.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import './appHarness.ts';
 
 const { activeNodes, bridge, graphEdges, isNodeLocked } = await import('../src/workstation/wsState.ts');
@@ -19,4 +22,12 @@ test('a locked filter cannot be added, wired or monitored without the test envir
   assert.equal(connectNodes('input', 'pin-out', 'anc_filter', 'pin-in-main'), false);
   assert.equal(graphEdges.value.length, wired);
   bridge.environment = originalEnvironment;
+});
+
+test('no style changes a locked card or its button under the pointer', () => {
+  const stylus = createRequire(import.meta.url)('stylus');
+  const file = new URL('../src/styles/workstation.styl', import.meta.url);
+  const css: string = stylus(readFileSync(file, 'utf8')).set('filename', fileURLToPath(file)).render();
+  assert.match(css, /ra-node-locked/);
+  assert.doesNotMatch(css, /(ra-node-locked|\.is-locked)[^,{}\n]*:hover/);
 });
