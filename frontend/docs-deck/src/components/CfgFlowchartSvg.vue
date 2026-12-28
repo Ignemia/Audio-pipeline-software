@@ -32,7 +32,7 @@ const laidOutNodes = computed(() => {
     const u = queue.shift()!;
     const d = depth.get(u) ?? 0;
     for (const v of children.get(u) ?? []) {
-      if (!depth.has(v) && (depth.get(v) ?? 0) < d + 1) {
+      if (!depth.has(v)) {
         depth.set(v, d + 1);
         queue.push(v);
       }

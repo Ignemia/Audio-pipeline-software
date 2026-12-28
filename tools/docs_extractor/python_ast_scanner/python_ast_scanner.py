@@ -53,7 +53,7 @@ class PythonAstScanner:
                 strings, class_records, cls_id_by_name, file_imports_by_cls
             )
             mod_bundle = self.__m_build_modules_bundle(
-                strings, module_imports, module_classes, class_records, cls_id_by_name
+                module_imports, module_classes, class_records
             )
             classes_packed = [
                 [
@@ -137,7 +137,8 @@ class PythonAstScanner:
                 file_imports_by_cls[cls_id] = imported_syms
                 module_classes[top_mod].append(cls_id)
 
-                bases = [strings.m_intern(ast.unparse(b)) for b in node.bases]
+                bases_raw = [ast.unparse(b) for b in node.bases]
+                bases = [strings.m_intern(base_text) for base_text in bases_raw]
                 doc = ast.get_docstring(node) or ""
                 methods_meta: list[list[object]] = []
                 cfgs: dict[str, object] = {}
@@ -161,7 +162,7 @@ class PythonAstScanner:
                         "file_idx": strings.m_intern(rel),
                         "line": node.lineno,
                         "doc_idx": strings.m_intern(doc.splitlines()[0] if doc else ""),
-                        "bases_raw": [ast.unparse(b) for b in node.bases],
+                        "bases_raw": bases_raw,
                         "bases_idx": bases,
                         "methods": methods_meta,
                     }
@@ -283,11 +284,9 @@ class PythonAstScanner:
 
     def __m_build_modules_bundle(
         self,
-        strings: StringInterner,
         module_imports: dict[str, set[str]],
         module_classes: dict[str, list[int]],
         class_records: list[dict[str, object]],
-        cls_id_by_name: dict[str, int],
     ) -> dict[str, object]:
         """Build per-module I/O dependency summary and class list."""
         mod_list: list[dict[str, object]] = []
@@ -309,15 +308,9 @@ class PythonAstScanner:
                         "inputs": in_deps,
                         "outputs": out_deps,
                         "class_ids": cls_ids,
-                        "class_names": [
-                            str(class_records[cid]["name"])
-                            for cid in cls_ids
-                            if cid < len(class_records)
-                        ],
+                        "class_names": [str(class_records[cid]["name"]) for cid in cls_ids],
                     }
                 )
-            _ = cls_id_by_name
-            _ = strings
             return {"version": 1, "modules": mod_list}
         except Exception:
             raise
