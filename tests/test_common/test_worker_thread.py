@@ -2,6 +2,7 @@
 
 import threading
 import time
+from unittest.mock import Mock
 
 import pytest
 
@@ -175,6 +176,24 @@ class TestWorkerThread:
             raise
         finally:
             gate.set()
+            worker.m_stop(5.0)
+
+    def test_a_thread_that_could_not_start_is_forgotten(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A refused start is reported; the worker can be stopped and started afterwards."""
+        worker = WorkerThread("test", lambda: None)
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(
+                    threading.Thread, "start", Mock(side_effect=RuntimeError("no more threads"))
+                )
+                assert worker.m_start().m_is_err()
+            assert worker.m_stop(5.0).m_is_ok()
+            assert worker.m_start().m_get_data() is True
+        except Exception:
+            raise
+        finally:
             worker.m_stop(5.0)
 
     def test_body_that_crashed_can_be_started_again(self) -> None:

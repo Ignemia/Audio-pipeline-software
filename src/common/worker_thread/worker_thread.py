@@ -110,10 +110,11 @@ class WorkerThread:
                 prepare()
             self.__m_stop_wanted.clear()
             self.__m_is_leaving = False
-            self.__m_thread = threading.Thread(
+            thread = threading.Thread(
                 target=self.__m_main, name=self.__m_name, daemon=self.__m_is_daemon
             )
-            self.__m_thread.start()
+            thread.start()
+            self.__m_thread = thread  # only now: a thread that never ran cannot be joined
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
