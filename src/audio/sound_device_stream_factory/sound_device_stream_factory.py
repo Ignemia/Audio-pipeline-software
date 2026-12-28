@@ -48,12 +48,12 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
         try:
             target_idx = device_index
             if target_idx is None:
-                default_pair = sd_mod.default.device  # type: ignore[attr-defined]
+                default_pair = sd_mod.default.device
                 if default_pair and default_pair[0] is not None and int(default_pair[0]) >= 0:
                     target_idx = int(default_pair[0])
             if target_idx is None:
                 return AudioEngineConstants.CHANNEL_COUNT
-            dev_info = sd_mod.query_devices(target_idx)  # type: ignore[attr-defined]
+            dev_info = sd_mod.query_devices(target_idx)
             return int(dev_info.get("max_input_channels", AudioEngineConstants.CHANNEL_COUNT))
         except Exception:
             return AudioEngineConstants.CHANNEL_COUNT
@@ -135,11 +135,11 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     def c_BuildOutputExtraSettings(sd_mod: Any, device_index: int) -> Any:
         """Return WasapiSettings(auto_convert=True) for WASAPI devices so shared mode resamples."""
         try:
-            info = sd_mod.query_devices(device_index)  # type: ignore[attr-defined]
-            host = sd_mod.query_hostapis(int(info.get("hostapi", 0)))  # type: ignore[attr-defined]
+            info = sd_mod.query_devices(device_index)
+            host = sd_mod.query_hostapis(int(info.get("hostapi", 0)))
             if MasterOutputConstants.WASAPI_HOST_TOKEN not in str(host.get("name", "")):
                 return None
-            return sd_mod.WasapiSettings(auto_convert=True)  # type: ignore[attr-defined]
+            return sd_mod.WasapiSettings(auto_convert=True)
         except Exception:
             return None
         finally:

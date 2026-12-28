@@ -30,7 +30,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
             if sd is None:
                 return []
             with WindowsComApartmentScope():
-                raw_apis = sd.query_hostapis()  # type: ignore[attr-defined]
+                raw_apis = sd.query_hostapis()
                 return [dict(item) for item in raw_apis]
         except Exception:
             return []
@@ -44,7 +44,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
             if sd is None:
                 return []
             with WindowsComApartmentScope():
-                raw_devs = sd.query_devices()  # type: ignore[attr-defined]
+                raw_devs = sd.query_devices()
                 return [dict(item) for item in raw_devs]
         except Exception:
             return []
@@ -61,7 +61,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
                     DeviceConstants.INVALID_DEVICE_INDEX,
                 )
             with WindowsComApartmentScope():
-                pair = sd.default.device  # type: ignore[attr-defined]
+                pair = sd.default.device
                 in_idx = (
                     int(pair[0]) if pair[0] is not None else DeviceConstants.INVALID_DEVICE_INDEX
                 )
@@ -91,13 +91,13 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
                 return False
             with WindowsComApartmentScope():
                 if is_input:
-                    sd.check_input_settings(  # type: ignore[attr-defined]
+                    sd.check_input_settings(
                         device=device_index,
                         channels=channels,
                         samplerate=sample_rate,
                     )
                 else:
-                    sd.check_output_settings(  # type: ignore[attr-defined]
+                    sd.check_output_settings(
                         device=device_index,
                         channels=channels,
                         samplerate=sample_rate,
@@ -122,8 +122,8 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
                     return False
                 # Fails when the last _initialize failed: PortAudio is then already down.
                 with suppress(Exception):
-                    sd._terminate()  # type: ignore[attr-defined]
-                sd._initialize()  # type: ignore[attr-defined]
+                    sd._terminate()
+                sd._initialize()
                 return True
         except Exception:
             return False

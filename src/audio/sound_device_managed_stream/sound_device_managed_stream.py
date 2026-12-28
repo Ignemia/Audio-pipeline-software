@@ -54,7 +54,7 @@ class SoundDeviceManagedStream(IManagedAudioStream):
         """Start PortAudio stream inside a COM-initialized thread scope."""
         try:
             with WindowsComApartmentScope():
-                self.__m_stream.start()  # type: ignore[attr-defined]
+                self.__m_stream.start()
             return True
         except Exception:
             return False
@@ -65,7 +65,7 @@ class SoundDeviceManagedStream(IManagedAudioStream):
         """Stop PortAudio stream inside a COM-initialized thread scope."""
         try:
             with WindowsComApartmentScope():
-                self.__m_stream.stop()  # type: ignore[attr-defined]
+                self.__m_stream.stop()
             return True
         except Exception:
             return False
@@ -76,7 +76,7 @@ class SoundDeviceManagedStream(IManagedAudioStream):
         """Close PortAudio stream inside a COM-initialized thread scope."""
         try:
             with WindowsComApartmentScope(), self.__m_close_lock:
-                self.__m_stream.close()  # type: ignore[attr-defined]
+                self.__m_stream.close()
             return True
         except Exception:
             return False
@@ -87,7 +87,7 @@ class SoundDeviceManagedStream(IManagedAudioStream):
         """Return True when PortAudio stream is running; waits while it is being closed."""
         try:
             with WindowsComApartmentScope(), self.__m_close_lock:
-                return bool(self.__m_stream.active)  # type: ignore[attr-defined]
+                return bool(self.__m_stream.active)
         except Exception:
             return False
         finally:
@@ -96,7 +96,7 @@ class SoundDeviceManagedStream(IManagedAudioStream):
     def m_get_latency_ms(self) -> float:
         """Return the delay PortAudio reports for the open stream (0.0 if unreported)."""
         try:
-            latency_s = float(self.__m_stream.latency)  # type: ignore[attr-defined]
+            latency_s = float(self.__m_stream.latency)
             if not math.isfinite(latency_s) or latency_s < 0.0:
                 return 0.0
             latency_ms = latency_s * DspConstants.MS_PER_SEC
