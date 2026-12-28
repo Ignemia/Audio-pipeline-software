@@ -19,13 +19,13 @@ This guide documents the technical roadmap, library ecosystem, and architectural
 | **GUI Framework** | Web Mockup GUI + Python HTTP API | [`egui`](https://crates.io/crates/egui) / [`eframe`](https://crates.io/crates/eframe) (or Tauri) | Immediate-mode native GUI (or lightweight WebView) with zero-cost plots and low memory footprint. |
 | **Live Audition Monitor** | `BrowserAudioMonitorPlayer` (`48 kHz` `MonitorRingProcessor` `AudioWorklet`) | Dedicated `cpal` monitor stream + `rtrb` | Eliminates browser Web Audio timing jitter and HTML5 resampling completely in native Rust. |
 | **Node Graph Canvas** | `frontend/webapp/` Vue 3 2D SVG/DOM canvas | [`egui_node_graph`](https://crates.io/crates/egui_node_graph) or [`imnodes-rs`](https://crates.io/crates/imnodes) | Native immediate-mode node graph editor with geometric square/circle pins and bezier wires. |
-| **Graph Topology & DAG** | Python `networkx` / custom DAG | [`petgraph`](https://crates.io/crates/petgraph) | High-performance graph data structure with fast topological sort and cycle detection. |
+| **Graph Topology & DAG** | Custom DAG (`AudioGraphService`, Kahn sort) | [`petgraph`](https://crates.io/crates/petgraph) | High-performance graph data structure with fast topological sort and cycle detection. |
 | **High-Pass Filter (`hpf`, M10)** | `HighPassFilterNode` → `HighPassSosDesigner` + `SmoothedHighPassCascade` (32-sample DF2T coefficient ramp) + `HighPassSlopeCrossfader` (20 ms warm→cold crossfade) | Per-sample smoothed TPT-SVF (Zavalishin / Simper), fixed TPT1 + SVF A + SVF B topology | TPT-SVF stays stable under per-sample modulation (Wishnick DAFx-14), so the Python sub-block ramp and two-cascade crossfade collapse into one structure. 18 dB/oct = TPT1 + SVF (Q = 1.0·ρ); 24 dB/oct = SVF (0.5412) + SVF (1.3066·ρ), ρ = Q_eff·√2; slope morphs ramp the stage mix. Golden vectors compare static settings only. |
 | **Node bypass (Task 10-002)** | `AudioNode` + `IBypassTransition` (`HardBypassSwitch`, `BypassCrossfader`) | `trait BypassTransition` and `enum BypassAction { Passthrough, Process, Resume }`; states as `enum { Active, BlendingOut, Bypassed, WarmingUp { left }, BlendingIn }` | One enum replaces the Python flags, so invalid combinations cannot exist. Same four-state idea as `BypassHandler` in [`beamer-core`](https://docs.rs/crate/beamer-core/0.2.3/source/src/bypass.rs) plus the warm-up. In a plugin, also report bypass to the host. |
 | **Biquad Filters (EQ)** | Custom NumPy Biquads (`BiquadSosCascade`) | [`biquad`](https://crates.io/crates/biquad) or custom SIMD | Direct biquad implementation with zero allocation; vectorized via `wide` or `std::simd`. |
 | **FFT for RTA & STFT** | `numpy.fft.rfft` / `StftFrameProcessor` | [`realfft`](https://crates.io/crates/realfft) / [`rustfft`](https://crates.io/crates/rustfft) | High-performance real-to-complex FFT with AVX2/NEON acceleration. |
 | **Speaker AEC & Dereverb** | `EchoCancellationNode` (Dual-Filter PBFDAF + GCC-PHAT + shared-STFT Wiener) | Custom SIMD MDF (`realfft` + `wide`) | Sub-millisecond partitioned block frequency-domain adaptive filter with orthogonal energy guard. |
-| **Dynamics (`comp` / `limiter`, Planned M12)** | `CompressorNode` (`SC-HPF` + dual RMS + $C^1$ soft knee + PDR) & `PeakLimiterNode` (`SafetyLimiter` BS.1770 4× TP + `int64` 3-box FIR) | Custom `f64`-state log dynamics + `i64` box ring + SIMD `4×` FIR | Exact lookahead zero-overshoot brickwall limiting with zero drift and zero hard clipping. |
+| **Dynamics (`comp` / `limiter`, M12)** | `CompressorNode` (`SC-HPF` + dual RMS + $C^1$ soft knee + PDR) & `PeakLimiterNode` (`SafetyLimiter` BS.1770 4× TP + `int64` 3-box FIR) | Custom `f64`-state log dynamics + `i64` box ring + SIMD `4×` FIR | Exact lookahead zero-overshoot brickwall limiting with zero drift and zero hard clipping. |
 | **ANC Subtraction** | NumPy NLMS adaptive filter | Custom SIMD NLMS filter | Pure Rust vector arithmetic with double-talk detection. |
 | **DeepFilterNet** | `df.enhance` (Python package) | [`deep_filter`](https://crates.io/crates/deep_filter) | Official native Rust implementation provided by the DeepFilterNet authors! |
 | **RNNoise Inference** | ONNX Runtime / `nnnoiseless` | [`nnnoiseless`](https://crates.io/crates/nnnoiseless) | Pure Rust port of RNNoise with zero external dependencies. |
@@ -135,9 +135,9 @@ A major long-term objective is delivering a unified experience across Windows, m
 | `src/dsp_core` | `StatusCode`, `ServiceResult`, `AudioNode`, `NodeTelemetry`, capability traits (`ICalibratable`, `ILoopbackConsumer`, `IReferenceAwareNode`), `NodeRegistry`, `NodeIds`, `NodeMeta` | `simply-voice-dsp-core` (`rlib`) | nothing |
 | `src/common` | `WorkerThread`, atomic file writing, SHA-256, checked downloads, `TextEnum`, `JsonNumber`, `PresetCatalog`, command line of the tools | std threads, `strum` (`EnumString`), `serde`, `tempfile`, `sha2`; the command helpers are not needed | core |
 | `src/win32` | COM calls, GUIDs, process handles, audio thread priority | the `windows` crate replaces nearly all of it | core |
-| `src/dsp_math` | constants, unit conversion, level meter, smoothing, delay line, DC blocker, SOS cascade and Butterworth design, FFT/STFT, resampler, sub-window minimum, scratch helper *(planned M12: `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`)* | `simply-voice-dsp-math` | core |
-| `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter` (`ILevelStage`) *(planned M12: `SafetyLimiter`)* | `simply-voice-dsp-output-controls` | core, math |
-| `src/dsp_nodes` | `MicInputNode`, `VirtualOutputNode`, `NoiseGateNode`, `EchoCancellationNode`, `PassthroughAudioNode`, `DefaultNodeCatalog` *(planned M12: `CompressorNode`, `PeakLimiterNode`)* | `simply-voice-dsp-nodes` | core, math, output_controls |
+| `src/dsp_math` | constants, unit conversion, level meter, smoothing, delay line, DC blocker, SOS cascade and Butterworth design, FFT/STFT, resampler, sub-window minimum, scratch helper, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter` | `simply-voice-dsp-math` | core |
+| `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `simply-voice-dsp-output-controls` | core, math |
+| `src/dsp_nodes` | `MicInputNode`, `VirtualOutputNode`, `NoiseGateNode`, `EchoCancellationNode`, `CompressorNode`, `PeakLimiterNode`, `PassthroughAudioNode`, `DefaultNodeCatalog` | `simply-voice-dsp-nodes` | core, math, output_controls |
 | `src/dsp_graph` | `AudioGraphService`, `AudioPipelineService`, audition and crossfade | `simply-voice-dsp-graph` | core, math |
 | `src/dsp_cli` | offline per-node runner (`py <node>/__init__.py -i in.wav -o out.wav -p settings.json`) | a thin binary crate over the nodes crate | core, math, nodes |
 | `src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py` | host: HTTP API, device I/O, settings, telemetry | the application crate (`cpal`, `rtrb`, `egui`) | any library; never concrete node classes |
@@ -155,9 +155,9 @@ Python modules are one class per file (related enums may share one `enums.py`; `
 | `FftEngine`, `StftFrameProcessor` | `numpy.fft.rfft/irfft`, periodic sqrt-Hann, COLA scale | different FFT libraries round differently: tolerance, not bit equality |
 | gate level detector | `scipy.signal.lfilter` power smoothing, `log10` with explicit floors | floors and epsilon are constants, not magic numbers |
 | epsilon policy | single amplitude epsilon `1e-12` (`DspPrimitiveConstants.EPSILON`) for all dB math; display floor `-120 dBFS` | telemetry and recorder use the same path |
-| dynamics primitives *(Planned M12)* | `SlidingWindowMin` (`i64`+`f64` deque), `CascadedBoxSmoother` (`i64` `1 << 32` fixed-point), `TruePeakOversampler` (BS.1770-4 48-tap 4-phase + EBU Tech 3341 DC norm), `KWeightingLoudnessMeter` (`400 ms` MS) | zero float drift over long sessions; exact `O(1)` lookahead min; zero hard clipper in `SafetyLimiter` |
+| dynamics primitives (M12) | `SlidingWindowMin` (`i64`+`f64` deque), `CascadedBoxSmoother` (`i64` `1 << 32` fixed-point), `TruePeakOversampler` (BS.1770-4 48-tap 4-phase + EBU Tech 3341 DC norm), `KWeightingLoudnessMeter` (`400 ms` MS) | zero float drift over long sessions; exact `O(1)` lookahead min; zero hard clipper in `SafetyLimiter` |
 
-Buffers are float32; filter state and accumulators are float64. Constants have one source (`src/dsp_math/constants.py`, `DspBaseConstants`, the per-node `*ParamKeys` classes).
+Buffers are float32; filter state and accumulators are float64. Constants have one source (`src/dsp_math/dsp_constants/`, `src/dsp_math/dsp_primitive_constants/`, `DspBaseConstants`, the per-node `*ParamKeys` classes).
 
 ### 6.3 Interface Conventions Worth Keeping
 
@@ -166,7 +166,7 @@ These are design intentions for a future C ABI or in-process trait boundary; not
 - Handle-based objects: create, process, set parameter, snapshot telemetry, destroy.
 - Every function returns a status, never throws: the Python rule "no `-> None`" maps to `Result`/status codes. Python `StatusCode` values (`OK`, `ERROR`, `WARNING`, `INVALID_PARAMETER`, `BYPASSED`, `CONFLICT`) are the intended ABI table.
 - Parameters cross the boundary as typed ids and `f64`; the string keys (`GateParamKeys`, `AecParamKeys`, `IoNodeParamKeys`) are the single naming source.
-- No allocation, locking or I/O in `process`. Python mirrors this with pre-allocated buffers and `ScratchBuffer.ensure` (growth only when a block exceeds capacity).
+- No allocation, locking or I/O in `process`. Python mirrors this with pre-allocated buffers and `ScratchBuffer.s_Ensure` (growth only when a block exceeds capacity).
 - Node construction goes through `NodeRegistry` and `DefaultNodeCatalog`; capabilities (`ICalibratable`, `ILoopbackConsumer`, `IReferenceAwareNode`) replace `isinstance` on concrete nodes.
 
 ### 6.4 Verification Assets Already in the Repository
@@ -180,7 +180,7 @@ A port can be judged against these without writing new Python:
 
 ### 6.5 Behaviours To Decide Before or During a Port
 
-- `KD-003`: resolved in M11.2 Step 4 (`AudioPipelineService.reset_all_nodes()` now resets audition shadow clones via `AuditionShadowPool.reset_all()` — see `KNOWN_DEFECTS.md`).
+- `KD-003`: resolved in M11.2 Step 4 (`AudioPipelineService.m_reset_all_nodes()` now resets audition shadow clones via `AuditionShadowPool.m_reset_all()` — see `KNOWN_DEFECTS.md`).
 - Gate floor tracker (stationarity-gated median of sub-window means) and the AEC MCRA tracker (two-buffer running minimum) are different algorithms; only the latter is a shared primitive (`SubWindowMinimum`).
 - The gate envelope is a per-sample loop; a vectorised envelope follower was deliberately not introduced in Python.
 - Live open-speaker verification (`KD-001`, `KD-002`) is still pending for the Python AEC/gate and should precede any port of those two nodes.
