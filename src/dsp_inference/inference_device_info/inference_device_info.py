@@ -16,7 +16,7 @@ class InferenceDeviceInfo:
         memory_mb: int = 0,
         index: int = 0,
         is_game_card: bool = False,
-        cuda_index: int = -1,
+        cuda_index: int = InferenceConstants.CUDA_INDEX_UNKNOWN,
     ) -> None:
         """index is DirectML's number, cuda_index NVIDIA's (-1 unknown)."""
         try:

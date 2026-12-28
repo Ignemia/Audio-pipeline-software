@@ -25,6 +25,7 @@ class InferenceConstants:
     KEY_CARD_PREFIX: str = "gpu-"
     NAME_PROCESSOR: str = "Processor"
     NAME_APPLE: str = "Mac graphics"
+    CUDA_INDEX_UNKNOWN: int = -1  # NVIDIA's number is unknown: it chooses the card
     SEPARATE_CARD_MB: int = 3072  # built-in graphics report less memory of their own
     WORK_CARD_NAMES: tuple[str, ...] = (
         "Quadro",

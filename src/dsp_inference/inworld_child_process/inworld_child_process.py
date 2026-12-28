@@ -27,7 +27,7 @@ class InworldChildProcess:
         child_script: str | None = None,
         python_path: str | None = None,
         start_timeout_s: float = InferenceConstants.INWORLD_START_TIMEOUT_S,
-        cuda_index: int = -1,
+        cuda_index: int = InferenceConstants.CUDA_INDEX_UNKNOWN,
     ) -> None:
         """child_script and python_path replace the real process in tests.
 

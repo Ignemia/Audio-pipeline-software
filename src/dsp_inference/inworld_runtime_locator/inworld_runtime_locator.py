@@ -101,7 +101,9 @@ class InworldRuntimeLocator:
         finally:
             pass
 
-    def m_child_environment(self, cuda_index: int = -1) -> dict[str, str]:
+    def m_child_environment(
+        self, cuda_index: int = InferenceConstants.CUDA_INDEX_UNKNOWN
+    ) -> dict[str, str]:
         """Return the environment of the Inworld process (bundled compiler, offline weights).
 
         cuda_index shows it one NVIDIA card only, counted in bus order; -1 leaves the choice open.

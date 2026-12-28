@@ -82,10 +82,10 @@ class InferenceDeviceCatalog:
             own = [item for item in adapters if item.m_vendor == GpuVendor.NVIDIA]
             places = sorted(item.m_bus for item in own if item.m_bus is not None)
             if card.m_bus is None or card not in own or len(places) != len(own):
-                return -1
+                return InferenceConstants.CUDA_INDEX_UNKNOWN
             return places.index(card.m_bus)
         except Exception:
-            return -1
+            return InferenceConstants.CUDA_INDEX_UNKNOWN
         finally:
             pass
 
