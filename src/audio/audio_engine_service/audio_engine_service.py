@@ -350,7 +350,8 @@ class AudioEngineService:
                     self.m_command_executor.m_attach_worker(new_worker)
                     self.__m_pipeline.m_start_async_workers()
                     new_worker.start()
-                    self.m_input_stream.m_start()
+                    if not self.m_input_stream.m_start():
+                        raise RuntimeError(AudioEngineConstants.MSG_INPUT_NOT_STARTED)
                     if self.__m_loopback_desired and not self.__m_loopback.m_is_enabled():
                         self.__m_loopback.m_set_target_device(
                             endpoint_id=self.__m_loopback_endpoint, enabled=True
@@ -364,9 +365,7 @@ class AudioEngineService:
                     Audio_Close_Stream_Handles(self.m_input_stream)
                     self.m_input_stream = None
                     self.__m_status = AudioEngineStatus.ERROR
-                    return ServiceResult.s_Err(
-                        f"Failed to activate audio stream: {exc}", data=False
-                    )
+                    return ServiceResult.s_Err(f"Audio stream start failed: {exc}", data=False)
         except Exception as exc:
             return ServiceResult.s_Err(f"Audio engine start failed: {exc}", data=False)
         finally:
