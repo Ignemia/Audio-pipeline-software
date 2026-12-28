@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { RaPillBadge } from '@shared/index';
-import type { PlanClass } from '../types/plan';
+import { RaPillBadge, type PillTone } from '@shared/index';
+import type { PlanChange, PlanClass } from '../types/plan';
+
+const CHANGE_TONE: Record<PlanChange, PillTone> = {
+  new: 'ok',
+  edit: 'warn',
+  existing: 'neutral',
+};
 
 defineProps<{
   cls: PlanClass;
@@ -18,7 +24,7 @@ const emit = defineEmits<{
       <strong>{{ cls.name }}</strong>
       <div class="ra-flex-row">
         <RaPillBadge :label="cls.stereotype" tone="accent" />
-        <RaPillBadge :label="cls.change" :tone="cls.change === 'new' ? 'ok' : cls.change === 'edit' ? 'warn' : 'neutral'" />
+        <RaPillBadge :label="cls.change" :tone="CHANGE_TONE[cls.change]" />
         <button v-if="codeClassId !== undefined" type="button" class="ra-btn ra-btn--sm" @click="emit('open-uml', codeClassId)">✓ In code → UML</button>
       </div>
     </div>

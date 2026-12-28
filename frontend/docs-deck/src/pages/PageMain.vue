@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RaPillBadge } from '@shared/index';
+import { RaPillBadge, type PillTone } from '@shared/index';
 import DeckProgressBar from '../components/DeckProgressBar.vue';
 import { DECK_TITLE } from '../deckTitle';
 import type { DeckMetadata, DeckPageId, PhaseSummary } from '../types/deck';
@@ -12,6 +12,12 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; p?: string }): void;
 }>();
+
+/** Green when every milestone of the phase is done, orange when some are. */
+function phaseTone(phase: PhaseSummary): PillTone {
+  if (phase.done_count === phase.total_count && phase.total_count > 0) return 'ok';
+  return phase.done_count > 0 ? 'warn' : 'neutral';
+}
 </script>
 
 <template>
@@ -43,7 +49,7 @@ const emit = defineEmits<{
           <strong>Phase {{ phase.number }}</strong>
           <RaPillBadge
             :label="`${phase.done_count} / ${phase.total_count} Done`"
-            :tone="phase.done_count === phase.total_count && phase.total_count > 0 ? 'ok' : phase.done_count > 0 ? 'warn' : 'neutral'"
+            :tone="phaseTone(phase)"
           />
         </div>
         <h3>{{ phase.title }}</h3>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { RaPillBadge } from '@shared/index';
-import { loadPlanDocsLazy } from '../api/planLoader';
+import { RaPillBadge, type PillTone } from '@shared/index';
+import { loadPlanDocsLazy, type PlanLoadResult } from '../api/planLoader';
 import type { DecodedClass } from '../types/deck';
-import type { PlanDoc } from '../types/plan';
+import type { PlanDoc, PlanStatus } from '../types/plan';
 import PlanClassCard from './PlanClassCard.vue';
 import PlanClassDiagram from './PlanClassDiagram.vue';
 import PlanSequenceSvg from './PlanSequenceSvg.vue';
@@ -25,9 +25,25 @@ const activeTask = ref<string | undefined>(undefined);
 const doc = computed<PlanDoc | null>(
   () => docs.value.find((d) => d.task_id === activeTask.value) ?? docs.value[0] ?? null
 );
-const state = ref<'loading' | 'ready' | 'none' | 'error'>('loading');
+const state = ref<LoadState>('loading');
 const selected = ref<string | undefined>(undefined);
 const activeStep = ref<string | undefined>(undefined);
+
+type LoadState = 'loading' | 'ready' | 'none' | 'error';
+
+const STATUS_TONE: Record<PlanStatus, PillTone> = {
+  plan: 'accent',
+  plan_review: 'accent',
+  approved: 'accent',
+  implementing: 'warn',
+  done: 'ok',
+};
+
+/** What to show after a load: the plans, an error when every file failed, or nothing to show. */
+function loadStateOf(result: PlanLoadResult): LoadState {
+  if (result.docs.length > 0) return 'ready';
+  return result.failed.length > 0 ? 'error' : 'none';
+}
 
 function resetSelection(): void {
   selected.value = doc.value?.classes.find((c) => c.change === 'new')?.name ?? doc.value?.classes[0]?.name;
@@ -53,7 +69,7 @@ watch(
       docs.value = result.docs;
       failedFiles.value = result.failed;
       activeTask.value = docs.value[0]?.task_id;
-      state.value = docs.value.length > 0 ? 'ready' : result.failed.length > 0 ? 'error' : 'none';
+      state.value = loadStateOf(result);
       resetSelection();
     } catch {
       if (!isCurrent()) return;
@@ -71,7 +87,7 @@ const codeIdByName = computed(() => {
 });
 const inCode = computed<ReadonlySet<string>>(() => new Set(codeIdByName.value.keys()));
 const selectedClass = computed(() => doc.value?.classes.find((c) => c.name === selected.value));
-const statusTone = computed(() => (doc.value?.status === 'done' ? 'ok' : doc.value?.status === 'implementing' ? 'warn' : 'accent'));
+const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.status] : 'accent'));
 </script>
 
 <template>
