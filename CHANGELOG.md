@@ -11,6 +11,70 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Full code review fixes (2026-12-28)
+
+A review of the whole code base and the fixes it led to. The reference audio of the golden tests is unchanged.
+
+### Sound and devices
+
+- The echo canceller lost most of the sound at buffer sizes of 2048 and above. It now keeps every sample.
+- Switching speaker cancelling or dereverb fully on or off fades. After a resume the canceller forgets the old speaker
+  sound and keeps the learned echo. Its delay search drops a lone guess after a long run without new peaks.
+- A change of the compressor lookahead while it runs blends over 20 ms instead of jumping.
+- **Solo** of a node is built away from the audio thread, and its background workers restart with the audio.
+- The audio, speaker capture and speech detector threads run at audio priority. Objects made at start are frozen, so
+  memory clean-up pauses stay out of the audio.
+- The speaker capture reopens when it is lost or the default speaker changes. Outputs reopen when the buffer size
+  changes, and blocks an output drops are counted. All loopback packets count when the two clocks are matched.
+- Starting the engine now fails, and says so, when the microphone does not start. A microphone is opened by the name you
+  picked, not by an old number. A failed microphone change whose way back also fails keeps retrying.
+- **Refresh devices** that fails or runs twice at once no longer leaves the app without devices until a restart. It is
+  refused while another audio stream is still open or just opening; the list then stays as it was.
+- A recording whose second file cannot be created leaves no half-opened take. A capture that cannot start names the
+  Windows call that failed.
+
+### AI Denoise
+
+- A slow model is timed up to three times at start before it is refused.
+- No hole in your voice when the model's stream restarts, and blocks that arrive while it starts are kept. The model
+  keeps its memory when AI Denoise is switched on again.
+- Clearer errors: a start without a fresh stream or shared memory, a DPDFNet start state that cannot be built, a damaged
+  Inworld install mark, a failed hardware detection. Inworld's process no longer waits on the wrong process at start.
+- Apple model files are only asked for on a Mac with an Apple chip.
+
+### Web page
+
+- A locked node stays still under the pointer, the picked pin pulses and the equalizer's output slider has its side gap.
+- **Active** in the add node menu shows red, because it removes the node.
+- Controls that cannot be used all look faded in the same way, and all sliders follow one colour rule.
+- The old processing device setting "any graphics card" also means a Mac's graphics.
+- `npm run dev` forwards the app's requests to the running app.
+
+### Start, setup and development
+
+- `run` and `setup` refuse mistyped commands and options. The `.sh` scripts send Windows users to the PowerShell ones.
+  Setup names the true reason when it rebuilds `.venv`, and each script has one list of supported Python versions.
+- `setup --dev` switches on the tracked commit hook `.githooks/pre-commit`.
+- `debug.log` is no longer tracked and local state folders are ignored. Unused packages and the lean image option are
+  gone.
+- CI prints what Pyrefly found before it fails, caches the models by the file that pins them, and checks the frontend in
+  its own job.
+- The command line prints a node's help once. A node without its description is reported as such. The golden recorder
+  runs with `python -m tests.golden.golden_recorder_cli`.
+- Much of the code was tidied (shared classes and constants, clearer names), and many tests were added or made able to
+  fail.
+
+### Documentation deck
+
+- Cards and drawings work with the keyboard. The address keeps the page state.
+- Empty or failed loading says so, and a failed load can be tried again. Ending a drag outside the drawing no longer
+  leaves it stuck.
+- Roadmap texts are shown formatted, phases show their goal, ticked items are counted and open ones named. Plainer words,
+  and every method is described.
+- The decorative knot and its 3D library are gone, which makes the pages much smaller.
+
+Findings and priorities: `docs/reviews/full_tree_review/` (branch `review/full-tree-review`).
+
 ## Filters that are not built yet
 
 - **ANC Mic Input** and **ANC Filter** are locked without `--test-env` too: they do nothing to the sound, so they can no
