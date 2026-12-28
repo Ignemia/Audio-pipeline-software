@@ -10,8 +10,8 @@
   "research": [
     {
       "id": "LCS",
-      "label": "docs/dsp_research/loopback_clock_sync.md (reused ASRC)",
-      "url": "docs/dsp_research/loopback_clock_sync.md"
+      "label": "Laakso et al. 1996, Splitting the Unit Delay (reused ASRC; loopback_clock_sync.md)",
+      "url": "https://doi.org/10.1109/79.482137"
     },
     {
       "id": "SD",
@@ -35,13 +35,13 @@
     },
     {
       "id": "ORR",
-      "label": "Output routing robustness dossier + plan (items 2-6)",
-      "url": "docs/plans/m21_output_routing_robustness_plan.md"
+      "label": "PortAudio: initializing and terminating (m21_output_routing_robustness_plan.md, items 2-6)",
+      "url": "https://files.portaudio.com/docs/v19-doxydocs/initializing_portaudio.html"
     },
     {
       "id": "OFE",
-      "label": "docs/dsp_research/output_fill_estimator.md (KD-010)",
-      "url": "docs/dsp_research/output_fill_estimator.md"
+      "label": "Adriaensen 2012, Controlling Adaptive Resampling (output_fill_estimator.md, KD-010)",
+      "url": "https://kokkinizita.linuxaudio.org/papers/adapt-resamp.pdf"
     }
   ],
   "classes": [
