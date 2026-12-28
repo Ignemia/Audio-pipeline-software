@@ -1,4 +1,4 @@
-import { cpSync, createReadStream, existsSync, mkdirSync, statSync } from 'fs';
+import { createReadStream, existsSync, statSync } from 'fs';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { resolve, sep } from 'path';
 import { defineConfig, type Plugin } from 'vite';
@@ -8,19 +8,6 @@ import { DECK_TITLE } from './src/deckTitle';
 const DECK_DATA_DIR = resolve(__dirname, '../../docs/deck_data');
 const DECK_DATA_PREFIX = '/deck_data/';
 const DECK_OUT_DIR = resolve(__dirname, '../../docs/plans');
-
-function copyDeckDataPlugin(): Plugin {
-  return {
-    name: 'copy-deck-data',
-    closeBundle() {
-      const dst = resolve(DECK_OUT_DIR, 'deck_data');
-      if (existsSync(DECK_DATA_DIR)) {
-        mkdirSync(dst, { recursive: true });
-        cpSync(DECK_DATA_DIR, dst, { recursive: true });
-      }
-    },
-  };
-}
 
 function deckTitlePlugin(): Plugin {
   return {
@@ -42,21 +29,18 @@ function serveDeckData(req: IncomingMessage, res: ServerResponse): void {
   createReadStream(filePath).pipe(res);
 }
 
-/** Serves docs/deck_data at ./deck_data/ in `vite dev` / `vite preview` (otherwise the SPA fallback returns index.html). */
+/** Serves docs/deck_data at ./deck_data/ in `vite dev` (otherwise the SPA fallback returns index.html). */
 function serveDeckDataPlugin(): Plugin {
   return {
     name: 'serve-deck-data',
     configureServer(server) {
       server.middlewares.use(DECK_DATA_PREFIX, serveDeckData);
     },
-    configurePreviewServer(server) {
-      server.middlewares.use(DECK_DATA_PREFIX, serveDeckData);
-    },
   };
 }
 
 export default defineConfig({
-  plugins: [vue(), copyDeckDataPlugin(), serveDeckDataPlugin(), deckTitlePlugin()],
+  plugins: [vue(), serveDeckDataPlugin(), deckTitlePlugin()],
   base: './',
   resolve: {
     alias: {
