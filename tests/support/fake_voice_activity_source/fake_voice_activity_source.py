@@ -19,7 +19,6 @@ class FakeVoiceActivitySource(IVoiceActivitySource):
             self.m_seq: int = 0
             self.m_active: bool = False
             self.m_fault: bool = False
-            self.m_reloads: int = 0
         except Exception:
             raise
         finally:
@@ -108,9 +107,8 @@ class FakeVoiceActivitySource(IVoiceActivitySource):
             pass
 
     def m_reload_vad_model(self, prepared: object) -> bool:
-        """Count reload requests."""
+        """Accept any prepared backend."""
         try:
-            self.m_reloads += 1
             return prepared is not None
         except Exception:
             raise

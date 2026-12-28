@@ -23,4 +23,3 @@ class TransferApiConstants:
     FILENAME_PREFIX: str = "simplyvoice-settings-v9-"
     GATE_PARAM_KEY: str = "thresh"
     UNKNOWN_PARAM: str = "bass"
-    SETTINGS_FILENAME: str = "settings.json"

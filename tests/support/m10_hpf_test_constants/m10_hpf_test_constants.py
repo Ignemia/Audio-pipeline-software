@@ -13,8 +13,6 @@ class M10HpfTestConstants:
     FS_LIST: tuple[int, ...] = (44100, 48000, 96000)
     BLOCK: int = 512
     BUTTERWORTH_Q: float = 0.7071067811865475
-    Q_4TH_STAGE1: float = 0.5411961001461970
-    Q_4TH_STAGE2: float = 1.3065629648763766
     ORDERS: tuple[int, ...] = (1, 2, 3, 4)
     SLOPES: tuple[str, ...] = ("6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct")
     CUTOFFS_HZ: tuple[float, ...] = (20.0, 65.0, 85.0, 110.0, 300.0)

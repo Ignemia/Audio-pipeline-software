@@ -227,3 +227,22 @@ class TestDenoiseNode:
             raise
         finally:
             pass
+
+    def test_engine_that_cannot_start_leaves_the_audio_alone(self) -> None:
+        """An engine that loads but does not start is reported, and the input passes through."""
+        try:
+            engine = FakeDenoiseEngine()
+            engine.m_can_start = False
+            node = DenoiseNode(
+                sample_rate=DenoiseHarness.RATE, engine_factory=FakeDenoiseEngineFactory(engine)
+            )
+            loaded = node.m_load_engine()
+            assert loaded.m_is_err()
+            assert "scripted start failure" in loaded.m_get_message()
+            assert engine.m_starts == 1 and engine.m_hops == 0
+            tone = DenoiseHarness.s_Tone(0.5)
+            np.testing.assert_array_equal(DenoiseHarness.s_Run(node, tone, BLOCK), tone)
+        except Exception:
+            raise
+        finally:
+            pass

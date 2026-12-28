@@ -13,11 +13,8 @@ class SpeechGateTestConstants:
     BLOCK: int = 128
     HOP_SILERO: int = 512
     HOP_20MS: int = 320
-    ONE_SECOND_S: float = 1.0
-    MS_PER_S: float = 1000.0
     TOL_S: float = 0.020
     BLOCK_SLACK_S: float = 0.003
-    GAIN_OPEN_THRESHOLD: float = 0.5
     OPEN_DB_TOL: float = 0.1
     CLOSED_MAX_DBFS: float = -90.0
     KEY_PRESET: str = "preset"
@@ -44,7 +41,6 @@ class SpeechGateTestConstants:
     TEL_CLIP_RISK: str = "onset_clip_risk"
     TEL_MODEL_LOADED: str = "model_loaded"
     TEL_DROPPED: str = "frames_dropped"
-    TEL_PROB: str = "speech_probability"
     TEL_ACTIVE: str = "speech_active"
     TEL_WARMUP: str = "warmup_remaining"
     MODE_GATE: str = "gate"
@@ -63,11 +59,9 @@ class SpeechGateTestConstants:
     OFF_FLOOR: float = 0.01
     THRESH_GAP_MIN: float = 0.05
     SILERO_SHA256: str = "F6F4407B41E05E277E7F5CFD9B9AE957B1DFE763C6076A934734C0B448E09B31"
-    SILERO_SIZE_BYTES: int = 2204103
     SILERO_CONTEXT: int = 64
     SILERO_STATE_SHAPE: tuple = (2, 1, 128)
     WARMUP_HOPS: int = 10
-    STALL_MS: int = 500
     ROUTE_STREAM: str = "/api/hooks/vad/stream"
     ROUTE_STATUS: str = "/api/hooks/vad/status"
     ROUTE_TEST: str = "/api/hooks/vad/test"
