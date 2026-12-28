@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { AecMacroUiConstants } from '../../constants/dspUiConstants';
 import { DEFAULT_SPEAKER_ID } from '../../constants/pipelineDefaults';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
@@ -84,9 +85,9 @@ const suppressionSliders = computed(() => [
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn k="aec_strength" /></span>
-            <span id="val-aec-strength" class="ra-param-val">{{ num(s.aecStrength, 75) }}%</span>
+            <span id="val-aec-strength" class="ra-param-val">{{ num(s.aecStrength, AecMacroUiConstants.DEFAULT_STRENGTH_PCT) }}%</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.aecStrength, 75)" @input="handleAecStrengthInput(val($event))">
+          <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.aecStrength, AecMacroUiConstants.DEFAULT_STRENGTH_PCT)" @input="handleAecStrengthInput(val($event))">
         </div>
       </template>
       <template #reverb>
@@ -137,9 +138,9 @@ const suppressionSliders = computed(() => [
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn k="aec_strength" /></span>
-            <span id="val-aec-strength" class="ra-param-val">{{ num(s.aecStrength, 75) }}%</span>
+            <span id="val-aec-strength" class="ra-param-val">{{ num(s.aecStrength, AecMacroUiConstants.DEFAULT_STRENGTH_PCT) }}%</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.aecStrength, 75)" @input="s.aecStrength = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.aecStrength, AecMacroUiConstants.DEFAULT_STRENGTH_PCT)" @input="s.aecStrength = parseFloat(val($event))">
         </div>
         <ParamSlider :slider="tailSlider" @change="s[tailSlider.key] = $event" />
         <div class="ra-param-card">

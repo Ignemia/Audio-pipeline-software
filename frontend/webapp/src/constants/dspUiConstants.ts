@@ -36,6 +36,7 @@ export class AecUiConstants {
  *                modes.py (LimiterReactionMode / LimiterPresetId),
  *                presets.py (LimiterPresetCatalog)
  *   Noise gate : src/dsp_nodes/gate/gate_constants (GateConstants)
+ *   Echo       : src/dsp_nodes/aec, AecParameterConfig (Basic macros)
  *   Defaults   : src/config/schema.py DefaultSettingsFactory.DEFAULT_NODE_PARAMS
  *   DSP health : src/audio/engine.py AudioEngineService.get_dsp_health(),
  *                src/dsp_core/node_fault_state.py NodeFaultState.to_dict()
@@ -195,6 +196,16 @@ export class LimiterUiConstants {
       holdMs: LimiterUiConstants.FAST_HOLD_MS
     };
   }
+}
+
+/** Echo canceller, Basic view: what one strength (percent) stands for. */
+export class AecMacroUiConstants {
+  static DEFAULT_STRENGTH_PCT = 75;
+  static STEP_SIZE_BASE = 0.1;
+  static STEP_SIZE_SPAN = 0.45;
+  static RES_DEPTH_SPAN_DB = 22.0;
+  static DTD_BASE = 0.45;
+  static DTD_SPAN = 0.3;
 }
 
 export class CompressorMacroUiMapper {

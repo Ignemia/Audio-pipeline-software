@@ -2,7 +2,7 @@
 // bypass, toggle chips, echo canceller, compressor and limiter macro handlers, help popover.
 import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { NODE_PRESETS } from '../constants/nodePresets';
-import { CompressorMacroUiMapper, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants';
+import { AecMacroUiConstants, CompressorMacroUiMapper, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants';
 import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
 import { enterPopupAudition, restoreGeneralMonitor, toggleGeneralMonitorNode } from './wsAudition';
 import { micDeviceIndex, showToast } from './wsBridge';
@@ -41,17 +41,17 @@ export function setNodeConfigMode(mode: ConfigMode): void {
 }
 
 export function applyAecBasicMacros(s: NodeBaseState): boolean {
-  const pct = Math.max(0, Math.min(100, Number(s.aecStrength ?? 75)));
+  const pct = Math.max(0, Math.min(100, Number(s.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT)));
   s.aecStrength = pct;
   if (pct <= 0) {
-    s.stepSize = 0.1;
+    s.stepSize = AecMacroUiConstants.STEP_SIZE_BASE;
     s.resDepthDb = 0;
-    s.dtdSensitivity = 0.45;
+    s.dtdSensitivity = AecMacroUiConstants.DTD_BASE;
   } else {
     const frac = pct / 100.0;
-    s.stepSize = Math.round((0.1 + 0.45 * frac) * 10000) / 10000;
-    s.resDepthDb = Math.round(22.0 * frac * 100) / 100;
-    s.dtdSensitivity = Math.round((0.45 + 0.3 * frac) * 10000) / 10000;
+    s.stepSize = Math.round((AecMacroUiConstants.STEP_SIZE_BASE + AecMacroUiConstants.STEP_SIZE_SPAN * frac) * 10000) / 10000;
+    s.resDepthDb = Math.round(AecMacroUiConstants.RES_DEPTH_SPAN_DB * frac * 100) / 100;
+    s.dtdSensitivity = Math.round((AecMacroUiConstants.DTD_BASE + AecMacroUiConstants.DTD_SPAN * frac) * 10000) / 10000;
   }
   return true;
 }
@@ -140,7 +140,7 @@ export function applyPopupToggle(key: string, value: unknown, nextMode: ConfigMo
   if (popup.nodeType) {
     cancelNodePreview();
     if (popup.nodeType === 'aec' && key === 'cancelSpeakerLoop') {
-      const effectiveOn = Boolean(value) && !(popup.configMode !== 'adv' && Number(s.aecStrength ?? 75) <= 0);
+      const effectiveOn = Boolean(value) && !(popup.configMode !== 'adv' && Number(s.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT) <= 0);
       void syncLoopbackDevice(String(s.refDevice || DEFAULT_SPEAKER_ID), effectiveOn);
     }
   }
