@@ -102,24 +102,6 @@ class NodeTelemetry:
         finally:
             pass
 
-    def m_get_peak_dbfs(self) -> float:
-        """Return peak level in dBFS."""
-        try:
-            return self.__m_peak_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
-
-    def m_get_rms_dbfs(self) -> float:
-        """Return RMS level in dBFS."""
-        try:
-            return self.__m_rms_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
-
     def m_to_dict(self) -> dict[str, Any]:
         """Serialize telemetry metrics to a dictionary."""
         out: dict[str, Any] = {}

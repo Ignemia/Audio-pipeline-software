@@ -20,8 +20,12 @@ class TestDspEventRing:
 
             def consumer() -> None:
                 """Drain event records until the producer signals completion."""
-                while not done.is_set() or ring.m_has_data():
-                    delivered.extend(rec[2] for rec in ring.m_drain(256))
+                while True:
+                    finished = done.is_set()
+                    batch = ring.m_drain(256)
+                    delivered.extend(rec[2] for rec in batch)
+                    if finished and not batch:
+                        return
 
             worker = threading.Thread(target=consumer)
             worker.start()
@@ -47,7 +51,7 @@ class TestDspEventRing:
             assert ring.m_get_dropped() == 10
             drained = ring.m_drain(1000)
             assert [r[2] for r in drained] == [float(i) for i in range(64)]
-            assert not ring.m_has_data()
+            assert ring.m_drain(1) == []
         except Exception:
             raise
         finally:

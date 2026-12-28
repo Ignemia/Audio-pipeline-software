@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import TelemetryKeys
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -34,8 +35,10 @@ class TestResetAllNodes:
             pipe.m_set_audition_selection(AuditionSelection(AuditionMode.RAW_INPUT))
             signal = np.full(128, 0.5, dtype=np.float32)
             pipe.m_process_block(signal)
-            assert abs(nodes[0].m_get_telemetry().m_get_peak_dbfs() - (-6.02)) < 0.1
-            assert abs(nodes[1].m_get_telemetry().m_get_rms_dbfs() - (-6.02)) < 0.1
+            peak_db = nodes[0].m_get_telemetry().m_to_dict()[TelemetryKeys.PEAK_DBFS]
+            rms_db = nodes[1].m_get_telemetry().m_to_dict()[TelemetryKeys.RMS_DBFS]
+            assert abs(peak_db - (-6.02)) < 0.1
+            assert abs(rms_db - (-6.02)) < 0.1
             pipe.m_set_audition_selection(
                 AuditionSelection(AuditionMode.SOLO_NODE, ("output",))
             )
@@ -56,8 +59,8 @@ class TestResetAllNodes:
             assert all(isinstance(n, ResetSpyNode) and n.m_reset_calls >= 1 for n in nodes)
             assert active_shadow.m_reset_calls == pre_active_resets + 1
             assert prev_shadow.m_reset_calls == pre_prev_resets + 1
-            assert nodes[0].m_get_telemetry().m_get_peak_dbfs() == -120.0
-            assert nodes[1].m_get_telemetry().m_get_rms_dbfs() == -120.0
+            assert nodes[0].m_get_telemetry().m_to_dict()[TelemetryKeys.PEAK_DBFS] == -120.0
+            assert nodes[1].m_get_telemetry().m_to_dict()[TelemetryKeys.RMS_DBFS] == -120.0
         except Exception:
             raise
         finally:

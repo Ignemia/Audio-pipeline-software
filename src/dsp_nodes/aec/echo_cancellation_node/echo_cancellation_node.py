@@ -138,15 +138,6 @@ class EchoCancellationNode(
         finally:
             pass
 
-    def m_has_reference_signal(self) -> bool:
-        """Return True when active speaker loopback audio was supplied for current block."""
-        try:
-            return self.__m_ref_active
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Propagate sample rate updates to delay estimator, PBFDAF, and STFT post-filter."""
         try:

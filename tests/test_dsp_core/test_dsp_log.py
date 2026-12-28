@@ -161,10 +161,9 @@ class TestDspLog:
             # The event names the slot that holds the parked exception.
             parked_at = int(DspLog.s_GetEventRing().m_drain(1)[0].m_arg_b)
             assert parked_at >= 0
-            DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, 0, 1.0, 2.0)
-            assert DspLog.s_GetEventRing().m_has_data()
+            assert DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, 0, 1.0, 2.0)
             DspLog.s_InstallSink(RecordingDspLogSink())
-            assert not DspLog.s_GetEventRing().m_has_data()
+            assert DspLog.s_GetEventRing().m_drain(1) == []
             assert DspLog.s_GetObjectRing().m_take(parked_at) is None
         except Exception:
             raise

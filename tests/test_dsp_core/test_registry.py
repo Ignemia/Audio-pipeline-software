@@ -28,8 +28,7 @@ class TestNodeRegistry:
             registry = NodeRegistry()
             meta = NodeMeta("probe", "Probe", NodeImplementationStatus.PASSTHROUGH_STUB, 0)
             assert registry.m_register(meta, ClassNodeFactory(PassthroughAudioNode)).m_is_ok()
-            assert registry.m_has("probe")
-            assert registry.m_get_meta("probe").m_get_data() is meta
+            assert registry.m_list_meta() == (meta,)
             res = registry.m_create("probe", RegistryTestConstants.RATE)
             node = res.m_get_data()
             assert res.m_is_ok() and isinstance(node, AudioNode)
@@ -50,8 +49,7 @@ class TestNodeRegistry:
             dup = registry.m_register(meta, factory)
             assert dup.m_is_err() and dup.m_get_code() == StatusCode.INVALID_PARAMETER
             assert registry.m_create("missing", RegistryTestConstants.RATE).m_is_err()
-            assert registry.m_get_meta("missing").m_is_err()
-            assert not registry.m_has("missing")
+            assert registry.m_list_meta() == (meta,)
         except Exception:
             raise
         finally:

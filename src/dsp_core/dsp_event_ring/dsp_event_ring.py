@@ -55,15 +55,6 @@ class DspEventRing:
         finally:
             pass
 
-    def m_has_data(self) -> bool:
-        """Consumer: True when at least one event is waiting."""
-        try:
-            return self.__m_write > self.__m_read
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_drain(self, max_items: int) -> list[DspEvent]:
         """Consumer: return up to max_items events, oldest first."""
         try:

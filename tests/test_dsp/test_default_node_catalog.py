@@ -64,7 +64,7 @@ class TestDefaultNodeCatalog:
                 (NodeIds.LIMITER, PeakLimiterNode, LimiterParamKeys),
             )
             for node_id, node_class, param_keys in expected:
-                meta = registry.m_get_meta(node_id).m_get_data()
+                meta = next((m for m in registry.m_list_meta() if m.m_node_id == node_id), None)
                 assert meta is not None
                 assert meta.m_implementation_status == NodeImplementationStatus.IMPLEMENTED
                 assert meta.m_param_keys is param_keys

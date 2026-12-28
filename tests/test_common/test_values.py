@@ -69,7 +69,7 @@ class TestValues:
             found["gain"] = 9.0
             assert _Presets.c_GetPreset("calm") == {"gain": 1.0}
             assert _Presets.c_GetPreset("loud") is None and _Presets.c_GetPreset(None) is None
-            assert _Presets.c_ListPresetIds() == ("calm",) and PresetCatalog.PRESETS == {}
+            assert tuple(_Presets.PRESETS) == ("calm",) and PresetCatalog.PRESETS == {}
         except Exception:
             raise
         finally:

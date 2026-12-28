@@ -137,8 +137,8 @@ class TestCompressorNode:
         """Verify all 6 compressor presets yield strictly monotonic static curves."""
         try:
             lv = np.arange(-70.0, 6.01, 0.25, dtype=np.float64)
-            assert len(CompressorPresetCatalog.c_ListPresetIds()) == 6
-            for pid in CompressorPresetCatalog.c_ListPresetIds():
+            assert len(CompressorPresetCatalog.PRESETS) == 6
+            for pid in CompressorPresetCatalog.PRESETS:
                 preset = CompressorPresetCatalog.c_GetPreset(pid)
                 assert preset is not None
                 profile = CompressorMacroMapper.s_ResolveBasic(
@@ -372,8 +372,8 @@ class TestCompressorNode:
             tel = node.m_get_telemetry()
             silence = DspBaseConstants.SILENCE_DBFS
             assert tel.m_get_execution_time_ns() == 0
-            assert tel.m_get_peak_dbfs() == silence
-            assert tel.m_get_rms_dbfs() == silence
+            assert tel.m_to_dict()[TelemetryKeys.PEAK_DBFS] == silence
+            assert tel.m_to_dict()[TelemetryKeys.RMS_DBFS] == silence
             idle = self.c_Custom(node)
             assert idle[CompressorTelemetryKeys.INPUT_DBFS] == silence
             assert idle[CompressorTelemetryKeys.OUTPUT_DBFS] == silence

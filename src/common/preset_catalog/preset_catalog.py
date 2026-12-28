@@ -20,13 +20,3 @@ class PresetCatalog:
             return None
         finally:
             pass
-
-    @classmethod
-    def c_ListPresetIds(cls) -> tuple[str, ...]:
-        """Return the preset ids in display order."""
-        try:
-            return tuple(cls.PRESETS)
-        except Exception:
-            return ()
-        finally:
-            pass

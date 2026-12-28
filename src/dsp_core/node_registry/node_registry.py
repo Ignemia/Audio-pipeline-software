@@ -46,38 +46,6 @@ class NodeRegistry:
         finally:
             pass
 
-    def m_has(self, node_id: str) -> bool:
-        """Return True when node_id is registered."""
-        try:
-            if not node_id:
-                return False
-            return node_id in self.__m_entries
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_get_meta(self, node_id: str) -> ServiceResult[NodeMeta]:
-        """Return metadata for node_id or an error."""
-        try:
-            if not node_id:
-                return ServiceResult.s_Err(
-                    f"{NodeRegistryConstants.MSG_UNKNOWN}: {node_id}",
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            entry = self.__m_entries.get(node_id)
-            if entry is None:
-                return ServiceResult.s_Err(
-                    f"{NodeRegistryConstants.MSG_UNKNOWN}: {node_id}",
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            meta, _factory = entry
-            return ServiceResult.s_Ok(meta)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Metadata lookup error: {exc}", code=StatusCode.ERROR)
-        finally:
-            pass
-
     def m_list_meta(self) -> tuple[NodeMeta, ...]:
         """Return all metadata in registration order."""
         try:

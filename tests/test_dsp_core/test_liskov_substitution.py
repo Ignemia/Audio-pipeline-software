@@ -35,7 +35,7 @@ class TestLiskovSubstitution:
         """Verify a catalog node implements the AudioNode contract substitutably."""
         try:
             registry = DefaultPipelineCatalog.s_BuildRegistry()
-            meta = registry.m_get_meta(node_id).m_get_data()
+            meta = next((m for m in registry.m_list_meta() if m.m_node_id == node_id), None)
             node = registry.m_create(node_id, RegistryTestConstants.RATE).m_get_data()
             assert meta is not None and node is not None
             assert node.m_get_node_id() == node_id

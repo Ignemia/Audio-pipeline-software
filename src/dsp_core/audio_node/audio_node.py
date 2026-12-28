@@ -89,19 +89,6 @@ class AudioNode(ABC):
         finally:
             pass
 
-    def m_set_implementation_status(self, status: NodeImplementationStatus) -> bool:
-        """Update node implementation status classification."""
-        try:
-            if status is None:
-                return False
-            self.m_implementation_status = status
-            self.m_bump_param_version()
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_get_param_version(self) -> int:
         """Return monotonic parameter version used for O(1) shadow clone sync."""
         try:
