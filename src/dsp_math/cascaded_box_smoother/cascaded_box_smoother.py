@@ -88,7 +88,7 @@ class CascadedBoxSmoother:
                 rem -= sub_span
                 box_len = sub_span + 1
                 lens.append(box_len)
-                histories.append(np.zeros(max(0, box_len - 1), dtype=np.int64))
+                histories.append(np.zeros(box_len - 1, dtype=np.int64))
             self.__m_box_lens = tuple(lens)
             self.__m_histories_i64 = histories
             self.__m_ensure_scratch(self.__m_capacity)
@@ -168,8 +168,7 @@ class CascadedBoxSmoother:
             init_val = max(self.MIN_INPUT_VAL, min(self.MAX_INPUT_VAL, init_val))
             q_init = round(init_val * float(self.FIXED_SCALE))
             for hist in self.__m_histories_i64:
-                if hist.shape[0] > 0:
-                    hist.fill(q_init)
+                hist.fill(q_init)
             return True
         except Exception:
             return False

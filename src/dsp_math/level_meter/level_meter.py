@@ -88,8 +88,6 @@ class LevelMeter:
     ) -> float:
         """Peak expressed in dBFS clamped above floor_db cleanly."""
         try:
-            if samples is None or samples.size == 0:
-                return float(floor_db)
             return DspUnitConverter.s_LinearToDb(LevelMeter.s_Peak(samples), floor_db)
         except Exception:
             return float(floor_db)
@@ -104,8 +102,6 @@ class LevelMeter:
     ) -> float:
         """RMS expressed in dBFS using the shared converter."""
         try:
-            if samples is None or samples.size == 0:
-                return float(floor_db)
             return DspUnitConverter.s_LinearToDb(LevelMeter.s_Rms(samples, dtype), floor_db)
         except Exception:
             return float(floor_db)

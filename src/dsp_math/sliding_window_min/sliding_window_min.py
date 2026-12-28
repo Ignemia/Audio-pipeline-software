@@ -195,9 +195,8 @@ class SlidingWindowMin:
     def m_reset(self) -> bool:
         """Clear carried history and monotonic deque back to +inf sentinel state."""
         try:
-            if self.__m_hist.shape[0] > 0:
-                self.__m_hist.fill(self.HISTORY_FILL)
-                self.__m_scalar_ring.fill(self.HISTORY_FILL)
+            self.__m_hist.fill(self.HISTORY_FILL)
+            self.__m_scalar_ring.fill(self.HISTORY_FILL)
             self.__m_ring_pos = 0
             self.__m_head = 0
             self.__m_tail = 0

@@ -162,16 +162,11 @@ class KWeightingLoudnessMeter:
                 self.__m_ring_pos = (pos + count) % win
             denom = float(win) * float(self.ENERGY_SCALE)
             mean_sq = float(self.__m_running_sum_i64) / denom
-            if mean_sq <= DspPrimitiveConstants.EPSILON:
-                self.__m_momentary_lufs = self.MIN_LUFS_DB
-            else:
-                raw_lufs = (
-                    DspUnitConverter.s_PowerRatioToDb(
-                        mean_sq, min_ratio=DspPrimitiveConstants.EPSILON
-                    )
-                    + self.LUFS_OFFSET_DB
-                )
-                self.__m_momentary_lufs = max(self.MIN_LUFS_DB, min(self.MAX_LUFS_DB, raw_lufs))
+            raw_lufs = (
+                DspUnitConverter.s_PowerRatioToDb(mean_sq, min_ratio=DspPrimitiveConstants.EPSILON)
+                + self.LUFS_OFFSET_DB
+            )
+            self.__m_momentary_lufs = max(self.MIN_LUFS_DB, min(self.MAX_LUFS_DB, raw_lufs))
             return self.__m_momentary_lufs
         except Exception as exc:
             raise RuntimeError("KWeightingLoudnessMeter.m_process_block failed") from exc
@@ -191,8 +186,7 @@ class KWeightingLoudnessMeter:
         """Reset K-weighting DF2T states, energy ring, and momentary readout."""
         try:
             self.__m_cascade.m_reset()
-            if self.__m_ring_sq_i64.shape[0] > 0:
-                self.__m_ring_sq_i64.fill(0)
+            self.__m_ring_sq_i64.fill(0)
             self.__m_ring_pos = 0
             self.__m_running_sum_i64 = 0
             self.__m_momentary_lufs = self.MIN_LUFS_DB

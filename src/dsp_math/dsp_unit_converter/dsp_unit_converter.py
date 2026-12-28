@@ -144,12 +144,10 @@ class DspUnitConverter:
             src_view = src[:n]
             dst_view = dst[:n]
             finite_mask = np.isfinite(src_view)
-            if bool(np.all(finite_mask)):
-                np.copyto(dst_view, src_view, casting="unsafe")
-                return 0
             scrubbed = n - int(np.count_nonzero(finite_mask))
             np.copyto(dst_view, src_view, casting="unsafe")
-            dst_view[~finite_mask] = DspConstants.ZERO
+            if scrubbed:
+                dst_view[~finite_mask] = DspConstants.ZERO
             return scrubbed
         except Exception:
             return 0
