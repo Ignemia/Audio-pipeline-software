@@ -120,7 +120,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
       const delay = num(s.delayComp);
       return {
         badge: 'AUX REF',
-        badgeClass: 'ra-badge-anc',
+        badgeClass: '',
         rows: [
           { label: 'Device:', value: `${dev.split(' ')[0]} ${dev.split(' ')[1] || ''}`, id: 'stat-ancin-dev' },
           { label: 'Distance Delay:', value: `${fixed(delay)} ms`, extra: ` (~${Math.round(delay * 34.3)}cm)`, id: 'stat-ancin-delay' },
@@ -131,7 +131,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
     case 'anc_filter':
       return {
         badge: '2-IN · 1-OUT',
-        badgeClass: 'ra-badge-anc-filter',
+        badgeClass: '',
         rows: [
           { label: 'Inputs:', value: 'Main + Ref', color: 'var(--status-amber)' },
           { label: 'Cancellation:', value: `${fixed(num(s.depthDb))} dB`, id: 'stat-anc-depth' },

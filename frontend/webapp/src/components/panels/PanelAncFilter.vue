@@ -28,7 +28,7 @@ function onStrength(ev: Event): void {
         </div>
         <div class="ra-anc-flow-math">−</div>
         <div class="ra-anc-flow-in ra-anc-in">
-          <span class="ra-anc-flow-badge ra-badge-anc">{{ adv ? 'CH 2' : 'INPUT 2' }}</span>
+          <span class="ra-anc-flow-badge">{{ adv ? 'CH 2' : 'INPUT 2' }}</span>
           <span class="ra-anc-flow-title">{{ adv ? 'Noise Reference' : 'ANC Aux Mic' }}</span>
           <span class="ra-anc-flow-desc">{{ adv ? 'd(t) Signal' : 'Ambient Noise Reference' }}</span>
         </div>
