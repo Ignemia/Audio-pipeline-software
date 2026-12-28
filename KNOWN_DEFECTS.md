@@ -11,7 +11,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 | Input Gain (`trim`) | Status | Milestone / Date | Live Verification Summary |
 | :---: | :--- | :--- | :--- |
 | **`-8.0 dB`** | ✅ Baseline | **M09** (2026-11-29) | Initial pre-gate/pre-ASRC ceiling before ambient self-oscillation on open speakers (`KD-001`) |
-| **`-6.0 dB`** | ✅ **Achieved** | **M11.2 Step 1 (`511dcb8`)** (2026-12-02) | Verified live after event-driven WASAPI loopback + Silent Render Keeper + Adriaensen DLL/PI + Smith-Gossett ASRC (`+2.0 dB` live stability headroom over M09 baseline) |
+| **`-6.0 dB`** | ✅ **Achieved** | **M11.2 Step 1 (`34eaa223`)** (2026-12-02) | Verified live after event-driven WASAPI loopback + Silent Render Keeper + Adriaensen DLL/PI + Smith-Gossett ASRC (`+2.0 dB` live stability headroom over M09 baseline) |
 | **`0.0 dB`** | 🧪 **Impl. · Pending Live Check** | **M11.2 Steps 2–4** (2026-12-02) | `DelayLockSupervisor` adaptive re-unlock + 5-criteria emergency howl override + WebRTC `NonLinearEstimate` RES fallback implemented & automated-verified; ready for live speaker check |
 | **`+10.0 dB`** | 🚀 **Stretch Target** | **Future High-Gain Hardening** | Target stable open-speaker echo cancellation even at `+10.0 dB` boosted mic trim |
 
@@ -300,7 +300,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 ### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above Stable Input Gain Ceiling (`input -> aec`)
 
 - **Status**: `Resolved` (code complete and automatically verified 2026-12-12 in M11.2 Steps 1–4; live `-6.0 dB` verified; the live `0.0 dB` / `+10 dB` speaker check is in `BACKLOG.md`, as `KD-005` did with TC26)
-- **Severity**: `Medium` (Stable up to `-6.0 dB` live after Step 1 `511dcb8`; Steps 2–4 implemented & verified across continuous `DOUBLE_TALK` shift, howl override, and fallback RES tests)
+- **Severity**: `Medium` (Stable up to `-6.0 dB` live after Step 1 `34eaa223`; Steps 2–4 implemented & verified across continuous `DOUBLE_TALK` shift, howl override, and fallback RES tests)
 - **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `MicInputNode` (`src/dsp_nodes/mic_input/mic_input_node/mic_input_node.py` / `src/dsp_nodes/virtual_output/virtual_output_node/virtual_output_node.py`) + Live Browser/Speaker Monitor (`Mic Input -> Echo Cancellation -> Monitor`)
 - **Reported During**: Milestone 09 Manual Live Hardware Verification (2026-11-29)
 
@@ -326,7 +326,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
    - Added 4th-order `250 Hz` HPF + 2nd-order `4,500 Hz` LPF voice-band sidechain, `15.0 ms` RMS smoothing, `12 × 200 ms` stationarity-gated Min-Stats anti-latch margin guard, and non-blocking `POST /api/nodes/gate/calibrate` P95 room-floor calibration in `src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`.
    - Added Cohen & Berdugo (2002) MCRA stationary-noise-transparent dereverb and DTD-gated narrowband howl suppressor in `src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`.
 2. **Milestone 11.2 (`Loopback Clock Sync & AEC Hardening` — Step 1 Verified Live @ `-6.0 dB`; Steps 2–4 Targeting `0.0 dB` / `+10.0 dB`)**:
-   - **Step 1 (`511dcb8`, Implemented & Verified Live)**: Replaced sleep-jittered loopback polling with event-driven WASAPI capture + Silent Render Keeper + Adriaensen QPC DLL/PI controller + Smith-Gossett ASRC (`src/dsp_math/`, `src/audio/loopback_reference_service/loopback_reference_service.py`), lifting clean live speaker echo handling from `-8.0 dB` to **`-6.0 dB`** input gain (`trim`).
+   - **Step 1 (`34eaa223`, Implemented & Verified Live)**: Replaced sleep-jittered loopback polling with event-driven WASAPI capture + Silent Render Keeper + Adriaensen QPC DLL/PI controller + Smith-Gossett ASRC (`src/dsp_math/`, `src/audio/loopback_reference_service/loopback_reference_service.py`), lifting clean live speaker echo handling from `-8.0 dB` to **`-6.0 dB`** input gain (`trim`).
    - **Steps 2–4 (Implemented · Automated Verified, Pending Live `0.0 dB` Check)**: Step 2 (`DelayLockSupervisor` adaptive re-unlock in `src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py` & `bulk_delay_estimator.py`) + Step 3 (5-criteria DTD-independent emergency howl override in `closed_loop_howl_suppressor.py` & render-envelope RES fallback in `spectral_post_filter_service.py`) + Step 4 (`KD-003` shadow reset, set-based Schema V3 `_matches_topology()`, and DIP-clean per-node `peak_dbfs`/`rms_dbfs`).
 
 ---
@@ -334,14 +334,14 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 ### `KD-002` — Live Monitor Into Audible Speakers Causes Cleaned Vocals to Feedback-Loop Onto Themselves
 
 - **Status**: `Resolved` (code complete and automatically verified 2026-12-12 in M11.2 Steps 1–4; live `-6.0 dB` verified; the live `0.0 dB` / `+10 dB` speaker check is in `BACKLOG.md`)
-- **Severity**: `Medium` (Echo handled live up to `-6.0 dB` input trim after `511dcb8`; Steps 2–4 targeting `0.0 dB` unity trim implemented & verified in offline suite)
+- **Severity**: `Medium` (Echo handled live up to `-6.0 dB` input trim after `34eaa223`; Steps 2–4 targeting `0.0 dB` unity trim implemented & verified in offline suite)
 - **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) + `LoopbackReferenceService` (`src/audio/loopback_reference_service/loopback_reference_service.py`) + browser monitor playback (`frontend/webapp/src/audio/MonitorRingWorklet.ts`, `frontend/webapp/src/workstation/wsMonitorOutput.ts`; originally `design/mockup/mockup.js`)
 - **Reported During**: Post-Milestone 11 Live Monitor & Speaker Feedback Hardware Testing (2026-12-01)
 
 #### Observed Behavior
 - When **live Monitor** is enabled and routed to desktop speakers that are audible to the microphone (`Mic Input -> Noise Gate -> Echo Cancellation -> Output -> Browser Monitor -> Speakers -> Mic`), speaking into the microphone causes the **cleaned vocal output** playing from the speakers to be picked back up by the microphone and **feedback-loop onto itself** (audible echo/re-circulation on top of live speech).
 - During **Dual-Track A/B Recording** (`⏺ Rec Solo A/B`), live browser monitoring was automatically muted so no feedback loop occurred, causing live monitor output and recorded output to sound noticeably different when using open speakers. **Since Task 21-002A (D6, 2026-12-08) the monitor keeps playing while recording**, so on open speakers the take now contains the same echo the monitor produces. Use headphones (or the server monitor on a headset) while recording until this defect is closed.
-- Commit `2aa4654` fixed the 100% false-DTD freeze under positive mic trim (`+5 dB`) and the 128-sample DTD coherence lag, significantly improving stability and preventing runaway full-scale howling, but live vocal self-monitoring over audible speakers still exhibits residual vocal feedback-looping.
+- Commit `78fbf951` fixed the 100% false-DTD freeze under positive mic trim (`+5 dB`) and the 128-sample DTD coherence lag, significantly improving stability and preventing runaway full-scale howling, but live vocal self-monitoring over audible speakers still exhibits residual vocal feedback-looping.
 
 #### Technical Root-Cause Hypotheses
 1. **Self-Monitoring Round-Trip Latency & Closed-Loop Vocal Recirculation**:
@@ -361,7 +361,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
    - Replaced binary shadow freeze with **Valin (2007)** continuous per-bin error-normalized NLMS step, upgraded RES to **WebRTC AEC3** subtractive Wiener filtering, added active-tail non-destructive `BulkDelayEstimator` lock hysteresis + DTD re-lock freeze, and added DTD-gated `ClosedLoopHowlSuppressor` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`).
    - Promoted canonical `input -> aec -> gate -> ... -> output` default topology (`Schema V3`), tightened HTTP monitor streaming (`512 -> 256` frames, `2 ms` poll) and `MonitorRingProcessor` (`1536/6144/2048 -> 768/3072/1024`), and added `keepAecOnMonitor` Solo-Audition AEC Guard in `design/mockup/mockup.js`.
 2. **Milestone 11.2 (Step 1 Live `-6.0 dB` Verified → Steps 2–4 Targeting `0.0 dB` & `+10.0 dB`)**:
-   - Step 1 (`511dcb8`) stabilized loopback timing (`event_driven=True`, QPC DLL/PI, Smith-Gossett ASRC), enabling clean live echo cancellation at `-6.0 dB` `MicInputNode` trim.
+   - Step 1 (`34eaa223`) stabilized loopback timing (`event_driven=True`, QPC DLL/PI, Smith-Gossett ASRC), enabling clean live echo cancellation at `-6.0 dB` `MicInputNode` trim.
    - Steps 2–3 target unity `0.0 dB` input trim live on speakers, with `+10.0 dB` tracked as our future high-gain stretch target.
 
 ---
@@ -412,7 +412,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - **Hydration failures are surfaced (finding 7)**: `StateStoreConstants.NODE_APPLY_TIMEOUT_S = 2.0` bounds every executor call in `hydrate_runtime`; a failure returns `nodes_applied=false` and `PUT /api/settings` / `POST /api/settings/reset` answer HTTP 500 (the document stays persisted so the client can retry). `tests/test_api/test_settings_hydration_failure_api.py`.
 - **Limiter `reactionMode` is a preset (finding 8)**: timing defaults apply only when the mode changes; a full-state echo no longer blocks them (dossier `limiter_node_validation.md` §5). Residual: a mode change carrying timing identical to the current timing is treated as an echo.
 - **Compressor reset and upward detector (finding 9)**: `CompressorNode.reset()` calls `super().reset()` and republishes idle meters; the upward RMS detector now tracks the sidechain every block, removing a late whisper lift of up to `7.1 dB` at `100 ms` after a toggle (dossier `compressor_node_validation.md` §5).
-- **Failing-node containment (finding 10)**: `AudioNode.process` contains node exceptions (limiter falls back to a hard clamp at full scale, others pass through), a per-node circuit breaker trips after `8` consecutive failures, and `GET /api/state` keeps `dsp_errors` and adds `dsp_health`. Before this a deterministic node fault dropped about `950` blocks per second while the engine reported `RUNNING`. `tests/test_dsp_core/test_node_fault_containment.py`, `tests/test_audio/test_engine_fault_containment.py`, `tests/test_api/test_dsp_health_api.py`. The `dsp_health` display shipped in M12 Task 12-002B Part B (`8433e63`, `PanelComp`/`PanelLimiter` health UI); this residual is closed.
+- **Failing-node containment (finding 10)**: `AudioNode.process` contains node exceptions (limiter falls back to a hard clamp at full scale, others pass through), a per-node circuit breaker trips after `8` consecutive failures, and `GET /api/state` keeps `dsp_errors` and adds `dsp_health`. Before this a deterministic node fault dropped about `950` blocks per second while the engine reported `RUNNING`. `tests/test_dsp_core/test_node_fault_containment.py`, `tests/test_audio/test_engine_fault_containment.py`, `tests/test_api/test_dsp_health_api.py`. The `dsp_health` display shipped in M12 Task 12-002B Part B (`f4fb30c6`, `PanelComp`/`PanelLimiter` health UI); this residual is closed.
 - **Residuals closed by Task 12-003 (2026-12-12)** ([`docs/plans/m12_003_kd004_residual_plan.md`](./docs/plans/m12_003_kd004_residual_plan.md)):
   - **Batch pre-validation (residual 1, fixed)**: root cause was that the base `AudioNode.m_validate_parameter` accepts every key, so nodes without an override got no pre-validation. `NoiseGateNode` and `EchoCancellationNode` now pre-validate through side-effect-free `Gate_Parse_Param` / `Aec_Parse_Param`, which their setters reuse. The new contract test also caught `MicInputNode` and `VirtualOutputNode` (no pre-validation either); they now pre-validate through new `GainStage.m_validate_gain_db` / `m_validate_smooth_ms` and `CeilingCap.m_validate_cap_db`. A rejected batch now applies nothing, bumps no version and resets nothing, with no snapshot restore needed. Standing gate for every implemented node: `tests/test_dsp/test_parameter_batch_atomicity_contract.py` (a new node without a contract row fails).
   - **Limiter `reactionMode` echo heuristic (residual 2, accepted)**: kept as a documented limitation (user decision 2026-12-10): a mode change carrying timing identical to the current timing is treated as an echo.
@@ -664,7 +664,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - **Status**: `Resolved` (fix implemented 2026-12-12; the live re-test on the workbench PC, Test Case 8 at `512`, then `1024` or `2048`, is in `BACKLOG.md`)
 - **Severity**: `High` (about 29% of mic audio was dropped before recording or audition, so every take was unusable on the affected PC)
 - **Component**: `BufferSizePreset` (`src/audio/enums.py`), `AudioEngineService` input ring (`src/audio/audio_engine_service/`), `DeviceDiscoveryService` / `AudioDeviceInfo` (`src/audio/`), `EngineControlController` (`src/api/engine_control_controller/`), `SettingsRuntimeHydrator` (`src/config/settings_runtime_hydrator/`), `GlobalSettingsModal.vue` (`frontend/webapp/src/components/`)
-- **Reported During**: Workbench PC live run (HyperX QuadCast, Windows 11, Ryzen 5 4600G, Python 3.11.9, `origin/main` `0d93de4`, 2026-12-10)
+- **Reported During**: Workbench PC live run (HyperX QuadCast, Windows 11, Ryzen 5 4600G, Python 3.11.9, `origin/main` `3eed8de7`, 2026-12-10)
 
 #### Observed Behavior
 - The mic sounded clean in Teams and in the Windows "Listen to this device" test. In Simply Voice it had a harsh hum or buzz, like faulty wiring, plus rhythmic crackle and choppy speech.
@@ -681,7 +681,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Rings now scale with block size so that large blocks cannot overrun or deadlock: `in_ring = max(4096, 4 × block)`, hardware output `32768` at `8192`, browser monitor `32768`, loopback `65536`, and `MonitorRingWorklet` `65536`.
 - When the input device changes, the app applies that microphone's recommended buffer size, taken from its PortAudio input latency via `BufferSizePreset.s_ForLatency` (a 10 ms WASAPI mic gets `512`). This happens on `PUT /api/global` without an explicit `buffer`, in the Settings and Mic Input pickers, and on a fresh install. A manual choice always takes precedence afterwards.
 - Tests: `tests/test_audio/test_buffer_size_presets.py` and `tests/integration/test_buffer_size_auto_match_integration.py`. The integration test runs the full default chain at `512` and `8192` and checks for zero overruns.
-- **Landing note**: the fix was first committed on 2026-12-10 as `e85f58f` on the local worktree branch `feat/buffer-size-slider`. It was never merged or pushed, so the workbench PC still had only the 3 old options after pulling. On 2026-12-12 the commit was rebased onto `main` with regenerated deck data and webapp build, and then pushed.
+- **Landing note**: the fix was first committed on 2026-12-10 on the local worktree branch `feat/buffer-size-slider`. It was never merged or pushed, so the workbench PC still had only the 3 old options after pulling. On 2026-12-12 the commit was rebased onto `main` with regenerated deck data and webapp build, and then pushed (`5d80212d`).
 
 ### `KD-016` — Speech Gate Silently Runs the Loudness Heuristic When the Silero Model Is Missing
 
@@ -834,7 +834,7 @@ All three break criterion 2, because room noise at whisper level then passes too
 - **Severity**: `High` (F1 weakened the last output stage; F4 and F5 allowed two writers of live DSP state)
 - **Component**: `VirtualOutputNode`, `MicInputNode`, `SettingsRuntimeHydrator`, `WorkerCommandExecutor`,
   `AudioEngineService`, `PipelineFaultSummary`, `PeakLimiterNode`
-- **Reported During**: Code review of `664dc64`, 2026-12-13
+- **Reported During**: Code review of `bde46e03`, 2026-12-13
 
 Twelve findings (F1-F12) with the fix plan: [`docs/reviews/m12_code_review_2026-12-13.md`](./docs/reviews/m12_code_review_2026-12-13.md).
 

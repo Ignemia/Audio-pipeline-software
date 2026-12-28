@@ -412,7 +412,7 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 - **Automatic reconnect**: `OutputReconnectSupervisor` re-opens failed or stopped sinks every 2 s, backing off to 30 s. A device first plugged in after startup still needs a restart (`KD-007`).
 - **Tests**: T-ORR-01 – T-ORR-06 (`test_output_routing_robustness.py`, `test_output_reconnect_supervisor.py`).
 
-## M21 · Review fixes for ce19043 (2026-12-10)
+## M21 · Review fixes for 1bc5da44 (2026-12-10)
 
 - **Stream service**: a status read no longer closes a stream (a stop is confirmed over 2 reconnect checks); the hard-skip limit is clamped below the ring capacity so pushes of 2048+ samples still trim instead of overrunning; a buffer-size change re-targets the output fill on the next apply; the status exposes `retryable` (T-HOS-14 – T-HOS-20).
 - **Reconnect shutdown**: the supervisor keeps its thread until it exits and never starts a second one beside it; `OutputRoutingController.m_shutdown` closes the sinks under the write gate, so no reconnect pass or routing write re-opens a sink after shutdown (T-ORR-07 – T-ORR-09). Backoff docstrings now state that the wait doubles after any pass with attempts.
@@ -440,14 +440,14 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 - **Specs & registers**: DSP/ARCHITECTURE/GUI specifications, KNOWN_DEFECTS and MANUAL_TESTING_PLAN (Test Cases 21–23, test count 698/11) brought in line with the code; SSE streams documented as planned, not existing.
 - **Docs deck tooling**: roadmap status parser (yellow marker = in progress, no 12-item cap), `--verify` also checks `milestones.json`/`phases.json` against the POC plan and the `docs/plans/deck_data` copy, stricter `PlanDataValidator`, several plans per milestone with task chips in the Plan tab.
 
-## M13 · Neural Speech Gate `speech_gate` — implemented 2026-12-06..08 (commits 17d8359, 6a858fb, 585e8b3)
+## M13 · Neural Speech Gate `speech_gate` — implemented 2026-12-06..08 (commits 810f3923, a6976580, 33a93314)
 
 - **Node**: Silero v5 ONNX and heuristic runners on an async worker, probability smoother, 5-state gate with click-free fades, default-chain placement after `hpf`, webapp panel with live card; model is fetched, never bundled.
 - **13-001b**: minimum voice level (`minLevelDb` −50 dBFS, 6 dB hysteresis), close delay, input level meter, Minimum Speech Time (`onsetMs`).
 - **13-001c**: onset protection — gate lookahead 0–50 ms (chain default 20), speech-gate lookahead 20–4000 ms (default 120); latency budget 80–160 ms.
 - **Later built**: health/model API (13-001d), own CNN runtime and toolchain (13-002) and the multi-client hook (13-003) landed 2026-12-17 (see Unreleased).
 
-## M06 · Task 6-004: monitor output device selection (commit e96452e)
+## M06 · Task 6-004: monitor output device selection (commit a6ca8535)
 
 - Webapp monitor output routing (`setSinkId`) fixing KD-006; live check (Test Case 19) and code review pending.
 
@@ -478,8 +478,8 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 | :--- | :--- |
 | **Tag** | `v0.1.0-rc` — display **"POC - 0.1.0-RC - PRE-ALPHA"** |
 | **Date** | 2026-12-04 |
-| **Baseline** | `main` @ `7fdac30` · package `resonant-audio` `0.1.0` · settings `schema_version` **4** |
-| **History** | 98 commits (85 non-merge) since `368fbe1` (2026-11-03) |
+| **Baseline** | `main` @ `aaa5c611` · package `resonant-audio` `0.1.0` · settings `schema_version` **4** |
+| **History** | 98 commits (85 non-merge) since `5dfe4593` (2026-11-03) |
 | **Automated** | **522 / 522** tests · 19 smoke · 4 integration · 7 architecture guards · 84 golden arrays |
 | **Static** | Ruff `0` · Pyrefly `0 errors / 0 warnings` (pre-commit, GitLab CI, Docker) · `node --check mockup.js` clean |
 | **Manual** | `MANUAL_TESTING_PLAN.md` TC1–TC13 + TC16 + TC17 live-verified on hardware; TC14/TC15 and the KD re-tests open |
@@ -519,7 +519,7 @@ later AI-generated code could be reviewed by structure rather than by reading ev
 **Verified by:** package-import smoke tests, subclass-enforcement and bypass tests, black-box parameter tests.
 
 **Plan deviation:** the original M01 promised `pytest`/`ruff`/`mypy`; the enforced type gate later became
-**Ruff + Pyrefly** (`395e578`, `9c83524`), and the flat `src/dsp/` tree planned here was later dismantled into
+**Ruff + Pyrefly** (`71437af8`, `93ebdc1f`), and the flat `src/dsp/` tree planned here was later dismantled into
 the layered library set (M12-era S0–S4 track). The original "M01" also carried no architecture-guard idea at
 all — those tests arrived with the refactor.
 
@@ -543,7 +543,7 @@ manual TC2 (CLI help), TC3 (launch + browser render), TC5 (path traversal reject
 & Dark DAW Theme"* built on **Dear PyGui** (`src/ui/app.py`, `theme.py`), with M03 = `dpg.add_node_editor`
 canvas and M04 = settings modal + inspector dock. All four of those native-GUI milestones were replaced by
 one web-bridge milestone; the HTML mockup that had been a design artifact became the real front-end
-(`d3ab51f` → `c66da4c`).
+(`beb588c8` → `0c245a92`).
 
 **Unlocked capability:** open a browser and manipulate the pipeline that a Python process is running — the
 foundation for every live test in the rest of the plan.
@@ -562,7 +562,7 @@ foundation for every live test in the rest of the plan.
 **Verified by:** roundtrip serialization, bounds clamping, migration and future-version guards, first-boot
 defaults, atomic `.bak` rotation, corrupt-primary recovery, path priority, concurrent writes, mode-propagation
 and debounce coalescing, unplugged-mic fallback, end-to-end HTTP restart persistence, reset-to-defaults, 400
-handling (TC4-001 suite; `tests/test_config` **80 tests** observed on `main` @ `7fdac30` — **42** at M03's close,
+handling (TC4-001 suite; `tests/test_config` **80 tests** observed on `main` @ `aaa5c611` — **42** at M03's close,
 plus the **38** config-side tests Task 21-001A added in §1.15).
 
 **Plan deviation:** the original plan had *no* settings-persistence milestone — only "Graph Topology & Preset
@@ -582,7 +582,7 @@ latency, gate state, compressor gain reduction and limiter true-peak/headroom, s
 telemetry queue.
 
 **Not shipped:** `TelemetryStreamService` and the SSE endpoint `GET /api/telemetry/stream` (Task 4-001 is in
-Plan Review; deck `docs/plans/m04_telemetry_stream_plan.html` added 2026-12-04 `ae89d36`), and Task 4-002 —
+Plan Review; deck `docs/plans/m04_telemetry_stream_plan.html` added 2026-12-04 `f5b21ddc`), and Task 4-002 —
 pointing the mockup visualizers at real packets instead of synthetic values at 30–60 FPS. The 2048-FFT RTA bin
 stream is coupled to M15 and is therefore absent.
 
@@ -726,13 +726,13 @@ feedback was the live pain, and its slope set widened to 4 (6/12/18/24) when the
 **Had to prove:** silence the room without eating the voice, and do it while echo cancellation depends on what
 the gate sees.
 
-**Shipped (M11, `6d83217`):** `src/dsp_nodes/gate/` — Basic mode (`thresh`, `floor`, 6.0 dB auto-hysteresis,
+**Shipped (M11, `828fc55f`):** `src/dsp_nodes/gate/` — Basic mode (`thresh`, `floor`, 6.0 dB auto-hysteresis,
 RMS detection) and Advanced 5-state machine (`CLOSED → ATTACK → OPEN → HOLD → RELEASE`, `closeThresh`,
 `attack`, `hold`, `release`, RMS/Peak `detectMode`), `PUT /api/nodes/gate`, live gate-state + dual-threshold
 envelope streaming into the popup bar, generalized remove-bridge / rank-ordered re-add splice, Schema **V1 → V2**
 migration, lazy loopback arming, and upstream-gate weight preservation inside the canceller.
 
-**Shipped (M11.1, `5b63956`):** `GateSidechainFilter` (4th-order 250 Hz HPF + 2nd-order 4.5 kHz LPF), 15 ms RMS
+**Shipped (M11.1, `8b874d52`):** `GateSidechainFilter` (4th-order 250 Hz HPF + 2nd-order 4.5 kHz LPF), 15 ms RMS
 smoothing, `AmbientNoiseFloorTracker` with `12 × 200 ms` stationarity-gated Min-Stats anti-latch margin,
 non-blocking P95 room calibration through `POST /api/nodes/gate/calibrate`, Valin (2007) continuous per-bin
 error-normalized NLMS step replacing the binary shadow freeze, WebRTC-AEC3-style subtractive RES upgrade,
@@ -741,9 +741,9 @@ active-tail GCC-PHAT lock hysteresis, **Schema V3 reversing the chain to `input 
 monitor-ring tightening (512 → 256 HTTP frames, 2 ms poll; Worklet 1536/6144/2048 → 768/3072/1024),
 `keepAecOnMonitor` solo-audition guard, and honest AEC/gate UI. `163 / 163`.
 
-**Shipped (M11.2):** Step 1 (`511dcb8`, **live-verified at `-6.0 dB` trim**) — event-driven WASAPI capture +
+**Shipped (M11.2):** Step 1 (`34eaa223`, **live-verified at `-6.0 dB` trim**) — event-driven WASAPI capture +
 Silent Render Keeper + Adriaensen QPC DLL/PI clock controller + Smith-Gossett ASRC, lifting clean open-speaker
-echo handling from `-8.0 dB` to `-6.0 dB`. Steps 2–4 (`e3d8326`, automated-verified, live `0.0 dB` check open) —
+echo handling from `-8.0 dB` to `-6.0 dB`. Steps 2–4 (`ab54b088`, automated-verified, live `0.0 dB` check open) —
 `DelayLockSupervisor` adaptive re-unlock under continuous double-talk, 5-criteria DTD-independent emergency howl
 override with render-envelope RES fallback, `KD-003` shadow reset, set-based Schema V3 topology matching, DIP-clean
 per-node `peak_dbfs`/`rms_dbfs`.
@@ -762,7 +762,7 @@ original Basic/Advanced task never contemplated.
 **Had to prove:** one milestone can both lift whispers and clamp screams without introducing artifacts, and the
 app can stay stable while a human drags those controls live.
 
-**Shipped (Task 12-000, `fe55b50`):** `src/dsp_math/` dynamics primitives — `db_to_linear_into`,
+**Shipped (Task 12-000, `fa0dcdf9`):** `src/dsp_math/` dynamics primitives — `db_to_linear_into`,
 `SlidingWindowMin` (van Herk-Gil-Werman `minimum_filter1d` fast path + Lemire O(1) monotonic deque),
 `CascadedBoxSmoother` (drift-free `int64` `1 << 32` + vectorized `cumsum`, K=3 box FIR), `TruePeakOversampler`
 (unmodified normative **ITU-R BS.1770-4/5** Table 3 48-tap 4-phase polyphase FIR, aligned `|x[n-6]|` impulse
@@ -771,7 +771,7 @@ arbitrary rates, 400 ms momentary LUFS), and the reserved `SafetyLimiter` (`src/
 Signalsmith-style 4-stage zero-overshoot brickwall with slow-charging dual-stage PDR and no hard clipping.
 `317 / 317`.
 
-**Shipped (Task 12-001, `5d10170`):** `src/dsp_nodes/compressor/` one-class-per-file package —
+**Shipped (Task 12-001, `af115d6b`):** `src/dsp_nodes/compressor/` one-class-per-file package —
 `CompressorNode`, `SoftKneeGainComputer` ($C^1$ quadratic knee), `CompressorBallisticsSmoother`,
 `CompressorSidechainFilter` (100 Hz 2nd-order Butterworth), `CompressorLevelDetector` (10 ms causal `lfilter`
 RMS/peak downward + 28 ms three-zone upward), `CompressorMacroMapper` ("Boost Whispers" / "Limit Yells" with
@@ -779,12 +779,12 @@ target-volume pills), `EffectiveCompressorProfile`, `CompressorPresetCatalog` (6
 allow-listed `keys.py`/`modes.py`, guarded CLI `__init__.py`; `-60…-50 dBFS` raised-cosine silence taper,
 `80/10 ms` Basic-mode safety ballistics, momentary LUFS telemetry. `325 / 325`.
 
-**Shipped (Task 12-002, `0d63b87`):** `src/dsp_nodes/limiter/` — `PeakLimiterNode` composing `SafetyLimiter` +
+**Shipped (Task 12-002, `d3fa0275`):** `src/dsp_nodes/limiter/` — `PeakLimiterNode` composing `SafetyLimiter` +
 `HeadroomMeter`, `-12…0 dBTP` ceilings (`-1.0` default), 5 calibrated presets (`gamer_scream`,
 `opus_discord_safe`, `headphone_safe`, `broadcast_master`, `loud_max`), batch-safe preset timing, true-peak +
 headroom telemetry. `330 / 330`.
 
-**Shipped (Task 12-002B, `6969ee7`/`e036961`/`5142766`/`8433e63`/`62800a3`/`6b12047`):** catalog unlock of
+**Shipped (Task 12-002B, `da6b92af`/`596b0506`/`5142766`/`f4fb30c6`/`39b280b3`/`f2910345`):** catalog unlock of
 `comp` + `limiter`, **Schema V3 → V4** migration to `input → aec → gate → comp → limiter → output` (idempotent,
 untouched-legacy param refresh, V3 backup kept), `LayoutRules` + `COMP_NAMES`/`LIMITER_NAMES` allow-lists,
 the single-writer `INodeCommandExecutor` family, per-block worker exception guard, fault containment + circuit
@@ -836,7 +836,7 @@ and without the SSE fan-out pattern it forces external integrations to poll.
 ### 1.14 Cross-cutting: the S0–S4 DSP library-set refactor 🟢
 
 Not a milestone in either plan, but it changed what "implemented" means. On `refactor/dsp-library-set`
-(`f2a959d`, closed out `ae572a7`): **S0** golden vectors (`tests/golden/`) recorded *before* touching code;
+(`0615e98a`, closed out `e93b0e7b`): **S0** golden vectors (`tests/golden/`) recorded *before* touching code;
 **S1/S1.1/S1.2** `DspConstants`, one package per node under `src/dsp_nodes/<node>/`, the `src/dsp_cli/` runner;
 **S2** the `dsp_math` library (LevelMeter, OnePoleSmoother, FftEngine, WindowFactory, BiquadDesigner,
 SubWindowMinimum, primitives, resampler); **S3** `src/dsp_core/` contracts + `ICalibratable` / `ILoopbackConsumer`
@@ -853,7 +853,7 @@ refactor.
 no way onto another machine except re-tuning it by hand, and the one writable surface — `PUT /api/settings` — is
 strictly all-or-nothing and carries desktop window state with it.
 
-**Shipped** (`7fdac30`, 2026-12-04) — four host-layer modules, two routes, and the GUI to drive them:
+**Shipped** (`aaa5c611`, 2026-12-04) — four host-layer modules, two routes, and the GUI to drive them:
 - `src/config/export_service.py` — `SettingsExportService` (stateless), `SettingsExportSections`,
   `SettingsExportConstants`: a stamped, **audio-only** projection of `UserSettingsDocument.to_dict()`
   (`global` / `nodes` / `graph.active_nodes+edges` / `layout.node_positions`), with `ui`, `graph.audition` and
@@ -989,7 +989,7 @@ documentation only** — no Rust source, Cargo manifest, FFI or Rust CI exists b
 
 ## 4. Original plan → as-built (decision ledger)
 
-The 2026-11-03 plan (`368fbe1`) was **20 milestones for a native desktop app**. The as-built plan is
+The 2026-11-03 plan (`5dfe4593`) was **20 milestones for a native desktop app**. The as-built plan is
 **5 phases / 21 milestones around a web workbench**. The renumbering map:
 
 | Original | As-built | Nature of change |
@@ -1024,11 +1024,11 @@ Other standing decisions:
 | **Thread ownership** | Control threads mutate nodes directly (implied by the original diagrams) | Single-writer `INodeCommandExecutor`; HTTP threads submit closures and wait |
 | **Failure semantics** | Unspecified | Contained per-block faults, 8-failure breaker, `dsp_errors`/`dsp_health`, apply-then-persist, bounded hydration timeouts, atomic batch rollback |
 | **Default pipeline** | `resample → gate → denoise → limiter → compressor → highpass → EQ` | Topology is user data; canonical chain `input → aec → gate → comp → limiter → output` via Schema V2 → V3 → V4 |
-| **Design process** | Markdown specs only | Mandatory interactive 2-axis HTML plan decks with draggable UML + a **Plan review sign-off gate** + a **post-implementation plan-sync** rule + a **cited research dossier before any filter is planned** (`8c7b037`, `1c7eb55`, `bd54195`, `AGENTS.md`) |
-| **Quality gates** | mypy `--strict` + Black | Ruff + Pyrefly at 0/0 across pre-commit, GitLab CI and Docker; CI pinned to Python 3.12 only (3.10 entry removed, `834d406`) |
+| **Design process** | Markdown specs only | Mandatory interactive 2-axis HTML plan decks with draggable UML + a **Plan review sign-off gate** + a **post-implementation plan-sync** rule + a **cited research dossier before any filter is planned** (`60602ae2`, `b4e5289e`, `858e8256`, `AGENTS.md`) |
+| **Quality gates** | mypy `--strict` + Black | Ruff + Pyrefly at 0/0 across pre-commit, GitLab CI and Docker; CI pinned to Python 3.12 only (3.10 entry removed, `d82d50cf`) |
 | **Testing strategy** | Per-milestone unit + smoke | Golden-vector baseline (append-only), architecture guards, GUI↔API contract tests, offline CLI parity, a dedicated `MANUAL_TESTING_PLAN.md` hardware harness, `--test-env`; plus a **drift guard** on the import domain table (`21-001A`): a new node parameter with no value domain fails the build rather than becoming an unclamped hole |
 | **Rust** | Migration blueprint as a POC deliverable + Rust parity columns in every deck + refactor stages S5/S6 | **Documentation only**; writing Rust in the POC is prohibited; S5/S6 dropped |
-| **Name** | *ResonantAudio* assumed | Confirmed placeholder, rebrand at the Rust migration (`abc3c1a`) |
+| **Name** | *ResonantAudio* assumed | Confirmed placeholder, rebrand at the Rust migration (`c727bdc1`) |
 | **Workflow** | Conventional human-authored project | Built via **agentic coding** (primarily Gemini, with occasional Claude and Qwen) under hands-on developer oversight, strict quality standards, and UML/plan-review gates; parallel agent worktrees labelled `unverified agent: worktree <id>:` until reviewed |
 
 ---
@@ -1041,7 +1041,7 @@ Other standing decisions:
 | :--- | :--- | :--- | :--- |
 | **KD-003** | `reset_all_nodes()` defined twice; the surviving copy never reset audition shadow clones (the dead copy called a non-existent `graph.list_nodes()`) | Low | Shadow-pool reset wired in; `AudioNode.reset()` clears `peak_dbfs`/`rms_dbfs`. `tests/test_dsp_graph/test_public_api.py::TestResetAllNodes` *(M11.2 Step 4)* |
 | **KD-004** | Live writes from HTTP threads raced the DSP worker: limiter `lookahead`/`holdMs`/`reactionMode` or AEC `tailMs` resizes window/partition arrays mid-block → `ValueError: could not broadcast input array`, worker dies, **engine still reports `RUNNING` with no audio** within 10–90 requests | **High** | `INodeCommandExecutor` + `WorkerCommandExecutor` (`queue.SimpleQueue`, `get_nowait`, non-blocking claim, `0.25 s` / `2.0 s` timeouts, ownership-keyed detach) + per-block worker try/except. Found by stress-probing the live API 2026-12-03. `test_live_node_updates_api.py` proves **0 lost blocks** where the inline path loses **70** |
-| **KD-005** | Changing limiter timing geometry mid-stream let `+4.74 / +6.20 dBTP` through a `-1.0 dBTP` ceiling (a naive reset *also* rang the 4× true-peak filter to `-0.85`/`-0.40 dBTP`; a fade-in alone did nothing) | **High** | `GeometryFadeSequencer`: 1.0 ms fade-out → rebuild at the null → refill hold → 1.0 ms fade-in; unchanged geometry never arms a transition, so steady state is bit-identical. 60-case sweep worst case `-0.996 dBTP`; holds at 8/44.1/96/192 kHz, blocks 32–1024, back-to-back changes 0–96 samples apart (`6b12047`) |
+| **KD-005** | Changing limiter timing geometry mid-stream let `+4.74 / +6.20 dBTP` through a `-1.0 dBTP` ceiling (a naive reset *also* rang the 4× true-peak filter to `-0.85`/`-0.40 dBTP`; a fade-in alone did nothing) | **High** | `GeometryFadeSequencer`: 1.0 ms fade-out → rebuild at the null → refill hold → 1.0 ms fade-in; unchanged geometry never arms a transition, so steady state is bit-identical. 60-case sweep worst case `-0.996 dBTP`; holds at 8/44.1/96/192 kHz, blocks 32–1024, back-to-back changes 0–96 samples apart (`f2910345`) |
 | M12 review #5 / #8 | Rejected batches wiped live DSP state (`clear_parameters()` + `reset()`); `reactionMode` re-applied raw timing on every full-state PUT echo | High / Med | Whole-batch pre-validation with value-only rollback; `reactionMode` is a preset applied only on mode change |
 | M12 review #1 / #7 | `update_edges`, `set_audition`, `calibrate_gate` and hydration steps bypassed the executor; hydration failures were swallowed | High | All writers routed through the executor; `NODE_APPLY_TIMEOUT_S = 2.0` bounds every hydration call; HTTP 500 + `nodes_applied=false`, document preserved |
 | M12 review #6 | `PUT /api/global` persisted a document the engine may have refused | Med | Apply-then-persist with best-effort reconfigure revert |
@@ -1049,11 +1049,11 @@ Other standing decisions:
 | M12 review #10 | A deterministically failing node dropped ~**950 blocks/s** while status stayed `RUNNING` | **High** | Fail-open containment, fail-safe limiter clamp, 8-failure circuit breaker, `dsp_errors`/`dsp_health` + UI badges |
 | M11.1 | Gate **latch-up** on an idle room (min-stats floor latched open), non-linear gate-before-AEC behaviour, narrowband howl risk | Med | Stationarity-gated 12 × 200 ms anti-latch margin, voice-band sidechain, canonical `aec → gate` order, DTD-gated howl suppressor |
 | M11.2 Step 1 | Sleep-jittered loopback polling drifted against the sound-card clock, collapsing cancellation at moderate gain | Med | Event-driven WASAPI + Silent Render Keeper + QPC DLL/PI + Smith-Gossett ASRC; live gain ceiling `-8.0 → -6.0 dB` |
-| `2aa4654` | **100 % false double-talk freeze** under positive mic trim (+5 dB) and a 128-sample DTD coherence lag → runaway full-scale howl | **High** | Zero-lag gain-adaptive DTD + Stage-2 coherence test |
-| `eff02e3` | Fragile loopback lifecycle, STFT delay gating gaps, Basic-macro parity gaps after the first M09 hardware pass | Med | Loopback lifecycle hardening + delay gating + macro fixes |
-| `a24bd55` | Non-numeric gate calibration duration returned HTTP **500** instead of 400 (regression introduced by the Pyrefly cleanup) | Low | Route-boundary validation restored |
-| `c5f909a` | No mic selector inside the Mic Input popup; broken `/review.html` navigation; recordings did not persist which mic produced them | Low/Med | UI + recorder metadata fixes; reference vocal sample added |
-| `72c4e8d` | PortAudio silently negotiated a hardware rate different from the request (observed on M-Audio M-Track Solo; octave-down artifact investigated in `docs/recording_analysis_20261204.md`), and the calibration feed outran the input ring | Med | Hard-fail on real stream-rate deviation (`PaStreamInfo.sampleRate`), observed-delivered-block-size diagnostics (`get_negotiated_input_block_size()`), paced calibration feed |
+| `78fbf951` | **100 % false double-talk freeze** under positive mic trim (+5 dB) and a 128-sample DTD coherence lag → runaway full-scale howl | **High** | Zero-lag gain-adaptive DTD + Stage-2 coherence test |
+| `c4ca9529` | Fragile loopback lifecycle, STFT delay gating gaps, Basic-macro parity gaps after the first M09 hardware pass | Med | Loopback lifecycle hardening + delay gating + macro fixes |
+| `c28e73e2` | Non-numeric gate calibration duration returned HTTP **500** instead of 400 (regression introduced by the Pyrefly cleanup) | Low | Route-boundary validation restored |
+| `3fc3a3ac` | No mic selector inside the Mic Input popup; broken `/review.html` navigation; recordings did not persist which mic produced them | Low/Med | UI + recorder metadata fixes; reference vocal sample added |
+| `76bce75b` | PortAudio silently negotiated a hardware rate different from the request (observed on M-Audio M-Track Solo; octave-down artifact investigated in `docs/recording_analysis_20261204.md`), and the calibration feed outran the input ring | Med | Hard-fail on real stream-rate deviation (`PaStreamInfo.sampleRate`), observed-delivered-block-size diagnostics (`get_negotiated_input_block_size()`), paced calibration feed |
 | Toolchain | Ruff `E501`/lint debt, Pyrefly type errors and unused ignores, GitLab Linux runners mis-analysing Windows paths, 3.10 matrix noise | Low | Full cleanup to **0/0**; `python-platform` pinned to `win32`; 3.12-only CI |
 
 ### 5.2 Not fixed yet
@@ -1065,9 +1065,9 @@ Other standing decisions:
 | **KD-004 residual** | Not yet audited for the same race: `AudioEngineService.reconfigure`, `update_sample_rate`, `consume_calibration_result`, loopback arming (`_sync_aec_loopback`); reads (`get_node`, telemetry) still execute on HTTP threads | Open follow-up | Avoid hot-swapping device/sample rate *while* audio flows |
 | Batch atomicity residual | `gate` and `aec` do not pre-validate batches, so a rejected batch briefly applies earlier keys before the value-only restore | Open follow-up | Send complete valid batches; expect a brief transient, never state loss |
 | Limiter preset residual | A `reactionMode` change whose derived timing equals the current timing is treated as a full-state echo | Minor | — |
-| Review-process residual | The 2026-12-04 mockup UI sync (`8433e63`) and test deliverables (`62800a3`) cleared every mechanical gate but have not had their own line-by-line review pass | Process | — |
+| Review-process residual | The 2026-12-04 mockup UI sync (`f4fb30c6`) and test deliverables (`39b280b3`) cleared every mechanical gate but have not had their own line-by-line review pass | Process | — |
 | **Pending manual verification** | TC14 (live gate), TC15 (offline runner sweep), KD-001/KD-002 speaker re-test at `0.0 dB`, M03 restart persistence, M05 real device dropdown, M11.2 `0 dB`/`+10 dB`, `comp`/`limiter` Raw-vs-Filtered A/B on `/review.html`, `Scream Blocked` badge vs live peaks, `KD-005` geometry-change-under-flowing-audio re-test | Open | These are the RC's priority test list |
-| **Doc drift** | `ARCHITECTURE.md` §2 still states the mockup "does not render `dsp_health` yet (Part B pending)"; Part B shipped in `8433e63` and `GUI_SPECIFICATION.md` §5.5 records it as shipped | Trivial | Cosmetic; fix on the next doc-sync pass |
+| **Doc drift** | `ARCHITECTURE.md` §2 still states the mockup "does not render `dsp_health` yet (Part B pending)"; Part B shipped in `f4fb30c6` and `GUI_SPECIFICATION.md` §5.5 records it as shipped | Trivial | Cosmetic; fix on the next doc-sync pass |
 | Unmeasured | No end-to-end CPU/latency budget figure published for the full V4 chain on a low-tier machine (per-node ns telemetry exists; the aggregate hardware-tier policy belongs to M16) | Open | Report observed deadline headroom when testing |
 
 ---
@@ -1107,9 +1107,8 @@ presets, `dsp_health`) → TC17 (settings export → hand-edit → tolerant impo
   now captures a verified, live-tested baseline; if the tag must mean "Phase 3 done", land M10 + M13 (and
   ideally M04), promote their rows in §1 and §2, drop them from §3.1, and bump the settings schema if the
   graph changes.
-- This baseline was first written against `main` @ `1b7bae8`; it now points at `7fdac30`, which additionally
-  carries Task 21-001A (deck `e9aac16` → `7fdac30` *feat: add settings export/import with tolerant partial
-  loading*, pushed to `origin`) and the M12 `Part 3b` / `KD-005` fix (`6b12047`). `main` was linearised when
-  21-001A landed, so the earlier merge-shaped commits (`1b7bae8`, `f9c4445`, `2ac2e12`, `163afc3`) are no longer
-  ancestors of the baseline — the tree is the same, the history is not. Test counts, the §1 capability rows and
-  §3 were re-observed on `7fdac30` (`522 / 522`, `98` commits since `368fbe1`).
+- This baseline was first written before Task 21-001A landed; it now points at `aaa5c611`, which additionally
+  carries Task 21-001A (deck `743d163f` → `aaa5c611` *feat: add settings export/import with tolerant partial
+  loading*, pushed to `origin`) and the M12 `Part 3b` / `KD-005` fix (`f2910345`). `main` was linearised when
+  21-001A landed, so the earlier merge commits are not part of its history. Test counts, the §1 capability
+  rows and §3 were re-observed on `aaa5c611` (`522 / 522`, `98` commits since `5dfe4593`).
