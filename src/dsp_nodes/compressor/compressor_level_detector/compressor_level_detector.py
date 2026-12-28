@@ -26,9 +26,7 @@ class CompressorLevelDetector:
     ) -> None:
         """Initialize downward/upward IIR RMS detectors and pre-allocated buffers."""
         try:
-            self.m_sample_rate: int = sample_rate
             self.__m_mode: CompressorDetectMode = mode
-            self.__m_rms_window_ms: float = rms_window_ms
             self.__m_capacity: int = max(1, capacity)
             self.__m_b_down: np.ndarray = np.ones(1, dtype=np.float64)
             self.__m_a_down: np.ndarray = np.array(
@@ -74,13 +72,12 @@ class CompressorLevelDetector:
         try:
             if sample_rate <= 0:
                 return False
-            self.m_sample_rate = sample_rate
             self.__m_mode = mode
-            self.__m_rms_window_ms = max(
+            window_ms = max(
                 CompressorConstants.MIN_RMS_WINDOW_MS,
                 min(CompressorConstants.MAX_RMS_WINDOW_MS, float(rms_window_ms)),
             )
-            a_down = DspUnitConverter.s_TimeMsToCoeff(self.__m_rms_window_ms, sample_rate)
+            a_down = DspUnitConverter.s_TimeMsToCoeff(window_ms, sample_rate)
             self.__m_b_down = np.array([DspConstants.UNITY - a_down], dtype=np.float64)
             self.__m_a_down = np.array([DspConstants.UNITY, -a_down], dtype=np.float64)
 

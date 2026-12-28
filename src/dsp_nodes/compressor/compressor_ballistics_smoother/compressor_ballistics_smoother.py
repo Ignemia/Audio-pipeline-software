@@ -19,7 +19,6 @@ class CompressorBallisticsSmoother:
     ) -> None:
         """Initialize dual-stage PDR downward and upward gain smoothers."""
         try:
-            self.m_sample_rate: int = sample_rate
             self.__m_auto_release: bool = auto_release
             self.__m_a_att: float = DspConstants.ZERO
             self.__m_a_rel_fast: float = DspConstants.ZERO
@@ -54,7 +53,6 @@ class CompressorBallisticsSmoother:
         try:
             if sample_rate <= 0:
                 return False
-            self.m_sample_rate = sample_rate
             self.__m_auto_release = auto_release
             att = max(
                 CompressorConstants.MIN_ATTACK_MS,
