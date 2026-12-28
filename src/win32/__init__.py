@@ -10,10 +10,11 @@ from src.win32.graphics_kernel import GraphicsKernel
 from src.win32.guid_struct import GuidStruct
 from src.win32.named_event import NamedEvent
 from src.win32.process_handle import ProcessHandle
-from src.win32.windows_com_apartment_scope import WindowsComApartmentScope
+from src.win32.windows_com_apartment_scope import ComApartmentResult, WindowsComApartmentScope
 
 __all__ = [
     "AudioThreadPriority",
+    "ComApartmentResult",
     "ComGuardConstants",
     "ComMethodCaller",
     "D3dkmtOpenAdapterStruct",

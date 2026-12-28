@@ -5,8 +5,9 @@ class ComGuardConstants:
     """Constants for thread-local Windows COM apartment initialization."""
 
     COINIT_MULTITHREADED: int = 0x0
-    COINIT_APARTMENTTHREADED: int = 0x2
     S_OK_HRESULT: int = 0x0
     S_FALSE_HRESULT: int = 0x1
     RPC_E_CHANGED_MODE_HRESULT: int = -0x7FFEFEFA  # 0x80010106 signed 32-bit
-    OLE32_DLL_NAME: str = "ole32"
+    HRESULT_MASK: int = 0xFFFFFFFF
+    LOG_COMPONENT: str = "win32"
+    MSG_INIT_FAILED: str = "COM could not be initialized on this thread"

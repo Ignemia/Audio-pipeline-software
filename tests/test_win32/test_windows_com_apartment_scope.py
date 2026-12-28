@@ -7,7 +7,9 @@ from typing import Any
 
 import pytest
 
-from src.win32 import ComGuardConstants, WindowsComApartmentScope
+from src.dsp_core import DspLog
+from src.win32 import ComApartmentResult, ComGuardConstants, WindowsComApartmentScope
+from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
 # E_OUTOFMEMORY (0x8007000E) as the signed 32-bit HRESULT Windows returns.
 OTHER_ERROR = -2147024882
@@ -52,11 +54,10 @@ class TestWindowsComApartmentScope:
         """S_OK and S_FALSE both count: one CoUninitialize, also after a second release."""
         try:
             calls = self.c_FakeOle32(monkeypatch, hresult)
-            flags = ComGuardConstants.COINIT_APARTMENTTHREADED
-            with WindowsComApartmentScope(flags) as scope:
-                assert scope.m_is_initialized() and not scope.m_did_change_mode()
-                assert scope.m_get_last_hr() == hresult
+            with WindowsComApartmentScope() as scope:
+                assert scope.m_is_initialized()
             assert not scope.m_is_initialized() and not scope.m_uninitialize()
+            flags = ComGuardConstants.COINIT_MULTITHREADED
             assert calls == [("initialize", flags), "uninitialize"]
         except Exception:
             raise
@@ -64,19 +65,49 @@ class TestWindowsComApartmentScope:
             pass
 
     @pytest.mark.parametrize(
-        ("hresult", "changed_mode"),
-        [(ComGuardConstants.RPC_E_CHANGED_MODE_HRESULT, True), (OTHER_ERROR, False)],
+        ("hresult", "answer", "warnings"),
+        [
+            (ComGuardConstants.S_OK_HRESULT, ComApartmentResult.OWNED, 0),
+            (
+                ComGuardConstants.RPC_E_CHANGED_MODE_HRESULT,
+                ComApartmentResult.ALREADY_OTHER_MODE,
+                0,
+            ),
+            (OTHER_ERROR, ComApartmentResult.FAILED, 1),
+        ],
+    )
+    def test_only_a_real_failure_is_logged(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        hresult: int,
+        answer: ComApartmentResult,
+        warnings: int,
+    ) -> None:
+        """The answer names the outcome; only a failed CoInitializeEx warns."""
+        try:
+            self.c_FakeOle32(monkeypatch, hresult)
+            sink = RecordingDspLogSink()
+            DspLog.s_InstallSink(sink)
+            scope = WindowsComApartmentScope()
+            assert scope.m_initialize() is answer
+            assert len(sink.m_entries) == warnings
+            scope.m_uninitialize()
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
+
+    @pytest.mark.parametrize(
+        "hresult", [ComGuardConstants.RPC_E_CHANGED_MODE_HRESULT, OTHER_ERROR]
     )
     def test_a_refused_apartment_is_not_released(
-        self, monkeypatch: pytest.MonkeyPatch, hresult: int, changed_mode: bool
+        self, monkeypatch: pytest.MonkeyPatch, hresult: int
     ) -> None:
         """Another concurrency model or an error leaves the thread's COM count alone."""
         try:
             calls = self.c_FakeOle32(monkeypatch, hresult)
             with WindowsComApartmentScope() as scope:
                 assert not scope.m_is_initialized()
-                assert scope.m_did_change_mode() is changed_mode
-                assert scope.m_get_last_hr() == hresult
             assert calls == [("initialize", ComGuardConstants.COINIT_MULTITHREADED)]
         except Exception:
             raise
@@ -97,7 +128,8 @@ class TestWindowsComApartmentScope:
         try:
             calls = self.c_FakeOle32(monkeypatch, ComGuardConstants.S_OK_HRESULT, "linux")
             with WindowsComApartmentScope() as scope:
-                assert not scope.m_initialize() and not scope.m_is_initialized()
+                assert scope.m_initialize() is ComApartmentResult.NOT_WINDOWS
+                assert not scope.m_is_initialized()
             assert calls == []
         except Exception:
             raise
