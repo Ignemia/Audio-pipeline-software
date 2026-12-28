@@ -7,4 +7,3 @@ class HpfParamKeys:
     CUTOFF: str = "cutoff"
     SLOPE: str = "slope"
     Q_FACTOR: str = "qFactor"
-

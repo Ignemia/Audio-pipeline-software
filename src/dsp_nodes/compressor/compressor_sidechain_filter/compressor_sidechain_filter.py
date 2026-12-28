@@ -6,7 +6,7 @@ from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 
 
 class CompressorSidechainFilter(SwitchableSosFilter):
-    """Detector-only 2nd-order Butterworth HPF blocking sub-100 Hz rumble and plosives."""
+    """Detector-only 2nd-order Butterworth HPF against rumble and plosives (settable, 0-250 Hz)."""
 
     def __init__(
         self,

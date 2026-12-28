@@ -4,7 +4,7 @@ from typing import ClassVar
 
 
 class IoNodeParamKeys:
-    """Canonical parameter and alias keys matching mockup JSON state."""
+    """Canonical parameter and alias keys of the I/O nodes."""
 
     DEV: str = "dev"
     TRIM: str = "trim"

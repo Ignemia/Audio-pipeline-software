@@ -16,7 +16,7 @@ from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, Leve
 
 
 class PassthroughAudioNode(AudioNode):
-    """Unity/trim passthrough DSP placeholder node used during Phase 2 before Phase 3/4 kernels."""
+    """Unity/trim passthrough node, used today as the ANC placeholder."""
 
     def __init__(
         self,
