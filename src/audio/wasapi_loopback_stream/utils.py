@@ -10,13 +10,13 @@ from src.audio.loopback_client_handles import LoopbackClientHandles
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
+from src.audio.wasapi_com_vtable_caller.utils import Audio_Activate_Audio_Client
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
 from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
 from src.dsp_core import DspBaseConstants, ServiceResult
 from src.dsp_math import DspConstants
-from src.win32 import GuidStruct
 
 
 def Audio_Parse_Wave_Format(fmt_ptr: ctypes.c_void_p) -> tuple[int, int, int, int, bool]:
@@ -46,36 +46,6 @@ def Audio_Parse_Wave_Format(fmt_ptr: ctypes.c_void_p) -> tuple[int, int, int, in
         pass
 
 
-def Audio_Activate_Audio_Client(dev_ptr: ctypes.c_void_p) -> ctypes.c_void_p | None:
-    """Activate IAudioClient on an already resolved IMMDevice."""
-    try:
-        client_ptr = ctypes.c_void_p()
-        iid_ac = GuidStruct.s_FromUuidStr(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
-        hr_act = WasapiComVtableCaller.s_CallHr(
-            dev_ptr,
-            WasapiLoopbackConstants.SLOT_DEV_ACTIVATE,
-            [
-                ctypes.POINTER(GuidStruct),
-                ctypes.c_uint32,
-                ctypes.c_void_p,
-                ctypes.POINTER(ctypes.c_void_p),
-            ],
-            [
-                ctypes.byref(iid_ac),
-                WasapiLoopbackConstants.CLSCTX_ALL,
-                None,
-                ctypes.byref(client_ptr),
-            ],
-        )
-        if hr_act < 0 or not client_ptr.value:
-            return None
-        return client_ptr
-    except Exception:
-        return None
-    finally:
-        pass
-
-
 def Audio_Query_Period_Frames(client_ptr: ctypes.c_void_p, sample_rate: int) -> int:
     """Query IAudioClient::GetDevicePeriod default period in source frames."""
     try:
@@ -96,37 +66,6 @@ def Audio_Query_Period_Frames(client_ptr: ctypes.c_void_p, sample_rate: int) -> 
         return max(WasapiLoopbackConstants.MIN_PERIOD_FRAMES, est)
     except Exception:
         return WasapiLoopbackConstants.MIN_PERIOD_FRAMES
-    finally:
-        pass
-
-
-def Audio_Resolve_Device_Ptr(enum_ptr: ctypes.c_void_p, endpoint_id: str) -> ctypes.c_void_p | None:
-    """Resolve IMMDevice COM pointer for explicit endpoint ID or OS default render."""
-    try:
-        dev_ptr = ctypes.c_void_p()
-        if endpoint_id in ("", WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID):
-            hr_dev = WasapiComVtableCaller.s_CallHr(
-                enum_ptr,
-                WasapiLoopbackConstants.SLOT_GET_DEFAULT_ENDPOINT,
-                [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)],
-                [
-                    WasapiLoopbackConstants.E_DATA_FLOW_RENDER,
-                    WasapiLoopbackConstants.E_ROLE_CONSOLE,
-                    ctypes.byref(dev_ptr),
-                ],
-            )
-        else:
-            hr_dev = WasapiComVtableCaller.s_CallHr(
-                enum_ptr,
-                WasapiLoopbackConstants.SLOT_GET_DEVICE,
-                [ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_void_p)],
-                [endpoint_id, ctypes.byref(dev_ptr)],
-            )
-        if hr_dev < 0 or not dev_ptr.value:
-            return None
-        return dev_ptr
-    except Exception:
-        return None
     finally:
         pass
 

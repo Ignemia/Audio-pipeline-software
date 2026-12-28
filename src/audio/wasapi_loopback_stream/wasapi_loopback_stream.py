@@ -10,15 +10,17 @@ from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
+from src.audio.wasapi_com_vtable_caller.utils import (
+    Audio_Activate_Audio_Client,
+    Audio_Resolve_Device_Ptr,
+)
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.audio.wasapi_loopback_stream.utils import (
-    Audio_Activate_Audio_Client,
     Audio_Drain_Capture_Packets,
     Audio_Init_Event_Or_Polling_Client,
     Audio_Parse_Wave_Format,
     Audio_Query_Period_Frames,
-    Audio_Resolve_Device_Ptr,
 )
 from src.audio.wasapi_silent_render_keeper import WasapiSilentRenderKeeper
 from src.dsp_core import DspBaseConstants, ServiceResult

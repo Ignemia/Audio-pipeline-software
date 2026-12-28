@@ -4,8 +4,11 @@ import ctypes
 
 from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
+from src.audio.wasapi_com_vtable_caller.utils import (
+    Audio_Activate_Audio_Client,
+    Audio_Resolve_Device_Ptr,
+)
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.win32 import GuidStruct
 
 
 def Audio_Resolve_Render_Client(
@@ -13,50 +16,17 @@ def Audio_Resolve_Render_Client(
     endpoint_id: str,
 ) -> tuple[ctypes.c_void_p | None, ctypes.c_void_p | None, int]:
     """Open endpoint, activate IAudioClient, initialize silent render, and return handles."""
-    dev_ptr = ctypes.c_void_p()
+    dev_ptr: ctypes.c_void_p | None = None
     fmt_ptr = ctypes.c_void_p()
-    client_ptr = ctypes.c_void_p()
+    client_ptr: ctypes.c_void_p | None = None
     render_ptr: ctypes.c_void_p | None = None
     try:
-        if endpoint_id in ("", WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID):
-            hr_dev = WasapiComVtableCaller.s_CallHr(
-                enum_ptr,
-                WasapiLoopbackConstants.SLOT_GET_DEFAULT_ENDPOINT,
-                [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)],
-                [
-                    WasapiLoopbackConstants.E_DATA_FLOW_RENDER,
-                    WasapiLoopbackConstants.E_ROLE_CONSOLE,
-                    ctypes.byref(dev_ptr),
-                ],
-            )
-        else:
-            hr_dev = WasapiComVtableCaller.s_CallHr(
-                enum_ptr,
-                WasapiLoopbackConstants.SLOT_GET_DEVICE,
-                [ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_void_p)],
-                [endpoint_id, ctypes.byref(dev_ptr)],
-            )
-        if hr_dev < 0 or not dev_ptr.value:
+        dev_ptr = Audio_Resolve_Device_Ptr(enum_ptr, endpoint_id)
+        if dev_ptr is None:
             return (None, None, 0)
 
-        iid_ac = GuidStruct.s_FromUuidStr(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
-        hr_act = WasapiComVtableCaller.s_CallHr(
-            dev_ptr,
-            WasapiLoopbackConstants.SLOT_DEV_ACTIVATE,
-            [
-                ctypes.POINTER(GuidStruct),
-                ctypes.c_uint32,
-                ctypes.c_void_p,
-                ctypes.POINTER(ctypes.c_void_p),
-            ],
-            [
-                ctypes.byref(iid_ac),
-                WasapiLoopbackConstants.CLSCTX_ALL,
-                None,
-                ctypes.byref(client_ptr),
-            ],
-        )
-        if hr_act < 0 or not client_ptr.value:
+        client_ptr = Audio_Activate_Audio_Client(dev_ptr)
+        if client_ptr is None:
             return (None, None, 0)
 
         hr_fmt = WasapiComVtableCaller.s_CallHr(
