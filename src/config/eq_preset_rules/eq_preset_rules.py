@@ -15,15 +15,22 @@ class EqPresetRules:
     def s_CheckTitle(raw: object) -> ServiceResult[str]:
         """Return the name without outer spaces, or why it cannot be used."""
         try:
-            limits = EqPresetLibraryConstants
             if not isinstance(raw, str):
-                return ServiceResult.s_Err(limits.MSG_TITLE_TEXT, StatusCode.INVALID_PARAMETER)
+                return ServiceResult.s_Err(
+                    EqPresetLibraryConstants.MSG_TITLE_TEXT, StatusCode.INVALID_PARAMETER
+                )
             title = raw.strip()
-            if not limits.MIN_TITLE_CHARS <= len(title) <= limits.MAX_TITLE_CHARS:
-                return ServiceResult.s_Err(limits.MSG_TITLE_LENGTH, StatusCode.INVALID_PARAMETER)
-            refused = limits.REFUSED_TITLE_CATEGORIES
+            if not EqPresetLibraryConstants.MIN_TITLE_CHARS <= len(title) <= (
+                EqPresetLibraryConstants.MAX_TITLE_CHARS
+            ):
+                return ServiceResult.s_Err(
+                    EqPresetLibraryConstants.MSG_TITLE_LENGTH, StatusCode.INVALID_PARAMETER
+                )
+            refused = EqPresetLibraryConstants.REFUSED_TITLE_CATEGORIES
             if any(unicodedata.category(char) in refused for char in title):
-                return ServiceResult.s_Err(limits.MSG_TITLE_CHARS, StatusCode.INVALID_PARAMETER)
+                return ServiceResult.s_Err(
+                    EqPresetLibraryConstants.MSG_TITLE_CHARS, StatusCode.INVALID_PARAMETER
+                )
             return ServiceResult.s_Ok(title)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)

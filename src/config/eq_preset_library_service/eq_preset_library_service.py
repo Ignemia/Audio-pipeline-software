@@ -32,24 +32,23 @@ class EqPresetLibraryService:
     def c_View(library: EqPresetLibraryModel) -> dict[str, object]:
         """Return the built-in and own presets as the API lists them."""
         try:
-            keys = EqPresetLibraryConstants
             hidden = library.m_get_hidden_builtins()
             return {
-                keys.KEY_FREQUENCIES: list(EqPresetCatalog.FREQUENCIES),
-                keys.KEY_PRESETS: [
+                EqPresetLibraryConstants.KEY_FREQUENCIES: list(EqPresetCatalog.FREQUENCIES),
+                EqPresetLibraryConstants.KEY_PRESETS: [
                     {
-                        keys.KEY_ID: preset.m_id,
-                        keys.KEY_TITLE: preset.m_title,
-                        keys.KEY_NOTE: preset.m_note,
-                        keys.KEY_HIDDEN: preset.m_id in hidden,
-                        keys.KEY_CURVES: {
+                        EqPresetLibraryConstants.KEY_ID: preset.m_id,
+                        EqPresetLibraryConstants.KEY_TITLE: preset.m_title,
+                        EqPresetLibraryConstants.KEY_NOTE: preset.m_note,
+                        EqPresetLibraryConstants.KEY_HIDDEN: preset.m_id in hidden,
+                        EqPresetLibraryConstants.KEY_CURVES: {
                             pitch.value: [float(gain) for gain in gains]
                             for pitch, gains in preset.m_curves.items()
                         },
                     }
                     for preset in EqPresetCatalog.s_List()
                 ],
-                keys.KEY_OWN: [own.m_to_dict() for own in library.m_get_own()],
+                EqPresetLibraryConstants.KEY_OWN: [own.m_to_dict() for own in library.m_get_own()],
             }
         except Exception as exc:
             raise ValueError("Failed to list the equalizer presets") from exc
@@ -131,16 +130,16 @@ class EqPresetLibraryService:
     ) -> ServiceResult[dict[str, object]]:
         """Apply "title", "hidden" or both; neither is applied when one of them is refused."""
         try:
-            keys = EqPresetLibraryConstants
             invalid = StatusCode.INVALID_PARAMETER
-            if not changes or not set(changes) <= {keys.KEY_TITLE, keys.KEY_HIDDEN}:
-                return ServiceResult.s_Err(keys.MSG_NO_CHANGE, invalid)
-            hidden = changes.get(keys.KEY_HIDDEN)
-            if keys.KEY_HIDDEN in changes and not isinstance(hidden, bool):
-                return ServiceResult.s_Err(keys.MSG_HIDDEN_FLAG, invalid)
+            editable = {EqPresetLibraryConstants.KEY_TITLE, EqPresetLibraryConstants.KEY_HIDDEN}
+            if not changes or not set(changes) <= editable:
+                return ServiceResult.s_Err(EqPresetLibraryConstants.MSG_NO_CHANGE, invalid)
+            hidden = changes.get(EqPresetLibraryConstants.KEY_HIDDEN)
+            if EqPresetLibraryConstants.KEY_HIDDEN in changes and not isinstance(hidden, bool):
+                return ServiceResult.s_Err(EqPresetLibraryConstants.MSG_HIDDEN_FLAG, invalid)
             name: str | None = None
-            if keys.KEY_TITLE in changes:
-                title_res = EqPresetRules.s_CheckTitle(changes[keys.KEY_TITLE])
+            if EqPresetLibraryConstants.KEY_TITLE in changes:
+                title_res = EqPresetRules.s_CheckTitle(changes[EqPresetLibraryConstants.KEY_TITLE])
                 name = title_res.m_get_data()
                 if title_res.m_is_err() or name is None:
                     return ServiceResult.s_Err(title_res.m_get_message(), invalid)
@@ -156,16 +155,19 @@ class EqPresetLibraryService:
                         flag = hidden if isinstance(hidden, bool) else None
                         changed = library.m_with_own(own.m_with_updates(name, flag))
                     elif EqPresetCatalog.s_Find(preset_id) is None:
-                        return ServiceResult.s_Err(keys.MSG_UNKNOWN_ID, invalid)
+                        return ServiceResult.s_Err(EqPresetLibraryConstants.MSG_UNKNOWN_ID, invalid)
                     elif name is not None:
-                        return ServiceResult.s_Err(keys.MSG_RENAME_BUILTIN, invalid)
+                        return ServiceResult.s_Err(
+                            EqPresetLibraryConstants.MSG_RENAME_BUILTIN, invalid
+                        )
                     else:
                         changed = library.m_with_builtin_hidden(preset_id, bool(hidden))
                     next_library = changed.m_get_data()
                     if changed.m_is_err() or next_library is None:
                         return ServiceResult.s_Err(changed.m_get_message(), changed.m_get_code())
                     return ServiceResult.s_Ok(
-                        document.m_with_updates(eq_presets=next_library), keys.MSG_CHANGED
+                        document.m_with_updates(eq_presets=next_library),
+                        EqPresetLibraryConstants.MSG_CHANGED
                     )
                 except Exception as exc:
                     return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
@@ -181,7 +183,6 @@ class EqPresetLibraryService:
     def m_delete(self, preset_id: str) -> ServiceResult[dict[str, object]]:
         """Delete an own preset; an equalizer that showed it keeps its curve as Custom."""
         try:
-            keys = EqPresetLibraryConstants
 
             def remove_preset(
                 document: UserSettingsDocument,
@@ -191,17 +192,21 @@ class EqPresetLibraryService:
                     library = document.m_get_eq_presets()
                     if library.m_find_own(preset_id) is None:
                         builtin = EqPresetCatalog.s_Find(preset_id) is not None
-                        message = keys.MSG_DELETE_BUILTIN if builtin else keys.MSG_UNKNOWN_ID
+                        message = (
+                            EqPresetLibraryConstants.MSG_DELETE_BUILTIN
+                            if builtin
+                            else EqPresetLibraryConstants.MSG_UNKNOWN_ID
+                        )
                         return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
                     nodes = document.m_get_nodes()
                     equalizer = nodes.get(NodeIds.EQ)
-                    reference = f"{keys.ACTIVE_OWN_PREFIX}{preset_id}"
+                    reference = f"{EqPresetLibraryConstants.ACTIVE_OWN_PREFIX}{preset_id}"
                     if equalizer is not None and equalizer.m_get_active_preset() == reference:
                         nodes[NodeIds.EQ] = equalizer.m_with_updates(clear_active_preset=True)
                     next_document = document.m_with_updates(
                         nodes=nodes, eq_presets=library.m_without_own(preset_id)
                     )
-                    return ServiceResult.s_Ok(next_document, keys.MSG_DELETED)
+                    return ServiceResult.s_Ok(next_document, EqPresetLibraryConstants.MSG_DELETED)
                 except Exception as exc:
                     return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
                 finally:

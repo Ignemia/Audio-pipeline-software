@@ -96,7 +96,6 @@ class CanvasLayoutUpgrader:
     def c_Spread(saved: dict[str, object]) -> dict[str, dict[str, float]]:
         """Return the readable places, moved apart as much as the cards grew."""
         try:
-            layout = CanvasLayoutConstants
             places: dict[str, dict[str, float]] = {}
             for key, place in saved.items():
                 if not isinstance(place, dict):
@@ -106,9 +105,14 @@ class CanvasLayoutUpgrader:
                     value = NumericClampHelper.s_ParseFloat(place.get(axis))
                     if value is None:
                         break
-                    ratio = layout.GRID_STEP[index] / layout.LEGACY_STEP[index]
-                    offset = (value - layout.LEGACY_ORIGIN[index]) * ratio
-                    spread[axis] = round(max(0.0, layout.GRID_PLACES[0][index] + offset), 1)
+                    ratio = (
+                        CanvasLayoutConstants.GRID_STEP[index]
+                        / CanvasLayoutConstants.LEGACY_STEP[index]
+                    )
+                    offset = (value - CanvasLayoutConstants.LEGACY_ORIGIN[index]) * ratio
+                    spread[axis] = round(
+                        max(0.0, CanvasLayoutConstants.GRID_PLACES[0][index] + offset), 1
+                    )
                 else:
                     places[key] = spread
             return places
@@ -121,17 +125,19 @@ class CanvasLayoutUpgrader:
     def c_Fits(places: dict[str, dict[str, float]], chain: list[str]) -> bool:
         """Return True when the used cards are inside the default window and do not overlap."""
         try:
-            layout = CanvasLayoutConstants
             to_dom_id = DefaultSettingsFactory.s_ToDomNodeId
             used = [
                 (place[SettingsJsonKeys.X], place[SettingsJsonKeys.Y])
                 for key, place in places.items()
                 if not chain or to_dom_id(key) in chain
             ]
-            is_inside = all(pos_x + layout.CARD_WIDTH <= layout.FULL_WIDTH for pos_x, _ in used)
+            is_inside = all(
+                pos_x + CanvasLayoutConstants.CARD_WIDTH <= CanvasLayoutConstants.FULL_WIDTH
+                for pos_x, _ in used
+            )
             return is_inside and not any(
-                abs(first_x - second_x) < layout.CARD_WIDTH
-                and abs(first_y - second_y) < layout.CARD_HEIGHT
+                abs(first_x - second_x) < CanvasLayoutConstants.CARD_WIDTH
+                and abs(first_y - second_y) < CanvasLayoutConstants.CARD_HEIGHT
                 for (first_x, first_y), (second_x, second_y) in combinations(used, 2)
             )
         except Exception:

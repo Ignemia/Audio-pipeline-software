@@ -60,20 +60,26 @@ class EqPresetSectionReader:
     def m_read(self, section: object, base: EqPresetLibraryModel) -> EqPresetLibraryModel:
         """Return base with the own presets and the hidden list of the section."""
         try:
-            keys = EqPresetLibraryConstants
             if section is None:
                 return base
             if not isinstance(section, dict):
-                self.__m_report_refused(self.SECTION, section, keys.MSG_SECTION)
+                self.__m_report_refused(self.SECTION, section, EqPresetLibraryConstants.MSG_SECTION)
                 return base
             for key, value in section.items():
-                if key not in (keys.KEY_OWN, keys.KEY_HIDDEN):
-                    self.__m_report_refused(f"{self.SECTION}.{key}", value, keys.MSG_UNKNOWN_KEY)
+                if key not in (
+                    EqPresetLibraryConstants.KEY_OWN,
+                    EqPresetLibraryConstants.KEY_HIDDEN,
+                ):
+                    self.__m_report_refused(
+                        f"{self.SECTION}.{key}", value, EqPresetLibraryConstants.MSG_UNKNOWN_KEY
+                    )
             library = base
-            if keys.KEY_OWN in section:
-                library = self.__m_add_own(section[keys.KEY_OWN], library)
-            if keys.KEY_HIDDEN in section:
-                library = self.__m_take_hidden(section[keys.KEY_HIDDEN], library)
+            if EqPresetLibraryConstants.KEY_OWN in section:
+                library = self.__m_add_own(section[EqPresetLibraryConstants.KEY_OWN], library)
+            if EqPresetLibraryConstants.KEY_HIDDEN in section:
+                library = self.__m_take_hidden(
+                    section[EqPresetLibraryConstants.KEY_HIDDEN], library
+                )
             return library
         except Exception as exc:
             self.__m_report_refused(self.SECTION, None, str(exc))
@@ -84,10 +90,9 @@ class EqPresetSectionReader:
     def __m_add_own(self, entries: object, library: EqPresetLibraryModel) -> EqPresetLibraryModel:
         """Return library with every usable own preset of the list."""
         try:
-            keys = EqPresetLibraryConstants
-            path = f"{self.SECTION}.{keys.KEY_OWN}"
+            path = f"{self.SECTION}.{EqPresetLibraryConstants.KEY_OWN}"
             if not isinstance(entries, list):
-                self.__m_report_refused(path, entries, keys.MSG_LIST)
+                self.__m_report_refused(path, entries, EqPresetLibraryConstants.MSG_LIST)
                 return library
             seen_ids: set[str] = set()
             for index, entry in enumerate(entries):
@@ -100,7 +105,9 @@ class EqPresetSectionReader:
                 preset_id = preset.m_get_id()
                 existing = library.m_find_own(preset_id)
                 if preset_id in seen_ids:
-                    self.__m_report_refused(entry_path, entry, keys.MSG_DUPLICATE_ID)
+                    self.__m_report_refused(
+                        entry_path, entry, EqPresetLibraryConstants.MSG_DUPLICATE_ID
+                    )
                     continue
                 added = library.m_with_own(preset)
                 grown = added.m_get_data()
@@ -123,10 +130,9 @@ class EqPresetSectionReader:
     ) -> EqPresetLibraryModel:
         """Return library with this list of hidden built-in presets instead of its own."""
         try:
-            keys = EqPresetLibraryConstants
-            path = f"{self.SECTION}.{keys.KEY_HIDDEN}"
+            path = f"{self.SECTION}.{EqPresetLibraryConstants.KEY_HIDDEN}"
             if not isinstance(preset_ids, list):
-                self.__m_report_refused(path, preset_ids, keys.MSG_LIST)
+                self.__m_report_refused(path, preset_ids, EqPresetLibraryConstants.MSG_LIST)
                 return library
             chosen = EqPresetLibraryModel(library.m_get_own())
             for index, preset_id in enumerate(preset_ids):
@@ -134,7 +140,7 @@ class EqPresetSectionReader:
                 grown = changed.m_get_data()
                 if changed.m_is_err() or grown is None:
                     self.__m_report_refused(
-                        f"{path}[{index}]", preset_id, keys.MSG_UNKNOWN_HIDDEN
+                        f"{path}[{index}]", preset_id, EqPresetLibraryConstants.MSG_UNKNOWN_HIDDEN
                     )
                     continue
                 chosen = grown

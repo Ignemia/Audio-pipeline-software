@@ -96,9 +96,8 @@ class UsageProfileCatalog:
     def c_Overrides(profile: UsageProfile) -> dict[str, dict[str, object]]:
         """Return the nodes between microphone and output, with what differs from the defaults."""
         try:
-            make = UsageProfileCatalog
-            talking = make.c_SpeechGate(SpeechGatePresetId.CONVERSATION)
-            balanced = make.c_Denoise(DenoisePresetId.BALANCED)
+            talking = UsageProfileCatalog.c_SpeechGate(SpeechGatePresetId.CONVERSATION)
+            balanced = UsageProfileCatalog.c_Denoise(DenoisePresetId.BALANCED)
             if profile == UsageProfile.LIGHT_GAMING:
                 return {
                     NodeIds.HPF: {},
@@ -110,7 +109,7 @@ class UsageProfileCatalog:
                 return {
                     NodeIds.HPF: {},
                     NodeIds.SPEECH_GATE: {},
-                    NodeIds.DENOISE: make.c_Denoise(DenoisePresetId.NATURAL),
+                    NodeIds.DENOISE: UsageProfileCatalog.c_Denoise(DenoisePresetId.NATURAL),
                     NodeIds.LIMITER: {},
                 }
             if profile == UsageProfile.GAME_STREAMING:
@@ -124,7 +123,9 @@ class UsageProfileCatalog:
             if profile == UsageProfile.NOISY_HEADSET:
                 return {
                     NodeIds.HPF: {},
-                    NodeIds.SPEECH_GATE: make.c_SpeechGate(SpeechGatePresetId.WHISPER_SENSITIVE),
+                    NodeIds.SPEECH_GATE: UsageProfileCatalog.c_SpeechGate(
+                        SpeechGatePresetId.WHISPER_SENSITIVE
+                    ),
                     NodeIds.DENOISE: balanced,
                     NodeIds.COMP: CompressorPresetCatalog.PRESETS[CompressorPresetId.UNIFORM.value],
                     NodeIds.LIMITER: {},
@@ -134,7 +135,7 @@ class UsageProfileCatalog:
                     NodeIds.AEC: {AecParamKeys.DEREVERB_ENABLED: True},
                     NodeIds.HPF: {},
                     NodeIds.SPEECH_GATE: talking,
-                    NodeIds.DENOISE: make.c_Denoise(DenoisePresetId.STRONG),
+                    NodeIds.DENOISE: UsageProfileCatalog.c_Denoise(DenoisePresetId.STRONG),
                     NodeIds.COMP: {},
                     NodeIds.LIMITER: {},
                 }
@@ -144,7 +145,7 @@ class UsageProfileCatalog:
                     NodeIds.HPF: {},
                     NodeIds.SPEECH_GATE: talking,
                     NodeIds.DENOISE: balanced,
-                    NodeIds.COMP: make.CARE_COMPRESSOR,
+                    NodeIds.COMP: UsageProfileCatalog.CARE_COMPRESSOR,
                     NodeIds.LIMITER: {},
                 }
             return {}
