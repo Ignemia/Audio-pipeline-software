@@ -39,3 +39,10 @@ test('no pin state moves the pin', () => {
   assert.ok(rules.some(({ selector }) => selector.includes(':hover')));
   for (const { selector, body } of rules) assert.doesNotMatch(body, /^\s*(transform|translate)\s*:/m, selector);
 });
+
+test('nothing holds the shadow of a picked pin still, so that its pulse shows', () => {
+  // The pulse animates `box-shadow`, and an `!important` declaration beats an animation.
+  const pulsing = pinRules().filter(({ body }) => body.includes('pinPulse'));
+  assert.ok(pulsing.length > 0);
+  for (const { selector, body } of pulsing) assert.doesNotMatch(body, /box-shadow:[^;]*!important/, selector);
+});
