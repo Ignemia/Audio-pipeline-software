@@ -9,14 +9,10 @@ from tools.docs_extractor.extractor_constants import ExtractorConstants
 class DeckBundleWriter:
     """Serializes AST, CFG, and plan JSON files deterministically and checks drift."""
 
-    def __init__(self, repo_root: Path | None = None) -> None:
+    def __init__(self, repo_root: Path) -> None:
         """Bind output directory under repo root."""
         try:
-            root = (
-                repo_root.resolve()
-                if repo_root is not None
-                else Path(__file__).resolve().parents[3]
-            )
+            root = repo_root.resolve()
             self.__m_out_dir: Path = root / ExtractorConstants.DECK_DATA_REL
             self.__m_cfg_dir: Path = self.__m_out_dir / ExtractorConstants.CFG_SUBDIR
         except Exception:

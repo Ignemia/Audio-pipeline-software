@@ -9,14 +9,10 @@ from tools.docs_extractor.extractor_constants import ExtractorConstants
 class DeckDataMirror:
     """Copies new or changed deck data into the deck copy, removes stale files, checks drift."""
 
-    def __init__(self, repo_root: Path | None = None) -> None:
+    def __init__(self, repo_root: Path) -> None:
         """Bind the source and mirror directories under the repository root."""
         try:
-            root = (
-                repo_root.resolve()
-                if repo_root is not None
-                else Path(__file__).resolve().parents[3]
-            )
+            root = repo_root.resolve()
             self.__m_src_dir: Path = root / ExtractorConstants.DECK_DATA_REL
             self.__m_dst_dir: Path = root / ExtractorConstants.DECK_COPY_REL
         except Exception:

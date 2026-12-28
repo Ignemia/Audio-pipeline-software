@@ -25,14 +25,10 @@ class PlanMarkdownParser:
         r"\s*(?P<title>[^|]+)\|\s*(?P<focus>[^|]+)\|\s*(?P<status>[^|]+)\|"
     )
 
-    def __init__(self, repo_root: Path | None = None) -> None:
+    def __init__(self, repo_root: Path) -> None:
         """Bind repository root directory."""
         try:
-            self.__m_repo_root: Path = (
-                repo_root.resolve()
-                if repo_root is not None
-                else Path(__file__).resolve().parents[3]
-            )
+            self.__m_repo_root: Path = repo_root.resolve()
         except Exception:
             raise
         finally:

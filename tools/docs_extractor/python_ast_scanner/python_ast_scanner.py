@@ -11,14 +11,10 @@ from tools.docs_extractor.string_interner import StringInterner
 class PythonAstScanner:
     """Extracts class graphs, module dependencies/I/O, and function CFGs."""
 
-    def __init__(self, repo_root: Path | None = None) -> None:
+    def __init__(self, repo_root: Path) -> None:
         """Bind repository root and initialize CFG builder."""
         try:
-            self.__m_repo_root: Path = (
-                repo_root.resolve()
-                if repo_root is not None
-                else Path(__file__).resolve().parents[3]
-            )
+            self.__m_repo_root: Path = repo_root.resolve()
             self.__m_cfg_builder: CfgBuilder = CfgBuilder()
         except Exception:
             raise
