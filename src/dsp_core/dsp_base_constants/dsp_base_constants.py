@@ -9,6 +9,7 @@ class DspBaseConstants:
     MAX_SAMPLE_RATE: int = 192000
     DEFAULT_BUFFER_SIZE: int = 128
     TAP_RAW_ID: str = "raw"
+    DEFAULT_SPEAKER_ID: str = "default"  # loopback id: follow the Windows default speaker
     LATE_PERCENTILE: float = 99.0  # "p99": the slowest one percent of compute times
     NS_PER_US: float = 1000.0
     NS_PER_MS: float = 1_000_000.0

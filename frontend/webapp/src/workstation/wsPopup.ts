@@ -1,6 +1,6 @@
 // Node popup controller: open, apply and cancel with snapshot, Basic and Advanced mode, presets,
 // bypass, toggle chips, echo canceller, compressor and limiter macro handlers, help popover.
-import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
+import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { NODE_PRESETS } from '../constants/nodePresets';
 import { CompressorMacroUiMapper, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants';
 import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
@@ -141,7 +141,7 @@ export function applyPopupToggle(key: string, value: unknown, nextMode: ConfigMo
     cancelNodePreview();
     if (popup.nodeType === 'aec' && key === 'cancelSpeakerLoop') {
       const effectiveOn = Boolean(value) && !(popup.configMode !== 'adv' && Number(s.aecStrength ?? 75) <= 0);
-      void syncLoopbackDevice(String(s.refDevice || 'default'), effectiveOn);
+      void syncLoopbackDevice(String(s.refDevice || DEFAULT_SPEAKER_ID), effectiveOn);
     }
   }
   return true;

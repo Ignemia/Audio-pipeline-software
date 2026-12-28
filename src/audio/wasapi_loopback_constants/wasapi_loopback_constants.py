@@ -2,6 +2,8 @@
 
 from typing import ClassVar
 
+from src.dsp_core import DspBaseConstants
+
 
 class WasapiLoopbackConstants:
     """Core Audio COM identifiers, vtable slot indices, status keys, and timing constants."""
@@ -50,7 +52,7 @@ class WasapiLoopbackConstants:
     SCALE_INT24: float = 1.0 / 8388608.0
     SCALE_INT32: float = 1.0 / 2147483648.0
 
-    DEFAULT_ENDPOINT_ID: str = "default"
+    DEFAULT_ENDPOINT_ID: str = DspBaseConstants.DEFAULT_SPEAKER_ID
     DEFAULT_FRIENDLY_NAME: str = "OS Default Speaker Output"
     FALLBACK_CHANNELS: int = 2
     RING_CAPACITY: int = 65536

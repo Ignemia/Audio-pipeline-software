@@ -1,5 +1,6 @@
 """Bounds, filter geometry, thresholds, and messages for EchoCancellationNode."""
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_nodes.aec.enums import AecDelayMode
 
 
@@ -52,7 +53,7 @@ class AecConstants:
     MIN_EARLY_REFLECT_MS: float = 20.0
     MAX_EARLY_REFLECT_MS: float = 60.0
     DEFAULT_EARLY_REFLECT_MS: float = 32.0
-    DEFAULT_REF_DEVICE: str = "default"
+    DEFAULT_REF_DEVICE: str = DspBaseConstants.DEFAULT_SPEAKER_ID
 
     CORR_WINDOW_SAMPLES: int = 16384
     CORR_FFT_SIZE: int = 32768

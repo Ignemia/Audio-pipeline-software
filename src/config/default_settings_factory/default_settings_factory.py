@@ -11,7 +11,7 @@ from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.ui_window_settings import UiWindowSettings
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import DspBaseConstants, NodeConfigMode
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_math import CurveType
 from src.dsp_nodes.denoise import DenoiseParameterConfig
@@ -59,7 +59,7 @@ class DefaultSettingsFactory:
         },
         "aec": {
             "cancelSpeakerLoop": True,
-            "refDevice": "default",
+            "refDevice": DspBaseConstants.DEFAULT_SPEAKER_ID,
             "aecStrength": 75,
             "tailMs": 128.0,
             "delayMode": "auto",

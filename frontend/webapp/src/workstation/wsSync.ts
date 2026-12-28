@@ -1,6 +1,7 @@
 // Persistence calls: global, layout and full snapshot sync, graph edges, node settings,
 // debounced live preview, loopback switching and gate room calibration.
 import { ref } from 'vue';
+import { DEFAULT_SPEAKER_ID } from '../constants/pipelineDefaults';
 import { NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
 import { createThrottle } from './eqThrottle';
@@ -359,7 +360,7 @@ export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseSta
 export async function syncLoopbackDevice(deviceId: string, enabled = true): Promise<boolean> {
   if (!bridge.online) return false;
   try {
-    const res = await apiCall('POST', '/api/audio/loopback', { device_id: deviceId || 'default', enabled: Boolean(enabled) });
+    const res = await apiCall('POST', '/api/audio/loopback', { device_id: deviceId || DEFAULT_SPEAKER_ID, enabled: Boolean(enabled) });
     if (!res.ok) {
       showToast(`Loopback error: ${messageOf(res, 'Unable to switch playback reference')}`, 'error');
       return false;

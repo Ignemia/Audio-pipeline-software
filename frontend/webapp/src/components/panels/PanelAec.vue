@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { DEFAULT_SPEAKER_ID } from '../../constants/pipelineDefaults';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, handleAecStrengthInput } from '../../workstation/wsPopup';
@@ -18,7 +19,7 @@ const cancelLoop = computed(() => props.s.cancelSpeakerLoop !== false);
 const dereverbOn = computed(() => Boolean(props.s.dereverbEnabled));
 const delayMode = computed(() => (props.s.delayMode === 'manual' ? 'manual' : 'auto'));
 const divGuard = computed(() => props.s.divergenceGuard !== false);
-const refDev = computed(() => (typeof props.s.refDevice === 'string' && props.s.refDevice ? props.s.refDevice : 'default'));
+const refDev = computed(() => (typeof props.s.refDevice === 'string' && props.s.refDevice ? props.s.refDevice : DEFAULT_SPEAKER_ID));
 
 const refOptions = computed(() =>
   bridge.playbackOutputs.map((dev) => {
@@ -76,7 +77,7 @@ const suppressionSliders = computed(() => [
             <span class="ra-param-name-wrap"><span>Speaker Loopback Reference Device</span><HelpBtn k="aec_ref_device" /></span>
           </div>
           <select v-select-face id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="onRefDevice">
-            <option value="default" :selected="refDev === 'default'">Windows Default Playback Speakers (Auto)</option>
+            <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
             <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
           </select>
         </div>
@@ -129,7 +130,7 @@ const suppressionSliders = computed(() => [
             <span class="ra-param-name-wrap"><span>Speaker Loopback Endpoint</span><HelpBtn k="aec_ref_device" /></span>
           </div>
           <select v-select-face id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="onRefDevice">
-            <option value="default" :selected="refDev === 'default'">Windows Default Playback Speakers (Auto)</option>
+            <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
             <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
           </select>
         </div>

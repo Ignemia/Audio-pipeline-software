@@ -6,6 +6,9 @@ import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeSta
 
 export const SETTINGS_SCHEMA_FALLBACK_VERSION = 9;
 
+// Speaker id of the echo canceller that follows the Windows default playback device.
+export const DEFAULT_SPEAKER_ID = 'default';
+
 export const WIN_BOUNDS = {
   MIN_W: 720,
   MAX_W: 1600,
@@ -63,7 +66,7 @@ export function createDefaultNodeStates(): NodeStateMap {
   return {
     input: { dev: '', trim: 0.0, bypassed: false, dcBlock: true, phaseInvert: false, gainSmoothMs: 5.0 },
     aec: {
-      mode: 'basic', cancelSpeakerLoop: true, refDevice: 'default', aecStrength: 75, tailMs: 128,
+      mode: 'basic', cancelSpeakerLoop: true, refDevice: DEFAULT_SPEAKER_ID, aecStrength: 75, tailMs: 128,
       delayMode: 'auto', manualDelayMs: 0, stepSize: 0.45, dtdSensitivity: 0.55, resDepthDb: 18,
       gainFloorDb: -24, dereverbEnabled: false, dereverbStrength: 45, roomRt60Ms: 450, earlyReflectMs: 32,
       divergenceGuard: true, bypassed: false,
