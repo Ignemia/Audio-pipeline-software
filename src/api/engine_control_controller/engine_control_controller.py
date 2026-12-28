@@ -361,11 +361,13 @@ class EngineControlController(BaseApiController):
             sent_preset = buffer_res.m_get_data()
             target_mode = mode_res.m_get_data()
 
-            dev_idx, in_rate, dev_name, host_api, recommended_buf = Api_Resolve_Input_Device(
-                self.__m_discovery, cur, payload
-            )
+            device_res = Api_Resolve_Input_Device(self.__m_discovery, cur, payload)
+            device = device_res.m_get_data()
+            if device is None:
+                return ServiceResult.s_Err(device_res.m_get_message(), device_res.m_get_code())
             buffer_preset = sent_preset or cur.m_get_buffer_size_preset()
-            device_changed = dev_idx != cur.m_get_input_device_index()
+            device_changed = device.m_device_index != cur.m_get_input_device_index()
+            recommended_buf = device.m_recommended_buffer
             if sent_preset is None and device_changed and recommended_buf is not None:
                 buffer_preset = recommended_buf
             raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED)
@@ -373,23 +375,23 @@ class EngineControlController(BaseApiController):
                 raw_monitor if isinstance(raw_monitor, bool) else cur.m_is_monitor_enabled()
             )
             new_cfg = cur.m_with(
-                input_device_index=dev_idx,
-                input_sample_rate=in_rate,
+                input_device_index=device.m_device_index,
+                input_sample_rate=device.m_sample_rate,
                 buffer_size=buffer_preset,
                 monitor_enabled=mon_enabled,
             )
 
-            applied = self.__m_apply_config(cur, new_cfg, dev_name, target_mode)
+            applied = self.__m_apply_config(cur, new_cfg, device.m_name, target_mode)
             if applied.m_is_err():
                 return ServiceResult.s_Err(applied.m_get_message(), applied.m_get_code())
 
             store_patch: dict[str, object] = dict(payload)
             store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
-            store_patch[SettingsJsonKeys.INPUT_DEVICE_INDEX] = dev_idx
-            if dev_name is not None:
-                store_patch[SettingsJsonKeys.INPUT_DEVICE_NAME] = dev_name
-            if host_api is not None:
-                store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = host_api
+            store_patch[SettingsJsonKeys.INPUT_DEVICE_INDEX] = device.m_device_index
+            if device.m_name is not None:
+                store_patch[SettingsJsonKeys.INPUT_DEVICE_NAME] = device.m_name
+            if device.m_host_api is not None:
+                store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = device.m_host_api
             saved = self.__m_save_global(store_patch)
             if saved.m_is_err():
                 return ServiceResult.s_Err(saved.m_get_message(), saved.m_get_code())
