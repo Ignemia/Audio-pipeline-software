@@ -17,7 +17,7 @@
 
 .EXAMPLE
     .\setup.ps1            # runtime setup
-    .\setup.ps1 --dev      # also install test/lint tools (requirements-dev.txt)
+    .\setup.ps1 --dev      # also install test/lint tools (requirements-dev.txt) and switch the commit hook on
     .\setup.ps1 --rebuild  # delete and recreate .venv
 
     If scripts are blocked: powershell -ExecutionPolicy Bypass -File .\setup.ps1
@@ -28,6 +28,7 @@ $Root = $PSScriptRoot
 $VenvDir = Join-Path $Root '.venv'
 $VenvPython = Join-Path $VenvDir 'Scripts\python.exe'
 $StateDir = Join-Path $Root '.run'
+$HooksDir = '.githooks'        # the tracked commit gate
 $SupportedMinors = @(13, 14, 12)   # preference order; all are CI-gated
 $PythonToInstall = 'Python 3.13'
 $PythonDownloadUrl = 'https://www.python.org/downloads/'
@@ -136,6 +137,20 @@ function Remove-Venv {
     Remove-Item -Recurse -Force $VenvDir
 }
 
+function Enable-CommitHook {
+    # --dev switches the tracked commit gate on. A hook or hooks folder of your own stays.
+    if (-not (Get-Command git -ErrorAction SilentlyContinue) -or -not (Test-Path (Join-Path $Root '.git'))) { return }
+    $current = "$(git -C $Root config --get core.hooksPath)"
+    if ($current -eq $HooksDir) { return }
+    if ($current -or (Test-Path (Join-Path "$(git -C $Root rev-parse --git-path hooks)" 'pre-commit'))) {
+        Write-Notice "Your own git hook stays. To use the repository's gate: git config core.hooksPath $HooksDir"
+        return
+    }
+    git -C $Root config core.hooksPath $HooksDir
+    if ($LASTEXITCODE -ne 0) { throw 'Switching the commit hook on failed.' }
+    Write-Ok "Commit hook on (core.hooksPath $HooksDir)"
+}
+
 function Get-RequirementsHash {
     $text = ''
     foreach ($name in @('requirements.txt', 'requirements-dev.txt')) {
@@ -208,6 +223,7 @@ try {
     if ($WantDev) {
         & $VenvPython -m pip install --disable-pip-version-check -q -r (Join-Path $Root 'requirements-dev.txt')
         if ($LASTEXITCODE -ne 0) { throw 'Installing requirements-dev.txt failed.' }
+        Enable-CommitHook
     }
     Write-Ok 'Dependencies installed'
 

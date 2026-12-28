@@ -14,7 +14,7 @@
 # The optional Inworld extra is not installed; see the last lines of this script's output.
 #
 # Usage: ./setup.sh [--dev] [--rebuild]
-#   --dev      also install test/lint tools (requirements-dev.txt)
+#   --dev      also install test/lint tools (requirements-dev.txt) and switch the commit hook on
 #   --rebuild  delete and recreate .venv
 
 set -u
@@ -22,6 +22,7 @@ set -u
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 VENV_DIR="$ROOT/.venv"
 STATE_DIR="$ROOT/.run"
+HOOKS_DIR=".githooks"         # the tracked commit gate
 SUPPORTED_MINORS="13 14 12"   # preference order; all are CI-gated
 
 WANT_DEV=0
@@ -70,6 +71,20 @@ find_python() {
     return 1
 }
 
+enable_commit_hook() {
+    # --dev switches the tracked commit gate on. A hook or hooks folder of your own stays.
+    command -v git >/dev/null 2>&1 && [ -e "$ROOT/.git" ] || return 0
+    current=$(git -C "$ROOT" config --get core.hooksPath)
+    [ "$current" = "$HOOKS_DIR" ] && return 0
+    own_hook="$(git -C "$ROOT" rev-parse --git-path hooks)/pre-commit"
+    if [ -n "$current" ] || [ -f "$own_hook" ]; then
+        warn "Your own git hook stays. To use the repository's gate: git config core.hooksPath $HOOKS_DIR"
+        return 0
+    fi
+    git -C "$ROOT" config core.hooksPath "$HOOKS_DIR" || fail "switching the commit hook on failed"
+    ok "Commit hook on (core.hooksPath $HOOKS_DIR)"
+}
+
 requirements_hash() {
     cat "$ROOT/requirements.txt" "$ROOT/requirements-dev.txt" 2>/dev/null | "$1" -c \
         "import sys, hashlib; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest().upper())"
@@ -115,6 +130,7 @@ step "Installing dependencies"
 if [ "$WANT_DEV" -eq 1 ]; then
     "$VPY" -m pip install --disable-pip-version-check -q -r "$ROOT/requirements-dev.txt" \
         || fail "installing requirements-dev.txt failed"
+    enable_commit_hook
 fi
 if ! "$VPY" -c "import sounddevice" >/dev/null 2>&1; then
     warn "sounddevice cannot load PortAudio. Install it: 'sudo apt install libportaudio2' or 'brew install portaudio'."

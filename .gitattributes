@@ -1,4 +1,5 @@
 # Shell scripts must keep LF endings or /bin/sh fails on Linux/macOS
 *.sh text eol=lf
+.githooks/* text eol=lf
 # Read inside the Linux image.
 docker/*.conf text eol=lf

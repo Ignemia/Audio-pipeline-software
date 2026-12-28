@@ -21,6 +21,8 @@ cd Audio-pipeline-software
 
 # Python 3.12-3.14 .venv, runtime + dev dependencies, speech and AI Denoise models (verified)
 .\setup.ps1 --dev            # Linux/macOS: ./setup.sh --dev
+# --dev also switches on the commit gate .githooks/pre-commit (git config core.hooksPath .githooks).
+# A git hook of your own is left in place; setup then prints that command.
 
 # Activate the virtual environment for pytest / ruff / pyrefly
 # Windows (PowerShell):
