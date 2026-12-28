@@ -22,7 +22,15 @@ class RecorderConstants:
         TrackKind.PROCESSED_MONITOR: "_processed.wav",
     }
     META_SUFFIX: str = "_meta.json"
-    SAFE_ID_PATTERN: str = r"^[A-Za-z0-9_-]{3,80}$"
+    ID_CHARS: str = "A-Za-z0-9_-"  # regex class body: what a recording id may hold
+    SAFE_ID_PATTERN: str = rf"^[{ID_CHARS}]{{3,80}}$"
+    UNSAFE_ID_RUN_PATTERN: str = rf"[^{ID_CHARS}]+"
+    ID_PREFIX: str = "rec_"
+    ID_TIME_FORMAT: str = "%Y%m%d_%H%M%S_%f"
+    ID_TIME_CUT_DIGITS: int = 3  # microseconds cut down to milliseconds
+    ID_DEFAULT_TAG: str = "master"
+    ID_TAG_MAX_CHARS: int = 24
+    ID_FALLBACK: str = f"{ID_PREFIX}fallback"
     WRITER_THREAD_NAME: str = "SimplyVoiceDualTrackWriter"
     MSG_ALREADY_RECORDING: str = "Recording is already in progress"
     MSG_NOT_RECORDING: str = "No active recording to stop"

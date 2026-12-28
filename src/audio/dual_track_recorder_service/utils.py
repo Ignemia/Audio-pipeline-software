@@ -18,12 +18,14 @@ def Audio_Generate_Recording_Id(audition: AuditionSelection) -> str:
     """Create a safe, chronological recording ID tagged with the auditioned filter."""
     try:
         now = datetime.now(timezone.utc)
-        stamp = now.strftime("%Y%m%d_%H%M%S_%f")[:-3]
-        raw_tag = "_".join(audition.m_get_selected_ids()) or "master"
-        safe_tag = re.sub(r"[^A-Za-z0-9_-]+", "_", raw_tag)[:24]
-        return f"rec_{stamp}_{safe_tag}"
+        cut = RecorderConstants.ID_TIME_CUT_DIGITS
+        stamp = now.strftime(RecorderConstants.ID_TIME_FORMAT)[:-cut]
+        raw_tag = "_".join(audition.m_get_selected_ids()) or RecorderConstants.ID_DEFAULT_TAG
+        safe_tag = re.sub(RecorderConstants.UNSAFE_ID_RUN_PATTERN, "_", raw_tag)
+        safe_tag = safe_tag[: RecorderConstants.ID_TAG_MAX_CHARS]
+        return f"{RecorderConstants.ID_PREFIX}{stamp}_{safe_tag}"
     except Exception:
-        return "rec_fallback"
+        return RecorderConstants.ID_FALLBACK
     finally:
         pass
 
