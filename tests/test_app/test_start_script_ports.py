@@ -1,4 +1,4 @@
-"""The run scripts and the Docker files use the app's default HTTP port."""
+"""The run scripts, the Docker files and the dev server use the app's default HTTP port."""
 
 import re
 from pathlib import Path
@@ -13,6 +13,7 @@ PORT_PATTERNS = (
     ("run.sh", r"(?m)^DEFAULT_PORT=(\d+)$"),
     ("Dockerfile", r"(?m)^ENV SIMPLY_VOICE_CONTAINER_PORT=(\d+)$"),
     ("docker-compose.yml", r'SIMPLY_VOICE_HTTP_PORT[^"]*\}:(\d+)"'),
+    ("frontend/webapp/vite.config.ts", r"(?m)^const APP_ADDRESS = 'http://127\.0\.0\.1:(\d+)';$"),
 )
 
 
