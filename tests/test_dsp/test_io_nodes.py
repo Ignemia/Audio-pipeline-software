@@ -5,7 +5,12 @@ import math
 import numpy as np
 
 from src.dsp_core import NodeImplementationStatus, StatusCode
-from src.dsp_nodes.io_common import IoNodeConstants, IoNodeTelemetryKeys, IoPresetCatalog
+from src.dsp_nodes.io_common import (
+    IoNodeConstants,
+    IoNodeParamKeys,
+    IoNodeTelemetryKeys,
+    IoPresetCatalog,
+)
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode, PassthroughConstants
 from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -146,13 +151,13 @@ class TestIoNodes:
         try:
             node = PassthroughAudioNode("comp", "Comp", sample_rate=48000)
             assert node.m_set_parameter(
-                PassthroughConstants.PARAM_GAIN_DB, PassthroughConstants.MAX_GAIN_DB
+                IoNodeParamKeys.TRIM, PassthroughConstants.MAX_GAIN_DB
             ).m_is_ok()
             assert node.m_set_parameter(
-                PassthroughConstants.PARAM_GAIN_DB, PassthroughConstants.MAX_GAIN_DB + 1.0
+                IoNodeParamKeys.TRIM, PassthroughConstants.MAX_GAIN_DB + 1.0
             ).m_is_err()
-            assert node.m_set_parameter(PassthroughConstants.PARAM_PHASE_INVERT, "yes").m_is_err()
-            assert node.m_set_parameter(PassthroughConstants.PARAM_OUTPUT_CAP_DB, 5.0).m_is_err()
+            assert node.m_set_parameter(IoNodeParamKeys.PHASE_INVERT, "yes").m_is_err()
+            assert node.m_set_parameter(IoNodeParamKeys.OUTPUT_CAP, 5.0).m_is_err()
         except Exception:
             raise
         finally:

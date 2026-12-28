@@ -5,13 +5,8 @@ from src.dsp_output_controls import LevelStageConstants
 
 
 class PassthroughConstants:
-    """Gain, output-cap, and polarity parameter names, bounds, and messages."""
+    """Gain, output-cap, and polarity bounds and messages."""
 
-    PARAM_GAIN_DB: str = "trim"
-    PARAM_GAIN_ALT: str = "gain"
-    PARAM_GAIN_LEGACY: str = "gain_db"
-    PARAM_OUTPUT_CAP_DB: str = "outputCap"
-    PARAM_PHASE_INVERT: str = "phaseInvert"
     MIN_GAIN_DB: float = -48.0
     MAX_GAIN_DB: float = 48.0
     MSG_INVALID_GAIN: str = (

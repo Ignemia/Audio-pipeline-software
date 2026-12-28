@@ -34,6 +34,7 @@ class DependencyRules:
     }
     SHARED_NODE_PACKAGES: dict = {
         "mic_input": ("io_common",),
+        "passthrough": ("io_common",),
         "virtual_output": ("io_common",),
     }
     TOP_LEVEL_NODE_COMPOSITION: frozenset = frozenset(

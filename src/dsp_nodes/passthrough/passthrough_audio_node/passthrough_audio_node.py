@@ -11,6 +11,7 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_math import DspConstants, DspPrimitiveConstants, DspValueValidator, ScratchBuffer
+from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.passthrough.passthrough_constants import PassthroughConstants
 from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, LevelStageConstants
 
@@ -54,16 +55,14 @@ class PassthroughAudioNode(AudioNode):
                 PassthroughConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32
             )
             gain_key = (
-                PassthroughConstants.PARAM_GAIN_ALT
-                if node_id == NodeIds.OUTPUT
-                else PassthroughConstants.PARAM_GAIN_DB
+                IoNodeParamKeys.GAIN if node_id == NodeIds.OUTPUT else IoNodeParamKeys.TRIM
             )
             gain_res = self.m_set_parameter(gain_key, DspConstants.ZERO)
             if gain_res.m_is_err():
                 raise ValueError(gain_res.m_get_message())
             if self.__m_cap_enabled:
                 cap_res = self.m_set_parameter(
-                    PassthroughConstants.PARAM_OUTPUT_CAP_DB,
+                    IoNodeParamKeys.OUTPUT_CAP,
                     LevelStageConstants.DEFAULT_CAP_DB,
                 )
                 if cap_res.m_is_err():
@@ -90,12 +89,7 @@ class PassthroughAudioNode(AudioNode):
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate numeric gain/trim, output cap, and polarity flags cleanly."""
         try:
-            gain_keys = (
-                PassthroughConstants.PARAM_GAIN_DB,
-                PassthroughConstants.PARAM_GAIN_ALT,
-                PassthroughConstants.PARAM_GAIN_LEGACY,
-            )
-            if param_name in gain_keys:
+            if param_name in IoNodeParamKeys.INPUT_GAIN_ALIASES:
                 gain_res = self.__m_gain.m_set_gain_db(value)
                 numeric = gain_res.m_get_data()
                 if gain_res.m_is_err() or numeric is None:
@@ -104,12 +98,12 @@ class PassthroughAudioNode(AudioNode):
                         code=StatusCode.INVALID_PARAMETER,
                         data=False,
                     )
-                for alias in gain_keys:
+                for alias in IoNodeParamKeys.INPUT_GAIN_ALIASES:
                     if alias != param_name:
                         self.m_parameters.pop(alias, None)
                 return super().m_set_parameter(param_name, numeric)
 
-            if param_name == PassthroughConstants.PARAM_OUTPUT_CAP_DB:
+            if param_name == IoNodeParamKeys.OUTPUT_CAP:
                 cap_res = self.__m_cap.m_set_cap_db(value)
                 cap_db = cap_res.m_get_data()
                 if cap_res.m_is_err() or cap_db is None:
@@ -121,7 +115,7 @@ class PassthroughAudioNode(AudioNode):
                 self.__m_cap_enabled = True
                 return super().m_set_parameter(param_name, cap_db)
 
-            if param_name == PassthroughConstants.PARAM_PHASE_INVERT:
+            if param_name == IoNodeParamKeys.PHASE_INVERT:
                 parsed = DspValueValidator.s_ParseBool(
                     value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
                 )
