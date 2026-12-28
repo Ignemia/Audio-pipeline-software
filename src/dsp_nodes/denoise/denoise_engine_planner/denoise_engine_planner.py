@@ -40,16 +40,6 @@ class DenoiseEnginePlanner:
         finally:
             pass
 
-    @staticmethod
-    def s_Name(engine: str) -> str:
-        """Return the name people know a model by."""
-        try:
-            return DenoiseConstants.ENGINE_NAMES.get(engine, engine)
-        except Exception:
-            return engine
-        finally:
-            pass
-
     def m_model_path(self, model_id: str) -> ServiceResult[str]:
         """Return the verified file of a model."""
         try:
@@ -111,7 +101,7 @@ class DenoiseEnginePlanner:
                 used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
                 return f"{DenoiseConstants.MSG_NO_CARD_MODEL}. {used}"
             if model not in (DenoiseEngineId.AUTO.value, first.m_engine_id.value):
-                name = DenoiseEnginePlanner.s_Name(model)
+                name = DenoiseEngineChoice.s_Name(model)
                 used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
                 return f"{DenoiseConstants.MSG_REPLACED.format(requested=name)}. {used}"
             return ""
