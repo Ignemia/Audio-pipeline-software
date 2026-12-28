@@ -1,6 +1,9 @@
 """Unit tests for TolerantSettingsLoader version refusal, graph edge filtering, and reports."""
 
+import itertools
 import json
+
+import pytest
 
 from src.api import ApiRouteConstants, HttpStatusMapper
 from src.config import (
@@ -15,6 +18,8 @@ from src.config import (
     UserSettingsDocument,
 )
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
+from src.dsp_graph import GraphConstants, InputPortRole
+from tests.support.damaged_import_cases import DamagedImportCases
 from tests.support.import_loader_constants import ImportLoaderConstants
 from tests.support.loader_probe import LoaderProbe
 
@@ -342,6 +347,55 @@ class TestTolerantImportEdgeAndReportMatrix:
                 long_text[: ImportReportConstants.MAX_REPORT_VALUE_CHARS]
             ]
             assert long_text not in json.dumps(result.m_report.m_to_dict())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("payload", "path", "message"),
+        [case[1:] for case in DamagedImportCases.CASES],
+        ids=[case[0] for case in DamagedImportCases.CASES],
+    )
+    def test_a_damaged_part_is_named_and_changes_nothing(
+        self, payload: dict[str, object], path: str, message: str
+    ) -> None:
+        """Verify one broken part is refused with its path and the document stays."""
+        try:
+            result = self.__m_merge(payload)
+            rejected = result.m_get_actions(ImportAction.REJECTED)
+            assert [entry[ImportReportJsonKeys.PATH] for entry in rejected] == [path]
+            assert str(rejected[0][ImportReportJsonKeys.REASON]).startswith(message)
+            document = result.m_get_document()
+            assert document is not None
+            assert document.m_to_dict() == self.m_current.m_to_dict()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_edges_over_the_capacity_are_refused(self) -> None:
+        """Verify the wiring keeps the first edges up to the graph's limit."""
+        try:
+            ends = (NodeIds.INPUT, NodeIds.OUTPUT)
+            middle = [node_id for node_id in self.m_current.m_get_nodes() if node_id not in ends]
+            ordered = [NodeIds.INPUT, *middle, NodeIds.OUTPUT]
+            edges = [
+                {"source_id": source, "target_id": target, "target_port": port}
+                for port in (InputPortRole.MAIN.value, InputPortRole.ANC_REF.value)
+                for source, target in itertools.combinations(ordered, 2)
+            ]
+            assert len(edges) > GraphConstants.MAX_EDGES
+            result = self.__m_merge(
+                {SettingsJsonKeys.GRAPH: {"active_nodes": ordered, "edges": edges}}
+            )
+            document = result.m_get_document()
+            assert document is not None
+            assert len(document.m_get_edges()) == GraphConstants.MAX_EDGES
+            rejected = result.m_get_actions(ImportAction.REJECTED)
+            assert [entry[ImportReportJsonKeys.REASON] for entry in rejected] == [
+                GraphConstants.MSG_MAX_EDGES
+            ] * (len(edges) - GraphConstants.MAX_EDGES)
         except Exception:
             raise
         finally:
