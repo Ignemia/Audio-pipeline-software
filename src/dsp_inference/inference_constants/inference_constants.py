@@ -62,6 +62,11 @@ class InferenceConstants:
 
 
 
+    LICENSE_APACHE: str = "Apache-2.0"
+    LICENSE_MIT: str = "MIT"
+    MODEL_RATE_LABEL: str = "(48 kHz)"
+
+    SILERO_NAME: str = "Silero VAD"
     SILERO_FILE_NAME: str = "silero_vad.onnx"
     SILERO_SHA256: str = "F6F4407B41E05E277E7F5CFD9B9AE957B1DFE763C6076A934734C0B448E09B31"
     SILERO_SIZE_BYTES: int = 2204103
@@ -70,6 +75,10 @@ class InferenceConstants:
         "https://raw.githubusercontent.com/snakers4/silero-vad/"
         f"{SILERO_UPSTREAM_COMMIT}/src/silero_vad/data/silero_vad.onnx"
     )
+    SILERO_LICENSE_URL: str = (
+        "https://raw.githubusercontent.com/snakers4/silero-vad/"
+        f"{SILERO_UPSTREAM_COMMIT}/LICENSE"
+    )
 
     DPDFNET_REVISION: str = "dd6818d00f50c836fed43a6243ebe49116de5964"
     DPDFNET_LICENSE_URL: str = (
@@ -77,9 +86,11 @@ class InferenceConstants:
         "9bd9844a227bb6aa57e55588d8d0e961fcff1c46/LICENSE"
     )
     DPDFNET_URL_PREFIX: str = "https://huggingface.co/Ceva-IP/DPDFNet/resolve/"
+    DPDFNET8_NAME: str = "DPDFNet-8"
     DPDFNET8_FILE_NAME: str = "dpdfnet8_48khz_hr.onnx"
     DPDFNET8_SHA256: str = "7B3AFBB260A08FE9AF3D16E3BDA992971BE1E7E951D1DEE7C2D235F5C43F5631"
     DPDFNET8_SIZE_BYTES: int = 14857107
+    DPDFNET2_NAME: str = "DPDFNet-2"
     DPDFNET2_FILE_NAME: str = "dpdfnet2_48khz_hr.onnx"
     DPDFNET2_SHA256: str = "7F0575A5CEC0BA4FFD8F8BD657E06D007E4CCDD955D76FAAB922B9D3291DC14B"
     DPDFNET2_SIZE_BYTES: int = 10493337
@@ -91,9 +102,11 @@ class InferenceConstants:
         "https://raw.githubusercontent.com/aask1357/fastenhancer/"
         "85d98a689a85b956dec384f258b075859ca50263/LICENSE"
     )
+    FASTENHANCER_S_NAME: str = "FastEnhancer-S"
     FASTENHANCER_S_FILE_NAME: str = "fastenhancer_s_spec.onnx"
     FASTENHANCER_S_SHA256: str = "A47A4AEA48C7BFD053EB83B6B986BBAA518AD26C4979AF3736D8EF963CEFD818"
     FASTENHANCER_S_SIZE_BYTES: int = 872039
+    FASTENHANCER_M_NAME: str = "FastEnhancer-M"
     FASTENHANCER_M_FILE_NAME: str = "fastenhancer_m_spec.onnx"
     FASTENHANCER_M_SHA256: str = "12A5FE6A28BD32CA02D2838DBED3C33954C1CA35E1E6440F47121C6B79AEC859"
     FASTENHANCER_M_SIZE_BYTES: int = 2097348

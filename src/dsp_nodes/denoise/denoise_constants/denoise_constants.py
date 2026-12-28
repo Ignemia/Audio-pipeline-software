@@ -34,10 +34,10 @@ class DenoiseConstants:
     LEGACY_ADAPTER_KEY: str = "adapter"
     ENGINE_NAMES: ClassVar[dict[str, str]] = {
         DenoiseEngineId.INWORLD: "Inworld",
-        DenoiseEngineId.DPDFNET_8: "DPDFNet-8",
-        DenoiseEngineId.DPDFNET_2: "DPDFNet-2",
-        DenoiseEngineId.FASTENHANCER_S: "FastEnhancer-S",
-        DenoiseEngineId.FASTENHANCER_M: "FastEnhancer-M",
+        DenoiseEngineId.DPDFNET_8: InferenceConstants.DPDFNET8_NAME,
+        DenoiseEngineId.DPDFNET_2: InferenceConstants.DPDFNET2_NAME,
+        DenoiseEngineId.FASTENHANCER_S: InferenceConstants.FASTENHANCER_S_NAME,
+        DenoiseEngineId.FASTENHANCER_M: InferenceConstants.FASTENHANCER_M_NAME,
     }
     DEMANDING_ENGINES: tuple[str, ...] = (
         DenoiseEngineId.INWORLD.value,

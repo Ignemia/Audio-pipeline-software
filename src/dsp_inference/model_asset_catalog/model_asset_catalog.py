@@ -19,60 +19,65 @@ class ModelAssetCatalog:
             return (
                 ModelAssetSpec(
                     ModelAssetId.DPDFNET_8.value,
-                    "DPDFNet-8 (48 kHz)",
+                    f"{InferenceConstants.DPDFNET8_NAME} {InferenceConstants.MODEL_RATE_LABEL}",
                     InferenceConstants.DPDFNET8_FILE_NAME,
                     dpdfnet + InferenceConstants.DPDFNET8_FILE_NAME,
                     InferenceConstants.DPDFNET8_SHA256,
                     InferenceConstants.DPDFNET8_SIZE_BYTES,
-                    "Apache-2.0",
+                    InferenceConstants.LICENSE_APACHE,
                     InferenceConstants.DPDFNET_LICENSE_URL,
                     True,
                 ),
                 ModelAssetSpec(
                     ModelAssetId.DPDFNET_2.value,
-                    "DPDFNet-2 (48 kHz)",
+                    f"{InferenceConstants.DPDFNET2_NAME} {InferenceConstants.MODEL_RATE_LABEL}",
                     InferenceConstants.DPDFNET2_FILE_NAME,
                     dpdfnet + InferenceConstants.DPDFNET2_FILE_NAME,
                     InferenceConstants.DPDFNET2_SHA256,
                     InferenceConstants.DPDFNET2_SIZE_BYTES,
-                    "Apache-2.0",
+                    InferenceConstants.LICENSE_APACHE,
                     InferenceConstants.DPDFNET_LICENSE_URL,
                     True,
                 ),
                 ModelAssetSpec(
                     ModelAssetId.FASTENHANCER_S.value,
-                    "FastEnhancer-S (48 kHz)",
+                    (
+                        f"{InferenceConstants.FASTENHANCER_S_NAME} "
+                        f"{InferenceConstants.MODEL_RATE_LABEL}"
+                    ),
                     InferenceConstants.FASTENHANCER_S_FILE_NAME,
                     InferenceConstants.FASTENHANCER_URL_PREFIX
                     + InferenceConstants.FASTENHANCER_S_FILE_NAME,
                     InferenceConstants.FASTENHANCER_S_SHA256,
                     InferenceConstants.FASTENHANCER_S_SIZE_BYTES,
-                    "MIT",
+                    InferenceConstants.LICENSE_MIT,
                     InferenceConstants.FASTENHANCER_LICENSE_URL,
                     True,
                 ),
                 ModelAssetSpec(
                     ModelAssetId.FASTENHANCER_M.value,
-                    "FastEnhancer-M (48 kHz)",
+                    (
+                        f"{InferenceConstants.FASTENHANCER_M_NAME} "
+                        f"{InferenceConstants.MODEL_RATE_LABEL}"
+                    ),
                     InferenceConstants.FASTENHANCER_M_FILE_NAME,
                     InferenceConstants.FASTENHANCER_URL_PREFIX
                     + InferenceConstants.FASTENHANCER_M_FILE_NAME,
                     InferenceConstants.FASTENHANCER_M_SHA256,
                     InferenceConstants.FASTENHANCER_M_SIZE_BYTES,
-                    "MIT",
+                    InferenceConstants.LICENSE_MIT,
                     InferenceConstants.FASTENHANCER_LICENSE_URL,
                     True,
                 ),
                 ModelAssetSpec(
                     ModelAssetId.SILERO.value,
-                    "Silero VAD",
+                    InferenceConstants.SILERO_NAME,
                     InferenceConstants.SILERO_FILE_NAME,
                     InferenceConstants.SILERO_UPSTREAM_URL,
                     InferenceConstants.SILERO_SHA256,
                     InferenceConstants.SILERO_SIZE_BYTES,
-                    "MIT",
-                    "https://raw.githubusercontent.com/snakers4/silero-vad/"
-                    f"{InferenceConstants.SILERO_UPSTREAM_COMMIT}/LICENSE",
+                    InferenceConstants.LICENSE_MIT,
+                    InferenceConstants.SILERO_LICENSE_URL,
                     True,
                 ),
             )
