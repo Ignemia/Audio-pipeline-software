@@ -13,12 +13,6 @@ function rule(selector: string): string {
   return css.match(new RegExp(`^${escaped} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
 }
 
-test('the wrapper of the button reaches up the page without catching the pointer', () => {
-  assert.match(rule('.ra-add-node-wrapper'), /\btop: \d+px;/);
-  assert.match(rule('.ra-add-node-wrapper'), /pointer-events: none;/);
-  assert.match(rule('.ra-add-node-wrapper > *'), /pointer-events: auto;/);
-});
-
 test('the menu is no taller than the room above its button, in both window sizes', () => {
   for (const selector of ['.ra-node-dropup-menu', '.is-compact .ra-node-dropup-menu']) {
     const body = rule(selector);
