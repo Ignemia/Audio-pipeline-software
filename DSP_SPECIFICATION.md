@@ -495,6 +495,28 @@ Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_resea
 
 > **Resolved Defects (`KD-001` & `KD-002`, M11.1 and M11.2)**: the automated echo cancellation and monitor work is implemented, and both defects are `Resolved` (2026-12-12) in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md); the live open-speaker check at `0 dB` and `+10 dB` gain is open in [`BACKLOG.md`](./BACKLOG.md). The browser Worklet targets `768` samples of monitor queue with a `1536` cap, raised to `buffer` / `2 × buffer + 1024` for larger engine buffers (KD-015).
 
+#### Parameters (`AecParamKeys`, ranges and defaults of `AecConstants`)
+
+| Parameter | Unit | Range | Default | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `cancelSpeakerLoop` | bool | `True` \| `False` | `True` | Speaker echo cancellation on or off |
+| `refDevice` | string | loopback device id | Windows default speakers | Far-end reference device |
+| `aecStrength` | % | `[0, 100]` | `75` | Basic macro |
+| `tailMs` | ms | `[32, 256]` | `128` | Echo tail covered by the filter partitions |
+| `delayMode` | Enum | `auto` \| `manual` | `auto` | Bulk delay estimate or fixed value |
+| `manualDelayMs` | ms | `[0, 250]` | `0` | Used when `delayMode` is `manual` |
+| `stepSize` | scalar | `[0.05, 0.85]` | `0.45` | Highest adaptation step |
+| `dtdSensitivity` | scalar | `[0.10, 0.90]` | `0.55` | Double-talk detector |
+| `resDepthDb` | dB | `[0, 36]` | `18` | Residual echo suppression depth |
+| `gainFloorDb` | dB | `[-60, -6]` | `-24` | Lowest gain of the spectral post-filter |
+| `dereverbEnabled` | bool | `True` \| `False` | `False` | Room dereverb on or off |
+| `dereverbStrength` | % | `[0, 100]` | `45` | Dereverb amount |
+| `roomRt60Ms` | ms | `[150, 1200]` | `450` | Assumed reverberation time |
+| `earlyReflectMs` | ms | `[20, 60]` | `32` | Early reflections that are kept |
+| `divergenceGuard` | bool | `True` \| `False` | `True` | Resets a diverging shadow filter |
+
+In Basic Mode `aecStrength` derives `stepSize` $= 0.10 + 0.45\,a$, `resDepthDb` $= 22\,a$ and `dtdSensitivity` $= 0.45 + 0.30\,a$ with $a = \text{aecStrength}/100$; at $0\%$ adaptation and suppression are off.
+
 ---
 
 ## 12. Shared DSP Math & Level Stages (Library Refactor — Implemented)
@@ -552,6 +574,30 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 ---
 - **Health, model status and explicit download (Task 13-001d, implemented)**: `GET /api/health` carries an additive `vad` block (`nodes[]` with `node_id, backend, model_loaded, vad_fault`, `any_fault`, `model_present` verified against the pinned SHA-256; built by `VadHealthReporter`). `GET /api/models/silero` reports `state` (`idle/running/done/failed`), `present`, `sha256_ok`, `size_bytes`, `error`, `loaded`, `path`; `POST /api/models/silero/download` starts a single-flight background download (HTTP 409 `StatusCode.CONFLICT` while one runs; guarded by the Host/Origin check) through `SileroModelFetcher.s_FetchModelAndLicense` (pinned URL and SHA-256, atomic write, MIT licence file) and never starts implicitly. On success the detectors of the gates set to Silero are built on the download thread (`m_prepare_voice_models`; gates already running it are skipped) and the prepared runners are handed to the DSP command executor, which only installs them, never builds, and drops a preparation made stale by a settings change (`m_reload_voice_models` -> `SpeechDecisionEngine.m_reload_runner`), so the model loads without an audio restart or a gap; `loaded` and `error` report when a fallback detector still runs (for example without `onnxruntime`). Injected (pinned) runners are never replaced. Golden vectors for the heuristic runner (`out__node_speech_gate_heuristic`) are appended to the archive (existing arrays untouched).
 - **Edge events (Task 4-003)**: whenever the gate target changes (open on speech, close after hangover, fail-open/closed policy while the model warms up or faults) the node pushes `SPEECH_GATE_OPENED` / `SPEECH_GATE_CLOSED` with the speech probability and input level into the `DspLog` ring; with `--dev` they appear in the runtime log stamped with the time they happened. The output is unchanged.
+
+#### Parameters (`SpeechGateParamKeys`, ranges and defaults of `SpeechGateConstants`)
+
+| Parameter | Unit | Range | Default | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `preset` | Enum | `conversation` \| `noisy_desk` \| `whisper_sensitive` \| `fast_ptt` \| `custom` | `conversation` | Editing a preset-owned value selects `custom` |
+| `sensitivity` | scalar | `[0, 100]` | `50` | Sets `onThresh` $= 0.80 - 0.60\,s/100$ and `offThresh` $= \max(0.01, \text{onThresh} - 0.15)$ |
+| `gateMode` | Enum | `gate` \| `observe` | `gate` | `observe` passes the sound and only reports |
+| `failPolicy` | Enum | `fail_open` \| `fail_closed` | `fail_open` | Output while the detector is faulted |
+| `backend` | Enum | `silero_onnx` \| `resonant_cnn` \| `heuristic` | `silero_onnx` | Speech detector |
+| `onThresh` | probability | `[0.06, 0.95]` | `0.50` | Opens above |
+| `offThresh` | probability | `[0.01, 0.90]` | `0.35` | Held at least `0.05` below `onThresh` (not below `0.01`) |
+| `onsetMs` | ms | `[0, 3000]` | `40` | Minimum speech time before opening |
+| `hangoverMs` | ms | `[0, 1500]` | `300` | Close delay |
+| `minHoldMs` | ms | `[0, 1000]` | `150` | Shortest open time |
+| `singingOpensGate` | bool | `True` \| `False` | `False` | Uses the singing probability too |
+| `pttReleaseAlign` | bool | `True` \| `False` | `True` | Hook release waits for lookahead plus `releaseMs` |
+| `lookaheadMs` | ms | whole `[20, 4000]` | `120` | Delay of the gated sound |
+| `attackMs` | ms | `[1, 20]` | `5` | Fade in |
+| `releaseMs` | ms | `[5, 300]` | `40` | Fade out |
+| `smoothMs` | ms | `[0, 100]` | `20` | Smoothing of the speech probability |
+| `floorDb` | dB | `[-120, 0]` | `-120` | Level of a closed gate |
+| `minLevelDb` | dBFS | `[-80, -10]` | `-50` | Minimum voice level; `-80` switches it off |
+| `modelPath` | string | file path | empty | Empty uses the model of the backend |
 
 ## 14. Cross-Reference Documentation
 
