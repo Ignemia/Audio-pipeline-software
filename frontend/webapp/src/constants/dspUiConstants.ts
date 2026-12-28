@@ -61,7 +61,6 @@ export class HpfUiConstants {
 
 /** Noise gate: room calibration and the close level of the Basic view. */
 export class GateUiConstants {
-  static CALIBRATION_MS = 1500;
   /** Waited on top of the calibration before its result is read. */
   static CALIBRATION_MARGIN_MS = 150;
   static MIN_THRESH_DB = -80;

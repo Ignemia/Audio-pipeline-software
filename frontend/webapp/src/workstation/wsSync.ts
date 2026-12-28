@@ -389,12 +389,12 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
   }
   bridge.calibrating = true;
   try {
-    const res = await apiCall('POST', '/api/nodes/gate/calibrate', { duration_ms: GateUiConstants.CALIBRATION_MS });
+    const res = await apiCall('POST', '/api/nodes/gate/calibrate', {});
     if (!res.ok) {
       showToast('Failed to start room calibration.', 'error');
       return false;
     }
-    const waitMs = GateUiConstants.CALIBRATION_MS + GateUiConstants.CALIBRATION_MARGIN_MS;
+    const waitMs = num(dataOf(res)?.duration_ms, 0) + GateUiConstants.CALIBRATION_MARGIN_MS;
     await new Promise((resolve) => window.setTimeout(resolve, waitMs));
     const getRes = await apiCall('GET', '/api/nodes/gate');
     const data = dataOf(getRes);
