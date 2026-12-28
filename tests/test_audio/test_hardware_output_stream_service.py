@@ -4,7 +4,12 @@ import tracemalloc
 
 import numpy as np
 
-from src.audio import HardwareOutputStreamService, MasterOutputConstants, OutputSinkJsonKeys
+from src.audio import (
+    HardwareOutputStreamService,
+    MasterOutputConstants,
+    OutputSinkJsonKeys,
+    OutputSinkState,
+)
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.virtual_clock import VirtualClock
 
@@ -38,7 +43,7 @@ class TestHardwareOutputStreamService:
             k = MasterOutputConstants
             assert fac.m_output_opens == [(7, RATE, k.HOST_PERIOD_FRAMES, k.OUTPUT_CHANNELS)]
             status = svc.m_get_status_dict()
-            assert status[OutputSinkJsonKeys.STATE] == MasterOutputConstants.STATE_STREAMING
+            assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.STREAMING.value
             assert status[OutputSinkJsonKeys.DEVICE_INDEX] == 7
             assert svc.m_is_active()
         except Exception:
@@ -88,7 +93,7 @@ class TestHardwareOutputStreamService:
             svc = HardwareOutputStreamService(fac, clock=CLOCK.m_now)
             assert svc.m_open(9, "Broken", RATE, BLOCK).m_is_err()
             assert svc.m_get_status_dict()[OutputSinkJsonKeys.STATE] == (
-                MasterOutputConstants.STATE_ERROR
+                OutputSinkState.ERROR.value
             )
             assert self.s_Push(svc, 4, 0.5) == 0
         except Exception:
@@ -105,11 +110,11 @@ class TestHardwareOutputStreamService:
             assert svc.m_close()
             assert fac.m_last_output_stream is not None and fac.m_last_output_stream.m_closed
             assert svc.m_get_status_dict()[OutputSinkJsonKeys.STATE] == (
-                MasterOutputConstants.STATE_NONE
+                OutputSinkState.NONE.value
             )
             assert svc.m_set_missing("Gone")
             status = svc.m_get_status_dict()
-            assert status[OutputSinkJsonKeys.STATE] == MasterOutputConstants.STATE_MISSING
+            assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.MISSING.value
             assert status[OutputSinkJsonKeys.DEVICE] == "Gone"
         except Exception:
             raise
@@ -227,7 +232,7 @@ class TestHardwareOutputStreamService:
             assert fac.m_last_output_stream is not None
             fac.m_last_output_stream.m_stop()
             status = svc.m_get_status_dict()
-            assert status[OutputSinkJsonKeys.STATE] == MasterOutputConstants.STATE_ERROR
+            assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
             assert status[OutputSinkJsonKeys.MESSAGE] == (
                 MasterOutputConstants.MSG_STREAM_STOPPED
             )
@@ -246,7 +251,7 @@ class TestHardwareOutputStreamService:
             assert svc.m_set_error("Mic (USB)", "Recording device")
             assert fac.m_last_output_stream is not None and fac.m_last_output_stream.m_closed
             status = svc.m_get_status_dict()
-            assert status[OutputSinkJsonKeys.STATE] == MasterOutputConstants.STATE_ERROR
+            assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
             assert status[OutputSinkJsonKeys.DEVICE] == "Mic (USB)"
             assert status[OutputSinkJsonKeys.MESSAGE] == "Recording device"
             assert not svc.m_is_active()

@@ -1,7 +1,12 @@
 """Output routing stays consistent across settings replace/reset/import and device refresh."""
 
 from src.api import OutputRoutingConstants
-from src.audio import MasterOutputConstants, MonitorOutputTarget, OutputSinkJsonKeys
+from src.audio import (
+    MasterOutputConstants,
+    MonitorOutputTarget,
+    OutputSinkJsonKeys,
+    OutputSinkState,
+)
 from src.config import OutputRoutingSettings, SettingsJsonKeys, UserSettingsDocument
 from tests.support.output_routing_rig import OutputRoutingRig
 
@@ -59,7 +64,7 @@ class TestOutputRoutingSync:
                     }
                 )
                 master = self.s_Sink(rig, OutputSinkJsonKeys.MASTER)
-                assert master[OutputSinkJsonKeys.STATE] == K.STATE_ERROR
+                assert master[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
                 assert master[OutputSinkJsonKeys.MESSAGE] == K.MSG_RECORDING_DEVICE
                 assert master[OutputSinkJsonKeys.DEVICE] == MIC
             finally:
@@ -78,9 +83,9 @@ class TestOutputRoutingSync:
                 assert rig.m_ctrl.m_apply_saved()
                 assert len(rig.m_factory.m_output_opens) == opens
                 state = self.s_Sink(rig, OutputSinkJsonKeys.MASTER)[OutputSinkJsonKeys.STATE]
-                assert state == K.STATE_STREAMING
+                assert state == OutputSinkState.STREAMING.value
                 state = self.s_Sink(rig, OutputSinkJsonKeys.MONITOR)[OutputSinkJsonKeys.STATE]
-                assert state == K.STATE_STREAMING
+                assert state == OutputSinkState.STREAMING.value
             finally:
                 rig.m_close()
         except Exception:
@@ -101,7 +106,7 @@ class TestOutputRoutingSync:
                 assert first is not None and first.m_closed
                 assert rig.m_factory.m_last_output_stream is not first
                 state = self.s_Sink(rig, OutputSinkJsonKeys.MASTER)[OutputSinkJsonKeys.STATE]
-                assert state == K.STATE_STREAMING
+                assert state == OutputSinkState.STREAMING.value
             finally:
                 rig.m_close()
         except Exception:
@@ -133,7 +138,7 @@ class TestOutputRoutingSync:
                 )
                 assert len(rig.m_factory.m_output_opens) == opens
                 state = self.s_Sink(rig, OutputSinkJsonKeys.MASTER)[OutputSinkJsonKeys.STATE]
-                assert state == K.STATE_STREAMING
+                assert state == OutputSinkState.STREAMING.value
             finally:
                 rig.m_close()
         except Exception:
@@ -153,9 +158,9 @@ class TestOutputRoutingSync:
                 assert data[SettingsJsonKeys.MASTER_OUTPUT_DEVICE] == ""
                 assert data[SettingsJsonKeys.MONITOR_OUTPUT_TARGET] == "browser"
                 state = self.s_Sink(rig, OutputSinkJsonKeys.MASTER)[OutputSinkJsonKeys.STATE]
-                assert state == K.STATE_NONE
+                assert state == OutputSinkState.NONE.value
                 state = self.s_Sink(rig, OutputSinkJsonKeys.MONITOR)[OutputSinkJsonKeys.STATE]
-                assert state == K.STATE_NONE
+                assert state == OutputSinkState.NONE.value
                 assert rig.m_engine.m_get_config().m_get_monitor_target() == (
                     MonitorOutputTarget.BROWSER_PAGE
                 )
@@ -183,7 +188,7 @@ class TestOutputRoutingSync:
                 assert document is not None
                 assert rig.m_settings.m_apply_imported_document(document).m_is_ok()
                 master = self.s_Sink(rig, OutputSinkJsonKeys.MASTER)
-                assert master[OutputSinkJsonKeys.STATE] == K.STATE_STREAMING
+                assert master[OutputSinkJsonKeys.STATE] == OutputSinkState.STREAMING.value
                 assert master[OutputSinkJsonKeys.DEVICE] == CABLE
                 device = self.s_Sink(rig, OutputSinkJsonKeys.MONITOR)[OutputSinkJsonKeys.DEVICE]
                 assert device == PHONES

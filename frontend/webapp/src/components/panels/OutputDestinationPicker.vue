@@ -29,16 +29,9 @@ const status = computed(() => {
 
 const userFlags = computed(() => outputRouting.userFlags);
 const isMissing = computed(() => Boolean(outputRouting.masterDevice) && outputRouting.master?.state === 'missing');
-// Prefix of MSG_RECORDING_DEVICE (master_output_constants): reopening a capture-only device never helps.
-const RECORDING_DEVICE_PREFIX = 'This is a recording device';
-// Reconnect only when a reopen can help. Older servers omit `retryable`: fall back to any error except the
-// recording-device one; `missing` never qualifies (press “Refresh devices” to find it, KD-011).
-const canReconnect = computed((): boolean => {
-  const m = outputRouting.master;
-  if (!outputRouting.masterDevice || !m) return false;
-  if (typeof m.retryable === 'boolean') return m.retryable;
-  return m.state === 'error' && !(m.message ?? '').startsWith(RECORDING_DEVICE_PREFIX);
-});
+// Reconnect only when a reopen can help (`retryable`); `missing` never qualifies (press
+// “Refresh devices” to find it, KD-011).
+const canReconnect = computed((): boolean => Boolean(outputRouting.masterDevice) && outputRouting.master?.retryable === true);
 
 function onSelect(ev: Event): void {
   void setMasterDestination((ev.target as HTMLSelectElement).value);

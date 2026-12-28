@@ -5,7 +5,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.audio import MasterOutputConstants, MonitorOutputTarget, OutputSinkJsonKeys
+from src.audio import (
+    MonitorOutputTarget,
+    OutputSinkJsonKeys,
+    OutputSinkState,
+)
 from tests.smoke.smoke_signals import SmokeSignals
 from tests.support.master_output_engine_stack import MasterOutputEngineStack
 
@@ -30,7 +34,7 @@ class TestSmokeMasterOutput:
                     energy += float(np.sum(out * out))
                 status = stack.m_engine.m_output_bus.m_get_master().m_get_status_dict()
                 assert (
-                    status[OutputSinkJsonKeys.STATE] == MasterOutputConstants.STATE_STREAMING
+                    status[OutputSinkJsonKeys.STATE] == OutputSinkState.STREAMING.value
                 )
                 assert energy > 0.0
             finally:

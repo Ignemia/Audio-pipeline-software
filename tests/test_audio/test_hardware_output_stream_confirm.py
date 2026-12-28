@@ -2,7 +2,12 @@
 
 import numpy as np
 
-from src.audio import HardwareOutputStreamService, MasterOutputConstants, OutputSinkJsonKeys
+from src.audio import (
+    HardwareOutputStreamService,
+    MasterOutputConstants,
+    OutputSinkJsonKeys,
+    OutputSinkState,
+)
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_managed_stream import MockManagedStream
 from tests.support.virtual_clock import VirtualClock
@@ -39,14 +44,14 @@ class TestHardwareOutputStreamConfirm:
             stream.m_stop()
             for _ in range(5):
                 status = svc.m_get_status_dict()
-                assert status[OutputSinkJsonKeys.STATE] == K.STATE_ERROR
+                assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
                 assert status[OutputSinkJsonKeys.MESSAGE] == K.MSG_STREAM_STOPPED
                 assert status[OutputSinkJsonKeys.RETRYABLE] is True
             assert not stream.m_closed
             assert svc.m_is_active() and not svc.m_is_retryable()
             stream.m_start()
             status = svc.m_get_status_dict()
-            assert status[OutputSinkJsonKeys.STATE] == K.STATE_STREAMING
+            assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.STREAMING.value
             assert status[OutputSinkJsonKeys.RETRYABLE] is False
         except Exception:
             raise
@@ -80,7 +85,7 @@ class TestHardwareOutputStreamConfirm:
             assert results[K.STOPPED_CONFIRM_CHECKS - 1]
             assert stream.m_closed and svc.m_is_retryable()
             status = svc.m_get_status_dict()
-            assert status[OutputSinkJsonKeys.STATE] == K.STATE_ERROR
+            assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
             assert status[OutputSinkJsonKeys.RETRYABLE] is True
             assert svc.m_push_block(np.zeros(BLOCK, dtype=np.float32)) == 0
         except Exception:

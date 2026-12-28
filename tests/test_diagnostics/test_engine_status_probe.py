@@ -3,7 +3,7 @@
 import gc
 from pathlib import Path
 
-from src.audio import AudioEngineStatus
+from src.audio import AudioEngineStatus, OutputSinkState
 from src.diagnostics import EngineStatusProbe, ProcessLoadProbe, RuntimeLog
 from tests.support.fake_engine_status_view import FakeEngineStatusView
 from tests.support.fake_telemetry_source import FakeTelemetrySource
@@ -61,6 +61,15 @@ class TestEngineStatusProbe:
             raise
         finally:
             RuntimeLog.s_Shutdown()
+
+    def test_error_state_of_an_output_is_the_audio_packages_value(self) -> None:
+        """The probe may not import src.audio, so its copy of the state is compared here."""
+        try:
+            assert OutputSinkState.ERROR.value == EngineStatusProbe.OUT_STATE_ERROR
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_thread_start_and_stop_are_clean(self, tmp_path: Path) -> None:
         """The probe thread starts once and joins within a second."""

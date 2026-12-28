@@ -18,6 +18,7 @@ from src.audio.enums import (
     HostApiType,
     LoopbackCaptureState,
     MonitorOutputTarget,
+    OutputSinkState,
     RecorderStatus,
     TrackKind,
     VirtualOutputSource,
@@ -72,6 +73,7 @@ from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
 from src.audio.worker_command_executor import WorkerCommandExecutor
 
 __all__ = [
+    "OutputSinkState",
     "TrackLevels",
     "AudioEngineJsonKeys",
     "LoopbackSyncConstants",

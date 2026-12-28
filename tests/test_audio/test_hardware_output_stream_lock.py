@@ -3,15 +3,17 @@
 import numpy as np
 import pytest
 
-from src.audio import HardwareOutputStreamService, MasterOutputConstants, OutputSinkJsonKeys
+from src.audio import (
+    HardwareOutputStreamService,
+    OutputSinkJsonKeys,
+    OutputSinkState,
+)
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.virtual_clock import VirtualClock
 
 CLOCK = VirtualClock()
 RATE = 48000
 BLOCK = 1024
-K = MasterOutputConstants
-
 
 class TestHardwareOutputStreamLock:
     """The DSP worker drops a block when it meets a taken lock, so nothing slow may hold it."""
@@ -40,7 +42,8 @@ class TestHardwareOutputStreamLock:
 
             monkeypatch.setattr(stream, "m_is_active", push_while_asked)
             assert not svc.m_check_stream()
-            assert svc.m_get_status_dict()[OutputSinkJsonKeys.STATE] == K.STATE_STREAMING
+            state = svc.m_get_status_dict()[OutputSinkJsonKeys.STATE]
+            assert state == OutputSinkState.STREAMING.value
             assert len(queued) == 2 and min(queued) > 0, queued
             assert svc.m_get_status_dict()[OutputSinkJsonKeys.DROPPED_BLOCKS] == 0
         except Exception:
@@ -77,7 +80,8 @@ class TestHardwareOutputStreamLock:
                 new_stream = fac.m_last_output_stream
                 assert new_stream is not None and not new_stream.m_closed
             assert svc.m_is_active() and not svc.m_is_retryable()
-            assert svc.m_get_status_dict()[OutputSinkJsonKeys.STATE] == K.STATE_STREAMING
+            state = svc.m_get_status_dict()[OutputSinkJsonKeys.STATE]
+            assert state == OutputSinkState.STREAMING.value
         except Exception:
             raise
         finally:

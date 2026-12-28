@@ -65,6 +65,15 @@ class AudioEngineStatus(Enum):
     INPUT_LOST = "INPUT_LOST"  # mic stream died; the reconnect pass reopens it (KD-017)
 
 
+class OutputSinkState(Enum):
+    """What one hardware output (master or monitor) is doing."""
+
+    NONE = "none"
+    STREAMING = "streaming"
+    MISSING = "missing"
+    ERROR = "error"
+
+
 class LoopbackCaptureState(Enum):
     """What the speaker capture for the echo canceller is doing."""
 
@@ -140,6 +149,7 @@ __all__ = [
     "RecorderStatus",
     "TrackKind",
     "AudioEngineStatus",
+    "OutputSinkState",
     "LoopbackCaptureState",
     "BufferSizePreset",
     "MonitorOutputTarget",

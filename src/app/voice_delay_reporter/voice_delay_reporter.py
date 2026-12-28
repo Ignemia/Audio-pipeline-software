@@ -3,7 +3,7 @@
 import math
 
 from src.app.chain_delay_reporter import ChainDelayReporter
-from src.audio import AudioEngineService, MasterOutputConstants, OutputSinkJsonKeys
+from src.audio import AudioEngineService, OutputSinkJsonKeys, OutputSinkState
 from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import DspConstants
@@ -123,9 +123,8 @@ class VoiceDelayReporter:
     def __m_get_output_ms(self) -> float:
         """Return the waiting sound and the device's own delay; 0.0 without a virtual input."""
         try:
-            keys = MasterOutputConstants
             sink = self.__m_engine.m_output_bus.m_get_master().m_get_status_dict()
-            if sink.get(OutputSinkJsonKeys.STATE) != keys.STATE_STREAMING:
+            if sink.get(OutputSinkJsonKeys.STATE) != OutputSinkState.STREAMING.value:
                 return 0.0
             fill_ms = float(sink[OutputSinkJsonKeys.FILL_MS])
             device_ms = float(sink[OutputSinkJsonKeys.DEVICE_LATENCY_MS])

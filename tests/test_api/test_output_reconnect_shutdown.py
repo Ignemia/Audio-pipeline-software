@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from src.api import OutputReconnectSupervisor, OutputRoutingConstants
-from src.audio import MasterOutputConstants, OutputSinkJsonKeys
+from src.audio import OutputSinkJsonKeys, OutputSinkState
 from src.config import SettingsJsonKeys
 from tests.support.output_routing_rig import OutputRoutingRig
 
@@ -35,7 +35,7 @@ class TestOutputReconnectShutdown:
         """Return True while the master sink reports the streaming state."""
         try:
             status = rig.m_engine.m_output_bus.m_get_master().m_get_status_dict()
-            return status[OutputSinkJsonKeys.STATE] == MasterOutputConstants.STATE_STREAMING
+            return status[OutputSinkJsonKeys.STATE] == OutputSinkState.STREAMING.value
         except Exception:
             raise
         finally:

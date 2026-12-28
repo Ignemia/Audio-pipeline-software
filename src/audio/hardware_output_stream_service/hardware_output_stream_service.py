@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from src.audio.enums import OutputSinkState
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
@@ -77,7 +78,7 @@ class HardwareOutputStreamService:
             self.__m_out_acc: float = DspConstants.ZERO
             self.__m_device_name: str = ""
             self.__m_device_index: int = -1
-            self.__m_state: str = MasterOutputConstants.STATE_NONE
+            self.__m_state: OutputSinkState = OutputSinkState.NONE
             self.__m_message: str = ""
             self.__m_retryable: bool = False
             self.__m_stop_checks: int = 0
@@ -138,7 +139,7 @@ class HardwareOutputStreamService:
                     return self.__m_fail_locked("Output stream failed to start")
                 self.__m_stream = stream
                 self.__m_active = True
-                self.__m_state = MasterOutputConstants.STATE_STREAMING
+                self.__m_state = OutputSinkState.STREAMING
                 self.__m_message = MasterOutputConstants.MSG_OPENED
                 self.__m_retryable = False
                 return ServiceResult.s_Ok(True, MasterOutputConstants.MSG_OPENED)
@@ -163,7 +164,7 @@ class HardwareOutputStreamService:
         try:
             self.__m_active = False
             self.__m_retryable = True
-            self.__m_state = MasterOutputConstants.STATE_ERROR
+            self.__m_state = OutputSinkState.ERROR
             self.__m_message = message
             return ServiceResult.s_Err(self.__m_message, StatusCode.ERROR, False)
         except Exception:
@@ -187,7 +188,7 @@ class HardwareOutputStreamService:
             pass
 
     def __m_set_idle(
-        self, device_name: str, state: str, message: str, retryable: bool = False
+        self, device_name: str, state: OutputSinkState, message: str, retryable: bool = False
     ) -> bool:
         """Close any stream and record device_name with a non-streaming state and message."""
         try:
@@ -209,7 +210,7 @@ class HardwareOutputStreamService:
         """Close the stream and return to the None state."""
         try:
             return self.__m_set_idle(
-                "", MasterOutputConstants.STATE_NONE, MasterOutputConstants.MSG_CLOSED
+                "", OutputSinkState.NONE, MasterOutputConstants.MSG_CLOSED
             )
         except Exception:
             return False
@@ -221,7 +222,7 @@ class HardwareOutputStreamService:
         try:
             return self.__m_set_idle(
                 device_name,
-                MasterOutputConstants.STATE_MISSING,
+                OutputSinkState.MISSING,
                 f"Device '{device_name}' not found",
             )
         except Exception:
@@ -233,7 +234,7 @@ class HardwareOutputStreamService:
         """Close any stream and report that device_name cannot be used, with the reason."""
         try:
             return self.__m_set_idle(
-                device_name, MasterOutputConstants.STATE_ERROR, message, retryable
+                device_name, OutputSinkState.ERROR, message, retryable
             )
         except Exception:
             return False
@@ -263,7 +264,7 @@ class HardwareOutputStreamService:
                     return False
                 self.__m_stop_checks = 0
                 self.__m_close_locked()
-                self.__m_state = MasterOutputConstants.STATE_ERROR
+                self.__m_state = OutputSinkState.ERROR
                 self.__m_message = MasterOutputConstants.MSG_STREAM_STOPPED
                 self.__m_retryable = True
                 return True
@@ -472,14 +473,14 @@ class HardwareOutputStreamService:
             stream = self.__m_stream
             # a stream that was closed or replaced during the question did not stop on its own
             stopped = stream is not None and not stream.m_is_active() and stream is self.__m_stream
-            if stopped and state == MasterOutputConstants.STATE_STREAMING:
-                state = MasterOutputConstants.STATE_ERROR
+            if stopped and state == OutputSinkState.STREAMING:
+                state = OutputSinkState.ERROR
                 message = MasterOutputConstants.MSG_STREAM_STOPPED
                 retryable = True
             return {
                 OutputSinkJsonKeys.DEVICE: self.__m_device_name,
                 OutputSinkJsonKeys.DEVICE_INDEX: self.__m_device_index,
-                OutputSinkJsonKeys.STATE: state,
+                OutputSinkJsonKeys.STATE: state.value,
                 OutputSinkJsonKeys.MESSAGE: message,
                 OutputSinkJsonKeys.RETRYABLE: retryable,
                 OutputSinkJsonKeys.DRIFT_PPM: round(self.__m_ctrl.m_get_drift_ppm(), 2),
@@ -493,6 +494,6 @@ class HardwareOutputStreamService:
                 OutputSinkJsonKeys.DROPPED_BLOCKS: self.__m_dropped_blocks,
             }
         except Exception:
-            return {OutputSinkJsonKeys.STATE: MasterOutputConstants.STATE_ERROR}
+            return {OutputSinkJsonKeys.STATE: OutputSinkState.ERROR.value}
         finally:
             pass
