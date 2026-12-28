@@ -377,11 +377,11 @@
       ]
     },
     {
-      "name": "ResonantHttpRequestHandler",
+      "name": "SimplyVoiceHttpRequestHandler",
       "stereotype": "class",
       "change": "edit",
       "layer": "api",
-      "module": "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+      "module": "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
       "doc": "One generic __m_stream_sse(stream, name) serves telemetry and the VAD hook (TCP_NODELAY, Host/Origin guard, 503 at the cap, keep-alive from the service); /api/hooks/* REST routes are guarded too.",
       "attributes": [],
       "methods": []
@@ -499,13 +499,13 @@
       "label": ""
     },
     {
-      "src": "ResonantHttpRequestHandler",
+      "src": "SimplyVoiceHttpRequestHandler",
       "dst": "ISseStreamService",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "ResonantHttpRequestHandler",
+      "src": "SimplyVoiceHttpRequestHandler",
       "dst": "HostOriginGuard",
       "kind": "uses",
       "label": ""
@@ -595,26 +595,26 @@
       "id": "connect",
       "title": "Client connects with security checks",
       "participants": [
-        "ResonantHttpRequestHandler",
+        "SimplyVoiceHttpRequestHandler",
         "HostOriginGuard",
         "VadHookBroadcasterService"
       ],
       "messages": [
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "HostOriginGuard",
           "text": "m_is_allowed(Host, Origin)",
           "note": "403 when rejected"
         },
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "VadHookBroadcasterService",
           "text": "m_open_client()",
           "note": "503 at 8 clients"
         },
         {
           "from": "VadHookBroadcasterService",
-          "to": "ResonantHttpRequestHandler",
+          "to": "SimplyVoiceHttpRequestHandler",
           "text": "snapshot frame then edges",
           "note": "forced inactive on reconnect/disable"
         }
@@ -680,7 +680,7 @@
       "layer": "api",
       "files": [
         "src/api/vad_hook_controller/vad_hook_controller.py",
-        "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+        "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
         "src/api/http_control_server_service/http_control_server_service.py",
         "src/app/speech_gate_api_wiring/speech_gate_api_wiring.py"
       ],

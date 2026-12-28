@@ -54,7 +54,7 @@ const NON_TECH_OUTCOMES: Record<number, string> = {
         @click="emit('navigate', { page: 'milestone', m: ms.id })"
       >
         <div class="ra-flex-row" style="justify-content: space-between">
-          <strong>Milestone {{ String(ms.number).padStart(2, '0') }}</strong>
+          <strong>Milestone {{ ms.label }}</strong>
           <RaPillBadge :label="ms.status" :tone="ms.status === 'done' ? 'ok' : ms.status === 'in_progress' ? 'warn' : 'neutral'" />
         </div>
         <h4>{{ ms.title }}</h4>

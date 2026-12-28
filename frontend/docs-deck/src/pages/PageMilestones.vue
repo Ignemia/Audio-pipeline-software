@@ -43,7 +43,7 @@ const filtered = computed(() =>
         @click="emit('navigate', { page: 'milestone', m: ms.id })"
       >
         <div class="ra-flex-row" style="justify-content: space-between">
-          <span class="ra-mono">M{{ String(ms.number).padStart(2, '0') }} · {{ ms.phase_id }}</span>
+          <span class="ra-mono">{{ ms.label }} · {{ ms.phase_id }}</span>
           <RaPillBadge :label="ms.status" :tone="ms.status === 'done' ? 'ok' : ms.status === 'in_progress' ? 'warn' : 'neutral'" />
         </div>
         <h4>{{ ms.title }}</h4>

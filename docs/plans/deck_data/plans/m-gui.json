@@ -1,0 +1,1114 @@
+{
+  "schema": 1,
+  "milestone_id": "m-gui",
+  "task_id": "GUI-001..GUI-005",
+  "version": "3.0",
+  "status": "implementing",
+  "title": "New GUI and the Name Simply Voice",
+  "summary": "The webapp follows the Simply Voice design, and the app is renamed. Old settings, exports and links keep working.",
+  "source_md": "docs/plans/new_gui_simply_voice_plan.md",
+  "research": [],
+  "classes": [
+    {
+      "name": "SettingsFolderMigrator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/settings_folder_migrator/settings_folder_migrator.py",
+      "doc": "Copies the settings of the former name; the old folder is only read.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Migrate",
+          "signature": "(old_dir: Path, new_dir: Path) -> ServiceResult[bool]",
+          "doc": "True when copied, False when nothing was due."
+        },
+        {
+          "name": "s_HasSettings",
+          "signature": "(folder: Path) -> bool",
+          "doc": "A settings file or its backup exists; OSError when that cannot be told."
+        },
+        {
+          "name": "c_IsFile",
+          "signature": "(path: Path) -> bool",
+          "doc": "False when there is no file; OSError when unreadable."
+        },
+        {
+          "name": "c_Mark",
+          "signature": "(new_dir: Path) -> str",
+          "doc": "Note that the copy happened; \"\" or why it could not."
+        },
+        {
+          "name": "c_Remove",
+          "signature": "(files: list[Path]) -> list[str]",
+          "doc": "Undo a failed copy; names still there."
+        },
+        {
+          "name": "c_FilesInOrder",
+          "signature": "(folder: Path) -> list[Path]",
+          "doc": "Kept older files, settings, then backup."
+        }
+      ]
+    },
+    {
+      "name": "SettingsPathResolver",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_path_resolver/settings_path_resolver.py",
+      "doc": "Finds the settings folder; old variable names still work.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ResolveFormerConfigDir",
+          "signature": "() -> Path",
+          "doc": "Folder of the former name."
+        },
+        {
+          "name": "s_ResolveEnvironmentDir",
+          "signature": "() -> Path | None",
+          "doc": "Folder an environment variable names."
+        },
+        {
+          "name": "c_AppDir",
+          "signature": "(app_dir_name: str) -> Path",
+          "doc": "Per-user folder of the operating system."
+        }
+      ]
+    },
+    {
+      "name": "LaunchStorageFactory",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "app",
+      "module": "src/app/launch_storage_factory/launch_storage_factory.py",
+      "doc": "Fills the new folder at the first start and uses the old one when copying fails.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_create_settings_repository",
+          "signature": "() -> ISettingsRepository",
+          "doc": "Repository for this run."
+        },
+        {
+          "name": "__m_prepare_config_dir",
+          "signature": "() -> Path",
+          "doc": "Copy the former folder; return the one to use."
+        },
+        {
+          "name": "__m_scoped",
+          "signature": "(folder: Path) -> Path",
+          "doc": "Subfolder of the test environment, or the folder."
+        }
+      ]
+    },
+    {
+      "name": "CanvasLayoutArranger",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/canvas_layout_arranger/canvas_layout_arranger.py",
+      "doc": "Places the node cards on the graph.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Arrange",
+          "signature": "(chain: list[str]) -> dict[str, dict[str, float]]",
+          "doc": "Grid places in signal order."
+        }
+      ]
+    },
+    {
+      "name": "CanvasLayoutUpgrader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/canvas_layout_upgrader/canvas_layout_upgrader.py",
+      "doc": "Moves saved layouts to the larger node cards.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_UpgradeV8ToV9",
+          "signature": "(upgraded: dict[str, object]) -> bool",
+          "doc": "Spread a saved layout, or arrange it anew."
+        },
+        {
+          "name": "c_SignalOrder",
+          "signature": "(graph: object) -> list[str]",
+          "doc": "Active nodes as the wires connect them."
+        },
+        {
+          "name": "c_Spread",
+          "signature": "(saved: dict[str, object]) -> dict[str, dict[str, float]]",
+          "doc": "Move apart."
+        },
+        {
+          "name": "c_Fits",
+          "signature": "(places: dict[str, dict[str, float]], chain: list[str]) -> bool",
+          "doc": "Used cards inside the default window and not overlapping."
+        }
+      ]
+    },
+    {
+      "name": "SettingsSchemaMigrator",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_schema_migrator/settings_schema_migrator.py",
+      "doc": "Upgrades old settings step by step, now to schema 9.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Migrate",
+          "signature": "(raw: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Every older version is accepted."
+        }
+      ]
+    },
+    {
+      "name": "VoiceDelayReporter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/voice_delay_reporter/voice_delay_reporter.py",
+      "doc": "Total delay of the voice in ms: microphone (at least one block at the microphone's rate) + filters + computing time of one block + output fill and device delay. 0.0 while no sound runs or the wires are incomplete.",
+      "attributes": [
+        "US_PER_MS: float = 1000.0"
+      ],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(chain: ChainDelayReporter, engine: AudioEngineService, telemetry: ITelemetryPacketSource) -> None",
+          "doc": "Bind the three sources."
+        },
+        {
+          "name": "m_get_total_ms",
+          "signature": "() -> float",
+          "doc": "The sum, rounded to one decimal."
+        },
+        {
+          "name": "__m_get_input_ms",
+          "signature": "() -> float",
+          "doc": "max(block, reported stream delay)."
+        },
+        {
+          "name": "__m_get_output_ms",
+          "signature": "() -> float",
+          "doc": "fill_ms + device_latency_ms while the virtual input streams, else 0.0."
+        }
+      ]
+    },
+    {
+      "name": "ChainDelayReporter",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "app",
+      "module": "src/app/chain_delay_reporter/chain_delay_reporter.py",
+      "doc": "Delay of the nodes in the running plan: enabled ILatencyReportingNode samples / sample rate. A tripped node counts only if it keeps its delay.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_has_complete_path",
+          "signature": "() -> bool",
+          "doc": "Microphone wired through to the output."
+        },
+        {
+          "name": "m_get_delay_ms",
+          "signature": "() -> float",
+          "doc": "One decimal; 0.0 without a complete path."
+        }
+      ]
+    },
+    {
+      "name": "ITelemetryPacketSource",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "visualizer",
+      "module": "src/visualizer/i_telemetry_packet_source/i_telemetry_packet_source.py",
+      "doc": "Source of the newest telemetry packet; gives the computing time of a block.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_pop_latest",
+          "signature": "() -> ServiceResult[PipelineTelemetryPacket]",
+          "doc": "Newest."
+        }
+      ]
+    },
+    {
+      "name": "IManagedAudioStream",
+      "stereotype": "interface",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/i_managed_audio_stream/i_managed_audio_stream.py",
+      "doc": "An open audio stream; now also reports its delay.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_latency_ms",
+          "signature": "() -> float",
+          "doc": "Device and buffer delay; 0.0 if unknown."
+        }
+      ]
+    },
+    {
+      "name": "SoundDeviceManagedStream",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/sound_device_managed_stream/sound_device_managed_stream.py",
+      "doc": "PortAudio stream; its latency in seconds becomes ms.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_latency_ms",
+          "signature": "() -> float",
+          "doc": "Never negative; 0.0 if unreported."
+        }
+      ]
+    },
+    {
+      "name": "HardwareOutputStreamService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/hardware_output_stream_service/hardware_output_stream_service.py",
+      "doc": "The output status also carries device_latency_ms (two decimals).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_status_dict",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Status of the output."
+        }
+      ]
+    },
+    {
+      "name": "AudioEngineService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/audio_engine_service/audio_engine_service.py",
+      "doc": "The microphone stream is the public attribute m_input_stream, read for its delay.",
+      "attributes": [
+        "m_input_stream: IManagedAudioStream | None"
+      ],
+      "methods": []
+    },
+    {
+      "name": "EngineControlController",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/engine_control_controller/engine_control_controller.py",
+      "doc": "GET /api/state also answers voice_delay_ms when a delay source is given.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(engine: AudioEngineService, discovery: DeviceDiscoveryService, pipeline: AudioPipelineService, recorder: DualTrackRecorderService, browser_stream: BrowserAudioStreamService, state_store: PipelineStateStoreService | None = None, env_policy: RuntimeEnvironmentPolicy | None = None, command_executor: INodeCommandExecutor | None = None, get_voice_delay_ms: Callable[[], float] | None = None) -> None",
+          "doc": "get_voice_delay_ms returns the total delay."
+        }
+      ]
+    },
+    {
+      "name": "ProfileController",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/profile_controller/profile_controller.py",
+      "doc": "GET /api/profiles answers delay_ms, now the total delay of the voice.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(service: UsageProfileService, get_voice_delay_ms: Callable[[], float], write_lock: threading.RLock | None = None) -> None",
+          "doc": "get_voice_delay_ms returns the total delay."
+        }
+      ]
+    },
+    {
+      "name": "SettingsApiWiring",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "app",
+      "module": "src/app/settings_api_wiring/settings_api_wiring.py",
+      "doc": "Hands the total delay to the profile routes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Register",
+          "signature": "(router: ApiRouter, state_store: PipelineStateStoreService, hydrator: SettingsRuntimeHydrator, graph: AudioGraphService, env_policy: RuntimeEnvironmentPolicy, on_hydrated: Callable[[], bool], write_lock: threading.RLock, get_voice_delay_ms: Callable[[], float]) -> bool",
+          "doc": "Register the three controllers."
+        }
+      ]
+    },
+    {
+      "name": "ApplicationLauncher",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "app",
+      "module": "src/app/application_launcher/application_launcher.py",
+      "doc": "Builds VoiceDelayReporter and passes m_get_total_ms to the state and profile routes.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ILatencyReportingNode",
+      "stereotype": "interface",
+      "change": "edit",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_latency_reporting_node/i_latency_reporting_node.py",
+      "doc": "Capability of nodes that hold the voice back.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "Delay in samples of the audio device."
+        },
+        {
+          "name": "m_keeps_delay_when_tripped",
+          "signature": "() -> bool",
+          "doc": "Default False; True when a fault leaves the sound delayed."
+        }
+      ]
+    },
+    {
+      "name": "SpeechGateNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py",
+      "doc": "Its fault output goes through the lookahead line too.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_keeps_delay_when_tripped",
+          "signature": "() -> bool",
+          "doc": "True."
+        }
+      ]
+    },
+    {
+      "name": "EchoCancellationNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py",
+      "doc": "Reports its delay: the 128 sample hop FIFO when the last block used it, plus the STFT overlap; 0 while the sound passes through. utils.py: Aec_Held_Db(pbfdaf, post, aec_on, derev_on) -> tuple[float, float]. __m_init_default_parameters is gone.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "Output behind input, in samples."
+        }
+      ]
+    },
+    {
+      "name": "SpectralPostFilterService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py",
+      "doc": "STFT post-filter; DEFAULT_STFT_SIZE - DEFAULT_STFT_HOP samples late while it is used.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__m_is_stft_used",
+          "signature": "(aec_in_use: bool) -> bool",
+          "doc": "Dereverb on, or residual echo suppression above 0 dB."
+        },
+        {
+          "name": "m_get_latency_samples",
+          "signature": "(aec_in_use: bool) -> int",
+          "doc": "0 while the STFT is skipped."
+        }
+      ]
+    },
+    {
+      "name": "UsageProfileService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/usage_profile_service/usage_profile_service.py",
+      "doc": "Places a profile chain with CanvasLayoutArranger.s_Arrange; c_Places is gone.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "PlanMarkdownParser",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "tools",
+      "module": "tools/docs_extractor/plan_markdown_parser/plan_markdown_parser.py",
+      "doc": "Reads milestones with a name (M-GUI) as well as a number.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "c_ToLabel",
+          "signature": "(mark: str) -> str",
+          "doc": "M07 for 7, or the name."
+        },
+        {
+          "name": "__m_parse_summary_table",
+          "signature": "(lines: list[str]) -> dict[str, dict[str, str]]",
+          "doc": "Roadmap table by label."
+        }
+      ]
+    },
+    {
+      "name": "SimplyVoiceHttpRequestHandler",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
+      "doc": "Renamed from ResonantHttpRequestHandler.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ApiResponseKeys",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/api_response_keys/api_response_keys.py",
+      "doc": "New payload key.",
+      "attributes": [
+        "VOICE_DELAY_MS: str = \"voice_delay_ms\""
+      ],
+      "methods": []
+    },
+    {
+      "name": "MasterOutputConstants",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/master_output_constants/master_output_constants.py",
+      "doc": "New status key.",
+      "attributes": [
+        "KEY_DEVICE_LATENCY_MS: str = \"device_latency_ms\""
+      ],
+      "methods": []
+    },
+    {
+      "name": "SettingsSchemaConstants",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_schema_constants/settings_schema_constants.py",
+      "doc": "Schema 9 and the new and former folder and variable names.",
+      "attributes": [
+        "CURRENT_SCHEMA_VERSION: int = 9",
+        "SCHEMA_V9: int = 9",
+        "APP_DIR_NAME: str = \"SimplyVoice\"",
+        "FORMER_APP_DIR_NAME: str = \"ResonantAudio\"",
+        "ENV_CONFIG_DIR: str = \"SIMPLY_VOICE_CONFIG_DIR\"",
+        "FORMER_ENV_CONFIG_DIR: str = \"RESONANT_AUDIO_CONFIG_DIR\""
+      ],
+      "methods": []
+    },
+    {
+      "name": "StorageConstants",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/storage_constants/storage_constants.py",
+      "doc": "Marker and messages of the folder copy.",
+      "attributes": [
+        "FOLDER_COPIED_MARKER: str = \"copied-from-former-name\"",
+        "MSG_FOLDER_COPIED: str",
+        "MSG_FOLDER_MARK_FAILED: str",
+        "MSG_FOLDER_COPY_FAILED: str",
+        "MSG_FOLDER_CLEANUP_FAILED: str"
+      ],
+      "methods": []
+    },
+    {
+      "name": "CanvasLayoutConstants",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/canvas_layout_constants/canvas_layout_constants.py",
+      "doc": "Card grid and the places of older settings; CHAIN_PLACES and OTHER_PLACES_* are gone.",
+      "attributes": [
+        "CARD_WIDTH: float = 240.0",
+        "CARD_HEIGHT: float = 150.0",
+        "GRID_PLACES: tuple (columns 57/340/623/906, rows 40/234/428)",
+        "DEFAULT_NODE_POSITIONS: dict (places on GRID_PLACES)",
+        "LEGACY_GATE_PLACE: tuple = (300.0, 70.0)",
+        "LEGACY_AEC_PLACE: tuple = (520.0, 70.0)",
+        "LEGACY_ORIGIN: tuple = (40.0, 70.0)",
+        "LEGACY_STEP: tuple = (230.0, 165.0)",
+        "GRID_STEP: tuple = (283.0, 194.0)",
+        "FULL_WIDTH: float = 1200.0"
+      ],
+      "methods": []
+    },
+    {
+      "name": "SettingsExportConstants",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_export_constants/settings_export_constants.py",
+      "doc": "Export names of Simply Voice.",
+      "attributes": [
+        "DOCUMENT_KIND_VALUE: str = \"simplyvoice-settings\"",
+        "FILENAME_TEMPLATE: str = \"simplyvoice-settings-v{version}-{date}.json\"",
+        "FALLBACK_FILENAME: str = \"simplyvoice-settings.json\""
+      ],
+      "methods": []
+    },
+    {
+      "name": "LauncherConstants",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "app",
+      "module": "src/app/launcher_constants/launcher_constants.py",
+      "doc": "Address of the Compare page.",
+      "attributes": [
+        "COMPARE_PAGE_HASH: str = \"#compare\""
+      ],
+      "methods": []
+    },
+    {
+      "name": "GameWarningThemeConstants",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "app",
+      "module": "src/app/game_warning_theme_constants/game_warning_theme_constants.py",
+      "doc": "Colours of sv-0-tokens.styl; a button has no outline colour any more.",
+      "attributes": [
+        "BUTTON_COLORS: tuple[tuple[int, int, int, int], ...] (fill, hover, text, dim)"
+      ],
+      "methods": []
+    },
+    {
+      "name": "MimeTypeCatalog",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/mime_type_catalog/mime_type_catalog.py",
+      "doc": "Serves the font files.",
+      "attributes": [
+        "\".woff2\": \"font/woff2\""
+      ],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "LaunchStorageFactory",
+      "dst": "SettingsPathResolver",
+      "kind": "uses",
+      "label": "finds both folders"
+    },
+    {
+      "src": "LaunchStorageFactory",
+      "dst": "SettingsFolderMigrator",
+      "kind": "uses",
+      "label": "first start"
+    },
+    {
+      "src": "SettingsSchemaMigrator",
+      "dst": "CanvasLayoutUpgrader",
+      "kind": "uses",
+      "label": "schema 8 to 9"
+    },
+    {
+      "src": "CanvasLayoutUpgrader",
+      "dst": "CanvasLayoutArranger",
+      "kind": "uses",
+      "label": "arranges anew"
+    },
+    {
+      "src": "VoiceDelayReporter",
+      "dst": "ChainDelayReporter",
+      "kind": "uses",
+      "label": "filter delay"
+    },
+    {
+      "src": "VoiceDelayReporter",
+      "dst": "AudioEngineService",
+      "kind": "uses",
+      "label": "streams"
+    },
+    {
+      "src": "VoiceDelayReporter",
+      "dst": "ITelemetryPacketSource",
+      "kind": "uses",
+      "label": "computing time"
+    },
+    {
+      "src": "ApplicationLauncher",
+      "dst": "VoiceDelayReporter",
+      "kind": "composes",
+      "label": "builds"
+    },
+    {
+      "src": "ChainDelayReporter",
+      "dst": "ILatencyReportingNode",
+      "kind": "uses",
+      "label": "counts samples"
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "ILatencyReportingNode",
+      "kind": "implements",
+      "label": "reports"
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "ILatencyReportingNode",
+      "kind": "implements",
+      "label": "reports"
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "SpectralPostFilterService",
+      "kind": "composes",
+      "label": "STFT delay"
+    },
+    {
+      "src": "SoundDeviceManagedStream",
+      "dst": "IManagedAudioStream",
+      "kind": "implements",
+      "label": "PortAudio"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "first-start",
+      "title": "First start after the rename",
+      "participants": [
+        "LaunchStorageFactory",
+        "SettingsPathResolver",
+        "SettingsFolderMigrator"
+      ],
+      "messages": [
+        {
+          "from": "LaunchStorageFactory",
+          "to": "SettingsPathResolver",
+          "text": "s_ResolveConfigDir(), s_ResolveFormerConfigDir()",
+          "note": ""
+        },
+        {
+          "from": "LaunchStorageFactory",
+          "to": "SettingsFolderMigrator",
+          "text": "s_Migrate(old, new)",
+          "note": "only when the new folder holds no settings"
+        },
+        {
+          "from": "SettingsFolderMigrator",
+          "to": "LaunchStorageFactory",
+          "text": "copied, nothing due, or failed",
+          "note": "a failure keeps the old folder for this run"
+        }
+      ]
+    },
+    {
+      "id": "total-delay",
+      "title": "Total delay in the status bar",
+      "participants": [
+        "EngineControlController",
+        "VoiceDelayReporter",
+        "ChainDelayReporter",
+        "ITelemetryPacketSource",
+        "IManagedAudioStream",
+        "HardwareOutputStreamService"
+      ],
+      "messages": [
+        {
+          "from": "EngineControlController",
+          "to": "VoiceDelayReporter",
+          "text": "m_get_total_ms()",
+          "note": "GET /api/state"
+        },
+        {
+          "from": "VoiceDelayReporter",
+          "to": "ChainDelayReporter",
+          "text": "m_has_complete_path(), m_get_delay_ms()",
+          "note": ""
+        },
+        {
+          "from": "VoiceDelayReporter",
+          "to": "ITelemetryPacketSource",
+          "text": "m_pop_latest()",
+          "note": ""
+        },
+        {
+          "from": "VoiceDelayReporter",
+          "to": "IManagedAudioStream",
+          "text": "m_get_latency_ms()",
+          "note": "microphone"
+        },
+        {
+          "from": "VoiceDelayReporter",
+          "to": "HardwareOutputStreamService",
+          "text": "m_get_status_dict()",
+          "note": "fill_ms, device_latency_ms"
+        },
+        {
+          "from": "VoiceDelayReporter",
+          "to": "EngineControlController",
+          "text": "voice_delay_ms",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Rename and settings migration",
+      "layer": "config",
+      "files": [
+        "src/config/settings_folder_migrator/settings_folder_migrator.py",
+        "src/config/settings_path_resolver/settings_path_resolver.py",
+        "src/app/launch_storage_factory/launch_storage_factory.py"
+      ],
+      "tests": [
+        "T-GUI-01",
+        "T-GUI-02",
+        "T-GUI-03",
+        "T-GUI-17"
+      ],
+      "gate": "A copy of real settings loads unchanged"
+    },
+    {
+      "id": "S2",
+      "title": "App frame, Stats and Settings",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/components/AppTabs.vue",
+        "frontend/webapp/src/components/StatsPage.vue",
+        "frontend/webapp/src/components/SettingsPage.vue"
+      ],
+      "tests": [
+        "T-GUI-06",
+        "T-GUI-09",
+        "T-GUI-20",
+        "T-GUI-21"
+      ],
+      "gate": "No view scrolls at 720 x 480"
+    },
+    {
+      "id": "S3",
+      "title": "Graph, menus and node settings",
+      "layer": "webapp",
+      "files": [
+        "src/config/canvas_layout_arranger/canvas_layout_arranger.py",
+        "src/config/canvas_layout_upgrader/canvas_layout_upgrader.py",
+        "frontend/webapp/src/components/ContextMenu.vue",
+        "frontend/webapp/src/components/panels/SubTabs.vue"
+      ],
+      "tests": [
+        "T-GUI-04",
+        "T-GUI-05",
+        "T-GUI-07",
+        "T-GUI-08",
+        "T-GUI-18",
+        "T-GUI-22",
+        "T-GUI-23",
+        "T-GUI-24"
+      ],
+      "gate": "No node dialog scrolls at 720 x 480"
+    },
+    {
+      "id": "S4",
+      "title": "Compare as a tab",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/components/ComparePage.vue",
+        "frontend/webapp/src/reviewMain.ts"
+      ],
+      "tests": [
+        "T-GUI-09",
+        "T-GUI-10",
+        "T-GUI-19"
+      ],
+      "gate": "Old review.html links open the same recording"
+    },
+    {
+      "id": "S5",
+      "title": "Milestone with a name in the docs deck",
+      "layer": "tools",
+      "files": [
+        "tools/docs_extractor/plan_markdown_parser/plan_markdown_parser.py"
+      ],
+      "tests": [
+        "T-GUI-11"
+      ],
+      "gate": "Other milestones unchanged"
+    },
+    {
+      "id": "S6",
+      "title": "Filter time and total delay",
+      "layer": "app",
+      "files": [
+        "src/app/voice_delay_reporter/voice_delay_reporter.py",
+        "src/app/chain_delay_reporter/chain_delay_reporter.py",
+        "src/api/engine_control_controller/engine_control_controller.py",
+        "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py",
+        "frontend/webapp/src/components/AppStatusBar.vue"
+      ],
+      "tests": [
+        "T-GUI-12",
+        "T-GUI-13",
+        "T-GUI-14",
+        "T-GUI-15",
+        "T-GUI-16"
+      ],
+      "gate": "The total is a dash while no sound runs"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-GUI-01",
+      "file": "tests/test_config/test_settings_folder_migration.py",
+      "name": "test_copies_every_file_and_leaves_the_old_folder",
+      "verifies": "Every settings file is copied and the old folder stays as it was.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-02",
+      "file": "tests/test_config/test_settings_folder_migration.py",
+      "name": "test_a_copy_that_stopped_halfway_is_repeated",
+      "verifies": "A copy that stopped halfway runs again at the next start.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-03",
+      "file": "tests/test_app/test_launch_settings_migration.py",
+      "name": "test_failed_copy_keeps_using_the_old_folder",
+      "verifies": "The app starts with the old folder when copying fails.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-04",
+      "file": "tests/test_config/test_canvas_layout_upgrade.py",
+      "name": "test_own_layout_keeps_its_shape",
+      "verifies": "A saved layout is spread for the larger cards and keeps its shape.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-05",
+      "file": "tests/test_config/test_canvas_layout_upgrade.py",
+      "name": "test_too_wide_layout_follows_the_wires",
+      "verifies": "A layout that no longer fits is arranged in signal order.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-06",
+      "file": "frontend/webapp/tests/statsView.test.ts",
+      "name": "without telemetry and stream every value is a dash",
+      "verifies": "Stats never invents a number.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-07",
+      "file": "frontend/webapp/tests/contextMenu.test.ts",
+      "name": "a filter offers every node action",
+      "verifies": "The right-click menu offers only what a node allows.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-08",
+      "file": "frontend/webapp/tests/nodeSubTabs.test.ts",
+      "name": "every tab has its cards",
+      "verifies": "No tab is empty and no card is in a tab that is never shown.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-09",
+      "file": "frontend/webapp/tests/appTabs.test.ts",
+      "name": "the address of a recording opens Compare with that recording",
+      "verifies": "Links open the right tab and recording.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-10",
+      "file": "frontend/webapp/tests/reviewFormat.test.ts",
+      "name": "a time never shows 60 seconds",
+      "verifies": "Times and dates in Compare are readable.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-11",
+      "file": "tests/test_tools/test_plan_markdown_parser.py",
+      "name": "test_a_milestone_may_have_a_name_instead_of_a_number",
+      "verifies": "The deck shows a milestone with a name.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-12",
+      "file": "tests/test_app/test_voice_delay_reporter.py",
+      "name": "test_every_part_is_counted",
+      "verifies": "Buffers and filters are in the total.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-13",
+      "file": "tests/test_app/test_voice_delay_reporter.py",
+      "name": "test_the_computing_time_counts",
+      "verifies": "The computing time is in the total.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-14",
+      "file": "tests/test_app/test_voice_delay_reporter.py",
+      "name": "test_a_block_lasts_as_long_as_the_microphone_takes",
+      "verifies": "A block is timed at the microphone's rate.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-15",
+      "file": "tests/test_app/test_chain_delay_reporter.py",
+      "name": "test_a_tripped_speech_gate_still_counts",
+      "verifies": "A tripped node that keeps its delay is counted.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-16",
+      "file": "tests/test_dsp/test_aec_latency.py",
+      "name": "test_reported_delay_matches_a_click",
+      "verifies": "Echo cancellation reports the delay it adds.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-17",
+      "file": "tests/test_config/test_settings_folder_migration.py",
+      "name": "test_what_cannot_be_read_is_an_error_and_is_copied_later",
+      "verifies": "An unreadable folder is a failed copy.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-18",
+      "file": "frontend/webapp/tests/nodeDialogReplaced.test.ts",
+      "name": "Settings saved without new node values leaves the dialog and its changes",
+      "verifies": "A waiting node dialog does not put old values back.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-19",
+      "file": "frontend/webapp/tests/compareColumns.test.ts",
+      "name": "Compare is narrow below the default window width",
+      "verifies": "Compare keeps labels and numbers whole.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-20",
+      "file": "frontend/webapp/tests/tightStats.test.ts",
+      "name": "the tiles are tight below 670 px of height and in every small window",
+      "verifies": "The Stats rows fit.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-21",
+      "file": "frontend/webapp/tests/settingsNoScroll.test.ts",
+      "name": "the Advanced notice stays low, so the one page fits at 1100 x 800",
+      "verifies": "Settings does not scroll.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-22",
+      "file": "frontend/webapp/tests/addNodeMenuFit.test.ts",
+      "name": "the menu is no taller than the room above its button, in both window sizes",
+      "verifies": "The add node menu stays inside the window.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-23",
+      "file": "frontend/webapp/tests/compactNameValue.test.ts",
+      "name": "small window: every sidechain card has room for its name beside its longest value",
+      "verifies": "Names and values stay apart.",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-GUI-24",
+      "file": "frontend/webapp/tests/chipLabel.test.ts",
+      "name": "the brackets at the end of a label are its detail",
+      "verifies": "A chip label splits into name and detail.",
+      "threshold": "exact",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Decided by the user (2026-12-26): the design decides the looks; behaviour, element ids and live data stay."
+    },
+    {
+      "id": "D2",
+      "text": "Decided by the user: the app is renamed completely, \"Simply Voice\" in text and \"SimplyVoice\" where no space is possible. All old settings must migrate."
+    },
+    {
+      "id": "D3",
+      "text": "Decided by the user: window sizes, simulated PCs and the preset and mode labels appear only in the test environment."
+    },
+    {
+      "id": "D4",
+      "text": "Decided by the user: the right-click menu is provisional until the user designs it (GUI-005)."
+    },
+    {
+      "id": "D5",
+      "text": "Decided by the user: the milestone is called M-GUI instead of a number and belongs to Phase 4."
+    },
+    {
+      "id": "D6",
+      "text": "Decided by the user (2026-12-28): a filled headphone button keeps meaning that the node is heard."
+    },
+    {
+      "id": "D7",
+      "text": "Decided by the user (2026-12-28): the app's own sentence of the Advanced notice in Settings stays."
+    },
+    {
+      "id": "D8",
+      "text": "Decided by the user (2026-12-28): Roboto Mono is the only font, instead of the fonts of the design."
+    },
+    {
+      "id": "D9",
+      "text": "Decided by the user (2026-12-28): Tab keeps switching A/B in Compare."
+    },
+    {
+      "id": "D10",
+      "text": "Decided by the user (2026-12-28): the computing time is called \"Filter time\", and \"Total delay\" stands beside it."
+    },
+    {
+      "id": "D11",
+      "text": "Decided by the user (2026-12-28): every name on Stats has a tooltip."
+    },
+    {
+      "id": "D12",
+      "text": "Decided by the user (2026-12-28): a loaded state must not change the tab of an open node dialog."
+    },
+    {
+      "id": "D13",
+      "text": "Decided by the user (2026-12-28): the equalizer sliders look like all other sliders (replaces the thin track of 2026-12-23)."
+    }
+  ]
+}

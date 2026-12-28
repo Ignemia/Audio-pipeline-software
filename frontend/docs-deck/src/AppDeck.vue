@@ -36,7 +36,7 @@ onMounted(async () => {
   <div class="ra-app-root ra-deck-shell">
     <nav class="ra-deck-nav">
       <div class="ra-flex-row">
-        <strong>ResonantAudio Architecture Deck</strong>
+        <strong>Simply Voice Architecture Deck</strong>
       </div>
       <div class="ra-deck-tabs">
         <button

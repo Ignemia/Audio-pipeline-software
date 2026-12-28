@@ -72,11 +72,11 @@
       ]
     },
     {
-      "name": "ResonantHttpRequestHandler",
+      "name": "SimplyVoiceHttpRequestHandler",
       "stereotype": "class",
       "change": "existing",
       "layer": "api",
-      "module": "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+      "module": "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
       "doc": "HTTP request handler routing requests to static files, REST endpoints, and live PCM stream.",
       "attributes": [],
       "methods": [
@@ -393,12 +393,12 @@
     },
     {
       "src": "HttpControlServerService",
-      "dst": "ResonantHttpRequestHandler",
+      "dst": "SimplyVoiceHttpRequestHandler",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "ResonantHttpRequestHandler",
+      "src": "SimplyVoiceHttpRequestHandler",
       "dst": "ApiRouter",
       "kind": "uses",
       "label": ""
@@ -410,7 +410,7 @@
       "label": ""
     },
     {
-      "src": "ResonantHttpRequestHandler",
+      "src": "SimplyVoiceHttpRequestHandler",
       "dst": "StaticAssetService",
       "kind": "uses",
       "label": ""
@@ -422,7 +422,7 @@
       "label": ""
     },
     {
-      "src": "ResonantHttpRequestHandler",
+      "src": "SimplyVoiceHttpRequestHandler",
       "dst": "HttpStatusMapper",
       "kind": "uses",
       "label": ""
@@ -445,7 +445,7 @@
       "id": "request",
       "title": "Handle an HTTP request",
       "participants": [
-        "ResonantHttpRequestHandler",
+        "SimplyVoiceHttpRequestHandler",
         "ApiRouter",
         "HealthController",
         "StaticAssetService",
@@ -453,7 +453,7 @@
       ],
       "messages": [
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "ApiRouter",
           "text": "match(method, path)",
           "note": "route table lookup"
@@ -465,13 +465,13 @@
           "note": "API route hit"
         },
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "StaticAssetService",
           "text": "resolve(path)",
           "note": "no API route: static file, path-traversal guarded"
         },
         {
-          "from": "ResonantHttpRequestHandler",
+          "from": "SimplyVoiceHttpRequestHandler",
           "to": "HttpStatusMapper",
           "text": "map(ServiceResult)",
           "note": "status code from result"
@@ -514,7 +514,7 @@
       "files": [
         "src/api/base_api_controller/base_api_controller.py",
         "src/api/health_controller/health_controller.py",
-        "src/api/resonant_http_request_handler/resonant_http_request_handler.py"
+        "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py"
       ],
       "tests": [
         "T-M02-03"
