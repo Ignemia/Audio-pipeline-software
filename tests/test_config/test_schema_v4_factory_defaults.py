@@ -1,5 +1,8 @@
 """Factory-default parity tests for V4 settings schema."""
 
+import pytest
+
+from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.config import (
     DefaultSettingsFactory,
     SettingsSchemaMigrator,
@@ -8,6 +11,9 @@ from src.config import (
 from src.dsp_nodes.compressor import CompressorNode, CompressorPresetCatalog
 from src.dsp_nodes.limiter import LimiterPresetCatalog, PeakLimiterNode
 from tests.support.v4_migration_test_data import V4MigrationTestData
+
+# Parameters the app starts with on purpose with another value than the bare node.
+INTENDED_DIFFERENCES: dict[str, dict[str, object]] = {"gate": {"lookaheadMs": 20.0}}
 
 
 class TestSchemaV4FactoryDefaults:
@@ -21,6 +27,20 @@ class TestSchemaV4FactoryDefaults:
             assert defaults["comp"] == CompressorPresetCatalog.c_GetPreset("balanced")
             assert defaults["limiter"] == PeakLimiterNode().m_get_all_parameters()
             assert defaults["limiter"] == LimiterPresetCatalog.c_GetPreset("gamer_scream")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("node_id", DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS)
+    def test_factory_defaults_equal_the_real_node_defaults(self, node_id: str) -> None:
+        """Verify no copied value of a node drifted, apart from the intended differences."""
+        try:
+            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            node = graph.m_get_node(node_id).m_get_data()
+            assert node is not None
+            expected = {**node.m_get_all_parameters(), **INTENDED_DIFFERENCES.get(node_id, {})}
+            assert DefaultSettingsFactory.DEFAULT_NODE_PARAMS[node_id] == expected
         except Exception:
             raise
         finally:
