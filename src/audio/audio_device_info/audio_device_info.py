@@ -24,7 +24,7 @@ class AudioDeviceInfo:
         """Initialize endpoint descriptor fields."""
         try:
             self.__m_index: int = index
-            self.m_name: str = name
+            self.__m_name: str = name
             self.__m_host_api: HostApiType = host_api
             self.__m_direction: AudioDeviceDirection = direction
             self.__m_max_in_channels: int = max_in_channels
@@ -50,7 +50,7 @@ class AudioDeviceInfo:
     def m_get_name(self) -> str:
         """Return human-readable endpoint name."""
         try:
-            return self.m_name
+            return self.__m_name
         except Exception:
             return ""
         finally:
@@ -142,7 +142,7 @@ class AudioDeviceInfo:
         try:
             payload: dict[str, object] = {
                 DeviceJsonKeys.INDEX: self.__m_index,
-                DeviceJsonKeys.NAME: self.m_name,
+                DeviceJsonKeys.NAME: self.__m_name,
                 DeviceJsonKeys.HOST_API: self.__m_host_api.value,
                 DeviceJsonKeys.DIRECTION: self.__m_direction.value,
                 DeviceJsonKeys.MAX_INPUT_CHANNELS: self.__m_max_in_channels,

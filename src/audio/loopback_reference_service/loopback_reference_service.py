@@ -76,7 +76,7 @@ class LoopbackReferenceService:
             self.__m_capture_state: LoopbackCaptureState = LoopbackCaptureState.OFF
             self.m_thread: threading.Thread | None = None
             self.m_stop_event: threading.Event = threading.Event()
-            self.m_enabled: bool = False
+            self.__m_enabled: bool = False
             self.__m_periodic_mode: bool = False
             self.__m_packet_frames: int = block_size
             self.__m_drift_unit_frames: int = block_size
@@ -109,7 +109,7 @@ class LoopbackReferenceService:
     def m_is_enabled(self) -> bool:
         """Return True while the capture runs."""
         try:
-            return self.m_enabled
+            return self.__m_enabled
         except Exception:
             return False
         finally:
@@ -193,7 +193,7 @@ class LoopbackReferenceService:
             clean_id = (endpoint_id or "").strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
             result = ServiceResult.s_Ok(True, WasapiLoopbackConstants.MSG_LOOPBACK_UPDATED)
             with self.__m_lock:
-                if enabled and self.m_enabled and self.__m_active_endpoint == clean_id:
+                if enabled and self.__m_enabled and self.__m_active_endpoint == clean_id:
                     return result
 
                 self.m_stop()
@@ -252,7 +252,7 @@ class LoopbackReferenceService:
             if not stream.m_start():
                 return False
             self.__m_capture_state = LoopbackCaptureState.RUNNING
-            self.m_enabled = True
+            self.__m_enabled = True
             RuntimeLog.s_Info(
                 WasapiLoopbackConstants.MSG_CAPTURE_RUNNING,
                 RuntimeEventCategory.DEVICE,
@@ -267,7 +267,7 @@ class LoopbackReferenceService:
     def __m_go_lost(self, reason: str) -> bool:
         """Give the DSP worker silence from now on and report the lost speaker once."""
         try:
-            self.m_enabled = False
+            self.__m_enabled = False
             self.__m_publish_level(None)
             self.__m_capture_state = LoopbackCaptureState.LOST
             return RuntimeLog.s_Warning(
@@ -393,7 +393,7 @@ class LoopbackReferenceService:
         try:
             if count <= 0:
                 return False
-            if not self.m_enabled:
+            if not self.__m_enabled:
                 dst[:count] = DspConstants.ZERO
                 return self.__m_publish_level(None)
 
@@ -420,7 +420,7 @@ class LoopbackReferenceService:
         """Stop background loopback capture thread and release stream handles."""
         try:
             with self.__m_lock:
-                self.m_enabled = False
+                self.__m_enabled = False
                 self.m_stop_event.set()
                 thread = self.m_thread
                 if thread is not None and thread.is_alive():
@@ -429,7 +429,7 @@ class LoopbackReferenceService:
                     self.__m_link.m_close()  # a thread stuck in Windows closes it itself
                 self.m_thread = None
                 self.__m_link = None
-                self.m_enabled = False  # again: a reopen may have finished during the join
+                self.__m_enabled = False  # again: a reopen may have finished during the join
                 self.__m_publish_level(None)
                 self.__m_capture_state = LoopbackCaptureState.OFF
                 self.m_ring.m_reset()
@@ -467,7 +467,7 @@ class LoopbackReferenceService:
         """Serialize loopback capture state and clock-sync diagnostics for GET /api/state."""
         try:
             status: dict[str, object] = {
-                LoopbackJsonKeys.ENABLED: self.m_enabled,
+                LoopbackJsonKeys.ENABLED: self.__m_enabled,
                 LoopbackJsonKeys.STATE: self.__m_capture_state.value,
                 LoopbackJsonKeys.ID: self.__m_active_endpoint,
                 LoopbackJsonKeys.NAME: self.__m_active_device_name,

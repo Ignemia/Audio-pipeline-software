@@ -19,8 +19,8 @@ class LoopbackDeviceInfo:
         """Initialize loopback playback endpoint descriptor."""
         try:
             self.__m_endpoint_id: str = endpoint_id
-            self.m_name: str = name
-            self.m_sample_rate: int = sample_rate
+            self.__m_name: str = name
+            self.__m_sample_rate: int = sample_rate
             self.__m_channels: int = channels
             self.__m_is_default: bool = is_default
         except Exception as exc:
@@ -40,7 +40,7 @@ class LoopbackDeviceInfo:
     def m_get_name(self) -> str:
         """Return friendly endpoint name."""
         try:
-            return self.m_name
+            return self.__m_name
         except Exception:
             return ""
         finally:
@@ -49,7 +49,7 @@ class LoopbackDeviceInfo:
     def m_get_sample_rate(self) -> int:
         """Return native mix sample rate in Hz."""
         try:
-            return self.m_sample_rate
+            return self.__m_sample_rate
         except Exception:
             return DspBaseConstants.DEFAULT_SAMPLE_RATE
         finally:
@@ -69,8 +69,8 @@ class LoopbackDeviceInfo:
         try:
             return {
                 LoopbackJsonKeys.ID: self.__m_endpoint_id,
-                LoopbackJsonKeys.NAME: self.m_name,
-                LoopbackJsonKeys.SAMPLE_RATE: self.m_sample_rate,
+                LoopbackJsonKeys.NAME: self.__m_name,
+                LoopbackJsonKeys.SAMPLE_RATE: self.__m_sample_rate,
                 LoopbackJsonKeys.CHANNELS: self.__m_channels,
                 LoopbackJsonKeys.IS_DEFAULT: self.__m_is_default,
             }
