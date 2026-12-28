@@ -126,7 +126,7 @@ class OutputRoutingController(BaseApiController):
             pass
 
     def __m_is_recording_device(self, name: str) -> bool:
-        """Return True when name is a capture-only endpoint (D1: cannot receive audio)."""
+        """Return True when name is a capture-only endpoint (it cannot receive audio)."""
         try:
             outputs = {device.m_get_name() for device in self.__m_discovery.m_get_output_devices()}
             inputs = {device.m_get_name() for device in self.__m_discovery.m_get_input_devices()}
@@ -141,7 +141,7 @@ class OutputRoutingController(BaseApiController):
     ) -> bool:
         """Open sink on the named device at the engine rate/block; keep it if already open there.
 
-        A capture-only device reports error with the reason (D1); an absent one reports missing.
+        A capture-only device reports error with the reason; an absent one reports missing.
         """
         try:
             idx = self.__m_resolve_index(name, allow_default)

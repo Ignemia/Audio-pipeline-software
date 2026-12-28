@@ -15,7 +15,7 @@ from src.dsp_inference import (
 
 
 class ModelDownloadService:
-    """Never starts implicitly (user decision 20261206-015); the HTTP thread only reads state."""
+    """Starts only when the user asks, never implicitly; the HTTP thread only reads state."""
 
     MSG_RUNNING: str = "A model download is already running"
     MSG_STARTED: str = "Model download started"

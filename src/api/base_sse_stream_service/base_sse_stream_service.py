@@ -7,7 +7,7 @@ class BaseSseStreamService:
     """Headers, keep-alive interval and reconnect hint; a stream overrides what differs."""
 
     def m_get_stream_headers(self) -> dict[str, str]:
-        """Return the response headers of the SSE stream (no CORS header by decision D7)."""
+        """Return the response headers of the SSE stream (no CORS header, on purpose)."""
         try:
             return {
                 "Content-Type": SseStreamConstants.CONTENT_TYPE,

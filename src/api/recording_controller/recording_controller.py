@@ -134,7 +134,7 @@ class RecordingController(BaseApiController):
             if isinstance(payload.get(ApiResponseKeys.NOTE), str):
                 params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
 
-            # D6 (Task 21-002A): the live monitor keeps playing while A/B recording runs.
+            # The live monitor keeps playing while A/B recording runs.
             self.__m_browser_stream.m_set_recording_mute(False)
             audition = self.__m_pipeline.m_get_audition_selection()
             res = self.__m_recorder.m_start_recording(
