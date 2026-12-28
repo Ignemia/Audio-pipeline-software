@@ -1,6 +1,6 @@
 // Overarching pipeline presets: verbatim port of design/mockup_legacy/mockup.js overarchingPresets.
 import type { NodeStateMap } from '../types/pipeline';
-import { LimiterUiConstants } from './dspUiConstants';
+import { HpfUiConstants, LimiterUiConstants } from './dspUiConstants';
 
 export interface OverarchingPreset {
   label: string;
@@ -16,7 +16,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     summary: 'Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF), sets Gate threshold to -40 dB, applies AI denoise (strength 28 dB), gentle 3.2:1 compression, and the Balanced equalizer preset.',
     eqPreset: 'balanced',
     apply: (nodeStates: NodeStateMap): void => {
-      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = 0.707;
+      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -40; nodeStates.gate.closeThresh = -46; nodeStates.gate.floor = -75;
       nodeStates.denoise.limit = 28; nodeStates.denoise.preset = 'balanced';
       nodeStates.comp.thresh = -18; nodeStates.comp.ratio = 3.2; nodeStates.comp.makeup = 3.5;
@@ -30,7 +30,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     summary: 'For close mic speech near mechanical keyboards, mouse clicks, or heavy fan noise. Fast-chatter Gate (-36 dB), AI denoise at strength 35 dB, punchy 3.5:1 compression, and the Balanced equalizer preset.',
     eqPreset: 'balanced',
     apply: (nodeStates: NodeStateMap): void => {
-      nodeStates.hpf.cutoff = 90; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = 0.707;
+      nodeStates.hpf.cutoff = 90; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -36; nodeStates.gate.closeThresh = -44; nodeStates.gate.floor = -85;
       nodeStates.denoise.limit = 35; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -20; nodeStates.comp.ratio = 3.5; nodeStates.comp.makeup = 4.0;
@@ -44,7 +44,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     summary: 'Heavy environmental disturbance. The AI denoiser (strength 44 dB) removes drills and street rumbles, 100 Hz HPF brickwall roll-off, tight gate floor (-90 dB), and the Voice Clarity equalizer preset, which also removes sub-rumble.',
     eqPreset: 'clarity',
     apply: (nodeStates: NodeStateMap): void => {
-      nodeStates.hpf.cutoff = 100; nodeStates.hpf.slope = '24 dB/oct'; nodeStates.hpf.qFactor = 0.707;
+      nodeStates.hpf.cutoff = 100; nodeStates.hpf.slope = '24 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -34; nodeStates.gate.closeThresh = -42; nodeStates.gate.floor = -90;
       nodeStates.denoise.limit = 44; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -19; nodeStates.comp.ratio = 3.8; nodeStates.comp.makeup = 4.0;
@@ -59,7 +59,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     eqPreset: 'radio',
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.input.trim = 5.0;
-      nodeStates.hpf.cutoff = 65; nodeStates.hpf.slope = '12 dB/oct'; nodeStates.hpf.qFactor = 0.707;
+      nodeStates.hpf.cutoff = 65; nodeStates.hpf.slope = '12 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -48; nodeStates.gate.closeThresh = -54; nodeStates.gate.hold = 150; nodeStates.gate.release = 200; nodeStates.gate.floor = -40; nodeStates.gate.sidechainEnabled = true; nodeStates.gate.autoFloorMargin = true;
       nodeStates.denoise.limit = 22; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -26; nodeStates.comp.ratio = 4.5; nodeStates.comp.makeup = 6.5;
@@ -73,7 +73,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     eqPreset: 'clarity',
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.input.trim = 4.5;
-      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = 0.707;
+      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -42; nodeStates.gate.closeThresh = -50; nodeStates.gate.floor = -80;
       nodeStates.denoise.limit = 40; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -24; nodeStates.comp.ratio = 4.0; nodeStates.comp.makeup = 5.5;
@@ -86,7 +86,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     summary: 'Pristine broadcast radio tone. Gentle 75 Hz Butterworth HPF, transparent AI denoise, 4:1 soft-knee broadcast compression, screaming protection (-1.0 dBFS), and the Radio Host equalizer preset.',
     eqPreset: 'radio',
     apply: (nodeStates: NodeStateMap): void => {
-      nodeStates.hpf.cutoff = 75; nodeStates.hpf.slope = '12 dB/oct'; nodeStates.hpf.qFactor = 0.707;
+      nodeStates.hpf.cutoff = 75; nodeStates.hpf.slope = '12 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -44; nodeStates.gate.closeThresh = -50; nodeStates.gate.floor = -70;
       nodeStates.denoise.limit = 24; nodeStates.denoise.preset = 'custom';
       nodeStates.comp.thresh = -22; nodeStates.comp.ratio = 4.0; nodeStates.comp.makeup = 5.0; nodeStates.comp.knee = 8.0;

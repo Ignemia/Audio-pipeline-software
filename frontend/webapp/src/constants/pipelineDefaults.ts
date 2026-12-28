@@ -1,4 +1,4 @@
-import { CompressorUiConstants, LimiterUiConstants } from './dspUiConstants';
+import { CompressorUiConstants, HpfUiConstants, LimiterUiConstants } from './dspUiConstants';
 import { DEFAULT_CURVE_TYPE } from './eqCurveTypes';
 import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits';
 import { MONITOR_DEFAULT_LABEL } from './monitorOutput';
@@ -88,7 +88,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 0,
       device: 'auto', gpuPriority: 'auto', bypassed: false,
     },
-    hpf: { mode: 'basic', cutoff: 85, slope: '18 dB/oct', qFactor: 0.707, bypassed: false },
+    hpf: { mode: 'basic', cutoff: 85, slope: '18 dB/oct', qFactor: HpfUiConstants.NEUTRAL_Q, bypassed: false },
     comp: {
       mode: 'basic',
       thresh: CompressorUiConstants.DEFAULT_THRESH_DB,
