@@ -54,15 +54,17 @@ class LeaderWatch:
         Without any network the mark is empty.
         """
         try:
+            runs = [self.__m_folder]  # its own best one too: a training of a program is alone
             for pattern in self.RUNS:
-                for status in sorted(self.__m_folder.parent.glob(f"{pattern}/status.json")):
-                    link = EvolutionRunFolder(status.parent)
-                    stored = status.parent / link.FRONT_RUNNER
-                    if stored.is_file():
-                        mark = f"{status.parent.name}|{stored.stat().st_mtime_ns}"
-                        self.__m_offer(
-                            mark, link.m_read_status().get("facts") or {}, link.m_read_genome
-                        )
+                runs += [one.parent for one in
+                         sorted(self.__m_folder.parent.glob(f"{pattern}/status.json"))]
+            for run in runs:
+                link = EvolutionRunFolder(run)
+                stored = run / link.FRONT_RUNNER
+                if stored.is_file():
+                    mark = f"{run.name}|{stored.stat().st_mtime_ns}"
+                    self.__m_offer(
+                        mark, link.m_read_status().get("facts") or {}, link.m_read_genome)
             return self.__m_mark, self.__m_genome
         except OSError:  # one of them is being replaced: the next generation asks again
             return self.__m_mark, self.__m_genome

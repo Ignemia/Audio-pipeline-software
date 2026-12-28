@@ -88,6 +88,23 @@ class TestLeaderBreeding:
         finally:
             pass
 
+    def test_own_best_of_a_program_training(self, tmp_path: Path) -> None:
+        """A training of a program has no runs beside it: its own best network leads, so one
+        that reached the goals is in the next generation.
+        """
+        try:
+            home, rating = tmp_path / "speech" / "stage1-1", TrainingRating()
+            watch = LeaderWatch(home, rating)
+            assert watch.m_find() == ("", None), "nothing yet"
+            assert self.c_Publish(home, 0.1, self.c_Leader(tmp_path / "made"))
+            mark, genome = watch.m_find()
+            assert mark.startswith("stage1-1|") and genome is not None
+            assert watch.m_find()[0] == mark, "the same file is not read again"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_dealing_is_only_chance(self) -> None:
         """Everybody is dealt once, and every network lands in every batch equally often."""
         try:
