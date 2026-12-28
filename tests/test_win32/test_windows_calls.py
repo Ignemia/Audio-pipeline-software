@@ -3,6 +3,7 @@
 import ctypes
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -22,7 +23,7 @@ class TestWindowsCalls:
         try:
             with ProcessHandle(child.pid) as handle:
                 assert handle.m_get_value() is not None and handle.m_is_running()
-                assert handle.m_get_program_name() == "python.exe"
+                assert handle.m_get_program_name() == Path(sys.executable).name.lower()
                 child.communicate(b"\n", timeout=20)
                 assert not handle.m_is_running()
             assert handle.m_get_value() is None and not handle.m_close()
