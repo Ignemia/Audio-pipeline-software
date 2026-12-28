@@ -39,6 +39,7 @@ class SharedHopChannel:
     HEADER_BYTES: int = HEADER_WORDS * np.dtype(np.int64).itemsize
     SAMPLE_BYTES: int = np.dtype(np.float32).itemsize
     WAIT_SIGNALLED: int = 0
+    WAIT_PARENT_EXITED: int = 1  # the second handle the child waits on
     INFINITE: int = 0xFFFFFFFF
     EVENT_ACCESS: int = 0x001F0003
 
@@ -249,13 +250,12 @@ class SharedHopChannel:
         finally:
             pass
 
-    def m_serve(self, handler: IHopHandler, parent_pid: int) -> int:
-        """Child: answer hops until told to stop or the parent exits; returns hops served."""
-        served = 0
+    def m_serve(self, handler: IHopHandler, parent_pid: int) -> bool:
+        """Child: answer hops until the end; True when the parent said stop or exited."""
         parent = ProcessHandle(parent_pid, ProcessHandle.ACCESS_SYNCHRONIZE)
         try:
             if parent.m_get_value() is None:
-                return served
+                return False
             handles = (ctypes.c_void_p * 2)(self.__m_request, parent.m_get_value())
             seen_reset = int(self.__m_words[self.WORD_RESET])
             answered = int(self.__m_words[self.WORD_REPLY])
@@ -263,8 +263,10 @@ class SharedHopChannel:
             outgoing = np.zeros(self.__m_hop, np.float32)
             while True:
                 woke = self.__m_kernel.WaitForMultipleObjects(2, handles, 0, self.INFINITE)
-                if woke != self.WAIT_SIGNALLED or self.m_get_status() == self.STATUS_STOP:
-                    return served
+                if self.m_get_status() == self.STATUS_STOP:
+                    return True
+                if woke != self.WAIT_SIGNALLED:
+                    return woke == self.WAIT_PARENT_EXITED
                 sequence = int(self.__m_words[self.WORD_REQUEST])
                 incoming[:] = self.__m_input
                 if int(self.__m_words[self.WORD_RESET]) != seen_reset:
@@ -276,15 +278,14 @@ class SharedHopChannel:
                     continue  # woken for the reset only
                 if not handler.m_handle(incoming, outgoing):
                     self.m_set_status(self.STATUS_FAILED)
-                    return served
+                    return False
                 self.__m_output[:] = outgoing
                 self.__m_words[self.WORD_REPLY] = sequence
                 answered = sequence
                 self.__m_kernel.SetEvent(self.__m_reply)
-                served += 1
         except Exception:
             self.m_set_status(self.STATUS_FAILED)
-            return served
+            return False
         finally:
             parent.m_close()
 

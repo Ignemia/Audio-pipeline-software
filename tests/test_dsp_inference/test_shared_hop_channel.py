@@ -4,13 +4,16 @@ import importlib
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 from src.dsp_inference import SharedHopChannel
+from tests.support.echo_hop_handler import EchoHopHandler
 
 SUPPORT = Path(__file__).resolve().parents[1] / "support"
 
@@ -58,6 +61,44 @@ class TestSharedHopChannel:
             if child is not None and child.poll() is None:
                 child.kill()
             channel.m_close()
+
+    def test_serve_says_whether_it_was_told_to_end(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """True after a stop; False without a parent handle and after a failed hop."""
+        parent = SharedHopChannel()
+        child = SharedHopChannel()
+        handler = EchoHopHandler(0.0)
+        ended: list[bool] = []
+
+        def serve() -> bool:
+            """Run the child's loop and keep its answer."""
+            ended.append(child.m_serve(handler, os.getpid()))
+            return True
+
+        try:
+            assert child.m_attach(str(parent.m_create().m_get_data())).m_is_ok()
+            assert not child.m_serve(handler, 0)  # no handle to the parent
+            assert child.m_set_status(SharedHopChannel.STATUS_READY)
+            server = threading.Thread(target=serve, daemon=True)
+            server.start()
+            assert parent.m_exchange(np.zeros(480, np.float32), np.zeros(480, np.float32), 5000.0)
+            assert parent.m_request_stop()
+            server.join(timeout=10.0)
+            assert ended == [True]
+            monkeypatch.setattr(handler, "m_handle", Mock(return_value=False))  # it fails
+            assert child.m_set_status(SharedHopChannel.STATUS_READY)
+            server = threading.Thread(target=serve, daemon=True)
+            server.start()
+            hop_out = np.zeros(480, np.float32)
+            assert not parent.m_exchange(np.zeros(480, np.float32), hop_out, 500.0)
+            server.join(timeout=10.0)
+            assert ended == [True, False]
+        except Exception:
+            raise
+        finally:
+            child.m_close()
+            parent.m_close()
 
     def test_child_exits_with_parent(self) -> None:
         """Killing the parent ends the child."""

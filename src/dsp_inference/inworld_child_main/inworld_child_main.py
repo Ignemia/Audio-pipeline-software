@@ -14,6 +14,7 @@ class InworldChildMain:
     EXIT_OK: int = 0
     EXIT_USAGE: int = 1
     EXIT_NOT_READY: int = 2
+    EXIT_FAILED: int = 3
     VERIFY_FLAG: str = "--verify"
 
     @staticmethod
@@ -53,7 +54,8 @@ class InworldChildMain:
                 return InworldChildMain.EXIT_NOT_READY
             print(ready.m_get_message(), flush=True)
             channel.m_set_status(SharedHopChannel.STATUS_READY, handler.m_get_delay_samples())
-            channel.m_serve(handler, parent_pid)
+            if not channel.m_serve(handler, parent_pid):
+                return InworldChildMain.EXIT_FAILED
             return InworldChildMain.EXIT_OK
         except Exception as exc:
             print(f"Inworld process failed: {exc}", file=sys.stderr, flush=True)
