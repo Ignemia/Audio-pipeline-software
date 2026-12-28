@@ -13,9 +13,6 @@
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
-    "axios": "^1.7.9",
-    "lodash-es": "^4.17.21",
-    "three": "^0.170.0",
     "vue": "^3.5.13"
   }
 }

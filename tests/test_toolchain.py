@@ -59,13 +59,10 @@ class TestToolchainConfiguration:
             assert "lint" in tool["ruff"]
             assert "select" in tool["ruff"]["lint"]
 
-            assert "black" in tool
-            assert tool["black"]["line-length"] == ToolchainConstants.EXPECTED_LINE_LENGTH
-
-            assert "mypy" in tool
-            assert tool["mypy"]["strict"] is True
+            assert "pyrefly" in tool
+            assert tool["pyrefly"]["min-severity"] == "warn"
             assert (
-                tool["mypy"]["python_version"]
+                tool["pyrefly"]["python-version"]
                 == f"{AppMetadata.MIN_PYTHON_MAJOR}.{AppMetadata.MIN_PYTHON_MINOR}"
             )
         except Exception:

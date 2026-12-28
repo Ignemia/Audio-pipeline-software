@@ -1,11 +1,6 @@
-# CI dependency set: core test/lint deps plus onnxruntime for the model tests on Python < 3.15
-# (onnxruntime does not yet publish Python 3.15 wheels — see KD-012).
-numpy>=1.24.0
-scipy>=1.10.0
-sounddevice>=0.4.6
-psutil>=5.9.0
-onnxruntime-directml>=1.24.0; sys_platform == "win32" and python_version < "3.15"
-onnxruntime>=1.15.0; sys_platform != "win32" and python_version < "3.15"
+# CI dependency set: the runtime packages (their markers leave onnxruntime out on Python 3.15,
+# which has no wheels yet: see KD-012) plus the test and lint tools.
+-r requirements.txt
 pytest>=7.4.0
 pytest-cov>=4.1.0
 ruff>=0.3.0

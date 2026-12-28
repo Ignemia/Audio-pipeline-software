@@ -12,8 +12,7 @@ class ToolchainConstants:
         "tool.pytest.ini_options",
         "tool.ruff",
         "tool.ruff.lint",
-        "tool.black",
-        "tool.mypy",
+        "tool.pyrefly",
     )
     EXPECTED_PYTHON_REQ: str = f">={AppMetadata.MIN_PYTHON_MAJOR}.{AppMetadata.MIN_PYTHON_MINOR}"
     EXPECTED_PROJECT_NAME: str = "simply-voice"
