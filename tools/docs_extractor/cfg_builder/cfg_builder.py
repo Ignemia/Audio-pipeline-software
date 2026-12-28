@@ -20,7 +20,7 @@ class CfgBuilder:
             pass
 
     def m_build_cfg(self, fn_node: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[str, object]:
-        """Build CFG dict with line span, nodes [id, kind, label], and edges [src, dst, label]."""
+        """Build CFG dict with nodes [id, kind, label] and edges [src, dst, label]."""
         try:
             self.__m_next_id = 0
             self.__m_nodes = []
@@ -32,8 +32,6 @@ class CfgBuilder:
                 self.__m_add_edge(src, end_node, "then")
             return {
                 "fn": fn_node.name,
-                "start_line": fn_node.lineno,
-                "end_line": fn_node.end_lineno or fn_node.lineno,
                 "nodes": self.__m_nodes,
                 "edges": self.__m_edges,
             }

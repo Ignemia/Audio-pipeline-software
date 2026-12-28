@@ -6,7 +6,7 @@ from tools.docs_extractor import PythonAstScanner
 
 
 class TestPythonAstScanner:
-    """A method is packed with its name, signature, kind and the first docstring line."""
+    """A method is packed with its name, signature and the first docstring line."""
 
     def test_a_method_carries_the_first_line_of_its_docstring(self, tmp_path: Path) -> None:
         """The second docstring line stays out; a method without one gets an empty text."""
@@ -27,8 +27,8 @@ class TestPythonAstScanner:
             methods = bundle["classes"][0][7]
             packed = [[strings[index] for index in method] for method in methods]
             assert packed == [
-                ["m_read", "(self) -> float", "member", "Return the level."],
-                ["m_clear", "(self) -> bool", "member", ""],
+                ["m_read", "(self) -> float", "Return the level."],
+                ["m_clear", "(self) -> bool", ""],
             ]
         except Exception:
             raise

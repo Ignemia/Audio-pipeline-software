@@ -45,7 +45,6 @@ class PlanMarkdownParser:
             phases, milestones = self.__m_parse_sections(lines, status_map)
             self.__m_attach_phase_rollups(phases, milestones)
             metadata: dict[str, object] = {
-                "project": "Simply Voice",
                 "phase_count": len(phases),
                 "milestone_count": len(milestones),
             }
@@ -73,7 +72,6 @@ class PlanMarkdownParser:
                 status_by_label[label] = {
                     "title": Plan_Plain_Text(m.group("title")),
                     "focus": Plan_Plain_Text(m.group("focus")),
-                    "status_label": raw_status,
                     "status": norm,
                 }
             return status_by_label
@@ -161,7 +159,6 @@ class PlanMarkdownParser:
                         "title": Plan_Plain_Text(mm.group("title")),
                         "focus": meta.get("focus", ""),
                         "status": meta.get("status", MilestoneStatus.PENDING),
-                        "status_label": meta.get("status_label", "Pending"),
                         "tasks": [],
                         "done_tasks": 0,
                         "total_tasks": 0,

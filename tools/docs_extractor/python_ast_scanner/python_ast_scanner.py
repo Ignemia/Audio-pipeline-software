@@ -48,12 +48,10 @@ class PythonAstScanner:
             edges = self.__m_build_class_edges(
                 strings, class_records, cls_id_by_name, file_imports_by_cls
             )
-            mod_bundle = self.__m_build_modules_bundle(
-                module_imports, module_classes, class_records
-            )
+            mod_bundle = self.__m_build_modules_bundle(module_imports, module_classes)
             # Field order of a packed class, read by position in the page (deckLoader.ts):
             # id, name, module, file, line, docstring, bases, methods. The *_idx fields and the
-            # bases are positions in the string table; a method is [name, signature, kind, doc].
+            # bases are positions in the string table; a method is [name, signature, doc].
             classes_packed = [
                 [
                     r["id"],
@@ -68,7 +66,6 @@ class PythonAstScanner:
                 for r in class_records
             ]
             uml_bundle: dict[str, object] = {
-                "version": 1,
                 "strings": strings.m_values(),
                 "classes": classes_packed,
                 "edges": edges,
@@ -145,17 +142,15 @@ class PythonAstScanner:
                     if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         continue
                     sig = self.__m_format_signature(item)
-                    kind = self.__m_method_kind(item)
                     summary = (ast.get_docstring(item) or "").split("\n", 1)[0]
                     methods_meta.append(
-                        [strings.m_intern(text) for text in (item.name, sig, kind, summary)]
+                        [strings.m_intern(text) for text in (item.name, sig, summary)]
                     )
                     cfgs[item.name] = self.__m_cfg_builder.m_build_cfg(item)
 
                 class_records.append(
                     {
                         "id": cls_id,
-                        "name": node.name,
                         "name_idx": strings.m_intern(node.name),
                         "mod_idx": strings.m_intern(top_mod),
                         "file_idx": strings.m_intern(rel),
@@ -235,24 +230,6 @@ class PythonAstScanner:
         finally:
             pass
 
-    def __m_method_kind(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
-        """Classify method prefix/decorator kind."""
-        try:
-            decorators = {ast.unparse(decorator) for decorator in func_node.decorator_list}
-            if "staticmethod" in decorators:
-                return "static"
-            if "classmethod" in decorators:
-                return "class"
-            if func_node.name.startswith("__") and not func_node.name.endswith("__"):
-                return "private"
-            if func_node.name.startswith("__") and func_node.name.endswith("__"):
-                return "dunder"
-            return "member"
-        except Exception:
-            return "member"
-        finally:
-            pass
-
     def __m_build_class_edges(
         self,
         strings: StringInterner,
@@ -294,32 +271,20 @@ class PythonAstScanner:
         self,
         module_imports: dict[str, set[str]],
         module_classes: dict[str, list[int]],
-        class_records: list[dict[str, object]],
     ) -> dict[str, object]:
-        """Build per-module I/O dependency summary and class list."""
+        """Build per-module input dependencies and class list."""
         mod_list: list[dict[str, object]] = []
-        consumers: dict[str, set[str]] = {}
         try:
-            for mod, targets in module_imports.items():
-                for t in targets:
-                    if t != mod:
-                        consumers.setdefault(t, set()).add(mod)
-
             for mod in sorted(module_classes.keys()):
-                cls_ids = module_classes[mod]
-                in_deps = sorted(t for t in module_imports.get(mod, set()) if t != mod)
-                out_deps = sorted(consumers.get(mod, set()))
                 mod_list.append(
                     {
                         "module": mod,
                         "layer": ExtractorConstants.s_ClassifyLayer(mod),
-                        "inputs": in_deps,
-                        "outputs": out_deps,
-                        "class_ids": cls_ids,
-                        "class_names": [str(class_records[cid]["name"]) for cid in cls_ids],
+                        "inputs": sorted(t for t in module_imports.get(mod, set()) if t != mod),
+                        "class_ids": module_classes[mod],
                     }
                 )
-            return {"version": 1, "modules": mod_list}
+            return {"modules": mod_list}
         except Exception:
             raise
         finally:

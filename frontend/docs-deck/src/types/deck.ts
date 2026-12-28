@@ -50,14 +50,12 @@ export interface MilestoneDetail {
   title: string;
   focus: string;
   status: MilestoneStatus;
-  status_label: string;
   tasks: MilestoneTask[];
   done_tasks: number;
   total_tasks: number;
 }
 
 export interface DeckMetadata {
-  project: string;
   phase_count: number;
   milestone_count: number;
   class_count: number;
@@ -66,16 +64,14 @@ export interface DeckMetadata {
 }
 
 export interface RawUmlBundle {
-  version: number;
   strings: string[];
-  classes: Array<[number, number, number, number, number, number, number[], Array<[number, number, number, number]>]>;
+  classes: Array<[number, number, number, number, number, number, number[], Array<[number, number, number]>]>;
   edges: Array<[number, number, number]>;
 }
 
 export interface DecodedMethodMeta {
   name: string;
   signature: string;
-  kind: string;
   doc: string;
 }
 
@@ -100,15 +96,11 @@ export interface ModuleEntry {
   module: string;
   layer: string;
   inputs: string[];
-  outputs: string[];
   class_ids: number[];
-  class_names: string[];
 }
 
 export interface CfgMethodDoc {
   fn: string;
-  start_line: number;
-  end_line: number;
   nodes: Array<[number, string, string]>;
   edges: Array<[number, number, string]>;
 }
