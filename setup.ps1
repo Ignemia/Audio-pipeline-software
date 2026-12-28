@@ -29,8 +29,12 @@ $VenvDir = Join-Path $Root '.venv'
 $VenvPython = Join-Path $VenvDir 'Scripts\python.exe'
 $StateDir = Join-Path $Root '.run'
 $SupportedMinors = @(13, 14, 12)   # preference order; all are CI-gated
+$PythonToInstall = 'Python 3.13'
+$PythonDownloadUrl = 'https://www.python.org/downloads/'
 $WingetPythonId = 'Python.Python.3.13'
 $WingetVcRedistId = 'Microsoft.VCRedist.2015+.x64'
+$VcRedistUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
+$WingetOptions = @('--accept-package-agreements', '--accept-source-agreements')
 
 $WantDev = $args -contains '--dev'
 $WantRebuild = $args -contains '--rebuild'
@@ -82,10 +86,10 @@ function Find-Python {
 
 function Install-PythonWithWinget {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw "No Python 3.12-3.14 found and winget is unavailable. Install Python 3.13 (64-bit) from https://www.python.org/downloads/ and run setup again."
+        throw "No Python 3.12-3.14 found and winget is unavailable. Install $PythonToInstall (64-bit) from $PythonDownloadUrl and run setup again."
     }
-    Write-Step "Installing Python 3.13 with winget (per-user)"
-    & winget install -e --id $WingetPythonId --scope user --silent --accept-package-agreements --accept-source-agreements
+    Write-Step "Installing $PythonToInstall with winget (per-user)"
+    & winget install -e --id $WingetPythonId --scope user --silent @WingetOptions
     if ($LASTEXITCODE -ne 0) { throw "winget failed to install $WingetPythonId (exit $LASTEXITCODE)." }
 }
 
@@ -111,10 +115,10 @@ function Test-VcRuntime {
 
 function Install-VcRuntime {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw "The Microsoft Visual C++ runtime that onnxruntime needs is missing and winget is unavailable. Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe and run setup again."
+        throw "The Microsoft Visual C++ runtime that onnxruntime needs is missing and winget is unavailable. Install it from $VcRedistUrl and run setup again."
     }
     Write-Step 'Installing the Microsoft Visual C++ runtime for onnxruntime (winget; Windows may ask for admin rights)'
-    $r = Invoke-Captured 'winget' @('install', '-e', '--id', $WingetVcRedistId, '--silent', '--accept-package-agreements', '--accept-source-agreements')
+    $r = Invoke-Captured 'winget' (@('install', '-e', '--id', $WingetVcRedistId, '--silent') + $WingetOptions)
     Write-Host $r.Text
     # A non-zero code can also mean "already installed"; the caller re-checks onnxruntime.
 }
@@ -230,7 +234,7 @@ try {
     }
     if ($check.Code -ne 0) {
         $hint = ''
-        if ($check.Text -match 'DLL load failed') { $hint = "`nThe Visual C++ runtime is still missing or broken: install https://aka.ms/vs/17/release/vc_redist.x64.exe, reboot if it asks, then run setup again." }
+        if ($check.Text -match 'DLL load failed') { $hint = "`nThe Visual C++ runtime is still missing or broken: install $VcRedistUrl, reboot if it asks, then run setup again." }
         throw "Silero check failed; the speech gate would fall back to the heuristic. Python said:`n$($check.Text)$hint"
     }
     Write-Ok "Silero ready: $($check.Text)"
