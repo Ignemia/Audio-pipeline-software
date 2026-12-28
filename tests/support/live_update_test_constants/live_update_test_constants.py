@@ -11,6 +11,8 @@ class LiveUpdateTestConstants:
     SHOUT_AMP: float = 3.0
     PHRASE_BLOCKS: int = 300
     FEED_SLEEP_S: float = 0.0005
+    # One block per block time, as a sound device delivers them.
+    REAL_TIME_BLOCK_S: float = BLOCK / SAMPLE_RATE
     WARMUP_S: float = 0.25
     LIMITER_STRESS_S: float = 2.5
     AEC_STRESS_S: float = 1.5

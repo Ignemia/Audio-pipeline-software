@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from main import DefaultPipelineCatalog
+from src.audio import AudioEngineConstants
 from src.config import RuntimeEnvironmentMode
 from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_graph import AudioPipelineService
@@ -15,6 +16,7 @@ from tests.support.bypass_probe import BypassProbe
 from tests.support.bypass_test_constants import BypassTestConstants as B
 from tests.support.hpf_click_meter import HpfClickMeter
 from tests.support.live_audio_feeder import LiveAudioFeeder
+from tests.support.live_update_test_constants import LiveUpdateTestConstants as L
 from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 pytestmark = pytest.mark.integration
@@ -26,11 +28,10 @@ class TestBypassIntegration:
     def test_t_byp_20_http_bypass_toggles_cost_no_blocks(self, tmp_path: Path) -> None:
         """T-BYP-20: PUT enabled on all five nodes while audio flows raises no DSP error."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        feeder = LiveAudioFeeder(h)
+        feeder = LiveAudioFeeder(h, L.REAL_TIME_BLOCK_S)
         try:
             assert h.m_engine.m_start().m_is_ok()
             feeder.m_start()
-            before = h.m_engine.m_get_blocks_processed()
             replies: set[tuple[int, bool]] = set()
             deadline = time.monotonic() + B.LIVE_STRESS_S
             while time.monotonic() < deadline:
@@ -41,7 +42,10 @@ class TestBypassIntegration:
                         )
                         replies.add((code, body["data"]["enabled"] == enabled))
             assert replies == {(HTTPStatus.OK, True)}
-            assert h.m_engine.m_get_blocks_processed() > before
+            assert feeder.m_stop(), "the feeder thread failed"
+            assert feeder.m_wait_until_processed() == feeder.m_get_blocks_sent() > 0
+            ring = h.m_engine.m_get_ring_metrics()[AudioEngineConstants.KEY_INPUT_RING]
+            assert ring.m_get_overrun_count() == 0
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
             for node in h.m_graph.m_get_all_nodes():
                 assert node.m_get_fault_state().m_get_total_failures() == 0
