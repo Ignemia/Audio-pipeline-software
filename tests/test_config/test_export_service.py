@@ -1,5 +1,6 @@
 """Unit tests for the audio-only settings export document (Task 21-001A.1)."""
 
+import copy
 import json
 import re
 
@@ -98,8 +99,14 @@ class TestSettingsExportService:
             assert nodes_only.m_is_ok()
             payload = nodes_only.m_get_data()
             assert payload is not None
-            assert list(payload.keys()).count(SettingsJsonKeys.NODES) == 1
-            assert SettingsJsonKeys.GLOBAL not in payload
+            assert set(payload) == {
+                SettingsExportConstants.DOCUMENT_KIND,
+                SettingsJsonKeys.SCHEMA_VERSION,
+                SettingsJsonKeys.APP_VERSION,
+                SettingsExportConstants.EXPORTED_AT_ISO,
+                SettingsExportConstants.SECTIONS,
+                SettingsJsonKeys.NODES,
+            }
             assert payload[SettingsExportConstants.SECTIONS] == [
                 SettingsExportSections.NODES.value
             ]
@@ -199,16 +206,29 @@ class TestSettingsExportService:
         finally:
             pass
 
-    def test_export_never_dirty_or_flush_the_store(self) -> None:
-        """Verify building export payloads causes zero store revisions or saves."""
+    def __m_empty(self, value: object) -> int:
+        """Clear every dict and list inside value, innermost first; return the count cleared."""
         try:
-            before = self.m_store.m_get_sync_status()
-            assert self.m_service.m_build_export_document(self.__m_document()).m_is_ok()
-            assert self.m_service.m_build_export_document(self.__m_document()).m_is_ok()
-            after = self.m_store.m_get_sync_status()
-            assert after.m_get_revision() == before.m_get_revision()
-            assert after.m_get_save_count() == before.m_get_save_count()
-            assert after.m_is_dirty() == before.m_is_dirty()
+            if not isinstance(value, (dict, list)):
+                return 0
+            children = value.values() if isinstance(value, dict) else value
+            cleared = sum(self.__m_empty(child) for child in children)
+            value.clear()
+            return cleared + 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_changing_the_payload_leaves_the_document_unchanged(self) -> None:
+        """Verify the export payload shares no container with the settings document."""
+        try:
+            document = self.__m_document()
+            before = copy.deepcopy(document.m_to_dict())
+            payload = self.m_service.m_build_export_document(document).m_get_data()
+            assert payload is not None
+            assert self.__m_empty(payload) > 1
+            assert document.m_to_dict() == before
         except Exception:
             raise
         finally:
