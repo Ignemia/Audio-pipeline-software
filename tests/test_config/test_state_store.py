@@ -22,6 +22,7 @@ from src.config import (
     SettingsJsonKeys,
     SettingsRuntimeHydrator,
     SettingsSchemaConstants,
+    StateStoreConstants,
     StateStoreJsonKeys,
     StorageOrigin,
     UserSettingsDocument,
@@ -294,10 +295,18 @@ class TestStateStoreAndHydrator:
                 audition=AuditionSelection.s_FromNodeIds(["eq"]),
                 ui=doc.m_get_ui(),
             )
+            short_chain = [GraphEdge("input", "eq"), GraphEdge("eq", "output")]
+            assert graph.m_replace_edges(short_chain).m_is_ok()
             hyd_cyc = hydrator.m_hydrate_runtime(cyclic_doc).m_get_data()
             assert hyd_cyc is not None
             warnings_cyc = hyd_cyc[StateStoreJsonKeys.WARNINGS]
-            assert isinstance(warnings_cyc, list) and len(warnings_cyc) >= 1
+            assert isinstance(warnings_cyc, list)
+            assert any(
+                str(line).startswith(StateStoreConstants.MSG_SAVED_GRAPH_REJECTED_PREFIX)
+                for line in warnings_cyc
+            )
+            restored = [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()]
+            assert sorted(restored) == sorted(DefaultSettingsFactory.DEFAULT_EDGE_CHAIN)
             assert graph.m_get_active_plan().m_has_complete_path() is True
         except Exception:
             raise
