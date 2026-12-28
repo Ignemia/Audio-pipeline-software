@@ -1,4 +1,4 @@
-"""Preset macro bundles exposed inside the Echo Cancellation popup."""
+"""Preset macro bundles of the Echo Cancellation node."""
 
 from typing import ClassVar
 
@@ -7,7 +7,7 @@ from src.dsp_nodes.aec.enums import AecDelayMode
 
 
 class AecPresetCatalog:
-    """Preset macro bundles exposed inside the Echo Cancellation popup."""
+    """Preset macro bundles of the Echo Cancellation node."""
 
     PRESETS: ClassVar[dict[str, dict[str, object]]] = {
         "desk_speakers": {

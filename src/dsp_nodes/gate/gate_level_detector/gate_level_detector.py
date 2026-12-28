@@ -1,4 +1,4 @@
-"""Zero-allocation Peak and one-pole exponential RMS sidechain level detector."""
+"""Peak and one-pole exponential RMS sidechain level detector."""
 
 import numpy as np
 from scipy import signal
@@ -15,7 +15,7 @@ from src.dsp_nodes.gate.gate_constants import GateConstants
 
 
 class GateLevelDetector:
-    """Zero-allocation Peak and one-pole exponential RMS sidechain level detector."""
+    """Peak and one-pole exponential RMS sidechain level detector."""
 
     def __init__(
         self,

@@ -1,4 +1,4 @@
-"""Stationarity-gated Minimum Statistics floor estimator (Martin 2001) & 1.5 s calibrator."""
+"""Stationarity-gated Minimum Statistics floor estimator (Martin 2001) & calibrator."""
 
 import numpy as np
 
@@ -8,7 +8,7 @@ from src.dsp_nodes.gate.gate_constants import GateConstants
 
 
 class AmbientNoiseFloorTracker:
-    """Stationarity-gated Minimum Statistics floor estimator & 1.5 s room calibrator."""
+    """Stationarity-gated Minimum Statistics floor estimator & timed room calibrator."""
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
         """Initialize minimum-statistics ring buffer and room calibration state."""

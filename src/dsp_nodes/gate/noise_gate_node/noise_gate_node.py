@@ -256,7 +256,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         self,
         duration_ms: float = GateConstants.CAL_DEFAULT_MS,
     ) -> ServiceResult[bool]:
-        """Validate duration_ms and trigger non-blocking 1.5 s ambient floor calibration."""
+        """Validate duration_ms and trigger non-blocking ambient floor calibration."""
         try:
             parsed = DspValueValidator.s_ParseFiniteFloat(
                 duration_ms,

@@ -1,4 +1,4 @@
-"""Orthogonal projection and Valin step helpers for PbfdafEchoCanceller."""
+"""Orthogonal projection and divergence guard helpers for PbfdafEchoCanceller."""
 
 import numpy as np
 

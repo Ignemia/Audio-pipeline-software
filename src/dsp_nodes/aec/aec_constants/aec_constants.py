@@ -1,10 +1,10 @@
-"""Bounds, filter geometry, thresholds, presets, and messages for EchoCancellationNode."""
+"""Bounds, filter geometry, thresholds, and messages for EchoCancellationNode."""
 
 from src.dsp_nodes.aec.enums import AecDelayMode
 
 
 class AecConstants:
-    """Bounds, filter geometry, thresholds, presets, and messages for EchoCancellationNode."""
+    """Bounds, filter geometry, thresholds, and messages for EchoCancellationNode."""
 
     METRIC_DECIMALS: int = 1
     GAIN_DECIMALS: int = 2

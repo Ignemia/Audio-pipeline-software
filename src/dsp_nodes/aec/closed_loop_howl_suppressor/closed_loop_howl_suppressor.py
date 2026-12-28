@@ -1,4 +1,4 @@
-"""DTD-gated van Waterschoot & Moonen (2011) narrowband feedback suppressor."""
+"""Narrowband howl notch (van Waterschoot & Moonen 2011) with an ungated emergency path."""
 
 import numpy as np
 
@@ -10,7 +10,7 @@ from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
 class ClosedLoopHowlSuppressor:
-    """PNPR + PAPR + IPMP narrowband feedback suppressor."""
+    """PNPR + PAPR + IPMP notch, held off in double talk, plus a five-criteria emergency path."""
 
     def __init__(self, bins: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1) -> None:
         """Initialize cumulative-sum buffers and harmonic exclusion masks."""
