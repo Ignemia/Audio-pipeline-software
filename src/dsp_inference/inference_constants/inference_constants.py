@@ -107,6 +107,18 @@ class InferenceConstants:
     INWORLD_STAMP_FILE: str = "resonant-inworld.json"  # name kept: marks existing installs
     INWORLD_LOG_FILE: str = "inworld-child.log"
     INWORLD_INSTALL_COMMAND: str = "run.ps1 install-inworld"
+    INWORLD_HF_DIR: str = "hf"  # downloaded weights, inside the runtime folder
+    HF_OFFLINE_VARIABLE: str = "HF_HUB_OFFLINE"
+    INWORLD_TRITON_CACHE_DIR: str = "triton-cache"
+    INWORLD_COMPILER_PATH: tuple[str, ...] = (  # the C compiler that comes with triton
+        "Lib",
+        "site-packages",
+        "triton",
+        "runtime",
+        "tcc",
+        "tcc.exe",
+    )
+    VENV_CONFIG_FILE: str = "pyvenv.cfg"  # marks a folder as a Python environment
     INWORLD_COMMIT: str = "2c7fa05d72bc006e2dfa98ccc347dbb2e97286c9"
     INWORLD_PACKAGE_URL: str = (
         "https://github.com/inworld-ai/voice-isolator/archive/"

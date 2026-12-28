@@ -106,13 +106,14 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             stamp = runtime / InferenceConstants.INWORLD_STAMP_FILE
             stamp.unlink(missing_ok=True)
             online = self.__m_locator.m_child_environment()
-            online.pop("HF_HUB_OFFLINE", None)
+            online.pop(InferenceConstants.HF_OFFLINE_VARIABLE, None)
             for command in self.m_get_steps():
                 if self.__m_run(command, online) != 0:
                     return ServiceResult.s_Err(
                         f"{self.MSG_STEP_FAILED}: {' '.join(command[:5])}", StatusCode.ERROR, False
                     )
-            weights = list((runtime / "hf").rglob(InferenceConstants.INWORLD_WEIGHTS_FILE))
+            downloads = runtime / InferenceConstants.INWORLD_HF_DIR
+            weights = list(downloads.rglob(InferenceConstants.INWORLD_WEIGHTS_FILE))
             if (
                 not weights
                 or FileDigest.s_OfFile(str(weights[0])) != InferenceConstants.INWORLD_WEIGHTS_SHA256
@@ -177,7 +178,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                 return ServiceResult.s_Ok(True, self.MSG_REMOVED)
             if (
                 runtime.name != InferenceConstants.INWORLD_RUNTIME_DIR
-                or not (runtime / "pyvenv.cfg").is_file()
+                or not (runtime / InferenceConstants.VENV_CONFIG_FILE).is_file()
             ):
                 return ServiceResult.s_Err(f"Not removing {runtime}", StatusCode.ERROR, False)
             shutil.rmtree(runtime)

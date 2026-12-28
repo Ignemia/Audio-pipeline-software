@@ -110,13 +110,14 @@ class InworldRuntimeLocator:
         """
         try:
             environment = dict(os.environ)
-            site = self.__m_dir / "Lib" / "site-packages"
-            compiler = site / "triton" / "runtime" / "tcc" / "tcc.exe"
+            compiler = self.__m_dir.joinpath(*InferenceConstants.INWORLD_COMPILER_PATH)
             if compiler.is_file():
                 environment["CC"] = str(compiler)
-            environment["TRITON_CACHE_DIR"] = str(self.__m_dir / "triton-cache")
-            environment["HF_HOME"] = str(self.__m_dir / "hf")
-            environment["HF_HUB_OFFLINE"] = "1"
+            environment["TRITON_CACHE_DIR"] = str(
+                self.__m_dir / InferenceConstants.INWORLD_TRITON_CACHE_DIR
+            )
+            environment["HF_HOME"] = str(self.__m_dir / InferenceConstants.INWORLD_HF_DIR)
+            environment[InferenceConstants.HF_OFFLINE_VARIABLE] = "1"
             environment["PYTHONNOUSERSITE"] = "1"
             environment.pop("PYTHONPATH", None)
             if cuda_index >= 0:
