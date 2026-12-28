@@ -22,6 +22,11 @@ export interface StandardizedDeckEnvelope {
 
 const cfgCache = new Map<number, ClassCfgBundle>();
 
+/**
+ * Field order of a packed class, written by position by python_ast_scanner.py:
+ * id, name, module, file, line, docstring, bases, methods. Names, texts and bases are positions
+ * in the string table; a method is [name, signature, kind].
+ */
 function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: DecodedEdge[] } {
   const s = raw.strings;
   const classes: DecodedClass[] = raw.classes.map(([id, nameIdx, modIdx, fileIdx, line, docIdx, basesIdx, methods]) => ({

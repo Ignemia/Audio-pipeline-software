@@ -9,6 +9,7 @@ const TOP = 24;
 const MIN_W = 680;
 const MIN_H = 260;
 const BOTTOM_ROOM = 80;
+const EDGE_LABEL_GAP = 6;
 
 export interface CfgBox {
   x: number;
@@ -17,8 +18,19 @@ export interface CfgBox {
   label: string;
 }
 
+export interface CfgArrow {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  labelX: number;
+  labelY: number;
+  label: string;
+}
+
 export interface CfgPicture {
   nodes: Map<number, CfgBox>;
+  arrows: CfgArrow[];
   width: number;
   height: number;
 }
@@ -44,6 +56,15 @@ function rowsOf(cfg: CfgMethodDoc): Map<number, number> {
   return rows;
 }
 
+/** An arrow from under one box to the top of another, with its label beside the middle. */
+function arrowBetween(source: CfgBox, target: CfgBox, label: string): CfgArrow {
+  const x1 = source.x + CFG_NODE_W / 2;
+  const y1 = source.y + CFG_NODE_H;
+  const x2 = target.x + CFG_NODE_W / 2;
+  const y2 = target.y;
+  return { x1, y1, x2, y2, labelX: (x1 + x2) / 2 + EDGE_LABEL_GAP, labelY: (y1 + y2) / 2, label };
+}
+
 /** Places the nodes of a control-flow graph in rows and measures the drawing. */
 export function layoutCfg(cfg: CfgMethodDoc): CfgPicture {
   const rows = rowsOf(cfg);
@@ -60,5 +81,11 @@ export function layoutCfg(cfg: CfgMethodDoc): CfgPicture {
     width = Math.max(width, box.x + COLUMN_STEP);
     height = Math.max(height, box.y + BOTTOM_ROOM);
   }
-  return { nodes, width, height };
+  const arrows: CfgArrow[] = [];
+  for (const [sourceId, targetId, label] of cfg.edges) {
+    const source = nodes.get(sourceId);
+    const target = nodes.get(targetId);
+    if (source && target) arrows.push(arrowBetween(source, target, label));
+  }
+  return { nodes, arrows, width, height };
 }

@@ -55,6 +55,9 @@ class PythonAstScanner:
             mod_bundle = self.__m_build_modules_bundle(
                 module_imports, module_classes, class_records
             )
+            # Field order of a packed class, read by position in the page (deckLoader.ts):
+            # id, name, module, file, line, docstring, bases, methods. The *_idx fields and the
+            # bases are positions in the string table; a method is [name, signature, kind].
             classes_packed = [
                 [
                     r["id"],

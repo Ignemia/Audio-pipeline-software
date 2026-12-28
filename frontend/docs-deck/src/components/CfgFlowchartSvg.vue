@@ -8,7 +8,6 @@ const props = defineProps<{
   cfg: CfgMethodDoc;
 }>();
 
-const EDGE_LABEL_GAP = 6;
 const TEXT_X = 8;
 const KIND_Y = 13;
 const LABEL_Y = 26;
@@ -24,24 +23,16 @@ const layout = computed(() => layoutCfg(props.cfg));
       </marker>
     </defs>
 
-    <g v-for="(edge, idx) in cfg.edges" :key="idx">
+    <g v-for="(arrow, idx) in layout.arrows" :key="idx">
       <line
-        v-if="layout.nodes.get(edge[0]) && layout.nodes.get(edge[1])"
-        :x1="layout.nodes.get(edge[0])!.x + CFG_NODE_W / 2"
-        :y1="layout.nodes.get(edge[0])!.y + CFG_NODE_H"
-        :x2="layout.nodes.get(edge[1])!.x + CFG_NODE_W / 2"
-        :y2="layout.nodes.get(edge[1])!.y"
+        :x1="arrow.x1"
+        :y1="arrow.y1"
+        :x2="arrow.x2"
+        :y2="arrow.y2"
         class="ra-cfg-edge"
         marker-end="url(#ra-cfg-arrow)"
       />
-      <text
-        v-if="layout.nodes.get(edge[0]) && layout.nodes.get(edge[1])"
-        :x="(layout.nodes.get(edge[0])!.x + layout.nodes.get(edge[1])!.x + CFG_NODE_W) / 2 + EDGE_LABEL_GAP"
-        :y="(layout.nodes.get(edge[0])!.y + CFG_NODE_H + layout.nodes.get(edge[1])!.y) / 2"
-        class="ra-cfg-edge__label"
-      >
-        {{ edge[2] }}
-      </text>
+      <text :x="arrow.labelX" :y="arrow.labelY" class="ra-cfg-edge__label">{{ arrow.label }}</text>
     </g>
 
     <g v-for="[id, pos] in Array.from(layout.nodes.entries())" :key="id" class="ra-cfg-node" :class="`is-${pos.kind}`">
