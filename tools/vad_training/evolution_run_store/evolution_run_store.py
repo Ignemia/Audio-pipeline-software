@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store.utils import (
     Run_End_Reason,
@@ -70,12 +71,13 @@ class EvolutionRunStore:
             for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
                 try:
                     records.append(json.loads(line))
-                except json.JSONDecodeError:
+                except json.JSONDecodeError as exc:
+                    AppLog.s_Expected(exc, None)
                     continue
             self.__m_cache[str(path)] = (facts.st_mtime, facts.st_size, records)
             return records
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -110,8 +112,8 @@ class EvolutionRunStore:
                     "dev_auc": float(note["dev_auc"]) if "dev_auc" in note else None,
                 }
             return None
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -200,7 +202,8 @@ class EvolutionRunStore:
                 if not over and status.get("left_seconds") is not None:  # of all GRUs together
                     row["seconds_left"] = float(status["left_seconds"])
             return row
-        except Exception:
+        except Exception as exc:
+            AppLog.s_Failed(exc)
             return {"name": str(spec.get("name", "?")), "state": "failed", "progress": 0.0,
                     "at": "unreadable", "best": None, "auc": None, "curve": [],
                     "folder": str(folder), "spec": spec, "status": {}, "seconds_left": 0.0,
@@ -222,8 +225,8 @@ class EvolutionRunStore:
             if state in ("running", "paused") and silent > limit:
                 return "interrupted"
             return state
-        except Exception:
-            return "failed"
+        except Exception as exc:
+            return AppLog.s_Handled(exc, "failed")
         finally:
             pass
 
@@ -253,8 +256,8 @@ class EvolutionRunStore:
             if path.is_file():
                 return list(json.loads(EvolutionRunFolder.s_Read(path))["phases"])
             return self.__m_fresh_plan("")
-        except (OSError, ValueError, KeyError):
-            return []
+        except (OSError, ValueError, KeyError) as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -284,8 +287,8 @@ class EvolutionRunStore:
             if not path.is_file():
                 return 1
             return int(json.loads(EvolutionRunFolder.s_Read(path)).get("round", 1))
-        except (OSError, ValueError):
-            return 1
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, 1)
         finally:
             pass
 
@@ -326,8 +329,8 @@ class EvolutionRunStore:
             rounds += [(phase["name"], [self.m_read_run(spec) for spec in phase["runs"]])
                        for phase in phases if phase.get("round")]
             return rounds
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -338,7 +341,7 @@ class EvolutionRunStore:
                 (phase["name"], [self.m_read_run(spec) for spec in phase["runs"]])
                 for phase in self.m_read_plan() if not phase.get("round")
             ]
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass

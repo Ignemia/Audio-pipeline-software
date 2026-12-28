@@ -4,6 +4,7 @@ import numpy as np
 from scipy.linalg import solve_toeplitz
 
 from src.dsp_math import WindowFactory
+from tools.app_log import AppLog
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 
 
@@ -48,8 +49,8 @@ class LpcFormantTracker:
                 if correlation[lag] > K.PITCH_VOICED_CORRELATION:
                     found.append(K.SAMPLE_RATE / lag)
             return np.asarray(found)
-        except Exception:
-            return np.zeros(0)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, np.zeros(0))
         finally:
             pass
 
@@ -65,8 +66,8 @@ class LpcFormantTracker:
                 frame = padded[start : start + K.FRAME_SAMPLES]
                 tracks[hop] = self.__m_frame_formants(frame, ranges)
             return tracks
-        except Exception:
-            return np.zeros((0, len(K.TRACK_RANGES_HIGH_HZ)))
+        except Exception as exc:
+            return AppLog.s_Handled(exc, np.zeros((0, len(K.TRACK_RANGES_HIGH_HZ))))
         finally:
             pass
 
@@ -105,7 +106,7 @@ class LpcFormantTracker:
                     result[slot] = frequency
                     slot += 1
             return result
-        except Exception:
-            return np.full(len(ranges), np.nan)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, np.full(len(ranges), np.nan))
         finally:
             pass

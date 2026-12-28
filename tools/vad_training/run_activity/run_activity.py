@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 
 
@@ -55,12 +56,13 @@ class RunActivity:
             if before:
                 RunActivity.__s_m_usual[RunActivity.s_Kind(before)] = round(now - since, 1)
             RunActivity.__s_m_now = words, now
+            AppLog.s_Info(words, before=before, seconds=round(now - since, 1) if before else 0.0)
             usual = RunActivity.__s_m_usual.get(RunActivity.s_Kind(words))
             page = {"words": words, "since": now, "usual": usual}
             EvolutionRunFolder.s_Write(folder / RunActivity.FILE, json.dumps(page).encode("utf-8"))
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -71,7 +73,7 @@ class RunActivity:
             page = dict(json.loads(EvolutionRunFolder.s_Read(Path(folder) / RunActivity.FILE)))
             return {"words": str(page["words"]), "since": float(page["since"]),
                     "usual": page.get("usual")}
-        except (OSError, ValueError, KeyError, TypeError):
-            return {}
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            return AppLog.s_Expected(exc, {})
         finally:
             pass

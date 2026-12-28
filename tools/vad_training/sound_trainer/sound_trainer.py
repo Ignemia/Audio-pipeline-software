@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode, VoiceKind
+from tools.app_log import AppLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_translator import ChampionTranslator
 from tools.vad_training.enums import TrainingMethod
@@ -99,6 +100,7 @@ class SoundTrainer:
             return ServiceResult.s_Ok(str(made), f"right in {right:.1%}, "
                                       f"{'the best so far' if better else 'not better'}")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"{self.__m_folder.m_column} failed: {exc}",
                                        StatusCode.ERROR)

@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.stage_rule import StageRule
@@ -43,8 +44,8 @@ class GoalWatch:
         try:
             raw = StepFolder.s_Json(Path(folder) / GoalWatch.FILE) or {}
             return {name: float(raw[name]) for name in ("generation", "trained")} if raw else {}
-        except (KeyError, TypeError, ValueError):
-            return {}
+        except (KeyError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, {})
         finally:
             pass
 
@@ -100,13 +101,14 @@ class GoalWatch:
             if not note:
                 note = {"generation": float(generation), "trained": float(trained)}
                 StepFolder.s_Store(path, note)
+                AppLog.s_Info("all goals are reached", generation=generation, values=values)
                 print(f"all goals are reached: {goals.m_words(values)}", flush=True)
             self.m_words = goals.m_words(values)
             left = self.s_Left(step, note, generation, max(trained, math.ulp(1.0)))
             self.__m_holds = left > 0.0
             return not self.__m_holds
         except Exception as exc:
-            print(f"the goals cannot be watched: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the goals cannot be watched")
             return False
         finally:
             pass
@@ -115,7 +117,7 @@ class GoalWatch:
         """Return whether the training has to go on even when the time of its round is over."""
         try:
             return self.__m_holds
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

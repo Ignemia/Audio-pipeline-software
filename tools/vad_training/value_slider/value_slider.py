@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -59,8 +60,8 @@ class ValueSlider:
         try:
             self.__m_slider.set(value)
             return self.__m_sliding(value)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -68,8 +69,8 @@ class ValueSlider:
         """Return the number in the field."""
         try:
             return str(self.__m_field.get())
-        except Exception:
-            return ""
+        except Exception as exc:
+            return AppLog.s_Handled(exc, "")
         finally:
             pass
 
@@ -83,8 +84,8 @@ class ValueSlider:
             self.__m_field.delete(0, "end")
             self.__m_field.insert(0, self.__m_text)
             return False
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -92,8 +93,8 @@ class ValueSlider:
         """Return the shown value."""
         try:
             return float(self.__m_slider.get())
-        except Exception:
-            return self.__m_low
+        except Exception as exc:
+            return AppLog.s_Handled(exc, self.__m_low)
         finally:
             pass
 
@@ -105,8 +106,8 @@ class ValueSlider:
             self.__m_field.insert(0, self.__m_text)
             self.__m_field.configure(border_color=T.BORDER)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -130,7 +131,8 @@ class ValueSlider:
                 self.__m_slider.set(value)
                 self.__m_on_change(value)
             return True
-        except ValueError:
+        except ValueError as exc:
+            AppLog.s_Expected(exc, None)
             self.__m_field.configure(border_color=T.WARNING)
             return False
         finally:
@@ -144,7 +146,7 @@ class ValueSlider:
             self.m_set(value)
             self.__m_on_change(value)
             return True
-        except ValueError:
-            return False
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass

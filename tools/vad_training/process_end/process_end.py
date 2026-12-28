@@ -7,6 +7,7 @@ from ctypes import wintypes
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 
 
@@ -44,8 +45,8 @@ class ProcessEnd:
                 else:
                     link.m_send_command(link.STOP, reason)
             return bool(ended)
-        except (OSError, TypeError, ValueError):
-            return False
+        except (OSError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -61,8 +62,8 @@ class ProcessEnd:
                 if state in ProcessEnd.AT_WORK or (path == folder and state != "finished"):
                     link.m_send_command(command, reason)
             return True
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -82,8 +83,8 @@ class ProcessEnd:
             if not system.kernel32.TerminateProcess(link, 1):
                 return False
             return system.kernel32.WaitForSingleObject(link, ProcessEnd.WAIT_MS) == 0
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             if handle:
                 system.kernel32.CloseHandle(wintypes.HANDLE(handle))
@@ -103,7 +104,7 @@ class ProcessEnd:
             begun = ticks / ProcessEnd.TICKS - ProcessEnd.EPOCH
             return Path(name.value).stem.lower() == Path(sys.executable).stem.lower() and (
                 begun <= seen)
-        except (AttributeError, OSError):
-            return False
+        except (AttributeError, OSError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass

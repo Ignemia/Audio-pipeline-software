@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from tools.app_log import AppLog
 from tools.vad_training.enums import TrainingMethod as M
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.program_step import ProgramStep
@@ -77,11 +78,12 @@ class ProgramLibrary:
             for path in sorted(self.__m_folder.glob("*.json")):
                 try:
                     names.append(str(json.loads(path.read_text(encoding="utf-8"))["name"]))
-                except (OSError, ValueError, KeyError, TypeError):
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    AppLog.s_Expected(exc, None)
                     continue  # not a program: the others can still be picked
             return list(dict.fromkeys(names))
-        except OSError:
-            return [self.STANDARD, self.HYBRID_ONLY, self.SHORT]
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [self.STANDARD, self.HYBRID_ONLY, self.SHORT])
         finally:
             pass
 

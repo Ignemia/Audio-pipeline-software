@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Band_Targets,
@@ -76,8 +77,8 @@ class DesignPretrainer:
         """Return the errors of the design and of the best network on the final scenes."""
         try:
             return self.__m_ends
-        except Exception:
-            return 0.0, 0.0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, (0.0, 0.0))
         finally:
             pass
 

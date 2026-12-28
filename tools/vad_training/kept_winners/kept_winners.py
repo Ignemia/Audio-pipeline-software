@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_feature_store import FormantFeatureStore
@@ -65,7 +66,7 @@ class KeptWinners:
                 self.__m_forget()
             return len(networks)
         except Exception as exc:
-            print(f"the kept networks were not judged again: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the kept networks were not judged again")
             return 0
         finally:
             pass

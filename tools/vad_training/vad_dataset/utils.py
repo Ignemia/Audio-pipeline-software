@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -48,8 +49,8 @@ def Vad_Split_Of(speaker_id: str) -> str:
         if bucket < (K.TEST_FRACTION + K.VAL_FRACTION) * K.SPLIT_BUCKETS:
             return "val"
         return "train"
-    except Exception:
-        return "train"
+    except Exception as exc:
+        return AppLog.s_Handled(exc, "train")
     finally:
         pass
 

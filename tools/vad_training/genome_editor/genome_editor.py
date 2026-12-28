@@ -6,6 +6,7 @@ from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.network_shape import NetworkShape
@@ -97,8 +98,8 @@ class GenomeEditor:
         """Return the edited network (live object)."""
         try:
             return self.__m_genome
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -106,8 +107,8 @@ class GenomeEditor:
         """Return True when there is something to undo."""
         try:
             return bool(self.__m_past)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -115,8 +116,8 @@ class GenomeEditor:
         """Return the layer of every neuron; they follow from the links."""
         try:
             return Population_Node_Layers(self.__m_genome, N.OUTPUT_COUNT)
-        except Exception:
-            return {}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {})
         finally:
             pass
 
@@ -136,7 +137,7 @@ class GenomeEditor:
                 self.__m_new_link(before[0], key, 0.0)
             return self.__m_accept(key)
         except Exception as exc:
-            return self.s_Refuse(str(exc))
+            return AppLog.s_Handled(exc, self.s_Refuse(str(exc)))
         finally:
             pass
 
@@ -148,7 +149,7 @@ class GenomeEditor:
             self.__m_remember()
             return self.__m_accept(self.__m_split(source, target))
         except Exception as exc:
-            return self.s_Refuse(str(exc))
+            return AppLog.s_Handled(exc, self.s_Refuse(str(exc)))
         finally:
             pass
 
@@ -177,7 +178,7 @@ class GenomeEditor:
                 self.__m_genome.layer_plan = {**moved, **dict.fromkeys(fresh, after_layer + 1)}
             return self.__m_accept(fresh)
         except Exception as exc:
-            return self.s_Refuse(str(exc))
+            return AppLog.s_Handled(exc, self.s_Refuse(str(exc)))
         finally:
             pass
 
@@ -203,7 +204,7 @@ class GenomeEditor:
                 self.__m_new_link(source, target, weight)
             return self.__m_accept(True)
         except Exception as exc:
-            return self.s_Refuse(str(exc))
+            return AppLog.s_Handled(exc, self.s_Refuse(str(exc)))
         finally:
             pass
 
@@ -220,7 +221,7 @@ class GenomeEditor:
                     self.s_Clamp(weight, self.WEIGHT_LIMIT))
             return self.__m_accept(True)
         except Exception as exc:
-            return self.s_Refuse(str(exc))
+            return AppLog.s_Handled(exc, self.s_Refuse(str(exc)))
         finally:
             pass
 
@@ -239,7 +240,7 @@ class GenomeEditor:
                 gene.reset_bias = self.s_Clamp(reset_bias, self.BIAS_LIMIT)
             return self.__m_accept(True)
         except Exception as exc:
-            return self.s_Refuse(str(exc))
+            return AppLog.s_Handled(exc, self.s_Refuse(str(exc)))
         finally:
             pass
 
@@ -264,7 +265,7 @@ class GenomeEditor:
                 del genome.connections[link]
             return self.__m_accept(True)
         except Exception as exc:
-            return self.s_Refuse(str(exc))
+            return AppLog.s_Handled(exc, self.s_Refuse(str(exc)))
         finally:
             pass
 
@@ -276,8 +277,8 @@ class GenomeEditor:
             self.__m_future.append(self.__m_genome)
             self.__m_genome = self.__m_past.pop()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -289,8 +290,8 @@ class GenomeEditor:
             self.__m_past.append(self.__m_genome)
             self.__m_genome = self.__m_future.pop()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -308,7 +309,7 @@ class GenomeEditor:
                 return self.s_Refuse("Nothing is connected to the output that opens")
             return ServiceResult.s_Ok(True, f"{len(genome.nodes)} neurons, {values} values")
         except Exception as exc:
-            return self.s_Refuse(str(exc))
+            return AppLog.s_Handled(exc, self.s_Refuse(str(exc)))
         finally:
             pass
 

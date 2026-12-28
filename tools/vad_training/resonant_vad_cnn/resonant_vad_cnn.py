@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.app_log import AppLog
 from tools.vad_training.separable_conv_block import SeparableConvBlock
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
@@ -60,6 +61,7 @@ class ResonantVadCnn:
             self.__m_container = nn.ModuleDict(parts)
             return ServiceResult.s_Ok(True, "model built")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Model build failed: {exc}", StatusCode.ERROR, False)
         finally:
             pass
@@ -73,8 +75,8 @@ class ResonantVadCnn:
                 "dilations": list(self.__m_dilations),
                 "dropout": self.__m_dropout,
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {})
         finally:
             pass
 
@@ -82,8 +84,8 @@ class ResonantVadCnn:
         """Return the torch ModuleDict (parameters, train/eval, state_dict)."""
         try:
             return self.__m_container
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -93,8 +95,8 @@ class ResonantVadCnn:
             if self.__m_container is None:
                 return 0
             return int(sum(p.numel() for p in self.__m_container.parameters()))
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 
@@ -102,8 +104,8 @@ class ResonantVadCnn:
         """Return the flattened streaming-state width S."""
         try:
             return self.__m_channels * sum(b.m_cache_length() for b in self.__m_blocks)
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 
@@ -111,8 +113,8 @@ class ResonantVadCnn:
         """Return the receptive field in frames."""
         try:
             return 1 + sum(b.m_cache_length() for b in self.__m_blocks)
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 

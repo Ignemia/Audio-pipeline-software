@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
+
 
 class WindowMemory:
     """Runners, finish time, the open tab, and values that were changed but not saved yet.
@@ -20,7 +22,8 @@ class WindowMemory:
             self.__m_values: dict[str, Any] = {}
             if self.__m_path.is_file():
                 self.__m_values = dict(json.loads(self.__m_path.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
+        except (OSError, ValueError) as exc:
+            AppLog.s_Expected(exc, None)
             self.__m_values = {}
         finally:
             pass
@@ -29,8 +32,8 @@ class WindowMemory:
         """Return a remembered value."""
         try:
             return self.__m_values.get(name, standard)
-        except Exception:
-            return standard
+        except Exception as exc:
+            return AppLog.s_Handled(exc, standard)
         finally:
             pass
 
@@ -47,7 +50,7 @@ class WindowMemory:
             partial.write_text(json.dumps(self.__m_values, indent=1), encoding="utf-8")
             partial.replace(self.__m_path)
             return True
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

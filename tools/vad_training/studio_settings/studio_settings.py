@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.first_population import FirstPopulation
 from tools.vad_training.point_scheme import PointScheme
@@ -68,8 +69,8 @@ class StudioSettings:
                 self.__m_values.update({name: stored[name] for name in self.STANDARD
                                         if isinstance(stored.get(name), type(self.STANDARD[name]))})
             return path.is_file()
-        except (OSError, ValueError, AttributeError):
-            return False
+        except (OSError, ValueError, AttributeError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -90,6 +91,7 @@ class StudioSettings:
             self.__m_load()
             self.__m_values[name] = value
             self.m_root.mkdir(parents=True, exist_ok=True)
+            AppLog.s_Debug("setting stored", name=name, value=value)
             content = json.dumps(self.__m_values, indent=1).encode("utf-8")
             return EvolutionRunFolder.s_Write(self.m_root / self.FILE, content).is_file()
         except Exception:
@@ -101,8 +103,8 @@ class StudioSettings:
         """Return the scenes a sound, or the whole network (WHOLE), trains with."""
         try:
             return SceneMix.s_FromDict(self.__m_values[self.MIXES].get(name, {}))
-        except ValueError:
-            return SceneMix()
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, SceneMix())
         finally:
             pass
 
@@ -191,7 +193,7 @@ class StudioSettings:
                     shutil.copyfile(others, own)
                     copied = True
             return copied
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass

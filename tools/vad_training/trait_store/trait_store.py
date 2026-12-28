@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.trait import Trait
 
@@ -108,7 +109,7 @@ class TraitStore:
             self.m_path.parent.mkdir(parents=True, exist_ok=True)
             return StepFolder.s_Store(self.m_path, {self.ENTRIES: [*made, *others]}).is_file()
         except OSError as exc:
-            print(f"the runner's traits were not stored: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the runner's traits were not stored")
             return False
         finally:
             pass

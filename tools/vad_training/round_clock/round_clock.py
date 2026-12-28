@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
@@ -71,8 +72,8 @@ class RoundClock:
             stored = json.loads(EvolutionRunFolder.s_Read(path)) if path.is_file() else {}
             return {name: min(most, max(least, float(stored.get(name, standard))))
                     for name, (standard, least, most) in self.VALUES.items()}
-        except (OSError, TypeError, ValueError, AttributeError):
-            return dict(self.STANDARD)
+        except (OSError, TypeError, ValueError, AttributeError) as exc:
+            return AppLog.s_Expected(exc, dict(self.STANDARD))
         finally:
             pass
 

@@ -3,6 +3,8 @@
 import time
 from pathlib import Path
 
+from tools.app_log import AppLog
+
 
 class LegacyModels:
     """Lives in <runs>/specialists/legacy, a numbered folder for every time.
@@ -37,8 +39,8 @@ class LegacyModels:
                       and any(part.is_dir() for part in path.iterdir())]
             more = [self.__m_root / name for name in (self.ARCHIVE, self.LIKED, self.TRAITS)]
             return [*sorted(rounds), *(path for path in more if path.is_dir())]
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -51,8 +53,8 @@ class LegacyModels:
                 *(path / column for path in self.m_shown() if (path / column).is_dir()),
                 *(self.__m_root / self.ARCHIVE).glob(f"{column}.*"),
                 *(self.__m_root / self.TRAITS).glob(f"{column}.json")])
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 

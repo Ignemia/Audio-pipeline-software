@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.chance_breeder import ChanceBreeder
 from tools.vad_training.genome_editor import GenomeEditor
@@ -79,8 +80,8 @@ class GuidedReproduction(neat.DefaultReproduction):
         try:
             self.__m_queue.append(request)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -88,8 +89,8 @@ class GuidedReproduction(neat.DefaultReproduction):
         """Return the hand-made networks that joined with the latest generation."""
         try:
             return list(self.__m_newest)
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -99,8 +100,8 @@ class GuidedReproduction(neat.DefaultReproduction):
             return self.m_likes.m_is_used() or bool(
                 getattr(self.reproduction_config, self.LINEAGE)
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -108,8 +109,8 @@ class GuidedReproduction(neat.DefaultReproduction):
         """Return True for a hand-made network or anything bred from one."""
         try:
             return genome_id in getattr(self.reproduction_config, self.LINEAGE)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -218,8 +219,8 @@ class GuidedReproduction(neat.DefaultReproduction):
         try:
             getattr(self.reproduction_config, self.KEPT).append((genome, generations))
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

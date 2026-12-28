@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.sound_plan import SoundPlan
@@ -108,7 +109,7 @@ class TrainingProgram:
                     trained.add(column)
             return ""
         except ValueError as exc:
-            return str(exc)
+            return AppLog.s_Expected(exc, str(exc))
         finally:
             pass
 

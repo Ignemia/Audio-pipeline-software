@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+from tools.app_log import AppLog
 from tools.vad_training.answer_experiment import AnswerExperiment
 from tools.vad_training.champion_translator import ChampionTranslator
 from tools.vad_training.enums import FormantModelKind
@@ -24,6 +25,7 @@ from tools.vad_training.gru_generation_trainer import GruGenerationTrainer
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.pretrain_job import PretrainJob
 from tools.vad_training.specialist_round import SpecialistRound
+from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -112,7 +114,7 @@ class FormantTrainingCli:
                 print(f"{split}: {built.m_get_message()} -> {built.m_get_data()}")
             return 0
         except Exception as exc:
-            print(f"prepare failed: {exc}")
+            AppLog.s_Failed(exc, "prepare failed")
             return 1
         finally:
             pass
@@ -138,7 +140,7 @@ class FormantTrainingCli:
             print(result.m_get_message())
             return 1 if result.m_is_err() else 0
         except Exception as exc:
-            print(f"gradient training failed: {exc}")
+            AppLog.s_Failed(exc, "gradient training failed")
             return 1
         finally:
             pass
@@ -163,8 +165,24 @@ class FormantTrainingCli:
             print(f"best model: {result.m_get_data()}")
             return 0
         except Exception as exc:
-            print(f"evolve failed: {exc}")
+            AppLog.s_Failed(exc, "evolve failed")
             return 1
+        finally:
+            pass
+
+    @staticmethod
+    def c_Log(args: argparse.Namespace) -> tuple[Path, str]:
+        """Return where the process of a command keeps its log, and under which name."""
+        try:
+            run = Path(args.run or K.DEFAULT_RUN_DIR)
+            if args.command == SpecialistRound.COMMAND:
+                home = StepFolder(run.resolve())
+                return home.m_root, home.m_column
+            if args.command == SpecialistRound.FOLDER:
+                return run / SpecialistRound.FOLDER, "round"
+            return run, args.command
+        except Exception:
+            raise
         finally:
             pass
 
@@ -173,6 +191,7 @@ class FormantTrainingCli:
         """Run one command; exit code 0 on success."""
         try:
             args = FormantTrainingCli.c_Parser().parse_args(argv)
+            AppLog.s_Begin(*FormantTrainingCli.c_Log(args))
             if args.command == "prepare":
                 return FormantTrainingCli.c_Prepare(args)
             if args.command == "seal":
@@ -202,7 +221,7 @@ class FormantTrainingCli:
         except SystemExit:
             raise
         except Exception as exc:
-            print(f"error: {exc}")
+            AppLog.s_Failed(exc, "error")
             return 1
         finally:
-            pass
+            AppLog.s_End()

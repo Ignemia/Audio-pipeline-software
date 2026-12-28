@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.candidate_log import CandidateLog
 from tools.vad_training.pick_list import PickList
 
@@ -44,8 +45,8 @@ class GruList:
                  "good" if one["error"] == best else "")
                 for place, one in enumerate(self.__m_known)
             ])
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -57,7 +58,7 @@ class GruList:
             return bool(self.__m_on_pick(
                 f"GRU of generation {one['generation']}, network {one['place']}",
                 f"Error {one['error']:.3f}\nCame from {one['origin']}{told}", one))
-        except (IndexError, ValueError):
-            return False
+        except (IndexError, ValueError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass

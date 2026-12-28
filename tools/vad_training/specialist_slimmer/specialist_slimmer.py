@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.answer_effects import AnswerEffects
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
@@ -353,8 +354,8 @@ class SpecialistSlimmer:
                 state="running", generation=self.__m_generation,
                 trained_seconds=round(self.__m_trained + used, 1),
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_feature_store import FormantFeatureStore
@@ -53,8 +54,8 @@ class NetworkMeter:
                 kernel.SetPriorityClass.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
                 return bool(kernel.SetPriorityClass(kernel.GetCurrentProcess(), NetworkMeter.CALM))
             return True
-        except Exception:
-            return False  # it works without
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)  # it works without
         finally:
             pass
 
@@ -102,8 +103,8 @@ class NetworkMeter:
                 if place.name.startswith(StepFolder.PREFIX):
                     return StepFolder(place)
             return None
-        except ValueError:
-            return None
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -230,7 +231,7 @@ class NetworkMeter:
             joined = home.m_round / TrainingProgram.JOINED / str(status["joined"])
             whole = EvolutionRunFolder(joined).m_read_status().get("facts") or {}
             return max(size[name] / max(1, whole[name]) for name in ("neurons", "links"))
-        except (KeyError, TypeError):
-            return None
+        except (KeyError, TypeError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass

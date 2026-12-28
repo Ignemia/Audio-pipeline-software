@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.population_evaluator.utils import Population_Size
@@ -59,8 +60,8 @@ class DesignStore:
             path.parent.mkdir(parents=True, exist_ok=True)
             EvolutionRunFolder.s_Write(path, pickle.dumps(value))
             return True
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -73,8 +74,8 @@ class DesignStore:
             design = {"genome": genome, "original": original, "origin": origin,
                       "folder": folder, "places": places or {}, "when": time.time()}
             return self.__m_write(self.__m_folder / self.s_Name(), design)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -87,8 +88,8 @@ class DesignStore:
             design = {"genome": genome, "original": original, "origin": origin,
                       "folder": folder, "places": places or {}, "when": time.time()}
             return self.__m_write(self.__m_folder / self.DRAFT, design)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -97,8 +98,8 @@ class DesignStore:
         try:
             path = self.__m_folder / self.DRAFT
             return self.m_open(path) if path.is_file() else None
-        except OSError:
-            return None
+        except OSError as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -113,8 +114,8 @@ class DesignStore:
             original = EvolutionRunFolder(run).m_read_genome()
             return {"genome": stored, "original": original or stored, "folder": str(run),
                     "origin": f"{run.name} ({run.parent.name})", "when": path.stat().st_mtime}
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -127,8 +128,8 @@ class DesignStore:
             files.sort(key=lambda path: -path.stat().st_mtime)
             named = ((self.__m_title(path), path) for path in files)
             return [(title, path) for title, path in named if title]
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -146,8 +147,8 @@ class DesignStore:
                 known = (changed, title)
                 self.__m_titles[str(path)] = known
             return known[1]
-        except Exception:
-            return ""
+        except Exception as exc:
+            return AppLog.s_Handled(exc, "")
         finally:
             pass
 
@@ -159,8 +160,8 @@ class DesignStore:
                 return int(status["population"]), int(status.get("batches", 1))
             plan = TrainingSettings.s_Load(self.__m_root, "neat", row["name"])
             return int(plan.m_get("population")), int(plan.m_get("batches"))
-        except Exception:
-            return 1000, 1
+        except Exception as exc:
+            return AppLog.s_Handled(exc, (1000, 1))
         finally:
             pass
 
@@ -188,8 +189,8 @@ class DesignStore:
             for path in sorted((self.__m_folder / self.WAITING).glob("*/*.pkl")):
                 found[path.parent.name] = found.get(path.parent.name, 0) + 1
             return found
-        except OSError:
-            return {}
+        except OSError as exc:
+            return AppLog.s_Expected(exc, {})
         finally:
             pass
 
@@ -200,8 +201,8 @@ class DesignStore:
             for path in files:
                 path.unlink(missing_ok=True)
             return len(files)
-        except OSError:
-            return 0
+        except OSError as exc:
+            return AppLog.s_Expected(exc, 0)
         finally:
             pass
 
@@ -225,7 +226,7 @@ class DesignStore:
                     count += 1
             return count
         except Exception as exc:
-            print(f"designs for {name} were not delivered: {exc}", flush=True)
+            AppLog.s_Failed(exc, f"designs for {name} were not delivered")
             return 0
         finally:
             pass

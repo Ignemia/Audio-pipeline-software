@@ -1,6 +1,7 @@
 """Says in words what a trait is."""
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.network_canvas.utils import Network_Names
 from tools.vad_training.trait import Trait
@@ -23,8 +24,8 @@ class TraitWords:
             step, rest = divmod(place - len(bands), len(TraitWords.KINDS) * len(bands))
             time = f" {times[step]:g} ms" if step < len(times) else ""
             return f"{band} {TraitWords.KINDS[rest // len(bands)]}{time}"
-        except (IndexError, ZeroDivisionError):
-            return f"input {place + 1}"
+        except (IndexError, ZeroDivisionError) as exc:
+            return AppLog.s_Expected(exc, f"input {place + 1}")
         finally:
             pass
 

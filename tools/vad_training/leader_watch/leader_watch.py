@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.training_rating import TrainingRating
@@ -43,7 +44,7 @@ class LeaderWatch:
                     self.__m_offer(f"before|{name}", measure(genome), lambda known=genome: known)
             return self.__m_genome is not None
         except Exception as exc:
-            print(f"the best network of the last round cannot be compared: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the best network of the last round cannot be compared")
             return False
         finally:
             pass
@@ -66,8 +67,8 @@ class LeaderWatch:
                     self.__m_offer(
                         mark, link.m_read_status().get("facts") or {}, link.m_read_genome)
             return self.__m_mark, self.__m_genome
-        except OSError:  # one of them is being replaced: the next generation asks again
-            return self.__m_mark, self.__m_genome
+        except OSError as exc:  # one of them is being replaced: the next generation asks again
+            return AppLog.s_Expected(exc, (self.__m_mark, self.__m_genome))
         finally:
             pass
 

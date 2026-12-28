@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.champion_seeder.utils import Champion_Grow_Gru
 from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.teacher_judge import TeacherJudge
@@ -58,7 +59,7 @@ class GruFounder:
             whole = GruConverter.s_Beside(self.__m_torch, parts, shares)
             return Champion_Grow_Gru(self.__m_torch, whole, units, self.LAYERS)
         except Exception as exc:
-            print(f"the evolved networks cannot join this GRU: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the evolved networks cannot join this GRU")
             return None
         finally:
             pass

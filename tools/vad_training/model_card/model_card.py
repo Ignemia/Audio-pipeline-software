@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -105,7 +106,7 @@ class ModelCard:
             self.m_frame.configure(border_color=T.ACCENT if picked else T.BORDER,
                                    fg_color=T.RAISED if picked else T.PANEL)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

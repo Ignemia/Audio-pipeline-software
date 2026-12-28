@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 
 
@@ -31,8 +32,8 @@ class StagePause:
         try:
             page = json.loads(EvolutionRunFolder.s_Read(self.__m_path))
             return int(page[self.STAGE]), bool(page[self.DONE])
-        except (OSError, ValueError, KeyError, TypeError):
-            return 0, False
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            return AppLog.s_Expected(exc, (0, False))
         finally:
             pass
 
@@ -42,8 +43,8 @@ class StagePause:
             content = json.dumps({self.STAGE: stage, self.DONE: done}).encode("utf-8")
             self.__m_path.parent.mkdir(parents=True, exist_ok=True)
             return EvolutionRunFolder.s_Write(self.__m_path, content).is_file()
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

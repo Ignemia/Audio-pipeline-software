@@ -3,6 +3,7 @@
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.training_rating import TrainingRating
 
 
@@ -87,8 +88,8 @@ class SizeRule:
         try:
             known = standard.m_to_dict()
             return SizeRule(**{f"m_{name}": float(raw[name]) for name in known})
-        except (KeyError, TypeError, ValueError):
-            return standard
+        except (KeyError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, standard)
         finally:
             pass
 

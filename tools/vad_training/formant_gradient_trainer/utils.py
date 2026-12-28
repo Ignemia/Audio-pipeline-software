@@ -9,6 +9,7 @@ import numpy as np
 
 from src.dsp_core import VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Model
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
@@ -94,8 +95,8 @@ def Formant_Pace(start: float, step: int, used: float) -> float:
         share = min(1.0, max(0.0, used))
         falling = 0.5 * (1.0 + math.cos(math.pi * share))
         return start * min(1.0, (step + 1) / WARM_UP_STEPS) * (0.01 + 0.99 * falling)
-    except Exception:
-        return start
+    except Exception as exc:
+        return AppLog.s_Handled(exc, start)
     finally:
         pass
 

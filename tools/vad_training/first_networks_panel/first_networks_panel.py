@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.design_row import DesignRow
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.first_population import FirstPopulation
@@ -135,8 +136,8 @@ class FirstNetworksPanel:
             shares = {str(place): first.m_designs[place].m_share for place in places}
             return self.m_sliders is not None and self.m_sliders.m_show(
                 {self.REST: first.m_rest(), **shares})
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -177,6 +178,7 @@ class FirstNetworksPanel:
             self.__m_store(make(self.__m_read()))
             self.m_show()
         except (ValueError, OSError) as exc:
+            AppLog.s_Expected(exc, None)
             problem = str(exc)
         finally:
             self.m_problem.configure(text=problem)
@@ -224,8 +226,8 @@ class FirstNetworksPanel:
             return not self.__m_use(lambda first: replace(first, m_designs=(
                 *first.m_designs, replace(self.NEW, m_share=min(
                     self.NEW.m_share, max(0.0, first.m_rest()))))))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -234,8 +236,8 @@ class FirstNetworksPanel:
         try:
             return not self.__m_use(lambda first: replace(first, m_designs=(
                 *first.m_designs[:place], *first.m_designs[place + 1 :])))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -244,8 +246,8 @@ class FirstNetworksPanel:
         try:
             self.__m_page = max(0, self.__m_page + pages)
             return self.m_show()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

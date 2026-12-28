@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode, VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.scene_mix import SceneMix
 
@@ -82,6 +83,7 @@ class SpecialistFeatureStore(FormantFeatureStore):
             mine = self.s_Labels(labels, self.__m_kind, self.__m_apart)
             return ServiceResult.s_Ok((features, mine, bands), loaded.m_get_message())
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Feature load failed: {exc}", StatusCode.ERROR)
         finally:
             pass

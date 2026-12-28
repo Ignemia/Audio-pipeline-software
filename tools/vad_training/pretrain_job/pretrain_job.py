@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.design_pretrainer import DesignPretrainer
 from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -90,8 +91,8 @@ class PretrainJob:
         try:
             folders = sorted((self.__m_root / self.FOLDER).glob("*/"))
             return folders[-1] if folders else None
-        except OSError:
-            return None
+        except OSError as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -106,8 +107,8 @@ class PretrainJob:
             if status.get("state") == "running" and silent > self.SILENT_SECONDS:
                 status.update(state="failed", text="The pretraining ended unexpectedly.")
             return status
-        except Exception:
-            return {}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {})
         finally:
             pass
 
@@ -127,8 +128,8 @@ class PretrainJob:
                 "design": job["design"], "networks": networks, "start": status.get("before"),
                 "sent": f"Sent to {runners}, {count} of it to each. {status.get('text', '')}",
             }
-        except (OSError, KeyError, pickle.UnpicklingError):  # from before they were kept
-            return {}
+        except (OSError, KeyError, pickle.UnpicklingError) as exc:  # from before they were kept
+            return AppLog.s_Expected(exc, {})
         finally:
             pass
 
@@ -140,8 +141,8 @@ class PretrainJob:
                 return False
             link = EvolutionRunFolder(folder)
             return link.m_send_command(link.STOP, "you cancelled it")
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -178,7 +179,7 @@ class PretrainJob:
             print(text.encode("ascii", "replace").decode(), flush=True)
             return 0
         except Exception as exc:
-            print(f"pretraining failed: {exc}", flush=True)
+            AppLog.s_Failed(exc, "pretraining failed")
             link.m_write_status(state="failed", text=f"The pretraining failed: {exc}")
             return 1
         finally:

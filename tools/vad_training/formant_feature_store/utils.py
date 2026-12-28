@@ -3,6 +3,7 @@
 import numpy as np
 
 from src.dsp_math import FormantBandAnalyzer
+from tools.app_log import AppLog
 from tools.vad_training.formant_scene_mixer import FormantSceneMixer
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 
@@ -34,8 +35,8 @@ def Formant_Init_Worker(mixer: FormantSceneMixer) -> bool:
         WORKER_MIXER.clear()
         WORKER_MIXER.append(mixer)
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        return AppLog.s_Handled(exc, False)
     finally:
         pass
 

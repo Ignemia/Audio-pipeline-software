@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
+from tools.app_log import AppLog
 from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
@@ -179,8 +180,8 @@ def Population_Trained_Values(genome: Any) -> int:
     try:
         links = sum(GeneGates.s_Count(link) for link in genome.connections.values() if link.enabled)
         return links + 2 * len(genome.nodes)
-    except Exception:
-        return N.MAX_NODES * N.MAX_NODES
+    except Exception as exc:
+        return AppLog.s_Handled(exc, N.MAX_NODES * N.MAX_NODES)
     finally:
         pass
 

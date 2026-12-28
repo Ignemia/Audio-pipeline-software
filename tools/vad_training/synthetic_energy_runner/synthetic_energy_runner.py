@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -18,8 +19,8 @@ class SyntheticEnergyRunner:
         """Return 320 (20 ms at 16 kHz)."""
         try:
             return K.HOP_SAMPLES
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 
@@ -29,7 +30,8 @@ class SyntheticEnergyRunner:
             out[0] = 1.0 if float(np.sqrt(np.mean(np.square(hop)))) > self.RMS_THRESHOLD else 0.0
             out[1] = np.nan
             return True
-        except Exception:
+        except Exception as exc:
+            AppLog.s_Failed(exc)
             out[0] = 0.0
             return False
         finally:
@@ -39,7 +41,7 @@ class SyntheticEnergyRunner:
         """Stateless."""
         try:
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

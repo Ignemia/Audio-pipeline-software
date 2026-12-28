@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.mutation_drive import MutationDrive
@@ -56,8 +57,8 @@ class LeaderBreeder:
         """Return the copies in this generation: the unchanged one, then the changed one."""
         try:
             return list(getattr(self.__m_config, self.STATE))
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 

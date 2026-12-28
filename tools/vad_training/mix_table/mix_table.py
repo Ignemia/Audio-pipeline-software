@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.scene_mix import SceneMix
 from tools.vad_training.split_sliders import SplitSliders
@@ -116,8 +117,8 @@ class MixTable:
         """Show the stored values of every network."""
         try:
             return all(map(self.__m_fill, self.m_shares))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -135,8 +136,8 @@ class MixTable:
             else:
                 self.m_resets[name].grid_remove()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -158,8 +159,8 @@ class MixTable:
                 return False
             self.__m_prepared = shares
             return all(map(self.__m_describe, self.m_shares))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -182,7 +183,7 @@ class MixTable:
                 *(shares[kind] for kind in SceneMix.NAMES), m_scenes=mix.m_scenes))
             return ""
         except (KeyError, ValueError, OSError) as exc:
-            return str(exc)
+            return AppLog.s_Expected(exc, str(exc))
         finally:
             pass
 
@@ -195,6 +196,7 @@ class MixTable:
                 return self.__m_describe(name)
             return self.__m_store(name, SceneMix(*mix.m_shares(), m_scenes=count))
         except (ValueError, OSError) as exc:
+            AppLog.s_Expected(exc, None)
             self.m_notes[name].configure(text=f"Not used yet. {exc}", text_color=T.WARNING)
             return False
         finally:
@@ -205,7 +207,7 @@ class MixTable:
         try:
             scenes = self.__m_settings.m_mix(name).m_scenes
             return self.__m_store(name, SceneMix(m_scenes=scenes))
-        except (ValueError, OSError):
-            return False
+        except (ValueError, OSError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass

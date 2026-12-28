@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate import StreamingCmvn
+from tools.app_log import AppLog
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.teacher_labeler import TeacherLabeler
@@ -66,8 +67,8 @@ class VadDataset:
         """Return the number of items of this split."""
         try:
             return len(self.__m_items) * self.__m_per_entry
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 
@@ -82,6 +83,7 @@ class VadDataset:
                 return ServiceResult.s_Err(f"teacher: {res.m_get_message()}", StatusCode.ERROR)
             return ServiceResult.s_Ok(True, "speech can be labelled")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Speech check failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -91,8 +93,8 @@ class VadDataset:
         try:
             self.__m_epoch = max(0, epoch)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -104,8 +106,8 @@ class VadDataset:
         try:
             self.__m_snr_db = snr_db
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -148,6 +150,7 @@ class VadDataset:
             mixed = self.__m_aug.m_augment(clean, rng, noise, self.__m_snr_db)
             return ServiceResult.s_Ok((mixed, labels), "audio item")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Dataset audio item failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -161,6 +164,7 @@ class VadDataset:
                 return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR)
             return ServiceResult.s_Ok((self.m_compute_features(item[0]), item[1]), "item")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Dataset item failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -175,8 +179,8 @@ class VadDataset:
                 return out
             start = int(rng.integers(0, audio.shape[0] - length))
             return audio[start : start + length].astype(np.float32)
-        except Exception:
-            return np.zeros(length, dtype=np.float32)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, np.zeros(length, dtype=np.float32))
         finally:
             pass
 
@@ -188,8 +192,8 @@ class VadDataset:
             entry = self.__m_noise[int(rng.integers(0, len(self.__m_noise)))]
             clip = self.__m_loader(entry.m_path)
             return clip if np.max(np.abs(clip)) >= self.__m_aug.MIN_NOISE_PEAK else None
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -206,7 +210,7 @@ class VadDataset:
                 self.__m_mel.m_process_into(frame, mel)
                 cmvn.m_normalize_into(mel, feats[t])
             return feats
-        except Exception:
-            return np.zeros((K.SEGMENT_FRAMES, K.N_MELS), dtype=np.float32)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, np.zeros((K.SEGMENT_FRAMES, K.N_MELS), dtype=np.float32))
         finally:
             pass

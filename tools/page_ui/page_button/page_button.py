@@ -3,6 +3,7 @@
 import math
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.page_ui.page_brush import PageBrush
 from tools.page_ui.page_event import PageEvent
 from tools.page_ui.page_fonts import PageFonts
@@ -101,6 +102,7 @@ class PageButton(PageWidget):
             command = self.m_options["command"]
             if self.m_options["state"] != "normal" or command is None:
                 return None
+            AppLog.s_Debug("button pressed", text=str(self.m_options.get("text", "")))
             return command()
         except Exception:
             raise

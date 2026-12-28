@@ -4,6 +4,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.legacy_models import LegacyModels
 from tools.vad_training.process_end import ProcessEnd
@@ -39,8 +40,8 @@ class NetworkRestart:
             raw = StepFolder.s_Json(self.__m_path) or {}
             return {column: float(since) for column, since in raw.items()
                     if column in TrainingProgram.COLUMNS}
-        except (TypeError, ValueError):
-            return {}
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, {})
         finally:
             pass
 
@@ -73,8 +74,8 @@ class NetworkRestart:
         """Return whether there is something of a network to put away."""
         try:
             return bool(LegacyModels(self.__m_root).m_of(column))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -124,6 +125,7 @@ class NetworkRestart:
             self.__m_trouble = ""
             return True
         except ValueError as exc:  # it is tried again, so it is told only once
+            AppLog.s_Expected(exc, None)
             if str(exc) != self.__m_trouble:
                 self.__m_trouble = str(exc)
                 print(f"not started over yet: {exc}", flush=True)

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.enums import ManifestRole, VocalStyle
 from tools.vad_training.formant_scene_mixer.utils import (
     SONGS,
@@ -45,8 +46,8 @@ def Formant_Licence_Of(url: str) -> str:
         if "licenses/by/" in url:
             return CC_BY_4
         return "other"
-    except Exception:
-        return "other"
+    except Exception as exc:
+        return AppLog.s_Handled(exc, "other")
     finally:
         pass
 
@@ -174,8 +175,8 @@ def Formant_Collect_Responses(data_dir: Path) -> list[str]:
     """Room response files."""
     try:
         return sorted(path.as_posix() for path in (data_dir / "rirs").rglob("*.wav"))
-    except Exception:
-        return []
+    except Exception as exc:
+        return AppLog.s_Handled(exc, [])
     finally:
         pass
 

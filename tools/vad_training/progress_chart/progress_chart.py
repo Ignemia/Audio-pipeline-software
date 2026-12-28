@@ -4,6 +4,7 @@ import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -49,8 +50,8 @@ class ProgressChart:
                 return True
             self.__m_steps = steps
             return self.__m_render()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -65,8 +66,8 @@ class ProgressChart:
                 self.m_on_pick(place)
                 return place
             return -1
-        except (ValueError, ZeroDivisionError):
-            return -1
+        except (ValueError, ZeroDivisionError) as exc:
+            return AppLog.s_Expected(exc, -1)
         finally:
             pass
 
@@ -107,7 +108,8 @@ class ProgressChart:
             brush = self.__m_draw.Draw(picture)
             try:
                 font = self.__m_fonts.truetype("segoeui.ttf", int(10.5 * grow))
-            except OSError:
+            except OSError as exc:
+                AppLog.s_Expected(exc, None)
                 font = self.__m_fonts.load_default(int(10.5 * grow))
             if self.__m_steps:
                 self.__m_paint(brush, font, wide / self.__m_scale, high / self.__m_scale, grow)
@@ -118,8 +120,8 @@ class ProgressChart:
             self.m_widget.delete("all")
             self.m_widget.create_image(0, 0, image=self.__m_shown, anchor="nw")
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

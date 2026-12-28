@@ -5,6 +5,7 @@ import os
 import time
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.gpu_governor.utils import Governor_Open, Governor_Read
 from tools.vad_training.gpu_priority import GpuPriority
 
@@ -68,8 +69,8 @@ class GpuGovernor:
             slept = min(self.LONGEST, max(0.0, self.__m_factor * worked))
             time.sleep(slept)
             return slept
-        except OSError:
-            return 0.0
+        except OSError as exc:
+            return AppLog.s_Expected(exc, 0.0)
         finally:
             pass
 
@@ -80,8 +81,8 @@ class GpuGovernor:
                 return 0.0, 0.0
             load, used, total = Governor_Read(self.__m_card)
             return load, used / total if total else 0.0
-        except OSError:
-            return 0.0, 0.0
+        except OSError as exc:
+            return AppLog.s_Expected(exc, (0.0, 0.0))
         finally:
             pass
 
@@ -108,8 +109,8 @@ class GpuGovernor:
                 return math.inf
             _, used, total = Governor_Read(self.__m_card)
             return (self.__m_limit * total - used) / self.MEGABYTE - self.m_promise(0.0)
-        except OSError:
-            return math.inf
+        except OSError as exc:
+            return AppLog.s_Expected(exc, math.inf)
         finally:
             pass
 
@@ -117,8 +118,8 @@ class GpuGovernor:
         """True when so much more memory still fits under the limit."""
         try:
             return megabytes <= self.m_room()
-        except Exception:
-            return True
+        except Exception as exc:
+            return AppLog.s_Handled(exc, True)
         finally:
             pass
 
@@ -130,7 +131,7 @@ class GpuGovernor:
                 return False
             torch.cuda.set_per_process_memory_fraction(share)
             return True
-        except (RuntimeError, ValueError):
-            return False
+        except (RuntimeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass

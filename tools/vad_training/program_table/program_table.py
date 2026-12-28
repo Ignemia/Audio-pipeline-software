@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.program_cell import ProgramCell
 from tools.vad_training.specialist_round import SpecialistRound
@@ -128,7 +129,7 @@ class ProgramTable:
                 for column, cell in cells.items():
                     cell.m_show(steps.get(column), now.get(column), (place, column) == picked)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

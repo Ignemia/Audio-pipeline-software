@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.favourite_networks import FavouriteNetworks
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -71,8 +72,8 @@ class FavouriteList:
                 lines.append((mark, (
                     self.s_Place(liked), f"{size['neurons']:,} / {size['links']:,}"), "good"))
             return self.m_list.m_show(lines, picked)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.training_settings import TrainingSettings
@@ -91,11 +92,13 @@ class TraitPool:
             self.__m_carriers = {trait.m_key(): {
                 members[place].key: neurons for place, neurons in places.items()}
                 for trait, places in kept}
+            AppLog.s_Info("traits", generation=generation, known=len(kept),
+                          carriers=[len(places) for _, places in kept])
             if store is not None:
                 store.m_save(self.m_traits)
             return len(self.m_traits)
         except Exception as exc:  # breeding works without them
-            print(f"no traits were found: {exc}", flush=True)
+            AppLog.s_Failed(exc, "no traits were found")
             self.m_traits, self.__m_carriers = [], {}
             return 0
         finally:
@@ -164,7 +167,7 @@ class TraitPool:
                 "generation": generation, "times": list(times),
                 "traits": [one.m_to_dict() for one in self.m_traits]}).is_file()
         except OSError as exc:
-            print(f"the traits were not stored: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the traits were not stored")
             return False
         finally:
             pass
@@ -179,8 +182,8 @@ class TraitPool:
             status = StepFolder.s_Json(folder / EvolutionRunFolder.STATUS) or {}
             step = str(status.get("step", ""))
             return folder / step if step else folder
-        except OSError:
-            return Path(folder)
+        except OSError as exc:
+            return AppLog.s_Expected(exc, Path(folder))
         finally:
             pass
 
@@ -194,7 +197,7 @@ class TraitPool:
             return {"generation": int(raw["generation"]),
                     "times": tuple(float(time) for time in raw["times"]),
                     "traits": [Trait.s_FromDict(one) for one in raw["traits"]]}
-        except (KeyError, TypeError, ValueError):
-            return {"generation": -1, "times": (), "traits": []}
+        except (KeyError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, {"generation": -1, "times": (), "traits": []})
         finally:
             pass

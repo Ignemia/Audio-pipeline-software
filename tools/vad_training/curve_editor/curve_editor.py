@@ -4,6 +4,7 @@ import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.curve_table import CurveTable
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -82,8 +83,8 @@ class CurveEditor:
                 return False
             self.__m_size = size
             return self.__m_draw()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -95,6 +96,7 @@ class CurveEditor:
             self.__m_report(before)
             return "" if self.m_curve != before else self.m_words.cget("text")
         except ValueError as exc:
+            AppLog.s_Expected(exc, None)
             self.m_words.configure(text=str(exc), text_color=T.WARNING)
             return str(exc)
         finally:
@@ -186,8 +188,8 @@ class CurveEditor:
             self.m_curve = curve
             self.m_words.configure(text=self.HINT, text_color=T.MUTED)
             return self.__m_draw()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -220,13 +222,14 @@ class CurveEditor:
                 try:
                     self.m_curve, held = self.m_curve.m_added(way)
                 except ValueError as exc:
+                    AppLog.s_Expected(exc, None)
                     self.m_words.configure(text=str(exc), text_color=T.WARNING)
                     return False
             self.__m_held, self.__m_before = held, before
             self.m_words.configure(text=self.__m_describe(), text_color=T.TEXT)
             return self.__m_draw()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -235,8 +238,8 @@ class CurveEditor:
         try:
             place = 0 if self.__m_held else self.__m_nearest(x, y)
             return bool(place) and self.m_remove(place)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -245,6 +248,7 @@ class CurveEditor:
         try:
             return self.__m_change(self.m_curve.m_added(way)[0])
         except ValueError as exc:
+            AppLog.s_Expected(exc, None)
             self.m_words.configure(text=str(exc), text_color=T.WARNING)
             return False
         finally:
@@ -255,6 +259,7 @@ class CurveEditor:
         try:
             return self.__m_change(self.m_curve.m_without(place))
         except ValueError as exc:
+            AppLog.s_Expected(exc, None)
             self.m_words.configure(text=str(exc), text_color=T.WARNING)
             return False
         finally:
@@ -266,8 +271,8 @@ class CurveEditor:
             before, self.m_curve = self.m_curve, curve
             self.m_words.configure(text=self.HINT, text_color=T.MUTED)
             return self.__m_report(before)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -279,8 +284,8 @@ class CurveEditor:
             self.m_curve = self.m_curve.m_moved(self.__m_held, *self.__m_value(x, y))
             self.m_words.configure(text=self.__m_describe(), text_color=T.TEXT)
             return self.__m_draw()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -293,8 +298,8 @@ class CurveEditor:
                 self.m_words.configure(text=problem, text_color=T.WARNING)
             self.__m_draw()
             return not problem and self.m_curve != before
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -303,8 +308,8 @@ class CurveEditor:
         try:
             held, self.__m_held = self.__m_held, 0
             return bool(held) and self.__m_report(self.__m_before)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -312,7 +317,7 @@ class CurveEditor:
         """Take the standard curve again."""
         try:
             return self.__m_change(GoalCurve())
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

@@ -11,6 +11,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.breeding_plan import BreedingPlan
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -68,10 +69,9 @@ class FormantNeatTrainer:
         checkpoint: str = "",
         watch: GoalWatch | None = None,
     ) -> None:
-        """Bind the data cache and the limits; generations 0 means until the time cap.
+        """Bind the data cache and the limits; generations 0: until the time cap.
 
-        watch says when the goals of a specialist are reached and its training may end.
-        """
+        watch says when a specialist's goals are reached and its training may end."""
         try:
             self.__m_store: FormantFeatureStore = store
             self.__m_folder: Path = Path(run_folder)
@@ -112,8 +112,8 @@ class FormantNeatTrainer:
         """Return one record per generation of this process."""
         try:
             return list(self.__m_history)
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -139,6 +139,7 @@ class FormantNeatTrainer:
             self.__m_data["standard"] = (mean, std, np.zeros(0))
             return ServiceResult.s_Ok(True, "data ready")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Data load failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -327,6 +328,7 @@ class FormantNeatTrainer:
             self.__m_link.m_write_status(state=state)
             return saved
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"Evolution failed: {exc}", StatusCode.ERROR)
         finally:
@@ -362,10 +364,7 @@ class FormantNeatTrainer:
             pass
 
     def __m_is_over(self, done: int, seconds: float) -> bool:
-        """True at the generation or time limit, or once its goals allow it.
-
-        A run with its own settings counts in total.
-        """
+        """True at a generation or time limit (own settings: in total) or once goals allow it."""
         try:
             watch, wanted = self.__m_watch, int(self.__m_settings.m_get("generations"))
             if watch is not None and self.__m_facts:
@@ -419,8 +418,8 @@ class FormantNeatTrainer:
                 batches=int(self.__m_settings.m_get("batches")),
                 liked=self.__m_living.reproduction.m_likes.m_report(),
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -469,9 +468,7 @@ class FormantNeatTrainer:
     def __m_save(self, generations: int) -> ServiceResult[str]:
         """Write the front runner as a model file the app can load, with its dev score.
 
-        Runs at every improvement, so an interrupted run keeps its best network. Files are
-        replaced whole, never left half written.
-        """
+        At every improvement, so an interrupted run keeps its best; files are replaced whole."""
         try:
             loss, genome = self.__m_best
             if genome is None:
@@ -495,6 +492,7 @@ class FormantNeatTrainer:
             self.__m_link.s_Write(self.__m_folder / self.FRONT_RUNNER, pickle.dumps(self.__m_best))
             return ServiceResult.s_Ok(str(path), json.dumps(note))
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Saving failed: {exc}", StatusCode.ERROR)
         finally:
             pass

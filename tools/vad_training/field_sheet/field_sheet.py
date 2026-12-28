@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -162,8 +163,8 @@ class FieldSheet:
             if anew:
                 self.m_problem.configure(text="")
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -178,7 +179,7 @@ class FieldSheet:
             if problem and name in self.m_fields:
                 self.__m_write(name, before)
             return not problem
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

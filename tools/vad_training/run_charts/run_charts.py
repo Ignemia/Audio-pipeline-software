@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.gru_list import GruList
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.population_view import PopulationView
@@ -121,7 +122,7 @@ class RunCharts:
                 else:
                     widget.grid_remove()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

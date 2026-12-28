@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.batch_view import BatchView
 from tools.vad_training.favourite_list import FavouriteList
 from tools.vad_training.favourite_networks import FavouriteNetworks
@@ -77,8 +78,8 @@ class RunLists:
                 self.m_facts.grid(row=1, column=0, sticky="ew", pady=(0, 8))
                 self.m_table.m_frame.grid(row=2, column=0, sticky="nsew")
             return self.m_batches.m_show(*self.__m_shown) if batches and self.__m_shown else True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -95,7 +96,7 @@ class RunLists:
             if self.__m_tabs.get() != self.BATCHES:
                 return True
             return self.m_batches.m_show(*self.__m_shown)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

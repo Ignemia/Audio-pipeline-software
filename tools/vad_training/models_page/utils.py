@@ -5,6 +5,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.candidate_log import CandidateLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
@@ -39,8 +40,8 @@ def Models_Open(column: str, rows: list[dict[str, dict[str, Any]]]) -> tuple[int
         begun = [cell for cell in planned if cell[1]["homes"] or cell[1]["over"]]
         open_ = [cell for cell in planned if not cell[1]["over"]]
         return (open_ or begun or planned or [(0, {})])[0 if open_ else -1]
-    except (KeyError, IndexError, TypeError):
-        return 0, {}
+    except (KeyError, IndexError, TypeError) as exc:
+        return AppLog.s_Expected(exc, (0, {}))
     finally:
         pass
 
@@ -66,8 +67,9 @@ def Models_Scored(
         score, most = Models_Score(entry["values"], goals)
         return {**entry, "goals": goals, "score": score, "most": most,
                 "whole": StepGoals.s_Whole(entry["values"])}
-    except (KeyError, TypeError, AttributeError):
-        return {**entry, "goals": StepGoals(), "score": None, "most": 0.0, "whole": None}
+    except (KeyError, TypeError, AttributeError) as exc:
+        return AppLog.s_Expected(
+            exc, {**entry, "goals": StepGoals(), "score": None, "most": 0.0, "whole": None})
     finally:
         pass
 
@@ -81,8 +83,8 @@ def Models_Score(
             return None, 0.0
         points, whole = goals.m_points(values), values.get("rating")
         return points or (values.get("right") if whole is None else whole, 0.0)
-    except (AttributeError, TypeError):
-        return None, 0.0
+    except (AttributeError, TypeError) as exc:
+        return AppLog.s_Expected(exc, (None, 0.0))
     finally:
         pass
 
@@ -95,8 +97,8 @@ def Models_Words(score: float | None, most: float, whole: bool = True) -> str:
         if not most:
             return f"{score:.1f} %"
         return GoalPoints.s_Words(score, most) if whole else f"{score:,.0f}"
-    except (TypeError, ValueError):
-        return ""
+    except (TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, "")
     finally:
         pass
 
@@ -129,8 +131,8 @@ def Models_Card(
         if row["state"] in SpecialistRound.AT_WORK:
             words = f"{words} \u00b7 {RoundTime.s_Short(RoundTime.s_Left(row)) or 'training'}"
         return value, small, (f"Stage {stage} \u00b7 {words or 'waits'}", tone), goal
-    except (KeyError, IndexError, TypeError):
-        return "", "", ("", T.MUTED), ""
+    except (KeyError, IndexError, TypeError) as exc:
+        return AppLog.s_Expected(exc, ("", "", ("", T.MUTED), ""))
     finally:
         pass
 
@@ -171,8 +173,8 @@ def Models_Work(
             whole, status = int(works[0].get("population", 0)), works[0]
             count = (whole * int(status.get("tested", 0)) // int(status["batches"]), whole)
         return first, (int(count[0]), int(count[1])) if count else None
-    except (KeyError, TypeError, ValueError, IndexError):
-        return None, None
+    except (KeyError, TypeError, ValueError, IndexError) as exc:
+        return AppLog.s_Expected(exc, (None, None))
     finally:
         pass
 
@@ -187,8 +189,8 @@ def Models_Line(entry: dict[str, Any]) -> tuple[str, tuple[str, ...], str]:
         elif entry["done"] is None and entry["state"] in ("running", "paused"):
             tone = "busy"
         return entry["key"], (entry["title"], entry["method"], text), tone
-    except (KeyError, TypeError):
-        return str(entry.get("key", "")), ("", "", ""), ""
+    except (KeyError, TypeError) as exc:
+        return AppLog.s_Expected(exc, (str(entry.get("key", "")), ("", "", ""), ""))
     finally:
         pass
 
@@ -200,8 +202,8 @@ def Models_Reached(
     try:
         facts = record.get("facts")
         return Models_Score(StepGoals.s_Values(facts), goals) if facts else (None, 0.0)
-    except (TypeError, ValueError):
-        return None, 0.0
+    except (TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, (None, 0.0))
     finally:
         pass
 
@@ -286,8 +288,8 @@ def Models_Facts(
             lines.append("Became the front runner" if entry["kept"] else
                          "Not better than the front runner of that time")
         return "\n".join(lines)
-    except (KeyError, TypeError):
-        return ""
+    except (KeyError, TypeError) as exc:
+        return AppLog.s_Expected(exc, "")
     finally:
         pass
 
@@ -303,8 +305,8 @@ def Models_Left(entry: dict[str, Any], row: dict[str, Any]) -> list[str]:
         left = RoundTime.s_Left({**row, "step": step, "home": home, "reached": note})
         words = RoundTime.s_Words(left, step.m_stays(), bool(note))
         return [words] if words else []
-    except (KeyError, TypeError, AttributeError):
-        return []
+    except (KeyError, TypeError, AttributeError) as exc:
+        return AppLog.s_Expected(exc, [])
     finally:
         pass
 
@@ -331,8 +333,8 @@ def Models_Waiting(entry: dict[str, Any], row: dict[str, Any], start: dict[str, 
                 lines.append(f"program {start['program']}, {points} in this stage")
         lines += ["", entry["method"], *Models_Left(entry, row)]
         return "\n".join(lines)
-    except (KeyError, TypeError, ValueError, AttributeError):
-        return "No result yet."
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        return AppLog.s_Expected(exc, "No result yet.")
     finally:
         pass
 
@@ -361,8 +363,8 @@ def Models_Newest(link: EvolutionRunFolder, records: list[dict[str, Any]]) -> di
                    key=lambda one: one["error"], default=None)
         return None if best is None else {
             "generation": last, "error": best["error"], "network": best}
-    except (KeyError, TypeError, ValueError):
-        return None
+    except (KeyError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, None)
     finally:
         pass
 
@@ -380,8 +382,8 @@ def Models_Kept(link: EvolutionRunFolder, page: dict[str, Any]) -> Any:
         best = min(same, key=lambda one: abs(one["error"] - page["error"]), default=None)
         close = best is not None and abs(best["error"] - page["error"]) < SAME_ERROR
         return best if close else network
-    except (KeyError, TypeError):
-        return page.get("network")
+    except (KeyError, TypeError) as exc:
+        return AppLog.s_Expected(exc, page.get("network"))
     finally:
         pass
 
@@ -400,8 +402,8 @@ def Models_Leader(entry: dict[str, Any], page: dict[str, Any]) -> str:
         elif not total:
             lines.append("The last complete generation")
         return "\n".join([*lines, entry["method"]])
-    except (KeyError, TypeError, ValueError):
-        return ""
+    except (KeyError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, "")
     finally:
         pass
 
@@ -414,8 +416,8 @@ def Models_Batch(entry: dict[str, Any], pages: list[dict[str, Any]]) -> str:
             f"{page['neurons']:,} neurons, {page['links']:,} connections",
             f"Best of {page['tested']:,} networks")]
         return "\n".join([*lines, entry["method"]])
-    except (KeyError, TypeError):
-        return ""
+    except (KeyError, TypeError) as exc:
+        return AppLog.s_Expected(exc, "")
     finally:
         pass
 

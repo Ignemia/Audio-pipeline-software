@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.population_log import PopulationLog
 
@@ -50,8 +51,8 @@ class PopulationHistory:
                 self.m_rows = {name: np.concatenate([page[name] for page in self.__m_pages])
                                for name in self.COLUMNS}
             return bool(fresh)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -62,8 +63,8 @@ class PopulationHistory:
                 return -1
             latest = np.flatnonzero(self.m_rows["generation"] == max(self.__m_read))
             return int(latest[np.argmin(self.m_rows["error"][latest])])
-        except (ValueError, KeyError):
-            return -1
+        except (ValueError, KeyError) as exc:
+            return AppLog.s_Expected(exc, -1)
         finally:
             pass
 
@@ -71,8 +72,8 @@ class PopulationHistory:
         """Return which rows belong to the user: inserted or liked networks and descendants."""
         try:
             return self.m_rows["mark"].astype(np.int64) > 0
-        except Exception:
-            return np.zeros(0, dtype=bool)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, np.zeros(0, dtype=bool))
         finally:
             pass
 
@@ -139,8 +140,8 @@ class PopulationHistory:
                 return kept
             pattern = kept if kept is not None else self.__m_link.m_read_genome()
             return self.__m_log.m_network(generation, key, pattern)
-        except (IndexError, KeyError, AttributeError):
-            return None
+        except (IndexError, KeyError, AttributeError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -180,7 +181,7 @@ class PopulationHistory:
                     if flag == PopulationLog.FRESH:
                         break
             return "\n".join(line for line in lines if line)
-        except (IndexError, KeyError, ValueError):
-            return ""
+        except (IndexError, KeyError, ValueError) as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass

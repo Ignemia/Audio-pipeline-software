@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.network_shape import NetworkShape
@@ -72,7 +73,7 @@ class TraitInjector:
                       "networks", flush=True)
             return given
         except Exception as exc:  # a training works without them
-            print(f"no traits were built in: {exc}", flush=True)
+            AppLog.s_Failed(exc, "no traits were built in")
             return 0
         finally:
             pass

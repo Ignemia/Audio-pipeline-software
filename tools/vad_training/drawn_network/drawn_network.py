@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.favourite_button import FavouriteButton
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -54,8 +55,8 @@ class DrawnNetwork:
             self.m_title.configure(text=title)
             self.__m_on_facts(facts)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -63,8 +64,8 @@ class DrawnNetwork:
         """Tell the owner which network is drawn, and the folder of its training."""
         try:
             return bool(self.__m_on_network(*self.__m_now))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -74,8 +75,8 @@ class DrawnNetwork:
             if not neurons:
                 return self.m_canvas.m_select(None)
             return self.m_canvas.m_select((*neurons, *neurons[-1:] * 2))  # never read as a link
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -84,8 +85,8 @@ class DrawnNetwork:
         try:
             found = [] if trait is None else TraitReader.s_Of(self.__m_now[0], [trait])
             return self.m_neurons(found[0][1] if found else ())
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

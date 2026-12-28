@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.lpc_formant_tracker import LpcFormantTracker
 
@@ -39,8 +40,8 @@ class SpeakerBandLabeler:
                 count = min(track.shape[0], labels.shape[0])
                 tracks.append(track[:count][labels[:count]])
             return tracks
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -61,6 +62,7 @@ class SpeakerBandLabeler:
                 return ServiceResult.s_Err("Too few formant values", StatusCode.ERROR)
             return ServiceResult.s_Ok(bands, "speaker bands")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Band labelling failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -84,8 +86,8 @@ class SpeakerBandLabeler:
         """Return the mean bands of many speakers: a fixed-band baseline."""
         try:
             return np.nanmean(np.stack(speakers), axis=0)
-        except Exception:
-            return np.zeros((N.FORMANT_COUNT, 2))
+        except Exception as exc:
+            return AppLog.s_Handled(exc, np.zeros((N.FORMANT_COUNT, 2)))
         finally:
             pass
 
@@ -100,7 +102,7 @@ class SpeakerBandLabeler:
                     position = np.log(bands[formant, part] / low) / np.log(high / low)
                     targets[2 * formant + part] = np.clip(2.0 * position - 1.0, -1.0, 1.0)
             return targets
-        except Exception:
-            return np.full(2 * N.FORMANT_COUNT, np.nan)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, np.full(2 * N.FORMANT_COUNT, np.nan))
         finally:
             pass

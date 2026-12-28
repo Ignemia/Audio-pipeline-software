@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 
 
@@ -55,7 +56,7 @@ class GenerationLeader:
             EvolutionRunFolder.s_Write(self.__m_link.m_path / self.FILE, pickle.dumps(page))
             return True
         except Exception as exc:  # the training is worth more than its display
-            print(f"the generation's best network is not shown: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the generation's best network is not shown")
             return False
         finally:
             pass
@@ -66,7 +67,7 @@ class GenerationLeader:
         try:
             page = link.m_read_file(GenerationLeader.FILE)
             return page if page is not None and page["generation"] >= newest else None
-        except (KeyError, TypeError, AttributeError):
-            return None
+        except (KeyError, TypeError, AttributeError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass

@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.training_rating import TrainingRating
 
 
@@ -25,8 +26,8 @@ class TeacherRating(TrainingRating):
         """True for a run that only helps: it is never the best network."""
         try:
             return spec.get("kind", spec.get("method")) == TeacherRating.KIND
-        except AttributeError:
-            return False
+        except AttributeError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -40,8 +41,8 @@ class TeacherRating(TrainingRating):
             teacher = TeacherRating()
             teacher.m_from_dict(rule.m_to_dict())
             return teacher
-        except (TypeError, ValueError):
-            return TeacherRating()
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, TeacherRating())
         finally:
             pass
 
@@ -50,8 +51,8 @@ class TeacherRating(TrainingRating):
         try:
             loud = float(facts["open_noise"]) >= self.m_gru_noise_most
             return loud and not self.m_is_specialist()
-        except (KeyError, TypeError, ValueError):
-            return True
+        except (KeyError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, True)
         finally:
             pass
 
@@ -76,8 +77,8 @@ class TeacherRating(TrainingRating):
             )
             left = 1.0 - self.m_noise_cut(float(facts["open_noise"]))
             return min(1.0, float(score * max(self.LEAST_LEFT, left) * self.m_bonus(facts)))
-        except (KeyError, TypeError):
-            return 0.0  # measured before these numbers existed
+        except (KeyError, TypeError) as exc:
+            return AppLog.s_Expected(exc, 0.0)  # measured before these numbers existed
         finally:
             pass
 
@@ -89,7 +90,7 @@ class TeacherRating(TrainingRating):
                 share += f"{self.m_gru_noise_most:.0%}"
                 return [self.HELPER, share]
             return [self.HELPER]
-        except Exception:
-            return [self.HELPER]
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [self.HELPER])
         finally:
             pass

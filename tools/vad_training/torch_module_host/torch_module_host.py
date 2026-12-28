@@ -2,9 +2,11 @@
 
 import importlib
 import importlib.util
+import os
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.app_log import AppLog
 
 
 class TorchModuleHost:
@@ -23,8 +25,8 @@ class TorchModuleHost:
         """Return True when the module can be found without importing it."""
         try:
             return importlib.util.find_spec(name) is not None
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -42,7 +44,24 @@ class TorchModuleHost:
             self.__m_modules[name] = module
             return ServiceResult.s_Ok(module, name)
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Import of '{name}' failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def s_Device(torch: Any, wanted: str = "") -> str:
+        """Return where to compute: as wanted, else on the graphics card if there is one."""
+        try:
+            if wanted:
+                return wanted
+            if torch.cuda.is_available():
+                return "cuda"
+            AppLog.s_Warning("no graphics card: the processor computes, which takes far longer",
+                             hidden=os.environ.get("CUDA_VISIBLE_DEVICES"))
+            return "cpu"
+        except Exception:
+            raise
         finally:
             pass
 

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.size_rule import SizeRule
@@ -70,8 +71,8 @@ class SizePanel:
                               for name, label in self.LABELS.items()], anew)
                 self.m_words[group].configure(text=self.__m_examples(group))
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -102,14 +103,14 @@ class SizePanel:
         try:
             known = self.__m_rules[group]
             number = float(value.strip().replace(",", ".").rstrip("% "))
-        except ValueError:
-            return f"'{value}' is not a number."
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, f"'{value}' is not a number.")
         else:
             try:
                 changed = SizeRule(**{f"m_{one}": number if one == name else old
                                       for one, old in known.m_to_dict().items()})
             except ValueError as exc:
-                return str(exc)
+                return AppLog.s_Expected(exc, str(exc))
             return self.__m_on_change(group, changed)
         finally:
             pass

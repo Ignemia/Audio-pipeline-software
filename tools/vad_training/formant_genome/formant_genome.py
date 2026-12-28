@@ -4,6 +4,7 @@ import random
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.first_population import FirstPopulation
 from tools.vad_training.formant_connection_gene import FormantConnectionGene
 from tools.vad_training.formant_node_gene import FormantNodeGene
@@ -277,8 +278,8 @@ class FormantGenome(neat.DefaultGenome):
                 for formant in range(N.FORMANT_COUNT)
                 if formant < K.HIGH_FORMANT_FIRST or targets & set(self.s_OutputKeys(formant))
             )
-        except Exception:
-            return tuple(range(K.HIGH_FORMANT_FIRST))
+        except Exception as exc:
+            return AppLog.s_Handled(exc, tuple(range(K.HIGH_FORMANT_FIRST)))
         finally:
             pass
 
@@ -287,8 +288,8 @@ class FormantGenome(neat.DefaultGenome):
         """Return the output node keys of a formant: base and range."""
         try:
             return (N.BAND_FIRST + 2 * formant, N.BAND_FIRST + 2 * formant + 1)
-        except Exception:
-            return (0, 0)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, (0, 0))
         finally:
             pass
 
@@ -299,8 +300,8 @@ class FormantGenome(neat.DefaultGenome):
             return tuple(
                 -(band + 1) for band in range(N.INPUT_COUNT - K.HIGH_BAND_COUNT, N.INPUT_COUNT)
             )
-        except Exception:
-            return ()
+        except Exception as exc:
+            return AppLog.s_Handled(exc, ())
         finally:
             pass
 

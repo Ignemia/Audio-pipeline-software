@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.change_history import ChangeHistory
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.settings_state import SettingsState
@@ -77,7 +78,8 @@ class UndoBar:
             self.__m_waits = True
             self.__m_window.after_idle(self.m_look)
             return True
-        except Exception:
+        except Exception as exc:
+            AppLog.s_Failed(exc)
             self.__m_waits = False
             return False
         finally:
@@ -91,8 +93,8 @@ class UndoBar:
             found = self.m_history.m_look(self.__m_state.m_take(), others)
             self.__m_show()
             return found
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -120,6 +122,7 @@ class UndoBar:
                 self.__m_on_message(f"{'Undone' if back else 'Done again'}: {words}.")
             return not problem
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.__m_on_message(f"This did not work: {exc}")
             return False
         finally:

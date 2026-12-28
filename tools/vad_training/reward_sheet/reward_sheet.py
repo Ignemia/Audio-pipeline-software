@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.goal_rewards import GoalRewards
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -71,8 +72,8 @@ class RewardSheet:
                     f"network has {GoalPoints.TOTAL + rewards.m_most():,.0f}."))
             self.m_rewards = rewards
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -80,8 +81,8 @@ class RewardSheet:
         """Take over one reward."""
         try:
             return self.m_take(self.m_rewards.m_typed(place, float(round(points))))
-        except ValueError:
-            return False
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -94,7 +95,7 @@ class RewardSheet:
             if problem:
                 self.m_words.configure(text=problem, text_color=T.WARNING)
             return not problem and rewards != before
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

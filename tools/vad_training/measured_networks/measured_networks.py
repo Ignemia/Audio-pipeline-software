@@ -7,6 +7,7 @@ from concurrent.futures import Future, ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.method_handover import MethodHandover
 from tools.vad_training.network_meter import NetworkMeter
 
@@ -51,7 +52,7 @@ class MeasuredNetworks:
                     "gru": str(gru) if gru else "", "network": b"" if gru else content})
             return None
         except Exception as exc:
-            return {self.PROBLEM: str(exc)}
+            return AppLog.s_Handled(exc, {self.PROBLEM: str(exc)})
         finally:
             pass
 
@@ -94,7 +95,7 @@ class MeasuredNetworks:
             if pool is not None:
                 pool.shutdown(wait=False, cancel_futures=True)
             return pool is not None
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

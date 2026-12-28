@@ -7,6 +7,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode, VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.enums import ManifestRole, VocalStyle
 from tools.vad_training.formant_scene_mixer.utils import (
     Formant_Apply_Room,
@@ -104,8 +105,8 @@ class FormantSceneMixer:
             for group in (self.__m_whisper, self.__m_singing, self.__m_steady, self.__m_events):
                 flat.extend(entry.m_path for entry in group)
             return flat + list(self.__m_responses)
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -148,6 +149,7 @@ class FormantSceneMixer:
             bands[bands[:, 0] + bands[:, 1] / 2.0 > cutoff] = np.nan
             return ServiceResult.s_Ok((audio, labels, bands), kind)
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Scene {index} failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -381,7 +383,7 @@ class FormantSceneMixer:
         """Return the utterance id that names a LibriSpeech file."""
         try:
             return path.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
-        except Exception:
-            return ""
+        except Exception as exc:
+            return AppLog.s_Handled(exc, "")
         finally:
             pass

@@ -4,6 +4,7 @@ import pickle
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.liked_network import LikedNetwork
@@ -45,7 +46,7 @@ class LikedNetworkStore:
             files = sorted(self.__m_place(1).glob("*/*.pkl"))
             return [(path.parent.name, pickle.loads(path.read_bytes())) for path in files]
         except Exception as exc:
-            print(f"liked networks of the last round cannot be read: {exc}", flush=True)
+            AppLog.s_Failed(exc, "liked networks of the last round cannot be read")
             return []
         finally:
             pass
@@ -79,8 +80,8 @@ class LikedNetworkStore:
         """Return the marks of the networks liked for a runner in this round."""
         try:
             return sorted(path.stem for path in (self.__m_place() / name).glob("*.pkl"))
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -92,7 +93,7 @@ class LikedNetworkStore:
                 count += int(link.m_send_command(link.LIKE, pickle.loads(path.read_bytes())))
             return count
         except Exception as exc:
-            print(f"liked networks for {name} were not delivered: {exc}", flush=True)
+            AppLog.s_Failed(exc, f"liked networks for {name} were not delivered")
             return 0
         finally:
             pass

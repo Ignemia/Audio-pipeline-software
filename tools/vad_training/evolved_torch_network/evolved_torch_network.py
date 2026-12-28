@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.evolved_torch_network.utils import Trait_Places
@@ -141,8 +142,8 @@ class EvolvedTorchNetwork:
         try:
             self.__m_segments = max(1, count)
             return True
-        except TypeError:
-            return False
+        except TypeError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -150,8 +151,8 @@ class EvolvedTorchNetwork:
         """Return how many networks are trained."""
         try:
             return len(self.__m_genomes)
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 
@@ -168,8 +169,8 @@ class EvolvedTorchNetwork:
         """Return the trainable tensors: weights, biases and leaks."""
         try:
             return list(self.__m_values)
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 

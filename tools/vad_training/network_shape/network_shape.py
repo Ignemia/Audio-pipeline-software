@@ -1,6 +1,7 @@
 """What all networks of a training process hear and answer."""
 
 from src.dsp_nodes.formant_vad import LookbackInputs
+from tools.app_log import AppLog
 
 
 class NetworkShape:
@@ -31,8 +32,8 @@ class NetworkShape:
         """Return the lookback times in milliseconds."""
         try:
             return NetworkShape.__s_m_lookback
-        except Exception:
-            return ()
+        except Exception as exc:
+            return AppLog.s_Handled(exc, ())
         finally:
             pass
 
@@ -51,7 +52,7 @@ class NetworkShape:
         """True when only the output that opens is in use."""
         try:
             return NetworkShape.__s_m_single
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

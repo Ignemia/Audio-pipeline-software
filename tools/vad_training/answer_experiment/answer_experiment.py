@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.answer_side import AnswerSide
 from tools.vad_training.chip_population import ChipPopulation
 from tools.vad_training.experiment_plan import ExperimentPlan
@@ -164,7 +165,7 @@ class AnswerExperiment:
             self.__m_tell(state="running", chip=chip.m_name(), times=NetworkShape.s_Lookback())
             return self.__m_train(chip, scenes, sides)
         except Exception as exc:
-            print(f"the experiment failed: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the experiment failed")
             self.__m_tell(state="failed", problem=str(exc))
             return 1
         finally:

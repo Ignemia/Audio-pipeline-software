@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.app_log import AppLog
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 
@@ -31,8 +32,8 @@ class SeparableConvBlock:
         """Number of past input frames the block needs: (k - 1) * dilation."""
         try:
             return (self.m_kernel - 1) * self.m_dilation
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 
@@ -55,6 +56,7 @@ class SeparableConvBlock:
             )
             return ServiceResult.s_Ok(self.__m_layers, "block built")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Block build failed: {exc}", StatusCode.ERROR)
         finally:
             pass

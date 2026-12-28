@@ -5,6 +5,7 @@ import json
 import tempfile
 from pathlib import Path
 
+from tools.app_log import AppLog
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.onnx_exporter import OnnxExporter
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
@@ -48,9 +49,9 @@ class VadTrainingCli:
             args = parser.parse_args(argv)
             return VadTrainingCli.c_Dispatch(args)
         except SystemExit as exc:
-            return exc.code if isinstance(exc.code, int) else 2
+            return AppLog.s_Expected(exc, exc.code if isinstance(exc.code, int) else 2)
         except Exception as exc:
-            print(f"vad_training failed: {exc}")
+            AppLog.s_Failed(exc, "vad_training failed")
             return 1
         finally:
             pass
@@ -86,7 +87,7 @@ class VadTrainingCli:
                 return 0 if accepted.m_is_ok() else VadTrainingCli.EXIT_NOT_ACCEPTED
             return VadTrainingCli.c_TrainFlow(args)
         except Exception as exc:
-            print(f"vad_training failed: {exc}")
+            AppLog.s_Failed(exc, "vad_training failed")
             return 1
         finally:
             pass
@@ -129,7 +130,7 @@ class VadTrainingCli:
             print(json.dumps(bench.m_get_data(), indent=2))
             return 0 if exported.m_is_ok() and bench.m_is_ok() else 1
         except Exception as exc:
-            print(f"vad_training failed: {exc}")
+            AppLog.s_Failed(exc, "vad_training failed")
             return 1
         finally:
             pass

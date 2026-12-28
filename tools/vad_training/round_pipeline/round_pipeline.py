@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
@@ -56,7 +57,7 @@ class RoundPipeline:
                     count += self.__m_send(row, hybrid, neat or row)
             return count
         except Exception as exc:
-            print(f"no network could be passed on: {exc}", flush=True)
+            AppLog.s_Failed(exc, "no network could be passed on")
             return 0
         finally:
             pass
@@ -104,8 +105,8 @@ class RoundPipeline:
             if count:
                 self.__m_sent.add(mark)
             return count
-        except OSError:  # it is being replaced right now: next time
-            return 0
+        except OSError as exc:  # it is being replaced right now: next time
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 

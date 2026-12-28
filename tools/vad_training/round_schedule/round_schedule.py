@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.round_clock import RoundClock
@@ -40,8 +41,8 @@ class RoundSchedule:
         """Return the method of a run and its number, 0 to 4."""
         try:
             return row["spec"].get("kind", "neat"), int(row["spec"].get("seed", 0))
-        except (KeyError, TypeError, ValueError):
-            return "", 0
+        except (KeyError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, ("", 0))
         finally:
             pass
 
@@ -56,8 +57,8 @@ class RoundSchedule:
                 body = json.dumps({"round": number, "began": time.time()})
                 EvolutionRunFolder.s_Write(path, body.encode("utf-8"))
             return 0.0
-        except (OSError, ValueError, KeyError, TypeError):
-            return 0.0
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            return AppLog.s_Expected(exc, 0.0)
         finally:
             pass
 
@@ -84,8 +85,8 @@ class RoundSchedule:
             stored.update(round=number, copied=True)
             EvolutionRunFolder.s_Write(path, json.dumps(stored).encode("utf-8"))
             return True
-        except (OSError, ValueError, TypeError):
-            return False
+        except (OSError, ValueError, TypeError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -96,8 +97,8 @@ class RoundSchedule:
             stored = json.loads(EvolutionRunFolder.s_Read(path)) if path.is_file() else {}
             number = self.__m_store.m_get_round()
             return bool(stored.get("copied")) and stored.get("round") == number
-        except (OSError, ValueError, TypeError):
-            return False
+        except (OSError, ValueError, TypeError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 

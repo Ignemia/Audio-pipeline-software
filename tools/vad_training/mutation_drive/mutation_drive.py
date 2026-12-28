@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.chance_breeder import ChanceBreeder
 
 
@@ -73,8 +74,8 @@ class MutationDrive:
         try:
             structure, weights = getattr(genome, MutationDrive.STORED, None) or MutationDrive.PLAIN
             return float(structure), float(weights)
-        except (TypeError, ValueError):
-            return MutationDrive.PLAIN
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, MutationDrive.PLAIN)
         finally:
             pass
 
@@ -95,8 +96,8 @@ class MutationDrive:
         """Remove the factors: they belonged to the parents."""
         try:
             return genome.__dict__.pop(MutationDrive.STORED, None) is not None
-        except AttributeError:
-            return False
+        except AttributeError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

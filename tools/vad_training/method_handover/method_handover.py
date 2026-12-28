@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_core import VoiceKind
+from tools.app_log import AppLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -68,8 +69,8 @@ class MethodHandover:
                 if (path / sound / EvolutionRunFolder.FRONT_RUNNER).is_file():
                     return path / sound
             return None
-        except OSError:
-            return None
+        except OSError as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -80,8 +81,8 @@ class MethodHandover:
             model = StepFolder.s_Json(Path(folder) / MethodHandover.MODEL) or {}
             network = model.get("networks", {}).get("main", {})
             return tuple(float(time) for time in network.get("lookback_ms", ()))
-        except (AttributeError, TypeError, ValueError):
-            return ()
+        except (AttributeError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, ())
         finally:
             pass
 
@@ -158,8 +159,8 @@ class MethodHandover:
         """Return the facts about the best network of this program so far; empty without one."""
         try:
             return EvolutionRunFolder(self.__m_sound).m_read_status().get("facts") or {}
-        except Exception:
-            return {}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {})
         finally:
             pass
 

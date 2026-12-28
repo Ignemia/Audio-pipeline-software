@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 
@@ -46,8 +47,8 @@ class LikedTeacherStore:
         try:
             path = Path(folder) / LikedTeacherStore.SOURCE
             return hashlib.sha256(EvolutionRunFolder.s_Read(path)).hexdigest()[:16]
-        except OSError:
-            return ""
+        except OSError as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass
 
@@ -87,8 +88,8 @@ class LikedTeacherStore:
                 path.with_suffix(".json").unlink(missing_ok=True)
                 path.unlink(missing_ok=True)
             return len(files)
-        except OSError:
-            return 0
+        except OSError as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 
@@ -96,8 +97,8 @@ class LikedTeacherStore:
         """Return the marks of the GRUs liked for a runner in this round."""
         try:
             return sorted(path.stem for path in (self.__m_place() / name).glob("*.pt"))
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -116,7 +117,7 @@ class LikedTeacherStore:
                     return sorted(found, key=lambda entry: -float(entry["when"]))
             return []
         except (OSError, ValueError, KeyError) as exc:
-            print(f"liked GRUs cannot be read: {exc}", flush=True)
+            AppLog.s_Failed(exc, "liked GRUs cannot be read")
             return []
         finally:
             pass

@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.population_chart import PopulationChart
 from tools.vad_training.population_history import PopulationHistory
@@ -80,8 +81,8 @@ class PopulationView:
                 self.__m_on_pick(None, f"{self.__m_name} \u00b7 population", "")
                 return self.m_chart.m_show({}, message="No generation was kept yet")
             return self.m_pick(self.__m_row) if fresh or again else True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -97,8 +98,8 @@ class PopulationView:
                 self.__m_loader.start()
                 self.__m_loader.join(0.2)  # a run with a log needs nothing: show it at once
             return old
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -115,8 +116,8 @@ class PopulationView:
                 history.m_rows, self.__m_row, family, bool(self.m_only_mine.get()),
                 "No network is yours",
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -133,8 +134,8 @@ class PopulationView:
             title = f"{self.__m_name} \u00b7 generation {time:,}, network {key:,}"
             self.__m_on_pick(history.m_network(row), title, facts)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

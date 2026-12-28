@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.population_design import PopulationDesign
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -52,8 +53,8 @@ class DesignRow:
                 self.m_fields[name].delete(0, "end")
                 self.m_fields[name].insert(0, text)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -67,7 +68,7 @@ class DesignRow:
             self.m_fields[name].delete(0, "end")
             self.m_fields[name].insert(0, self.__m_shown[name])
             return False
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

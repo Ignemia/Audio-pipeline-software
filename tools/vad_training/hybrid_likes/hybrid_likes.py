@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.liked_network import LikedNetwork
 
 
@@ -31,8 +32,8 @@ class HybridLikes:
         """Return everything that has to survive a pause."""
         try:
             return self.__m_state
-        except Exception:
-            return {}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {})
         finally:
             pass
 
@@ -41,8 +42,8 @@ class HybridLikes:
         try:
             self.__m_state = dict(state)
             return bool(self.__m_state)
-        except (TypeError, ValueError):
-            return False
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -66,8 +67,8 @@ class HybridLikes:
         """End the preference; the network and its children live on if they are good enough."""
         try:
             return self.__m_state.pop(mark, None) is not None
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -75,8 +76,8 @@ class HybridLikes:
         """True for a liked network and its descendants."""
         try:
             return any(key in like["family"] for like in self.__m_state.values())
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -90,8 +91,8 @@ class HybridLikes:
                 "left": max((like["left"] for like in counting), default=0),
                 "family": len(set().union(*(like["family"] for like in likes))),
             }
-        except Exception:
-            return {"networks": 0, "left": 0, "family": 0}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {"networks": 0, "left": 0, "family": 0})
         finally:
             pass
 

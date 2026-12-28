@@ -3,6 +3,7 @@
 import random
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.pair_breeder import PairBreeder
 
 
@@ -36,8 +37,8 @@ class RandomPoolBreeder:
         try:
             setattr(self.__m_config, self.STATE, {"pool": set(keys), "left": self.GENERATIONS})
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -45,8 +46,8 @@ class RandomPoolBreeder:
         """Return the living networks that descend from random ones only."""
         try:
             return set(getattr(self.__m_config, self.STATE)["pool"])
-        except Exception:
-            return set()
+        except Exception as exc:
+            return AppLog.s_Handled(exc, set())
         finally:
             pass
 

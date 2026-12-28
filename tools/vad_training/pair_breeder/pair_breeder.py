@@ -5,6 +5,7 @@ import random
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.middle_size_breeder import MiddleSizeBreeder
@@ -89,8 +90,8 @@ class PairBreeder:
         try:
             many = len(genome.nodes) > K.MAX_NEURONS
             return many or Population_Trained_Values(genome) > K.MAX_TRAINED_VALUES
-        except Exception:
-            return True
+        except Exception as exc:
+            return AppLog.s_Handled(exc, True)
         finally:
             pass
 

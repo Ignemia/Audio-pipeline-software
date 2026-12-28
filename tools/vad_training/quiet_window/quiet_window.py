@@ -9,6 +9,8 @@ import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
+
 
 class QuietWindow:
     """Opens windows behind all others, without the keyboard or the mouse; programs get less time.
@@ -73,8 +75,8 @@ class QuietWindow:
                     QuietWindow.HELD.append((place, QuietWindow.s_Write(place, other or 0)))
                     return True
             return False
-        except (AttributeError, ImportError, OSError, ValueError):
-            return False
+        except (AttributeError, ImportError, OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -86,8 +88,8 @@ class QuietWindow:
                 return False
             QuietWindow.s_Write(*QuietWindow.HELD.pop())
             return True
-        except (AttributeError, OSError, ValueError):
-            return False
+        except (AttributeError, OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -113,8 +115,8 @@ class QuietWindow:
                     names, slots = names + 8, slots + 8
                 table += 20
             return 0
-        except (OSError, ValueError):
-            return 0
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, 0)
         finally:
             pass
 

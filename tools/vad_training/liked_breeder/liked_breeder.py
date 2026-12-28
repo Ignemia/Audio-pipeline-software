@@ -5,6 +5,7 @@ import random
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.child_mutation import ChildMutation
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.pair_breeder import PairBreeder
@@ -102,8 +103,8 @@ class LikedBreeder:
         """Return True when a like has influenced this run and was not taken back."""
         try:
             return bool(self.__m_state())
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -112,8 +113,8 @@ class LikedBreeder:
         try:
             return any(key in like["family"] and like["liked"]
                        for like in self.__m_state().values())
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -127,8 +128,8 @@ class LikedBreeder:
                 "left": max((like["left"] for like in counting), default=0),
                 "family": len(set().union(*(like["family"] for like in likes))),
             }
-        except Exception:
-            return {"networks": 0, "left": 0, "family": 0}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {"networks": 0, "left": 0, "family": 0})
         finally:
             pass
 

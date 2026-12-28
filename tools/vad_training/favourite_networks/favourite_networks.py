@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_nodes.formant_vad import LookbackInputs
+from tools.app_log import AppLog
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.liked_network import LikedNetwork
@@ -88,8 +89,8 @@ class FavouriteNetworks:
         """Return the marks of all favourites of a sound."""
         try:
             return {path.stem for path in (self.__m_root / column).glob(f"*{self.KEPT}")}
-        except OSError:
-            return set()
+        except OSError as exc:
+            return AppLog.s_Expected(exc, set())
         finally:
             pass
 
@@ -103,10 +104,10 @@ class FavouriteNetworks:
                     liked = pickle.loads(EvolutionRunFolder.s_Read(path))
                     found.append((path.stat().st_mtime, liked.m_mark, liked))
                 except (OSError, pickle.UnpicklingError, EOFError, AttributeError) as exc:
-                    print(f"a favourite cannot be read: {path.name}: {exc}", flush=True)
+                    AppLog.s_Failed(exc, f"a favourite cannot be read: {path.name}")
             return [liked for *_, liked in sorted(found, key=lambda one: one[:2], reverse=True)]
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -162,7 +163,7 @@ class FavouriteNetworks:
                     count += int(link.m_send_command(link.LIKE, fitted))
             return count
         except Exception as exc:
-            print(f"the favourites were not handed over: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the favourites were not handed over")
             return 0
         finally:
             pass

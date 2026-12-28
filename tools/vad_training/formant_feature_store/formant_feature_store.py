@@ -7,6 +7,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import LookbackInputs
+from tools.app_log import AppLog
 from tools.vad_training.formant_feature_store.utils import (
     Formant_Build_Scene,
     Formant_Init_Worker,
@@ -68,6 +69,7 @@ class FormantFeatureStore:
             )
             return ServiceResult.s_Ok(str(path), f"{scenes} scenes")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Feature build failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -108,6 +110,7 @@ class FormantFeatureStore:
             data = (self.m_extend(parts[0]), parts[1], parts[2])
             return ServiceResult.s_Ok(data, str(path))
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Feature load failed: {exc}", StatusCode.ERROR)
         finally:
             pass

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.app_log import AppLog
 from tools.vad_training.candidate_log import CandidateLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_translator.utils import Translator_Pattern
@@ -120,6 +121,7 @@ class GruGenerationTrainer:
                 self.__m_copy(torch, str(result.m_get_data()), sound)
             return result
         except Exception as exc:
+            AppLog.s_Failed(exc)
             for line in self.__m_lines:
                 line.m_close()
             return ServiceResult.s_Err(f"GRU training failed: {exc}", StatusCode.ERROR)
@@ -194,7 +196,7 @@ class GruGenerationTrainer:
             copy = folder / ChampionSeeder.COPY
             return EvolutionRunFolder.s_Write(copy, pickle.dumps((1.0, genome))).is_file()
         except Exception as exc:
-            print(f"the small GRU could not be copied: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the small GRU could not be copied")
             return False
         finally:
             pass

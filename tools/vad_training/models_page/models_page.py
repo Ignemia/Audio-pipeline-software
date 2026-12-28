@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.drawn_network import DrawnNetwork
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -82,8 +83,7 @@ class ModelsPage:
             self.m_frame.grid_columnconfigure(1, weight=1)
             self.m_frame.grid_rowconfigure(1, weight=1)
             self.__m_cards: dict[str, ModelCard] = Models_Cards(
-                self.__m_ui, self.m_frame, self.m_open, self.m_first
-            )
+                self.__m_ui, self.m_frame, self.m_open, self.m_first)
             left = Models_Panel(self.__m_ui, self.m_frame, 0, (0, 10), 290)
             self.__m_trainings: PickList = PickList(
                 left, (("Training", 126), ("Method", 58), ("Points", 58)), self.m_pick)
@@ -109,8 +109,8 @@ class ModelsPage:
         try:
             GpuPriority(self.__m_special.m_root).m_toggle(column)
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -146,8 +146,8 @@ class ModelsPage:
             self.__m_forget()
             self.__m_charts.m_leave(self.PROGRESS)
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -160,8 +160,8 @@ class ModelsPage:
             if self.__m_switch.get() != whose:
                 self.__m_switch.set(whose)
             return self.__m_charts.m_place(self.__m_is_gru())
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -169,8 +169,8 @@ class ModelsPage:
         """True when the shown training made GRUs, which have no evolved population."""
         try:
             return self.__m_entry is not None and self.__m_entry["method"] == T.METHODS["gru"][0]
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -180,8 +180,8 @@ class ModelsPage:
             self.m_column, self.__m_picked = column, key or self.NEWEST
             self.__m_forget()
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -191,8 +191,8 @@ class ModelsPage:
             self.__m_picked = key
             self.__m_forget()
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -213,8 +213,8 @@ class ModelsPage:
             if name == self.POPULATION:
                 self.__m_forget()
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -230,8 +230,8 @@ class ModelsPage:
             self.__m_charts.m_leave(self.WINNERS)
             self.__m_lists.m_table.m_select(index)
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -296,8 +296,8 @@ class ModelsPage:
             else:
                 self.__m_charts.m_grus.m_show(Path(entry["folder"]), self.__m_drawn is None)
             return self.__m_draw(entry, row)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -398,8 +398,8 @@ class ModelsPage:
             return self.__m_drawing.m_measure(
                 self.m_column, self.__m_entry, genome, PopulationView.GONE if facts else "",
                 self.__m_charts.m_crowd.m_size())
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -408,8 +408,8 @@ class ModelsPage:
         try:
             self.__m_drawing.m_say(title, facts)
             return self.__m_drawing.m_measure(self.m_column, self.__m_entry, network)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -424,8 +424,8 @@ class ModelsPage:
             self.__m_favourite = None
             self.__m_charts.m_leave(self.PROGRESS)
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -455,8 +455,8 @@ class ModelsPage:
             mark = self.__m_favourite.m_mark if self.__m_favourite else ""
             self.__m_like.m_refresh()
             return self.__m_lists.m_favourites.m_show(self.m_column, mark)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -467,8 +467,8 @@ class ModelsPage:
             self.__m_charts.m_leave(self.PROGRESS)
             self.__m_favourite = liked
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -494,7 +494,7 @@ class ModelsPage:
             self.__m_generation, self.__m_batch, self.__m_drawn = -1, None, None
             self.__m_favourite = None
             return self.__m_lists.m_batches.m_clear()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

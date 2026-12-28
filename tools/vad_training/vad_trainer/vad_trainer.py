@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.app_log import AppLog
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_dataset import VadDataset
@@ -105,6 +106,7 @@ class VadTrainer:
                 str(path), f"best {kind} loss {best[1]:.4f}, {skipped} items skipped"
             )
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Training failed: {exc}", StatusCode.ERROR)
         finally:
             pass

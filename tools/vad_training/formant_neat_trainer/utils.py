@@ -13,6 +13,7 @@ import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
+from tools.app_log import AppLog
 from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import Champion_Vary
@@ -307,13 +308,15 @@ def Formant_Read_Best(folder: Path, runner: str, model: str) -> tuple[tuple[floa
 def Formant_Tell(record: dict[str, Any]) -> bool:
     """Write a line about a generation into the log."""
     try:
+        AppLog.s_Info("generation", **{key: value for key, value in record.items()
+                                       if isinstance(value, bool | int | float | str)})
         print(
             f"generation {int(record['generation']):4d}  batch loss {record['batch_loss']:.3f}  "
             f"dev loss {record['dev_loss']:.3f}  best {record['best_dev_loss']:.3f}  "
             f"nodes {int(record['nodes'])}  {record['seconds']:.1f} s", flush=True)
         return True
-    except (KeyError, TypeError, ValueError):
-        return False
+    except (KeyError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, False)
     finally:
         pass
 
@@ -450,8 +453,8 @@ def Formant_Activation_Auc(outputs: np.ndarray, labels: np.ndarray) -> float:
         ranks = Rating_Apart(outputs[:, burn:, N.OPEN], labels[:, burn:].astype(np.int8))
         known = [rank for rank in ranks if rank is not None]
         return sum(known) / len(known) if known else float("nan")
-    except Exception:
-        return float("nan")
+    except Exception as exc:
+        return AppLog.s_Handled(exc, float("nan"))
     finally:
         pass
 
@@ -487,7 +490,7 @@ def Formant_Restore(restore: Callable[[str], Any], newest: Path) -> Any:
             try:
                 return restore(str(path))
             except Exception as exc:
-                print(f"{path.name} cannot be read, trying an earlier one: {exc}", flush=True)
+                AppLog.s_Failed(exc, f"{path.name} cannot be read, trying an earlier one")
         raise RuntimeError("no checkpoint of this run can be read")
     except Exception:
         raise

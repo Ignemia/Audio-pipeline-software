@@ -5,6 +5,7 @@ from typing import Any
 
 from src.dsp_math import FormantBandConstants
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import Population_Node_Layers
@@ -144,8 +145,8 @@ def Network_Useful(view: dict[str, Any]) -> set[int]:
             useful |= more
             grown = bool(more)
         return useful
-    except Exception:
-        return set()
+    except Exception as exc:
+        return AppLog.s_Handled(exc, set())
     finally:
         pass
 
@@ -157,8 +158,8 @@ def Network_Trim(view: dict[str, Any]) -> dict[str, Any]:
         nodes = [n for n in view["nodes"] if n["id"] < N.OUTPUT_COUNT or n["id"] in useful]
         links = [link for link in view["links"] if link["target"] in useful]
         return {**view, "nodes": nodes, "links": links}
-    except Exception:
-        return view
+    except Exception as exc:
+        return AppLog.s_Handled(exc, view)
     finally:
         pass
 
@@ -194,8 +195,8 @@ def Network_Levels(view: dict[str, Any]) -> dict[int, int]:
                 if rank[target] > rank[source]:  # otherwise the link closes a loop
                     levels[target] = max(levels[target], levels[source] + 1)
         return levels
-    except Exception:
-        return {}
+    except Exception as exc:
+        return AppLog.s_Handled(exc, {})
     finally:
         pass
 
@@ -236,8 +237,8 @@ def Network_Within(view: dict[str, Any], levels: dict[int, int]) -> set[tuple[in
             if layer[link["source"]] == layer[link["target"]]
             and levels.get(link["source"], 0) != levels.get(link["target"], 0)
         }
-    except Exception:
-        return set()
+    except Exception as exc:
+        return AppLog.s_Handled(exc, set())
     finally:
         pass
 
@@ -346,8 +347,8 @@ def Network_Curve(
                  a * y1 + b * controls[0][1] + c * controls[1][1] + d * y2)
             )
         return points
-    except Exception:
-        return [start, end]
+    except Exception as exc:
+        return AppLog.s_Handled(exc, [start, end])
     finally:
         pass
 

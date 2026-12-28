@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.neuron_price import NeuronPrice
@@ -139,7 +140,7 @@ class RuleExtras:
                 priority if priority in RuleExtras.METRICS else "", bool(raw.get("lower", False)),
                 float(raw.get("weight", 0.0)),
                 None if whole is None else PointScheme.s_FromDict(whole))
-        except (AttributeError, TypeError, ValueError):
-            return RuleExtras()
+        except (AttributeError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, RuleExtras())
         finally:
             pass

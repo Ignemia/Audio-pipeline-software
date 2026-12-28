@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.population_design import PopulationDesign
 
@@ -157,8 +158,8 @@ class FirstPopulation:
                                       for name in FirstPopulation.SIZES if name in raw}
             designs = tuple(PopulationDesign.s_FromDict(one) for one in raw.get("designs", ()))
             return FirstPopulation(**values, m_designs=designs)
-        except (AttributeError, TypeError, ValueError):
-            return FirstPopulation()
+        except (AttributeError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, FirstPopulation())
         finally:
             pass
 
@@ -180,7 +181,7 @@ class FirstPopulation:
             if not path.is_file():
                 return None
             return FirstPopulation.s_FromDict(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            return None
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass

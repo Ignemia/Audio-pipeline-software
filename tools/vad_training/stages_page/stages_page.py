@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.program_library import ProgramLibrary
 from tools.vad_training.program_step import ProgramStep
@@ -59,8 +60,8 @@ class StagesPage:
                 return now
             name = str(self.__m_memory.m_get(self.PROGRAM, ProgramLibrary.STANDARD))
             return self.__m_library.m_load(name)
-        except ValueError:
-            return ProgramLibrary.s_Standard(ProgramLibrary.STANDARD)
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, ProgramLibrary.s_Standard(ProgramLibrary.STANDARD))
         finally:
             pass
 
@@ -153,8 +154,8 @@ class StagesPage:
         try:
             now = self.__m_round.m_program()
             return now is not None and now.m_to_dict() == self.__m_program.m_to_dict()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -179,7 +180,7 @@ class StagesPage:
             self.m_refresh()
             return ""
         except Exception as exc:
-            return f"This cannot be changed: {exc}"
+            return AppLog.s_Handled(exc, f"This cannot be changed: {exc}")
         finally:
             pass
 
@@ -220,7 +221,7 @@ class StagesPage:
             self.__m_memory.m_set(self.PROGRAM, program.m_name)
             return ""
         except ValueError as exc:
-            return str(exc)
+            return AppLog.s_Handled(exc, str(exc))
         finally:
             pass
 
@@ -242,8 +243,8 @@ class StagesPage:
                 self.__m_picked = before
                 return False
             return True
-        except (IndexError, KeyError, ValueError):
-            return False
+        except (IndexError, KeyError, ValueError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -286,8 +287,8 @@ class StagesPage:
                 self.__m_picked = before
                 return False
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -304,6 +305,7 @@ class StagesPage:
             self.__m_memory.m_set(self.PROGRAM, name)
             return self.m_refresh()
         except ValueError as exc:
+            AppLog.s_Expected(exc, None)
             self.__m_on_message(f"'{name}' cannot be opened: {exc}")
             return False
         finally:
@@ -322,6 +324,7 @@ class StagesPage:
             self.__m_on_message(f"Saved as '{made.m_name}'.")
             return self.m_refresh()
         except (OSError, ValueError) as exc:
+            AppLog.s_Expected(exc, None)
             self.__m_on_message(str(exc))
             return False
         finally:
@@ -337,6 +340,7 @@ class StagesPage:
             self.m_refresh()
             return not problem
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.__m_on_message(f"Could not start: {exc}")
             return False
         finally:
@@ -349,8 +353,8 @@ class StagesPage:
             states = [row["state"] for steps in rows for row in steps.values()]
             begun = any(state != SpecialistRound.WAITING for state in states)
             return begun and not self.__m_round.m_is_complete(), begun
-        except Exception:
-            return False, False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, (False, False))
         finally:
             pass
 
@@ -370,8 +374,8 @@ class StagesPage:
                     text = f"Stage {first + 1} of {len(rows)} \u00b7 at least {least} left"
             self.__m_time.configure(text=text)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -381,8 +385,8 @@ class StagesPage:
         try:
             hours, rest = divmod(round(minutes), 60)
             return f"{hours} h {rest} min" if hours else f"{rest} min"
-        except Exception:
-            return ""
+        except Exception as exc:
+            return AppLog.s_Handled(exc, "")
         finally:
             pass
 
@@ -401,6 +405,7 @@ class StagesPage:
             return self.__m_editor.m_show(self.__m_program, self.__m_picked,
                                           row["values"] if row else None)
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.__m_on_message(f"Could not read the specialists: {exc}")
             return False
         finally:

@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.general_page import GeneralPage
 from tools.vad_training.gpu_priority import GpuPriority
@@ -65,8 +66,8 @@ class SettingsState:
         """Return what a file holds; None without one."""
         try:
             return EvolutionRunFolder.s_Read(self.__m_root / name)
-        except FileNotFoundError:
-            return None
+        except FileNotFoundError as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -126,7 +127,7 @@ class SettingsState:
             general.m_restore()
             return ""
         except (OSError, ValueError) as exc:
-            return f"This cannot be stored: {exc}"
+            return AppLog.s_Handled(exc, f"This cannot be stored: {exc}")
         finally:
             pass
 

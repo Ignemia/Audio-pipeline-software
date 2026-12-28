@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evaluation_change import EvaluationChange
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -83,8 +84,8 @@ class SpecialistRound:
         try:
             path = self.m_root / EvolutionRunStore.PHASES_FILE
             return self.m_root / f"round{self.__m_own.m_get_round()}" if path.is_file() else None
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -93,8 +94,8 @@ class SpecialistRound:
         try:
             folder = self.m_folder()
             return None if folder is None else StepFolder.s_Program(folder)
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -106,8 +107,8 @@ class SpecialistRound:
                 return set()
             return {sound for sound in TrainingProgram.SOUNDS
                     if MethodHandover.s_Find(folder, sound) is not None}
-        except Exception:
-            return set()
+        except Exception as exc:
+            return AppLog.s_Handled(exc, set())
         finally:
             pass
 
@@ -133,8 +134,8 @@ class SpecialistRound:
                 {column: self.__m_row(progress, stage, column, step) for column, step in steps}
                 for stage, steps in enumerate(program.m_stages(), 1)
             ]
-        except (OSError, RuntimeError, ValueError):
-            return []
+        except (OSError, RuntimeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -199,8 +200,8 @@ class SpecialistRound:
         try:
             progress = self.m_progress()
             return progress is not None and progress.m_is_complete()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -210,8 +211,8 @@ class SpecialistRound:
             state = Queue_Read(self.m_root / TrainingRunQueue.STATE_FILE)
             silent = time.time() - float(state.get("updated", 0.0))
             return silent < TrainingRunQueue.ALIVE_SECONDS
-        except (TypeError, ValueError):
-            return False
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -240,7 +241,7 @@ class SpecialistRound:
                 return "No program was started yet."
             return ProgramChange.s_Try(folder, now, program, self.m_known())
         except Exception as exc:
-            return f"The program was not changed: {exc}"
+            return AppLog.s_Handled(exc, f"The program was not changed: {exc}")
         finally:
             pass
 
@@ -279,7 +280,7 @@ class SpecialistRound:
                             self.__m_repo, log)
             return ""
         except Exception as exc:
-            return f"Could not start: {exc}"
+            return AppLog.s_Handled(exc, f"Could not start: {exc}")
         finally:
             pass
 
@@ -293,8 +294,8 @@ class SpecialistRound:
             for run in self.__m_active.values():  # also one that has not written anything yet
                 run.kill()
             return True
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -349,7 +350,7 @@ class SpecialistRound:
                     self.__m_begin(due)
                 time.sleep(TrainingRunQueue.CHECK_SECONDS)
         except Exception as exc:
-            print(f"the specialists failed: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the specialists failed")
             return 1
         finally:
             if mine:
@@ -362,10 +363,10 @@ class SpecialistRound:
         """
         try:
             for name in [name for name, run in self.__m_active.items() if run.poll() is not None]:
-                del self.__m_active[name]
-                home = StepFolder(Path(name))
+                code, home = self.__m_active.pop(name).poll(), StepFolder(Path(name))
                 if home.m_done() is not None:
                     continue
+                AppLog.s_Warning("ended before its step was complete", training=name, code=code)
                 Queue_Close(home.m_path)
                 for part in (SoundTrainer.SMALL, NetworkAssembler.GRU):
                     if (home.m_path / part).is_dir():
@@ -471,7 +472,7 @@ class SpecialistRound:
                   flush=True)
             return True
         except Exception as exc:
-            print(f"{home.m_column}, {home.m_name()} could not start: {exc}", flush=True)
+            AppLog.s_Failed(exc, f"{home.m_column}, {home.m_name()} could not start")
             return False
         finally:
             pass
@@ -490,7 +491,7 @@ class SpecialistRound:
             print(done.m_get_message(), flush=True)
             return 1 if done.m_is_err() else 0
         except Exception as exc:
-            print(f"the step failed: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the step failed")
             EvolutionRunFolder(Path(folder)).m_write_status(state="failed")
             return 1
         finally:

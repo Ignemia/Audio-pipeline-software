@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.split_sliders.utils import Split_Fit, Split_Move, Split_Round
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -169,8 +170,8 @@ class SplitSliders:
             self.__m_given = dict(values)
             fitted = Split_Fit(values, self.__m_total, self.__m_limits)
             return self.__m_draw(Split_Round(fitted, self.__m_step, self.__m_limits))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -180,8 +181,8 @@ class SplitSliders:
             self.m_locked.symmetric_difference_update({name})
             self.__m_say("")
             return self.__m_paint(name)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -196,8 +197,8 @@ class SplitSliders:
             self.__m_say("" if free else self.STUCK)
             return self.__m_draw(Split_Move(
                 self.__m_start, name, float(value), held, self.__m_step, self.__m_limits))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -211,7 +212,7 @@ class SplitSliders:
             if problem:
                 self.__m_draw(before)
             return not self.__m_say(problem)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

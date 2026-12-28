@@ -4,6 +4,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.chance_breeder import ChanceBreeder
 from tools.vad_training.neuron_price import NeuronPrice
 from tools.vad_training.training_rating import TrainingRating
@@ -49,8 +50,8 @@ class QualityAtCost:
             if quality is None or price is None:
                 return None
             return quality / max(QualityAtCost.LEAST, price)
-        except TypeError:
-            return None
+        except TypeError as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 

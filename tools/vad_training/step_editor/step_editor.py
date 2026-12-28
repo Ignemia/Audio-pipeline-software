@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -129,8 +130,8 @@ class StepEditor:
                 else:
                     card[0].grid_remove()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -243,8 +244,8 @@ class StepEditor:
             else:
                 self.__m_remove.grid()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -396,7 +397,7 @@ class StepEditor:
         try:
             return self.__m_on_change(self.m_changed(name, value))
         except ValueError as exc:
-            return str(exc)
+            return AppLog.s_Expected(exc, str(exc))
         finally:
             pass
 
@@ -410,7 +411,7 @@ class StepEditor:
                 m_others=round(counts["others"] / StepGoals.MOST, 6))
             return self.__m_on_change(made)
         except (KeyError, ValueError) as exc:
-            return str(exc)
+            return AppLog.s_Expected(exc, str(exc))
         finally:
             pass
 
@@ -435,7 +436,7 @@ class StepEditor:
             problem = self.__m_on_change(made)
             self.m_sheets[1].m_problem.configure(text=problem)
             return not problem
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

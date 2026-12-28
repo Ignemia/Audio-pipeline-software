@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_gradient_trainer.utils import Formant_Gru_View
 from tools.vad_training.gru_child import GruChild
@@ -47,7 +48,7 @@ class CandidateLog:
                 EvolutionRunFolder.s_Write(path, json.dumps({**view, **note}).encode("utf-8"))
             return True
         except Exception as exc:  # the training is worth more than its log
-            print(f"generation {generation} was not kept: {exc}", flush=True)
+            AppLog.s_Failed(exc, f"generation {generation} was not kept")
             return False
         finally:
             pass
@@ -77,10 +78,11 @@ class CandidateLog:
                     values = path.with_suffix(self.VALUES)
                     found.append({**json.loads(EvolutionRunFolder.s_Read(path)),
                                   self.HOME: str(values) if values.is_file() else ""})
-                except (OSError, ValueError):
+                except (OSError, ValueError) as exc:
+                    AppLog.s_Expected(exc, None)
                     continue  # just being written
             return found
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass

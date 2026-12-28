@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -47,8 +48,8 @@ class VadAugmenter:
             if rng.random() < 0.2:
                 x = np.clip(x * 10.0 ** (rng.uniform(0.0, K.CLIP_DB_MAX) / 20.0), -1.0, 1.0)
             return np.clip(x, -1.0, 1.0).astype(np.float32)
-        except Exception:
-            return clean.astype(np.float32)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, clean.astype(np.float32))
         finally:
             pass
 
@@ -71,8 +72,8 @@ class VadAugmenter:
             p_x = float(np.mean(x**2)) + self.POWER_FLOOR
             p_n = float(np.mean(tiled**2)) + self.POWER_FLOOR
             return x + tiled * np.sqrt(p_x / (p_n * 10.0 ** (snr_db / 10.0)))
-        except Exception:
-            return x
+        except Exception as exc:
+            return AppLog.s_Handled(exc, x)
         finally:
             pass
 
@@ -91,8 +92,8 @@ class VadAugmenter:
             wet = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(rir, size), size)[: x.shape[0]]
             scale = (np.mean(x**2) + self.POWER_FLOOR) / (np.mean(wet**2) + self.POWER_FLOOR)
             return wet * np.sqrt(scale)
-        except Exception:
-            return x
+        except Exception as exc:
+            return AppLog.s_Handled(exc, x)
         finally:
             pass
 
@@ -103,8 +104,8 @@ class VadAugmenter:
             freqs = np.fft.rfftfreq(x.shape[0], 1.0 / K.SAMPLE_RATE)
             spec[freqs > cutoff_hz] = 0.0
             return np.fft.irfft(spec, x.shape[0])
-        except Exception:
-            return x
+        except Exception as exc:
+            return AppLog.s_Handled(exc, x)
         finally:
             pass
 
@@ -121,8 +122,8 @@ class VadAugmenter:
                 burst = rng.standard_normal(length) * np.exp(-np.arange(length) / (length / 4.0))
                 out[at : at + length] += burst * peak * rng.uniform(0.2, 1.0)
             return out
-        except Exception:
-            return x
+        except Exception as exc:
+            return AppLog.s_Handled(exc, x)
         finally:
             pass
 
@@ -133,8 +134,8 @@ class VadAugmenter:
             factor = 2.0 ** (float(np.clip(semitones, -limit, limit)) / 12.0)
             src = np.arange(0.0, clean.shape[0] - 1.0, factor)
             return np.interp(src, np.arange(clean.shape[0]), clean).astype(np.float32)
-        except Exception:
-            return clean
+        except Exception as exc:
+            return AppLog.s_Handled(exc, clean)
         finally:
             pass
 
@@ -151,7 +152,7 @@ class VadAugmenter:
             shaped = noise / (np.max(np.abs(noise)) + self.POWER_FLOOR) * env
             peak = float(np.max(np.abs(shaped))) + self.POWER_FLOOR
             return (shaped * (float(np.max(np.abs(x))) / peak) * 0.3).astype(np.float32)
-        except Exception:
-            return clean
+        except Exception as exc:
+            return AppLog.s_Handled(exc, clean)
         finally:
             pass

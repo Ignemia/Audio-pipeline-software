@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate import VadBackendId, VadRunnerFactory
+from tools.app_log import AppLog
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -54,6 +55,7 @@ class TeacherLabeler:
             index = np.clip((centers // hop).astype(np.int64), 0, decisions.shape[0] - 1)
             return ServiceResult.s_Ok(decisions[index], "teacher labels")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Teacher labelling failed: {exc}", StatusCode.ERROR)
         finally:
             pass

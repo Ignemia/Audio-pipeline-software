@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 
 
@@ -200,8 +201,8 @@ class TrainingSettings:
         """True for the run of a method whose settings cannot be changed."""
         try:
             return name.endswith(TrainingSettings.CONTROL)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -226,8 +227,8 @@ class TrainingSettings:
                     values = TrainingSettings.c_Current(values, name)
                 settings.m_change(values)
             return settings
-        except (OSError, ValueError, TypeError, AttributeError):
-            return TrainingSettings(kind)
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            return AppLog.s_Expected(exc, TrainingSettings(kind))
         finally:
             pass
 
@@ -247,8 +248,8 @@ class TrainingSettings:
             elif float(values.get("steps", 1)) < 1:
                 outdated = {"steps"}  # 0 meant "until the time is up"
             return {key: value for key, value in values.items() if key not in outdated}
-        except (TypeError, ValueError):
-            return values
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, values)
         finally:
             pass
 
@@ -263,13 +264,15 @@ class TrainingSettings:
             if path.is_file():
                 try:
                     stored = dict(json.loads(path.read_text(encoding="utf-8")))
-                except ValueError:
+                except ValueError as exc:
+                    AppLog.s_Expected(exc, None)
                     stored = {}
             stored[name or self.m_kind] = self.__m_values
+            AppLog.s_Debug("settings stored", file=str(path), name=name or self.m_kind)
             EvolutionRunFolder.s_Write(path, json.dumps(stored, indent=1).encode("utf-8"))
             return True
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -309,8 +312,8 @@ class TrainingSettings:
         """Return every value by name."""
         try:
             return dict(self.__m_values)
-        except Exception:
-            return {}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {})
         finally:
             pass
 

@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.network_shape import NetworkShape
 from tools.vad_training.run_activity import RunActivity
@@ -116,7 +117,7 @@ class HybridTraits:
             self.__m_settle(changed)
             return children
         except Exception as exc:  # a training goes on without them
-            print(f"traits were not passed on: {exc}", flush=True)
+            AppLog.s_Failed(exc, "traits were not passed on")
             return children
         finally:
             pass

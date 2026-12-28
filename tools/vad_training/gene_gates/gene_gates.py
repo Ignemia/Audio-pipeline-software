@@ -3,6 +3,8 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
+
 
 class GeneGates:
     """A link has three strengths: to the value, to the hold gate and to the reset gate.
@@ -23,8 +25,8 @@ class GeneGates:
         """Return a link's hold and reset weights."""
         try:
             return getattr(link, GeneGates.HOLD, 0.0), getattr(link, GeneGates.RESET, 0.0)
-        except Exception:
-            return 0.0, 0.0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, (0.0, 0.0))
         finally:
             pass
 
@@ -46,8 +48,8 @@ class GeneGates:
         """Return how far a neuron's reset gate is open by itself."""
         try:
             return float(getattr(node, GeneGates.RESET_BIAS, GeneGates.OPEN))
-        except Exception:
-            return GeneGates.OPEN
+        except Exception as exc:
+            return AppLog.s_Handled(exc, GeneGates.OPEN)
         finally:
             pass
 
@@ -59,8 +61,8 @@ class GeneGates:
             if not hold and not reset:
                 return 1
             return (link.weight != 0.0) + (hold != 0.0) + (reset != 0.0)
-        except Exception:
-            return 1
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 1)
         finally:
             pass
 

@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.liked_network import LikedNetwork
 
 
@@ -145,7 +146,7 @@ class RoundParents:
             loaded = pickle.loads(path.read_bytes()) if path.is_file() else None
             return loaded if isinstance(loaded, RoundParents) else RoundParents()
         except Exception as exc:
-            print(f"the networks of the last round cannot be read: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the networks of the last round cannot be read")
             return RoundParents()
         finally:
             pass

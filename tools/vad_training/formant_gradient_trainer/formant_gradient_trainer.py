@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.app_log import AppLog
 from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.champion_seeder.utils import Champion_Grow_Gru, Champion_Vary_Gru
@@ -98,8 +99,8 @@ class FormantGradientTrainer:
         """Return the number at the end of a run's folder name."""
         try:
             return int("".join(filter(str.isdigit, Path(folder).name)) or 0)
-        except ValueError:
-            return 0
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, 0)
         finally:
             pass
 
@@ -107,8 +108,8 @@ class FormantGradientTrainer:
         """Return one record per dev check."""
         try:
             return list(self.__m_history)
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -121,10 +122,8 @@ class FormantGradientTrainer:
                     StatusCode.INVALID_PARAMETER,
                 )
             if (self.__m_folder / self.HISTORY).is_file():
-                return ServiceResult.s_Err(
-                    f"{self.__m_folder} already holds a run: choose another folder",
-                    StatusCode.INVALID_PARAMETER,
-                )
+                return ServiceResult.s_Err(f"{self.__m_folder} already holds a run: choose "
+                                           "another folder", StatusCode.INVALID_PARAMETER)
             torch = TorchModuleHost().m_require("torch")
             self.m_open(torch, FormantTensorData(self.__m_store, torch), seed)
             for number in range(1, self.m_generations() + 1):
@@ -135,6 +134,7 @@ class FormantGradientTrainer:
                     self.m_step()
             return self.m_close()
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"Gradient training failed: {exc}", StatusCode.ERROR)
         finally:
@@ -197,8 +197,8 @@ class FormantGradientTrainer:
         """Return the lowest error of the whole run."""
         try:
             return self.__m_best
-        except Exception:
-            return float("inf")
+        except Exception as exc:
+            return AppLog.s_Handled(exc, float("inf"))
         finally:
             pass
 
@@ -276,6 +276,7 @@ class FormantGradientTrainer:
                     f"{self.__m_step} steps")
             return ServiceResult.s_Ok(self.__m_path, text)
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Training cannot be finished: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -284,8 +285,8 @@ class FormantGradientTrainer:
         """Return commands for the whole family that arrived with this run."""
         try:
             return self.__m_link.m_take_later()
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -443,8 +444,7 @@ class FormantGradientTrainer:
                 version, strength = self.__m_watch.m_back()
                 stack.m_load(Champion_Vary_Gru(self.__m_torch, version, strength))
                 self.__m_optimiser = self.__m_torch.optim.AdamW(
-                    stack.m_parameters(), weight_decay=self.DECAY
-                )
+                    stack.m_parameters(), weight_decay=self.DECAY)
                 self.__m_turned = self.__m_step
                 print(f"{self.m_name}, setback {self.__m_watch.m_get_count()}: back to an earlier "
                       f"version, changed by {100.0 * strength:.0f} %", flush=True)

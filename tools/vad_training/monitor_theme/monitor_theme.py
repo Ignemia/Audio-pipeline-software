@@ -3,6 +3,8 @@
 from tkinter import ttk
 from typing import Any
 
+from tools.app_log import AppLog
+
 
 class MonitorTheme:
     """One place for how the window looks (values from frontend/shared tokens.styl)."""
@@ -44,8 +46,8 @@ class MonitorTheme:
         """Return a font for customtkinter widgets."""
         try:
             return (MonitorTheme.FONT, size, "bold" if bold else "normal")
-        except Exception:
-            return ("Segoe UI", 13, "normal")
+        except Exception as exc:
+            return AppLog.s_Handled(exc, ("Segoe UI", 13, "normal"))
         finally:
             pass
 
@@ -72,7 +74,7 @@ class MonitorTheme:
             )
             style.layout("Monitor.Treeview", [("Treeview.treearea", {"sticky": "nswe"})])
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

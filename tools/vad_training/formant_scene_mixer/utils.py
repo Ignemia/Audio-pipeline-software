@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import fftconvolve, resample_poly
 
+from tools.app_log import AppLog
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.speaker_band_labeler import SpeakerBandLabeler
@@ -98,8 +99,8 @@ def Formant_Rms(audio: np.ndarray) -> float:
     """Return the RMS level with a tiny floor."""
     try:
         return float(np.sqrt(np.mean(audio**2) + 1e-12))
-    except Exception:
-        return 1e-6
+    except Exception as exc:
+        return AppLog.s_Handled(exc, 1e-6)
     finally:
         pass
 
@@ -171,7 +172,7 @@ def Formant_Apply_Room(audio: np.ndarray, response: np.ndarray) -> np.ndarray:
         if wet.shape[0] < audio.shape[0]:
             wet = np.pad(wet, (0, audio.shape[0] - wet.shape[0]))
         return (wet * (Formant_Rms(audio) / Formant_Rms(wet))).astype(np.float32)
-    except Exception:
-        return audio
+    except Exception as exc:
+        return AppLog.s_Handled(exc, audio)
     finally:
         pass

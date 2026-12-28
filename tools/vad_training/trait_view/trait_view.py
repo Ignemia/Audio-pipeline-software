@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.pick_list import PickList
 from tools.vad_training.shown_schemes import ShownSchemes
@@ -92,8 +93,8 @@ class TraitView:
             self.m_side.set(side)
             self.__m_drop_pick()
             return self.m_draw()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -120,8 +121,8 @@ class TraitView:
                     self.__m_drop_pick()
             self.__m_column, self.__m_origin = column, (sound, place)
             return self.m_draw()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -149,8 +150,8 @@ class TraitView:
                 "good" if line["trait"].m_effect > 0.0 else "bad")
                 for own, line in self.__m_lines.items()], self.__m_picked)
             return self.__m_tell()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -203,8 +204,8 @@ class TraitView:
                 self.m_frame.after_cancel(self.__m_later)
             self.__m_later = self.m_frame.after(self.WAIT_MS, self.m_save)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -223,6 +224,7 @@ class TraitView:
             self.__m_on_change()
             return True
         except (ValueError, OSError) as exc:
+            AppLog.s_Expected(exc, None)
             self.__m_tell(str(exc))
             return False
         finally:
@@ -237,6 +239,7 @@ class TraitView:
             self.__m_on_change()
             return gone
         except OSError as exc:
+            AppLog.s_Expected(exc, None)
             self.__m_tell(str(exc))
             return False
         finally:

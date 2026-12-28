@@ -8,6 +8,7 @@ import numpy as np
 
 from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork, SpeechNetworkWeights
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import Formant_Band_Targets
@@ -55,8 +56,8 @@ class RunMeasurer:
                     link = EvolutionRunFolder(Path(folder))
                     count += int(link.m_write_status(facts=fresh))
             return count
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 
@@ -76,7 +77,7 @@ class RunMeasurer:
             size = {"neurons": None, "links": None} if gru.is_file() else self.s_Size(folder)
             return {**Rating_Measure(outputs, labels, targets), **size}
         except Exception as exc:
-            print(f"{folder.name} could not be measured: {exc}", flush=True)
+            AppLog.s_Failed(exc, f"{folder.name} could not be measured")
             return {}
         finally:
             pass

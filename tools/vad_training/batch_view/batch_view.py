@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.batch_log import BatchLog
 from tools.vad_training.batch_view.utils import (
     Batch_Generations,
@@ -64,8 +65,8 @@ class BatchView:
             if mark != self.__m_kept[0]:
                 self.__m_kept = mark, BatchLog.s_Read(folder, number)
             return self.__m_kept[1]
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -96,8 +97,8 @@ class BatchView:
             self.m_batches.m_show(Batch_Lines(self.__m_past, number, tested, testing),
                                   str(self.__m_batch) if self.__m_batch >= 0 else "")
             return self.__m_show_generations()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -116,8 +117,8 @@ class BatchView:
             return self.m_generations.m_show(
                 Batch_Generations(self.__m_past[self.__m_batch]) if picked else [],
                 str(self.__m_generation) if self.__m_generation >= 0 else "")
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -130,8 +131,8 @@ class BatchView:
             self.__m_generation = -1 if best is None else best["at"]
             self.__m_show_generations()
             return best is not None and bool(self.__m_on_pick(self.__m_batch, best["at"]))
-        except (IndexError, ValueError):
-            return False
+        except (IndexError, ValueError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -140,8 +141,8 @@ class BatchView:
         try:
             self.__m_generation = int(key)
             return bool(self.__m_on_pick(self.__m_batch, self.__m_generation))
-        except ValueError:
-            return False
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -150,7 +151,7 @@ class BatchView:
         try:
             self.__m_generation = -1
             return self.__m_show_generations()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -154,8 +155,8 @@ class CurveTable:
                 if part == self.WHEN and place == last:
                     field.configure(state="disabled", text_color=T.MUTED)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -174,14 +175,15 @@ class CurveTable:
                 else:
                     worth = from_worth + number
                 problem = self.__m_on_change(place, way, worth)
-            except ValueError:
+            except ValueError as exc:
+                AppLog.s_Expected(exc, None)
                 problem = self.__m_on_change(place, float("nan"), worth)
             if problem:
                 field = self.m_fields[place, part]
                 field.delete(0, "end")
                 field.insert(0, before)
             return not problem
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

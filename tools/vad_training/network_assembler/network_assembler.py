@@ -8,6 +8,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode, VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -86,6 +87,7 @@ class NetworkAssembler:
                             size=status.get("share"), joined=status.get("joined"))
             return ServiceResult.s_Ok(str(folder.m_path), "joined" if joining else "made smaller")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             EvolutionRunFolder(folder.m_path).m_write_status(state="failed")
             return ServiceResult.s_Err(f"{folder.m_column} failed: {exc}", StatusCode.ERROR)
         finally:

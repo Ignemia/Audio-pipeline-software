@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.pick_list import PickList
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -69,8 +70,8 @@ class TraitList:
                 TraitWords.s_Job(trait), trait.m_label()),
                 "good" if trait.m_effect > 0.0 else "bad")
                 for trait, _ in found])
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

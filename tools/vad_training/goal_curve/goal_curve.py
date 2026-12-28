@@ -6,6 +6,8 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
+
 STANDARD: tuple[tuple[float, float], ...] = (
     (0.0, 0.0), (0.625, 30.0), (0.875, 85.0), (1.0, 100.0),
     (1.3, 105.0), (1.5, 110.0), (1.8, 115.0), (2.0, 120.0),
@@ -124,8 +126,8 @@ class GoalCurve:
         """True for a point that can be removed: not the start, the goal or the last one."""
         try:
             return not self.m_is_fixed(place) and place != len(self.m_points) - 1
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -212,7 +214,7 @@ class GoalCurve:
         """Return the curve of a file; without a usable one the standard."""
         try:
             return GoalCurve(tuple((float(way), float(worth)) for way, worth in raw))
-        except (TypeError, ValueError):
-            return GoalCurve()
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, GoalCurve())
         finally:
             pass

@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.liked_network import LikedNetwork
@@ -260,7 +261,7 @@ class WinnerArchive:
             EvolutionRunFolder.s_Write(self.__m_path.with_suffix(".json"), text)
             return True
         except OSError as exc:  # the training can begin without it
-            print(f"the best networks were not stored: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the best networks were not stored")
             return False
         finally:
             pass

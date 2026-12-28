@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from tools.app_log import AppLog
+
 
 def Batch_Past(
     records: list[dict[str, Any]], pages: list[dict[str, Any]], number: int, batch: int
@@ -23,8 +25,8 @@ def Batch_Past(
             found.append({"at": number, "error": float(page["error"]),
                           "size": [page["neurons"], page["links"]]})
         return found
-    except (KeyError, TypeError, ValueError):
-        return []
+    except (KeyError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, [])
     finally:
         pass
 
@@ -33,8 +35,8 @@ def Batch_Size(one: dict[str, Any]) -> str:
     """Return neurons and connections in short."""
     try:
         return f"{one['size'][0]} / {one['size'][1]:,}" if one["size"] else ""
-    except (IndexError, KeyError, TypeError):
-        return ""
+    except (IndexError, KeyError, TypeError) as exc:
+        return AppLog.s_Expected(exc, "")
     finally:
         pass
 
@@ -60,8 +62,8 @@ def Batch_Lines(
                 f"{best['error']:.3f}", str(best["at"]), Batch_Size(best))
             lines.append((str(batch), (str(batch + 1), state, *told), tone))
         return lines
-    except (KeyError, TypeError):
-        return []
+    except (KeyError, TypeError) as exc:
+        return AppLog.s_Expected(exc, [])
     finally:
         pass
 
@@ -76,7 +78,7 @@ def Batch_Generations(known: list[dict[str, Any]]) -> list[tuple[str, tuple[str,
             lines.append((str(one["at"]), (str(one["at"]), f"{one['error']:.3f}", Batch_Size(one),
                                            "new best" if ahead else ""), "good" if ahead else ""))
         return lines[::-1]
-    except (KeyError, TypeError):
-        return []
+    except (KeyError, TypeError) as exc:
+        return AppLog.s_Expected(exc, [])
     finally:
         pass

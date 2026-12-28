@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.method_handover import MethodHandover
@@ -43,8 +44,8 @@ class ModelHistory:
         """Return when a training ended, 0 before that."""
         try:
             return (home.m_path / StepFolder.DONE).stat().st_mtime_ns
-        except OSError:
-            return 0
+        except OSError as exc:
+            return AppLog.s_Expected(exc, 0)
         finally:
             pass
 
@@ -95,8 +96,8 @@ class ModelHistory:
                     program = StepFolder.s_Json(path / StepFolder.PROGRAM) or {}
                     names[int(digits)] = str(program.get("name") or self.OLD)
             return names
-        except OSError:
-            return {}
+        except OSError as exc:
+            return AppLog.s_Expected(exc, {})
         finally:
             pass
 
@@ -138,8 +139,8 @@ class ModelHistory:
             whole = [entry for entry in self.m_entries(column) if entry["done"] is not None
                      or entry["home"] is None]
             return {**whole[0], "title": "Front runner", "kept": True} if whole else None
-        except (OSError, ValueError):
-            return None
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 

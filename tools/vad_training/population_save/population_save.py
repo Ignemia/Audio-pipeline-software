@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 
@@ -34,7 +35,7 @@ class PopulationSave:
         """Return the generation in the name of a file."""
         try:
             return int(path.name.removeprefix(PopulationSave.PREFIX))
-        except ValueError:
-            return -1  # not one of ours: counts as the oldest
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, -1)  # not one of ours: counts as the oldest
         finally:
             pass

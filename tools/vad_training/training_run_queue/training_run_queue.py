@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -169,8 +170,8 @@ class TrainingRunQueue:
             with open(self.__m_store.m_root / "queue.log", "ab") as log:
                 Queue_Spawn(command, self.__m_repo, log)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -191,8 +192,8 @@ class TrainingRunQueue:
                 if link.m_read_status().get("state") == "running":
                     link.m_send_command(link.STOP, why)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -214,8 +215,8 @@ class TrainingRunQueue:
             path = self.__m_store.m_root / self.SLOTS_FILE
             EvolutionRunFolder.s_Write(path, json.dumps(slots).encode("utf-8"))
             return True
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -229,8 +230,8 @@ class TrainingRunQueue:
             state = Queue_Read(self.__m_store.m_root / self.STATE_FILE)
             end, done, wanted = (float(state.get(k, 0.0)) for k in ("deadline", "done", "wanted"))
             return end, done, wanted
-        except (OSError, ValueError):
-            return 0.0, 0.0, 0.0
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, (0.0, 0.0, 0.0))
         finally:
             pass
 
@@ -239,8 +240,8 @@ class TrainingRunQueue:
         try:
             state = Queue_Read(self.__m_store.m_root / part / self.STATE_FILE)
             return time.time() - float(state["updated"]) < self.ALIVE_SECONDS
-        except (OSError, ValueError, KeyError):
-            return False
+        except (OSError, ValueError, KeyError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -283,7 +284,7 @@ class TrainingRunQueue:
                         raise
                     time.sleep(5.0 * self.CHECK_SECONDS)
         except Exception as exc:
-            print(f"queue failed: {exc}")
+            AppLog.s_Failed(exc, "queue failed")
             return 1
         finally:
             if mine:
@@ -370,6 +371,7 @@ class TrainingRunQueue:
             self.__m_active.update(dict.fromkeys(folders, self.m_start_run(row)))
             return True
         except RuntimeError as exc:
+            AppLog.s_Expected(exc, None)
             print(exc, flush=True)
             self.__m_tried -= folders - self.__m_repeated
             self.__m_repeated |= folders
@@ -407,8 +409,8 @@ class TrainingRunQueue:
                     link = EvolutionRunFolder(Path(row["folder"]))
                     link.m_send_command(link.STOP, clock.m_get_reason())
             return clock.m_is_over(Queue_Pace(self.__m_store, going))
-        except Exception:
-            return clock.m_is_over(30.0)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, clock.m_is_over(30.0))
         finally:
             pass
 
@@ -424,7 +426,7 @@ class TrainingRunQueue:
                 self.__m_schedule.m_copy_started()
             return started
         except Exception as exc:
-            print(f"translation could not start: {exc}", flush=True)
+            AppLog.s_Failed(exc, "translation could not start")
             return None
         finally:
             pass
@@ -446,8 +448,8 @@ class TrainingRunQueue:
                 if busy < slots.get(kind, 0):
                     return row
             return None
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -482,8 +484,8 @@ class TrainingRunQueue:
             origin = next((r for r in rows if r["folder"] == str(folder)), None)
             closed = origin is None or "kind" not in origin["spec"]  # an earlier round
             return closed or (origin is not None and origin["state"] == "finished")
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -492,7 +494,7 @@ class TrainingRunQueue:
         """Return the console Python of this environment (the window may run in pythonw)."""
         try:
             return sys.executable.replace("pythonw", "python")
-        except Exception:
-            return "python"
+        except Exception as exc:
+            return AppLog.s_Handled(exc, "python")
         finally:
             pass

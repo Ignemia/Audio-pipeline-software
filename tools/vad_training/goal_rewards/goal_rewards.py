@@ -6,6 +6,8 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
+
 
 @dataclass(frozen=True)
 class GoalRewards:
@@ -83,7 +85,7 @@ class GoalRewards:
         """Return the rewards of a file; without usable ones there are none."""
         try:
             return GoalRewards(tuple(float(points) for points in raw))
-        except (TypeError, ValueError):
-            return GoalRewards()
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, GoalRewards())
         finally:
             pass

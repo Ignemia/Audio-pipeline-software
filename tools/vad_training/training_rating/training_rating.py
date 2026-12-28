@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.goal_points import GoalPoints
@@ -125,8 +126,8 @@ class TrainingRating:
             if path.is_file():
                 rating.m_from_dict(json.loads(path.read_text(encoding="utf-8")))
             return rating
-        except (OSError, ValueError, TypeError):
-            return TrainingRating()
+        except (OSError, ValueError, TypeError) as exc:
+            return AppLog.s_Expected(exc, TrainingRating())
         finally:
             pass
 
@@ -137,8 +138,8 @@ class TrainingRating:
             text = json.dumps(self.m_to_dict(), indent=1)
             EvolutionRunFolder.s_Write(Path(folder) / self.FILE, text.encode("utf-8"))
             return True
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -151,8 +152,8 @@ class TrainingRating:
             values["points_rewards"] = self.m_points_rewards.m_to_list()
             values["extras"] = self.m_extras.m_to_dict()
             return values
-        except Exception:
-            return {}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {})
         finally:
             pass
 
@@ -204,8 +205,9 @@ class TrainingRating:
         """Return the band error of the average voice under this rule."""
         try:
             return max(self.LEAST_FLOOR, self.m_band_error(self.m_floor))
-        except ValueError:
-            return max(self.LEAST_FLOOR, self.m_band_error(self.AVERAGE_VOICE))
+        except ValueError as exc:
+            return AppLog.s_Expected(
+                exc, max(self.LEAST_FLOOR, self.m_band_error(self.AVERAGE_VOICE)))
         finally:
             pass
 
@@ -215,8 +217,8 @@ class TrainingRating:
             floor = facts.get("floor") or self.AVERAGE_VOICE
             scale = max(self.LEAST_FLOOR, self.m_band_error(floor))
             return float(0.5 ** (self.m_band_error(facts) / scale))
-        except ValueError:
-            return 0.0
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, 0.0)
         finally:
             pass
 
@@ -225,8 +227,8 @@ class TrainingRating:
         try:
             better = 2.0 * (self.m_resonance(facts) - 0.5)
             return 1.0 + self.m_resonance_bonus * min(1.0, max(0.0, better))
-        except Exception:
-            return 1.0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 1.0)
         finally:
             pass
 
@@ -305,8 +307,8 @@ class TrainingRating:
         try:
             shares = facts.get("kinds") or []
             return [(share, self.m_kinds_power / len(self.KINDS)) for share in shares]
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -315,8 +317,8 @@ class TrainingRating:
         """Return how well a measured network opens for voices only: 1 less its opening error."""
         try:
             return round(1.0 - float(facts["opening_error"]), 4)
-        except (KeyError, TypeError, ValueError):
-            return 0.0
+        except (KeyError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, 0.0)
         finally:
             pass
 
@@ -384,8 +386,8 @@ class TrainingRating:
         """True for the rule of a network that only recognises one sound."""
         try:
             return self.m_own_share > 0.0
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -397,8 +399,8 @@ class TrainingRating:
         try:
             return self.m_is_specialist() and self.m_goal_own > 0.0 and (
                 self.m_goal_others > 0.0 or self.m_goal_noise > 0.0)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -463,8 +465,8 @@ class TrainingRating:
         """Return the rating a network would have if its size cost nothing."""
         try:
             return self.m_rate({**facts, "neurons": None, "links": None, "wiring": None})
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0.0)
         finally:
             pass
 
@@ -486,7 +488,7 @@ class TrainingRating:
                         f"{name} recognised {share:.0%}, must be {self.m_accept_kinds:.0%}"
                     )
             return problems
-        except Exception:
-            return ["not measured"]
+        except Exception as exc:
+            return AppLog.s_Handled(exc, ["not measured"])
         finally:
             pass

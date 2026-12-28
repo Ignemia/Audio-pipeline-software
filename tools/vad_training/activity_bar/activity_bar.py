@@ -3,6 +3,7 @@
 import time
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.models_page.utils import Models_Open
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.program_progress import ProgramProgress
@@ -52,8 +53,8 @@ class ActivityBar:
                 self.__m_shown = shown
                 self.m_words.configure(text=shown[0], text_color=shown[1])
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -83,8 +84,8 @@ class ActivityBar:
                 return (f"{name}: its next round starts as soon as a runner is free" if sounds
                         else f"{name}: waits for the networks it is made of"), T.MUTED
             return f"{name}: its training is started again", T.WARNING
-        except (KeyError, IndexError, ValueError, TypeError):
-            return "", T.MUTED
+        except (KeyError, IndexError, ValueError, TypeError) as exc:
+            return AppLog.s_Expected(exc, ("", T.MUTED))
         finally:
             pass
 
@@ -106,8 +107,8 @@ class ActivityBar:
             slow = took > ActivityBar.LONG_SECONDS and usual and took > ActivityBar.LONG * usual
             return words + (" \u00b7 slower than usual" if slow else ""), (
                 T.WARNING if slow else T.ACCENT_LIGHT)
-        except (KeyError, TypeError, ValueError):
-            return "training", T.ACCENT_LIGHT
+        except (KeyError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, ("training", T.ACCENT_LIGHT))
         finally:
             pass
 
@@ -117,7 +118,7 @@ class ActivityBar:
         try:
             minutes, rest = divmod(round(seconds), 60)
             return f"{minutes} min {rest:02d} s" if minutes else f"{rest} s"
-        except (TypeError, ValueError, OverflowError):
-            return ""
+        except (TypeError, ValueError, OverflowError) as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass

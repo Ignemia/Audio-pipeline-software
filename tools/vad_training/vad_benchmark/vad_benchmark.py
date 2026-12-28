@@ -7,6 +7,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate import HeuristicVadRunner, ResonantCnnRunner, SileroVadRunner
+from tools.app_log import AppLog
 from tools.vad_training.enums import VocalStyle
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
@@ -63,6 +64,7 @@ class VadBenchmark:
                     self.__m_report(report, f"{name}.{suffix}", runner, items, snr is None)
             return ServiceResult.s_Ok(report, message)
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Benchmark failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -105,8 +107,8 @@ class VadBenchmark:
                 if data is not None:
                     items.append((data[0], data[1][:, 0], test_set.m_get_entry(i).m_style))
             return items
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             test_set.m_set_snr(None)
 
@@ -146,9 +148,11 @@ class VadBenchmark:
                     return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, "acceptance gate met")
         except KeyError as exc:
+            AppLog.s_Failed(exc)
             missing = f"acceptance needs {exc} (Silero model, whisper and yell clips)"
             return ServiceResult.s_Err(missing, StatusCode.ERROR, False)
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Acceptance failed: {exc}", StatusCode.ERROR, False)
         finally:
             pass
@@ -183,7 +187,7 @@ class VadBenchmark:
                 "onset_latency_ms": float(np.mean(latencies)) if latencies else 0.0,
                 "clipped_onset_rate": clipped / len(latencies) if latencies else 0.0,
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {})
         finally:
             pass

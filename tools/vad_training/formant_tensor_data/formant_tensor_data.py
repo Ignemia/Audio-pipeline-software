@@ -6,6 +6,7 @@ import numpy as np
 
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import Formant_Band_Targets
+from tools.vad_training.torch_module_host import TorchModuleHost
 
 
 class FormantTensorData:
@@ -20,7 +21,7 @@ class FormantTensorData:
         gigabyte of the card for every run, and picking a few scenes there takes no time.
         """
         try:
-            self.m_device: str = device or ("cuda" if torch.cuda.is_available() else "cpu")
+            self.m_device: str = TorchModuleHost.s_Device(torch, device)
             self.m_scale: tuple[np.ndarray, np.ndarray] = (np.zeros(0), np.ones(0))
             self.__m_splits: dict[str, tuple[Any, Any, Any]] = {}
             for split in ("train", "dev"):

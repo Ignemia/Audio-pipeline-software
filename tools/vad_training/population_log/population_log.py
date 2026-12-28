@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.population_evaluator.utils import Population_Size
@@ -68,7 +69,7 @@ class PopulationLog:
             self.__m_thin(generation - 1, np.concatenate((page["first"], page["second"])))
             return True
         except Exception as exc:  # the training is worth more than its log
-            print(f"generation {generation} was not logged: {exc}", flush=True)
+            AppLog.s_Failed(exc, f"generation {generation} was not logged")
             return False
         finally:
             pass
@@ -101,8 +102,8 @@ class PopulationLog:
                 for name in [name for name in page if name.startswith(f"{kind}_")]:
                     page[name] = counts * keep if name.endswith("_count") else page[name][genes]
             return self.__m_save(generation, page)
-        except (OSError, ValueError, KeyError):
-            return False
+        except (OSError, ValueError, KeyError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -110,8 +111,8 @@ class PopulationLog:
         """Return the generations that were kept."""
         try:
             return sorted(int(path.stem) for path in self.__m_folder.glob("*.npz"))
-        except (OSError, ValueError):
-            return []
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -120,8 +121,8 @@ class PopulationLog:
         try:
             stored = np.load(io.BytesIO(EvolutionRunFolder.s_Read(self.__m_path(generation))))
             return {name: stored[name] for name in self.FACTS}
-        except (OSError, ValueError, KeyError):
-            return {}
+        except (OSError, ValueError, KeyError) as exc:
+            return AppLog.s_Expected(exc, {})
         finally:
             pass
 
@@ -169,8 +170,8 @@ class PopulationLog:
                     if opened != GeneGates.OPEN:
                         node.reset_bias = opened
             return genome
-        except (OSError, ValueError, KeyError, StopIteration):
-            return None
+        except (OSError, ValueError, KeyError, StopIteration) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 

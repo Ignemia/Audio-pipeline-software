@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.app_log import AppLog
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
@@ -31,8 +32,8 @@ class DatasetManifest:
             if names & K.FSD50K_VOICE_CLASSES:
                 return None
             return ManifestRole.NOISE
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -41,8 +42,8 @@ class DatasetManifest:
         try:
             self.__m_entries.append(entry)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -55,8 +56,8 @@ class DatasetManifest:
             if role is None or licence not in K.SHIPPABLE_LICENSES:
                 return False
             return self.m_add(ManifestEntry(path, K.FSD50K_SOURCE, licence, role, "", attribution))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -72,6 +73,7 @@ class DatasetManifest:
             self.__m_entries = parsed
             return ServiceResult.s_Ok(True, f"{len(parsed)} entries")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Manifest load failed: {exc}", StatusCode.ERROR, False)
         finally:
             pass
@@ -82,8 +84,8 @@ class DatasetManifest:
             body = {K.MANIFEST_KEY: [e.m_to_dict() for e in self.__m_entries]}
             Path(path).write_text(json.dumps(body, indent=2), encoding="utf-8")
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -91,8 +93,8 @@ class DatasetManifest:
         """Entries allowed in release weights (CC0 / CC-BY only)."""
         try:
             return [e for e in self.__m_entries if e.m_is_shippable()]
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -100,8 +102,8 @@ class DatasetManifest:
         """Every entry including evaluation-only (NC / NC-SA) sources."""
         try:
             return list(self.__m_entries)
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -121,7 +123,7 @@ class DatasetManifest:
                 lines.extend(f"  - {text}" for text in sorted(authors.get((source, licence), ())))
             Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

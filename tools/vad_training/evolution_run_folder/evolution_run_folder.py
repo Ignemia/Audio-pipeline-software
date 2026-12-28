@@ -7,6 +7,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
+
 
 class EvolutionRunFolder:
     """The trainer writes status and winners, the window writes commands; each reads the other's.
@@ -53,8 +55,8 @@ class EvolutionRunFolder:
                 self.__m_own["counted_at"] = now  # since then its time went on
             self.__m_own.update(changes, updated=now, pid=os.getpid())
             return self.__m_replace(self.STATUS, json.dumps(self.__m_own).encode("utf-8"))
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -62,8 +64,8 @@ class EvolutionRunFolder:
         """Return the last status, or an empty dict."""
         try:
             return dict(json.loads(self.s_Read(self.m_path / self.STATUS)))
-        except (OSError, ValueError):
-            return {}
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, {})
         finally:
             pass
 
@@ -71,11 +73,12 @@ class EvolutionRunFolder:
         """Window: ask the trainer for something; it answers between two generations."""
         try:
             (self.m_path / self.COMMANDS).mkdir(parents=True, exist_ok=True)
+            AppLog.s_Debug("command to a training", command=command, training=str(self.m_path))
             self.__m_sent += 1  # two commands may share one clock tick
             name = f"{self.COMMANDS}/{time.time_ns():020d}-{self.__m_sent:06d}-{os.getpid()}.cmd"
             return self.__m_replace(name, pickle.dumps((command, payload)))
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -86,13 +89,14 @@ class EvolutionRunFolder:
             for path in sorted((self.m_path / self.COMMANDS).glob("*.cmd")):
                 try:
                     command = pickle.loads(self.s_Read(path))
-                except Exception:
+                except Exception as exc:
+                    AppLog.s_Failed(exc)
                     command = ("unreadable", path.name)
                 if self.s_Delete(path):  # else it is taken next time, never twice
                     taken.append(command)
             return taken
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -133,8 +137,8 @@ class EvolutionRunFolder:
         try:
             taken, self.__m_later = self.__m_later, []
             return taken
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -143,8 +147,8 @@ class EvolutionRunFolder:
         try:
             (self.m_path / self.WINNERS).mkdir(parents=True, exist_ok=True)
             return self.__m_replace(f"{self.WINNERS}/{generation:06d}.pkl", pickle.dumps(genome))
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -155,8 +159,8 @@ class EvolutionRunFolder:
                 name = f"{self.WINNERS}/{generation:06d}.pkl"
                 return pickle.loads(self.s_Read(self.m_path / name))
             return self.m_read_file(self.FRONT_RUNNER)
-        except (OSError, pickle.UnpicklingError, EOFError):
-            return None
+        except (OSError, pickle.UnpicklingError, EOFError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -165,8 +169,8 @@ class EvolutionRunFolder:
         try:
             stored = pickle.loads(self.s_Read(self.m_path / name))
             return stored[1] if isinstance(stored, tuple) else stored
-        except (OSError, pickle.UnpicklingError, EOFError):
-            return None
+        except (OSError, pickle.UnpicklingError, EOFError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -176,8 +180,8 @@ class EvolutionRunFolder:
             files = list(self.m_path.glob("checkpoint-*"))
             newest = max(files, key=lambda path: int(path.name.split("-")[1]), default=None)
             return str(newest) if newest is not None else ""
-        except (OSError, ValueError):
-            return ""
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass
 
@@ -207,8 +211,8 @@ class EvolutionRunFolder:
                 except PermissionError:
                     time.sleep(0.01)
             return False
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -247,7 +251,7 @@ class EvolutionRunFolder:
         try:
             self.s_Write(self.m_path / name, content)
             return True
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

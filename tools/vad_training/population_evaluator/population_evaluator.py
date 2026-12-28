@@ -7,6 +7,7 @@ import numpy as np
 
 from src.dsp_core import VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.gpu_governor import GpuGovernor
@@ -55,8 +56,7 @@ class PopulationEvaluator:
         try:
             self.__m_rating: TrainingRating = rating if rating is not None else TrainingRating()
             self.__m_torch: Any = TorchModuleHost().m_require("torch")
-            chosen = device or ("cuda" if self.__m_torch.cuda.is_available() else "cpu")
-            self.__m_device: str = chosen
+            self.__m_device: str = TorchModuleHost.s_Device(self.__m_torch, device)
             self.__m_mean: np.ndarray = np.asarray(mean, dtype=np.float64)
             self.__m_std: np.ndarray = np.asarray(std, dtype=np.float64)
             self.__m_tensors: tuple[Any, Any, Any, Any] | None = None
@@ -77,8 +77,8 @@ class PopulationEvaluator:
         """Return the device the population is scored on."""
         try:
             return self.__m_device
-        except Exception:
-            return "cpu"
+        except Exception as exc:
+            return AppLog.s_Handled(exc, "cpu")
         finally:
             pass
 
@@ -139,8 +139,8 @@ class PopulationEvaluator:
             )
             self.__m_depth = depth
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

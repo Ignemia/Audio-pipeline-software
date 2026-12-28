@@ -3,6 +3,8 @@
 import random
 from typing import Any
 
+from tools.app_log import AppLog
+
 
 class RegressionWatch:
     """A check is bad when its error is far above the best one. The first bad check starts the
@@ -39,8 +41,8 @@ class RegressionWatch:
         """True when this version should be kept: the best since the last return."""
         try:
             return error < self.__m_own
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -89,7 +91,7 @@ class RegressionWatch:
         """Return how often it went back."""
         try:
             return self.__m_count
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.goal_rewards import GoalRewards
@@ -104,7 +105,7 @@ class PointScheme:
                                GoalCurve.s_FromList(raw.get("curve")),
                                Merged("goals", standard.m_goals),
                                GoalRewards.s_FromList(raw.get("rewards")))
-        except ValueError:
-            return PointScheme()
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, PointScheme())
         finally:
             pass

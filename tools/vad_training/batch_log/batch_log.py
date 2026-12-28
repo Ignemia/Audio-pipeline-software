@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.population_evaluator.utils import Population_Size
 
@@ -40,7 +41,7 @@ class BatchLog:
             EvolutionRunFolder.s_Write(self.__m_path, pickle.dumps(self.__m_pages))
             return True
         except Exception as exc:  # the training is worth more than its display
-            print(f"the batch's best network is not kept: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the batch's best network is not kept")
             return False
         finally:
             pass
@@ -61,8 +62,8 @@ class BatchLog:
         try:
             return list(pickle.loads(EvolutionRunFolder.s_Read(
                 BatchLog.s_Path(folder, generation))))  # our own file
-        except (OSError, EOFError, pickle.UnpicklingError, TypeError):
-            return []
+        except (OSError, EOFError, pickle.UnpicklingError, TypeError) as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -72,7 +73,7 @@ class BatchLog:
         try:
             return [[int(page["neurons"]), int(page["links"])]
                     for page in BatchLog.s_Read(folder, generation)]
-        except (KeyError, TypeError, ValueError):
-            return []
+        except (KeyError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass

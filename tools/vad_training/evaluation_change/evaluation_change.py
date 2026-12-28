@@ -4,6 +4,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
+from tools.app_log import AppLog
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.method_handover import MethodHandover
@@ -37,8 +38,8 @@ class EvaluationChange:
         """Return whether a change still waits for the trainings to stop."""
         try:
             return self.__m_path.is_file()
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -66,7 +67,7 @@ class EvaluationChange:
                   flush=True)
             return count
         except Exception as exc:
-            print(f"the best networks were not compared again: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the best networks were not compared again")
             return 0
         finally:
             pass

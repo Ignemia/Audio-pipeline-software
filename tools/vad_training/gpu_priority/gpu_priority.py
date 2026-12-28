@@ -5,6 +5,7 @@ import math
 import time
 from pathlib import Path
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 
 
@@ -52,8 +53,8 @@ class GpuPriority:
         try:
             mine = GpuPriority.__s_m_mine
             return 0.0 if mine is None else mine.m_step_back()
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0.0)
         finally:
             pass
 
@@ -61,8 +62,8 @@ class GpuPriority:
         """Return the favourite's column, or an empty text."""
         try:
             return EvolutionRunFolder.s_Read(self.__m_root / self.FILE).decode("utf-8").strip()
-        except (OSError, ValueError):
-            return ""
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass
 
@@ -73,8 +74,8 @@ class GpuPriority:
             self.__m_root.mkdir(parents=True, exist_ok=True)
             EvolutionRunFolder.s_Write(self.__m_root / self.FILE, chosen.encode("utf-8"))
             return chosen
-        except OSError:
-            return self.m_get()
+        except OSError as exc:
+            return AppLog.s_Expected(exc, self.m_get())
         finally:
             pass
 
@@ -83,8 +84,8 @@ class GpuPriority:
         try:
             stored = json.loads(EvolutionRunFolder.s_Read(self.__m_root / self.SHARES))
             return {name: float(stored.get(name, share)) for name, share in self.EQUAL.items()}
-        except (OSError, ValueError, TypeError, AttributeError):
-            return dict(self.EQUAL)
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            return AppLog.s_Expected(exc, dict(self.EQUAL))
         finally:
             pass
 
@@ -120,8 +121,8 @@ class GpuPriority:
         try:
             age = time.time() - (self.__m_root / f"{self.BEAT}.{column}").stat().st_mtime
             return age < self.FRESH
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -147,7 +148,7 @@ class GpuPriority:
             if mine is None or most <= 0.0:
                 return 0.0
             return self.STEP_BACK * max(0.0, 1.0 - mine / most)
-        except OSError:
-            return 0.0
+        except OSError as exc:
+            return AppLog.s_Expected(exc, 0.0)
         finally:
             pass

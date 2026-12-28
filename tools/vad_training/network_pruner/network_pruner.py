@@ -3,6 +3,7 @@
 import pickle
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.network_simplifier import NetworkSimplifier
 
 
@@ -69,7 +70,7 @@ class NetworkPruner:
         try:
             self.__m_top = self.__m_rating = rating
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -68,8 +69,8 @@ class PopulationChart:
             self.__m_rows, self.__m_picked, self.__m_family = rows, picked, family
             self.__m_mine, self.__m_message = only_mine, message
             return self.m_draw()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -85,7 +86,8 @@ class PopulationChart:
             brush = self.__m_draw.Draw(picture, "RGBA")
             try:
                 font = self.__m_fonts.truetype("segoeui.ttf", int(10.5 * grow))
-            except OSError:
+            except OSError as exc:
+                AppLog.s_Expected(exc, None)
                 font = self.__m_fonts.load_default(int(10.5 * grow))
             if self.__m_rows and self.__m_rows["key"].size:
                 self.__m_paint_axes(brush, font, wide / self.__m_scale, high / self.__m_scale)
@@ -100,8 +102,8 @@ class PopulationChart:
             self.m_widget.delete("all")
             self.m_widget.create_image(0, 0, image=self.__m_shown, anchor="nw")
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -198,8 +200,8 @@ class PopulationChart:
             away = np.where(self.__m_visible, away, np.inf)
             nearest = int(np.argmin(away))
             return nearest if away[nearest] <= self.REACH**2 else -1
-        except ValueError:
-            return -1
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, -1)
         finally:
             pass
 
@@ -208,7 +210,7 @@ class PopulationChart:
         try:
             row = self.m_nearest(event.x / self.__m_scale, event.y / self.__m_scale)
             return row >= 0 and bool(self.m_on_pick(row))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

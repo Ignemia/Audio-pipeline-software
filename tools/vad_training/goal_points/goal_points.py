@@ -3,6 +3,7 @@
 import math
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.goal_curve import GoalCurve
 from tools.vad_training.goal_rewards import GoalRewards
 
@@ -45,7 +46,7 @@ class GoalPoints:
         """Return points as text; they are rounded down, so a missed goal never looks reached."""
         try:
             return f"{math.floor(points + 1e-6):,} / {most:,.0f}"
-        except (TypeError, ValueError):
-            return ""
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass

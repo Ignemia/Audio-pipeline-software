@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 
 
 @dataclass(frozen=True)
@@ -198,7 +199,7 @@ class NeuronPrice:
                 f"m_{name}": str(value) if name == "translation" else float(value)
                 for name, value in {**standard, **known}.items()}
             return NeuronPrice(**values)
-        except (TypeError, ValueError):
-            return NeuronPrice()
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, NeuronPrice())
         finally:
             pass

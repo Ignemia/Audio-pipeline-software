@@ -5,6 +5,7 @@ from tkinter import ttk
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -81,8 +82,8 @@ class GenerationTable:
                 table.heading(name, text="Step" if steps and name == "at" else usual)
             self.__m_listed = (folder, len(records))
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -94,8 +95,8 @@ class GenerationTable:
             self.__m_table.selection_set(str(index))
             self.__m_table.see(str(index))
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -105,7 +106,7 @@ class GenerationTable:
             del event
             chosen = self.__m_table.selection()
             return bool(chosen) and bool(self.__m_on_pick(int(chosen[0])))
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

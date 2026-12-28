@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 
 SILENT_SECONDS: float = 120.0
@@ -28,8 +29,8 @@ def Run_Network_Size(model: dict[str, Any]) -> dict[str, int] | None:
             links = sum(3 * width * (feed + width) for feed, width in sizes)
             return {"neurons": sum(widths), "links": links + widths[-1] * outputs}
         return {"neurons": len(model["layers"]) - outputs, "links": len(model["links"])}
-    except (KeyError, TypeError, ValueError):
-        return None
+    except (KeyError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, None)
     finally:
         pass
 
@@ -44,8 +45,8 @@ def Run_Old_Steps(path: Path) -> int | None:
         if not stored or "generations" in stored:
             return None
         return int(stored.get("steps", 0))
-    except (OSError, ValueError, TypeError, AttributeError):
-        return None
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        return AppLog.s_Expected(exc, None)
     finally:
         pass
 
@@ -63,8 +64,8 @@ def Run_Gru_At(row: dict[str, Any], last: dict[str, Any], per: int, total: int) 
             return f"{text}, waiting for the others"
         step = min(per, max(0, row["done"] - (number - 1) * per))
         return f"{text}, step {step:,} of {per:,}"
-    except (KeyError, TypeError, ValueError):
-        return str(row.get("at", ""))
+    except (KeyError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, str(row.get("at", "")))
     finally:
         pass
 
@@ -84,8 +85,8 @@ def Run_Since(status: dict[str, Any], now: float) -> float:
         done = int(status.get("tested") or 0)  # it began before it told the moment
         whole = done >= int(status.get("batches") or 0) - 1  # maybe of the generation before
         return silent + (0.0 if whole else done * float(status.get("batch_seconds") or 0.0))
-    except (TypeError, ValueError):
-        return 0.0
+    except (TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, 0.0)
     finally:
         pass
 
@@ -117,8 +118,8 @@ def Run_Seconds_Left(row: dict[str, Any], pace: float = 0.0, now: float = 0.0) -
                 pace = max(pace, since)
                 left = max(1, math.ceil(left / pace)) * pace
         return max(0.0, left - since)
-    except (KeyError, TypeError, ValueError):
-        return None
+    except (KeyError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, None)
     finally:
         pass
 
@@ -137,8 +138,8 @@ def Run_Time_Left(row: dict[str, Any], planned: float, pace: float = 0.0, now: f
             return "until the others finish" if endless and row["state"] in (
                 "running", "paused") else ""
         return "under a minute left" if left < 60.0 else f"{Run_Minutes(left)} left"
-    except (KeyError, TypeError, ValueError):
-        return ""
+    except (KeyError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, "")
     finally:
         pass
 
@@ -148,8 +149,8 @@ def Run_Minutes(seconds: float) -> str:
     try:
         hours, minutes = divmod(round(seconds / 60.0), 60)
         return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
-    except (TypeError, ValueError, OverflowError):
-        return ""
+    except (TypeError, ValueError, OverflowError) as exc:
+        return AppLog.s_Expected(exc, "")
     finally:
         pass
 
@@ -181,7 +182,7 @@ def Run_End_Reason(
         if patience and status.get("kind") == "gru":
             return f"No improvement in {patience} checks{short}"
         return f"Ended early{short}: see the run's log file"
-    except (KeyError, TypeError, ValueError):
-        return ""
+    except (KeyError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, "")
     finally:
         pass

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.first_networks_panel import FirstNetworksPanel
@@ -151,8 +152,8 @@ class GeneralPage:
                     panel.grid_remove()
             self.__m_tabs.set(name)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -286,8 +287,8 @@ class GeneralPage:
                         place = TrainingProgram.COLUMNS.index(column)
                         found[TrainingProgram.TITLES[place]] = size
             return found
-        except (AttributeError, KeyError):
-            return {}
+        except (AttributeError, KeyError) as exc:
+            return AppLog.s_Expected(exc, {})
         finally:
             pass
 
@@ -299,8 +300,8 @@ class GeneralPage:
                 return f"It must be from 0 to {StudioSettings.MOST_RANDOM:g} %."
             self.m_settings.m_set(name, share)
             return ""
-        except (ValueError, OSError):
-            return f"'{value}' is not a number that can be stored."
+        except (ValueError, OSError) as exc:
+            return AppLog.s_Handled(exc, f"'{value}' is not a number that can be stored.")
         finally:
             pass
 
@@ -310,7 +311,7 @@ class GeneralPage:
             GpuPriority(self.__m_root).m_set_shares(shares)
             return ""
         except (ValueError, OSError) as exc:
-            return str(exc)
+            return AppLog.s_Handled(exc, str(exc))
         finally:
             pass
 
@@ -321,7 +322,7 @@ class GeneralPage:
             plan.m_change({name: shares[name] for name in ("simpler", "larger")})
             return "" if plan.m_save(self.__m_root) else "The settings file cannot be written."
         except (KeyError, ValueError) as exc:
-            return str(exc)
+            return AppLog.s_Handled(exc, str(exc))
         finally:
             pass
 
@@ -349,7 +350,7 @@ class GeneralPage:
             self.m_refresh()
             return ""
         except (ValueError, OSError) as exc:
-            return str(exc)
+            return AppLog.s_Handled(exc, str(exc))
         finally:
             pass
 
@@ -366,7 +367,7 @@ class GeneralPage:
             self.m_refresh()
             return ""
         except ValueError as exc:
-            return str(exc)
+            return AppLog.s_Handled(exc, str(exc))
         finally:
             pass
 
@@ -376,8 +377,8 @@ class GeneralPage:
             self.__m_kind = name
             self.__m_choice.set(name)
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -387,8 +388,8 @@ class GeneralPage:
             self.__m_part = name
             self.__m_parts.set(name)
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -397,6 +398,7 @@ class GeneralPage:
         try:
             return self.m_settings.m_set(StudioSettings.KEEP, bool(self.m_keep.get()))
         except (OSError, ValueError) as exc:
+            AppLog.s_Expected(exc, None)
             self.__m_on_message(f"This cannot be stored: {exc}")
             return False
         finally:
@@ -410,8 +412,8 @@ class GeneralPage:
             self.m_rating.m_refresh(True)
             self.m_first.m_show()
             return self.m_mixes.m_show() and self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -429,8 +431,8 @@ class GeneralPage:
                 file.stat().st_size for file in self.__m_root.rglob("*") if file.is_file()
             )
             return True
-        except (OSError, ValueError, KeyError):
-            return False
+        except (OSError, ValueError, KeyError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -455,8 +457,8 @@ class GeneralPage:
                     "Without it only parents and the best networks stay."
                 ))
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -489,7 +491,7 @@ class GeneralPage:
                 fields += [(f"{FieldSheet.HEAD}{title}", title, "", (), plain),
                            *(lines[name] for name in names)]
             return self.m_methods.m_show(fields)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

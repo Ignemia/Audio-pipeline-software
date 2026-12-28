@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.enums import TrainingMethod
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store.utils import Run_Minutes, Run_Seconds_Left
@@ -40,8 +41,8 @@ class RoundTime:
             if not small:
                 return whole
             return Run_Seconds_Left({"state": small.get("state"), "status": small})
-        except (KeyError, TypeError, AttributeError):
-            return None
+        except (KeyError, TypeError, AttributeError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -56,8 +57,8 @@ class RoundTime:
             minutes = round(seconds / RoundTime.MINUTE)
             hours, rest = divmod(minutes, 60)
             return f"{hours}:{rest:02d} h left" if hours else f"{minutes} min left"
-        except (TypeError, ValueError, OverflowError):
-            return ""
+        except (TypeError, ValueError, OverflowError) as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass
 
@@ -75,7 +76,7 @@ class RoundTime:
             if reached:
                 return RoundTime.AFTER.format(time)
             return f"This round ends in {time}, {RoundTime.LONGER if stays else RoundTime.SOONER}"
-        except (TypeError, ValueError):
-            return ""
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass

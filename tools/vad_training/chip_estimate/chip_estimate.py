@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from tools.app_log import AppLog
+
 
 class ChipEstimate:
     """One pass, for 20 ms of sound, on one of the two Arm cores of an RP2350 at 150 MHz, whose
@@ -42,8 +44,8 @@ class ChipEstimate:
             cycles = ChipEstimate.PASS_CYCLES + link * size["links"] + neuron * (
                 size["neurons"] + 1)
             return float(1000.0 * cycles / ChipEstimate.CLOCK_HZ)
-        except (KeyError, TypeError):
-            return None
+        except (KeyError, TypeError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -55,8 +57,8 @@ class ChipEstimate:
                 ChipEstimate.WEIGHT_BYTES)
             used = link * size["links"] + ChipEstimate.NEURON_BYTES * size["neurons"]
             return bool(used < ChipEstimate.MEMORY)
-        except (KeyError, TypeError):
-            return False
+        except (KeyError, TypeError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -70,7 +72,7 @@ class ChipEstimate:
             if not ChipEstimate.s_Fits(size):
                 return "too large"
             return f"\u2248 {time:.3f} ms" if time < 0.1 else f"\u2248 {time:.2f} ms"
-        except (TypeError, ValueError):
-            return ""
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass

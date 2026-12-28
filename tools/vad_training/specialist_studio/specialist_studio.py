@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.activity_bar import ActivityBar
 from tools.vad_training.evaluation_change import EvaluationChange
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -108,7 +109,7 @@ class SpecialistStudio:
             window.mainloop()
             return 0
         except Exception as exc:
-            print(f"the specialists' window failed: {exc}")
+            AppLog.s_Failed(exc, "the specialists' window failed")
             return 1
         finally:
             pass
@@ -129,8 +130,7 @@ class SpecialistStudio:
                 head, values=[self.MODELS, self.STAGES, self.GENERAL, self.TRIAL], height=34,
                 command=self.m_show_tab, font=T.s_Font(13), fg_color=T.PANEL, corner_radius=8,
                 selected_color=T.ACCENT, selected_hover_color=T.ACCENT_LIGHT,
-                unselected_color=T.PANEL, unselected_hover_color=T.RAISED, text_color=T.TEXT,
-            )
+                unselected_color=T.PANEL, unselected_hover_color=T.RAISED, text_color=T.TEXT)
             self.__m_tabs.grid(row=0, column=1, sticky="w")
             self.__m_state: Any = ui.CTkLabel(
                 head, text="", font=T.s_Font(12), text_color=T.MUTED, anchor="e"
@@ -138,18 +138,15 @@ class SpecialistStudio:
             self.__m_state.grid(row=0, column=3, sticky="ew", padx=14)
             self.m_anew: Any = ui.CTkButton(
                 head, text=self.AGAIN, command=self.m_begin, height=34, width=140,
-                corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
-            )
+                corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER)
             self.m_anew.grid(row=0, column=4, padx=(0, 10))
             self.m_pause: Any = ui.CTkSwitch(
                 head, text=self.PAUSE, command=self.m_change_pause, font=T.s_Font(12),
-                progress_color=T.ACCENT, text_color=T.TEXT,
-            )
+                progress_color=T.ACCENT, text_color=T.TEXT)
             self.m_pause.grid(row=0, column=4, padx=(0, 14))
             self.m_over: Any = ui.CTkButton(
                 head, text=self.OVER, command=self.m_start_over, height=34, width=100,
-                corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER,
-            )
+                corner_radius=8, font=T.s_Font(12), fg_color=T.RAISED, hover_color=T.BORDER)
             self.m_over.grid(row=0, column=5, padx=(0, 10))
             self.m_go: Any = ui.CTkButton(
                 head, text=self.START, command=self.m_press, height=34, width=130,
@@ -271,6 +268,7 @@ class SpecialistStudio:
                            + (f": {count} sounds have another best one." if count else "."))
             return True
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.m_say(str(exc))
             return False
         finally:
@@ -283,6 +281,7 @@ class SpecialistStudio:
             self.m_refresh()
             return done
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.m_say(f"This cannot be stored: {exc}")
             return False
         finally:
@@ -294,8 +293,8 @@ class SpecialistStudio:
             done = self.__m_panel().m_discard()
             self.m_refresh()
             return done
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -318,12 +317,13 @@ class SpecialistStudio:
                     page.m_frame.grid(row=0, column=0, sticky="nsew")
                 else:
                     page.m_frame.grid_forget()
+            AppLog.s_Debug("page", name=name)
             self.__m_shown = name
             self.__m_tabs.set(name)
             self.__m_memory.m_set(self.TAB, name)
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -331,8 +331,8 @@ class SpecialistStudio:
         """Refresh now and plan the next refresh."""
         try:
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             self.m_window.after(self.REFRESH_MS, self.__m_tick)
 
@@ -369,6 +369,7 @@ class SpecialistStudio:
             self.m_undo.m_look()
             return bool(self.m_pages[self.__m_shown].m_refresh())
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.m_say(f"Could not read the trainings: {exc}")
             return False
         finally:
@@ -393,14 +394,15 @@ class SpecialistStudio:
                 text, colour = ("The next training begins", T.CYAN) if busy else ("", T.MUTED)
             self.__m_state.configure(text=text, text_color=colour)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
     def m_say(self, text: str) -> bool:
         """Show a line at the bottom of the window for a while."""
         try:
+            AppLog.s_Info("message", text=text)
             self.m_status.configure(text=text)
             if self.__m_fading:
                 self.m_window.after_cancel(self.__m_fading)
@@ -408,8 +410,8 @@ class SpecialistStudio:
                 self.MESSAGE_MS, lambda: self.m_status.configure(text="")
             )
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -426,8 +428,8 @@ class SpecialistStudio:
             done = self.m_pages[self.STAGES].m_start()
             self.m_refresh()
             return bool(done)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -443,6 +445,7 @@ class SpecialistStudio:
             StagePause(self.__m_special.m_root).m_ask(progress.m_stage if wanted else 0)
             return self.m_undo.m_look(True)
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.m_say(f"This cannot be stored: {exc}")
             return False
         finally:
@@ -456,8 +459,8 @@ class SpecialistStudio:
             done = self.m_pages[self.STAGES].m_start(True)
             self.m_refresh()
             return bool(done)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -469,8 +472,8 @@ class SpecialistStudio:
             self.__m_doubt = ""
             self.m_over.configure(text=self.OVER, fg_color=T.RAISED, hover_color=T.BORDER)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -491,7 +494,7 @@ class SpecialistStudio:
                                   "training: it begins with new networks.")
             self.m_refresh()
             return not problem
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

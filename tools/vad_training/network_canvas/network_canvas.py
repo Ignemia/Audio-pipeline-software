@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas.utils import (
     Network_Curve,
@@ -88,8 +89,8 @@ class NetworkCanvas:
             self.__m_within = Network_Within(self.__m_view, self.__m_levels)
             self.__m_schedule()
             return view is not None
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -99,8 +100,8 @@ class NetworkCanvas:
             self.__m_picked = item
             self.__m_schedule()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -110,8 +111,8 @@ class NetworkCanvas:
             self.__m_moved.clear()
             self.__m_schedule()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -119,8 +120,8 @@ class NetworkCanvas:
         """Return the kept places as shares of the width and height."""
         try:
             return dict(self.__m_moved)
-        except Exception:
-            return {}
+        except Exception as exc:
+            return AppLog.s_Handled(exc, {})
         finally:
             pass
 
@@ -129,8 +130,8 @@ class NetworkCanvas:
         try:
             self.__m_moved = dict(places)
             return self.__m_schedule()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -165,8 +166,8 @@ class NetworkCanvas:
                 self.__m_pending = True
                 self.m_widget.after_idle(self.__m_render)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -177,8 +178,8 @@ class NetworkCanvas:
             name = "segoeuib.ttf" if bold else "segoeui.ttf"
             try:
                 return self.__m_fonts.truetype(name, pixels)
-            except OSError:
-                return self.__m_fonts.load_default(pixels)
+            except OSError as exc:
+                return AppLog.s_Expected(exc, self.__m_fonts.load_default(pixels))
         except Exception:
             raise
         finally:
@@ -211,6 +212,7 @@ class NetworkCanvas:
             self.m_widget.create_image(0, 0, image=self.__m_shown, anchor="nw")
             return True
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.m_widget.create_text(20, 20, anchor="w", fill=T.DANGER, text=str(exc))
             return False
         finally:
@@ -223,8 +225,8 @@ class NetworkCanvas:
             if item is None:
                 return set(), None
             return (set(), item) if len(item) == 2 else (set(item), None)
-        except Exception:
-            return set(), None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, (set(), None))
         finally:
             pass
 
@@ -251,9 +253,7 @@ class NetworkCanvas:
                 if source == target:
                     x, y, r = end[0] * grow, (end[1] - 17.0) * grow, 11.0 * grow
                     for piece in range(0, 360, 40):
-                        brush.arc(
-                            (x - r, y - r, x + r, y + r), piece, piece + 24, colour, width
-                        )
+                        brush.arc((x - r, y - r, x + r, y + r), piece, piece + 24, colour, width)
                     continue
                 curve = Network_Curve(
                     start, end, link["back"], (source, target) in self.__m_within
@@ -375,8 +375,8 @@ class NetworkCanvas:
                 fill=T.SUCCESS, width=int(2.5 * grow),
             )
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -403,8 +403,8 @@ class NetworkCanvas:
                     if away < limit:
                         best, found = min(away, best), (link["source"], link["target"])
             return found
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -412,8 +412,8 @@ class NetworkCanvas:
         """Draw again in the new size."""
         try:
             return self.__m_schedule() if event.width else False
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -427,8 +427,8 @@ class NetworkCanvas:
                 self.m_on_hover(item)
                 self.__m_schedule()
             return item is not None
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -439,8 +439,8 @@ class NetworkCanvas:
             self.__m_hover = None
             self.m_on_hover(None)
             return self.__m_schedule()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -453,8 +453,8 @@ class NetworkCanvas:
             if item is not None and len(item) == 1:
                 self.__m_drag = (item[0], event.x / self.__m_scale, event.y / self.__m_scale)
             return self.__m_schedule()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -475,8 +475,8 @@ class NetworkCanvas:
                 self.__m_drag = (key, x, y)
                 self.__m_hover = self.__m_find(event)
             return self.__m_schedule()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -493,7 +493,7 @@ class NetworkCanvas:
             ):
                 self.m_on_connect(drag[0], item[0])
             return self.__m_schedule()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

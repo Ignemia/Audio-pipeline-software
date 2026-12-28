@@ -1,5 +1,6 @@
 """What "Start over" does: a program without any network yet, ready to be set and started."""
 
+from tools.app_log import AppLog
 from tools.vad_training.legacy_models import LegacyModels
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.stage_pause import StagePause
@@ -23,8 +24,8 @@ class FreshStart:
         try:
             return not self.__m_round.m_is_active() and bool(
                 LegacyModels(self.__m_round.m_root).m_shown())
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -44,6 +45,6 @@ class FreshStart:
                 self.__m_round.m_plan(program)
             return ""
         except Exception as exc:
-            return f"Nothing was reset: {exc}"
+            return AppLog.s_Handled(exc, f"Nothing was reset: {exc}")
         finally:
             pass

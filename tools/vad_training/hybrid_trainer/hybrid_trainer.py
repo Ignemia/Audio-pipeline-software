@@ -9,15 +9,13 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.app_log import AppLog
 from tools.vad_training.answer_wiring import AnswerWiring
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_feature_store import FormantFeatureStore
-from tools.vad_training.formant_gradient_trainer.utils import (
-    Formant_Losses,
-    Formant_Pace,
-)
+from tools.vad_training.formant_gradient_trainer.utils import Formant_Losses, Formant_Pace
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.generation_leader import GenerationLeader
@@ -137,6 +135,7 @@ class HybridTrainer:
             text = f"best dev loss {self.__m_best[0]:.3f} after {self.__m_generation} generations"
             return ServiceResult.s_Ok(Hybrid_Model(self.__m_folder), text)
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"HYBRID failed: {exc}", StatusCode.ERROR)
         finally:
@@ -247,8 +246,8 @@ class HybridTrainer:
                 budget_seconds=60.0 * self.__m_plan.m_get("minutes"),
                 population=int(self.__m_plan.m_get("population")), liked=self.__m_likes.m_report(),
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 

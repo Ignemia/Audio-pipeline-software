@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.step_folder import StepFolder
 from tools.vad_training.trait import Trait
 
@@ -49,11 +50,12 @@ class TraitLibrary:
                         "id": self.s_Id(trait, times), "name": str(raw["name"]),
                         "sound": str(raw.get("sound", "")), "round": str(raw.get("round", "")),
                         "times": times, "saved": float(raw.get("saved", 0.0)), "trait": trait})
-                except (KeyError, TypeError, ValueError):
+                except (KeyError, TypeError, ValueError) as exc:
+                    AppLog.s_Expected(exc, None)
                     continue  # one damaged entry must not hide the others
             return sorted(found, key=lambda one: -one["saved"])
-        except (AttributeError, TypeError):
-            return []
+        except (AttributeError, TypeError) as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 

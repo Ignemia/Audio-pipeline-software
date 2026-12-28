@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.curve_editor import CurveEditor
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.goal_curve import GoalCurve
@@ -143,8 +144,8 @@ class RatingPanel:
             self.__m_choice.set(title)
             self.__m_hint.configure(text=self.HINTS[self.m_kind])
             return self.m_refresh(True)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -158,8 +159,8 @@ class RatingPanel:
                 (frame.grid_remove if rewards else frame.grid)()
             (self.m_rewards.m_frame.grid if rewards else self.m_rewards.m_frame.grid_remove)()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -169,8 +170,8 @@ class RatingPanel:
             self.m_part = part
             self.m_parts.set(part)
             return self.m_refresh(True)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -191,7 +192,7 @@ class RatingPanel:
             return "" if self.__m_take(StudioSettings.PRICE, price.m_to_dict()) else (
                 "It cannot be shown.")
         except (ValueError, OSError) as exc:
-            return str(exc)
+            return AppLog.s_Handled(exc, str(exc))
         finally:
             pass
 
@@ -239,7 +240,7 @@ class RatingPanel:
             self.__m_take(StudioSettings.SIZES, {**known, group: rule.m_to_dict()})
             return ""
         except (ValueError, OSError) as exc:
-            return str(exc)
+            return AppLog.s_Handled(exc, str(exc))
         finally:
             pass
 
@@ -276,8 +277,8 @@ class RatingPanel:
         try:
             self.m_draft = {}
             return self.m_refresh(True)
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -330,8 +331,8 @@ class RatingPanel:
             else:
                 self.m_like.grid_remove()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -346,7 +347,7 @@ class RatingPanel:
                 self.__m_take(self.m_kind, scheme)
             return ""
         except (ValueError, OSError) as exc:
-            return str(exc)
+            return AppLog.s_Handled(exc, str(exc))
         finally:
             pass
 
@@ -389,8 +390,8 @@ class RatingPanel:
                 return f"It must be from {least:g} to {GoalCurve.FULL:g} %."
             known = {**self.__m_teacher(), name: number / GoalCurve.FULL}
             return "" if self.__m_take(StudioSettings.TEACHER, known) else "It cannot be shown."
-        except (ValueError, OSError):
-            return f"'{value}' is not a number that can be stored."
+        except (ValueError, OSError) as exc:
+            return AppLog.s_Handled(exc, f"'{value}' is not a number that can be stored.")
         finally:
             pass
 
@@ -398,7 +399,7 @@ class RatingPanel:
         """Rate GRUs like the other networks in their stage again."""
         try:
             return self.__m_take(StudioSettings.GRU, None) and self.m_refresh(True)
-        except (OSError, ValueError):
-            return False
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass

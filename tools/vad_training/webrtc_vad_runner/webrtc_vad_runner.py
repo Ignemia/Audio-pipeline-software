@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.app_log import AppLog
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -32,6 +33,7 @@ class WebrtcVadRunner:
             self.__m_vad = module.Vad(self.AGGRESSIVENESS)
             return ServiceResult.s_Ok(True, "webrtcvad loaded")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"webrtcvad unavailable: {exc}", StatusCode.ERROR, False)
         finally:
             pass
@@ -40,8 +42,8 @@ class WebrtcVadRunner:
         """Return 320 (20 ms at 16 kHz)."""
         try:
             return K.HOP_SAMPLES
-        except Exception:
-            return 0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, 0)
         finally:
             pass
 
@@ -61,7 +63,7 @@ class WebrtcVadRunner:
         """Drop the adaptive noise model by creating a fresh detector."""
         try:
             return self.m_load().m_is_ok()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

@@ -4,6 +4,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.specialist_round import SpecialistRound
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -78,8 +79,8 @@ class RestartButton:
             possible = column not in asked and restart.m_is_possible(column)
             (self.m_button.grid if possible else self.m_button.grid_remove)()
             return possible
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -104,6 +105,7 @@ class RestartButton:
             self.__m_on_done()
             return True
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.__m_say(f"It was not started over: {exc}")
             return False
         finally:
@@ -114,8 +116,8 @@ class RestartButton:
         try:
             self.__m_say("")
             return self.__m_calm()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -128,8 +130,8 @@ class RestartButton:
             self.m_button.configure(text=f"Start {self.s_Title(self.__m_column)} over",
                                     fg_color=T.RAISED, hover_color=T.BORDER)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -139,7 +141,7 @@ class RestartButton:
             self.m_text.configure(text=text)
             (self.m_text.grid if text else self.m_text.grid_remove)()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

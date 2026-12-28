@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.formant_gradient_trainer.utils import Formant_Store_Evolved
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
@@ -34,8 +35,8 @@ def Hybrid_Model(folder: Path) -> str:
     try:
         path = folder / "best_model.json"
         return str(path) if path.is_file() else ""
-    except OSError:
-        return ""
+    except OSError as exc:
+        return AppLog.s_Expected(exc, "")
     finally:
         pass
 
@@ -60,6 +61,9 @@ def Hybrid_Write(path: Path, record: dict[str, Any], generation: int, size: str)
     try:
         with open(path, "a", encoding="utf-8") as handle:
             handle.write(json.dumps(record) + "\n")
+        AppLog.s_Info("generation", number=generation, size=size, **{
+            key: value for key, value in record.items() if isinstance(value, bool | int | float)
+            and key not in ("number", "size", "generation")})
         print(
             f"generation {generation:4d}  dev loss {record['dev_loss']:.4f}  "
             f"best {record['best_dev_loss']:.4f}  {size}, {record['layers']} layers  "
@@ -82,7 +86,7 @@ def Hybrid_Hear(link: Any, likes: Any, plan: TrainingSettings) -> bool:
                 likes.m_forget(payload)
         return True
     except ValueError as exc:
-        print(f"a like was not taken over: {exc}", flush=True)
+        AppLog.s_Failed(exc, "a like was not taken over")
         return False
     finally:
         pass

@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_neat_trainer.utils import Formant_Restore
 from tools.vad_training.population_log import PopulationLog
@@ -34,8 +35,8 @@ class PopulationImporter:
         """True for a log that was put together from an older run's files."""
         try:
             return (Path(folder) / PopulationLog.FOLDER / PopulationImporter.NOTE).is_file()
-        except OSError:
-            return False
+        except OSError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -68,7 +69,7 @@ class PopulationImporter:
                 note.write_text("Winners and every tenth population only.", encoding="utf-8")
             return count
         except Exception as exc:
-            print(f"{self.__m_link.m_path.name} has no readable generations: {exc}", flush=True)
+            AppLog.s_Failed(exc, f"{self.__m_link.m_path.name} has no readable generations")
             return 0
         finally:
             pass
@@ -92,7 +93,7 @@ class PopulationImporter:
                 page[key] = (genome, mark + (PopulationLog.LIKED if key in family else 0))
             return True
         except Exception as exc:
-            print(f"{path.name} cannot be read: {exc}", flush=True)
+            AppLog.s_Failed(exc, f"{path.name} cannot be read")
             return False
         finally:
             pass

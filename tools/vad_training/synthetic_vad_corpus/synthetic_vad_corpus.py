@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
+from tools.app_log import AppLog
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
@@ -65,8 +66,8 @@ class SyntheticVadCorpus:
             while Vad_Split_Of(f"spk{i}") != split:
                 i += 1
             return i + 1, f"spk{i}"
-        except Exception:
-            return start + 1, f"spk{start}"
+        except Exception as exc:
+            return AppLog.s_Handled(exc, (start + 1, f"spk{start}"))
         finally:
             pass
 
@@ -86,8 +87,8 @@ class SyntheticVadCorpus:
             return manifest.m_add(
                 ManifestEntry(str(path), self.SOURCE, self.LICENCE, role, speaker, "synthetic")
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -108,8 +109,9 @@ class SyntheticVadCorpus:
                 gate *= np.clip(np.convolve(gate, np.ones(160) / 160, mode="same") * 1.5, 0, 1)
             clip = 0.35 * sig / 3.0 * gate + 0.003 * rng.standard_normal(n)
             return np.clip(clip, -1.0, 1.0).astype(np.float32)
-        except Exception:
-            return np.zeros(int(self.CLIP_SECONDS * K.SAMPLE_RATE), dtype=np.float32)
+        except Exception as exc:
+            return AppLog.s_Handled(
+                exc, np.zeros(int(self.CLIP_SECONDS * K.SAMPLE_RATE), dtype=np.float32))
         finally:
             pass
 
@@ -123,7 +125,8 @@ class SyntheticVadCorpus:
             for at in rng.integers(0, n - 200, 5):
                 noise[at : at + 120] += rng.standard_normal(120) * 0.3
             return np.clip(noise, -1.0, 1.0).astype(np.float32)
-        except Exception:
-            return np.zeros(int(self.CLIP_SECONDS * K.SAMPLE_RATE), dtype=np.float32)
+        except Exception as exc:
+            return AppLog.s_Handled(
+                exc, np.zeros(int(self.CLIP_SECONDS * K.SAMPLE_RATE), dtype=np.float32))
         finally:
             pass

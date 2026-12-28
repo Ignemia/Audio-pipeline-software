@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.example_networks import ExampleNetworks
 from tools.vad_training.field_sheet import FieldSheet
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -94,8 +95,8 @@ class PricePanel:
                 fields.append((name, label, text, choices, ("", "")))
             self.m_sheet.m_show(fields, anew)
             return self.__m_examples()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -143,13 +144,13 @@ class PricePanel:
                 known[name] = next(key for key, shown in self.NAMES.items() if shown == value)
             else:
                 known[name] = float(value.strip().replace(",", ".").rstrip("% "))
-        except (ValueError, StopIteration):
-            return f"'{value}' is not a number."
+        except (ValueError, StopIteration) as exc:
+            return AppLog.s_Expected(exc, f"'{value}' is not a number.")
         else:
             try:
                 return self.__m_on_change(
                     NeuronPrice(**{f"m_{one}": number for one, number in known.items()}))
             except ValueError as exc:
-                return str(exc)
+                return AppLog.s_Expected(exc, str(exc))
         finally:
             pass

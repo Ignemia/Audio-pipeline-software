@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.program_step import ProgramStep
 from tools.vad_training.training_program import TrainingProgram
@@ -53,11 +54,12 @@ class StepFolder:
             for path in (Path(round_folder) / column).glob(f"{StepFolder.PREFIX}*-*"):
                 try:
                     found.append(StepFolder(path))
-                except ValueError:
+                except ValueError as exc:
+                    AppLog.s_Expected(exc, None)
                     continue  # its log, or a folder that is not ours
             return sorted(found, key=lambda home: (home.m_stage, home.m_turn))
-        except OSError:
-            return []
+        except OSError as exc:
+            return AppLog.s_Expected(exc, [])
         finally:
             pass
 
@@ -86,8 +88,8 @@ class StepFolder:
         try:
             raw = StepFolder.s_Json(Path(round_folder) / StepFolder.ANEW) or {}
             return {column: int(count) for column, count in raw.items()}
-        except (TypeError, ValueError):
-            return {}
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, {})
         finally:
             pass
 
@@ -96,8 +98,8 @@ class StepFolder:
         """Return a file's content, None when there is none or it is damaged."""
         try:
             return dict(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError, TypeError):
-            return None
+        except (OSError, ValueError, TypeError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -118,8 +120,8 @@ class StepFolder:
         try:
             raw = StepFolder.s_Json(Path(round_folder) / StepFolder.PROGRAM)
             return None if raw is None else TrainingProgram.s_FromDict(raw)
-        except ValueError:
-            return None
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -131,6 +133,7 @@ class StepFolder:
         try:
             if self.m_step() is not None:
                 return False
+            AppLog.s_Info("ordered", place=str(self.m_path), step=step.m_to_dict())
             self.s_Store(self.m_path / self.STEP, {**step.m_to_dict(), "after": after})
             return True
         except Exception:
@@ -143,8 +146,8 @@ class StepFolder:
         try:
             raw = self.s_Json(self.m_path / self.STEP)
             return None if raw is None else ProgramStep.s_FromDict(raw)
-        except ValueError:
-            return None
+        except ValueError as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -152,8 +155,8 @@ class StepFolder:
         """Return how often the stage had joined its networks before this training."""
         try:
             return int((self.s_Json(self.m_path / self.STEP) or {}).get("after", 0))
-        except (TypeError, ValueError):
-            return 0
+        except (TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, 0)
         finally:
             pass
 
@@ -172,6 +175,7 @@ class StepFolder:
     def m_finish(self, **facts: Any) -> bool:
         """Note that the step is complete."""
         try:
+            AppLog.s_Info("complete", place=str(self.m_path), **facts)
             return self.s_Store(self.m_path / self.DONE, facts).is_file()
         except Exception:
             raise
@@ -182,7 +186,7 @@ class StepFolder:
         """Return what the complete step came to, None before that."""
         try:
             return self.s_Json(self.m_path / self.DONE)
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass

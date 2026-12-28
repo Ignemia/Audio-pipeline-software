@@ -9,6 +9,7 @@ from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import OnnxSessionHost
 from src.dsp_nodes.speech_gate import ResonantCnnConstants as R
+from tools.app_log import AppLog
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
@@ -51,6 +52,7 @@ class OnnxExporter:
             model.m_get_container().eval()
             return ServiceResult.s_Ok(model, "model loaded")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"Checkpoint load failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -86,6 +88,7 @@ class OnnxExporter:
             AtomicFileWriter.s_Replace(temp, out)
             return ServiceResult.s_Ok(error, f"exported, parity {error:.2e}")
         except Exception as exc:
+            AppLog.s_Failed(exc)
             return ServiceResult.s_Err(f"ONNX export failed: {exc}", StatusCode.ERROR)
         finally:
             temp.unlink(missing_ok=True)
@@ -139,7 +142,7 @@ class OnnxExporter:
                             return float("inf")
                         worst = max(worst, diff)
             return worst
-        except Exception:
-            return float("inf")
+        except Exception as exc:
+            return AppLog.s_Handled(exc, float("inf"))
         finally:
             pass

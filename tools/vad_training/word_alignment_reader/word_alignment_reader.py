@@ -4,6 +4,7 @@ import re
 
 import numpy as np
 
+from tools.app_log import AppLog
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 
 
@@ -25,8 +26,8 @@ class WordAlignmentReader:
                 if word.strip().lower() not in self.SILENCE_MARKS:
                     spans.append((float(start), float(end)))
             return spans
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -38,8 +39,8 @@ class WordAlignmentReader:
             for start, end in words:
                 labels |= (middles >= start) & (middles < end)
             return self.m_fill_gaps(labels)
-        except Exception:
-            return np.zeros(max(0, frames), dtype=bool)
+        except Exception as exc:
+            return AppLog.s_Handled(exc, np.zeros(max(0, frames), dtype=bool))
         finally:
             pass
 
@@ -54,7 +55,7 @@ class WordAlignmentReader:
                 if inside and stop - start < K.GAP_FILL_HOPS:
                     filled[start:stop] = True
             return filled
-        except Exception:
-            return labels
+        except Exception as exc:
+            return AppLog.s_Handled(exc, labels)
         finally:
             pass

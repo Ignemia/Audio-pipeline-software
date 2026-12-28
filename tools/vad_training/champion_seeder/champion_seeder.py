@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.liked_network_store import LikedNetworkStore
@@ -57,8 +58,8 @@ class ChampionSeeder:
                 (group for name, group in rounds[1:] if any(r["rating"] for r in group)), []
             )
             return [row for row in (*rows, *earlier) if row["rating"] is not None]
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -69,8 +70,8 @@ class ChampionSeeder:
             name = "best_model.pt" if form == "gru" else EvolutionRunFolder.FRONT_RUNNER
             path = Path(row["folder"]) / name
             return path if path.is_file() else None
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -89,8 +90,8 @@ class ChampionSeeder:
                 found += self.__m_translations()
             best = max(found, key=lambda entry: entry["rating"], default=None)
             return self.__m_leader(found) or best if form == "gru" else best
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -115,8 +116,8 @@ class ChampionSeeder:
                 if entry["rating"] > rating and ended.stat().st_mtime > latest:
                     later.append(entry)
             return max(later, key=lambda entry: entry["rating"], default=held)
-        except (OSError, ValueError):
-            return None
+        except (OSError, ValueError) as exc:
+            return AppLog.s_Expected(exc, None)
         finally:
             pass
 
@@ -146,8 +147,8 @@ class ChampionSeeder:
                 return []
             name = "the GRU, translated"
             return [{"name": name, "file": str(path), "rating": row["rating"]}]
-        except Exception:
-            return []
+        except Exception as exc:
+            return AppLog.s_Handled(exc, [])
         finally:
             pass
 
@@ -168,8 +169,8 @@ class ChampionSeeder:
             if state == "finished":  # by a taught translation: they were far too loud
                 return None if self.s_IsCopied(status) else leader
             return leader if state in (None, "stopped") else None
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -195,8 +196,8 @@ class ChampionSeeder:
         """True for the status of a finished translation that is a copy of its GRU."""
         try:
             return status.get("state") == "finished" and ChampionSeeder.COPIED in status
-        except AttributeError:
-            return False
+        except AttributeError as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -210,8 +211,8 @@ class ChampionSeeder:
                     whole = float(status.get("budget_seconds", 150.0))
                     return max(1.0, whole - float(status.get("trained_seconds", 0.0)))
             return 0.0
-        except (OSError, TypeError, ValueError):
-            return 0.0
+        except (OSError, TypeError, ValueError) as exc:
+            return AppLog.s_Expected(exc, 0.0)
         finally:
             pass
 
@@ -249,8 +250,8 @@ class ChampionSeeder:
                 return ""
             (folder / self.FILE).write_text(json.dumps(chosen), encoding="utf-8")
             return str(chosen["name"])
-        except OSError:
-            return ""
+        except OSError as exc:
+            return AppLog.s_Expected(exc, "")
         finally:
             pass
 
@@ -268,8 +269,8 @@ class ChampionSeeder:
                      "lowest": float("inf"), "family": family, "likes": {}}
             EvolutionRunFolder.s_Write(folder / "population.pkl", pickle.dumps(state))
             return True
-        except (OSError, KeyError, pickle.UnpicklingError, EOFError):
-            return False
+        except (OSError, KeyError, pickle.UnpicklingError, EOFError) as exc:
+            return AppLog.s_Expected(exc, False)
         finally:
             pass
 
@@ -339,7 +340,7 @@ class ChampionSeeder:
                 )
             return parents, chosen
         except Exception as exc:
-            print(f"the last round cannot be used: {exc}", flush=True)
+            AppLog.s_Failed(exc, "the last round cannot be used")
             return RoundParents(), None
         finally:
             pass
@@ -365,8 +366,8 @@ class ChampionSeeder:
                 abs(own["links"] - size["links"]) <= 0.05 * size["links"]
                 and abs(own["neurons"] - size["neurons"]) <= 2 for size in sizes
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -401,8 +402,8 @@ class ChampionSeeder:
         """Return a run's rating; runs without one come last."""
         try:
             return -1.0 if row["rating"] is None else float(row["rating"])
-        except Exception:
-            return -1.0
+        except Exception as exc:
+            return AppLog.s_Handled(exc, -1.0)
         finally:
             pass
 
@@ -411,8 +412,8 @@ class ChampionSeeder:
         """Return the best network of a run, or None."""
         try:
             return EvolutionRunFolder(Path(row["folder"])).m_read_genome()
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass
 
@@ -421,7 +422,7 @@ class ChampionSeeder:
         """Read a network from one of our own files."""
         try:
             return EvolutionRunFolder(path.parent).m_read_file(path.name)
-        except Exception:
-            return None
+        except Exception as exc:
+            return AppLog.s_Handled(exc, None)
         finally:
             pass

@@ -7,6 +7,8 @@ import traceback
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
+
 
 class PageClock:
     """Those without a time are done as soon as all that happened is dealt with."""
@@ -73,10 +75,11 @@ class PageClock:
 
     @staticmethod
     def s_Do(action: Callable[..., Any], *given: Any) -> Any:
-        """Call something of a page; an error is printed and the window goes on, as in tkinter."""
+        """Call something of a page; an error is logged and the window goes on, as in tkinter."""
         try:
             return action(*given)
-        except Exception:
+        except Exception as exc:
+            AppLog.s_Failed(exc)  # the window has no console
             traceback.print_exc()
             return None
         finally:

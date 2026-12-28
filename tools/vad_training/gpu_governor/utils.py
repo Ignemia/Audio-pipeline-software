@@ -3,6 +3,8 @@
 import ctypes
 from typing import Any
 
+from tools.app_log import AppLog
+
 LIBRARY: str = r"C:\Windows\System32\nvml.dll"
 
 
@@ -18,8 +20,8 @@ def Governor_Open() -> tuple[Any, ...]:
             return found
         found = (library, handle)
         return found
-    except (OSError, AttributeError):
-        return ()
+    except (OSError, AttributeError) as exc:
+        return AppLog.s_Expected(exc, ())
     finally:
         pass
 

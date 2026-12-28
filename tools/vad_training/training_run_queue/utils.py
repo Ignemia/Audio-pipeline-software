@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
@@ -28,9 +29,8 @@ LONGEST_LOOK: float = 60.0  # a longer pause between two looks: the computer sle
 def Queue_Next_Round(
     store: EvolutionRunStore, rows: list[dict[str, Any]], slots: dict[str, int]
 ) -> bool:
-    """Plan the next round once nothing of this one is left; False when training ends here.
-
-    It ends with an accepted network, or when no run finished: a new round would fail as well.
+    """Plan the next round once nothing of this one is left; False when training ends here: with
+    an accepted network, or when no run finished, because a new round would fail as well.
     """
     try:
         kinds = {kind for kind, count in slots.items() if count > 0}
@@ -49,8 +49,9 @@ def Queue_Next_Round(
             return False
         print(f"round {store.m_new_round()} starts, nothing is accepted yet", flush=True)
         return True
-    except OSError:
-        return True  # the window is reading the plan at this moment: try again
+    except OSError as exc:
+        return AppLog.s_Expected(
+            exc, True)  # the window is reading the plan at this moment: try again
     finally:
         pass
 
@@ -87,8 +88,8 @@ def Queue_Take(path: Path) -> Any:
         value = json.loads(path.read_text(encoding="utf-8"))
         path.unlink(missing_ok=True)
         return value
-    except (OSError, ValueError):
-        return None
+    except (OSError, ValueError) as exc:
+        return AppLog.s_Expected(exc, None)
     finally:
         pass
 
@@ -102,8 +103,8 @@ def Queue_Pace(store: EvolutionRunStore, rows: list[dict[str, Any]]) -> float:
                 last = store.m_read_history(Path(row["folder"]))[-1:]
                 pace = max([pace] + [float(record.get("seconds", 0.0)) for record in last])
         return pace
-    except Exception:
-        return 30.0
+    except Exception as exc:
+        return AppLog.s_Handled(exc, 30.0)
     finally:
         pass
 
@@ -130,8 +131,8 @@ def Queue_Is_Training(
             if busy < count and any(row["folder"] in waits for row in mine):
                 return False
         return True
-    except Exception:
-        return True
+    except Exception as exc:
+        return AppLog.s_Handled(exc, True)
     finally:
         pass
 
@@ -140,8 +141,8 @@ def Queue_Read(path: Path) -> dict[str, Any]:
     """Return what the queue last said about itself; empty without a queue."""
     try:
         return dict(json.loads(EvolutionRunFolder.s_Read(path)))
-    except (OSError, ValueError):
-        return {}
+    except (OSError, ValueError) as exc:
+        return AppLog.s_Expected(exc, {})
     finally:
         pass
 
@@ -157,8 +158,8 @@ def Queue_Beat(
                          done=clock.m_get_trained(), wanted=clock.m_get_wanted())
         EvolutionRunFolder.s_Write(path, json.dumps(state).encode("utf-8"))
         return True
-    except OSError:
-        return False
+    except OSError as exc:
+        return AppLog.s_Expected(exc, False)
     finally:
         pass
 
@@ -176,8 +177,8 @@ def Queue_Claim(path: Path, alive_seconds: float) -> bool:
         Queue_Beat(path, [], TrainingClock(0.0))
         time.sleep(SETTLE_SECONDS)
         return Queue_Read(path).get("pid") == os.getpid()
-    except (OSError, TypeError, ValueError):
-        return False
+    except (OSError, TypeError, ValueError) as exc:
+        return AppLog.s_Expected(exc, False)
     finally:
         pass
 
@@ -190,8 +191,8 @@ def Queue_Keep_Awake() -> bool:
             return False
         continuous, needed = 0x80000000, 0x00000001
         return bool(system.kernel32.SetThreadExecutionState(continuous | needed))
-    except Exception:
-        return False
+    except Exception as exc:
+        return AppLog.s_Handled(exc, False)
     finally:
         pass
 
@@ -203,8 +204,8 @@ def Queue_Close(folder: Path) -> bool:
         if link.m_read_status().get("state") not in ("running", "paused"):
             return False
         return link.m_write_status(state="failed")
-    except Exception:
-        return False
+    except Exception as exc:
+        return AppLog.s_Handled(exc, False)
     finally:
         pass
 
@@ -295,9 +296,7 @@ def Queue_Silent(
         pass
 
 
-def Queue_Is_Blocked(
-    rows: list[dict[str, Any]], tried: set[str], states: tuple[str, ...]
-) -> bool:
+def Queue_Is_Blocked(rows: list[dict[str, Any]], tried: set[str], states: tuple[str, ...]) -> bool:
     """True while a run under way may still unlock another one, or be followed by one."""
     try:
         waiting = any(
@@ -305,8 +304,8 @@ def Queue_Is_Blocked(
             and (row["spec"].get("source") or row["folder"] in tried) for row in rows
         )
         return waiting and any(row["state"] in ("running", "paused") for row in rows)
-    except Exception:
-        return False
+    except Exception as exc:
+        return AppLog.s_Handled(exc, False)
     finally:
         pass
 
@@ -331,8 +330,8 @@ def Queue_Update_Tried(
                 kind = row["spec"].get("kind")
                 tried -= {r["folder"] for r in rows if r["spec"].get("kind") == kind}
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        return AppLog.s_Handled(exc, False)
     finally:
         pass
 
@@ -455,10 +454,11 @@ def Queue_Spawn(command: list[str], folder: Path, log: Any) -> subprocess.Popen[
     """Start a process without a console window."""
     try:
         settings = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
-        return subprocess.Popen(
+        started = subprocess.Popen(
             command, cwd=str(folder), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-            env=settings, creationflags=QuietWindow.BACKGROUND,
-        )
+            env=settings, creationflags=QuietWindow.BACKGROUND)
+        AppLog.s_Info("process started", pid=started.pid, command=command)
+        return started
     except Exception:
         raise
     finally:
@@ -472,8 +472,8 @@ def Queue_Patience(store: EvolutionRunStore, row: dict[str, Any], least: float) 
         if not last:
             return 3.0 * least
         return max(least, 10.0 * float(last[0].get("seconds", 0.0)))
-    except Exception:
-        return 3.0 * least
+    except Exception as exc:
+        return AppLog.s_Handled(exc, 3.0 * least)
     finally:
         pass
 
@@ -493,7 +493,7 @@ def Queue_Measure_Earlier(
                 Queue_Beat(beat, [], TrainingClock(0.0))
         return count
     except Exception as exc:
-        print(f"earlier networks were not measured again: {exc}", flush=True)
+        AppLog.s_Failed(exc, "earlier networks were not measured again")
         return 0
     finally:
         pass

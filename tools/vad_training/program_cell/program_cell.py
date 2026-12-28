@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.goal_points import GoalPoints
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.program_step import ProgramStep
@@ -81,8 +82,8 @@ class ProgramCell:
                 title.lower()
             )
             return " \u00b7 ".join(part for part in (word, goal) if part), colour
-        except (KeyError, TypeError):
-            return "", T.MUTED
+        except (KeyError, TypeError) as exc:
+            return AppLog.s_Expected(exc, ("", T.MUTED))
         finally:
             pass
 
@@ -116,7 +117,7 @@ class ProgramCell:
             for part in parts:
                 part.grid()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass

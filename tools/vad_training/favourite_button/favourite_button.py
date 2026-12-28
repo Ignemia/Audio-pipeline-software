@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.favourite_networks import FavouriteNetworks
 from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -57,8 +58,8 @@ class FavouriteButton:
                 self.__m_told = ""
             self.__m_column, self.__m_liked = column, liked
             return self.m_refresh()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -75,8 +76,8 @@ class FavouriteButton:
             self.m_text.configure(text=self.__m_told or (self.WORKS if mine else ""))
             self.m_button.grid()
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -97,6 +98,7 @@ class FavouriteButton:
             self.__m_on_change()
             return True
         except Exception as exc:
+            AppLog.s_Failed(exc)
             self.m_text.configure(text=f"This did not work: {exc}")
             return False
         finally:

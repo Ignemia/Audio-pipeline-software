@@ -4,6 +4,7 @@ import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
+from tools.app_log import AppLog
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
 
@@ -47,8 +48,8 @@ class ScoreChart:
             self.__m_records = [r for r in records if "best_dev_loss" in r]
             self.__m_picked = picked
             return self.__m_render()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -90,7 +91,8 @@ class ScoreChart:
             brush = self.__m_draw.Draw(picture, "RGBA")
             try:
                 font = self.__m_fonts.truetype("segoeui.ttf", int(10.5 * grow))
-            except OSError:
+            except OSError as exc:
+                AppLog.s_Expected(exc, None)
                 font = self.__m_fonts.load_default(int(10.5 * grow))
             if len(self.__m_records) < 2:
                 middle = (size[0] / 2, size[1] / 2)
@@ -102,8 +104,8 @@ class ScoreChart:
             self.m_widget.delete("all")
             self.m_widget.create_image(0, 0, image=self.__m_shown, anchor="nw")
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -169,8 +171,8 @@ class ScoreChart:
                     )
                 start = index
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -181,8 +183,8 @@ class ScoreChart:
             if "step" in record:
                 return f"Step {int(record['step']):,}"
             return f"Gen {int(record['generation']):,}"
-        except Exception:
-            return ""
+        except Exception as exc:
+            return AppLog.s_Handled(exc, "")
         finally:
             pass
 
@@ -193,8 +195,8 @@ class ScoreChart:
             share = (event.x / self.__m_scale - self.LEFT) / max(1.0, wide - 14.0 - self.LEFT)
             index = round(share * (len(self.__m_records) - 1))
             return index if 0 <= index < len(self.__m_records) else -1
-        except Exception:
-            return -1
+        except Exception as exc:
+            return AppLog.s_Handled(exc, -1)
         finally:
             pass
 
@@ -206,8 +208,8 @@ class ScoreChart:
                 return False
             self.__m_hover = index
             return self.__m_render()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -217,8 +219,8 @@ class ScoreChart:
             del event
             self.__m_hover = -1
             return self.__m_render()
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
 
@@ -230,7 +232,7 @@ class ScoreChart:
                 return False
             self.m_on_pick(index)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return AppLog.s_Handled(exc, False)
         finally:
             pass
