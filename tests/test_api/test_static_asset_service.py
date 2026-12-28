@@ -12,7 +12,7 @@ class TestStaticAssetService:
         """Bind StaticAssetService to repository mockup directory."""
         try:
             repo_root = Path(__file__).resolve().parent.parent.parent
-            self.m_mockup_dir: Path = repo_root / HttpServerConstants.MOCKUP_REL_DIR
+            self.m_mockup_dir: Path = repo_root / HttpServerConstants.WEBAPP_REL_DIR
             self.m_static_service: StaticAssetService = StaticAssetService(
                 root_dir=self.m_mockup_dir
             )

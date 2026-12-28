@@ -34,7 +34,7 @@ class TestHttpOriginGuardAllRoutes:
             server = HttpControlServerService(
                 host="127.0.0.1",
                 port=port,
-                mockup_dir=tmp_path,
+                webapp_dir=tmp_path,
                 api_router=router,
                 origin_guard=HostOriginGuard.s_Build("127.0.0.1"),
             )

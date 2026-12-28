@@ -1,8 +1,8 @@
-"""Mockup-specific payload keys and DOM naming conventions."""
+"""Payload keys of the page and DOM naming conventions."""
 
 
 class GraphEdgeParserConstants:
-    """Mockup-specific payload keys and DOM naming conventions."""
+    """Payload keys of the page and DOM naming conventions."""
 
     FROM_NODE: str = "fromNode"
     TO_NODE: str = "toNode"

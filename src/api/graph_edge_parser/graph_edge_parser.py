@@ -1,4 +1,4 @@
-"""REST/mockup edge payload parser into typed GraphEdge objects."""
+"""REST edge payload parser (API keys or keys of the page) into typed GraphEdge objects."""
 
 from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
 from src.common import NodeIdNormalizer
@@ -7,7 +7,7 @@ from src.dsp_graph import GraphEdge, GraphJsonKeys, InputPortRole
 
 
 class GraphEdgeParser:
-    """Parses canonical API keys or mockup graphEdges keys into a GraphEdge."""
+    """Parses canonical API keys or the graphEdges keys of the page into a GraphEdge."""
 
     @staticmethod
     def s_Parse(data: dict) -> ServiceResult[GraphEdge]:

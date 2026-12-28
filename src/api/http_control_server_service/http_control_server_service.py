@@ -26,7 +26,7 @@ class HttpControlServerService:
         self,
         host: str = HttpServerConstants.DEFAULT_HOST,
         port: int = HttpServerConstants.DEFAULT_PORT,
-        mockup_dir: Path | None = None,
+        webapp_dir: Path | None = None,
         api_router: ApiRouter | None = None,
         browser_audio_stream: BrowserAudioStreamService | None = None,
         recording_controller: IRecordingFileResolver | None = None,
@@ -42,14 +42,14 @@ class HttpControlServerService:
             self.__m_port: int = port
             self.__m_status: HttpServerStatus = HttpServerStatus.NOT_INITIATED
 
-            if mockup_dir is None:
+            if webapp_dir is None:
                 repo_root = Path(__file__).resolve().parents[3]
-                self.__m_mockup_dir: Path = repo_root / HttpServerConstants.MOCKUP_REL_DIR
+                self.__m_webapp_dir: Path = repo_root / HttpServerConstants.WEBAPP_REL_DIR
             else:
-                self.__m_mockup_dir = mockup_dir.resolve()
+                self.__m_webapp_dir = webapp_dir.resolve()
 
             self.__m_static_service: StaticAssetService = StaticAssetService(
-                root_dir=self.__m_mockup_dir
+                root_dir=self.__m_webapp_dir
             )
             self.__m_api_router: ApiRouter | None = api_router
             self.__m_browser_audio_stream: BrowserAudioStreamService | None = browser_audio_stream
@@ -180,7 +180,7 @@ class HttpControlServerService:
             return ServiceResult.s_Ok(
                 True,
                 f"HTTP Server successfully started at {self.m_get_server_url()} "
-                f"serving {self.__m_mockup_dir}",
+                f"serving {self.__m_webapp_dir}",
             )
         except OSError as exc:
             if self.__m_spectrum_stream is not None:
