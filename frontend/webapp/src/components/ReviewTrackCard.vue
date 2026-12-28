@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One of the two recorded tracks: its waveform, levels and WAV file. A click on the waveform moves both tracks.
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { ReviewConstants as RC } from '../review/ReviewConstants';
+import { ReviewConstants } from '../review/ReviewConstants';
 import { getDurationSec, renderWaveforms, review, reviewCanvases, seekTo } from '../review/reviewController';
 import { formatTime } from '../review/reviewFormat';
 import type { ReviewTrack } from '../types/review';
@@ -10,7 +10,7 @@ import { withMinusSign } from '../workstation/minusSign';
 const props = defineProps<{
   track: ReviewTrack; name: string; isHeard: boolean; url?: string; peakDb?: number; rmsDb?: number;
 }>();
-const info = RC.TRACKS[props.track];
+const info = ReviewConstants.TRACKS[props.track];
 const canvas = ref<HTMLCanvasElement | null>(null);
 const dbfs = (value: number | undefined): string => withMinusSign(`${Number(value ?? -120).toFixed(1)} dBFS`);
 /** Position of the play line in percent; the style sheet keeps its time inside the picture. */

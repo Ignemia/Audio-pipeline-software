@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { CompressorUiConstants as CU, SILENCE_TEXT } from '../../constants/dspUiConstants';
+import { CompressorUiConstants, SILENCE_TEXT } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, deriveCompSimpleFromDsp, handleCompMacro } from '../../workstation/wsPopup';
@@ -16,10 +16,10 @@ const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 deriveCompSimpleFromDsp(props.s);
 
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
-const wb = computed(() => num(props.s.whisperBoost, CU.DEFAULT_WHISPER_BOOST_DB));
-const yt = computed(() => num(props.s.yellTame, CU.DEFAULT_YELL_TAME_PCT));
-const tv = computed(() => num(props.s.targetVol, CU.DEFAULT_TARGET_VOL_DB));
-const detMode = computed(() => (props.s.detectMode === CU.DETECT_MODE_PEAK ? CU.DETECT_MODE_PEAK : CU.DETECT_MODE_RMS));
+const wb = computed(() => num(props.s.whisperBoost, CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB));
+const yt = computed(() => num(props.s.yellTame, CompressorUiConstants.DEFAULT_YELL_TAME_PCT));
+const tv = computed(() => num(props.s.targetVol, CompressorUiConstants.DEFAULT_TARGET_VOL_DB));
+const detMode = computed(() => (props.s.detectMode === CompressorUiConstants.DETECT_MODE_PEAK ? CompressorUiConstants.DETECT_MODE_PEAK : CompressorUiConstants.DETECT_MODE_RMS));
 
 // Basic-mode normalizer animation (legacy startCompAnimation).
 const SILENCE_DB = -60;
@@ -43,7 +43,7 @@ function frame(): void {
     levelText.value = outDb <= SILENCE_DB ? SILENCE_TEXT : `${outDb.toFixed(1)} dB`;
     barWidth.value = `${Math.round(Math.max(4, Math.min(98, ((outDb + 60.0) / 60.0) * 100)))}%`;
     if (hasCm) {
-      const boost = hasCm[CU.TELEM_WHISPER_BOOST_DB];
+      const boost = hasCm[CompressorUiConstants.TELEM_WHISPER_BOOST_DB];
       if (typeof boost === 'number') liveWhisper.value = `+${boost.toFixed(1)} dB`;
       if (typeof hasCm.gain_reduction_db === 'number') {
         liveScream.value = `${hasCm.gain_reduction_db.toFixed(1)} dB`;
@@ -71,7 +71,7 @@ function onMacro(key: 'whisperBoost' | 'yellTame' | 'targetVol', v: string | num
 
 const lufs = computed(() => {
   const cm = compMetrics(bridge.latestTelemetry);
-  return cm ? lufsText(cm[CU.TELEM_MOMENTARY_LUFS]) : CU.LUFS_NO_READING_TEXT;
+  return cm ? lufsText(cm[CompressorUiConstants.TELEM_MOMENTARY_LUFS]) : CompressorUiConstants.LUFS_NO_READING_TEXT;
 });
 
 onMounted(() => {
@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
             <span class="ra-param-name-wrap"><span>Boost Whispers (Quiet Speech)</span><HelpBtn k="comp_whisper_boost" /></span>
             <span id="val-comp-wb" class="ra-param-val ra-param-val--below">+{{ wb.toFixed(1) }} dB ({{ wb >= 8 ? 'Heavy' : wb >= 4 ? 'Moderate' : 'Gentle' }})</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_WHISPER_BOOST_DB" :max="CU.MAX_WHISPER_BOOST_DB" step="0.5" :value="wb" @input="onMacro('whisperBoost', val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_WHISPER_BOOST_DB" :max="CompressorUiConstants.MAX_WHISPER_BOOST_DB" step="0.5" :value="wb" @input="onMacro('whisperBoost', val($event))">
           <div class="ra-param-scale">
             <span>Natural (0 dB)</span><span>Gentle (+4 dB)</span><span>Max (+12 dB)</span>
           </div>
@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
             <span class="ra-param-name-wrap"><span>Limit Yells (Ear Saver)</span><HelpBtn k="comp_yell_tame" /></span>
             <span id="val-comp-yt" class="ra-param-val ra-param-val--below">{{ num(s.ratio).toFixed(1) }}:1 ({{ yt >= 75 ? 'Iron Clamp' : yt >= 45 ? 'Heavy' : 'Balanced' }})</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_YELL_TAME_PCT" :max="CU.MAX_YELL_TAME_PCT" step="5" :value="yt" @input="onMacro('yellTame', val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_YELL_TAME_PCT" :max="CompressorUiConstants.MAX_YELL_TAME_PCT" step="5" :value="yt" @input="onMacro('yellTame', val($event))">
           <div class="ra-param-scale">
             <span>Gentle (2:1)</span><span>Balanced (4:1)</span><span>Iron Clamp (8:1)</span>
           </div>
@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
             <span class="ra-param-name-wrap"><span>Target Output Volume (What You Hear)</span><HelpBtn k="comp_target_vol" /></span>
             <span id="val-comp-tv" class="ra-param-val">{{ signedText(tv) }} dB</span>
           </div>
-          <input id="slider-comp-tv" type="range" class="ra-param-slider" :min="CU.MIN_TARGET_VOL_DB" :max="CU.MAX_TARGET_VOL_DB" step="0.5" :value="tv" @input="onMacro('targetVol', val($event))">
+          <input id="slider-comp-tv" type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_TARGET_VOL_DB" :max="CompressorUiConstants.MAX_TARGET_VOL_DB" step="0.5" :value="tv" @input="onMacro('targetVol', val($event))">
           <div class="ra-target-vol-pills">
             <button v-for="p in [[-6, 'Soft (-6 dB)'], [0, 'Discord / Stream (0 dB)'], [3, 'YouTube Loud (+3 dB)'], [6, 'Max Broadcast (+6 dB)']]" :key="p[0]"
               type="button" class="ra-target-vol-pill ra-two-line" :class="{ 'is-active': tv === p[0] }" :data-val="p[0]" @click="onMacro('targetVol', p[0])"><ChipLabel :text="String(p[1])" /></button>
@@ -160,28 +160,28 @@ onBeforeUnmount(() => {
             <span class="ra-param-name-wrap"><span>Threshold</span><HelpBtn k="comp_thresh" /></span>
             <span id="val-comp-thresh" class="ra-param-val">{{ num(s.thresh).toFixed(1) }} dB</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_THRESH_DB" :max="CU.MAX_THRESH_DB" step="0.1" :value="s.thresh" @input="s.thresh = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_THRESH_DB" :max="CompressorUiConstants.MAX_THRESH_DB" step="0.1" :value="s.thresh" @input="s.thresh = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Ratio</span><HelpBtn k="comp_ratio" /></span>
             <span id="val-comp-ratio" class="ra-param-val">{{ num(s.ratio).toFixed(1) }} : 1</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_RATIO" :max="CU.MAX_RATIO" step="0.1" :value="s.ratio" @input="s.ratio = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_RATIO" :max="CompressorUiConstants.MAX_RATIO" step="0.1" :value="s.ratio" @input="s.ratio = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Soft Knee Width</span><HelpBtn k="comp_knee" /></span>
             <span id="val-comp-knee" class="ra-param-val">{{ num(s.knee).toFixed(1) }} dB</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_KNEE_DB" :max="CU.MAX_KNEE_DB" step="0.5" :value="s.knee" @input="s.knee = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_KNEE_DB" :max="CompressorUiConstants.MAX_KNEE_DB" step="0.5" :value="s.knee" @input="s.knee = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Makeup Gain</span><HelpBtn k="comp_makeup" /></span>
             <span id="val-comp-mk" class="ra-param-val">{{ signedText(num(s.makeup)) }} dB</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_MAKEUP_DB" :max="CU.MAX_MAKEUP_DB" step="0.5" :value="s.makeup" @input="s.makeup = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_MAKEUP_DB" :max="CompressorUiConstants.MAX_MAKEUP_DB" step="0.5" :value="s.makeup" @input="s.makeup = parseFloat(val($event))">
         </div>
       </template>
       <template #timing>
@@ -190,21 +190,21 @@ onBeforeUnmount(() => {
             <span class="ra-param-name-wrap"><span>Attack Time</span><HelpBtn k="comp_attack" /></span>
             <span id="val-comp-att" class="ra-param-val">{{ num(s.attack).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_ATTACK_MS" :max="CU.MAX_ATTACK_MS" step="0.5" :value="s.attack" @input="s.attack = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_ATTACK_MS" :max="CompressorUiConstants.MAX_ATTACK_MS" step="0.5" :value="s.attack" @input="s.attack = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn k="comp_release" /></span>
             <span id="val-comp-rel" class="ra-param-val">{{ s.release }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_RELEASE_MS" :max="CU.MAX_RELEASE_MS" step="5" :value="s.release" @input="s.release = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_RELEASE_MS" :max="CompressorUiConstants.MAX_RELEASE_MS" step="5" :value="s.release" @input="s.release = parseInt(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Lookahead Buffer</span></span>
-            <span id="val-comp-la" class="ra-param-val">{{ num(s.lookahead, CU.DEFAULT_LOOKAHEAD_MS).toFixed(1) }} ms</span>
+            <span id="val-comp-la" class="ra-param-val">{{ num(s.lookahead, CompressorUiConstants.DEFAULT_LOOKAHEAD_MS).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_LOOKAHEAD_MS" :max="CU.MAX_LOOKAHEAD_MS" step="0.5" :value="num(s.lookahead, CU.DEFAULT_LOOKAHEAD_MS)" @input="s.lookahead = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_LOOKAHEAD_MS" :max="CompressorUiConstants.MAX_LOOKAHEAD_MS" step="0.5" :value="num(s.lookahead, CompressorUiConstants.DEFAULT_LOOKAHEAD_MS)" @input="s.lookahead = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -224,23 +224,23 @@ onBeforeUnmount(() => {
             <span class="ra-param-val">{{ detMode }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CU.DETECT_MODE_RMS }" @click="applyPopupToggle('detectMode', CU.DETECT_MODE_RMS, 'adv')">RMS Envelope (Vocal Smooth)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CU.DETECT_MODE_PEAK }" @click="applyPopupToggle('detectMode', CU.DETECT_MODE_PEAK, 'adv')">Peak Detector (Transient Fast)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CompressorUiConstants.DETECT_MODE_RMS }" @click="applyPopupToggle('detectMode', CompressorUiConstants.DETECT_MODE_RMS, 'adv')">RMS Envelope (Vocal Smooth)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CompressorUiConstants.DETECT_MODE_PEAK }" @click="applyPopupToggle('detectMode', CompressorUiConstants.DETECT_MODE_PEAK, 'adv')">Peak Detector (Transient Fast)</button>
           </div>
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>RMS Integration Window</span><HelpBtn k="comp_rms_window" /></span>
-            <span id="val-comp-rms-win" class="ra-param-val">{{ num(s.rmsWindowMs, CU.DEFAULT_RMS_WINDOW_MS).toFixed(1) }} ms</span>
+            <span id="val-comp-rms-win" class="ra-param-val">{{ num(s.rmsWindowMs, CompressorUiConstants.DEFAULT_RMS_WINDOW_MS).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_RMS_WINDOW_MS" :max="CU.MAX_RMS_WINDOW_MS" step="0.5" :value="num(s.rmsWindowMs, CU.DEFAULT_RMS_WINDOW_MS)" @input="s.rmsWindowMs = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_RMS_WINDOW_MS" :max="CompressorUiConstants.MAX_RMS_WINDOW_MS" step="0.5" :value="num(s.rmsWindowMs, CompressorUiConstants.DEFAULT_RMS_WINDOW_MS)" @input="s.rmsWindowMs = parseFloat(val($event))">
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Sidechain High-Pass</span><HelpBtn k="comp_sc_hpf" /></span>
-            <span id="val-comp-sc-hpf" class="ra-param-val">{{ Math.round(num(s.sidechainHpfHz, CU.DEFAULT_SIDECHAIN_HPF_HZ)) }} Hz</span>
+            <span id="val-comp-sc-hpf" class="ra-param-val">{{ Math.round(num(s.sidechainHpfHz, CompressorUiConstants.DEFAULT_SIDECHAIN_HPF_HZ)) }} Hz</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="CU.MIN_SIDECHAIN_HPF_HZ" :max="CU.MAX_SIDECHAIN_HPF_HZ" step="5" :value="num(s.sidechainHpfHz, CU.DEFAULT_SIDECHAIN_HPF_HZ)" @input="s.sidechainHpfHz = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_SIDECHAIN_HPF_HZ" :max="CompressorUiConstants.MAX_SIDECHAIN_HPF_HZ" step="5" :value="num(s.sidechainHpfHz, CompressorUiConstants.DEFAULT_SIDECHAIN_HPF_HZ)" @input="s.sidechainHpfHz = parseFloat(val($event))">
         </div>
       </template>
     </SubTabs>

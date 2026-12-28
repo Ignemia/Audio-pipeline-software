@@ -2,7 +2,7 @@
 // The chosen take: play both tracks in step, switch between them and see what was measured.
 // In a small window the sound and the details are two tabs, so nothing has to scroll.
 import { computed, ref } from 'vue';
-import { ReviewConstants as RC } from '../review/ReviewConstants';
+import { ReviewConstants } from '../review/ReviewConstants';
 import { review, setActiveTrack, setVolume, stopPlayback, toggleLoop, togglePlay } from '../review/reviewController';
 import { isTestTake } from '../review/reviewFormat';
 import { tabPanelAttrs } from '../workstation/tabStep';
@@ -19,7 +19,7 @@ const PARTS: readonly TabItem<ReviewPart>[] = [
 ];
 const part = ref<ReviewPart>('sound');
 const take = computed(() => review.selectedTake);
-const isA = computed(() => review.activeTrack === RC.TRACK_A);
+const isA = computed(() => review.activeTrack === ReviewConstants.TRACK_A);
 const target = computed(() => take.value?.audition_label || 'Selected Filter');
 const trackBName = computed(() => `${take.value?.audition_label || 'Selected Monitor Output'}${take.value && isTestTake(take.value) ? ' · [Test Env]' : ''}`);
 const shows = (id: ReviewPart): boolean => !isSplitCompare.value || part.value === id;
@@ -55,8 +55,8 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
         </div>
 
         <div class="ra-ab-switcher">
-          <button id="btn-listen-a" type="button" class="ra-ab-btn" :class="{ 'ra-active-a': isA }" :aria-pressed="isA" @click="setActiveTrack(RC.TRACK_A)">A · Raw Mic Input</button>
-          <button id="btn-listen-b" type="button" class="ra-ab-btn" :class="{ 'ra-active-b': !isA }" :aria-pressed="!isA" :title="target" @click="setActiveTrack(RC.TRACK_B)">B · {{ target }}</button>
+          <button id="btn-listen-a" type="button" class="ra-ab-btn" :class="{ 'ra-active-a': isA }" :aria-pressed="isA" @click="setActiveTrack(ReviewConstants.TRACK_A)">A · Raw Mic Input</button>
+          <button id="btn-listen-b" type="button" class="ra-ab-btn" :class="{ 'ra-active-b': !isA }" :aria-pressed="!isA" :title="target" @click="setActiveTrack(ReviewConstants.TRACK_B)">B · {{ target }}</button>
         </div>
 
         <label class="ra-vol-wrap">

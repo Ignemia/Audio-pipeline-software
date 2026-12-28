@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { LimiterPresetUiCatalog, LimiterUiConstants as LU, SILENCE_TEXT } from '../../constants/dspUiConstants';
+import { LimiterPresetUiCatalog, LimiterUiConstants, SILENCE_TEXT } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, handleLimiterCeiling, setLimiterReaction } from '../../workstation/wsPopup';
@@ -14,18 +14,18 @@ import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
-const ceil = computed(() => (props.s.ceiling !== undefined ? Number(props.s.ceiling) : LU.DEFAULT_CEILING_DB));
+const ceil = computed(() => (props.s.ceiling !== undefined ? Number(props.s.ceiling) : LimiterUiConstants.DEFAULT_CEILING_DB));
 const rMode = computed(() => {
   if (props.s.reactionMode) return String(props.s.reactionMode);
-  return Number(props.s.release) <= LU.FAST_RELEASE_MS + 5 ? 'fast' : 'smooth';
+  return Number(props.s.release) <= LimiterUiConstants.FAST_RELEASE_MS + 5 ? 'fast' : 'smooth';
 });
-const release = computed(() => num(props.s.release, LU.DEFAULT_RELEASE_MS));
-const lookahead = computed(() => num(props.s.lookahead, LU.DEFAULT_LOOKAHEAD_MS));
-const holdMs = computed(() => num(props.s.holdMs, LU.DEFAULT_HOLD_MS));
+const release = computed(() => num(props.s.release, LimiterUiConstants.DEFAULT_RELEASE_MS));
+const lookahead = computed(() => num(props.s.lookahead, LimiterUiConstants.DEFAULT_LOOKAHEAD_MS));
+const holdMs = computed(() => num(props.s.holdMs, LimiterUiConstants.DEFAULT_HOLD_MS));
 const truePeak = computed(() => props.s.truePeak !== false);
 const autoRel = computed(() => props.s.autoRelease !== false);
 const reactionLabel = computed(() =>
-  rMode.value === LU.REACTION_FAST ? `Instant (${LU.FAST_RELEASE_MS.toFixed(0)} ms)` : `Smooth (${LU.SMOOTH_RELEASE_MS.toFixed(0)} ms)`
+  rMode.value === LimiterUiConstants.REACTION_FAST ? `Instant (${LimiterUiConstants.FAST_RELEASE_MS.toFixed(0)} ms)` : `Smooth (${LimiterUiConstants.SMOOTH_RELEASE_MS.toFixed(0)} ms)`
 );
 
 // Basic-mode Scream Guard animation (legacy startLimiterAnimation).
@@ -39,18 +39,18 @@ let animTime = 0;
 function frame(): void {
   animTime += 0.055;
   const c = ceil.value;
-  const ceilPct = LU.dbToMeterPct(c);
-  let peakDb = LU.METER_MIN_DB;
+  const ceilPct = LimiterUiConstants.dbToMeterPct(c);
+  let peakDb = LimiterUiConstants.METER_MIN_DB;
   let grDb = 0.0;
   let isLimiting = false;
   const telem = bridge.online ? bridge.latestTelemetry : null;
   if (telem) {
     const lm = nodeCustomMetrics(telem, 'limiter');
-    const outTp = lm ? lm[LU.TELEM_OUTPUT_TRUE_PEAK_DBTP] : null;
+    const outTp = lm ? lm[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP] : null;
     if (typeof outTp === 'number') peakDb = outTp;
     else if (typeof telem.output_peak_dbfs === 'number') peakDb = telem.output_peak_dbfs;
-    isLimiting = Boolean(lm && lm[LU.TELEM_IS_LIMITING]) || peakDb >= c - 0.1;
-    const gr = lm ? lm[LU.TELEM_GAIN_REDUCTION_DB] : null;
+    isLimiting = Boolean(lm && lm[LimiterUiConstants.TELEM_IS_LIMITING]) || peakDb >= c - 0.1;
+    const gr = lm ? lm[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB] : null;
     grDb = typeof gr === 'number' ? Math.abs(gr) : Math.max(0, peakDb - c);
   } else {
     const spike = Math.pow(Math.max(0, Math.sin(animTime * 2.2)), 4);
@@ -60,8 +60,8 @@ function frame(): void {
     isLimiting = speechPeak >= Math.pow(10, c / 20.0);
     grDb = Math.max(0, peakDb - c);
   }
-  barWidth.value = `${Math.min(ceilPct, LU.dbToMeterPct(peakDb)).toFixed(1)}%`;
-  levelText.value = peakDb <= LU.METER_MIN_DB ? SILENCE_TEXT : `${peakDb.toFixed(1)} dB`;
+  barWidth.value = `${Math.min(ceilPct, LimiterUiConstants.dbToMeterPct(peakDb)).toFixed(1)}%`;
+  levelText.value = peakDb <= LimiterUiConstants.METER_MIN_DB ? SILENCE_TEXT : `${peakDb.toFixed(1)} dB`;
   limiting.value = isLimiting;
   grText.value = grDb.toFixed(1);
   animId = requestAnimationFrame(frame);
@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
             <span>Your level</span>
             <div class="ra-scream-meter-lane">
               <div id="scream-live-bar" class="ra-scream-live-bar" :style="barWidth ? { width: barWidth } : undefined"></div>
-              <div id="scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${LU.dbToMeterPct(ceil).toFixed(1)}%` }">
+              <div id="scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${LimiterUiConstants.dbToMeterPct(ceil).toFixed(1)}%` }">
                 <div class="ra-scream-ceiling-tag">{{ ceil.toFixed(1) }} dBFS</div>
               </div>
             </div>
@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
             <span class="ra-param-name-wrap"><span>Maximum Scream Ceiling</span><HelpBtn k="lim_ceiling" /></span>
             <span id="val-lim-ceil" class="ra-param-val">{{ ceil.toFixed(1) }} dBFS</span>
           </div>
-          <input id="slider-lim-ceil" type="range" class="ra-param-slider" :min="LU.MIN_CEILING_DB" :max="LU.MAX_CEILING_DB" step="0.1" :value="ceil" @input="handleLimiterCeiling(val($event))">
+          <input id="slider-lim-ceil" type="range" class="ra-param-slider" :min="LimiterUiConstants.MIN_CEILING_DB" :max="LimiterUiConstants.MAX_CEILING_DB" step="0.1" :value="ceil" @input="handleLimiterCeiling(val($event))">
           <div class="ra-target-vol-pills ra-target-vol-pills--grid">
             <button v-for="chip in LimiterPresetUiCatalog.CEILING_CHIPS" :key="chip.db" type="button" class="ra-target-vol-pill ra-lim-chip-btn ra-two-line"
               :class="{ 'is-active': ceil === chip.db }" :data-val="chip.db" @click="handleLimiterCeiling(chip.db)"><ChipLabel :text="chip.label" /></button>
@@ -125,11 +125,11 @@ onBeforeUnmount(() => {
             <span id="val-lim-reaction" class="ra-param-val ra-param-val--below">{{ reactionLabel }}</span>
           </div>
           <div class="ra-lim-reaction-group">
-            <button type="button" class="ra-lim-reaction-btn ra-two-line" :class="{ 'is-active': rMode === LU.REACTION_FAST }" :data-mode="LU.REACTION_FAST" @click="setLimiterReaction(LU.REACTION_FAST)"><ChipLabel text="Fast (Gaming / Screams)" /></button>
-            <button type="button" class="ra-lim-reaction-btn ra-two-line" :class="{ 'is-active': rMode === LU.REACTION_SMOOTH }" :data-mode="LU.REACTION_SMOOTH" @click="setLimiterReaction(LU.REACTION_SMOOTH)"><ChipLabel text="Smooth (Radio / Podcast)" /></button>
+            <button type="button" class="ra-lim-reaction-btn ra-two-line" :class="{ 'is-active': rMode === LimiterUiConstants.REACTION_FAST }" :data-mode="LimiterUiConstants.REACTION_FAST" @click="setLimiterReaction(LimiterUiConstants.REACTION_FAST)"><ChipLabel text="Fast (Gaming / Screams)" /></button>
+            <button type="button" class="ra-lim-reaction-btn ra-two-line" :class="{ 'is-active': rMode === LimiterUiConstants.REACTION_SMOOTH }" :data-mode="LimiterUiConstants.REACTION_SMOOTH" @click="setLimiterReaction(LimiterUiConstants.REACTION_SMOOTH)"><ChipLabel text="Smooth (Radio / Podcast)" /></button>
           </div>
           <div class="ra-form-hint ra-param-note">
-            {{ rMode === LU.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
+            {{ rMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
           </div>
         </div>
       </template>
@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
             <span class="ra-param-name-wrap"><span>Ceiling</span><HelpBtn k="lim_ceiling" /></span>
             <span id="val-lim-ceil" class="ra-param-val">{{ ceil.toFixed(1) }} dBFS</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="LU.MIN_CEILING_DB" :max="LU.MAX_CEILING_DB" step="0.1" :value="ceil" @input="s.ceiling = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="LimiterUiConstants.MIN_CEILING_DB" :max="LimiterUiConstants.MAX_CEILING_DB" step="0.1" :value="ceil" @input="s.ceiling = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -164,21 +164,21 @@ onBeforeUnmount(() => {
             <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn k="lim_release" /></span>
             <span id="val-lim-rel" class="ra-param-val">{{ release.toFixed(0) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="LU.MIN_RELEASE_MS" :max="LU.MAX_RELEASE_MS" step="5" :value="release" @input="s.release = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="LimiterUiConstants.MIN_RELEASE_MS" :max="LimiterUiConstants.MAX_RELEASE_MS" step="5" :value="release" @input="s.release = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Lookahead Buffer</span><HelpBtn k="lim_lookahead" /></span>
             <span id="val-lim-la" class="ra-param-val">{{ lookahead.toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="LU.MIN_LOOKAHEAD_MS" :max="LU.MAX_LOOKAHEAD_MS" step="0.1" :value="lookahead" @input="s.lookahead = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="LimiterUiConstants.MIN_LOOKAHEAD_MS" :max="LimiterUiConstants.MAX_LOOKAHEAD_MS" step="0.1" :value="lookahead" @input="s.lookahead = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Peak Hold Time</span><HelpBtn k="lim_hold" /></span>
             <span id="val-lim-hold" class="ra-param-val">{{ holdMs.toFixed(2) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" :min="LU.MIN_HOLD_MS" :max="LU.MAX_HOLD_MS" step="0.05" :value="holdMs" @input="s.holdMs = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" :min="LimiterUiConstants.MIN_HOLD_MS" :max="LimiterUiConstants.MAX_HOLD_MS" step="0.05" :value="holdMs" @input="s.holdMs = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">

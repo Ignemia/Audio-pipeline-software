@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Port of NodeLiveReadoutBuilder.limiterCard() + NodeTelemetryReadoutPresenter.updateLimiter().
 import { computed } from 'vue';
-import { LimiterUiConstants as LU } from '../../constants/dspUiConstants';
+import { LimiterUiConstants } from '../../constants/dspUiConstants';
 import { bridge } from '../../workstation/wsState';
 import { dbText, limiterMetrics } from '../../workstation/liveTelemetry';
 
@@ -9,16 +9,16 @@ const m = computed(() => limiterMetrics(bridge.latestTelemetry));
 const led = computed(() => {
   const x = m.value;
   if (!x) return { text: 'STANDBY', active: false, warn: false };
-  if (x[LU.TELEM_IS_LIMITING]) return { text: 'LIMITING', active: false, warn: true };
+  if (x[LimiterUiConstants.TELEM_IS_LIMITING]) return { text: 'LIMITING', active: false, warn: true };
   return { text: 'TRANSPARENT', active: true, warn: false };
 });
 const pills = computed(() => {
   const x = m.value;
   return [
-    { id: 'lim-live-in-tp', label: 'Input True Peak', text: x ? dbText(x[LU.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP') : LU.NO_READING_DBTP_TEXT },
-    { id: 'lim-live-out-tp', label: 'Output True Peak', text: x ? dbText(x[LU.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP') : LU.NO_READING_DBTP_TEXT },
-    { id: 'lim-live-headroom', label: 'Headroom to 0 dBFS', text: x ? dbText(x[LU.TELEM_HEADROOM_DB], 'dB') : LU.NO_READING_DB_TEXT },
-    { id: 'lim-live-gr', label: 'Gain Reduction', text: x ? dbText(x[LU.TELEM_GAIN_REDUCTION_DB], 'dB') : LU.NO_READING_DB_TEXT },
+    { id: 'lim-live-in-tp', label: 'Input True Peak', text: x ? dbText(x[LimiterUiConstants.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP') : LimiterUiConstants.NO_READING_DBTP_TEXT },
+    { id: 'lim-live-out-tp', label: 'Output True Peak', text: x ? dbText(x[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP') : LimiterUiConstants.NO_READING_DBTP_TEXT },
+    { id: 'lim-live-headroom', label: 'Headroom to 0 dBFS', text: x ? dbText(x[LimiterUiConstants.TELEM_HEADROOM_DB], 'dB') : LimiterUiConstants.NO_READING_DB_TEXT },
+    { id: 'lim-live-gr', label: 'Gain Reduction', text: x ? dbText(x[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB') : LimiterUiConstants.NO_READING_DB_TEXT },
   ];
 });
 </script>

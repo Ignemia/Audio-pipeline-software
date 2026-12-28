@@ -8,28 +8,26 @@ import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
 
 const micOptions = computed(() => micOptionsFor(bridge.inputDevices));
-const B = MONITOR_BROWSER_PREFIX;
-const S = MONITOR_SERVER_PREFIX;
 const browserMonitorOptions = computed(() => {
-  const opts = [{ value: B + MonitorOutputDeviceCatalog.DEFAULT_LABEL, label: 'Browser Page Output (Active OS Output Device)' }];
-  if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: B + d.label, label: d.label });
+  const opts = [{ value: MONITOR_BROWSER_PREFIX + MonitorOutputDeviceCatalog.DEFAULT_LABEL, label: 'Browser Page Output (Active OS Output Device)' }];
+  if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: MONITOR_BROWSER_PREFIX + d.label, label: d.label });
   const saved = globalTemp.monitorChoice;
-  if (saved.startsWith(B) && !opts.some((o) => o.value === saved)) {
-    const name = saved.slice(B.length);
+  if (saved.startsWith(MONITOR_BROWSER_PREFIX) && !opts.some((o) => o.value === saved)) {
+    const name = saved.slice(MONITOR_BROWSER_PREFIX.length);
     opts.push({ value: saved, label: `${name} (${monitorOutput.labelsHidden ? 'names hidden' : 'not connected'})` });
   }
   return opts;
 });
 const serverMonitorOptions = computed(() => {
-  const opts = [{ value: S, label: 'Server default output device' }];
-  for (const d of outputRouting.serverOutputs) if (!d.is_virtual) opts.push({ value: S + d.name, label: d.name });
+  const opts = [{ value: MONITOR_SERVER_PREFIX, label: 'Server default output device' }];
+  for (const d of outputRouting.serverOutputs) if (!d.is_virtual) opts.push({ value: MONITOR_SERVER_PREFIX + d.name, label: d.name });
   const saved = globalTemp.monitorChoice;
-  if (saved.startsWith(S) && !opts.some((o) => o.value === saved)) {
-    opts.push({ value: saved, label: `${saved.slice(S.length)} (not connected)` });
+  if (saved.startsWith(MONITOR_SERVER_PREFIX) && !opts.some((o) => o.value === saved)) {
+    opts.push({ value: saved, label: `${saved.slice(MONITOR_SERVER_PREFIX.length)} (not connected)` });
   }
   return opts;
 });
-const isServerChoice = computed(() => globalTemp.monitorChoice.startsWith(S));
+const isServerChoice = computed(() => globalTemp.monitorChoice.startsWith(MONITOR_SERVER_PREFIX));
 
 function onMicChange(ev: Event): void {
   onSelectGlobalMic((ev.target as HTMLSelectElement).value);
