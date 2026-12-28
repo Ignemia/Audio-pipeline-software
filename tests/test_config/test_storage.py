@@ -2,7 +2,6 @@
 
 import concurrent.futures
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -208,12 +207,17 @@ class TestLocalSettingsStorage:
             with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
                 results = list(pool.map(_worker, range(24)))
             assert all(results)
-            parsed = json.loads(repo.m_get_settings_path().read_text(encoding="utf-8"))
-            assert (
-                parsed[SettingsJsonKeys.SCHEMA_VERSION]
-                == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+            written = {800 + (idx % 50) for idx in range(24)}
+            for path in (repo.m_get_settings_path(), repo.m_get_backup_path()):
+                parsed = json.loads(path.read_text(encoding="utf-8"))
+                assert (
+                    parsed[SettingsJsonKeys.SCHEMA_VERSION]
+                    == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+                )
+                assert parsed[SettingsJsonKeys.UI][SettingsJsonKeys.WINDOW_WIDTH] in written
+            assert sorted(tmp_path.iterdir()) == sorted(
+                [repo.m_get_settings_path(), repo.m_get_backup_path()]
             )
-            assert os.path.isfile(repo.m_get_settings_path())
         except Exception:
             raise
         finally:
