@@ -6,7 +6,7 @@ This document provides step-by-step manual testing verification procedures cover
 3. Embedded HTTP server serving the live Vue workstation GUI (`frontend/webapp/dist/`); the former `/review.html` address forwards to the **Compare** tab.
 4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and 8-step buffer slider switching (`64`–`8192` samples, with per-microphone automatic matching and manual override).
 5. Dynamic DAG rewiring, cycle rejection, 4-mode Click-to-Audition (incl. Shift-Click multi-node).
-6. Dual-Track A/B Recording (auto-muting live monitoring) and side-by-side waveform review in the Compare tab.
+6. Dual-Track A/B Recording (live monitoring keeps playing) and side-by-side waveform review in the Compare tab.
 7. Manual settings **export / import** — an audio-only JSON document out of the workbench and a hand-edited partial file back in, with a per-field report (Task 21-001A, M21 scope pulled forward; Test Case 17).
 
 ---
@@ -492,7 +492,7 @@ Run the DSP contract test suite:
 4. **MT-6004-03 Persistence**: choose the INZONE, OK. Press the headphones button twice (off, then on): the start toast reads `… → <INZONE name>` and audio is on the headset. Reload the page and start Monitor again: still on the headset.
 5. **MT-6004-04 Unplug fallback**: with Monitor on the INZONE, unplug its USB dongle. Audio continues on the OS default and one toast says the device was not found. Plug it back in: audio returns to the INZONE without touching Settings. Settings shows the INZONE selected again (while unplugged it shows `(not connected)`).
 6. **MT-6004-05 Unsupported browser**: open the webapp in Firefox. The dropdown is disabled with the note "Choosing a monitor device needs Chrome or Edge…", and Monitor plays on the OS default.
-7. **MT-6004-06 Resume after recording**: in Chrome with Monitor on the INZONE, click the round record button, record a few seconds, stop. Monitor resumes on the INZONE.
+7. **MT-6004-06 Monitor during recording**: in Chrome with Monitor on the INZONE, click the round record button, record a few seconds, stop. Monitor keeps playing on the INZONE.
 
 ### Expected Results:
 - The monitor always plays on the selected device when it is present, and on the OS default otherwise, with at most one notice per missing device.
