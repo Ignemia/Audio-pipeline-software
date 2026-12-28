@@ -9,7 +9,7 @@ import numpy as np
 from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import LatestValueSlot, MonoHopFramer, SpscRingBuffer, StreamingResampler
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.win32 import AudioThreadPriority
 
 
@@ -23,19 +23,27 @@ class VadInferenceWorker:
     runner exception latches a fault until m_reset so the node can apply its fail policy.
     """
 
-    def __init__(self, ring_capacity: int = C.SAMPLE_RING_CAPACITY) -> None:
+    def __init__(self, ring_capacity: int = SpeechGateConstants.SAMPLE_RING_CAPACITY) -> None:
         """Pre-allocate the ring, drain buffer and per-hop scratch."""
         try:
             self.__m_ring: SpscRingBuffer = SpscRingBuffer(ring_capacity)
             self.__m_drain: np.ndarray = np.zeros(self.__m_ring.m_get_capacity(), np.float32)
             self.__m_resampler: StreamingResampler = StreamingResampler()
-            self.__m_framer: MonoHopFramer = MonoHopFramer(C.HEURISTIC_HOP_SAMPLES)
-            self.__m_hop: np.ndarray = np.zeros(C.HEURISTIC_HOP_SAMPLES, dtype=np.float32)
+            self.__m_framer: MonoHopFramer = MonoHopFramer(
+                SpeechGateConstants.HEURISTIC_HOP_SAMPLES
+            )
+            self.__m_hop: np.ndarray = np.zeros(
+                SpeechGateConstants.HEURISTIC_HOP_SAMPLES, dtype=np.float32
+            )
             self.__m_out: np.ndarray = np.zeros(2, dtype=np.float32)
-            self.__m_results: np.ndarray = np.zeros(C.SYNC_RESULT_CAPACITY, dtype=np.float32)
+            self.__m_results: np.ndarray = np.zeros(
+                SpeechGateConstants.SYNC_RESULT_CAPACITY, dtype=np.float32
+            )
             self.__m_result_count: int = 0
             self.__m_slot: LatestValueSlot = LatestValueSlot()
-            self.__m_hop_queue: SpscRingBuffer = SpscRingBuffer(C.HOP_QUEUE_CAPACITY)
+            self.__m_hop_queue: SpscRingBuffer = SpscRingBuffer(
+                SpeechGateConstants.HOP_QUEUE_CAPACITY
+            )
             self.__m_hop_one: np.ndarray = np.zeros(1, dtype=np.float32)
             self.__m_dropped_hops: int = 0
             self.__m_runner: Any = None
@@ -45,7 +53,9 @@ class VadInferenceWorker:
             self.__m_singing_opens: bool = False
             self.__m_last_inference_us: float = 0.0
             self.__m_dropped: int = 0
-            self.__m_thread: WorkerThread = WorkerThread(C.WORKER_THREAD_NAME, self.__m_thread_main)
+            self.__m_thread: WorkerThread = WorkerThread(
+                SpeechGateConstants.WORKER_THREAD_NAME, self.__m_thread_main
+            )
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize VadInferenceWorker: {exc}") from exc
         finally:
@@ -66,7 +76,7 @@ class VadInferenceWorker:
                 self.__m_hop = np.zeros(hop, dtype=np.float32)
             self.__m_runner = runner
             self.m_reset()
-            return ServiceResult.s_Ok(True, C.MSG_WORKER_CONFIGURED)
+            return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_WORKER_CONFIGURED)
         except Exception as exc:
             return ServiceResult.s_Err(f"VAD worker configure failed: {exc}", StatusCode.ERROR)
         finally:
@@ -206,7 +216,7 @@ class VadInferenceWorker:
         priority = AudioThreadPriority()
         try:
             priority.m_raise()
-            idle_s = C.WORKER_IDLE_SLEEP_MS / C.MS_PER_S
+            idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / SpeechGateConstants.MS_PER_S
             while self.__m_thread.m_should_run():
                 avail = min(self.__m_ring.m_available_read(), self.__m_drain.shape[0])
                 if avail <= 0:
@@ -240,7 +250,7 @@ class VadInferenceWorker:
             started = self.__m_thread.m_start(self.__m_clear_queues)
             if started.m_is_err():
                 return started
-            return ServiceResult.s_Ok(True, C.MSG_WORKER_STARTED)
+            return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_WORKER_STARTED)
         except Exception as exc:
             return ServiceResult.s_Err(f"VAD worker start failed: {exc}", StatusCode.ERROR, False)
         finally:
@@ -249,10 +259,10 @@ class VadInferenceWorker:
     def m_stop(self) -> ServiceResult[bool]:
         """Signal and join the worker thread (idempotent)."""
         try:
-            stopped = self.__m_thread.m_stop(C.WORKER_JOIN_TIMEOUT_S)
+            stopped = self.__m_thread.m_stop(SpeechGateConstants.WORKER_JOIN_TIMEOUT_S)
             if stopped.m_is_err():
                 return stopped
-            return ServiceResult.s_Ok(True, C.MSG_WORKER_STOPPED)
+            return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_WORKER_STOPPED)
         except Exception as exc:
             return ServiceResult.s_Err(f"VAD worker stop failed: {exc}", StatusCode.ERROR, False)
         finally:
@@ -334,7 +344,7 @@ class VadInferenceWorker:
             up, down = self.__m_resampler.m_get_ratio()
             host_rate = runner.m_get_model_sample_rate() * down / max(1, up)
             delay = self.__m_resampler.m_get_group_delay_samples()
-            return C.MS_PER_S * delay / max(1.0, host_rate)
+            return SpeechGateConstants.MS_PER_S * delay / max(1.0, host_rate)
         except Exception:
             return 0.0
         finally:

@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_math import DspUnitConverter, FftEngine, SubWindowMinimum, WindowFactory
 from src.dsp_nodes.speech_gate.enums import VadBackendId
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 
@@ -21,11 +21,11 @@ class HeuristicVadRunner(VadModelRunner):
     def __init__(self) -> None:
         """Pre-compute the analysis window and voice-band bin range."""
         try:
-            n_fft = C.HEURISTIC_FFT_SIZE
-            hop = C.HEURISTIC_HOP_SAMPLES
-            bin_hz = C.MODEL_SAMPLE_RATE / n_fft
-            self.__m_lo: int = math.ceil(C.HEURISTIC_BAND_LO_HZ / bin_hz)
-            self.__m_hi: int = math.floor(C.HEURISTIC_BAND_HI_HZ / bin_hz) + 1
+            n_fft = SpeechGateConstants.HEURISTIC_FFT_SIZE
+            hop = SpeechGateConstants.HEURISTIC_HOP_SAMPLES
+            bin_hz = SpeechGateConstants.MODEL_SAMPLE_RATE / n_fft
+            self.__m_lo: int = math.ceil(SpeechGateConstants.HEURISTIC_BAND_LO_HZ / bin_hz)
+            self.__m_hi: int = math.floor(SpeechGateConstants.HEURISTIC_BAND_HI_HZ / bin_hz) + 1
             self.__m_window: np.ndarray = WindowFactory.s_HannPeriodic(hop).astype(np.float32)
             self.__m_frame: np.ndarray = np.zeros(n_fft, dtype=np.float32)
             self.__m_band: np.ndarray = np.zeros(self.__m_hi - self.__m_lo, dtype=np.float64)
@@ -49,7 +49,7 @@ class HeuristicVadRunner(VadModelRunner):
     def m_get_model_sample_rate(self) -> int:
         """Return 16000."""
         try:
-            return C.MODEL_SAMPLE_RATE
+            return SpeechGateConstants.MODEL_SAMPLE_RATE
         except Exception:
             return 0
         finally:
@@ -58,7 +58,7 @@ class HeuristicVadRunner(VadModelRunner):
     def m_get_hop_samples(self) -> int:
         """Return 320 (20 ms)."""
         try:
-            return C.HEURISTIC_HOP_SAMPLES
+            return SpeechGateConstants.HEURISTIC_HOP_SAMPLES
         except Exception:
             return 0
         finally:
@@ -67,7 +67,11 @@ class HeuristicVadRunner(VadModelRunner):
     def m_get_hop_ms(self) -> float:
         """Return 20 ms."""
         try:
-            return C.MS_PER_S * C.HEURISTIC_HOP_SAMPLES / C.MODEL_SAMPLE_RATE
+            return (
+                SpeechGateConstants.MS_PER_S
+                * SpeechGateConstants.HEURISTIC_HOP_SAMPLES
+                / SpeechGateConstants.MODEL_SAMPLE_RATE
+            )
         except Exception:
             return 0.0
         finally:
@@ -94,7 +98,7 @@ class HeuristicVadRunner(VadModelRunner):
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
         """Score one 320-sample hop into out[0]; out[1] = NaN."""
         try:
-            n = C.HEURISTIC_HOP_SAMPLES
+            n = SpeechGateConstants.HEURISTIC_HOP_SAMPLES
             frame = self.__m_frame
             np.multiply(hop[:n], self.__m_window, out=frame[:n])
             frame[n:] = 0.0
@@ -105,7 +109,7 @@ class HeuristicVadRunner(VadModelRunner):
             np.square(band, out=band)
             power = float(np.mean(band))
             out[1] = math.nan
-            if power <= C.HEURISTIC_SILENCE_POWER:
+            if power <= SpeechGateConstants.HEURISTIC_SILENCE_POWER:
                 out[0] = 0.0
                 return True
             tonal = self.__m_tonality(band, power)
@@ -122,11 +126,11 @@ class HeuristicVadRunner(VadModelRunner):
     def __m_tonality(self, band: np.ndarray, power: float) -> float:
         """Map spectral flatness (geometric / arithmetic mean) to [0, 1] tonality."""
         try:
-            band += C.POWER_EPS
+            band += SpeechGateConstants.POWER_EPS
             np.log(band, out=band)
-            sfm = math.exp(float(np.mean(band))) / (power + C.POWER_EPS)
-            span = C.HEURISTIC_SFM_NOISE - C.HEURISTIC_SFM_TONAL
-            return min(1.0, max(0.0, (C.HEURISTIC_SFM_NOISE - sfm) / span))
+            sfm = math.exp(float(np.mean(band))) / (power + SpeechGateConstants.POWER_EPS)
+            span = SpeechGateConstants.HEURISTIC_SFM_NOISE - SpeechGateConstants.HEURISTIC_SFM_TONAL
+            return min(1.0, max(0.0, (SpeechGateConstants.HEURISTIC_SFM_NOISE - sfm) / span))
         except Exception:
             return 0.0
         finally:
@@ -140,13 +144,15 @@ class HeuristicVadRunner(VadModelRunner):
                 self.__m_floor.m_prime(self.__m_power)
                 self.__m_primed = True
             else:
-                self.__m_floor.m_update(self.__m_power, C.HEURISTIC_FLOOR_SUBWINDOW_HOPS)
+                self.__m_floor.m_update(
+                    self.__m_power, SpeechGateConstants.HEURISTIC_FLOOR_SUBWINDOW_HOPS
+                )
             floor = float(self.__m_floor.m_get_minimum()[0])
             snr_db = DspUnitConverter.s_PowerRatioToDb(
-                (power + C.POWER_EPS) / (floor + C.POWER_EPS)
+                (power + SpeechGateConstants.POWER_EPS) / (floor + SpeechGateConstants.POWER_EPS)
             )
-            span = C.HEURISTIC_SNR_HI_DB - C.HEURISTIC_SNR_LO_DB
-            return min(1.0, max(0.0, (snr_db - C.HEURISTIC_SNR_LO_DB) / span))
+            span = SpeechGateConstants.HEURISTIC_SNR_HI_DB - SpeechGateConstants.HEURISTIC_SNR_LO_DB
+            return min(1.0, max(0.0, (snr_db - SpeechGateConstants.HEURISTIC_SNR_LO_DB) / span))
         except Exception:
             return 0.0
         finally:

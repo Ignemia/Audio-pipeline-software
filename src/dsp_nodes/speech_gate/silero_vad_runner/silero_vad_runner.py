@@ -13,7 +13,7 @@ from src.dsp_inference import (
     OnnxSessionHost,
 )
 from src.dsp_nodes.speech_gate.enums import VadBackendId
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 
@@ -23,12 +23,16 @@ class SileroVadRunner(VadModelRunner):
     def __init__(self) -> None:
         """Pre-allocate input, state and context buffers; the model loads in m_load."""
         try:
-            hop = C.SILERO_HOP_SAMPLES
-            ctx = C.SILERO_CONTEXT_SAMPLES
+            hop = SpeechGateConstants.SILERO_HOP_SAMPLES
+            ctx = SpeechGateConstants.SILERO_CONTEXT_SAMPLES
             self.__m_host: OnnxSessionHost = OnnxSessionHost()
             self.__m_x: np.ndarray = np.zeros((1, ctx + hop), dtype=np.float32)
-            self.__m_state: np.ndarray = np.zeros(C.SILERO_STATE_SHAPE, dtype=np.float32)
-            self.__m_sr: np.ndarray = np.array(C.MODEL_SAMPLE_RATE, dtype=np.int64)
+            self.__m_state: np.ndarray = np.zeros(
+                SpeechGateConstants.SILERO_STATE_SHAPE, dtype=np.float32
+            )
+            self.__m_sr: np.ndarray = np.array(
+                SpeechGateConstants.MODEL_SAMPLE_RATE, dtype=np.int64
+            )
             self.__m_feeds: dict[str, np.ndarray] = {}
         except Exception as exc:
             raise RuntimeError("Failed to initialize SileroVadRunner") from exc
@@ -40,19 +44,22 @@ class SileroVadRunner(VadModelRunner):
         try:
             spec = ModelAssetCatalog.s_Get(ModelAssetId.SILERO.value).m_get_data()
             if spec is None:
-                return ServiceResult.s_Err(C.MSG_MODEL_UNKNOWN, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    SpeechGateConstants.MSG_MODEL_UNKNOWN, StatusCode.ERROR, False
+                )
             resolved = ModelAssetLocator().m_resolve(spec, model_path)
             path = resolved.m_get_data()
             if resolved.m_is_err() or not path:
                 return ServiceResult.s_Err(resolved.m_get_message(), StatusCode.ERROR, False)
             loaded = self.__m_host.m_load_checked(
                 path,
-                lambda: set(self.__m_host.m_get_input_names()) == set(C.SILERO_INPUT_NAMES),
-                C.MSG_ONNX_IO,
+                lambda: set(self.__m_host.m_get_input_names())
+                == set(SpeechGateConstants.SILERO_INPUT_NAMES),
+                SpeechGateConstants.MSG_ONNX_IO,
             )
             if loaded.m_is_err():
                 return loaded
-            name_in, name_state, name_sr = C.SILERO_INPUT_NAMES
+            name_in, name_state, name_sr = SpeechGateConstants.SILERO_INPUT_NAMES
             self.__m_feeds = {name_in: self.__m_x, name_state: self.__m_state, name_sr: self.__m_sr}
             self.m_reset()
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_MODEL_OK)
@@ -73,7 +80,7 @@ class SileroVadRunner(VadModelRunner):
     def m_get_model_sample_rate(self) -> int:
         """Return 16000."""
         try:
-            return C.MODEL_SAMPLE_RATE
+            return SpeechGateConstants.MODEL_SAMPLE_RATE
         except Exception:
             return 0
         finally:
@@ -82,7 +89,7 @@ class SileroVadRunner(VadModelRunner):
     def m_get_hop_samples(self) -> int:
         """Return 512."""
         try:
-            return C.SILERO_HOP_SAMPLES
+            return SpeechGateConstants.SILERO_HOP_SAMPLES
         except Exception:
             return 0
         finally:
@@ -91,7 +98,11 @@ class SileroVadRunner(VadModelRunner):
     def m_get_hop_ms(self) -> float:
         """Return 32 ms."""
         try:
-            return C.MS_PER_S * C.SILERO_HOP_SAMPLES / C.MODEL_SAMPLE_RATE
+            return (
+                SpeechGateConstants.MS_PER_S
+                * SpeechGateConstants.SILERO_HOP_SAMPLES
+                / SpeechGateConstants.MODEL_SAMPLE_RATE
+            )
         except Exception:
             return 0.0
         finally:
@@ -118,9 +129,9 @@ class SileroVadRunner(VadModelRunner):
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
         """Run one 512-sample hop; raises on session failure (the worker records a fault)."""
         try:
-            ctx = C.SILERO_CONTEXT_SAMPLES
+            ctx = SpeechGateConstants.SILERO_CONTEXT_SAMPLES
             x = self.__m_x
-            np.copyto(x[0, ctx:], hop[: C.SILERO_HOP_SAMPLES], casting="unsafe")
+            np.copyto(x[0, ctx:], hop[: SpeechGateConstants.SILERO_HOP_SAMPLES], casting="unsafe")
             result = self.__m_host.m_run(self.__m_feeds)
             p = float(np.asarray(result[0]).reshape(-1)[0])
             np.copyto(self.__m_state, np.asarray(result[1]), casting="unsafe")

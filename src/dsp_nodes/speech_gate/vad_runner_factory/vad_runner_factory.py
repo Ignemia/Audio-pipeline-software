@@ -7,7 +7,7 @@ from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
 from src.dsp_nodes.speech_gate.resonant_cnn_runner import ResonantCnnRunner
 from src.dsp_nodes.speech_gate.silero_vad_runner import SileroVadRunner
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 
@@ -19,21 +19,22 @@ class VadRunnerFactory:
         """Return a ready runner, or an error (unknown backend, missing model, no ORT)."""
         try:
             if backend == VadBackendId.HEURISTIC:
-                return ServiceResult.s_Ok(HeuristicVadRunner(), C.MSG_RUNNER_OK)
+                return ServiceResult.s_Ok(HeuristicVadRunner(), SpeechGateConstants.MSG_RUNNER_OK)
             if backend == VadBackendId.SILERO_ONNX:
                 runner = SileroVadRunner()
                 loaded = runner.m_load(model_path)
                 if loaded.m_is_err():
                     return ServiceResult.s_Err(loaded.m_get_message(), loaded.m_get_code())
-                return ServiceResult.s_Ok(runner, C.MSG_RUNNER_OK)
+                return ServiceResult.s_Ok(runner, SpeechGateConstants.MSG_RUNNER_OK)
             if backend == VadBackendId.RESONANT_CNN:
                 cnn = ResonantCnnRunner()
                 cnn_loaded = cnn.m_load(model_path)
                 if cnn_loaded.m_is_err():
                     return ServiceResult.s_Err(cnn_loaded.m_get_message(), cnn_loaded.m_get_code())
-                return ServiceResult.s_Ok(cnn, C.MSG_RUNNER_OK)
+                return ServiceResult.s_Ok(cnn, SpeechGateConstants.MSG_RUNNER_OK)
             return ServiceResult.s_Err(
-                f"{C.MSG_BACKEND_UNKNOWN}: {backend}", StatusCode.INVALID_PARAMETER
+                f"{SpeechGateConstants.MSG_BACKEND_UNKNOWN}: {backend}",
+                StatusCode.INVALID_PARAMETER,
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"VAD runner creation failed: {exc}", StatusCode.ERROR)
