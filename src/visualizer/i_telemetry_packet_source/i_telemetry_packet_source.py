@@ -1,4 +1,4 @@
-"""Read-only source of the newest telemetry packet (DIP boundary for stream consumers)."""
+"""Read-only source of the newest telemetry packet (readers depend on this only)."""
 
 from abc import ABC, abstractmethod
 
