@@ -44,7 +44,7 @@ class ApiActionLogger:
         """Log one dispatched request; returns True when an entry was kept."""
         try:
             category = RuntimeEventCategorizer.s_FromApiPath(path)
-            clean = RuntimeEventCategorizer.c_Clean(path)
+            clean = RuntimeEventCategorizer.s_CleanPath(path)
             message = f"{method} {clean} {status} ({duration_ms:{ApiActionLogger.MS_FORMAT}} ms)"
             fields: dict[str, object] = {}
             if status >= ApiActionLogger.HTTP_SERVER_ERROR:
@@ -75,7 +75,7 @@ class ApiActionLogger:
         """Log an exception that escaped the API dispatch (always written, with traceback)."""
         try:
             category = RuntimeEventCategorizer.s_FromApiPath(path)
-            clean = RuntimeEventCategorizer.c_Clean(path)
+            clean = RuntimeEventCategorizer.s_CleanPath(path)
             return RuntimeLog.s_Write(
                 RuntimeLogSeverity.ERROR,
                 f"{method} {clean} dispatch failed",

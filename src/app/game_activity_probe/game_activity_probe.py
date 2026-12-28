@@ -50,15 +50,15 @@ class GameActivityProbe:
     def __m_find_game(self) -> bool:
         """Search for a game and remember a full-screen one; True when a game runs."""
         try:
-            self.__m_game_pid = self.s_FindFullScreenProcess()
-            return self.__m_game_pid != 0 or self.s_IsSteamGameRunning()
+            self.__m_game_pid = self.c_FindFullScreenProcess()
+            return self.__m_game_pid != 0 or self.c_IsSteamGameRunning()
         except Exception as exc:
             raise OSError(f"Game search failed: {exc}") from exc
         finally:
             pass
 
     @staticmethod
-    def s_CoversMonitor(window: int) -> bool:
+    def c_CoversMonitor(window: int) -> bool:
         """Return True for a borderless window as large as its screen."""
         try:
             if sys.platform != "win32":
@@ -89,7 +89,7 @@ class GameActivityProbe:
             pass
 
     @staticmethod
-    def s_ForegroundWindow() -> tuple[int, int]:
+    def c_ForegroundWindow() -> tuple[int, int]:
         """Return the window in front and its process id; (0, 0) for none or our own."""
         try:
             if sys.platform != "win32":
@@ -110,7 +110,7 @@ class GameActivityProbe:
             pass
 
     @staticmethod
-    def s_IsExclusiveFullScreen() -> bool:
+    def c_IsExclusiveFullScreen() -> bool:
         """Return True while Windows reports a program that owns the whole screen (Direct3D)."""
         try:
             if sys.platform != "win32":
@@ -124,7 +124,7 @@ class GameActivityProbe:
             pass
 
     @staticmethod
-    def s_IsBorderlessGame(window: int, pid: int) -> bool:
+    def c_IsBorderlessGame(window: int, pid: int) -> bool:
         """Return True for a borderless full-screen window that is not a known non-game."""
         try:
             if sys.platform != "win32":
@@ -133,7 +133,7 @@ class GameActivityProbe:
             ctypes.WinDLL("user32").GetClassNameW(ctypes.c_void_p(window), name, 256)
             if name.value.lower() in GameWarningConstants.IGNORED_WINDOW_CLASSES:
                 return False
-            if not GameActivityProbe.s_CoversMonitor(window):
+            if not GameActivityProbe.c_CoversMonitor(window):
                 return False
             with ProcessHandle(pid) as program:
                 return program.m_get_program_name() not in GameWarningConstants.IGNORED_PROGRAMS
@@ -143,15 +143,15 @@ class GameActivityProbe:
             pass
 
     @staticmethod
-    def s_FindFullScreenProcess() -> int:
+    def c_FindFullScreenProcess() -> int:
         """Return the process id of a full-screen game in front, or 0."""
         try:
-            window, pid = GameActivityProbe.s_ForegroundWindow()
+            window, pid = GameActivityProbe.c_ForegroundWindow()
             if not window:
                 return 0
             is_game = (
-                GameActivityProbe.s_IsExclusiveFullScreen()
-                or GameActivityProbe.s_IsBorderlessGame(window, pid)
+                GameActivityProbe.c_IsExclusiveFullScreen()
+                or GameActivityProbe.c_IsBorderlessGame(window, pid)
             )
             return pid if is_game else 0
         except Exception:
@@ -160,7 +160,7 @@ class GameActivityProbe:
             pass
 
     @staticmethod
-    def s_IsSteamGameRunning() -> bool:
+    def c_IsSteamGameRunning() -> bool:
         """Return True when Steam says one of its games runs (also in a window)."""
         try:
             if sys.platform != "win32":

@@ -24,7 +24,7 @@ class RuntimeEventCategorizer:
     )
 
     @staticmethod
-    def c_Clean(path: str) -> str:
+    def s_CleanPath(path: str) -> str:
         """Strip query, fragment and trailing slash."""
         try:
             return path.split("?")[0].split("#")[0].rstrip("/") or "/"
@@ -37,7 +37,7 @@ class RuntimeEventCategorizer:
     def s_FromApiPath(path: str) -> RuntimeEventCategory:
         """Return the category of an API path (API when no prefix matches)."""
         try:
-            clean = RuntimeEventCategorizer.c_Clean(path)
+            clean = RuntimeEventCategorizer.s_CleanPath(path)
             for prefix, category in RuntimeEventCategorizer.PREFIX_TABLE:
                 if clean == prefix or clean.startswith(prefix + "/"):
                     return category
@@ -53,7 +53,7 @@ class RuntimeEventCategorizer:
         try:
             if method.upper() != "GET":
                 return True
-            clean = RuntimeEventCategorizer.c_Clean(path)
+            clean = RuntimeEventCategorizer.s_CleanPath(path)
             if clean.startswith(RuntimeEventCategorizer.TAIL_PREFIX):
                 return False
             return clean not in DiagnosticsConstants.UNLOGGED_GET_ROUTES
