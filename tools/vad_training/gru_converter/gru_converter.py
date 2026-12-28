@@ -6,12 +6,14 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.gene_gates import GeneGates
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.gru_converter.utils import (
     GATES,
     Gru_Influence,
     Gru_Parts,
+    Gru_Relu,
     Gru_Watch,
 )
 from tools.vad_training.network_shape import NetworkShape
@@ -28,6 +30,7 @@ class GruConverter:
     PASS: float = 0.05  # units that hand a band on use the straight part of tanh
     LEVEL: float = 1.25  # tanh(1.25 x) is close to x for an output
     SHUT: float = 5.0  # a gate with this bias is as good as open or closed
+    GATE: float = 2.0  # of "own sound" to the gate, as GruStack makes its gate
 
     @staticmethod
     def s_ToEvolved(
@@ -41,7 +44,7 @@ class GruConverter:
         """
         try:
             seen, layers = Gru_Watch(stored, sound), Gru_Parts(stored)
-            influence = Gru_Influence(stored, [moved for _, moved in seen])
+            influence = Gru_Influence(stored, [one[1] for one in seen])
             genome = GenomeEditor.s_Blank(pattern)
             link_gene = GeneGates.s_Plain(copy.deepcopy(next(iter(pattern.connections.values()))))
             # pairs of neuron and unit
@@ -73,12 +76,13 @@ class GruConverter:
             head, bias = (
                 stored["head"][name].detach().cpu().numpy() for name in ("weight", "bias")
             )
-            if stored.get("traits"):  # its gate is made of the trait units
-                head, bias = head.copy(), bias.copy()
-                refused = slice(2, 1 + int(stored["traits"]))
-                head[N.OPEN] = head[1] - head[refused].sum(axis=0)
-                bias[N.OPEN] = bias[1] - bias[refused].sum()
-            for output in range(N.OUTPUT_COUNT):
+            traits = int(stored.get("traits") or 0)
+            if traits:
+                rows = head[1 : 1 + traits], bias[1 : 1 + traits]
+                told = np.tanh(seen[-1][2] @ rows[0].T + rows[1])  # what the trait units say
+                GruConverter.s_Goals(
+                    genome, link_gene, before, rows, len(layers), Gru_Relu(told[..., 1:]))
+            for output in range(0 if traits else N.OUTPUT_COUNT):
                 genome.nodes[output].bias = GruConverter.s_Limited(bias[output])
                 for source, column in before:
                     GruConverter.s_Link(
@@ -87,6 +91,41 @@ class GruConverter:
             return genome
         except Exception as exc:
             raise ValueError(f"GRU cannot be copied: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Goals(
+        genome: Any, link_gene: Any, before: list[tuple[int, int]],
+        head: tuple[np.ndarray, np.ndarray], layer: int, lines: tuple[np.ndarray, np.ndarray],
+    ) -> bool:
+        """Make every trait unit its own goal neuron; the gate hears them alone. Return True.
+
+        head holds the rows and biases of the trait units, "own sound" first. The gate of such a
+        GRU is own less what the others refuse. Neurons cannot leave out what is below zero, so
+        lines tells the slope and height that come closest to that for every refusing unit.
+        """
+        try:
+            weights, biases = head
+            genome.answers = AnswerNeurons.KEYS[: len(biases)]
+            slopes, heights = lines
+            for place, key in enumerate(genome.answers):
+                node = GeneGates.s_Plain(copy.deepcopy(genome.nodes[N.OPEN]))
+                node.key, node.time_constant = key, 1.0
+                node.bias = GruConverter.s_Limited(biases[place])
+                genome.nodes[key], genome.layer_plan[key] = node, layer
+                for source, column in before:
+                    GruConverter.s_Link(
+                        genome, link_gene, (source, key), (0.0, 0.0, weights[place, column]))
+                GruConverter.s_Link(
+                    genome, link_gene, (key, N.OPEN),
+                    (0.0, 0.0, GruConverter.GATE * (-slopes[place - 1] if place else 1.0)))
+            for output in range(N.OUTPUT_COUNT):
+                genome.nodes[output].bias = 0.0
+            genome.nodes[N.OPEN].bias = GruConverter.s_Limited(-GruConverter.GATE * sum(heights))
+            return True
+        except Exception as exc:
+            raise ValueError(f"the trait units cannot be copied: {exc}") from exc
         finally:
             pass
 

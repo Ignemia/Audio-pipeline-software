@@ -27,8 +27,8 @@ def Gru_Parts(stored: dict[str, Any]) -> list[tuple[np.ndarray, ...]]:
         pass
 
 
-def Gru_Watch(stored: dict[str, Any], sound: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Return per layer how open each unit's reset gate is on average and how much it moves.
+def Gru_Watch(stored: dict[str, Any], sound: np.ndarray) -> list[tuple[np.ndarray, ...]]:
+    """Return per layer: mean opening of each reset gate, how much each unit moves, its values.
 
     sound is (scenes, hops, bands), standardised as the GRU expects it.
     """
@@ -45,10 +45,25 @@ def Gru_Watch(stored: dict[str, Any], sound: np.ndarray) -> list[tuple[np.ndarra
                 opened += reset.mean(axis=0) / heard.shape[1]
                 values.append(state)
             heard = np.stack(values, axis=1)
-            found.append((opened, heard.std(axis=(0, 1))))
+            found.append((opened, heard.std(axis=(0, 1)), heard))
         return found
     except Exception as exc:
         raise ValueError(f"GRU cannot be watched: {exc}") from exc
+    finally:
+        pass
+
+
+def Gru_Relu(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return slope and height of the line closest to max(value, 0), for every column."""
+    try:
+        heard = values.reshape(-1, values.shape[-1])
+        kept = np.maximum(heard, 0.0)
+        away = heard - heard.mean(axis=0)
+        spread = np.square(away).mean(axis=0)
+        slope = (away * kept).mean(axis=0) / np.maximum(spread, 1e-9)
+        return slope, kept.mean(axis=0) - slope * heard.mean(axis=0)
+    except Exception as exc:
+        raise ValueError(f"no line: {exc}") from exc
     finally:
         pass
 
@@ -57,7 +72,9 @@ def Gru_Influence(stored: dict[str, Any], moved: list[np.ndarray]) -> list[np.nd
     """Return per layer how much each unit matters: its movement times what listens to it."""
     try:
         layers = Gru_Parts(stored)
-        head = np.abs(stored["head"]["weight"].detach().cpu().numpy()).sum(axis=0)
+        heard = np.abs(stored["head"]["weight"].detach().cpu().numpy())
+        traits = int(stored.get("traits") or 0)
+        head = (heard[1 : 1 + traits] if traits else heard).sum(axis=0)  # the rest is unused
         found = []
         for place, (_, own, _, _) in enumerate(layers):
             onward = np.abs(own).sum(axis=(0, 1)) - np.abs(np.einsum("gii->gi", own)).sum(axis=0)

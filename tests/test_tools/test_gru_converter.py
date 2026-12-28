@@ -70,6 +70,41 @@ class TestGruConverter:
         finally:
             pass
 
+    def test_trait_units_become_goal_neurons(self, tmp_path: Path) -> None:
+        """What a trait unit learned goes into its goal neuron, and the gate decides alike."""
+        try:
+            from tools.vad_training.answer_neurons import AnswerNeurons
+            from tools.vad_training.answer_wiring import AnswerWiring
+            from tools.vad_training.gru_converter import GruConverter
+            from tools.vad_training.gru_player import GruPlayer
+            from tools.vad_training.specialist_founder import SpecialistFounder
+
+            stored: dict[str, Any] = {**self.c_Gru(9), "traits": 3}
+            sound = torch.randn(6, 80, 16)
+            wanted = GruPlayer(torch, stored, "cpu").m_answers(sound)[:, 10:]
+            genome = GruConverter.s_ToEvolved(
+                stored, Networks.c_Genomes(tmp_path, 1)[0], sound.numpy())
+            assert genome.answers == AnswerNeurons.KEYS
+            assert [genome.layer_plan[key] for key in genome.answers] == [2, 2, 2]
+            assert {source for source, target in genome.connections if target == N.OPEN} == set(
+                genome.answers)
+            learned = stored["head"]["weight"][1:4]
+            for place, key in enumerate(genome.answers):
+                found = [link.weight for (_, target), link in genome.connections.items()
+                         if target == key]
+                assert sorted(found) == pytest.approx(sorted(learned[place].tolist()), abs=1e-5)
+            gate = self.c_Ask(genome, sound)[:, 10:, N.OPEN]
+            sure = wanted[..., N.OPEN].abs() > 0.5
+            assert float(((gate > 0) == (wanted[..., N.OPEN] > 0))[sure].float().mean()) > 0.9
+            SpecialistFounder.s_Single(genome)
+            AnswerWiring.s_Order(genome, None, genome.answers)
+            again = self.c_Ask(genome, sound)[:, 10:, N.OPEN]
+            assert float((again - gate).abs().max()) < 0.1, "only links of hardly any weight grow"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_neurons_to_gru(self, tmp_path: Path) -> None:
         """Hidden layers, recurrent links and gates survive; several GRUs work side by side."""
         try:
