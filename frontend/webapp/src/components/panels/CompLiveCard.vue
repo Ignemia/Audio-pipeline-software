@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Port of NodeLiveReadoutBuilder.compCard() + NodeTelemetryReadoutPresenter.updateComp().
+// Live loudness, gain reduction and levels of the compressor.
 import { computed } from 'vue';
 import { CompressorUiConstants } from '../../constants/dspUiConstants';
 import { bridge } from '../../workstation/wsState';

@@ -1,4 +1,4 @@
-// Overarching pipeline presets: verbatim port of design/mockup_legacy/mockup.js overarchingPresets.
+// Presets of the whole pipeline: each one sets several nodes at once.
 import type { NodeStateMap } from '../types/pipeline';
 import { HpfUiConstants, LimiterUiConstants } from './dspUiConstants';
 

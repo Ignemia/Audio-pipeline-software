@@ -1,4 +1,4 @@
-// User clarification dictionary: verbatim port of design/mockup_legacy/mockup.js paramClarifications.
+// The help text of every setting: what it does and suggested values.
 import { EQ_MAX_DB } from './eqLimits.ts';
 
 export interface ParamClarification {

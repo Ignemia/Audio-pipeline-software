@@ -27,7 +27,7 @@ const yt = computed(() => num(props.s.yellTame, CompressorUiConstants.DEFAULT_YE
 const tv = computed(() => num(props.s.targetVol, CompressorUiConstants.DEFAULT_TARGET_VOL_DB));
 const detMode = computed(() => (props.s.detectMode === CompressorUiConstants.DETECT_MODE_PEAK ? CompressorUiConstants.DETECT_MODE_PEAK : CompressorUiConstants.DETECT_MODE_RMS));
 
-// Basic-mode normalizer animation (legacy startCompAnimation).
+// Animation of the Basic mode level normalizer.
 const SILENCE_DB = -60;
 const barWidth = ref('');
 const levelText = ref('');

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Port of the io-live-meter-card markup + _updatePopupNodeTelemetry('input' | 'output').
+// Live level meter of the input and output nodes.
 import { computed, ref, watch } from 'vue';
 import { bridge } from '../../workstation/wsState';
 
@@ -37,7 +37,7 @@ const view = computed(() => {
   };
 });
 
-// Legacy only overwrote DC/headroom when the metric was numeric, so the last reading sticks.
+// DC and headroom change only on a numeric metric, so the last reading stays.
 watch(
   () => bridge.latestTelemetry,
   (telem) => {

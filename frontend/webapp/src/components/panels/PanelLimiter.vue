@@ -28,7 +28,7 @@ const reactionLabel = computed(() =>
   rMode.value === LimiterUiConstants.REACTION_FAST ? `Instant (${LimiterUiConstants.FAST_RELEASE_MS.toFixed(0)} ms)` : `Smooth (${LimiterUiConstants.SMOOTH_RELEASE_MS.toFixed(0)} ms)`
 );
 
-// Basic-mode Scream Guard animation (legacy startLimiterAnimation).
+// Animation of the Basic mode Scream Guard.
 const barWidth = ref('');
 const levelText = ref('');
 const limiting = ref(false);

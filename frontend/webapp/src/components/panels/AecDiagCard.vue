@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Port of the AEC diag card markup + Phase2WorkstationBridge._updatePopupNodeTelemetry('aec').
+// Live echo cancellation diagnostics of the node dialog.
 import { computed } from 'vue';
 import { AecUiConstants } from '../../constants/dspUiConstants';
 import { num } from '../../workstation/apiValues';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Port of NodeLiveReadoutBuilder.limiterCard() + NodeTelemetryReadoutPresenter.updateLimiter().
+// Live true peaks, headroom and gain reduction of the limiter.
 import { computed } from 'vue';
 import { LimiterUiConstants } from '../../constants/dspUiConstants';
 import { bridge } from '../../workstation/wsState';

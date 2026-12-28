@@ -15,7 +15,7 @@ const closeEffDb = computed(() =>
 const threshPct = computed(() => pct(openDb.value).toFixed(1));
 const closePct = computed(() => pct(closeEffDb.value).toFixed(1));
 
-// Mirrors the legacy _updatePopupGateTelemetry poll handler.
+// Updates the gate readings from the telemetry poll.
 const live = computed(() => {
   const t = bridge.latestTelemetry;
   if (!t) return null;

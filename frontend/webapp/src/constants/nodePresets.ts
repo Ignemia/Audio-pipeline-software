@@ -1,4 +1,4 @@
-// Per-node preset library: verbatim port of design/mockup_legacy/mockup.js nodePresets.
+// The preset library of each node: the label and the values each preset sets.
 import { denoisePresetValues } from './denoiseConstants';
 import { CompressorPresetUiCatalog, HpfUiConstants, LimiterPresetUiCatalog, type PresetOption } from './dspUiConstants';
 

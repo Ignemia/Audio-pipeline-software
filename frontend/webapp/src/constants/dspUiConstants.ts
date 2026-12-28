@@ -1,4 +1,4 @@
-// Backend-aligned DSP UI constants: verbatim port of design/mockup_legacy/mockup.js (lines 10-389).
+// Constants, preset lists and texts of the DSP panels, aligned with the backend.
 
 export interface PresetOption {
   label: string;
@@ -22,8 +22,8 @@ export class AecUiConstants {
 /* =========================================================================
  * Backend-Aligned DSP Constants (GUI mirrors of the authoritative Python source)
  *
- * Every number below is a 1:1 mirror of the Python implementation and must never
- * be tuned in the mockup. Sources:
+ * The mirrored ranges, defaults and keys below follow the Python implementation and
+ * are changed there first. Sources:
  *   Compressor : src/dsp_nodes/compressor/constants.py (CompressorConstants),
  *                keys.py (CompressorParamKeys / CompressorTelemetryKeys),
  *                modes.py (CompressorDetectMode / CompressorPresetId),

@@ -1,4 +1,4 @@
-// The provisional right-click menu of the graph.
+// The right-click menu of the graph.
 import type { NodeId } from '../types/pipeline.ts';
 
 export type MenuTarget = { kind: 'node'; id: NodeId } | { kind: 'canvas' };
