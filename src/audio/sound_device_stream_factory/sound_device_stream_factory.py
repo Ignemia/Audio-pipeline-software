@@ -15,7 +15,7 @@ from src.win32 import WindowsComApartmentScope
 
 
 class SoundDeviceStreamFactory(IAudioStreamFactory):
-    """Concrete sounddevice stream factory producing float32 PortAudio input streams."""
+    """Concrete sounddevice stream factory producing float32 PortAudio input and output streams."""
 
     def __init__(self, sounddevice_module: Any | None = None) -> None:
         """Bind optional sounddevice module override for hardware-free unit tests."""

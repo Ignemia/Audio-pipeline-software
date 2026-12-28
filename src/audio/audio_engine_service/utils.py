@@ -1,4 +1,4 @@
-"""Diagnostics formatting, endpoint cleanup, and lifecycle helpers for AudioEngineService."""
+"""Per-block audio processing, diagnostics, and lifecycle helpers for AudioEngineService."""
 
 import contextlib
 import threading

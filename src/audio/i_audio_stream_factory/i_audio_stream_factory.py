@@ -20,7 +20,7 @@ class IAudioStreamFactory(ABC):
         block_size: int,
         callback: Callable[[np.ndarray, int, object, object], bool],
     ) -> ServiceResult[IManagedAudioStream]:
-        """Open a mono float32 hardware input stream."""
+        """Open a float32 hardware input stream; mono, or two columns as a fallback."""
         try:
             _ = (device_index, sample_rate, block_size, callback)
             return ServiceResult.s_Err("Not implemented")

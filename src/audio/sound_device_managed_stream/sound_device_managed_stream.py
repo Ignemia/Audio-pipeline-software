@@ -1,4 +1,4 @@
-"""Concrete IManagedAudioStream wrapper around sounddevice.InputStream."""
+"""Concrete IManagedAudioStream wrapper around a sounddevice input or output stream."""
 
 import math
 import threading

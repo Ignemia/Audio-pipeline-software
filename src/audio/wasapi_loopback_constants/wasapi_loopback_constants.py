@@ -1,10 +1,10 @@
-"""Core Audio COM CLSIDs/IIDs, flags, WAVEFORMAT constants, and drift bounds."""
+"""Core Audio COM CLSIDs/IIDs, flags, WAVEFORMAT constants, and timing bounds."""
 
 from typing import ClassVar
 
 
 class WasapiLoopbackConstants:
-    """Core Audio COM identifiers, vtable slot indices, status keys, and drift constants."""
+    """Core Audio COM identifiers, vtable slot indices, status keys, and timing constants."""
 
     CLSID_MM_DEVICE_ENUMERATOR: str = "{BCDE0395-E52F-467C-8E3D-C4579291692E}"
     IID_IMM_DEVICE_ENUMERATOR: str = "{A95664D2-9614-4F35-A746-DE8DB63617E6}"

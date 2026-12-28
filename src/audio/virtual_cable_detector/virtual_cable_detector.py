@@ -1,4 +1,4 @@
-"""Classifies playback endpoints as auto-detected or user-flagged virtual inputs."""
+"""Classifies playback and microphone endpoints that belong to virtual audio devices."""
 
 import re
 
