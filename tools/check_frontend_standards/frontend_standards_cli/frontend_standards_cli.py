@@ -17,7 +17,7 @@ class FrontendStandardsCli:
 
             scanner = FrontendStandardsScanner(repo_root)
             violations = scanner.m_scan_frontend("frontend")
-            errors = [v.m_format() for v in violations if v.m_is_error()]
+            errors = [violation.m_format() for violation in violations if violation.m_is_error()]
             if errors:
                 print("\n".join(errors), file=sys.stderr)
                 exit_code = 1

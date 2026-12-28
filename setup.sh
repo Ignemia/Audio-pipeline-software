@@ -130,7 +130,7 @@ case $? in
 esac
 
 # 5. End-to-end check: onnxruntime must open the verified model
-VERIFY="import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_inference import ModelAssetLocator as L, ModelAssetCatalog as M; r = L().m_resolve(M.s_Get('silero').m_get_data()); assert r.m_is_ok(), r.m_get_message(); ort.InferenceSession(r.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + r.m_get_data())"
+VERIFY="import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator; resolved = ModelAssetLocator().m_resolve(ModelAssetCatalog.s_Get('silero').m_get_data()); assert resolved.m_is_ok(), resolved.m_get_message(); ort.InferenceSession(resolved.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + resolved.m_get_data())"
 VERIFY_OUT=$("$VPY" -c "$VERIFY" 2>&1) || fail "Silero check failed; the speech gate would fall back to the heuristic:
 $VERIFY_OUT"
 ok "Silero ready: $VERIFY_OUT"

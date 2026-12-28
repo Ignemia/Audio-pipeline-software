@@ -60,16 +60,16 @@ $TestEnv = $false
 $ForceSetup = $false
 $Follow = $false
 $Extra = New-Object System.Collections.Generic.List[string]
-$i = 0
-while ($i -lt $args.Count) {
-    $a = [string]$args[$i]
-    if ($i -eq 0 -and $Commands -contains $a) { $Command = $a }
-    elseif ($a -eq '--test-env') { $TestEnv = $true }
-    elseif ($a -eq '--port') { $i++; $Port = [int]$args[$i] }
-    elseif ($a -eq '--setup') { $ForceSetup = $true }
-    elseif ($a -eq '--follow') { $Follow = $true }
-    elseif ($a -ne '--') { $Extra.Add($a) }
-    $i++
+$index = 0
+while ($index -lt $args.Count) {
+    $argument = [string]$args[$index]
+    if ($index -eq 0 -and $Commands -contains $argument) { $Command = $argument }
+    elseif ($argument -eq '--test-env') { $TestEnv = $true }
+    elseif ($argument -eq '--port') { $index++; $Port = [int]$args[$index] }
+    elseif ($argument -eq '--setup') { $ForceSetup = $true }
+    elseif ($argument -eq '--follow') { $Follow = $true }
+    elseif ($argument -ne '--') { $Extra.Add($argument) }
+    $index++
 }
 $FlagsGiven = $TestEnv -or ($Port -gt 0) -or ($Extra.Count -gt 0)
 
@@ -86,8 +86,8 @@ function Get-ServerProcesses {
             Where-Object { $_.CommandLine -and $_.CommandLine -match $pattern })
     $state = Read-State
     if ($state -and $state.pid -and -not ($found | Where-Object { $_.ProcessId -eq $state.pid })) {
-        $p = Get-CimInstance Win32_Process -Filter "ProcessId = $($state.pid)" -ErrorAction SilentlyContinue
-        if ($p -and $p.Name -like 'python*') { $found += $p }
+        $process = Get-CimInstance Win32_Process -Filter "ProcessId = $($state.pid)" -ErrorAction SilentlyContinue
+        if ($process -and $process.Name -like 'python*') { $found += $process }
     }
     return , $found
 }
@@ -116,19 +116,19 @@ function Invoke-Setup {
     if ($LASTEXITCODE -ne 0) { throw 'setup.ps1 failed; the server was not started.' }
 }
 
-function Get-Health([int]$P) {
+function Get-Health([int]$PortNumber) {
     try {
-        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "http://127.0.0.1:$P/api/health"
-        return $r.StatusCode -eq 200
+        $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "http://127.0.0.1:$PortNumber/api/health"
+        return $response.StatusCode -eq 200
     } catch { return $false }
 }
 
-function Get-SpeechGateBackend([int]$P) {
+function Get-SpeechGateBackend([int]$PortNumber) {
     try {
-        $raw = (Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "http://127.0.0.1:$P/api/telemetry/snapshot").Content
-        $m = [regex]::Match($raw, '"vad_backend"\s*:\s*"([^"]+)"')
-        $l = [regex]::Match($raw, '"model_loaded"\s*:\s*(true|false)')
-        if ($m.Success) { return "$($m.Groups[1].Value) (model_loaded: $($l.Groups[1].Value))" }
+        $raw = (Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "http://127.0.0.1:$PortNumber/api/telemetry/snapshot").Content
+        $backendMatch = [regex]::Match($raw, '"vad_backend"\s*:\s*"([^"]+)"')
+        $loadedMatch = [regex]::Match($raw, '"model_loaded"\s*:\s*(true|false)')
+        if ($backendMatch.Success) { return "$($backendMatch.Groups[1].Value) (model_loaded: $($loadedMatch.Groups[1].Value))" }
         return 'unknown (speech gate not in the chain?)'
     } catch { return 'unknown (telemetry not reachable)' }
 }
@@ -136,10 +136,10 @@ function Get-SpeechGateBackend([int]$P) {
 function Stop-Server {
     $procs = Get-ServerProcesses
     if ($procs.Count -eq 0) { Write-Info 'Server is not running.'; Remove-Item $StateFile -ErrorAction SilentlyContinue; return }
-    foreach ($p in $procs) {
+    foreach ($process in $procs) {
         # /T: the venv python.exe is a redirector whose child is the real interpreter.
         # The child may already be gone with its parent; PowerShell 5.1 would turn that stderr into an error.
-        & "$env:ComSpec" /d /c "taskkill /PID $($p.ProcessId) /T /F >nul 2>&1"
+        & "$env:ComSpec" /d /c "taskkill /PID $($process.ProcessId) /T /F >nul 2>&1"
     }
     $deadline = (Get-Date).AddSeconds($StopTimeoutS)
     while ((Get-ServerProcesses).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds $PollIntervalMs }
@@ -147,20 +147,20 @@ function Stop-Server {
     Write-Info "Server stopped ($($procs.Count) process(es))."
 }
 
-function Get-MainArgs([int]$P, [bool]$UseTestEnv, [string[]]$More) {
+function Get-MainArgs([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     # The arguments main.py gets for a port, the test flag and the extra arguments.
-    $mainArgs = @('-w', "$P", '-hl')
+    $mainArgs = @('-w', "$PortNumber", '-hl')
     if ($UseTestEnv) { $mainArgs += '--test-env' }
     if ($More) { $mainArgs += $More }
     return $mainArgs
 }
 
-function Start-Server([int]$P, [bool]$UseTestEnv, [string[]]$More) {
+function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     if ((Get-ServerProcesses).Count -gt 0) { Write-Info 'Server is already running. Use: .\run.ps1 restart'; Show-Status; return }
     if (Test-SetupNeeded) { Invoke-Setup }
-    if (Get-Health $P) { throw "Port $P already answers; another server is running there. Stop it or use --port." }
+    if (Get-Health $PortNumber) { throw "Port $PortNumber already answers; another server is running there. Stop it or use --port." }
 
-    $mainArgs = Get-MainArgs $P $UseTestEnv $More
+    $mainArgs = Get-MainArgs $PortNumber $UseTestEnv $More
 
     New-Item -ItemType Directory -Force $StateDir | Out-Null
     foreach ($log in @($OutLog, $ErrLog)) { if (Test-Path $log) { Move-Item -Force $log "$log.1" } }
@@ -170,13 +170,13 @@ function Start-Server([int]$P, [bool]$UseTestEnv, [string[]]$More) {
     $cmdLine = "/d /s /c `"`"$VenvPython`" `"$MainPy`" $quoted 1>`"$OutLog`" 2>`"$ErrLog`"`""
     $env:PYTHONUNBUFFERED = '1'
     $proc = Start-Process -FilePath "$env:ComSpec" -ArgumentList $cmdLine -WorkingDirectory $Root -WindowStyle Hidden -PassThru
-    [pscustomobject]@{ pid = $proc.Id; port = $P; test_env = $UseTestEnv; extra = @($More); started = (Get-Date).ToString('s') } |
+    [pscustomobject]@{ pid = $proc.Id; port = $PortNumber; test_env = $UseTestEnv; extra = @($More); started = (Get-Date).ToString('s') } |
         ConvertTo-Json | Set-Content $StateFile
 
     Write-Info "Starting: python main.py $($mainArgs -join ' ')"
     $deadline = (Get-Date).AddSeconds($StartTimeoutS)
     while ((Get-Date) -lt $deadline) {
-        if (Get-Health $P) { Write-Host "Server is up: http://127.0.0.1:$P" -ForegroundColor Green; Show-Status; return }
+        if (Get-Health $PortNumber) { Write-Host "Server is up: http://127.0.0.1:$PortNumber" -ForegroundColor Green; Show-Status; return }
         if ($proc.HasExited) { break }
         Start-Sleep -Milliseconds $PollIntervalMs
     }
@@ -190,15 +190,15 @@ function Show-Status {
     $procs = Get-ServerProcesses
     $state = Read-State
     if ($procs.Count -eq 0) { Write-Host 'Status : stopped'; return }
-    $p = $DefaultPort
-    if ($state -and $state.port) { $p = [int]$state.port }
+    $portNumber = $DefaultPort
+    if ($state -and $state.port) { $portNumber = [int]$state.port }
     Write-Host "Status : running (pid $(($procs | ForEach-Object { $_.ProcessId }) -join ', '))"
     if ($state) {
         $mainArgs = Get-MainArgs ([int]$state.port) ([bool]$state.test_env) @($state.extra)
         Write-Host "Flags  : main.py $($mainArgs -join ' ')"
     } else { Write-Host 'Flags  : unknown (started outside run.ps1)' }
-    Write-Host "URL    : http://127.0.0.1:$p  (healthy: $(Get-Health $p))"
-    Write-Host "VAD    : $(Get-SpeechGateBackend $p)"
+    Write-Host "URL    : http://127.0.0.1:$portNumber  (healthy: $(Get-Health $portNumber))"
+    Write-Host "VAD    : $(Get-SpeechGateBackend $portNumber)"
     Write-Host "Logs   : .\run.ps1 logs   ($OutLog)"
 }
 
@@ -208,17 +208,17 @@ try {
     $state = Read-State
     switch ($Command) {
         'start' {
-            $p = $DefaultPort; if ($Port -gt 0) { $p = $Port }
-            Start-Server $p $TestEnv $Extra.ToArray()
+            $portNumber = $DefaultPort; if ($Port -gt 0) { $portNumber = $Port }
+            Start-Server $portNumber $TestEnv $Extra.ToArray()
         }
         'stop' { Stop-Server }
         'restart' {
-            $p = $DefaultPort; $useTest = $TestEnv; $more = $Extra.ToArray()
+            $portNumber = $DefaultPort; $useTest = $TestEnv; $more = $Extra.ToArray()
             if (-not $FlagsGiven -and $state) {
-                $p = [int]$state.port; $useTest = [bool]$state.test_env; $more = @($state.extra)
-            } elseif ($Port -gt 0) { $p = $Port }
+                $portNumber = [int]$state.port; $useTest = [bool]$state.test_env; $more = @($state.extra)
+            } elseif ($Port -gt 0) { $portNumber = $Port }
             Stop-Server
-            Start-Server $p $useTest $more
+            Start-Server $portNumber $useTest $more
         }
         'status' { Show-Status }
         { $_ -in 'install-inworld', 'remove-inworld' } {

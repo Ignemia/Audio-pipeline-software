@@ -41,7 +41,7 @@ $WantRebuild = $args -contains '--rebuild'
 
 function Write-Step([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
 function Write-Ok([string]$Text) { Write-Host "    $Text" -ForegroundColor Green }
-function Write-Warn2([string]$Text) { Write-Host "    $Text" -ForegroundColor Yellow }
+function Write-Notice([string]$Text) { Write-Host "    $Text" -ForegroundColor Yellow }
 
 function Get-PyVersion([string[]]$Command) {
     # Returns "3.13" style text, or "" when the interpreter does not run.
@@ -118,8 +118,8 @@ function Install-VcRuntime {
         throw "The Microsoft Visual C++ runtime that onnxruntime needs is missing and winget is unavailable. Install it from $VcRedistUrl and run setup again."
     }
     Write-Step 'Installing the Microsoft Visual C++ runtime for onnxruntime (winget; Windows may ask for admin rights)'
-    $r = Invoke-Captured 'winget' (@('install', '-e', '--id', $WingetVcRedistId, '--silent') + $WingetOptions)
-    Write-Host $r.Text
+    $result = Invoke-Captured 'winget' (@('install', '-e', '--id', $WingetVcRedistId, '--silent') + $WingetOptions)
+    Write-Host $result.Text
     # A non-zero code can also mean "already installed"; the caller re-checks onnxruntime.
 }
 
@@ -161,11 +161,11 @@ try {
         if ($WantRebuild -or -not (Test-Supported $venvVersion)) {
             throw ".venv is a link to $venvLink, so setup will not delete or rebuild it. To give this folder its own .venv, remove only the link (cmd /c rmdir `"$VenvDir`") and run setup again."
         }
-        Write-Warn2 ".venv is a link to $venvLink; packages are installed there, for every folder that uses it"
+        Write-Notice ".venv is a link to $venvLink; packages are installed there, for every folder that uses it"
     }
     if ((Test-Path $VenvDir) -and ($WantRebuild -or -not (Test-Supported $venvVersion))) {
-        if ($venvVersion) { Write-Warn2 ".venv uses Python $venvVersion (supported: 3.12-3.14); rebuilding it" }
-        else { Write-Warn2 '.venv is broken or forced to rebuild; recreating it' }
+        if ($venvVersion) { Write-Notice ".venv uses Python $venvVersion (supported: 3.12-3.14); rebuilding it" }
+        else { Write-Notice '.venv is broken or forced to rebuild; recreating it' }
         Remove-Venv
     }
     if (-not (Test-Path $VenvPython)) {
@@ -215,7 +215,7 @@ try {
     & $VenvPython (Join-Path $Root 'tools\model_fetcher\__init__.py') --all
     $modelsCode = $LASTEXITCODE
     if ($modelsCode -eq 3) {
-        Write-Warn2 'Some AI Denoise models could not be downloaded. Run setup again, or download them in the app.'
+        Write-Notice 'Some AI Denoise models could not be downloaded. Run setup again, or download them in the app.'
     } elseif ($modelsCode -ne 0) {
         throw 'Downloading the Silero model failed (network or hash mismatch).'
     } else {
@@ -223,11 +223,11 @@ try {
     }
 
     # 5. End-to-end check: onnxruntime must open the verified model
-    $verify = "import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_inference import ModelAssetLocator as L, ModelAssetCatalog as M; r = L().m_resolve(M.s_Get('silero').m_get_data()); assert r.m_is_ok(), r.m_get_message(); ort.InferenceSession(r.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + r.m_get_data())"
+    $verify = "import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator; resolved = ModelAssetLocator().m_resolve(ModelAssetCatalog.s_Get('silero').m_get_data()); assert resolved.m_is_ok(), resolved.m_get_message(); ort.InferenceSession(resolved.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + resolved.m_get_data())"
     if (-not (Test-VcRuntime)) { Install-VcRuntime }
     $check = Invoke-Captured $VenvPython @('-c', $verify)
     if ($check.Code -ne 0 -and $check.Text -match 'DLL load failed|onnxruntime_pybind11_state') {
-        Write-Warn2 'onnxruntime cannot load its native DLLs; installing or repairing the Visual C++ runtime'
+        Write-Notice 'onnxruntime cannot load its native DLLs; installing or repairing the Visual C++ runtime'
         Install-VcRuntime
         $check = Invoke-Captured $VenvPython @('-c', $verify)
     }
@@ -239,7 +239,7 @@ try {
     Write-Ok "Silero ready: $($check.Text)"
 
     if (-not (Test-Path (Join-Path $Root 'frontend\webapp\dist\index.html'))) {
-        Write-Warn2 'The built web interface is missing; restore it with: git checkout -- frontend/webapp/dist'
+        Write-Notice 'The built web interface is missing; restore it with: git checkout -- frontend/webapp/dist'
     }
 
     Set-Content (Join-Path $StateDir 'setup.hash') (Get-RequirementsHash)

@@ -142,8 +142,8 @@ show_status() {
         more=$(sed -n 's/^extra=//p' "$ARGS_FILE")
         echo "Flags  : main.py $(main_args_of "$port" "$use_test" "$more")"
     else echo "Flags  : unknown (started outside run.sh)"; fi
-    if healthy "$port"; then h=True; else h=False; fi
-    echo "URL    : http://127.0.0.1:$port  (healthy: $h)"
+    if healthy "$port"; then healthy_text=True; else healthy_text=False; fi
+    echo "URL    : http://127.0.0.1:$port  (healthy: $healthy_text)"
     echo "VAD    : $(speech_gate_backend "$port")"
     echo "Logs   : ./run.sh logs   ($LOG_FILE)"
 }

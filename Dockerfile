@@ -71,7 +71,7 @@ USER simplyvoice
 EXPOSE 8765
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import socket,sys; s=socket.create_connection(('127.0.0.1',8765),3); s.close()" || exit 1
+    CMD python -c "import socket,sys; connection=socket.create_connection(('127.0.0.1',8765),3); connection.close()" || exit 1
 
 # The fixed start options stand in the entrypoint script; CMD holds what a caller may change.
 ENTRYPOINT ["/bin/sh", "/usr/local/bin/simply-voice-entrypoint"]
