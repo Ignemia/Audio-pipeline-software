@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Local Settings Storage, State Store & UI Sync (As-Built)",
-  "summary": "Versioned settings schema (now V4) with migrator, factory defaults, atomic local JSON repository with crash recovery, thread-safe PipelineStateStoreService, runtime hydrator and REST settings API. Task 3-004 manual restart-persistence check is still pending.",
+  "summary": "Versioned settings schema (now V9) with migrator, factory defaults, atomic local JSON repository with crash recovery, thread-safe PipelineStateStoreService, runtime hydrator and REST settings API. The Task 3-004 manual restart-persistence check is deferred to BACKLOG.md.",
   "source_md": "docs/plans/m03_settings_store_asbuilt.md",
   "research": [
     {
@@ -614,7 +614,7 @@
           "from": "LocalJsonSettingsRepository",
           "to": "SettingsSchemaMigrator",
           "text": "migrate(document)",
-          "note": "V1..V3 -> V4"
+          "note": "older versions -> V9"
         },
         {
           "from": "PipelineStateStoreService",
@@ -734,11 +734,11 @@
     },
     {
       "id": "D2",
-      "text": "Schema is now V4 (see M10/M12 schema work); older versions migrate forward only."
+      "text": "Schema is now V9 (see the later schema work); older versions migrate forward only."
     },
     {
       "id": "D3",
-      "text": "Open: manual persistence-across-restart check (Task 3-004) is pending the user (hardware checklist)."
+      "text": "The manual persistence-across-restart check (Task 3-004) is deferred to BACKLOG.md."
     }
   ]
 }

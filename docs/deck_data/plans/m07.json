@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Telemetry Collector & Browser Meters (As-Built)",
-  "summary": "Per-node nanosecond timing and Peak/RMS dBFS metering collected off the audio thread into a lock-free telemetry queue, served as snapshots via GET /api/telemetry/snapshot (SSE streaming is planned in M04) and rendered by the webapp meters.",
+  "summary": "Per-node nanosecond timing and Peak/RMS dBFS metering collected off the audio thread into a lock-free telemetry queue, served as snapshots via GET /api/telemetry/snapshot (M04 added the SSE stream; polling is the fallback) and rendered by the webapp meters.",
   "source_md": "docs/plans/m07_telemetry_meters_asbuilt.md",
   "research": [
     {
@@ -397,7 +397,7 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "Telemetry is snapshot-polled (160 ms) until M04 delivers the SSE stream."
+      "text": "M04 delivered the SSE stream; the 160 ms snapshot poll stays as the fallback."
     },
     {
       "id": "D2",

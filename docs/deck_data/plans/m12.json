@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Compressor, Vocal Leveler & Lookahead True-Peak Limiter (As-Built, Tasks 12-000..12-002B)",
-  "summary": "Shared dynamics primitives and SafetyLimiter, soft-knee vocal compressor with whisper-boost/yell-tame leveler, lookahead true-peak limiter (fast/smooth reaction modes), KD-005 geometry fade, Schema V4 and the dsp_health UI. KD-004 residual items move to the new Task 12-003 plan.",
+  "summary": "Shared dynamics primitives and SafetyLimiter, soft-knee vocal compressor with whisper-boost/yell-tame leveler, lookahead true-peak limiter (fast/smooth reaction modes), KD-005 geometry fade, Schema V4 and the dsp_health UI. The KD-004 residual items were closed in Task 12-003.",
   "source_md": "docs/plans/m12_dynamics_asbuilt.md",
   "research": [
     {
@@ -786,7 +786,7 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "KD-005 resolved (Part 3b, 6b12047); KD-004 resolved with residuals tracked in Task 12-003."
+      "text": "KD-005 resolved (Part 3b, 6b12047); KD-004 resolved, its residuals closed in Task 12-003."
     },
     {
       "id": "D2",
@@ -794,7 +794,7 @@
     },
     {
       "id": "D3",
-      "text": "Open: manual A/B captures on review.html and KD-005 live re-test (hardware checklist)."
+      "text": "Manual A/B captures on the Compare tab and the KD-005 live re-test are deferred to BACKLOG.md."
     }
   ]
 }
