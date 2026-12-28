@@ -43,6 +43,7 @@ from src.dsp_core.node_registry import NodeRegistry
 from src.dsp_core.node_registry_constants import NodeRegistryConstants
 from src.dsp_core.node_telemetry import NodeTelemetry
 from src.dsp_core.service_result import ServiceResult
+from src.dsp_core.service_result_keys import ServiceResultKeys
 from src.dsp_core.telemetry_keys import TelemetryKeys
 from src.dsp_core.vad_status_keys import VadStatusKeys
 from src.dsp_core.voice_activity_event import VoiceActivityEvent
@@ -74,6 +75,7 @@ __all__ = [
     "NodeFaultState",
     "TelemetryKeys",
     "ServiceResult",
+    "ServiceResultKeys",
     "NodeTelemetry",
     "AudioNode",
     "BypassAction",

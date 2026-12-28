@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.dsp_core import (
+    DspBaseConstants,
     DspEventCode,
     DspLog,
     NodeTelemetry,
@@ -99,7 +100,10 @@ def Sgate_Publish_Telemetry(
 ) -> bool:
     """Publish every SpeechGateTelemetryKeys metric for the last block."""
     try:
-        telemetry.m_set_custom_metric(T.SPEECH_PROBABILITY, round(probability, 4))
+        telemetry.m_set_custom_metric(
+            T.SPEECH_PROBABILITY,
+            round(probability, DspBaseConstants.PROBABILITY_DECIMALS),
+        )
         telemetry.m_set_custom_metric(T.SPEECH_ACTIVE, active)
         telemetry.m_set_custom_metric(T.VAD_STATE, state.value)
         telemetry.m_set_custom_metric(T.VAD_BACKEND, backend)

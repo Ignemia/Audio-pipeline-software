@@ -3,6 +3,7 @@
 from typing import Generic, TypeVar
 
 from src.dsp_core.enums import StatusCode
+from src.dsp_core.service_result_keys import ServiceResultKeys
 
 T = TypeVar("T")
 
@@ -126,18 +127,18 @@ class ServiceResult(Generic[T]):
         out: dict[str, object] = {}
         try:
             out = {
-                "success": self.__m_success,
-                "code": self.__m_code.value,
-                "message": self.__m_message,
-                "data": self.__m_data,
+                ServiceResultKeys.SUCCESS: self.__m_success,
+                ServiceResultKeys.CODE: self.__m_code.value,
+                ServiceResultKeys.MESSAGE: self.__m_message,
+                ServiceResultKeys.DATA: self.__m_data,
             }
             return out
         except Exception:
             return {
-                "success": False,
-                "code": StatusCode.ERROR.value,
-                "message": "Serialization failed",
-                "data": None,
+                ServiceResultKeys.SUCCESS: False,
+                ServiceResultKeys.CODE: StatusCode.ERROR.value,
+                ServiceResultKeys.MESSAGE: "Serialization failed",
+                ServiceResultKeys.DATA: None,
             }
         finally:
             pass

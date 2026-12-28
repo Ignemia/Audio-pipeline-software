@@ -1,5 +1,6 @@
 """Immutable speech/no-speech decision published by a voice activity source."""
 
+from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.enums import VoiceActivityReason, VoiceActivityState
 
 
@@ -51,7 +52,7 @@ class VoiceActivityEvent:
         try:
             return {
                 "active": self.m_active,
-                "probability": round(self.m_probability, 4),
+                "probability": round(self.m_probability, DspBaseConstants.PROBABILITY_DECIMALS),
                 "seq": self.m_seq,
                 "state": self.m_state.value,
                 "reason": self.m_reason.value,

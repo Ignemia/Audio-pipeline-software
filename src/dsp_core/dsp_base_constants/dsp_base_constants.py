@@ -13,6 +13,7 @@ class DspBaseConstants:
     NS_PER_US: float = 1000.0
     NS_PER_MS: float = 1_000_000.0
     SILENCE_DBFS: float = -120.0
+    PROBABILITY_DECIMALS: int = 4  # speech probability
     MSG_BATCH_VALIDATED: str = "Parameter batch validated"
     MSG_NO_SCHEMA: str = "Parameter '{name}' ({kind}) accepted without a validation schema"
     MSG_SNAPSHOT_RESTORED: str = "Parameter snapshot restored"
