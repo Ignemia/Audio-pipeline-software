@@ -661,7 +661,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-015` — Electrical-Wiring-Like Static and Crackle on Workbench Mic Input (`in_ring` Overruns at 128-Sample Blocks)
 
-- **Status**: `Resolved` (fix implemented 2026-12-12; the live re-test on the workbench PC, Test Case 5 at `512`, then `1024` or `2048`, is in `BACKLOG.md`)
+- **Status**: `Resolved` (fix implemented 2026-12-12; the live re-test on the workbench PC, Test Case 8 at `512`, then `1024` or `2048`, is in `BACKLOG.md`)
 - **Severity**: `High` (about 29% of mic audio was dropped before recording or audition, so every take was unusable on the affected PC)
 - **Component**: `BufferSizePreset` (`src/audio/enums.py`), `AudioEngineService` input ring (`src/audio/audio_engine_service/`), `DeviceDiscoveryService` / `AudioDeviceInfo` (`src/audio/`), `EngineControlController` (`src/api/engine_control_controller/`), `SettingsRuntimeHydrator` (`src/config/settings_runtime_hydrator/`), `GlobalSettingsModal.vue` (`frontend/webapp/src/components/`)
 - **Reported During**: Workbench PC live run (HyperX QuadCast, Windows 11, Ryzen 5 4600G, Python 3.11.9, `origin/main` `0d93de4`, 2026-12-10)

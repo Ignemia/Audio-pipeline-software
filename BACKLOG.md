@@ -142,6 +142,6 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 - **Tag:** `Manual testing pending`
 - **Finished:** implemented and automatically verified earlier (M11.2, 2026-12-12); only the hardware leg is open
-- **Covers:** `KD-001` and `KD-002`: live check with the speaker at `0 dB` and `+10 dB` gain (stable up to `-6 dB` was verified); `KD-015`: Test Case 5 at buffer `512`, then `1024` or `2048` on the workbench PC; `KD-016`: `setup.ps1` on the workbench PC finishes (the Visual C++ runtime check)
-- **Manual tests:** Test Case 14, Test Case 5 at the buffer sizes above, `.\setup.ps1` on the workbench PC
+- **Covers:** `KD-001` and `KD-002`: live check with the speaker at `0 dB` and `+10 dB` gain (stable up to `-6 dB` was verified); `KD-015`: Test Case 8 (live monitoring) at buffer `512`, then `1024` or `2048` (set as in Test Case 7) on the workbench PC; `KD-016`: `setup.ps1` on the workbench PC finishes (the Visual C++ runtime check)
+- **Manual tests:** Test Case 14, Test Case 8 at the buffer sizes above, `.\setup.ps1` on the workbench PC
 - **Issues:** none
