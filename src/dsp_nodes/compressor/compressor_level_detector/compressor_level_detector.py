@@ -92,7 +92,9 @@ class CompressorLevelDetector:
         finally:
             pass
 
-    def m_detect_downward_db_into(self, sc: np.ndarray, out_db: np.ndarray, count: int) -> int:
+    def m_detect_downward_db_into(
+        self, sidechain: np.ndarray, out_db: np.ndarray, count: int
+    ) -> int:
         """Compute per-sample downward level (dBFS) into out_db[:count] via RMS or Peak."""
         try:
             if count <= 0:
@@ -100,7 +102,7 @@ class CompressorLevelDetector:
             if not self.__m_ensure_scratch(count):
                 return 0
             work = self.__m_work_f64[:count]
-            np.copyto(work, sc[:count], casting="unsafe")
+            np.copyto(work, sidechain[:count], casting="unsafe")
             if self.__m_mode == CompressorDetectMode.PEAK:
                 DspUnitConverter.s_AmpToDbInto(
                     work,
@@ -111,22 +113,26 @@ class CompressorLevelDetector:
                 )
                 return count
             np.square(work, out=work)
-            pwr, zf = signal.lfilter(self.__m_b_down, self.__m_a_down, work, zi=self.__m_zi_down)
-            self.__m_zi_down[:] = zf
+            power, final_state = signal.lfilter(
+                self.__m_b_down, self.__m_a_down, work, zi=self.__m_zi_down
+            )
+            self.__m_zi_down[:] = final_state
             DspUnitConverter.s_PowerToDbInto(
-                pwr,
+                power,
                 DspPrimitiveConstants.EPSILON,
                 CompressorConstants.LEVEL_FLOOR_DB,
                 CompressorConstants.LEVEL_CEIL_DB,
             )
-            np.copyto(out_db[:count], pwr, casting="unsafe")
+            np.copyto(out_db[:count], power, casting="unsafe")
             return count
         except Exception as exc:
             raise RuntimeError(f"CompressorLevelDetector downward failed: {exc}") from exc
         finally:
             pass
 
-    def m_detect_upward_rms_db_into(self, sc: np.ndarray, out_db: np.ndarray, count: int) -> int:
+    def m_detect_upward_rms_db_into(
+        self, sidechain: np.ndarray, out_db: np.ndarray, count: int
+    ) -> int:
         """Compute independent 28 ms slow-RMS level (dBFS) into out_db[:count]."""
         try:
             if count <= 0:
@@ -134,17 +140,19 @@ class CompressorLevelDetector:
             if not self.__m_ensure_scratch(count):
                 return 0
             work = self.__m_work_f64[:count]
-            np.copyto(work, sc[:count], casting="unsafe")
+            np.copyto(work, sidechain[:count], casting="unsafe")
             np.square(work, out=work)
-            pwr, zf = signal.lfilter(self.__m_b_up, self.__m_a_up, work, zi=self.__m_zi_up)
-            self.__m_zi_up[:] = zf
+            power, final_state = signal.lfilter(
+                self.__m_b_up, self.__m_a_up, work, zi=self.__m_zi_up
+            )
+            self.__m_zi_up[:] = final_state
             DspUnitConverter.s_PowerToDbInto(
-                pwr,
+                power,
                 DspPrimitiveConstants.EPSILON,
                 CompressorConstants.LEVEL_FLOOR_DB,
                 CompressorConstants.LEVEL_CEIL_DB,
             )
-            np.copyto(out_db[:count], pwr, casting="unsafe")
+            np.copyto(out_db[:count], power, casting="unsafe")
             return count
         except Exception as exc:
             raise RuntimeError(f"CompressorLevelDetector upward failed: {exc}") from exc

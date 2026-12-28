@@ -225,11 +225,11 @@ class VirtualOutputNode(AudioNode):
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Fail safe on fault: sanitized, never louder than the gain setting, capped."""
         try:
-            n = int(audio_buffer.shape[0])
+            block_length = int(audio_buffer.shape[0])
             if audio_buffer.ndim != 1:
                 return np.zeros_like(audio_buffer)
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n)
-            safe = self.__m_out_buf[:n]
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
+            safe = self.__m_out_buf[:block_length]
             DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
             gain = DspUnitConverter.s_DbToLinear(self.__m_gain.m_get_gain_db())
             np.multiply(safe, min(DspConstants.UNITY, gain), out=safe)
@@ -247,18 +247,18 @@ class VirtualOutputNode(AudioNode):
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Apply smoothed master gain, enforce outputCap & +-1.0 guard, emit telemetry."""
         try:
-            n = int(audio_buffer.shape[0])
-            if n <= 0:
+            block_length = int(audio_buffer.shape[0])
+            if block_length <= 0:
                 return audio_buffer
-            if not self.__m_ensure_scratch_capacity(n):
+            if not self.__m_ensure_scratch_capacity(block_length):
                 return audio_buffer
             DspUnitConverter.s_SanitizeInto(audio_buffer, self.__m_out_buf)
-            if not self.__m_gain.m_process_inplace(self.__m_out_buf, n):
+            if not self.__m_gain.m_process_inplace(self.__m_out_buf, block_length):
                 raise RuntimeError("GainStage.m_process_inplace reported failure")
-            if not self.__m_cap.m_process_inplace(self.__m_out_buf, n):
+            if not self.__m_cap.m_process_inplace(self.__m_out_buf, block_length):
                 raise RuntimeError("CeilingCap.m_process_inplace reported failure")
 
-            headroom_db = HeadroomMeter.s_HeadroomDb(self.__m_out_buf, n)
+            headroom_db = HeadroomMeter.s_HeadroomDb(self.__m_out_buf, block_length)
             self.m_telemetry.m_set_custom_metric(
                 IoNodeTelemetryKeys.GAIN_DB, self.__m_gain.m_get_gain_db()
             )
@@ -282,7 +282,7 @@ class VirtualOutputNode(AudioNode):
                 IoNodeTelemetryKeys.HEADROOM_DB,
                 round(headroom_db, DspBaseConstants.TELEMETRY_DECIMALS),
             )
-            return self.__m_out_buf[:n]
+            return self.__m_out_buf[:block_length]
         except Exception as exc:
             raise RuntimeError(f"VirtualOutputNode processing failed: {exc}") from exc
         finally:

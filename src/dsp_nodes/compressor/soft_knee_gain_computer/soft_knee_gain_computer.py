@@ -17,32 +17,32 @@ class SoftKneeGainComputer:
     def s_ComputeDownwardGrInto(
         x_db: np.ndarray,
         out_gr: np.ndarray,
-        n: int,
+        block_length: int,
         thresh_db: float,
         ratio: float,
         knee_db: float,
         scratch: np.ndarray,
         mask: np.ndarray,
     ) -> int:
-        """Compute downward GR demand x_L[n] >= 0 into out_gr[:n] without allocating.
+        """Compute downward GR demand x_L[n] >= 0 into out_gr[:block_length] without allocating.
 
         out_gr must not alias x_db. out_gr and scratch have the dtype of x_db and mask is
-        bool; all need >= n samples.
+        bool; all need >= block_length samples.
         """
         try:
-            if n <= 0:
+            if block_length <= 0:
                 return 0
             if ratio <= DspConstants.UNITY:
-                out_gr[:n].fill(DspConstants.ZERO)
-                return n
+                out_gr[:block_length].fill(DspConstants.ZERO)
+                return block_length
             inv_slope = DspConstants.UNITY - (DspConstants.UNITY / float(ratio))
-            work, tmp, sel = out_gr[:n], scratch[:n], mask[:n]
-            np.subtract(x_db[:n], float(thresh_db), out=work)
+            work, tmp, selected = out_gr[:block_length], scratch[:block_length], mask[:block_length]
+            np.subtract(x_db[:block_length], float(thresh_db), out=work)
             if knee_db <= DspConstants.ZERO:
-                np.greater(work, DspConstants.ZERO, out=sel)
+                np.greater(work, DspConstants.ZERO, out=selected)
                 np.multiply(inv_slope, work, out=work)
-                np.logical_not(sel, out=sel)
-                np.copyto(work, DspConstants.ZERO, where=sel)
+                np.logical_not(selected, out=selected)
+                np.copyto(work, DspConstants.ZERO, where=selected)
             else:
                 half_w = DspConstants.HALF * float(knee_db)
                 two_w = CompressorConstants.TWO_FACTOR * float(knee_db)
@@ -50,14 +50,14 @@ class SoftKneeGainComputer:
                 np.square(tmp, out=tmp)
                 np.multiply(inv_slope, tmp, out=tmp)
                 np.divide(tmp, two_w, out=tmp)
-                np.less(work, -half_w, out=sel)
-                np.copyto(tmp, DspConstants.ZERO, where=sel)
-                np.greater(work, half_w, out=sel)
-                np.logical_not(sel, out=sel)
+                np.less(work, -half_w, out=selected)
+                np.copyto(tmp, DspConstants.ZERO, where=selected)
+                np.greater(work, half_w, out=selected)
+                np.logical_not(selected, out=selected)
                 np.multiply(inv_slope, work, out=work)
-                np.copyto(work, tmp, where=sel)
+                np.copyto(work, tmp, where=selected)
             np.maximum(work, DspConstants.ZERO, out=work)
-            return n
+            return block_length
         except Exception as exc:
             raise RuntimeError(f"Downward GR calculation failed: {exc}") from exc
         finally:
@@ -67,7 +67,7 @@ class SoftKneeGainComputer:
     def s_ComputeUpwardBoostInto(
         rms_db: np.ndarray,
         out_up: np.ndarray,
-        n: int,
+        block_length: int,
         max_boost_db: float,
         ratio_up: float,
         thresh_up_db: float,
@@ -77,19 +77,21 @@ class SoftKneeGainComputer:
         scratch: np.ndarray,
         mask: np.ndarray,
     ) -> int:
-        """Compute 3-zone raised-cosine upward boost (>= 0 dB) into out_up[:n] without allocating.
+        """Compute 3-zone raised-cosine upward boost (>= 0 dB) into out_up[:block_length].
 
-        out_up must not alias rms_db; scratch and mask follow s_ComputeDownwardGrInto.
+        Nothing is allocated. out_up must not alias rms_db; scratch and mask are as in
+        s_ComputeDownwardGrInto.
         """
         try:
-            if n <= 0:
+            if block_length <= 0:
                 return 0
             if max_boost_db <= DspConstants.ZERO or ratio_up <= DspConstants.UNITY:
-                out_up[:n].fill(DspConstants.ZERO)
-                return n
+                out_up[:block_length].fill(DspConstants.ZERO)
+                return block_length
             slope_up = DspConstants.UNITY - (DspConstants.UNITY / float(ratio_up))
-            work, taper, sel = out_up[:n], scratch[:n], mask[:n]
-            x_view = rms_db[:n]
+            work, taper = out_up[:block_length], scratch[:block_length]
+            selected = mask[:block_length]
+            x_view = rms_db[:block_length]
             np.subtract(float(thresh_up_db), x_view, out=work)
             np.maximum(DspConstants.ZERO, work, out=work)
             np.multiply(slope_up, work, out=work)
@@ -105,10 +107,10 @@ class SoftKneeGainComputer:
             np.subtract(DspConstants.UNITY, taper, out=taper)
             np.multiply(DspConstants.HALF, taper, out=taper)
             np.multiply(taper, work, out=work)
-            np.greater_equal(x_view, float(thresh_up_db), out=sel)
-            np.copyto(work, DspConstants.ZERO, where=sel)
+            np.greater_equal(x_view, float(thresh_up_db), out=selected)
+            np.copyto(work, DspConstants.ZERO, where=selected)
             np.maximum(work, DspConstants.ZERO, out=work)
-            return n
+            return block_length
         except Exception as exc:
             raise RuntimeError(f"Upward boost calculation failed: {exc}") from exc
         finally:
@@ -157,35 +159,36 @@ class SoftKneeGainComputer:
         """Sample static input->output transfer curve in dBFS for UI visualization."""
         try:
             decimals = DspBaseConstants.TELEMETRY_DECIMALS
-            pts = max(2, num_points)
+            point_count = max(2, num_points)
             x_vals = np.linspace(
                 CompressorConstants.CURVE_MIN_DB,
                 CompressorConstants.CURVE_MAX_DB,
-                pts,
+                point_count,
                 dtype=np.float64,
             )
-            gr = np.zeros(pts, dtype=np.float64)
-            up = np.zeros(pts, dtype=np.float64)
-            scratch = np.zeros(pts, dtype=np.float64)
-            mask = np.zeros(pts, dtype=np.bool_)
+            gain_reduction = np.zeros(point_count, dtype=np.float64)
+            upward_boost = np.zeros(point_count, dtype=np.float64)
+            scratch = np.zeros(point_count, dtype=np.float64)
+            mask = np.zeros(point_count, dtype=np.bool_)
             SoftKneeGainComputer.s_ComputeDownwardGrInto(
-                x_vals, gr, pts, profile.m_thresh_db, profile.m_ratio, profile.m_knee_db,
+                x_vals, gain_reduction, point_count,
+                profile.m_thresh_db, profile.m_ratio, profile.m_knee_db,
                 scratch, mask,
             )
             SoftKneeGainComputer.s_ComputeUpwardBoostInto(
                 x_vals,
-                up,
-                pts,
+                upward_boost,
+                point_count,
                 profile.m_upward_max_db,
                 profile.m_upward_ratio,
                 CompressorConstants.UPWARD_THRESH_DB,
                 scratch=scratch,
                 mask=mask,
             )
-            y_vals = x_vals - gr + up + profile.m_makeup_db
+            y_vals = x_vals - gain_reduction + upward_boost + profile.m_makeup_db
             return [
                 [round(float(x_vals[i]), decimals), round(float(y_vals[i]), decimals)]
-                for i in range(pts)
+                for i in range(point_count)
             ]
         except Exception:
             return []

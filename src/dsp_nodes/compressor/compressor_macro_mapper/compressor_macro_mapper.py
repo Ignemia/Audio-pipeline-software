@@ -19,28 +19,28 @@ class CompressorMacroMapper:
     ) -> EffectiveCompressorProfile:
         """Resolve decoupled Basic-mode macros into a monotonic EffectiveCompressorProfile."""
         try:
-            yt = max(
+            yell_tame = max(
                 CompressorConstants.MIN_YELL_TAME_PCT,
                 min(CompressorConstants.MAX_YELL_TAME_PCT, float(yell_tame_pct)),
             )
-            yt_norm = yt / CompressorConstants.BASIC_PCT_DIVISOR
+            yell_tame_norm = yell_tame / CompressorConstants.BASIC_PCT_DIVISOR
             thresh_db = CompressorConstants.BASIC_THRESH_BASE_DB - (
-                CompressorConstants.BASIC_THRESH_SLOPE_DB * yt
+                CompressorConstants.BASIC_THRESH_SLOPE_DB * yell_tame
             )
             ratio = (
                 CompressorConstants.BASIC_RATIO_BASE
-                + CompressorConstants.BASIC_RATIO_LIN * yt_norm
-                + CompressorConstants.BASIC_RATIO_QUAD * (yt_norm * yt_norm)
+                + CompressorConstants.BASIC_RATIO_LIN * yell_tame_norm
+                + CompressorConstants.BASIC_RATIO_QUAD * (yell_tame_norm * yell_tame_norm)
             )
             attack_ms = CompressorConstants.BASIC_ATTACK_BASE_MS - (
-                CompressorConstants.BASIC_ATTACK_SPAN_MS * yt_norm
+                CompressorConstants.BASIC_ATTACK_SPAN_MS * yell_tame_norm
             )
-            wb = max(
+            boost_db = max(
                 CompressorConstants.MIN_WHISPER_BOOST_DB,
                 min(CompressorConstants.MAX_WHISPER_BOOST_DB, float(whisper_boost_db)),
             )
             upward_ratio = DspConstants.UNITY + (
-                CompressorConstants.BASIC_UPWARD_RATIO_SLOPE * wb
+                CompressorConstants.BASIC_UPWARD_RATIO_SLOPE * boost_db
             )
             gr_ref = SoftKneeGainComputer.s_ComputeNominalGrDb(
                 thresh_db=thresh_db,
@@ -64,7 +64,7 @@ class CompressorMacroMapper:
                 m_attack_ms=attack_ms,
                 m_release_ms=float(release_ms),
                 m_makeup_db=makeup_db,
-                m_upward_max_db=wb,
+                m_upward_max_db=boost_db,
                 m_upward_ratio=upward_ratio,
             )
         except Exception as exc:

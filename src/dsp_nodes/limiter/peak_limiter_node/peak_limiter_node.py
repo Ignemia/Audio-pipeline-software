@@ -107,7 +107,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
     def __m_is_timing_echo(self, params: dict[str, object]) -> bool:
         """Return True when params echo every present timing key's current value."""
         try:
-            present = [k for k in LimiterParamKeys.TIMING_KEYS if k in params]
+            present = [key for key in LimiterParamKeys.TIMING_KEYS if key in params]
             if not present:
                 return False
             return all(
@@ -166,7 +166,9 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
             if parsed_mode != self.__m_reaction_mode:
                 if self.__m_is_timing_echo(params):
                     forwarded = {
-                        k: v for k, v in params.items() if k not in LimiterParamKeys.TIMING_KEYS
+                        key: value
+                        for key, value in params.items()
+                        if key not in LimiterParamKeys.TIMING_KEYS
                     }
                 self.__m_apply_reaction_mode_defaults(parsed_mode)
                 self.__m_reaction_mode = parsed_mode
@@ -277,11 +279,11 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Return a finite copy hard-clamped to full scale in the preallocated output scratch."""
         try:
-            n = int(audio_buffer.shape[0])
+            block_length = int(audio_buffer.shape[0])
             if audio_buffer.ndim != 1:
                 return np.zeros_like(audio_buffer)
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n, fill=0.0)
-            safe = self.__m_out_buf[:n]
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length, fill=0.0)
+            safe = self.__m_out_buf[:block_length]
             DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
             np.clip(
                 safe,
@@ -298,19 +300,19 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Process audio block through lookahead True-Peak limiter and emit telemetry."""
         try:
-            n = int(audio_buffer.shape[0])
-            if n <= 0:
+            block_length = int(audio_buffer.shape[0])
+            if block_length <= 0:
                 return audio_buffer
             self.__m_out_buf = ScratchBuffer.s_Ensure(
                 self.__m_out_buf,
-                max(n, LimiterConstants.INITIAL_SCRATCH_CAPACITY),
+                max(block_length, LimiterConstants.INITIAL_SCRATCH_CAPACITY),
                 fill=0.0,
             )
-            out_view = self.__m_out_buf[:n]
+            out_view = self.__m_out_buf[:block_length]
             DspUnitConverter.s_SanitizeInto(audio_buffer, out_view)
-            if not self.__m_safety_limiter.m_process_inplace(out_view, n):
+            if not self.__m_safety_limiter.m_process_inplace(out_view, block_length):
                 raise RuntimeError("SafetyLimiter.m_process_inplace reported failure")
-            headroom = HeadroomMeter.s_HeadroomDb(out_view, n)
+            headroom = HeadroomMeter.s_HeadroomDb(out_view, block_length)
             Limiter_Publish_Telemetry(
                 self.m_telemetry,
                 self.__m_safety_limiter,

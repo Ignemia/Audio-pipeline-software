@@ -151,18 +151,20 @@ class PassthroughAudioNode(AudioNode):
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Apply scalar trim/gain, polarity inversion, and optional hard output cap."""
         try:
-            n = int(audio_buffer.shape[0])
-            if n <= 0 or (self.__m_gain.m_is_identity() and not self.__m_cap_enabled):
+            block_length = int(audio_buffer.shape[0])
+            if block_length <= 0 or (self.__m_gain.m_is_identity() and not self.__m_cap_enabled):
                 return audio_buffer
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n)
-            np.copyto(self.__m_out_buf[:n], audio_buffer, casting="unsafe")
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
+            np.copyto(self.__m_out_buf[:block_length], audio_buffer, casting="unsafe")
             if not self.__m_gain.m_is_identity() and not self.__m_gain.m_process_inplace(
-                self.__m_out_buf, n
+                self.__m_out_buf, block_length
             ):
                 raise RuntimeError("GainStage.m_process_inplace reported failure")
-            if self.__m_cap_enabled and not self.__m_cap.m_process_inplace(self.__m_out_buf, n):
+            if self.__m_cap_enabled and not self.__m_cap.m_process_inplace(
+                self.__m_out_buf, block_length
+            ):
                 raise RuntimeError("CeilingCap.m_process_inplace reported failure")
-            return self.__m_out_buf[:n]
+            return self.__m_out_buf[:block_length]
         except Exception as exc:
             raise RuntimeError(f"PassthroughAudioNode processing failed: {exc}") from exc
         finally:

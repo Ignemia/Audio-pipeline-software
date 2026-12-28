@@ -54,21 +54,21 @@ class CompressorBallisticsSmoother:
             if sample_rate <= 0:
                 return False
             self.__m_auto_release = auto_release
-            att = max(
+            clamped_attack_ms = max(
                 CompressorConstants.MIN_ATTACK_MS,
                 min(CompressorConstants.MAX_ATTACK_MS, float(attack_ms)),
             )
-            rel = max(
+            clamped_release_ms = max(
                 CompressorConstants.MIN_RELEASE_MS,
                 min(CompressorConstants.MAX_RELEASE_MS, float(release_ms)),
             )
             charge_ms = max(
                 CompressorConstants.PDR_CHARGE_MIN_MS,
-                CompressorConstants.PDR_CHARGE_RATIO * rel,
+                CompressorConstants.PDR_CHARGE_RATIO * clamped_release_ms,
             )
-            slow_ms = CompressorConstants.PDR_SLOW_RATIO * rel
-            self.__m_a_att = DspUnitConverter.s_TimeMsToCoeff(att, sample_rate)
-            self.__m_a_rel_fast = DspUnitConverter.s_TimeMsToCoeff(rel, sample_rate)
+            slow_ms = CompressorConstants.PDR_SLOW_RATIO * clamped_release_ms
+            self.__m_a_att = DspUnitConverter.s_TimeMsToCoeff(clamped_attack_ms, sample_rate)
+            self.__m_a_rel_fast = DspUnitConverter.s_TimeMsToCoeff(clamped_release_ms, sample_rate)
             self.__m_a_rel_slow = DspUnitConverter.s_TimeMsToCoeff(slow_ms, sample_rate)
             self.__m_a_charge = DspUnitConverter.s_TimeMsToCoeff(charge_ms, sample_rate)
             self.__m_a_up_in = DspUnitConverter.s_TimeMsToCoeff(
@@ -99,7 +99,7 @@ class CompressorBallisticsSmoother:
             up_list = up_target[:num_samples].tolist()
             y1_fast = self.__m_y1_fast
             y1_slow = self.__m_y1_slow
-            y_l = self.__m_y_l
+            release_state = self.__m_y_l
             up_smooth = self.__m_up_smooth
             att_coeff = self.__m_a_att
             one_minus_att = DspConstants.UNITY - att_coeff
@@ -124,8 +124,8 @@ class CompressorBallisticsSmoother:
                     else:
                         y1_slow = rel_slow_coeff * y1_slow + one_minus_rel_slow * y1_fast
                     combined_rel = y1_fast if y1_fast > y1_slow else y1_slow
-                    y_l = att_coeff * y_l + one_minus_att * combined_rel
-                    out_gr[idx] = y_l
+                    release_state = att_coeff * release_state + one_minus_att * combined_rel
+                    out_gr[idx] = release_state
                     target_up = up_list[idx]
                     if target_up > up_smooth:
                         up_smooth = up_in_coeff * up_smooth + one_minus_up_in * target_up
@@ -137,8 +137,8 @@ class CompressorBallisticsSmoother:
                     target_gr = gr_list[idx]
                     decayed_fast = rel_fast_coeff * y1_fast + one_minus_rel_fast * target_gr
                     y1_fast = target_gr if target_gr > decayed_fast else decayed_fast
-                    y_l = att_coeff * y_l + one_minus_att * y1_fast
-                    out_gr[idx] = y_l
+                    release_state = att_coeff * release_state + one_minus_att * y1_fast
+                    out_gr[idx] = release_state
                     target_up = up_list[idx]
                     if target_up > up_smooth:
                         up_smooth = up_in_coeff * up_smooth + one_minus_up_in * target_up
@@ -149,7 +149,7 @@ class CompressorBallisticsSmoother:
 
             self.__m_y1_fast = y1_fast
             self.__m_y1_slow = y1_slow
-            self.__m_y_l = y_l
+            self.__m_y_l = release_state
             self.__m_up_smooth = up_smooth
             return True
         except Exception as exc:

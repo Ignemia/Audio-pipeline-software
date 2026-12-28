@@ -76,8 +76,8 @@ def Comp_Publish_Block_Telemetry(
     out_dbfs: float,
     max_gr_pos: float,
     max_up_pos: float,
-    end_mk: float,
-    end_tot: float,
+    end_makeup_db: float,
+    end_total_gain_db: float,
     momentary_lufs: float,
     detect_mode: CompressorDetectMode,
     latency_samples: int,
@@ -96,9 +96,11 @@ def Comp_Publish_Block_Telemetry(
         telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.WHISPER_BOOST_DB, round(max_up_pos, decimals)
         )
-        telemetry.m_set_custom_metric(CompressorTelemetryKeys.MAKEUP_DB, round(end_mk, decimals))
         telemetry.m_set_custom_metric(
-            CompressorTelemetryKeys.TOTAL_GAIN_DB, round(end_tot, decimals)
+            CompressorTelemetryKeys.MAKEUP_DB, round(end_makeup_db, decimals)
+        )
+        telemetry.m_set_custom_metric(
+            CompressorTelemetryKeys.TOTAL_GAIN_DB, round(end_total_gain_db, decimals)
         )
         telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.MOMENTARY_LUFS, round(momentary_lufs, decimals)

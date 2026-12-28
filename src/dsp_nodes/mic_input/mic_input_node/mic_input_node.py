@@ -236,11 +236,11 @@ class MicInputNode(AudioNode):
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Fail safe on fault: sanitized, never louder than the trim setting, in [-1, 1]."""
         try:
-            n = int(audio_buffer.shape[0])
+            block_length = int(audio_buffer.shape[0])
             if audio_buffer.ndim != 1:
                 return np.zeros_like(audio_buffer)
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n)
-            safe = self.__m_out_buf[:n]
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
+            safe = self.__m_out_buf[:block_length]
             DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
             gain = DspUnitConverter.s_DbToLinear(self.__m_gain.m_get_gain_db())
             np.multiply(safe, min(DspConstants.UNITY, gain), out=safe)
@@ -255,18 +255,22 @@ class MicInputNode(AudioNode):
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Scrub NaN/Inf, apply 5 Hz DC blocker, multiply by smoothed signed gain ramp."""
         try:
-            n = int(audio_buffer.shape[0])
-            if n <= 0:
+            block_length = int(audio_buffer.shape[0])
+            if block_length <= 0:
                 return audio_buffer
-            if not self.__m_ensure_scratch_capacity(n):
+            if not self.__m_ensure_scratch_capacity(block_length):
                 return audio_buffer
             DspUnitConverter.s_SanitizeInto(audio_buffer, self.__m_scratch)
             if self.__m_dc_block:
-                self.__m_dc_filter.m_process_into(self.__m_scratch[:n], self.__m_out_buf)
+                self.__m_dc_filter.m_process_into(self.__m_scratch[:block_length], self.__m_out_buf)
             else:
-                np.copyto(self.__m_out_buf[:n], self.__m_scratch[:n], casting="unsafe")
+                np.copyto(
+                    self.__m_out_buf[:block_length],
+                    self.__m_scratch[:block_length],
+                    casting="unsafe",
+                )
 
-            if not self.__m_gain.m_process_inplace(self.__m_out_buf, n):
+            if not self.__m_gain.m_process_inplace(self.__m_out_buf, block_length):
                 raise RuntimeError("GainStage.m_process_inplace reported failure")
 
             self.m_telemetry.m_set_custom_metric(
@@ -290,7 +294,7 @@ class MicInputNode(AudioNode):
                 else DspConstants.ZERO
             )
             self.m_telemetry.m_set_custom_metric(IoNodeTelemetryKeys.DC_OFFSET_EST, dc_est)
-            return self.__m_out_buf[:n]
+            return self.__m_out_buf[:block_length]
         except Exception as exc:
             raise RuntimeError(f"MicInputNode processing failed: {exc}") from exc
         finally:

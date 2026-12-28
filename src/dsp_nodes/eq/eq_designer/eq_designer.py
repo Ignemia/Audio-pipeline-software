@@ -127,11 +127,16 @@ class EqDesigner:
                 kinds, centers[kept], qualities[kept], grid, target, weights, sample_rate
             )
             sos = np.zeros((len(kinds), BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
-            for i, kind in enumerate(kinds):
+            for index, kind in enumerate(kinds):
                 if not EqGainFitter.s_Write(
-                    kind, centers[kept][i], gains[i], qualities[kept][i], sample_rate, sos[i]
+                    kind,
+                    centers[kept][index],
+                    gains[index],
+                    qualities[kept][index],
+                    sample_rate,
+                    sos[index],
                 ):
-                    raise ValueError(f"Failed writing EQ section {i}")
+                    raise ValueError(f"Failed writing EQ section {index}")
             return sos
         except Exception as exc:
             raise RuntimeError("EqDesigner.c_Sections failed") from exc
