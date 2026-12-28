@@ -1,6 +1,5 @@
 """Helper functions for SettingsSchemaMigrator version-by-version upgrades."""
 
-import math
 from copy import deepcopy
 from itertools import pairwise
 
@@ -71,10 +70,7 @@ def Config_Upgrade_V7_Eq_Preset(raw_nodes: dict[str, object]) -> bool:
                 name == EqPresetCatalog.FLAT_ID
                 and isinstance(gains, list)
                 and bool(gains)
-                and all(
-                    not isinstance(gain, bool) and isinstance(gain, (int, float)) and gain == 0
-                    for gain in gains
-                )
+                and all(JsonNumber.s_Float(gain) == 0 for gain in gains)
             )
             if name is not None:
                 entry[SettingsJsonKeys.ACTIVE_PRESET] = name if still_flat else None
@@ -299,8 +295,8 @@ def Config_Upgrade_V4_Denoise(raw_nodes: dict[str, object]) -> bool:
                 entry[SettingsJsonKeys.ENABLED] = False
             limit = JsonNumber.s_Float(old.get(DenoiseParamKeys.LIMIT))
             if limit is not None:
-                clamped = min(
-                    max(limit, DenoiseConstants.MIN_LIMIT_DB), DenoiseConstants.MAX_LIMIT_DB
+                clamped = NumericClampHelper.s_ClampFloat(
+                    limit, DenoiseConstants.MIN_LIMIT_DB, DenoiseConstants.MAX_LIMIT_DB
                 )
                 config.m_commit(DenoiseParamKeys.LIMIT, clamped, params)
             entry[SettingsJsonKeys.PARAMS] = params
@@ -341,12 +337,7 @@ def Config_Spread_Eq_Frequencies(saved: object) -> list[object] | None:
     try:
         if not isinstance(saved, list) or len(saved) < 2:
             return None
-        if any(
-            isinstance(band, bool)
-            or not isinstance(band, (int, float))
-            or not math.isfinite(float(band))
-            for band in saved
-        ):
+        if any(JsonNumber.s_Float(band) is None for band in saved):
             return None
         bands = [float(band) for band in saved]
         gap = SettingsSchemaConstants.EQ_MIN_BAND_GAP_HZ
