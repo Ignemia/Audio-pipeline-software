@@ -5,10 +5,10 @@ import { bridge, globalState } from './wsState';
 import { syncGlobalSettings } from './wsSync';
 
 /** Choose the assumed class of computer. */
-export function setHardwareTier(tier: HardwareTier, skipSync = false): void {
+export function setHardwareTier(tier: HardwareTier): void {
   if (!HARDWARE_TIERS.includes(tier)) return;
   globalState.hardwareTier = tier;
-  if (!skipSync && !bridge.isHydrating) void syncGlobalSettings({ hardware_tier: tier, silent: true });
+  if (!bridge.isHydrating) void syncGlobalSettings({ hardware_tier: tier });
 }
 
 /** Go on to the next class of computer. */

@@ -12,7 +12,7 @@ import { fetchDenoiseStatus } from './denoiseApi';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { refillSettings } from './settingsSession';
 import { TelemetryStreamClient } from './telemetryStreamClient';
-import { setWindowSize } from './windowLayout';
+import { showWindowSize } from './windowLayout';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import { applyMonitorOutput, initMonitorOutputWatcher } from './wsMonitorOutput';
 import { refreshOutputRouting } from './wsOutputRouting';
@@ -181,7 +181,7 @@ export function applyHydratedSettings(
 
     const uiSec = (settings.ui as Record<string, unknown>) || {};
     if (typeof uiSec.window_width === 'number' && typeof uiSec.window_height === 'number') {
-      setWindowSize(uiSec.window_width, uiSec.window_height, true);
+      showWindowSize(uiSec.window_width, uiSec.window_height);
     }
 
     const aud = graphSec.audition as Record<string, unknown> | undefined;

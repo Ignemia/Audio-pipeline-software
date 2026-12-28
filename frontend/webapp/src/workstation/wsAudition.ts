@@ -183,11 +183,16 @@ export async function syncAudition(nodeIds: string[], explicitMode: AuditionMode
   }
 }
 
-/** Hear the chosen nodes as a chain. */
-function setMulti(ordered: string[], sync: boolean): void {
+/** Show the chosen nodes as the chain that is heard. */
+function showChain(ordered: string[]): void {
   bridge.activeAudition = { mode: 'multi', selected_node_ids: ordered };
   setPill(formatAuditionSelectionLabel(bridge.activeAudition) || 'Raw Bypass (No Nodes)');
-  if (sync) void syncAudition(ordered, 'multi');
+}
+
+/** Hear the chosen nodes as a chain. */
+function hearChain(ordered: string[]): void {
+  showChain(ordered);
+  void syncAudition(ordered, 'multi');
 }
 
 /** Hear the whole chain again. */
@@ -222,7 +227,7 @@ export function toggleGeneralMonitorNode(nodeType: NodeId): boolean {
     setMaster();
     return true;
   }
-  setMulti(orderNodeIdsByGraph(Array.from(bridge.generalMonitorIds)), true);
+  hearChain(orderNodeIdsByGraph(Array.from(bridge.generalMonitorIds)));
   return true;
 }
 
@@ -269,7 +274,7 @@ export function restoreGeneralMonitor(): boolean {
     for (const nid of Array.from(bridge.generalMonitorIds)) {
       if (!activeNodes.has(nid as NodeId) || isNodeLocked(nid)) bridge.generalMonitorIds.delete(nid);
     }
-    setMulti(orderNodeIdsByGraph(Array.from(bridge.generalMonitorIds)), true);
+    hearChain(orderNodeIdsByGraph(Array.from(bridge.generalMonitorIds)));
     return true;
   }
   setMaster();
@@ -284,12 +289,14 @@ export function resetAuditionToMaster(): boolean {
 }
 
 /** Drop nodes that are gone from the selection and order it again. */
-export function onGraphTopologyChanged(allowSync = true): boolean {
+export function onGraphTopologyChanged(): boolean {
   for (const nid of Array.from(bridge.generalMonitorIds)) {
     if (!activeNodes.has(nid as NodeId) || isNodeLocked(nid)) bridge.generalMonitorIds.delete(nid);
   }
   if (bridge.generalMonitorCustom && !popup.nodeType) {
-    setMulti(orderNodeIdsByGraph(Array.from(bridge.generalMonitorIds)), allowSync && bridge.online && !bridge.isHydrating);
+    const ordered = orderNodeIdsByGraph(Array.from(bridge.generalMonitorIds));
+    if (bridge.isHydrating) showChain(ordered);
+    else hearChain(ordered);
   }
   return true;
 }

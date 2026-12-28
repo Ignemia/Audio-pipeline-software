@@ -21,12 +21,11 @@ import { discardSettings, enterSettings } from './workstation/settingsSession';
 import { showSettingsNotice } from './workstation/settingsNotice';
 import { activeTab, followAddress } from './workstation/useAppTab';
 import { escapeTarget, type EscapeTarget } from './workstation/viewRules';
-import { isCompact, setWindowSize, toggleMaxWindow } from './workstation/windowLayout';
+import { isCompact, saveWindowSize, setWindowSize, toggleMaxWindow } from './workstation/windowLayout';
 import { disposeBridge, initBridge } from './workstation/wsBridge';
 import { outputRouting } from './workstation/wsOutputRouting';
 import { cancelNodePopup, closeHelp } from './workstation/wsPopup';
 import { bridge, ui, windowSize } from './workstation/wsState';
-import { syncLayout } from './workstation/wsSync';
 
 const HANDLES: Array<{ dir: string; title: string }> = [
   { dir: 't', title: 'Top' },
@@ -79,9 +78,7 @@ function startResize(dir: string, ev: MouseEvent): void {
     window.removeEventListener('mousemove', onMove);
     window.removeEventListener('mouseup', onUp);
     window.removeEventListener('pointercancel', onCancel);
-    if (persist && !bridge.isHydrating) {
-      void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
-    }
+    if (persist) saveWindowSize();
   };
   const onUp = (): void => cleanup(true);
   const onCancel = (): void => cleanup(false);

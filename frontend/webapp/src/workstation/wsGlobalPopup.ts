@@ -11,7 +11,7 @@ import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize, showToas
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { adoptDetailLevel, adoptInputDevice, closeReplacedNodePopup } from './wsPopup';
 import { isServerMonitor, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
-import { syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
+import { saveGlobalSettingsAndSay, syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
 import { player } from './wsTransport';
 import { globalState, nodeStates, ui } from './wsState';
 
@@ -93,7 +93,7 @@ export function setGameWarning(enabled: boolean): void {
 function applyGameWarning(): void {
   if (globalTemp.gameWarning === null) return;
   globalState.gameWarning = globalTemp.gameWarning;
-  void syncGlobalSettings({ game_warning: globalTemp.gameWarning, silent: true });
+  void syncGlobalSettings({ game_warning: globalTemp.gameWarning });
 }
 
 /** Choose the level of detail. */
@@ -201,7 +201,7 @@ function finishGlobalApply(shouldApplyPreset: boolean): void {
   if (shouldApplyPreset) {
     void syncFullSettingsSnapshot();
   } else {
-    void syncGlobalSettings({
+    void saveGlobalSettingsAndSay({
       app_mode: globalState.appMode,
       active_overarching: globalState.activeOverarching,
       hardware_tier: globalState.hardwareTier,

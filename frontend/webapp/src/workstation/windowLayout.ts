@@ -29,11 +29,21 @@ export const isSplitCompare = computed(() => isCompact.value || windowSize.heigh
 /** Screen distance for one unit of a saved card place; the whole default graph fits the smallest window. */
 export const canvasScale = computed(() => (isCompact.value ? COMPACT_CANVAS_SCALE : { x: 1, y: 1 }));
 
-/** Set the size of the window within its limits. */
-export function setWindowSize(w: number, h: number, skipSync = false): void {
+/** Take a window size, kept within its limits. */
+export function showWindowSize(w: number, h: number): void {
   windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(w)));
   windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(h)));
-  if (!skipSync && !bridge.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
+}
+
+/** Save the window size as it is now; nothing while the saved values are being loaded. */
+export function saveWindowSize(): void {
+  if (!bridge.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
+}
+
+/** A window size the user chose: take it and save it. */
+export function setWindowSize(w: number, h: number): void {
+  showWindowSize(w, h);
+  saveWindowSize();
 }
 
 /** Switch between the largest and the usual window size. */

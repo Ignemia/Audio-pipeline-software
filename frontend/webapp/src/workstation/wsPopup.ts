@@ -7,7 +7,7 @@ import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
 import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
 import { micDeviceIndex, showToast } from './wsBridge';
 import { loadEqLibrary } from './eqPresetStore';
-import { cancelNodePreview, markPresetCustom, refreshEqResponse, scheduleNodePreview, syncGlobalSettings, syncLoopbackDevice, syncNodeParams } from './wsSync';
+import { cancelNodePreview, markPresetCustom, refreshEqResponse, saveGlobalSettingsAndSay, scheduleNodePreview, syncGlobalSettings, syncLoopbackDevice, syncNodeParams } from './wsSync';
 import { bridge, deepCopy, globalState, isNodeLocked, nodeStates, popup, ui } from './wsState';
 import { burstPlayer, player } from './wsTransport';
 
@@ -375,7 +375,6 @@ export function cancelNodePopup(): void {
         mic: String(snap.dev),
         input_device_index: micDeviceIndex(String(snap.dev)),
         ...(restoreBuf ? { buffer: restoreBuf } : {}),
-        silent: true,
       });
     }
   }
@@ -388,7 +387,7 @@ export function handleInputMicChange(micName: string): void {
   if (popup.tempState) popup.tempState.dev = micName;
   globalState.mic = micName;
   nodeStates.input.dev = micName;
-  void syncGlobalSettings({ mic: micName, input_device_index: micDeviceIndex(micName), silent: false });
+  void saveGlobalSettingsAndSay({ mic: micName, input_device_index: micDeviceIndex(micName) });
   if (popup.tempState) void syncNodeParams('input', popup.tempState, true);
 }
 

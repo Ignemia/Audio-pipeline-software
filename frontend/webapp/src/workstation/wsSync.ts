@@ -81,7 +81,7 @@ export async function refreshEqResponse(): Promise<void> {
   if (!eqResponse.value) takeEqResponse(data);
 }
 
-/** The global settings one request can change; `silent` saves without a toast. */
+/** The global settings one request can change. */
 export interface GlobalSyncPayload {
   buffer?: string | number;
   mic?: string;
@@ -91,38 +91,28 @@ export interface GlobalSyncPayload {
   hardware_tier?: string;
   game_warning?: boolean;
   input_device_index?: number | null;
-  silent?: boolean;
 }
 
 /** Save global settings and take over the block size the app answers with. */
 export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<boolean> {
   if (!bridge.online) return false;
   try {
-    const { silent, input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
+    const { input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
     if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
     const res = await apiCall('PUT', '/api/global', body);
     if (!res.ok || !isSuccess(res)) {
       showToast(`Audio config error: ${messageOf(res, 'undefined')}`, 'error');
       return false;
     }
-    const prevBuf = globalState.buffer;
     const data = dataOf(res);
     const engineCfg = data && (data.engine_config as Record<string, unknown> | undefined);
     const serverBuf =
       engineCfg && typeof engineCfg.buffer_size === 'number' && Number.isFinite(engineCfg.buffer_size)
         ? engineCfg.buffer_size
         : null;
-    const autoAdjusted = serverBuf !== null && payload.buffer === undefined && String(serverBuf) !== prevBuf;
     if (serverBuf !== null) {
       globalState.buffer = String(serverBuf);
       player.setEngineBufferSize(serverBuf);
-    }
-    if (!silent) {
-      if (autoAdjusted) {
-        showToast(`Microphone switched · buffer auto-set to ${serverBuf} samples`, 'success', TOAST_BRIEF_MS);
-      } else {
-        showToast(payload.buffer ? `Settings saved (${payload.buffer} samples)` : 'Global settings saved', 'success', TOAST_BRIEF_MS);
-      }
     }
     return true;
   } catch {
@@ -130,10 +120,22 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
   }
 }
 
+/** Save global settings and say what was saved, or which block size a new microphone brought. */
+export async function saveGlobalSettingsAndSay(payload: GlobalSyncPayload): Promise<boolean> {
+  const previousBuffer = globalState.buffer;
+  if (!(await syncGlobalSettings(payload))) return false;
+  if (payload.buffer === undefined && globalState.buffer !== previousBuffer) {
+    showToast(`Microphone switched · buffer auto-set to ${globalState.buffer} samples`, 'success', TOAST_BRIEF_MS);
+  } else {
+    showToast(payload.buffer ? `Settings saved (${payload.buffer} samples)` : 'Global settings saved', 'success', TOAST_BRIEF_MS);
+  }
+  return true;
+}
+
 /** A node was changed by hand: no application preset is in use any more. */
 export function markPresetCustom(alsoSave: GlobalSyncPayload = {}): void {
   globalState.activeOverarching = CUSTOM_PRESET_ID;
-  void syncGlobalSettings({ ...alsoSave, active_overarching: CUSTOM_PRESET_ID, silent: true });
+  void syncGlobalSettings({ ...alsoSave, active_overarching: CUSTOM_PRESET_ID });
 }
 
 /** The card places as the app saves them. */
