@@ -13,7 +13,8 @@ import {
   SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, SPECTRUM_STREAM_URL,
   wantsSpectrumStream,
 } from '../src/workstation/spectrumStream.ts';
-import type { SpectrumFrame, SpectrumSource } from '../src/workstation/spectrumStream.ts';
+import type { EventStreamSource } from '../src/workstation/reconnectingEventSource.ts';
+import type { SpectrumFrame } from '../src/workstation/spectrumStream.ts';
 
 const frame: SpectrumFrame = { seq: 1, active: true, freqs: [100, 1000], before: [-40, -50], after: [-30, -60] };
 /** One valid message of the stream, with some fields replaced. */
@@ -163,7 +164,7 @@ test('the stream is wanted only for a visible equalizer popup with Spectrum on a
 });
 
 /** An EventSource whose messages and failures the test sends. */
-class FakeSource implements SpectrumSource {
+class FakeSource implements EventStreamSource {
   readyState = 1;
   closed = false;
   onopen: ((ev: Event) => unknown) | null = null;

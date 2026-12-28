@@ -1,19 +1,13 @@
 // The page's one spectrum stream: opened and closed from the popup, the choice, the backend and the tab.
 import { reactive, ref, watch } from 'vue';
 import { QuietWatch } from './eqPlotNotice';
+import { BROWSER_EVENT_STREAM_DEPS } from './reconnectingEventSource';
 import { outputGainInSpectrum, seriesToDraw } from './spectrumLayer';
 import { spectrumPrefs } from './spectrumPrefs';
 import { isWithoutAudio, SpectrumStream, wantsSpectrumStream } from './spectrumStream';
 import { bridge, popup } from './wsState';
 
-export const spectrumStream = new SpectrumStream({
-  /** Open the event stream; null where the browser has none. */
-  openSource: (url) => (typeof EventSource === 'undefined' ? null : new EventSource(url)),
-  /** Run once after the delay. */
-  setTimer: (run, delayMs) => window.setTimeout(run, delayMs),
-  /** Drop a waiting run. */
-  clearTimer: (id) => window.clearTimeout(id),
-});
+export const spectrumStream = new SpectrumStream(BROWSER_EVENT_STREAM_DEPS);
 
 /** What the plot says about the spectrum; kept here because the panel is rebuilt on every preset change. */
 export const spectrumStatus = reactive({ failed: false, quiet: false, noAudio: false });
