@@ -44,8 +44,6 @@ class StorageConstants:
         f"{SettingsSchemaConstants.MAX_SETTINGS_FILE_MIB} MiB size limit"
     )
     MSG_FOLDER_ENTRY_EXISTS: str = "Unexpected entry already exists: {target}"
-    MSG_DIR_CREATED: str = "Settings directory ready"
-    MSG_DIR_CREATE_ERR: str = "Unable to create config directory"
     MSG_READ_ERR: str = "Failed reading settings file"
     MSG_LOADED_PRIMARY: str = "Settings loaded from primary local file"
     MSG_LOADED_BACKUP_AFTER_CORRUPT: str = "Primary settings corrupted; recovered from backup"

@@ -291,47 +291,35 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         """Atomically persist document to settings.json while rotating valid prior to .bak."""
         try:
             with self.__m_io_lock:
-                dir_res = SettingsPathResolver.s_EnsureDirectoryExists(
-                    self.__m_settings_path.parent
-                )
-                if dir_res.m_is_err():
-                    return ServiceResult.s_Err(dir_res.m_get_message(), code=dir_res.m_get_code())
-
                 serialized = (
                     json.dumps(document.m_to_dict(), indent=SettingsSchemaConstants.JSON_INDENT)
                     + StorageConstants.LINE_NEWLINE
                 )
 
-                try:
-                    if self.__m_settings_path.is_file():
-                        existing_res = Config_Try_Parse_Settings_File(
-                            self.__m_settings_path, self.__m_migrator
+                if self.__m_settings_path.is_file():
+                    existing_res = Config_Try_Parse_Settings_File(
+                        self.__m_settings_path, self.__m_migrator
+                    )
+                    existing_data = existing_res.m_get_data()
+                    if existing_res.m_is_ok() and existing_data is not None:
+                        _doc, _migrated, existing_text = existing_data
+                        Config_Write_Atomic_Text(
+                            self.__m_backup_temp_path,
+                            self.__m_backup_path,
+                            existing_text,
                         )
-                        existing_data = existing_res.m_get_data()
-                        if existing_res.m_is_ok() and existing_data is not None:
-                            _doc, _migrated, existing_text = existing_data
-                            Config_Write_Atomic_Text(
-                                self.__m_backup_temp_path,
-                                self.__m_backup_path,
-                                existing_text,
+                    elif version := self.__m_archive.m_read_newer_version():
+                        aside = self.__m_archive.m_set_aside(version)
+                        if aside.m_is_err():
+                            return ServiceResult.s_Err(
+                                f"{StorageConstants.MSG_SAVE_FAILED}: {aside.m_get_message()}",
+                                code=StatusCode.ERROR,
                             )
-                        elif version := self.__m_archive.m_read_newer_version():
-                            aside = self.__m_archive.m_set_aside(version)
-                            if aside.m_is_err():
-                                return ServiceResult.s_Err(
-                                    f"{StorageConstants.MSG_SAVE_FAILED}: {aside.m_get_message()}",
-                                    code=StatusCode.ERROR,
-                                )
 
-                    Config_Write_Atomic_Text(
-                        self.__m_temp_path, self.__m_settings_path, serialized
-                    )
-                    return ServiceResult.s_Ok(self.__m_settings_path, StorageConstants.MSG_SAVED_OK)
-                except OSError as exc:
-                    return ServiceResult.s_Err(
-                        f"{StorageConstants.MSG_SAVE_FAILED}: {exc}",
-                        code=StatusCode.ERROR,
-                    )
+                Config_Write_Atomic_Text(
+                    self.__m_temp_path, self.__m_settings_path, serialized
+                )
+                return ServiceResult.s_Ok(self.__m_settings_path, StorageConstants.MSG_SAVED_OK)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_SAVE_FAILED}: {exc}",
@@ -344,22 +332,15 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         """Remove primary, backup, and temporary settings files from disk."""
         try:
             with self.__m_io_lock:
-                try:
-                    for target in (
-                        self.__m_settings_path,
-                        self.__m_backup_path,
-                        self.__m_temp_path,
-                        self.__m_backup_temp_path,
-                    ):
-                        if target.exists():
-                            target.unlink()
-                    return ServiceResult.s_Ok(True, StorageConstants.MSG_DELETED_OK)
-                except OSError as exc:
-                    return ServiceResult.s_Err(
-                        f"{StorageConstants.MSG_DELETE_ERR}: {exc}",
-                        code=StatusCode.ERROR,
-                        data=False,
-                    )
+                for target in (
+                    self.__m_settings_path,
+                    self.__m_backup_path,
+                    self.__m_temp_path,
+                    self.__m_backup_temp_path,
+                ):
+                    if target.exists():
+                        target.unlink()
+                return ServiceResult.s_Ok(True, StorageConstants.MSG_DELETED_OK)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_DELETE_ERR}: {exc}",

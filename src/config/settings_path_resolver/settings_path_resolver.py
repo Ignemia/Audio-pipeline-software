@@ -6,7 +6,6 @@ from pathlib import Path
 
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
-from src.dsp_core import ServiceResult, StatusCode
 
 
 class SettingsPathResolver:
@@ -118,19 +117,5 @@ class SettingsPathResolver:
             )
         except Exception as exc:
             raise RuntimeError("Failed to resolve settings file path") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_EnsureDirectoryExists(config_dir: Path) -> ServiceResult[Path]:
-        """Create configuration directory tree if missing."""
-        try:
-            config_dir.mkdir(parents=True, exist_ok=True)
-            return ServiceResult.s_Ok(config_dir, StorageConstants.MSG_DIR_CREATED)
-        except OSError as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_DIR_CREATE_ERR} '{config_dir}': {exc}",
-                code=StatusCode.ERROR,
-            )
         finally:
             pass
