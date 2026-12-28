@@ -1,10 +1,9 @@
 // Faithful TypeScript port of the legacy AecEchoTestBurstPlayer (design/mockup_legacy/mockup.js).
 // Plays a 120 ms alignment chirp followed by a speech-cadence band-limited noise burst so the
 // AEC node has a speaker reference to converge on. Pauses and resumes browser monitoring around it.
-export interface AecBurstMonitorHost {
-  isMonitorPlaying(): boolean;
-  pauseMonitor(): Promise<void>;
-  resumeMonitorIfAllowed(): Promise<void>;
+import type { PausableMonitor } from '../workstation/speakerShare';
+
+export interface AecBurstMonitorHost extends PausableMonitor {
   onBurstStateChange(playing: boolean): void;
 }
 

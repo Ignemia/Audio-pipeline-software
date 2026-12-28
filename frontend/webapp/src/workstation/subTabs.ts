@@ -6,7 +6,7 @@ import { isCompact, isTightDialog } from './windowLayout';
 
 const chosen = reactive(new Map<NodeId, string>());
 
-export const subTabsOf = (node: NodeId, mode: ConfigMode): readonly SubTab[] => NODE_SUB_TABS[node]?.[mode] ?? [];
+const subTabsOf = (node: NodeId, mode: ConfigMode): readonly SubTab[] => NODE_SUB_TABS[node]?.[mode] ?? [];
 
 export interface DialogContent {
   type: NodeId;

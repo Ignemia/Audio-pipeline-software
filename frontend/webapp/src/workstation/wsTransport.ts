@@ -1,9 +1,9 @@
 // Port of the bridge transport: live browser monitor, dual-track A/B recording, AEC echo burst.
 import { computed } from 'vue';
-import { AecEchoTestBurstPlayer, type AecBurstMonitorHost } from '../audio/AecEchoBurstPlayer';
+import { AecEchoTestBurstPlayer } from '../audio/AecEchoBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
 import { compareHash } from '../constants/appTabs';
-import { createSpeakerShare } from './speakerShare';
+import { createSpeakerShare, type PausableMonitor } from './speakerShare';
 import { refreshRecordingCount, showToast } from './wsBridge';
 import { isServerMonitor, monitorTargetLabel } from './wsOutputRouting';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
@@ -17,7 +17,7 @@ function syncPlayerFlag(): void {
 }
 
 /** Lets another sound of the app play alone: the echo test, or a take in Compare. */
-export const monitorHost: Omit<AecBurstMonitorHost, 'onBurstStateChange'> = {
+const monitorHost: PausableMonitor = {
   isMonitorPlaying: () => bridge.monitorEnabled && player.isPlaying(),
   pauseMonitor: async () => {
     await player.stop();
