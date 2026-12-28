@@ -81,10 +81,26 @@
       "doc": "Classifies playback endpoints as auto-detected or user-flagged virtual inputs.",
       "attributes": [],
       "methods": [
-        "m_is_auto_virtual(device_name) -> bool",
-        "m_get_source(device_name, user_flagged) -> VirtualOutputSource | None",
-        "m_is_virtual(device_name, user_flagged) -> bool",
-        "s_NormalizeFlags(names) -> tuple[str, ...]"
+        {
+          "name": "m_is_auto_virtual",
+          "signature": "(device_name: str) -> bool",
+          "doc": "Return True when the device name matches a known virtual-cable pattern."
+        },
+        {
+          "name": "m_get_source",
+          "signature": "(device_name: str, user_flagged: tuple[str, ...]) -> VirtualOutputSource | None",
+          "doc": "Return AUTO or USER for a virtual input, None for an ordinary device (auto wins)."
+        },
+        {
+          "name": "m_is_virtual_microphone",
+          "signature": "(device_name: str) -> bool",
+          "doc": "Return True when a capture device is a virtual microphone, judged by its name."
+        },
+        {
+          "name": "s_NormalizeFlags",
+          "signature": "(names: object) -> tuple[str, ...]",
+          "doc": "Trim, de-duplicate (order kept) and cap a user-flagged name list."
+        }
       ]
     },
     {
@@ -120,17 +136,61 @@
       "doc": "One playback device: DSP-worker push (PI ratio once per block, ASRC in <=256-sample chunks, SPSC ring) and a copy-only, allocation-free callback per WASAPI period with the loopback_clock_sync.md section 4 guards (prime and trim, integrator held while unprimed, re-prime after underrun, hard skip). KD-010: the PI loop is fed the sawtooth-free fill (ConsumerPhaseFillEstimator) from the device-read timestamp the callback publishes under a seqlock; the clock is injectable. Review fixes: read-only status getter; stop confirmed over STOPPED_CONFIRM_CHECKS (2) reconnect checks; hard-skip limit clamped below ring capacity; open check follows the fill target; status exposes retryable.",
       "attributes": [],
       "methods": [
-        "m_open(device_index, device_name, sample_rate, block_size) -> ServiceResult[bool]",
-        "m_close() -> bool",
-        "m_set_missing(device_name) -> bool",
-        "m_set_error(device_name, message, retryable=False) -> bool",
-        "m_is_active() -> bool",
-        "m_is_open_on(device_index, sample_rate, block_size) -> bool",
-        "m_push_block(block) -> int",
-        "m_audio_callback(outdata, frames, time_info, status) -> bool",
-        "m_get_status_dict() -> dict (hard_skips; stopped stream -> error)",
-        "m_check_stream() -> bool",
-        "m_is_retryable() -> bool"
+        {
+          "name": "m_open",
+          "signature": "(device_index: int, device_name: str, sample_rate: int, block_size: int) -> ServiceResult[bool]",
+          "doc": "(Re)open the stream on device_index at the engine rate; closes any previous stream."
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": "Close the stream and return to the None state."
+        },
+        {
+          "name": "m_set_missing",
+          "signature": "(device_name: str) -> bool",
+          "doc": "Close any stream and report that the saved device is not present."
+        },
+        {
+          "name": "m_set_error",
+          "signature": "(device_name: str, message: str, retryable: bool = False) -> bool",
+          "doc": "Close any stream and report that device_name cannot be used, with the reason."
+        },
+        {
+          "name": "m_is_active",
+          "signature": "() -> bool",
+          "doc": "Return True while a stream is open and accepting blocks."
+        },
+        {
+          "name": "m_is_open_on",
+          "signature": "(device_index: int, sample_rate: int, block_size: int) -> bool",
+          "doc": "Return True while a running stream on device_index at sample_rate has the fill target block_size implies, so an engine buffer change re-opens it with the new target."
+        },
+        {
+          "name": "m_push_block",
+          "signature": "(block: np.ndarray) -> int",
+          "doc": "DSP worker: resample block by the PI ratio in bounded chunks; return samples queued."
+        },
+        {
+          "name": "m_audio_callback",
+          "signature": "(outdata: np.ndarray, frames: int, time_info: object, status: object) -> bool",
+          "doc": "PortAudio callback: copy queued mono into every channel; silence until primed."
+        },
+        {
+          "name": "m_get_status_dict",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Return m_get_status() as the API's dictionary."
+        },
+        {
+          "name": "m_close_if_stopped",
+          "signature": "() -> bool",
+          "doc": "Turn a stream the device stopped on its own into a retryable error; True if it did."
+        },
+        {
+          "name": "m_is_retryable",
+          "signature": "() -> bool",
+          "doc": "Return True when a reconnect should re-open this sink (open failed or stream stopped)."
+        }
       ]
     },
     {
@@ -142,11 +202,31 @@
       "doc": "AudioEngineService.m_output_bus: master sink (every block) and server monitor sink (target HARDWARE_DEVICE).",
       "attributes": [],
       "methods": [
-        "m_get_master() -> HardwareOutputStreamService",
-        "m_get_monitor() -> HardwareOutputStreamService",
-        "m_push(master_block, monitor_block) -> bool",
-        "m_close_all() -> bool",
-        "m_get_status_dict() -> dict"
+        {
+          "name": "m_get_master",
+          "signature": "() -> HardwareOutputStreamService",
+          "doc": "Return the master-output (virtual input) sink."
+        },
+        {
+          "name": "m_get_monitor",
+          "signature": "() -> HardwareOutputStreamService",
+          "doc": "Return the server-side monitor sink."
+        },
+        {
+          "name": "m_push",
+          "signature": "(master_block: np.ndarray | None, monitor_block: np.ndarray | None) -> bool",
+          "doc": "DSP worker: feed both sinks; a None block or inactive sink is skipped."
+        },
+        {
+          "name": "m_close_all",
+          "signature": "() -> bool",
+          "doc": "Close both sinks (engine shutdown)."
+        },
+        {
+          "name": "m_get_status_dict",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Return both sinks' status dictionaries."
+        }
       ]
     },
     {
@@ -161,13 +241,41 @@
         "INIT_DURATION_S = 2.0"
       ],
       "methods": [
-        "m_configure(sample_rate, target_fill_samples) -> bool",
-        "m_update(fill_samples: float, block_frames) -> float",
-        "m_get_hold_ratio() -> float",
-        "m_reseed_fill() -> bool",
-        "m_get_drift_ppm() -> float",
-        "m_get_fill_ms() -> float",
-        "m_reset() -> bool"
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, target_fill_samples: float) -> bool",
+          "doc": "Re-target the loop and reset its state."
+        },
+        {
+          "name": "m_update",
+          "signature": "(fill_samples: float, block_frames: int) -> float",
+          "doc": "Return the step ratio for the next producer block given the current ring fill."
+        },
+        {
+          "name": "m_get_hold_ratio",
+          "signature": "() -> float",
+          "doc": "Return the drift-only ratio (1 + integrator) without advancing the loop (anti-windup)."
+        },
+        {
+          "name": "m_reseed_fill",
+          "signature": "() -> bool",
+          "doc": "Re-seed the smoothed fill at the target after a resync, keeping the drift estimate."
+        },
+        {
+          "name": "m_get_drift_ppm",
+          "signature": "() -> float",
+          "doc": "Return the integrator's steady-state clock offset estimate in ppm."
+        },
+        {
+          "name": "m_get_fill_ms",
+          "signature": "() -> float",
+          "doc": "Return the smoothed ring fill in milliseconds."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear the integrator, smoothing state and elapsed time."
+        }
       ]
     },
     {
@@ -179,7 +287,11 @@
       "doc": "Adds output stream creation (non-abstract default returns Err).",
       "attributes": [],
       "methods": [
-        "m_open_output_stream(device_index, sample_rate, block_size, channels, callback) -> ServiceResult[IManagedAudioStream]"
+        {
+          "name": "m_open_output_stream",
+          "signature": "(device_index: int, sample_rate: int, block_size: int, channels: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]",
+          "doc": "Open a float32 hardware output stream."
+        }
       ]
     },
     {
@@ -191,8 +303,16 @@
       "doc": "sounddevice.OutputStream float32, latency 'low', WasapiSettings(auto_convert=True) on WASAPI, stereo -> mono fallback.",
       "attributes": [],
       "methods": [
-        "m_open_output_stream(device_index, sample_rate, block_size, channels, callback) -> ServiceResult[IManagedAudioStream]",
-        "c_BuildOutputExtraSettings(sd_mod, device_index) -> WasapiSettings | None"
+        {
+          "name": "m_open_output_stream",
+          "signature": "(device_index: int, sample_rate: int, block_size: int, channels: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]",
+          "doc": "Open sounddevice.OutputStream, falling back from the requested channels to mono."
+        },
+        {
+          "name": "c_BuildOutputExtraSettings",
+          "signature": "(sd_mod: Any, device_index: int) -> Any",
+          "doc": "Return WasapiSettings(auto_convert=True) for WASAPI devices so shared mode resamples."
+        }
       ]
     },
     {
@@ -239,11 +359,31 @@
         "KEYS"
       ],
       "methods": [
-        "m_get_master_output_device() -> str",
-        "m_get_monitor_output_target() -> MonitorOutputTarget",
-        "m_get_user_virtual_outputs() -> tuple[str, ...]",
-        "m_with_updates(patch) -> ServiceResult[OutputRoutingSettings]",
-        "m_to_dict() -> dict"
+        {
+          "name": "m_get_master_output_device",
+          "signature": "() -> str",
+          "doc": "Return the master-output destination device name ('' = None)."
+        },
+        {
+          "name": "m_get_monitor_output_target",
+          "signature": "() -> MonitorOutputTarget",
+          "doc": "Return where the live monitor plays: the browser page or a server-opened device."
+        },
+        {
+          "name": "m_get_user_virtual_outputs",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return output device names the user flagged as virtual inputs."
+        },
+        {
+          "name": "m_with_updates",
+          "signature": "(patch: dict[str, object]) -> ServiceResult[OutputRoutingSettings]",
+          "doc": "Return a validated copy with any routing keys in patch applied."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize routing fields into the flat global-settings dictionary shape."
+        }
       ]
     },
     {
@@ -255,7 +395,11 @@
       "doc": "Composes OutputRoutingSettings (additive keys, no schema bump).",
       "attributes": [],
       "methods": [
-        "m_get_output_routing() -> OutputRoutingSettings"
+        {
+          "name": "m_get_output_routing",
+          "signature": "() -> OutputRoutingSettings",
+          "doc": "Return master-output destination, monitor target and flagged virtual inputs."
+        }
       ]
     },
     {
@@ -267,18 +411,66 @@
       "doc": "GET/PUT /api/output-routing; resolves names to indices, opens/keeps/closes sinks, D1 recording-device error, applied at startup, after settings hydration and around device refresh. Shares the launcher write gate (RLock) with SettingsController; m_run_refresh closes, scans and re-opens as one step; m_retry_failed is the reconnect pass.",
       "attributes": [],
       "methods": [
-        "m_get_routing(params, payload) -> ServiceResult[dict]",
-        "m_put_routing(params, payload) -> ServiceResult[dict]",
-        "m_classify(device_name) -> VirtualOutputSource | None",
-        "m_apply_master() -> bool",
-        "m_apply_monitor() -> bool",
-        "m_apply_saved() -> bool",
-        "m_suspend_for_refresh() -> bool",
-        "m_resume_after_refresh() -> bool",
-        "m_run_refresh(scan_devices) -> object",
-        "m_retry_failed() -> int",
-        "m_shutdown() -> bool",
-        "m_is_shut_down() -> bool"
+        {
+          "name": "m_get_routing",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "GET /api/output-routing."
+        },
+        {
+          "name": "m_put_routing",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "PUT /api/output-routing under the write gate."
+        },
+        {
+          "name": "m_classify",
+          "signature": "(device_name: str) -> VirtualOutputSource | None",
+          "doc": "Return AUTO/USER when device_name is a virtual input, else None."
+        },
+        {
+          "name": "m_apply_master",
+          "signature": "() -> bool",
+          "doc": "Open, close or mark missing the master-output stream; a no-op after m_shutdown."
+        },
+        {
+          "name": "m_apply_monitor",
+          "signature": "() -> bool",
+          "doc": "Point the engine monitor at the browser page or a server device; no-op after shutdown."
+        },
+        {
+          "name": "m_apply_saved",
+          "signature": "() -> bool",
+          "doc": "Reload the persisted routing (after settings hydration) and apply it at startup."
+        },
+        {
+          "name": "m_suspend_for_refresh",
+          "signature": "() -> bool",
+          "doc": "Close both sinks before PortAudio is re-initialised (it would free their streams)."
+        },
+        {
+          "name": "m_resume_after_refresh",
+          "signature": "() -> bool",
+          "doc": "Re-open the saved routing on the refreshed device list (indices may have moved)."
+        },
+        {
+          "name": "m_run_refresh",
+          "signature": "(scan_devices: Callable[[], object]) -> object",
+          "doc": "Close the sinks, run the forced device scan and re-open them as one gated step."
+        },
+        {
+          "name": "m_retry_failed",
+          "signature": "() -> int",
+          "doc": "Reconnect pass: mark stopped sinks, re-open retryable ones; return how many needed it."
+        },
+        {
+          "name": "m_shutdown",
+          "signature": "() -> bool",
+          "doc": "Close both sinks under the write gate and refuse every later reopen; idempotent."
+        },
+        {
+          "name": "m_is_shut_down",
+          "signature": "() -> bool",
+          "doc": "Return True once m_shutdown has run."
+        }
       ]
     },
     {
@@ -290,7 +482,11 @@
       "doc": "is_virtual / virtual_source flags, virtual_outputs list, AEC reference filter; before/after refresh hooks around PortAudio re-init.",
       "attributes": [],
       "methods": [
-        "__init__(..., virtual_classifier, before_refresh, after_refresh)"
+        {
+          "name": "__init__",
+          "signature": "(discovery: DeviceDiscoveryService, loopback_service: LoopbackReferenceService | None = None, virtual_classifier: Callable[[str], VirtualOutputSource | None] | None = None, refresh_guard: Callable[[Callable[[], object]], object] | None = None) -> None",
+          "doc": "Store discovery, loopback service, virtual-input classifier and refresh guard."
+        }
       ]
     },
     {
@@ -302,7 +498,11 @@
       "doc": "PUT /api/settings keeps routing keys the client omits (Api_Keep_Omitted_Global); on_hydrated hook after replace/reset/import.",
       "attributes": [],
       "methods": [
-        "__init__(..., on_hydrated)"
+        {
+          "name": "__init__",
+          "signature": "(state_store: PipelineStateStoreService, hydrator: SettingsRuntimeHydrator, graph: AudioGraphService | None = None, env_policy: RuntimeEnvironmentPolicy | None = None, exporter: SettingsExportService | None = None, importer: SettingsImportService | None = None, on_hydrated: Callable[[], bool] | None = None, write_lock: threading.RLock | None = None) -> None",
+          "doc": "Bind store, hydrator, graph, policy, exporter, importer and the post-hydration hook."
+        }
       ]
     },
     {
@@ -364,10 +564,26 @@
       "doc": "Daemon thread running OutputRoutingController.m_retry_failed every 2 s; the wait doubles to 30 s after any pass with attempts and resets after a quiet pass. Keeps its thread until it exits (no second thread); the launcher then calls m_shutdown so nothing re-opens during teardown.",
       "attributes": [],
       "methods": [
-        "m_tick() -> float",
-        "m_start() -> bool",
-        "m_stop(timeout_s=2.0) -> bool",
-        "m_is_running() -> bool"
+        {
+          "name": "m_tick",
+          "signature": "() -> float",
+          "doc": "Run one reconnect pass and return the wait before the next one."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Start the daemon thread (idempotent); True when it is running."
+        },
+        {
+          "name": "m_stop",
+          "signature": "(timeout_s: float = OutputRoutingConstants.RECONNECT_STOP_TIMEOUT_S) -> bool",
+          "doc": "Stop the thread and wait for it; False when a pass is still in flight."
+        },
+        {
+          "name": "m_is_running",
+          "signature": "() -> bool",
+          "doc": "Return True while the thread exists, including one still finishing a pass."
+        }
       ]
     },
     {
@@ -382,9 +598,21 @@
         "MID_PHASE = 0.5"
       ],
       "methods": [
-        "m_configure(sample_rate) -> bool",
-        "m_get_phase(now_s, last_read_s, last_read_frames) -> float",
-        "m_estimate(fill, now_s, last_read_s, last_read_frames) -> float"
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Set the consumer sample rate."
+        },
+        {
+          "name": "m_get_phase",
+          "signature": "(now_s: float, last_read_s: float, last_read_frames: int) -> float",
+          "doc": "Return the elapsed fraction of the consumer period, clamped to [0, MAX_PHASE]."
+        },
+        {
+          "name": "m_estimate",
+          "signature": "(fill: int, now_s: float, last_read_s: float, last_read_frames: int) -> float",
+          "doc": "Return the sawtooth-free fill; the raw fill before the first read is known."
+        }
       ]
     }
   ],

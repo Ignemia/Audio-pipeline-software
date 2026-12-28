@@ -58,12 +58,36 @@
         "static PSEUDO_IDS = ['default', 'communications']"
       ],
       "methods": [
-        "isRoutingSupported(): boolean",
-        "listOutputs(): Promise<MonitorOutputListing>",
-        "requestLabels(): Promise<boolean>",
-        "isDefaultLabel(label: string): boolean",
-        "resolveSinkId(label: string, devices: MonitorOutputDevice[]): string",
-        "onDeviceChange(handler: () => void): () => void"
+        {
+          "name": "isRoutingSupported",
+          "signature": "(): boolean",
+          "doc": "True when this browser can send sound to a chosen output."
+        },
+        {
+          "name": "listOutputs",
+          "signature": "(): Promise<MonitorOutputListing>",
+          "doc": "The outputs under their names, and whether the browser still hides the names."
+        },
+        {
+          "name": "requestLabels",
+          "signature": "(): Promise<boolean>",
+          "doc": "Ask for microphone access, which lets the browser show the device names."
+        },
+        {
+          "name": "isDefaultLabel",
+          "signature": "(label: string): boolean",
+          "doc": "True when the name stands for the system's default output."
+        },
+        {
+          "name": "resolveSinkId",
+          "signature": "(label: string, devices: MonitorOutputDevice[]): string",
+          "doc": "The id of the output with this name; empty for the default or a missing one."
+        },
+        {
+          "name": "onDeviceChange",
+          "signature": "(handler: () => void): () => void",
+          "doc": "Follow outputs that come and go; returns the function that stops it."
+        }
       ]
     },
     {
@@ -78,11 +102,31 @@
         "private onSinkFallback: ((requestedId: string) => void) | null"
       ],
       "methods": [
-        "setOutputDevice(sinkId: string): Promise<boolean>",
-        "getOutputDevice(): string",
-        "setSinkFallbackHandler(handler): boolean",
-        "private applySinkId(): Promise<boolean>",
-        "prepareAudioContext(preferredRate): Promise<boolean> (edit: calls applySinkId)"
+        {
+          "name": "setOutputDevice",
+          "signature": "(sinkId: string): Promise<boolean>",
+          "doc": "Choose the output to play on."
+        },
+        {
+          "name": "getOutputDevice",
+          "signature": "(): string",
+          "doc": "The id of the output in use; empty for the default."
+        },
+        {
+          "name": "setSinkFallbackHandler",
+          "signature": "(handler: SinkFallbackHandler | null): boolean",
+          "doc": "Set who is told when the chosen output cannot be opened."
+        },
+        {
+          "name": "applySinkId",
+          "signature": "(): Promise<boolean>",
+          "doc": "Private: send the context to the chosen output, one request after the other."
+        },
+        {
+          "name": "prepareAudioContext",
+          "signature": "(preferredRate: number): Promise<boolean>",
+          "doc": "Make and resume the audio context and its worklet; applies the chosen output."
+        }
       ]
     },
     {
@@ -96,10 +140,26 @@
         "monitorOutput: { devices, labelsHidden, routingSupported, missingLabel }"
       ],
       "methods": [
-        "refreshMonitorOutputs(): Promise<boolean>",
-        "grantMonitorOutputLabels(): Promise<boolean>",
-        "applyMonitorOutput(label: string): Promise<boolean>",
-        "initMonitorOutputWatcher(): () => void"
+        {
+          "name": "refreshMonitorOutputs",
+          "signature": "(): Promise<boolean>",
+          "doc": "Read the outputs of the browser."
+        },
+        {
+          "name": "grantMonitorOutputLabels",
+          "signature": "(): Promise<boolean>",
+          "doc": "Ask for access so that the device names show."
+        },
+        {
+          "name": "applyMonitorOutput",
+          "signature": "(label: string): Promise<boolean>",
+          "doc": "Play the monitor on the output with this name."
+        },
+        {
+          "name": "initMonitorOutputWatcher",
+          "signature": "(): () => void",
+          "doc": "Follow outputs that come and go; returns the function that stops it."
+        }
       ]
     },
     {
@@ -111,8 +171,16 @@
       "doc": "openSettingsDraft fills the Settings tab; applySettingsDraft applies the chosen output.",
       "attributes": [],
       "methods": [
-        "openGlobalPopup(): void (edit)",
-        "applySettingsDraft(): void (edit)"
+        {
+          "name": "openSettingsDraft",
+          "signature": "(): void",
+          "doc": "Fill the Settings tab with the values in use."
+        },
+        {
+          "name": "applySettingsDraft",
+          "signature": "(): void",
+          "doc": "OK: put the chosen values in use."
+        }
       ]
     },
     {
@@ -124,9 +192,21 @@
       "doc": "Applies the hydrated monitor device and owns the devicechange watcher lifetime.",
       "attributes": [],
       "methods": [
-        "applyHydratedSettings(...) (edit)",
-        "initBridge() (edit)",
-        "disposeBridge() (edit)"
+        {
+          "name": "applyHydratedSettings",
+          "signature": "(settings, status, engineInputIndex): boolean",
+          "doc": "Take the saved settings over into the page."
+        },
+        {
+          "name": "initBridge",
+          "signature": "(): Promise<boolean>",
+          "doc": "Connect to the app and load its state."
+        },
+        {
+          "name": "disposeBridge",
+          "signature": "(): boolean",
+          "doc": "Stop all polls, streams and watchers."
+        }
       ]
     },
     {
