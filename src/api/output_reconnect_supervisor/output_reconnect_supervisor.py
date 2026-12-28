@@ -1,4 +1,4 @@
-"""Background reconnect of output sinks whose stream stopped or whose open failed."""
+"""Background reconnect of audio streams that stopped or failed to open (outputs, microphone)."""
 
 from collections.abc import Callable
 
@@ -9,7 +9,8 @@ from src.common import WorkerThread
 class OutputReconnectSupervisor:
     """Runs a reconnect pass on a daemon thread, backing off while passes have work to do.
 
-    retry_pass performs one pass and returns how many sinks needed a reconnect attempt in it
+    retry_pass performs one pass (over the output sinks or the microphone) and returns how many
+    streams needed a reconnect attempt in it
     (0 = every sink was healthy). The wait resets to the base interval after a pass with no
     attempts and doubles, up to the maximum, after any pass that attempted one, whether that
     reopen succeeded or not. So a gone device and a flapping device (reopens, stops again)

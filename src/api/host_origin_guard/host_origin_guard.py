@@ -1,4 +1,4 @@
-"""Host/Origin allow-list for streaming and debug endpoints (DNS-rebinding, cross-site)."""
+"""Host/Origin allow-list for every API route (DNS-rebinding, cross-site)."""
 
 from urllib.parse import urlsplit
 

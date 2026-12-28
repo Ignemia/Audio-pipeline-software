@@ -1,4 +1,4 @@
-"""State of the explicit Silero model download."""
+"""State of the explicit download of a model."""
 
 from enum import Enum
 

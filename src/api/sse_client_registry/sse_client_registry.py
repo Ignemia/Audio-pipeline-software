@@ -1,4 +1,4 @@
-"""Thread-safe set of SSE client channels with a hard cap (shared by telemetry and VAD hook)."""
+"""Thread-safe set of SSE client channels with a hard cap (used by every SSE stream)."""
 
 import threading
 import time

@@ -1,4 +1,4 @@
-"""Validation and layout-update helper functions for SettingsController."""
+"""Validation helper functions for SettingsController."""
 
 from collections.abc import Callable
 

@@ -419,7 +419,7 @@ class GraphController(BaseApiController):
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Trigger non-blocking 1.5 s Noise Gate room-floor calibration on audio thread."""
+        """Trigger non-blocking Noise Gate room-floor calibration on the audio thread."""
         try:
             env_res = self.__m_env_policy.m_validate_node_id(NodeIds.GATE, self.__m_graph)
             if env_res.m_is_err():

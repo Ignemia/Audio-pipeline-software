@@ -1,4 +1,4 @@
-"""Dual-track A/B recording REST controller with automatic browser monitor mute interlock."""
+"""Dual-track A/B recording REST controller; the live monitor keeps playing."""
 
 from pathlib import Path
 
@@ -25,7 +25,7 @@ from src.dsp_nodes.io_common import IoNodeParamKeys
 
 
 class RecordingController(BaseApiController):
-    """Exposes dual-track A/B recording controls with automatic live-monitor mute interlock."""
+    """Exposes dual-track A/B recording controls; the live monitor is not muted."""
 
     def __init__(
         self,
@@ -167,7 +167,7 @@ class RecordingController(BaseApiController):
         _params: dict[str, str],
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Stop dual-track capture, finalize WAV files, and release recording mute."""
+        """Stop dual-track capture and finalize the WAV files."""
         try:
             aec_erle: float | None = None
             loopback_name = ""
