@@ -15,14 +15,21 @@ from src.app.launcher_constants import LauncherConstants
 from src.app.start_failure_reporter import StartFailureReporter
 from src.audio import Float32WavFileWriter, OutputSinkStatus
 from src.diagnostics import (
+    DeadlineWatcher,
     DebugDirectoryResolver,
     DebugSampleCaptureService,
+    DeviceFactsWatcher,
     DiagnosticsConstants,
     DiagnosticsOptions,
     DspEventDrain,
+    EngineStateWatcher,
     EngineStatusProbe,
     IEngineStatusView,
+    IProbeWatcher,
+    OutputSinkWatcher,
     ProcessLoadProbe,
+    ProcessLoadWatcher,
+    RingWatcher,
     RuntimeEventCategory,
     RuntimeLog,
     RuntimeLogDspSink,
@@ -102,10 +109,13 @@ class DiagnosticsBootstrapper:
     ) -> bool:
         """Create the engine status probe (always on, it only logs through RuntimeLog)."""
         try:
-            self.__m_probe = EngineStatusProbe(view, drain=self.__m_drain)
-            self.__m_probe.m_set_output_status(read_output_status)
-            self.__m_probe.m_set_facts_provider(read_device_facts)
-            self.__m_probe.m_set_load_probe(self.__m_load)
+            watchers: list[IProbeWatcher] = [EngineStateWatcher(view), RingWatcher(view)]
+            if read_output_status is not None:
+                watchers.append(OutputSinkWatcher(read_output_status))
+            if read_device_facts is not None:
+                watchers.append(DeviceFactsWatcher(read_device_facts))
+            watchers.append(ProcessLoadWatcher(self.__m_load))
+            self.__m_probe = EngineStatusProbe(watchers, drain=self.__m_drain)
             return True
         except Exception:
             return False
@@ -191,7 +201,7 @@ class DiagnosticsBootstrapper:
             if guard is not None:
                 self.__m_allowed_hosts = sorted(guard.m_get_allowed_hosts())
             if self.__m_probe is not None:
-                self.__m_probe.m_set_telemetry_source(telemetry)
+                self.__m_probe.m_add_watcher(DeadlineWatcher(telemetry))
             if self.__m_diag.m_is_telemetry_enabled():
                 subdirs = (
                     DiagnosticsConstants.TELEMETRY_SUBDIR,

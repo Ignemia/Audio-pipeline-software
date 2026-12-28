@@ -3,9 +3,21 @@
 import gc
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import create_autospec
 
 from src.audio import AudioEngineStatus, OutputSinkState, OutputSinkStatus
-from src.diagnostics import EngineStatusProbe, ProcessLoadProbe, RuntimeLog
+from src.diagnostics import (
+    DeadlineWatcher,
+    DeviceFactsWatcher,
+    EngineStateWatcher,
+    EngineStatusProbe,
+    IProbeWatcher,
+    OutputSinkWatcher,
+    ProcessLoadProbe,
+    ProcessLoadWatcher,
+    RingWatcher,
+    RuntimeLog,
+)
 from tests.support.fake_engine_status_view import FakeEngineStatusView
 from tests.support.fake_telemetry_source import FakeTelemetrySource
 
@@ -20,6 +32,19 @@ class TestEngineStatusProbe:
             return "".join(p.read_text(encoding="utf-8") for p in sorted(logs.glob("run-*.log*")))
         except Exception:
             return ""
+        finally:
+            pass
+
+    @staticmethod
+    def c_Probe(
+        view: FakeEngineStatusView, *more: IProbeWatcher, interval_s: float = 1.0
+    ) -> EngineStatusProbe:
+        """Return a probe watching the engine, its rings and the further sources."""
+        try:
+            watchers = [EngineStateWatcher(view), RingWatcher(view), *more]
+            return EngineStatusProbe(watchers, interval_s=interval_s)
+        except Exception:
+            raise
         finally:
             pass
 
@@ -43,7 +68,7 @@ class TestEngineStatusProbe:
                 logs = tmp_path / folder
                 RuntimeLog.s_Configure(dev, logs, flush_interval_s=300.0)
                 view = FakeEngineStatusView()
-                probe = EngineStatusProbe(view)
+                probe = self.c_Probe(view)
                 assert probe.m_poll_once() == 0
                 self.__m_script(view)
                 probe.m_poll_once()
@@ -69,13 +94,45 @@ class TestEngineStatusProbe:
             logs = tmp_path / "logs"
             RuntimeLog.s_Configure(False, logs, flush_interval_s=300.0)
             view = FakeEngineStatusView()
-            probe = EngineStatusProbe(view)
+            probe = self.c_Probe(view)
             assert probe.m_poll_once() == 0
             view.m_status = AudioEngineStatus.INPUT_LOST
             assert probe.m_poll_once() == 1
             RuntimeLog.s_Flush()
             text = self.c_Text(logs)
             assert "engine status RUNNING -> INPUT_LOST" in text and "ERROR" in text
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_a_failing_source_does_not_hide_the_others(self, tmp_path: Path) -> None:
+        """Output sinks that cannot be read leave the engine's changes visible, once each."""
+
+        def read_broken_facts() -> int:
+            """Fail like a source with a defect."""
+            try:
+                raise ValueError("source broke")
+            finally:
+                pass
+
+        try:
+            logs = tmp_path / "logs"
+            RuntimeLog.s_Configure(True, logs, flush_interval_s=300.0)
+            view = FakeEngineStatusView()
+            broken = create_autospec(IProbeWatcher, instance=True)
+            broken.m_poll.side_effect = read_broken_facts
+            probe = EngineStatusProbe(
+                [broken, EngineStateWatcher(view), RingWatcher(view)],
+            )
+            assert probe.m_poll_once() == 0
+            view.m_overruns = 3
+            assert probe.m_poll_once() == 1
+            assert probe.m_poll_once() == 0
+            RuntimeLog.s_Flush()
+            text = self.c_Text(logs)
+            assert "Engine status probe poll failed" in text and "source broke" in text
+            assert text.count("overrun +3") == 1  # reported once, not at every poll
         except Exception:
             raise
         finally:
@@ -95,7 +152,7 @@ class TestEngineStatusProbe:
         """The probe thread starts once and joins within a second."""
         try:
             RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
-            probe = EngineStatusProbe(FakeEngineStatusView(), interval_s=0.02)
+            probe = self.c_Probe(FakeEngineStatusView(), interval_s=0.02)
             assert probe.m_start()
             assert probe.m_start()
             assert probe.m_stop()
@@ -121,10 +178,12 @@ class TestEngineStatusProbe:
             }
             facts: dict[str, object] = {"input_device_name": "Mic A", "buffer_size": 256}
             telemetry = FakeTelemetrySource(fresh=True)
-            probe = EngineStatusProbe(FakeEngineStatusView())
-            probe.m_set_output_status(lambda: dict(sinks))
-            probe.m_set_facts_provider(lambda: dict(facts))
-            probe.m_set_telemetry_source(telemetry)
+            probe = self.c_Probe(
+                FakeEngineStatusView(),
+                OutputSinkWatcher(lambda: dict(sinks)),
+                DeviceFactsWatcher(lambda: dict(facts)),
+            )
+            assert probe.m_add_watcher(DeadlineWatcher(telemetry))
             assert probe.m_poll_once() == 0
             sinks["master"] = replace(
                 sinks["master"],
@@ -157,8 +216,7 @@ class TestEngineStatusProbe:
             RuntimeLog.s_Configure(True, logs, flush_interval_s=300.0)
             load = ProcessLoadProbe(gc_warn_ms=0.0, cpu_warn_pct=0.0)
             assert load.m_start()
-            probe = EngineStatusProbe(FakeEngineStatusView())
-            probe.m_set_load_probe(load)
+            probe = self.c_Probe(FakeEngineStatusView(), ProcessLoadWatcher(load))
             assert probe.m_poll_once() == 0
             gc.collect()
             assert probe.m_poll_once() >= 2
