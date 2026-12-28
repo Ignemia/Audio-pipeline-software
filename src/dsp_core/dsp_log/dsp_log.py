@@ -2,16 +2,15 @@
 
 import threading
 import time
-from collections import deque
 from collections.abc import Mapping
 
 from src.dsp_core.dsp_component_registry import DspComponentRegistry
+from src.dsp_core.dsp_deferred_log_queue import DspDeferredLogQueue
 from src.dsp_core.dsp_event_ring import DspEventRing
+from src.dsp_core.dsp_log_entry import DspLogEntry
 from src.dsp_core.dsp_object_ring import DspObjectRing
 from src.dsp_core.enums import DspEventCode, DspLogSeverity
 from src.dsp_core.i_dsp_log_sink import IDspLogSink
-
-_Deferred = tuple[DspLogSeverity, str, str, BaseException | None, Mapping[str, object]]
 
 
 class DspLog:
@@ -21,14 +20,12 @@ class DspLog:
     real-time are parked and delivered later from a drain thread, without a stack.
     """
 
-    DEFERRED_CAPACITY: int = 256
+    DEFERRED_CAPACITY: int = DspDeferredLogQueue.DEFAULT_CAPACITY
     STACK_SKIP_PUBLIC: int = 2
-    STACK_SKIP_NONE: int = -1
 
     __c_sink: IDspLogSink | None = None
     __c_rt_ident: int = 0
-    __c_deferred: deque[_Deferred] = deque(maxlen=DEFERRED_CAPACITY)
-    __c_deferred_dropped: int = 0
+    __c_deferred: DspDeferredLogQueue = DspDeferredLogQueue(DEFERRED_CAPACITY)
     __c_components: DspComponentRegistry = DspComponentRegistry()
     __c_events: DspEventRing = DspEventRing()
     __c_objects: DspObjectRing = DspObjectRing()
@@ -38,7 +35,7 @@ class DspLog:
         """Install (or with None remove) the host sink; stale parked entries and events go."""
         try:
             DspLog.__c_sink = sink
-            DspLog.__c_deferred.clear()
+            DspLog.__c_deferred.m_clear()
             DspLog.__c_events.m_clear()
             DspLog.__c_objects.m_clear()
             return True
@@ -115,10 +112,8 @@ class DspLog:
             if sink is None or not sink.m_is_enabled(severity):
                 return False
             if threading.get_ident() == DspLog.__c_rt_ident:
-                if len(DspLog.__c_deferred) >= DspLog.DEFERRED_CAPACITY:
-                    DspLog.__c_deferred_dropped += 1
-                DspLog.__c_deferred.append((severity, component, message, exc, fields))
-                return True
+                entry = DspLogEntry(severity, component, message, exc, fields)
+                return DspLog.__c_deferred.m_park(entry)
             return sink.m_write(severity, component, message, exc, fields, DspLog.STACK_SKIP_PUBLIC)
         except Exception:
             return False
@@ -132,12 +127,7 @@ class DspLog:
             sink = DspLog.__c_sink
             if sink is None:
                 return 0
-            delivered = 0
-            while DspLog.__c_deferred:
-                severity, component, message, exc, fields = DspLog.__c_deferred.popleft()
-                sink.m_write(severity, component, message, exc, fields, DspLog.STACK_SKIP_NONE)
-                delivered += 1
-            return delivered
+            return DspLog.__c_deferred.m_deliver(sink)
         except Exception:
             return 0
         finally:
@@ -147,7 +137,7 @@ class DspLog:
     def s_GetDeferredDropped() -> int:
         """Return parked entries lost to the bounded queue (part of the drain's loss report)."""
         try:
-            return DspLog.__c_deferred_dropped
+            return DspLog.__c_deferred.m_get_dropped()
         except Exception:
             return 0
         finally:

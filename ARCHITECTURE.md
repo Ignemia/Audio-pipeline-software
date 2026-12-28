@@ -560,10 +560,10 @@ simply-voice/
     │   wasapi_loopback_stream, wasapi_loopback_stream_factory, wasapi_prop_variant_struct, wasapi_property_key_struct,
     │   wasapi_silent_render_keeper, wav_track_writer, wave_format_ex_struct, wave_format_extensible_struct,
     │   worker_command_executor
-    ├── dsp_core/               # one class per directory (42): contracts (AudioNode, ServiceResult, capability interfaces), NodeRegistry,
+    ├── dsp_core/               # one class per directory (44): contracts (AudioNode, ServiceResult, capability interfaces), NodeRegistry,
     │                           #   the fault circuit breaker, node bypass and the logging lanes and debug tap of section 6c (depends on nothing)
-    │   audio_node, audio_node_constants, calibration_result, dsp_base_constants, dsp_component_registry, dsp_error_text, dsp_event,
-    │   dsp_event_catalog, dsp_event_ring, dsp_log, dsp_object_ring, float_param_spec, hard_bypass_switch,
+    │   audio_node, audio_node_constants, calibration_result, dsp_base_constants, dsp_component_registry, dsp_deferred_log_queue, dsp_error_text, dsp_event,
+    │   dsp_event_catalog, dsp_event_ring, dsp_log, dsp_log_entry, dsp_object_ring, float_param_spec, hard_bypass_switch,
     │   i_async_worker_node, i_audio_tap_sink, i_bypass_transition, i_calibratable, i_denoise_status_source, i_echo_reduction_source,
     │   i_dsp_log_sink, i_fixed_model_node, i_gate_state_source, i_latency_reporting_node, i_loopback_consumer,
     │   i_node_factory, i_reference_aware_node, i_response_curve_node, response_curve, i_upstream_gate_aware, i_voice_activity_source,
