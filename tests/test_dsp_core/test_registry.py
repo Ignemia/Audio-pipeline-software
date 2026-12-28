@@ -1,6 +1,7 @@
 """NodeRegistry registration, lookup, and error validation tests (refactor stage S3.3)."""
 
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -10,6 +11,7 @@ from src.dsp_core import (
     NodeImplementationStatus,
     NodeMeta,
     NodeRegistry,
+    NodeRegistryConstants,
     StatusCode,
 )
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
@@ -76,6 +78,23 @@ class TestNodeRegistry:
             with pytest.raises(RuntimeError, match="NodeMeta is required"):
                 factory = ClassNodeFactory(PassthroughAudioNode)
                 factory.m_create(cast(NodeMeta, None), RegistryTestConstants.RATE)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("failure", [ValueError("bad rate"), TypeError("bad argument")])
+    def test_a_failing_factory_gives_an_error_result(self, failure: Exception) -> None:
+        """A factory that refuses its arguments is reported, not raised."""
+        try:
+            registry = NodeRegistry()
+            factory = Mock(spec=INodeFactory)
+            factory.m_create.side_effect = failure
+            meta = NodeMeta("probe", "Probe", NodeImplementationStatus.PASSTHROUGH_STUB)
+            assert registry.m_register(meta, factory).m_is_ok()
+            res = registry.m_create("probe", RegistryTestConstants.RATE)
+            assert res.m_is_err() and res.m_get_code() == StatusCode.ERROR
+            assert res.m_get_message() == f"{NodeRegistryConstants.MSG_CREATE_FAILED}: {failure}"
         except Exception:
             raise
         finally:
