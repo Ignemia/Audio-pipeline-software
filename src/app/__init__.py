@@ -11,7 +11,7 @@ from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.denoise_supervisor import DenoiseSupervisor
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
-from src.app.enums import GameSessionState, GameWarningAction
+from src.app.enums import AppExitCode, GameSessionState, GameWarningAction
 from src.app.game_activity_probe import GameActivityProbe
 from src.app.game_warning_actions import GameWarningActions
 from src.app.game_warning_button import GameWarningButton
@@ -34,6 +34,7 @@ from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.app.voice_delay_reporter import VoiceDelayReporter
 
 __all__ = [
+    "AppExitCode",
     "GameWarningThemeConstants",
     "AppRestartConstants",
     "AppLaunchOptions",

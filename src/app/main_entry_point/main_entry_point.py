@@ -3,6 +3,7 @@
 from src.app.application_launcher import ApplicationLauncher
 from src.app.cli_argument_parser_service import CliArgumentParserService
 from src.app.denoise_supervisor import DenoiseSupervisor
+from src.app.enums import AppExitCode
 
 
 class MainEntryPoint:
@@ -15,18 +16,18 @@ class MainEntryPoint:
         try:
             parse_res = CliArgumentParserService.s_ParseArguments(raw_argv[1:])
             if parse_res.m_is_err():
-                return 2
+                return AppExitCode.USAGE
 
             options = parse_res.m_get_data()
             if options is None:
-                return 0
+                return AppExitCode.OK
 
             launcher = ApplicationLauncher(options=options)
             supervisor = DenoiseSupervisor(launcher, not options.m_is_no_persist())
             supervisor.m_start()
             return launcher.m_run_blocking()
         except Exception:
-            return 1
+            return AppExitCode.FAILED
         finally:
             if supervisor is not None:
                 supervisor.m_stop()

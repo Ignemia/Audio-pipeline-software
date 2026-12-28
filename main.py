@@ -3,6 +3,7 @@
 import sys
 
 from src.app import (
+    AppExitCode,
     AppLaunchOptions,
     ApplicationLauncher,
     CliArgumentParserService,
@@ -18,12 +19,13 @@ def App_Main(raw_argv: list[str] | None = None) -> int:
         argv = sys.argv if raw_argv is None else raw_argv
         return MainEntryPoint.s_Execute(argv)
     except Exception:
-        return 1
+        return AppExitCode.FAILED
     finally:
         pass
 
 
 __all__ = [
+    "AppExitCode",
     "AppLaunchOptions",
     "App_Main",
     "ApplicationLauncher",

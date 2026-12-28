@@ -33,6 +33,7 @@ from src.app.chain_delay_reporter import ChainDelayReporter
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
+from src.app.enums import AppExitCode
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
 from src.app.settings_api_wiring import SettingsApiWiring
@@ -460,7 +461,7 @@ class ApplicationLauncher:
                     f"{start_res.m_get_message()}",
                     file=sys.stderr,
                 )
-                return 1
+                return AppExitCode.FAILED
 
             signal.signal(signal.SIGINT, self.m_signal_handler)  # type: ignore[arg-type]
             signal.signal(signal.SIGTERM, self.m_signal_handler)  # type: ignore[arg-type]
@@ -474,9 +475,9 @@ class ApplicationLauncher:
             except KeyboardInterrupt:
                 self.m_stop()
 
-            return 0
+            return AppExitCode.OK
         except Exception:
             self.m_stop()
-            return 1
+            return AppExitCode.FAILED
         finally:
             pass
