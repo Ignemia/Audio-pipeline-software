@@ -3,6 +3,8 @@ import type { CfgMethodDoc } from '../types/deck';
 export const CFG_NODE_W = 200;
 export const CFG_NODE_H = 34;
 export const CFG_VIEW_H = 560;
+/** How much of a step's text fits into its box; the data holds more. */
+export const CFG_LABEL_CHARS = 27;
 const COLUMN_STEP = 240;
 const ROW_STEP = 68;
 const LEFT = 40;

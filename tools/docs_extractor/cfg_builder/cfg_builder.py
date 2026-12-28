@@ -2,6 +2,8 @@
 
 import ast
 
+from tools.docs_extractor.extractor_constants import ExtractorConstants
+
 
 class CfgBuilder:
     """Builds node/edge control-flow graphs from ast.FunctionDef / AsyncFunctionDef."""
@@ -45,7 +47,7 @@ class CfgBuilder:
         try:
             nid = self.__m_next_id
             self.__m_next_id += 1
-            clean = label.replace("\n", " ").strip()[:84]
+            clean = label.replace("\n", " ").strip()[: ExtractorConstants.MAX_LABEL_CHARS]
             self.__m_nodes.append([nid, kind, clean])
             return nid
         except Exception:

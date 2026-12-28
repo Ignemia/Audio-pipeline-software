@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { CfgMethodDoc } from '../types/deck';
-import { CFG_NODE_H, CFG_NODE_W, CFG_VIEW_H, layoutCfg } from './cfgLayout';
+import { CFG_LABEL_CHARS, CFG_NODE_H, CFG_NODE_W, CFG_VIEW_H, layoutCfg } from './cfgLayout';
 import PanZoomCanvas from './PanZoomCanvas.vue';
 import { truncate } from './svgGeometry';
 
@@ -76,7 +76,7 @@ const layout = computed(() => layoutCfg(props.cfg));
         {{ KIND_WORDS[pos.kind] ?? pos.kind }}
       </text>
       <text :x="pos.x + TEXT_X" :y="pos.y + LABEL_Y" class="ra-cfg-node__label">
-        {{ truncate(pos.label, 27) }}
+        {{ truncate(pos.label, CFG_LABEL_CHARS) }}
       </text>
     </g>
   </PanZoomCanvas>

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from tools.docs_extractor.deck_bundle_writer import DeckBundleWriter
 from tools.docs_extractor.deck_data_mirror import DeckDataMirror
+from tools.docs_extractor.extractor_constants import ExtractorConstants
 from tools.docs_extractor.plan_data_validator import PlanDataValidator
 from tools.docs_extractor.plan_markdown_parser import PlanMarkdownParser
 from tools.docs_extractor.python_ast_scanner import PythonAstScanner
@@ -12,6 +13,20 @@ from tools.docs_extractor.python_ast_scanner import PythonAstScanner
 
 class DocsExtractorCli:
     """Orchestrates AST/CFG scanning, plan extraction, writing, and --verify."""
+
+    @staticmethod
+    def c_ReportLines(drifts: list[str]) -> list[str]:
+        """Return one line per drift up to the limit, then how many more there are."""
+        try:
+            limit = ExtractorConstants.MAX_REPORTED_DRIFTS
+            lines = [f"  - {item}" for item in drifts[:limit]]
+            if len(drifts) > limit:
+                lines.append(f"  ... and {len(drifts) - limit} more")
+            return lines
+        except Exception as exc:
+            raise RuntimeError(f"Cannot list the drifts: {exc}") from exc
+        finally:
+            pass
 
     @staticmethod
     def s_Main(argv: list[str] | None = None) -> int:
@@ -39,8 +54,8 @@ class DocsExtractorCli:
                     drifts.append(plan_check.m_get_message())
                 if drifts:
                     print("Documentation deck drift detected:", file=sys.stderr)
-                    for item in drifts[:20]:
-                        print(f"  - {item}", file=sys.stderr)
+                    for line in DocsExtractorCli.c_ReportLines(drifts):
+                        print(line, file=sys.stderr)
                     return 1
                 print("Documentation deck AST/CFG bundles and plan data are synchronized.")
                 return 0
