@@ -81,7 +81,7 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
         <DialogCloseButton title="Cancel changes" @click="cancelNodePopup()" />
       </div>
 
-      <TabRow id="popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" active-class="is-active" @select="setNodeConfigMode" />
+      <TabRow id="popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
 
       <div id="popup-node-body" class="ra-modal-body" role="tabpanel" :aria-labelledby="isAdv ? 'btn-mode-adv' : 'btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
         <template v-if="popup.nodeType && popup.tempState && panel">

@@ -12,7 +12,7 @@ export interface TabItem<Id extends string = string> {
   controls?: string;
 }
 
-const props = defineProps<{ tabs: readonly TabItem<Id>[]; active: Id; tabClass: string; activeClass?: string }>();
+const props = defineProps<{ tabs: readonly TabItem<Id>[]; active: Id; tabClass: string}>();
 const emit = defineEmits<{ (e: 'select', id: Id): void }>();
 const rowRef = ref<HTMLElement | null>(null);
 
@@ -30,7 +30,7 @@ function step(by: number): void {
       :key="tab.id"
       type="button"
       role="tab"
-      :class="[tabClass, tab.id === active ? activeClass : undefined]"
+      :class="tabClass"
       :aria-selected="tab.id === active"
       :aria-controls="tab.controls"
       :tabindex="tab.id === active ? 0 : -1"
