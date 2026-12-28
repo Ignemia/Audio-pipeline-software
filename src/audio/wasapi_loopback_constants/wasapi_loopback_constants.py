@@ -111,7 +111,7 @@ class WasapiLoopbackConstants:
     MSG_LOOPBACK_NON_WIN: str = "WASAPI loopback unavailable on non-Windows"
     MSG_OPEN_ENDPOINT_FAIL: str = "Failed to open render endpoint for loopback"
     MSG_ACTIVATE_CLIENT_FAIL: str = "Failed to activate IAudioClient"
-    MSG_INITIALIZE_FAIL: str = "IAudioClient::Initialize loopback failed: 0x{code:08X}"
+    MSG_INITIALIZE_FAIL: str = "IAudioClient::Initialize loopback failed: {code}"
     MSG_CLIENT_SETUP_FAIL: str = "IAudioClient setup failed: {error}"
     MSG_READ_MIX_FMT_FAIL: str = "Failed to read loopback mix format"
     MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"

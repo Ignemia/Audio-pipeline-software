@@ -8,6 +8,7 @@ import numpy as np
 
 from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.loopback_packet import LoopbackPacket
+from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
@@ -21,7 +22,7 @@ from src.audio.wasapi_loopback_stream.utils import (
 )
 from src.audio.wasapi_silent_render_keeper import WasapiSilentRenderKeeper
 from src.dsp_core import DspBaseConstants, ServiceResult
-from src.win32 import ComGuardConstants, GuidStruct, WindowsComApartmentScope
+from src.win32 import ComGuardConstants, WindowsComApartmentScope
 
 
 class WasapiLoopbackStream(ILoopbackStream):
@@ -143,17 +144,10 @@ class WasapiLoopbackStream(ILoopbackStream):
                     self.__m_event_handle = handles.m_event_handle
                     self.__m_event_driven = handles.m_event_handle is not None
 
-                    cap_ptr = ctypes.c_void_p()
-                    iid_cap = GuidStruct.s_FromUuidStr(
-                        WasapiLoopbackConstants.IID_IAUDIO_CAPTURE_CLIENT
+                    cap_ptr = WasapiAudioClient.s_GetService(
+                        handles.m_client, WasapiLoopbackConstants.IID_IAUDIO_CAPTURE_CLIENT
                     )
-                    hr_svc = WasapiComVtableCaller.s_CallHr(
-                        handles.m_client,
-                        WasapiLoopbackConstants.SLOT_AC_GET_SERVICE,
-                        [ctypes.POINTER(GuidStruct), ctypes.POINTER(ctypes.c_void_p)],
-                        [ctypes.byref(iid_cap), ctypes.byref(cap_ptr)],
-                    )
-                    if hr_svc < 0 or not cap_ptr.value:
+                    if cap_ptr is None:
                         self.m_close()
                         return ServiceResult.s_Err(
                             WasapiLoopbackConstants.MSG_GET_CAPTURE_SVC_FAIL, data=False
@@ -178,13 +172,7 @@ class WasapiLoopbackStream(ILoopbackStream):
             if self.__m_audio_client is None or self.__m_started:
                 return False
             with WindowsComApartmentScope():
-                hr = WasapiComVtableCaller.s_CallHr(
-                    self.__m_audio_client,
-                    WasapiLoopbackConstants.SLOT_AC_START,
-                    [],
-                    [],
-                )
-                self.__m_started = hr >= 0
+                self.__m_started = WasapiAudioClient.s_Start(self.__m_audio_client) >= 0
             if self.__m_started:
                 keeper = WasapiSilentRenderKeeper(endpoint_id=self.__m_endpoint_id)
                 keeper_res = keeper.m_start()
@@ -209,12 +197,7 @@ class WasapiLoopbackStream(ILoopbackStream):
             if self.__m_audio_client is None or not self.__m_started:
                 return False
             with WindowsComApartmentScope():
-                WasapiComVtableCaller.s_CallHr(
-                    self.__m_audio_client,
-                    WasapiLoopbackConstants.SLOT_AC_STOP,
-                    [],
-                    [],
-                )
+                WasapiAudioClient.s_Stop(self.__m_audio_client)
                 self.__m_started = False
                 return True
         except Exception:

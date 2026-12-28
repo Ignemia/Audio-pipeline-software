@@ -2,6 +2,7 @@
 
 import ctypes
 
+from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.win32 import GuidStruct
@@ -15,7 +16,7 @@ def Audio_Resolve_Render_Client(
     dev_ptr = ctypes.c_void_p()
     fmt_ptr = ctypes.c_void_p()
     client_ptr = ctypes.c_void_p()
-    render_ptr = ctypes.c_void_p()
+    render_ptr: ctypes.c_void_p | None = None
     try:
         if endpoint_id in ("", WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID):
             hr_dev = WasapiComVtableCaller.s_CallHr(
@@ -68,25 +69,8 @@ def Audio_Resolve_Render_Client(
             WasapiComVtableCaller.s_ReleaseCom(client_ptr)
             return (None, None, 0)
 
-        hr_init = WasapiComVtableCaller.s_CallHr(
-            client_ptr,
-            WasapiLoopbackConstants.SLOT_AC_INITIALIZE,
-            [
-                ctypes.c_int,
-                ctypes.c_uint32,
-                ctypes.c_int64,
-                ctypes.c_int64,
-                ctypes.c_void_p,
-                ctypes.c_void_p,
-            ],
-            [
-                WasapiLoopbackConstants.AUDCLNT_SHAREMODE_SHARED,
-                0,
-                WasapiLoopbackConstants.SILENT_KEEPER_BUFFER_HNS,
-                0,
-                fmt_ptr,
-                None,
-            ],
+        hr_init = WasapiAudioClient.s_Initialize(
+            client_ptr, 0, WasapiLoopbackConstants.SILENT_KEEPER_BUFFER_HNS, fmt_ptr
         )
         if hr_init < 0:
             WasapiComVtableCaller.s_ReleaseCom(client_ptr)
@@ -99,14 +83,10 @@ def Audio_Resolve_Render_Client(
             [ctypes.POINTER(ctypes.c_uint32)],
             [ctypes.byref(buf_frames)],
         )
-        iid_rc = GuidStruct.s_FromUuidStr(WasapiLoopbackConstants.IID_IAUDIO_RENDER_CLIENT)
-        hr_rc = WasapiComVtableCaller.s_CallHr(
-            client_ptr,
-            WasapiLoopbackConstants.SLOT_AC_GET_SERVICE,
-            [ctypes.POINTER(GuidStruct), ctypes.POINTER(ctypes.c_void_p)],
-            [ctypes.byref(iid_rc), ctypes.byref(render_ptr)],
+        render_ptr = WasapiAudioClient.s_GetService(
+            client_ptr, WasapiLoopbackConstants.IID_IAUDIO_RENDER_CLIENT
         )
-        if hr_bs < 0 or hr_rc < 0 or not render_ptr.value or buf_frames.value == 0:
+        if hr_bs < 0 or render_ptr is None or buf_frames.value == 0:
             WasapiComVtableCaller.s_ReleaseCom(render_ptr)
             WasapiComVtableCaller.s_ReleaseCom(client_ptr)
             return (None, None, 0)

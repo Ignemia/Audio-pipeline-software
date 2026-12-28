@@ -61,6 +61,7 @@ from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.track_levels import TrackLevels
 from src.audio.virtual_cable_constants import VirtualCableConstants
 from src.audio.virtual_cable_detector import VirtualCableDetector
+from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_enumerator import WasapiLoopbackEnumerator
@@ -134,6 +135,7 @@ __all__ = [
     "VirtualCableConstants",
     "VirtualCableDetector",
     "VirtualOutputSource",
+    "WasapiAudioClient",
     "WasapiComVtableCaller",
     "WasapiLoopbackConstants",
     "WasapiLoopbackEnumerator",

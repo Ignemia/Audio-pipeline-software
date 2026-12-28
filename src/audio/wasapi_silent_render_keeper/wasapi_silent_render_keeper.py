@@ -3,6 +3,7 @@
 import ctypes
 import sys
 
+from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_silent_render_keeper.utils import Audio_Resolve_Render_Client
@@ -68,13 +69,7 @@ class WasapiSilentRenderKeeper:
                     self.__m_buffer_frames = buf_frames
                     self.__m_active = True
                     self.m_pump_silence()
-                    hr_start = WasapiComVtableCaller.s_CallHr(
-                        client_ptr,
-                        WasapiLoopbackConstants.SLOT_AC_START,
-                        [],
-                        [],
-                    )
-                    if hr_start < 0:
+                    if WasapiAudioClient.s_Start(client_ptr) < 0:
                         self.m_stop()
                         return ServiceResult.s_Err(
                             WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
@@ -143,12 +138,7 @@ class WasapiSilentRenderKeeper:
                 return True
             with WindowsComApartmentScope():
                 if self.__m_audio_client is not None:
-                    WasapiComVtableCaller.s_CallHr(
-                        self.__m_audio_client,
-                        WasapiLoopbackConstants.SLOT_AC_STOP,
-                        [],
-                        [],
-                    )
+                    WasapiAudioClient.s_Stop(self.__m_audio_client)
                 WasapiComVtableCaller.s_ReleaseCom(self.__m_render_client)
                 WasapiComVtableCaller.s_ReleaseCom(self.__m_audio_client)
             self.__m_render_client = None

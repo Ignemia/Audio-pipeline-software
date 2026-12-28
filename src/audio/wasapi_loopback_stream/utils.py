@@ -8,6 +8,7 @@ import numpy as np
 
 from src.audio.loopback_client_handles import LoopbackClientHandles
 from src.audio.loopback_packet import LoopbackPacket
+from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
@@ -137,30 +138,12 @@ def Audio_Init_Event_Or_Polling_Client(
 ) -> ServiceResult[LoopbackClientHandles]:
     """Initialize loopback IAudioClient in event-driven mode with polling fallback."""
     try:
-        init_argtypes = [
-            ctypes.c_int,
-            ctypes.c_uint32,
-            ctypes.c_int64,
-            ctypes.c_int64,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-        ]
         ev_flags = (
             WasapiLoopbackConstants.AUDCLNT_STREAMFLAGS_LOOPBACK
             | WasapiLoopbackConstants.AUDCLNT_STREAMFLAGS_EVENTCALLBACK
         )
-        hr_init = WasapiComVtableCaller.s_CallHr(
-            initial_client,
-            WasapiLoopbackConstants.SLOT_AC_INITIALIZE,
-            init_argtypes,
-            [
-                WasapiLoopbackConstants.AUDCLNT_SHAREMODE_SHARED,
-                ev_flags,
-                WasapiLoopbackConstants.BUFFER_DURATION_HNS,
-                0,
-                fmt_ptr,
-                None,
-            ],
+        hr_init = WasapiAudioClient.s_Initialize(
+            initial_client, ev_flags, WasapiLoopbackConstants.BUFFER_DURATION_HNS, fmt_ptr
         )
         if hr_init >= 0:
             event_handle = ctypes.windll.kernel32.CreateEventW(None, False, False, None)
@@ -182,23 +165,18 @@ def Audio_Init_Event_Or_Polling_Client(
         fallback_client = Audio_Activate_Audio_Client(dev_ptr)
         if fallback_client is None:
             return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL)
-        hr_fb = WasapiComVtableCaller.s_CallHr(
+        hr_fb = WasapiAudioClient.s_Initialize(
             fallback_client,
-            WasapiLoopbackConstants.SLOT_AC_INITIALIZE,
-            init_argtypes,
-            [
-                WasapiLoopbackConstants.AUDCLNT_SHAREMODE_SHARED,
-                WasapiLoopbackConstants.AUDCLNT_STREAMFLAGS_LOOPBACK,
-                WasapiLoopbackConstants.BUFFER_DURATION_HNS,
-                0,
-                fmt_ptr,
-                None,
-            ],
+            WasapiLoopbackConstants.AUDCLNT_STREAMFLAGS_LOOPBACK,
+            WasapiLoopbackConstants.BUFFER_DURATION_HNS,
+            fmt_ptr,
         )
         if hr_fb < 0:
             WasapiComVtableCaller.s_ReleaseCom(fallback_client)
             return ServiceResult.s_Err(
-                WasapiLoopbackConstants.MSG_INITIALIZE_FAIL.format(code=hr_fb & 0xFFFFFFFF)
+                WasapiLoopbackConstants.MSG_INITIALIZE_FAIL.format(
+                    code=WasapiComVtableCaller.s_FormatHresult(hr_fb)
+                )
             )
         return ServiceResult.s_Ok(LoopbackClientHandles(fallback_client))
     except Exception as exc:
