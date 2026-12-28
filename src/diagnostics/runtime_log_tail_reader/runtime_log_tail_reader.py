@@ -1,12 +1,12 @@
 """Reads the newest runtime log entries backwards in blocks, never the whole file."""
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
-from src.diagnostics.enums import RuntimeEventCategory
+from src.diagnostics.enums import LogEntryVerdict, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
 
@@ -89,29 +89,59 @@ class RuntimeLogTailReader:
             pass
 
     @staticmethod
+    def c_Collect(
+        path: Path, limit: int, classify: Callable[[str], LogEntryVerdict]
+    ) -> list[str]:
+        """Walk the entries newest first; return the kept ones, oldest first.
+
+        ``classify`` keeps, skips or stops at an entry. The walk also ends at ``limit`` kept
+        entries and after SCAN_MAX_ENTRIES looked-at ones.
+        """
+        try:
+            found: list[str] = []
+            entries = RuntimeLogTailReader.c_IterEntriesBackward(RuntimeLogTailReader.c_Parts(path))
+            for scanned, entry in enumerate(entries, start=1):
+                verdict = classify(entry)
+                if verdict is LogEntryVerdict.STOP:
+                    break
+                if verdict is LogEntryVerdict.KEEP:
+                    found.append(entry)
+                if len(found) >= limit or scanned >= RuntimeLogTailReader.SCAN_MAX_ENTRIES:
+                    break
+            found.reverse()
+            return found
+        except Exception as exc:
+            raise RuntimeError(f"Log entries of {path} could not be collected: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_ReadTail(
         path: Path, lines: int, category: RuntimeEventCategory | None = None
     ) -> ServiceResult[list[str]]:
         """Return the last N entries (oldest first), optionally of one category."""
+
+        def classify_by_category(entry: str) -> LogEntryVerdict:
+            """Keep every entry, or only those of the wanted category."""
+            try:
+                if category is None:
+                    return LogEntryVerdict.KEEP
+                match = RuntimeLogTailReader.__RE_HEADER.match(entry)
+                if match is None or match.group(2) != category.value:
+                    return LogEntryVerdict.SKIP
+                return LogEntryVerdict.KEEP
+            except Exception:
+                return LogEntryVerdict.SKIP
+            finally:
+                pass
+
         try:
             if not path.exists():
                 return ServiceResult.s_Err(f"Log file not found: {path}", code=StatusCode.WARNING)
             wanted = max(1, min(lines, DiagnosticsConstants.TAIL_MAX_LINES))
-            found: list[str] = []
-            scanned = 0
-            for entry in RuntimeLogTailReader.c_IterEntriesBackward(
-                RuntimeLogTailReader.c_Parts(path)
-            ):
-                scanned += 1
-                if category is not None:
-                    match = RuntimeLogTailReader.__RE_HEADER.match(entry)
-                    if match is None or match.group(2) != category.value:
-                        continue
-                found.append(entry)
-                if len(found) >= wanted or scanned >= RuntimeLogTailReader.SCAN_MAX_ENTRIES:
-                    break
-            found.reverse()
-            return ServiceResult.s_Ok(found)
+            return ServiceResult.s_Ok(
+                RuntimeLogTailReader.c_Collect(path, wanted, classify_by_category)
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Log tail failed: {exc}")
         finally:
@@ -122,30 +152,28 @@ class RuntimeLogTailReader:
         path: Path, start_wall_ns: int, end_wall_ns: int, max_lines: int
     ) -> ServiceResult[list[str]]:
         """Return entries whose timestamp lies in [start, end] (oldest first), newest-capped."""
+
+        def classify_by_time(entry: str) -> LogEntryVerdict:
+            """Keep entries inside the window; stop at the first one older than it."""
+            try:
+                match = RuntimeLogTailReader.__RE_HEADER.match(entry)
+                if match is None:
+                    return LogEntryVerdict.SKIP
+                stamp = RuntimeLogTailReader.c_ParseTimestampNs(match.group(1))
+                if stamp < start_wall_ns:
+                    return LogEntryVerdict.STOP
+                return LogEntryVerdict.KEEP if stamp <= end_wall_ns else LogEntryVerdict.SKIP
+            except Exception:
+                return LogEntryVerdict.SKIP
+            finally:
+                pass
+
         try:
             if not path.exists():
                 return ServiceResult.s_Err(f"Log file not found: {path}", code=StatusCode.WARNING)
-            found: list[str] = []
-            scanned = 0
-            for entry in RuntimeLogTailReader.c_IterEntriesBackward(
-                RuntimeLogTailReader.c_Parts(path)
-            ):
-                scanned += 1
-                match = RuntimeLogTailReader.__RE_HEADER.match(entry)
-                if match is None:
-                    continue
-                stamp = RuntimeLogTailReader.c_ParseTimestampNs(match.group(1))
-                if stamp < start_wall_ns:
-                    break
-                if stamp <= end_wall_ns:
-                    found.append(entry)
-                if (
-                    len(found) >= max(1, max_lines)
-                    or scanned >= RuntimeLogTailReader.SCAN_MAX_ENTRIES
-                ):
-                    break
-            found.reverse()
-            return ServiceResult.s_Ok(found)
+            return ServiceResult.s_Ok(
+                RuntimeLogTailReader.c_Collect(path, max(1, max_lines), classify_by_time)
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Log window read failed: {exc}")
         finally:

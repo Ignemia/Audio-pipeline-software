@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from src.diagnostics import RuntimeEventCategory, RuntimeLogTailReader
 
 
@@ -55,6 +57,26 @@ class TestRuntimeLogTailReader:
             assert entries is not None and len(entries) == 20
             assert all(" API " in e.split("\n")[0] for e in entries)
             assert RuntimeLogTailReader.s_ReadTail(tmp_path / "none.log", 5).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_scan_limit_counts_skipped_entries(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A category that does not occur must not make the reader walk past its scan limit."""
+        try:
+            monkeypatch.setattr(RuntimeLogTailReader, "SCAN_MAX_ENTRIES", 2)
+            log = tmp_path / "run-x.log"
+            stamp = "2026-12-10 12:00:00.000+0000 INFO     [t]"
+            log.write_text(
+                f"{stamp} PROBE m:1 f - old\n{stamp} API m:1 f - a\n{stamp} API m:1 f - b\n",
+                encoding="utf-8",
+            )
+            res = RuntimeLogTailReader.s_ReadTail(log, 5, RuntimeEventCategory.PROBE)
+            assert res.m_is_ok()
+            assert res.m_get_data() == []
         except Exception:
             raise
         finally:
