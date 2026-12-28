@@ -248,7 +248,7 @@ class LoopbackReferenceService:
                 src_rate=stream.m_get_native_sample_rate(),
                 period_frames=stream.m_get_device_period_frames(),
             )
-            self.__m_report_silence()
+            self.__m_publish_level(None)
             if not stream.m_start():
                 return False
             self.__m_capture_state = LoopbackCaptureState.RUNNING
@@ -268,7 +268,7 @@ class LoopbackReferenceService:
         """Give the DSP worker silence from now on and report the lost speaker once."""
         try:
             self.m_enabled = False
-            self.__m_report_silence()
+            self.__m_publish_level(None)
             self.__m_capture_state = LoopbackCaptureState.LOST
             return RuntimeLog.s_Warning(
                 WasapiLoopbackConstants.MSG_CAPTURE_LOST,
@@ -281,12 +281,17 @@ class LoopbackReferenceService:
         finally:
             pass
 
-    def __m_report_silence(self) -> bool:
-        """Show silence as the reference level; returns False, the 'no signal' answer."""
+    def __m_publish_level(self, block: np.ndarray | None) -> bool:
+        """Show level and signal of a delivered block (None: silence); True with a signal."""
         try:
-            self.__m_last_level_dbfs = DspBaseConstants.SILENCE_DBFS
-            self.__m_has_signal = False
-            return False
+            if block is None:
+                self.__m_last_level_dbfs = DspBaseConstants.SILENCE_DBFS
+                self.__m_has_signal = False
+            else:
+                self.__m_last_level_dbfs = LevelMeter.s_RmsDbfs(block)
+                peak = LevelMeter.s_Peak(block)
+                self.__m_has_signal = peak > WasapiLoopbackConstants.SIGNAL_PEAK_THRESHOLD
+            return self.__m_has_signal
         except Exception:
             return False
         finally:
@@ -313,9 +318,6 @@ class LoopbackReferenceService:
                 m_timestamp_s=ts_s,
                 m_break_count=previous.m_break_count + int(is_disc),
             )
-            peak = LevelMeter.s_Peak(packet.m_samples)
-            is_loud = peak > WasapiLoopbackConstants.SIGNAL_PEAK_THRESHOLD
-            self.__m_has_signal = is_loud and not packet.m_is_silent
             return True
         except Exception:
             return False
@@ -360,7 +362,7 @@ class LoopbackReferenceService:
                 )
                 if not primed:
                     dst[:count] = DspConstants.ZERO
-                    return self.__m_report_silence()
+                    return self.__m_publish_level(None)
 
             ok, underrun, hard_skip, self.__m_src_scratch = Audio_Pull_Periodic_Resampled(
                 self.m_ring,
@@ -377,23 +379,10 @@ class LoopbackReferenceService:
                 self.__m_underrun_count += 1
             if hard_skip:
                 self.__m_hard_skip_count += 1
-            return self.__m_measure_block(dst[:count]) if ok else self.__m_report_silence()
+            return self.__m_publish_level(dst[:count] if ok else None)
         except Exception:
             dst[:count] = DspConstants.ZERO
-            self.__m_has_signal = False
-            return False
-        finally:
-            pass
-
-    def __m_measure_block(self, block: np.ndarray) -> bool:
-        """Store the level of a delivered block and return True when it is not silent."""
-        try:
-            self.__m_last_level_dbfs = LevelMeter.s_RmsDbfs(block)
-            active = LevelMeter.s_Peak(block) > WasapiLoopbackConstants.SIGNAL_PEAK_THRESHOLD
-            self.__m_has_signal = active
-            return active
-        except Exception:
-            return False
+            return self.__m_publish_level(None)
         finally:
             pass
 
@@ -406,7 +395,7 @@ class LoopbackReferenceService:
                 return False
             if not self.m_enabled:
                 dst[:count] = DspConstants.ZERO
-                return self.__m_report_silence()
+                return self.__m_publish_level(None)
 
             self.__m_ingest_producer_timing()
             if self.__m_periodic_mode:
@@ -421,7 +410,7 @@ class LoopbackReferenceService:
                 count,
                 self.__m_block_size,
             )
-            return self.__m_measure_block(dst[:count]) if ok else self.__m_report_silence()
+            return self.__m_publish_level(dst[:count] if ok else None)
         except Exception:
             return False
         finally:
@@ -441,7 +430,7 @@ class LoopbackReferenceService:
                 self.m_thread = None
                 self.__m_link = None
                 self.m_enabled = False  # again: a reopen may have finished during the join
-                self.__m_report_silence()
+                self.__m_publish_level(None)
                 self.__m_capture_state = LoopbackCaptureState.OFF
                 self.m_ring.m_reset()
                 self.__m_drift_ctrl.m_reset()
