@@ -43,11 +43,11 @@ class CfgBuilder:
     def __m_add_node(self, kind: str, label: str) -> int:
         """Append a CFG node tuple and return its integer node ID."""
         try:
-            nid = self.__m_next_id
+            node_id = self.__m_next_id
             self.__m_next_id += 1
             clean = label.replace("\n", " ").strip()[: ExtractorConstants.MAX_LABEL_CHARS]
-            self.__m_nodes.append([nid, kind, clean])
-            return nid
+            self.__m_nodes.append([node_id, kind, clean])
+            return node_id
         except Exception:
             raise
         finally:
@@ -134,11 +134,13 @@ class CfgBuilder:
                 self.__m_connect_all(active, try_node, edge_lbl)
                 try_exits = self.__m_walk_block(stmt.body, [try_node], "try")
                 handler_exits: list[int] = []
-                for h in stmt.handlers:
-                    exc_type = ast.unparse(h.type) if h.type is not None else "Exception"
+                for handler in stmt.handlers:
+                    exc_type = (
+                        ast.unparse(handler.type) if handler.type is not None else "Exception"
+                    )
                     exc_node = self.__m_add_node("except", f"except {exc_type}")
                     self.__m_add_edge(try_node, exc_node, "if an error occurs")
-                    handler_exits.extend(self.__m_walk_block(h.body, [exc_node], "then"))
+                    handler_exits.extend(self.__m_walk_block(handler.body, [exc_node], "then"))
                 merged = try_exits + handler_exits
                 if stmt.finalbody:
                     fin_node = self.__m_add_node("finally", "finally")

@@ -60,8 +60,8 @@ export interface PlanDiagram {
 
 /** The first methods of a planned class, or its attributes when it has none. */
 function boxLines(cls: PlanClass): string[] {
-  const names = cls.methods.map((m) => `${m.name}()`);
-  const source = names.length > 0 ? names : cls.attributes.map((a) => a.split(':')[0] ?? a);
+  const names = cls.methods.map((method) => `${method.name}()`);
+  const source = names.length > 0 ? names : cls.attributes.map((attribute) => attribute.split(':')[0] ?? attribute);
   const shown = source.slice(0, MAX_LINES);
   if (source.length > MAX_LINES) shown.push(`+${source.length - MAX_LINES} more`);
   return shown;
@@ -75,14 +75,20 @@ function layerIndex(layer: string): number {
 
 /** Places the planned classes in one column per layer and routes their relations. */
 export function layoutPlanDiagram(classes: PlanClass[], relations: PlanRelation[]): PlanDiagram {
-  const layers = [...new Set(classes.map((c) => c.layer))].sort((a, b) => layerIndex(a) - layerIndex(b));
+  const layers = [...new Set(classes.map((cls) => cls.layer))].sort(
+    (left, right) => layerIndex(left) - layerIndex(right)
+  );
   const columns: PlanColumn[] = layers.map((layer, i) => ({ layer, x: PAD + i * (COL_WIDTH + COL_GAP) }));
   const boxes = new Map<string, PlanBox>();
   let height = 0;
   for (const col of columns) {
     const members = classes
-      .filter((c) => c.layer === col.layer)
-      .sort((a, b) => (CHANGE_RANK[a.change] ?? 3) - (CHANGE_RANK[b.change] ?? 3) || a.name.localeCompare(b.name));
+      .filter((cls) => cls.layer === col.layer)
+      .sort(
+        (left, right) =>
+          (CHANGE_RANK[left.change] ?? 3) - (CHANGE_RANK[right.change] ?? 3) ||
+          left.name.localeCompare(right.name)
+      );
     let y = PAD + COL_LABEL_ROOM;
     for (const cls of members) {
       const lines = boxLines(cls);
@@ -94,31 +100,31 @@ export function layoutPlanDiagram(classes: PlanClass[], relations: PlanRelation[
   }
   const edges: PlanEdgePath[] = [];
   relations.forEach((rel, i) => {
-    const a = boxes.get(rel.src);
-    const b = boxes.get(rel.dst);
-    if (!a || !b) return;
+    const sourceBox = boxes.get(rel.src);
+    const targetBox = boxes.get(rel.dst);
+    if (!sourceBox || !targetBox) return;
     const lane = (i % LANES) * LANE_STEP;
-    const sy = a.y + a.h / 2;
-    const dy = b.y + b.h / 2;
-    let d: string;
+    const sourceY = sourceBox.y + sourceBox.h / 2;
+    const targetY = targetBox.y + targetBox.h / 2;
+    let path: string;
     let labelX: number;
-    if (b.x > a.x) {
-      const sx = a.x + a.w;
-      const mx = sx + COL_GAP / 2 - BEND_INSET + lane;
-      d = `M${sx},${sy} H${mx} V${dy} H${b.x}`;
-      labelX = mx + LABEL_GAP;
-    } else if (b.x < a.x) {
-      const sx = a.x;
-      const mx = sx - COL_GAP / 2 + BEND_INSET - lane;
-      d = `M${sx},${sy} H${mx} V${dy} H${b.x + b.w}`;
-      labelX = mx + LABEL_GAP;
+    if (targetBox.x > sourceBox.x) {
+      const startX = sourceBox.x + sourceBox.w;
+      const bendX = startX + COL_GAP / 2 - BEND_INSET + lane;
+      path = `M${startX},${sourceY} H${bendX} V${targetY} H${targetBox.x}`;
+      labelX = bendX + LABEL_GAP;
+    } else if (targetBox.x < sourceBox.x) {
+      const startX = sourceBox.x;
+      const bendX = startX - COL_GAP / 2 + BEND_INSET - lane;
+      path = `M${startX},${sourceY} H${bendX} V${targetY} H${targetBox.x + targetBox.w}`;
+      labelX = bendX + LABEL_GAP;
     } else {
-      const sx = a.x + a.w;
-      const mx = sx + SAME_COL_BEND + lane;
-      d = `M${sx},${sy} H${mx} V${dy} H${b.x + b.w}`;
-      labelX = mx + LABEL_GAP;
+      const startX = sourceBox.x + sourceBox.w;
+      const bendX = startX + SAME_COL_BEND + lane;
+      path = `M${startX},${sourceY} H${bendX} V${targetY} H${targetBox.x + targetBox.w}`;
+      labelX = bendX + LABEL_GAP;
     }
-    edges.push({ rel, d, labelX, labelY: (sy + dy) / 2, kind: rel.kind });
+    edges.push({ rel, d: path, labelX, labelY: (sourceY + targetY) / 2, kind: rel.kind });
   });
   const width = PAD * 2 + columns.length * COL_WIDTH + Math.max(0, columns.length - 1) * COL_GAP + SIDE_ROOM;
   return { boxes: [...boxes.values()], edges, columns, width, height: height + PAD };

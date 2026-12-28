@@ -134,25 +134,31 @@ export function resolveDeps(name: string, byName: Map<string, ModuleEntry>): str
   return [...out];
 }
 
-/** Where the line from the middle of a box towards a target leaves the box. */
-function clipToRect(cx: number, cy: number, tx: number, ty: number, box: Rect): [number, number] {
-  const dx = tx - cx;
-  const dy = ty - cy;
-  if (dx === 0 && dy === 0) return [cx, cy];
-  const sx = dx !== 0 ? box.w / 2 / Math.abs(dx) : Number.POSITIVE_INFINITY;
-  const sy = dy !== 0 ? box.h / 2 / Math.abs(dy) : Number.POSITIVE_INFINITY;
-  const s = Math.min(sx, sy, 1);
-  return [cx + dx * s, cy + dy * s];
+/** Where the line from the middle of a box towards a point leaves the box. */
+function clipToRect(
+  centerX: number,
+  centerY: number,
+  towardX: number,
+  towardY: number,
+  box: Rect
+): [number, number] {
+  const deltaX = towardX - centerX;
+  const deltaY = towardY - centerY;
+  if (deltaX === 0 && deltaY === 0) return [centerX, centerY];
+  const scaleX = deltaX !== 0 ? box.w / 2 / Math.abs(deltaX) : Number.POSITIVE_INFINITY;
+  const scaleY = deltaY !== 0 ? box.h / 2 / Math.abs(deltaY) : Number.POSITIVE_INFINITY;
+  const scale = Math.min(scaleX, scaleY, 1);
+  return [centerX + deltaX * scale, centerY + deltaY * scale];
 }
 
 /** A straight line from edge to edge between two class boxes. */
-function innerLinkPath(a: Rect, b: Rect): string {
-  const acx = a.x + a.w / 2;
-  const acy = a.y + a.h / 2;
-  const bcx = b.x + b.w / 2;
-  const bcy = b.y + b.h / 2;
-  const [x1, y1] = clipToRect(acx, acy, bcx, bcy, a);
-  const [x2, y2] = clipToRect(bcx, bcy, acx, acy, b);
+function innerLinkPath(sourceBox: Rect, targetBox: Rect): string {
+  const sourceX = sourceBox.x + sourceBox.w / 2;
+  const sourceY = sourceBox.y + sourceBox.h / 2;
+  const targetX = targetBox.x + targetBox.w / 2;
+  const targetY = targetBox.y + targetBox.h / 2;
+  const [x1, y1] = clipToRect(sourceX, sourceY, targetX, targetY, sourceBox);
+  const [x2, y2] = clipToRect(targetX, targetY, sourceX, sourceY, targetBox);
   return `M ${x1} ${y1} L ${x2} ${y2}`;
 }
 
@@ -166,11 +172,11 @@ interface ExpandedContent {
 function layoutClassGrid(mod: ModuleEntry, byId: Map<number, DecodedClass>): ExpandedContent {
   const list = mod.class_ids
     .map((id) => byId.get(id))
-    .filter((c): c is DecodedClass => Boolean(c))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .filter((cls): cls is DecodedClass => Boolean(cls))
+    .sort((left, right) => left.name.localeCompare(right.name));
   const cols = Math.min(MAX_GRID_COLS, Math.max(1, Math.ceil(Math.sqrt(list.length))));
   const sized = list.map((cls) => {
-    const methods = cls.methods.slice(0, MAX_METHODS).map((m) => truncate(`${m.name}()`, 30));
+    const methods = cls.methods.slice(0, MAX_METHODS).map((method) => truncate(`${method.name}()`, 30));
     const more = Math.max(0, cls.methods.length - MAX_METHODS);
     const lines = methods.length + (more > 0 ? 1 : 0);
     return { cls, methods, more, h: CLASS_HEAD + lines * METHOD_LINE + 10 };
@@ -179,13 +185,13 @@ function layoutClassGrid(mod: ModuleEntry, byId: Map<number, DecodedClass>): Exp
   let rowY = EXP_HEAD;
   for (let start = 0; start < sized.length; start += cols) {
     const row = sized.slice(start, start + cols);
-    const rowH = Math.max(...row.map((r) => r.h));
-    row.forEach((r, i) => {
+    const rowH = Math.max(...row.map((entry) => entry.h));
+    row.forEach((entry, i) => {
       classes.push({
-        cls: r.cls,
-        title: truncate(r.cls.name, 28),
-        methods: r.methods,
-        more: r.more,
+        cls: entry.cls,
+        title: truncate(entry.cls.name, 28),
+        methods: entry.methods,
+        more: entry.more,
         x: EXP_PAD + i * (CLASS_W + CLASS_GAP),
         y: rowY,
         w: CLASS_W,
@@ -202,58 +208,58 @@ function layoutClassGrid(mod: ModuleEntry, byId: Map<number, DecodedClass>): Exp
 
 /** The relations between the classes inside one open module, each drawn once. */
 function buildInnerLinks(box: ModuleBox, edges: DecodedEdge[]): InnerLink[] {
-  const byClass = new Map(box.classes.map((c) => [c.cls.id, c]));
+  const byClass = new Map(box.classes.map((classBox) => [classBox.cls.id, classBox]));
   const links: InnerLink[] = [];
   const seen = new Set<string>();
-  for (const e of edges) {
-    const a = byClass.get(e.srcId);
-    const b = byClass.get(e.dstId);
-    const key = `${e.srcId}-${e.dstId}-${e.kind}`;
-    if (!a || !b || a === b || seen.has(key)) continue;
+  for (const edge of edges) {
+    const source = byClass.get(edge.srcId);
+    const target = byClass.get(edge.dstId);
+    const key = `${edge.srcId}-${edge.dstId}-${edge.kind}`;
+    if (!source || !target || source === target || seen.has(key)) continue;
     seen.add(key);
-    links.push({ key, d: innerLinkPath(a, b), kind: e.kind });
+    links.push({ key, d: innerLinkPath(source, target), kind: edge.kind });
   }
   return links;
 }
 
 /** A curve between two module boxes; it bulges aside within one column. */
-function moduleLinkPath(a: ModuleBox, b: ModuleBox): string {
-  const y1 = a.y + Math.min(a.h / 2, MOD_ANCHOR_Y);
-  const y2 = b.y + Math.min(b.h / 2, MOD_ANCHOR_Y);
-  if (a.col === b.col) {
-    const x1 = a.x + a.w;
-    const x2 = b.x + b.w;
+function moduleLinkPath(sourceBox: ModuleBox, targetBox: ModuleBox): string {
+  const y1 = sourceBox.y + Math.min(sourceBox.h / 2, MOD_ANCHOR_Y);
+  const y2 = targetBox.y + Math.min(targetBox.h / 2, MOD_ANCHOR_Y);
+  if (sourceBox.col === targetBox.col) {
+    const x1 = sourceBox.x + sourceBox.w;
+    const x2 = targetBox.x + targetBox.w;
     const bulge = 50 + Math.abs(y2 - y1) * 0.15;
     return `M ${x1} ${y1} C ${x1 + bulge} ${y1}, ${x2 + bulge} ${y2}, ${x2} ${y2}`;
   }
-  if (a.col < b.col) {
-    const x1 = a.x + a.w;
-    const x2 = b.x;
-    const dx = Math.max(60, (x2 - x1) / 2);
-    return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+  if (sourceBox.col < targetBox.col) {
+    const x1 = sourceBox.x + sourceBox.w;
+    const x2 = targetBox.x;
+    const reach = Math.max(60, (x2 - x1) / 2);
+    return `M ${x1} ${y1} C ${x1 + reach} ${y1}, ${x2 - reach} ${y2}, ${x2} ${y2}`;
   }
-  const x1 = a.x;
-  const x2 = b.x + b.w;
-  const dx = Math.max(60, (x1 - x2) / 2);
-  return `M ${x1} ${y1} C ${x1 - dx} ${y1}, ${x2 + dx} ${y2}, ${x2} ${y2}`;
+  const x1 = sourceBox.x;
+  const x2 = targetBox.x + targetBox.w;
+  const reach = Math.max(60, (x1 - x2) / 2);
+  return `M ${x1} ${y1} C ${x1 - reach} ${y1}, ${x2 + reach} ${y2}, ${x2} ${y2}`;
 }
 
 /** The smallest rectangle around all of the rectangles. */
 function boundsOf(rects: Rect[]): Rect {
   if (rects.length === 0) return { x: 0, y: 0, w: 1, h: 1 };
-  const minX = Math.min(...rects.map((r) => r.x));
-  const minY = Math.min(...rects.map((r) => r.y));
-  const maxX = Math.max(...rects.map((r) => r.x + r.w));
-  const maxY = Math.max(...rects.map((r) => r.y + r.h));
+  const minX = Math.min(...rects.map((rect) => rect.x));
+  const minY = Math.min(...rects.map((rect) => rect.y));
+  const maxX = Math.max(...rects.map((rect) => rect.x + rect.w));
+  const maxY = Math.max(...rects.map((rect) => rect.y + rect.h));
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 }
 
 /** The modules of a column by name, with the entry point `main` last. */
 function sortColumn(list: ModuleEntry[]): ModuleEntry[] {
-  return [...list].sort((a, b) => {
-    const am = a.module === 'main' ? 1 : 0;
-    const bm = b.module === 'main' ? 1 : 0;
-    return am - bm || a.module.localeCompare(b.module);
+  return [...list].sort((left, right) => {
+    const leftIsMain = left.module === 'main' ? 1 : 0;
+    const rightIsMain = right.module === 'main' ? 1 : 0;
+    return leftIsMain - rightIsMain || left.module.localeCompare(right.module);
   });
 }
 
@@ -269,7 +275,7 @@ function placeColumns(
   edges: DecodedEdge[],
   expanded: ReadonlySet<string>
 ): PlacedColumns {
-  const byId = new Map(classes.map((c) => [c.id, c]));
+  const byId = new Map(classes.map((cls) => [cls.id, cls]));
   const byCol = new Map<number, ModuleEntry[]>();
   for (const mod of modules) {
     if (isHiddenModule(mod)) continue;
@@ -289,7 +295,7 @@ function placeColumns(
       const isOpen = expanded.has(mod.module);
       const grid = isOpen ? layoutClassGrid(mod, byId) : { w: MOD_W, h: MOD_H, classes: [] };
       const box: ModuleBox = { mod, col, expanded: isOpen, x, y, w: grid.w, h: grid.h, classes: [], innerLinks: [] };
-      box.classes = grid.classes.map((c) => ({ ...c, x: c.x + x, y: c.y + y }));
+      box.classes = grid.classes.map((inner) => ({ ...inner, x: inner.x + x, y: inner.y + y }));
       box.innerLinks = buildInnerLinks(box, edges);
       boxes.push(box);
       colW = Math.max(colW, grid.w);
@@ -303,14 +309,15 @@ function placeColumns(
 
 /** One path for every import between two placed modules. */
 function routeLinks(boxes: ModuleBox[], modules: ModuleEntry[]): ModuleLink[] {
-  const byName = new Map(modules.map((m) => [m.module, m]));
-  const boxMap = new Map(boxes.map((b) => [b.mod.module, b]));
+  const byName = new Map(modules.map((mod) => [mod.module, mod]));
+  const boxMap = new Map(boxes.map((box) => [box.mod.module, box]));
   const links: ModuleLink[] = [];
   for (const box of boxes) {
     for (const dep of resolveDeps(box.mod.module, byName)) {
-      const src = boxMap.get(dep);
-      if (!src) continue;
-      links.push({ key: `${dep}->${box.mod.module}`, from: dep, to: box.mod.module, d: moduleLinkPath(src, box) });
+      const source = boxMap.get(dep);
+      if (!source) continue;
+      const key = `${dep}->${box.mod.module}`;
+      links.push({ key, from: dep, to: box.mod.module, d: moduleLinkPath(source, box) });
     }
   }
   return links;
@@ -318,7 +325,7 @@ function routeLinks(boxes: ModuleBox[], modules: ModuleEntry[]): ModuleLink[] {
 
 /** The frame around the DSP node modules, or null when there are none. */
 function frameNodeGroup(boxes: ModuleBox[]): Rect | null {
-  const nodeBoxes = boxes.filter((b) => b.col === COL_DSP_NODES);
+  const nodeBoxes = boxes.filter((box) => box.col === COL_DSP_NODES);
   if (nodeBoxes.length === 0) return null;
   const nodeBounds = boundsOf(nodeBoxes);
   return {
@@ -339,7 +346,7 @@ export function buildModuleCanvasLayout(
   const { boxes, labels } = placeColumns(modules, classes, edges, expanded);
   const links = routeLinks(boxes, modules);
   const group = frameNodeGroup(boxes);
-  const labelRects = labels.map((l) => ({ x: l.x, y: l.y - 16, w: MOD_W, h: 20 }));
+  const labelRects = labels.map((label) => ({ x: label.x, y: label.y - 16, w: MOD_W, h: 20 }));
   const bounds = boundsOf([...boxes, ...labelRects, ...(group ? [group] : [])]);
   return { boxes, links, labels, group, bounds };
 }

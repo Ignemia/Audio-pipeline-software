@@ -84,16 +84,16 @@ class PythonAstScanner:
         """Return deterministically sorted list of Python files under target roots."""
         files: list[Path] = []
         try:
-            for d in ExtractorConstants.SCAN_DIRS:
-                root = self.__m_repo_root / d
+            for scan_dir in ExtractorConstants.SCAN_DIRS:
+                root = self.__m_repo_root / scan_dir
                 if root.is_dir():
                     files.extend(
-                        p
-                        for p in sorted(root.rglob("*.py"))
-                        if "__pycache__" not in p.parts
+                        path
+                        for path in sorted(root.rglob("*.py"))
+                        if "__pycache__" not in path.parts
                     )
-            for f in ExtractorConstants.SCAN_FILES:
-                candidate = self.__m_repo_root / f
+            for file_name in ExtractorConstants.SCAN_FILES:
+                candidate = self.__m_repo_root / file_name
                 if candidate.is_file():
                     files.append(candidate)
             return sorted(set(files))
@@ -280,7 +280,11 @@ class PythonAstScanner:
                     {
                         "module": mod,
                         "layer": ExtractorConstants.s_ClassifyLayer(mod),
-                        "inputs": sorted(t for t in module_imports.get(mod, set()) if t != mod),
+                        "inputs": sorted(
+                            target
+                            for target in module_imports.get(mod, set())
+                            if target != mod
+                        ),
                         "class_ids": module_classes[mod],
                     }
                 )

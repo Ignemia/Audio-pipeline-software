@@ -65,7 +65,9 @@ class DeckBundleWriter:
             cfg_raw = ast_data["cfg_by_cls"]
             cfg_by_cls = cfg_raw if isinstance(cfg_raw, dict) else {}
             expected_names = {f"{cls_id}.json" for cls_id in cfg_by_cls}
-            stale = [p for p in self.__m_cfg_dir.glob("*.json") if p.name not in expected_names]
+            stale = [
+                path for path in self.__m_cfg_dir.glob("*.json") if path.name not in expected_names
+            ]
             for old in stale:
                 old.unlink()
             return len(stale)

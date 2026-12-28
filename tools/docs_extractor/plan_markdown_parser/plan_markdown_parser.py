@@ -63,15 +63,15 @@ class PlanMarkdownParser:
         status_by_label: dict[str, dict[str, str]] = {}
         try:
             for line in lines:
-                m = self.__RE_TABLE_ROW.match(line.strip())
-                if not m:
+                row_match = self.__RE_TABLE_ROW.match(line.strip())
+                if not row_match:
                     continue
-                label = self.c_ToLabel(m.group("mark"))
-                raw_status = m.group("status").strip()
+                label = self.c_ToLabel(row_match.group("mark"))
+                raw_status = row_match.group("status").strip()
                 norm = self.__m_normalize_status(raw_status)
                 status_by_label[label] = {
-                    "title": Plan_Plain_Text(m.group("title")),
-                    "focus": Plan_Plain_Text(m.group("focus")),
+                    "title": Plan_Plain_Text(row_match.group("title")),
+                    "focus": Plan_Plain_Text(row_match.group("focus")),
                     "status": norm,
                 }
             return status_by_label
@@ -125,14 +125,14 @@ class PlanMarkdownParser:
         cur_task: dict[str, object] | None = None
         try:
             for raw in lines:
-                pm = self.__RE_PHASE.match(raw.strip())
-                if pm:
-                    cur_phase_num = int(pm.group("number"))
+                phase_match = self.__RE_PHASE.match(raw.strip())
+                if phase_match:
+                    cur_phase_num = int(phase_match.group("number"))
                     phases.append(
                         {
                             "id": f"phase-{cur_phase_num}",
                             "number": cur_phase_num,
-                            "title": Plan_Plain_Text(pm.group("title")),
+                            "title": Plan_Plain_Text(phase_match.group("title")),
                             "goal": "",
                             "milestone_ids": [],
                             "done_count": 0,
@@ -148,15 +148,15 @@ class PlanMarkdownParser:
                     phases[-1]["goal"] = Plan_Plain_Text(goal_match.group("goal"))
                     continue
 
-                mm = self.__RE_MILESTONE.match(raw.strip())
-                if mm:
-                    label = self.c_ToLabel(mm.group("mark"))
+                milestone_match = self.__RE_MILESTONE.match(raw.strip())
+                if milestone_match:
+                    label = self.c_ToLabel(milestone_match.group("mark"))
                     meta = status_map.get(label, {})
                     cur_milestone = {
                         "id": label.lower(),
                         "label": label,
                         "phase_id": f"phase-{cur_phase_num}",
-                        "title": Plan_Plain_Text(mm.group("title")),
+                        "title": Plan_Plain_Text(milestone_match.group("title")),
                         "focus": meta.get("focus", ""),
                         "status": meta.get("status", MilestoneStatus.PENDING),
                         "tasks": [],
@@ -167,11 +167,11 @@ class PlanMarkdownParser:
                     cur_task = None
                     continue
 
-                tm = self.__RE_TASK.match(raw.strip())
-                if tm and cur_milestone is not None:
+                task_match = self.__RE_TASK.match(raw.strip())
+                if task_match and cur_milestone is not None:
                     cur_task = {
-                        "id": tm.group("task_id").strip(),
-                        "title": Plan_Plain_Text(tm.group("title")),
+                        "id": task_match.group("task_id").strip(),
+                        "title": Plan_Plain_Text(task_match.group("title")),
                         "done": 0,
                         "total": 0,
                         "deliverables": [],
@@ -181,12 +181,13 @@ class PlanMarkdownParser:
                         tasks_list.append(cur_task)
                     continue
 
-                im = self.__RE_ITEM.match(raw)
-                if im and cur_task is not None:
-                    checked = im.group("mark").lower() == "x"
+                item_match = self.__RE_ITEM.match(raw)
+                if item_match and cur_task is not None:
+                    checked = item_match.group("mark").lower() == "x"
                     deliv = cur_task["deliverables"]
                     if isinstance(deliv, list):
-                        deliv.append({"done": checked, "text": Plan_Plain_Text(im.group("text"))})
+                        text = Plan_Plain_Text(item_match.group("text"))
+                        deliv.append({"done": checked, "text": text})
                     cur_task["total"] = int(str(cur_task["total"])) + 1
                     if checked:
                         cur_task["done"] = int(str(cur_task["done"])) + 1
@@ -203,27 +204,27 @@ class PlanMarkdownParser:
     ) -> bool:
         """Compute per-milestone task counts and roll up status counts into phases."""
         try:
-            phase_by_id = {str(p["id"]): p for p in phases}
-            for ms in milestones:
-                tasks_raw = ms.get("tasks")
+            phase_by_id = {str(phase["id"]): phase for phase in phases}
+            for milestone in milestones:
+                tasks_raw = milestone.get("tasks")
                 tasks = tasks_raw if isinstance(tasks_raw, list) else []
                 done = sum(
                     1
-                    for t in tasks
-                    if isinstance(t, dict)
-                    and int(str(t.get("total", 0))) > 0
-                    and int(str(t.get("done", 0))) == int(str(t.get("total", 0)))
+                    for task in tasks
+                    if isinstance(task, dict)
+                    and int(str(task.get("total", 0))) > 0
+                    and int(str(task.get("done", 0))) == int(str(task.get("total", 0)))
                 )
-                ms["done_tasks"] = done
-                ms["total_tasks"] = len(tasks)
-                p = phase_by_id.get(str(ms["phase_id"]))
-                if p is not None:
-                    mids = p["milestone_ids"]
-                    if isinstance(mids, list):
-                        mids.append(ms["id"])
-                    p["total_count"] = int(str(p["total_count"])) + 1
-                    if ms.get("status") == MilestoneStatus.DONE:
-                        p["done_count"] = int(str(p["done_count"])) + 1
+                milestone["done_tasks"] = done
+                milestone["total_tasks"] = len(tasks)
+                phase = phase_by_id.get(str(milestone["phase_id"]))
+                if phase is not None:
+                    milestone_ids = phase["milestone_ids"]
+                    if isinstance(milestone_ids, list):
+                        milestone_ids.append(milestone["id"])
+                    phase["total_count"] = int(str(phase["total_count"])) + 1
+                    if milestone.get("status") == MilestoneStatus.DONE:
+                        phase["done_count"] = int(str(phase["done_count"])) + 1
             return True
         except Exception:
             return False

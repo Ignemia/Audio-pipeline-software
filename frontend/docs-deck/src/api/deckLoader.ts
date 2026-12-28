@@ -28,25 +28,25 @@ const cfgCache = new Map<number, ClassCfgBundle>();
  * in the string table; a method is [name, signature, doc].
  */
 function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: DecodedEdge[] } {
-  const s = raw.strings;
+  const strings = raw.strings;
   const classes: DecodedClass[] = raw.classes.map(([id, nameIdx, modIdx, fileIdx, line, docIdx, basesIdx, methods]) => ({
     id,
-    name: s[nameIdx] ?? '',
-    module: s[modIdx] ?? '',
-    file: s[fileIdx] ?? '',
+    name: strings[nameIdx] ?? '',
+    module: strings[modIdx] ?? '',
+    file: strings[fileIdx] ?? '',
     line,
-    doc: s[docIdx] ?? '',
-    bases: basesIdx.map((bi) => s[bi] ?? ''),
+    doc: strings[docIdx] ?? '',
+    bases: basesIdx.map((bi) => strings[bi] ?? ''),
     methods: methods.map(([fnIdx, sigIdx, methodDocIdx]) => ({
-      name: s[fnIdx] ?? '',
-      signature: s[sigIdx] ?? '()',
-      doc: s[methodDocIdx] ?? '',
+      name: strings[fnIdx] ?? '',
+      signature: strings[sigIdx] ?? '()',
+      doc: strings[methodDocIdx] ?? '',
     })),
   }));
   const edges: DecodedEdge[] = raw.edges.map(([srcId, dstId, kindIdx]) => ({
     srcId,
     dstId,
-    kind: s[kindIdx] ?? 'uses',
+    kind: strings[kindIdx] ?? 'uses',
   }));
   return { classes, edges };
 }
