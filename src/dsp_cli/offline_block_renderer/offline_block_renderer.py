@@ -119,7 +119,8 @@ class OfflineBlockRenderer:
             ref_node = node if isinstance(node, IReferenceAwareNode) else None
             for start in range(0, padded_len, block):
                 if ref_src is not None and ref_node is not None:
-                    ref_node.m_set_reference_buffer(ref_src[start : start + block].copy(), True)
+                    far_end = ref_src[start : start + block].copy()
+                    ref_node.m_set_reference_buffer(far_end, has_signal=True)
                 out[start : start + block] = node.m_process(src[start : start + block].copy())
             if not np.all(np.isfinite(out)):
                 return ServiceResult.s_Err(CliConstants.MSG_NON_FINITE, code=StatusCode.ERROR)

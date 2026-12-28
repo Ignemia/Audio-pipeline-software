@@ -54,7 +54,7 @@ def Pipeline_Inject_Gate_State(node: AudioNode, gate: AudioNode | None, delay: i
         if not isinstance(node, IUpstreamGateAware):
             return False
         if gate is None or not isinstance(gate, IGateStateSource):
-            return node.m_set_upstream_gate(False, False, 0)
+            return node.m_set_upstream_gate(is_present=False, is_silent=False, delay_samples=0)
         return node.m_set_upstream_gate(gate.m_is_enabled(), gate.m_is_output_silent(), delay)
     except Exception:
         return False

@@ -291,7 +291,7 @@ class AudioPipelineService:
                     results.append(loaded)
             if not results:
                 return ServiceResult.s_Err(
-                    GraphConstants.MSG_VOICE_MODELS_UNUSED, StatusCode.WARNING, False
+                    GraphConstants.MSG_VOICE_MODELS_UNUSED, StatusCode.WARNING, data=False
                 )
             if all(results):
                 return ServiceResult.s_Ok(True, GraphConstants.MSG_VOICE_MODELS_LOADED)
@@ -299,7 +299,8 @@ class AudioPipelineService:
                 GraphConstants.MSG_VOICE_MODELS_FALLBACK, StatusCode.ERROR, False
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Detector reload failed: {exc}", StatusCode.ERROR, False)
+            failure = f"Detector reload failed: {exc}"
+            return ServiceResult.s_Err(failure, StatusCode.ERROR, data=False)
         finally:
             pass
 
