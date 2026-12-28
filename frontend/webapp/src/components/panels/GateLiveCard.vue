@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { GateUiConstants } from '../../constants/dspUiConstants';
 import type { NodeBaseState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
 import { bridge } from '../../workstation/wsState';
@@ -10,7 +11,7 @@ const pct = (db: number): number => Math.max(2, Math.min(98, ((db + 80) / 80) * 
 
 const openDb = computed(() => Number(props.s.thresh ?? -48.0));
 const closeEffDb = computed(() =>
-  props.adv ? Math.min(openDb.value, Number(props.s.closeThresh ?? -54.0)) : Math.max(-80.0, openDb.value - 6.0)
+  props.adv ? Math.min(openDb.value, Number(props.s.closeThresh ?? -54.0)) : Math.max(GateUiConstants.MIN_THRESH_DB, openDb.value - GateUiConstants.BASIC_HYSTERESIS_DB)
 );
 const threshPct = computed(() => pct(openDb.value).toFixed(1));
 const closePct = computed(() => pct(closeEffDb.value).toFixed(1));

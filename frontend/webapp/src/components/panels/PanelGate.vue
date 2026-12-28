@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { GateUiConstants } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
@@ -33,7 +34,7 @@ const sidechainSliders = computed(() => [
 
 function onBasicThresh(ev: Event): void {
   props.s.thresh = parseFloat(val(ev));
-  props.s.closeThresh = Math.max(-80, Number(props.s.thresh) - 6.0);
+  props.s.closeThresh = Math.max(GateUiConstants.MIN_THRESH_DB, Number(props.s.thresh) - GateUiConstants.BASIC_HYSTERESIS_DB);
 }
 </script>
 

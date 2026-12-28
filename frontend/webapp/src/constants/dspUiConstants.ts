@@ -35,6 +35,7 @@ export class AecUiConstants {
  *                keys.py (LimiterParamKeys / LimiterTelemetryKeys),
  *                modes.py (LimiterReactionMode / LimiterPresetId),
  *                presets.py (LimiterPresetCatalog)
+ *   Noise gate : src/dsp_nodes/gate/gate_constants (GateConstants)
  *   Defaults   : src/config/schema.py DefaultSettingsFactory.DEFAULT_NODE_PARAMS
  *   DSP health : src/audio/engine.py AudioEngineService.get_dsp_health(),
  *                src/dsp_core/node_fault_state.py NodeFaultState.to_dict()
@@ -55,6 +56,16 @@ export class HpfUiConstants {
   static KNEE_WIDTH_PX = 20;
   static PASS_BAND_TOP_PX = 30;
   static CUTOFF_DASH_PX = 3;
+}
+
+/** Noise gate: room calibration and the close level of the Basic view. */
+export class GateUiConstants {
+  static CALIBRATION_MS = 1500;
+  /** Waited on top of the calibration before its result is read. */
+  static CALIBRATION_MARGIN_MS = 150;
+  static MIN_THRESH_DB = -80;
+  /** Basic view: the gate closes this far below where it opens. */
+  static BASIC_HYSTERESIS_DB = 6;
 }
 
 export class CompressorUiConstants {

@@ -1,6 +1,7 @@
 // Persistence calls: global, layout and full snapshot sync, graph edges, node settings,
 // debounced live preview, loopback switching and gate room calibration.
 import { ref } from 'vue';
+import { GateUiConstants } from '../constants/dspUiConstants';
 import { DEFAULT_SPEAKER_ID } from '../constants/pipelineDefaults';
 import { NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
@@ -378,19 +379,20 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
   }
   bridge.calibrating = true;
   try {
-    const res = await apiCall('POST', '/api/nodes/gate/calibrate', { duration_ms: 1500 });
+    const res = await apiCall('POST', '/api/nodes/gate/calibrate', { duration_ms: GateUiConstants.CALIBRATION_MS });
     if (!res.ok) {
       showToast('Failed to start room calibration.', 'error');
       return false;
     }
-    await new Promise((resolve) => window.setTimeout(resolve, 1650));
+    const waitMs = GateUiConstants.CALIBRATION_MS + GateUiConstants.CALIBRATION_MARGIN_MS;
+    await new Promise((resolve) => window.setTimeout(resolve, waitMs));
     const getRes = await apiCall('GET', '/api/nodes/gate');
     const data = dataOf(getRes);
     const params = data && (data.params as Record<string, unknown> | undefined);
     if (getRes.ok && params && typeof params.thresh === 'number') {
       const gate = nodeStates.gate;
       gate.thresh = params.thresh;
-      gate.closeThresh = typeof params.closeThresh === 'number' ? params.closeThresh : Math.max(-80, params.thresh - 6.0);
+      gate.closeThresh = typeof params.closeThresh === 'number' ? params.closeThresh : Math.max(GateUiConstants.MIN_THRESH_DB, params.thresh - GateUiConstants.BASIC_HYSTERESIS_DB);
       if (popup.nodeType === 'gate' && popup.tempState) {
         popup.tempState.thresh = gate.thresh;
         popup.tempState.closeThresh = gate.closeThresh;
