@@ -280,7 +280,8 @@ function onContainerPointerDown(ev: PointerEvent): void {
 
 function onCardOpen(id: NodeId, shiftKey: boolean): void {
   if (clickConnect.value) return;
-  openNodePopup(id, shiftKey);
+  if (!shiftKey) openNodePopup(id);
+  else if (!ui.justDraggedNode) toggleGeneralMonitorNode(id);
 }
 
 /** Right click on a card or on the empty canvas. */

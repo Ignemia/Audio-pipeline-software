@@ -4,7 +4,7 @@ import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefa
 import { NODE_PRESETS } from '../constants/nodePresets';
 import { AecMacroUiConstants, CompressorMacroUiMapper, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants';
 import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
-import { enterPopupAudition, restoreGeneralMonitor, toggleGeneralMonitorNode } from './wsAudition';
+import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
 import { micDeviceIndex, showToast } from './wsBridge';
 import { loadEqLibrary } from './eqPresetStore';
 import { cancelNodePreview, refreshEqResponse, scheduleNodePreview, syncGlobalSettings, syncLoopbackDevice, syncNodeParams } from './wsSync';
@@ -210,14 +210,10 @@ export function setLimiterReaction(mode: string): boolean {
   return applyPopupToggle('reactionMode', nextMode, popup.configMode);
 }
 
-export function openNodePopup(type: NodeId, shiftKey = false): void {
+export function openNodePopup(type: NodeId): void {
   if (ui.justDraggedNode) return;
   if (isNodeLocked(type)) {
     showToast(`'${type}' is locked: it is not implemented yet.`, 'error');
-    return;
-  }
-  if (shiftKey) {
-    toggleGeneralMonitorNode(type);
     return;
   }
   closeHelp();
