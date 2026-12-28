@@ -49,9 +49,8 @@ FROM base AS runtime
 # so containers without a pulse server keep plain ALSA and no libpulse connect errors.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libasound2-plugins \
-    && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /etc/simply-voice \
-    && printf 'pcm.!default {\n  type pulse\n  fallback "sysdefault"\n}\nctl.!default {\n  type pulse\n  fallback "sysdefault"\n}\npcm.pulse {\n  type pulse\n}\nctl.pulse {\n  type pulse\n}\n' > /etc/simply-voice/asound-pulse.conf
+    && rm -rf /var/lib/apt/lists/*
+COPY docker/asound-pulse.conf /etc/simply-voice/asound-pulse.conf
 
 COPY docker/entrypoint.sh /usr/local/bin/simply-voice-entrypoint
 COPY pyproject.toml main.py ./

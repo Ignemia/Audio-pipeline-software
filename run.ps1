@@ -135,7 +135,11 @@ function Get-SpeechGateBackend([int]$PortNumber) {
 
 function Stop-Server {
     $procs = Get-ServerProcesses
-    if ($procs.Count -eq 0) { Write-Info 'Server is not running.'; Remove-Item $StateFile -ErrorAction SilentlyContinue; return }
+    if ($procs.Count -eq 0) {
+        Write-Info 'Server is not running.'
+        Remove-Item $StateFile -ErrorAction SilentlyContinue
+        return
+    }
     foreach ($process in $procs) {
         # /T: the venv python.exe is a redirector whose child is the real interpreter.
         # The child may already be gone with its parent; PowerShell 5.1 would turn that stderr into an error.
@@ -156,7 +160,11 @@ function Get-MainArgs([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
 }
 
 function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
-    if ((Get-ServerProcesses).Count -gt 0) { Write-Info 'Server is already running. Use: .\run.ps1 restart'; Show-Status; return }
+    if ((Get-ServerProcesses).Count -gt 0) {
+        Write-Info 'Server is already running. Use: .\run.ps1 restart'
+        Show-Status
+        return
+    }
     if (Test-SetupNeeded) { Invoke-Setup }
     if (Get-Health $PortNumber) { throw "Port $PortNumber already answers; another server is running there. Stop it or use --port." }
 
@@ -176,7 +184,11 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     Write-Info "Starting: python main.py $($mainArgs -join ' ')"
     $deadline = (Get-Date).AddSeconds($StartTimeoutS)
     while ((Get-Date) -lt $deadline) {
-        if (Get-Health $PortNumber) { Write-Host "Server is up: http://127.0.0.1:$PortNumber" -ForegroundColor Green; Show-Status; return }
+        if (Get-Health $PortNumber) {
+            Write-Host "Server is up: http://127.0.0.1:$PortNumber" -ForegroundColor Green
+            Show-Status
+            return
+        }
         if ($proc.HasExited) { break }
         Start-Sleep -Milliseconds $PollIntervalMs
     }
@@ -189,7 +201,10 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
 function Show-Status {
     $procs = Get-ServerProcesses
     $state = Read-State
-    if ($procs.Count -eq 0) { Write-Host 'Status : stopped'; return }
+    if ($procs.Count -eq 0) {
+        Write-Host 'Status : stopped'
+        return
+    }
     $portNumber = $DefaultPort
     if ($state -and $state.port) { $portNumber = [int]$state.port }
     Write-Host "Status : running (pid $(($procs | ForEach-Object { $_.ProcessId }) -join ', '))"
@@ -208,14 +223,19 @@ try {
     $state = Read-State
     switch ($Command) {
         'start' {
-            $portNumber = $DefaultPort; if ($Port -gt 0) { $portNumber = $Port }
+            $portNumber = $DefaultPort
+            if ($Port -gt 0) { $portNumber = $Port }
             Start-Server $portNumber $TestEnv $Extra.ToArray()
         }
         'stop' { Stop-Server }
         'restart' {
-            $portNumber = $DefaultPort; $useTest = $TestEnv; $more = $Extra.ToArray()
+            $portNumber = $DefaultPort
+            $useTest = $TestEnv
+            $more = $Extra.ToArray()
             if (-not $FlagsGiven -and $state) {
-                $portNumber = [int]$state.port; $useTest = [bool]$state.test_env; $more = @($state.extra)
+                $portNumber = [int]$state.port
+                $useTest = [bool]$state.test_env
+                $more = @($state.extra)
             } elseif ($Port -gt 0) { $portNumber = $Port }
             Stop-Server
             Start-Server $portNumber $useTest $more
@@ -234,7 +254,10 @@ try {
         }
         'logs' {
             foreach ($log in @($ErrLog, $OutLog)) {
-                if (Test-Path $log) { Write-Info "--- $log"; Get-Content $log -Tail $LogTailLines }
+                if (Test-Path $log) {
+                    Write-Info "--- $log"
+                    Get-Content $log -Tail $LogTailLines
+                }
             }
             if ($Follow) { Get-Content $ErrLog -Tail 0 -Wait }
         }
