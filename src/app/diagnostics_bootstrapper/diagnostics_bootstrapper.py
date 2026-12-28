@@ -51,6 +51,7 @@ class DiagnosticsBootstrapper:
             self.__m_diag: DiagnosticsOptions = DiagnosticsOptions(
                 options.m_is_dev_mode(), options.m_is_telemetry_trace(), root
             )
+            self.__m_run_stamp: str = RuntimeLog.s_MakeStamp()  # log and trace share it
             self.__m_probe: EngineStatusProbe | None = None
             self.__m_drain: DspEventDrain = DspEventDrain()
             self.__m_load: ProcessLoadProbe = ProcessLoadProbe()
@@ -78,7 +79,9 @@ class DiagnosticsBootstrapper:
         """Configure RuntimeLog (always) and install the DSP log sink; creates no files yet."""
         try:
             logs_dir = self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR
-            res = RuntimeLog.s_Configure(self.__m_diag.m_is_dev_enabled(), logs_dir)
+            res = RuntimeLog.s_Configure(
+                self.__m_diag.m_is_dev_enabled(), logs_dir, run_stamp=self.__m_run_stamp
+            )
             if res.m_is_err():
                 return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.ERROR)
             DspLog.s_InstallSink(RuntimeLogDspSink())
@@ -192,6 +195,7 @@ class DiagnosticsBootstrapper:
                         telemetry,
                         root / DiagnosticsConstants.TELEMETRY_SUBDIR,
                         read_load=self.__m_load.m_get_last,
+                        run_stamp=self.__m_run_stamp,
                     )
                     self.__m_capture = DebugSampleCaptureService(
                         root / DiagnosticsConstants.SAMPLES_SUBDIR, Float32WavFileWriter.s_Write

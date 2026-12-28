@@ -1,6 +1,7 @@
 """Unit tests for DiagnosticsBootstrapper (wiring of log, DSP sink and engine probe)."""
 
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -100,6 +101,44 @@ class TestDiagnosticsBootstrapper:
         except Exception:
             raise
         finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)
+
+    def test_log_and_trace_of_one_run_share_their_time_stamp(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A second stamp would differ; run-X.log and run-X.jsonl are matched by name."""
+        stamps = iter(("first", "second", "third"))
+        monkeypatch.setattr(RuntimeLog, "s_MakeStamp", lambda: next(stamps))
+        probes = tmp_path / "probes"
+        options = AppLaunchOptions(telemetry_trace=True, debug_dir=probes)
+        boot = DiagnosticsBootstrapper(options, tmp_path, {})
+        try:
+            pipeline = AudioPipelineService(
+                graph_service=AudioGraphService(), sample_rate=48000, buffer_size=64
+            )
+            assert boot.m_configure().m_is_ok()
+            assert boot.m_attach_probes(
+                FakeTelemetrySource(fresh=True),
+                pipeline,
+                lambda: {},
+                lambda: 48000,
+                ApiRouter(),
+                None,
+            )
+            assert boot.m_start()
+            traces = probes / DiagnosticsConstants.TELEMETRY_SUBDIR
+            give_up = time.monotonic() + 30.0
+            while not list(traces.glob("*.jsonl")) and time.monotonic() < give_up:
+                time.sleep(0.01)
+            assert boot.m_stop()
+            logs = probes / DiagnosticsConstants.LOGS_SUBDIR
+            assert [p.name for p in logs.glob("run-*.log")] == ["run-first.log"]
+            assert [p.name for p in traces.glob("*.jsonl")] == ["run-first.jsonl"]
+        except Exception:
+            raise
+        finally:
+            boot.m_stop()
             RuntimeLog.s_Shutdown()
             DspLog.s_InstallSink(None)
 

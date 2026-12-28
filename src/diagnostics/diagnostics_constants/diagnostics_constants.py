@@ -17,6 +17,8 @@ class DiagnosticsConstants:
     TELEMETRY_SUBDIR: str = "telemetry"
     SAMPLES_SUBDIR: str = "samples"
 
+    RUN_STAMP_FORMAT: str = "%Y%m%d-%H%M%S"  # UTC, in the names of one run's files
+
     TRACE_RATE_HZ: float = 10.0
 
     TELEMETRY_RISK_NOTICE: str = "EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK"

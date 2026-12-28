@@ -57,12 +57,16 @@ class RuntimeLog:
         dev_mode: bool,
         logs_dir: Path,
         flush_interval_s: float = DiagnosticsConstants.FLUSH_INTERVAL_S,
+        run_stamp: str | None = None,
     ) -> ServiceResult[Path]:
-        """Prepare the buffer and writer (no file is created yet); replaces an earlier setup."""
+        """Prepare the buffer and writer (no file is created yet); replaces an earlier setup.
+
+        ``run_stamp`` names the log file; give the one the run's other files use.
+        """
         try:
             RuntimeLog.s_Shutdown()
             with RuntimeLog.__c_state_lock:
-                stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+                stamp = run_stamp or RuntimeLog.s_MakeStamp()
                 writer = RuntimeLogFileWriter()
                 writer.m_configure(logs_dir, stamp)
                 RuntimeLog.__c_writer = writer
@@ -78,6 +82,16 @@ class RuntimeLog:
                 return ServiceResult.s_Ok(planned)
         except Exception as exc:
             return ServiceResult.s_Err(f"Runtime log configure failed: {exc}")
+        finally:
+            pass
+
+    @staticmethod
+    def s_MakeStamp() -> str:
+        """Return the UTC time stamp that debug file and capture names start with."""
+        try:
+            return datetime.now(UTC).strftime(DiagnosticsConstants.RUN_STAMP_FORMAT)
+        except Exception as exc:
+            raise RuntimeError(f"Failed making a run stamp: {exc}") from exc
         finally:
             pass
 

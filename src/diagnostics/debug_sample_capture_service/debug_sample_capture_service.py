@@ -124,14 +124,14 @@ class DebugSampleCaptureService(IAudioTapSink):
         """Build '<UTC yyyymmdd-HHMMSS>-<slug>' and make it unique inside the samples directory."""
         try:
             slug = self.__RE_SLUG.sub("-", label.lower()).strip("-")[: self.SLUG_MAX_CHARS]
-            base = f"{datetime.now(UTC):%Y%m%d-%H%M%S}-{slug or self.SLUG_DEFAULT}"
+            base = f"{RuntimeLog.s_MakeStamp()}-{slug or self.SLUG_DEFAULT}"
             candidate, counter = base, 1
             while (self.__m_samples_dir / candidate).exists():
                 counter += 1
                 candidate = f"{base}-{counter}"
             return candidate
         except Exception:
-            return f"{datetime.now(UTC):%Y%m%d-%H%M%S}-{self.SLUG_DEFAULT}"
+            return f"{RuntimeLog.s_MakeStamp()}-{self.SLUG_DEFAULT}"
         finally:
             pass
 

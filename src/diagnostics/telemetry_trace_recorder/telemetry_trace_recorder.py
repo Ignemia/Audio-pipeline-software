@@ -30,6 +30,7 @@ class TelemetryTraceRecorder:
         max_bytes: int = DiagnosticsConstants.TRACE_MAX_BYTES,
         recent_capacity: int = DiagnosticsConstants.TRACE_RECENT_CAPACITY,
         read_load: Callable[[], dict[str, Any]] | None = None,
+        run_stamp: str | None = None,
     ) -> None:
         """Bind the packet source and output directory; no file is created until the first line."""
         try:
@@ -45,7 +46,7 @@ class TelemetryTraceRecorder:
             self.__m_capped: bool = False
             self.__m_last_stamp: int = -1
             self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
-            self.__m_stamp: str = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+            self.__m_stamp: str = run_stamp or RuntimeLog.s_MakeStamp()
         except Exception:
             raise
         finally:
