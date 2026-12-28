@@ -104,9 +104,19 @@ class AudioNode(ABC):
             if self.__m_batch_depth > 0:
                 return self.m_param_version
             self.m_param_version += 1
+            self.m_on_parameters_changed()
             return self.m_param_version
         except Exception:
             return self.m_param_version
+        finally:
+            pass
+
+    def m_on_parameters_changed(self) -> bool:
+        """Hook: called once after one change or a whole batch; True if work was started."""
+        try:
+            return False
+        except Exception:
+            return False
         finally:
             pass
 

@@ -86,17 +86,13 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         finally:
             pass
 
-    def m_bump_param_version(self) -> int:
-        """A new version (single change or end of a batch) asks for a new design."""
+    def m_on_parameters_changed(self) -> bool:
+        """A single change or the end of a batch asks for a new design."""
         try:
-            before = self.m_param_version
-            version = super().m_bump_param_version()
-            if version != before:
-                self.__m_request_design()
-            return version
+            return self.__m_request_design()
         except Exception as exc:
             DspLog.s_Error("EQ design failed", self.m_node_id, exc=exc)
-            return self.m_param_version
+            return False
         finally:
             pass
 
@@ -166,12 +162,10 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         """Redesign for the new rate."""
         try:
             result = super().m_set_sample_rate(sample_rate)
-            if result.m_is_ok():
-                if not self.__m_bank.m_configure(self.m_sample_rate):
-                    return ServiceResult.s_Err(
-                        "EQ filters refused the sample rate", StatusCode.ERROR, False
-                    )
-                self.__m_request_design()
+            if result.m_is_ok() and not self.__m_bank.m_configure(self.m_sample_rate):
+                return ServiceResult.s_Err(
+                    "EQ filters refused the sample rate", StatusCode.ERROR, False
+                )
             return result
         except Exception as exc:
             return ServiceResult.s_Err(f"Sample rate change failed: {exc}", StatusCode.ERROR, False)
@@ -181,10 +175,9 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_clear_parameters(self) -> bool:
         """Restore defaults before hydration."""
         try:
-            cleared = super().m_clear_parameters()
             reset = self.__m_config.m_reset_defaults()
+            cleared = super().m_clear_parameters()  # asks for the design of the defaults
             self.m_parameters = self.__m_config.m_snapshot_params()
-            self.__m_request_design()
             return cleared and reset
         except Exception:
             return False
