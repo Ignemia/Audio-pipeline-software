@@ -500,8 +500,8 @@ Run the DSP contract test suite:
 - No microphone permission prompt appears unless **Show device names** is clicked.
 
 ### Observed Verification Notes
-- **Automated Companion (2026-12-08)**: `check:standards`, `typecheck` and `build` pass; the webapp has no JS unit-test runner.
-- **Live Result**: pending (to be run by the user on hardware).
+- **Automated Companion (2026-12-08)**: `check:standards`, `typecheck` and `build` pass.
+- **Live Result**: passed, verified live by the user on 2026-12-12.
 
 ---
 
