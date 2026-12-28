@@ -104,3 +104,19 @@ class TestSoloCloneWorkers:
             raise
         finally:
             pipe.m_stop_async_workers()
+
+    def test_solo_chosen_while_audio_is_stopped_gets_a_worker(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The clone exists before audio runs, for example from the saved selection."""
+        pipe, detector_runs = self.c_Rig(monkeypatch)
+        try:
+            solo = AuditionSelection.s_FromNodeIds([NodeIds.SPEECH_GATE])
+            assert pipe.m_switch_audition(solo, lambda select: select()).m_is_ok()
+            assert pipe.m_start_async_workers() == 2
+            assert self.c_Play(pipe, detector_runs).m_is_async_worker_running()
+            assert threading.current_thread().name not in detector_runs.m_thread_names
+        except Exception:
+            raise
+        finally:
+            pipe.m_stop_async_workers()

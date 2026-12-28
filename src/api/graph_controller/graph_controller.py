@@ -266,8 +266,8 @@ class GraphController(BaseApiController):
 
             canonical_ids = Api_Order_Audition_Ids(self.__m_graph, normalized)
             selection = AuditionSelection.s_FromNodeIds(canonical_ids, explicit_mode=parsed_mode)
-            select_res = self.__m_executor.m_execute(
-                lambda: self.__m_pipeline.m_set_audition_selection(selection)
+            select_res = self.__m_pipeline.m_switch_audition(
+                selection, self.__m_executor.m_execute
             )
             if select_res.m_is_err():
                 return ServiceResult.s_Err(

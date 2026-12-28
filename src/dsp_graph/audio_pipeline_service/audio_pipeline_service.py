@@ -1,5 +1,7 @@
 """Audio pipeline service."""
 
+import threading
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -51,6 +53,7 @@ class AudioPipelineService:
             self.__m_active_selection: AuditionSelection = AuditionSelection()
             self.__m_prev_selection: AuditionSelection = AuditionSelection()
             self.__m_audition_nodes: tuple[AudioNode, ...] = ()
+            self.__m_switch_lock: threading.Lock = threading.Lock()  # control threads only
             self.__m_scratch_monitor: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_scratch_silence: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_taps: AudioTapFanOut = AudioTapFanOut()
@@ -106,8 +109,50 @@ class AudioPipelineService:
         finally:
             pass
 
+    def m_switch_audition(
+        self,
+        selection: AuditionSelection,
+        run_on_dsp_thread: Callable[[Callable[[], ServiceResult[bool]]], ServiceResult[bool]],
+    ) -> ServiceResult[bool]:
+        """Control thread: get the clones of both sides of the fade ready, then switch.
+
+        Building one can load a model; until then the monitor keeps what it plays and the master
+        chain never waits. One request at a time: each prepares for what the last one left.
+        """
+        try:
+            with self.__m_switch_lock:
+                if not self.__m_prepare_clones(selection):
+                    return ServiceResult.s_Err(
+                        AuditionConstants.MSG_AUDITION_NOT_READY, StatusCode.ERROR, False
+                    )
+                return run_on_dsp_thread(lambda: self.m_set_audition_selection(selection))
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def __m_prepare_clones(self, selection: AuditionSelection) -> bool:
+        """Build or sync what the fade to selection needs, except the clones playing now."""
+        try:
+            if selection == self.__m_active_selection:
+                return True
+            plan = self.__m_graph.m_get_active_plan()
+            incoming = self.__m_resolve_audition_chain(plan, selection)
+            outgoing = self.__m_resolve_audition_chain(plan, self.__m_active_selection)
+            fading: tuple[AudioNode, ...] = ()
+            if self.__m_crossfader.m_is_active():
+                fading = self.__m_resolve_audition_chain(plan, self.__m_prev_selection)
+            pool = self.__m_shadow_pool
+            return pool.m_prepare_clones(
+                incoming, playing=outgoing, is_previous=False
+            ) and pool.m_prepare_clones(outgoing, playing=fading, is_previous=True)
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_set_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
-        """Switch audition target and arm a 5 ms crossfade if target changed."""
+        """DSP thread: switch audition target and arm a 5 ms crossfade if target changed."""
         try:
             if selection is None:
                 return ServiceResult.s_Err(
@@ -177,9 +222,12 @@ class AudioPipelineService:
             pass
 
     def m_stop_async_workers(self) -> int:
-        """Join every graph and shadow-clone worker thread (engine stop); returns the count."""
+        """Join every graph and shadow-clone worker thread (engine stop); returns the count.
+
+        The clones come last: one that is prepared meanwhile follows its original.
+        """
         try:
-            stopped = self.__m_shadow_pool.m_stop_async_workers()
+            stopped = 0
             for node in self.__m_graph.m_get_all_nodes():
                 if (
                     isinstance(node, IAsyncWorkerNode)
@@ -187,7 +235,7 @@ class AudioPipelineService:
                     and node.m_stop_async_worker().m_is_ok()
                 ):
                     stopped += 1
-            return stopped
+            return stopped + self.__m_shadow_pool.m_stop_async_workers()
         except Exception:
             return 0
         finally:
@@ -314,6 +362,33 @@ class AudioPipelineService:
         finally:
             pass
 
+    def __m_resolve_audition_chain(
+        self, plan: CompiledExecutionPlan, selection: AuditionSelection
+    ) -> tuple[AudioNode, ...]:
+        """Return the graph nodes whose clones a selection plays, in order (master: none)."""
+        try:
+            mode = selection.m_get_mode()
+            if mode == AuditionMode.MASTER_OUTPUT:
+                return ()
+            selected_ids = selection.m_get_selected_ids()
+            targets: tuple[AudioNode, ...] = ()
+            if mode != AuditionMode.RAW_INPUT:
+                targets = self.__m_resolve_ordered_subchain(plan, selected_ids)
+                if (
+                    mode != AuditionMode.SOLO_NODE
+                    or GraphConstants.INPUT_NODE_ID in selected_ids
+                ):
+                    return targets
+            in_res = self.__m_graph.m_get_node(GraphConstants.INPUT_NODE_ID)
+            in_node = in_res.m_get_data()
+            if in_res.m_is_err() or in_node is None:
+                return targets
+            return (in_node, *targets)
+        except Exception as exc:
+            raise RuntimeError("Failed to resolve audition chain") from exc
+        finally:
+            pass
+
     def __m_render_selection(
         self,
         raw_input: np.ndarray,
@@ -326,38 +401,12 @@ class AudioPipelineService:
     ) -> tuple[np.ndarray, tuple[AudioNode, ...]]:
         """Render monitor buffer on isolated shadow clones for all 4 audition modes."""
         try:
-            mode = selection.m_get_mode()
-            if mode == AuditionMode.MASTER_OUTPUT:
+            if selection.m_get_mode() == AuditionMode.MASTER_OUTPUT:
                 return master_output, ()
             n = int(raw_input.shape[0])
-            if mode == AuditionMode.RAW_INPUT:
-                in_res = self.__m_graph.m_get_node(GraphConstants.INPUT_NODE_ID)
-                in_node = in_res.m_get_data()
-                if in_res.m_is_err() or in_node is None:
-                    return raw_input, ()
-                shadow_in = self.__m_shadow_pool.m_resolve_shadow_node(
-                    in_node, is_previous=is_previous
-                )
-                Pipeline_Inject_Reference(
-                    (shadow_in,), far_end_reference, ref_has_signal, self.__m_scratch_silence, n
-                )
-                return Pipeline_Evaluate_Chain(raw_input, (shadow_in,)), (shadow_in,)
-            selected_ids = selection.m_get_selected_ids()
-            if mode == AuditionMode.SOLO_NODE:
-                targets = self.__m_resolve_ordered_subchain(plan, selected_ids)
-                chain_nodes: list[AudioNode] = []
-                if GraphConstants.INPUT_NODE_ID not in selected_ids:
-                    in_res = self.__m_graph.m_get_node(GraphConstants.INPUT_NODE_ID)
-                    in_node = in_res.m_get_data()
-                    if in_res.m_is_ok() and in_node is not None:
-                        chain_nodes.append(in_node)
-                chain_nodes.extend(targets)
-                ordered_subchain = tuple(chain_nodes)
-            else:
-                ordered_subchain = self.__m_resolve_ordered_subchain(plan, selected_ids)
             shadow_chain = tuple(
                 self.__m_shadow_pool.m_resolve_shadow_node(node, is_previous=is_previous)
-                for node in ordered_subchain
+                for node in self.__m_resolve_audition_chain(plan, selection)
             )
             Pipeline_Inject_Reference(
                 shadow_chain, far_end_reference, ref_has_signal, self.__m_scratch_silence, n

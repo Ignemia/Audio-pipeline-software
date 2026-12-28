@@ -1,5 +1,7 @@
 """Audition shadow pool."""
 
+import threading
+
 from src.dsp_core import AudioNode, IAsyncWorkerNode
 from src.dsp_graph.shadow_slot import ShadowSlot
 
@@ -13,6 +15,7 @@ class AuditionShadowPool:
             self.__m_active_clones: dict[str, ShadowSlot] = {}
             self.__m_prev_clones: dict[str, ShadowSlot] = {}
             self.__m_block: int = 0
+            self.__m_build_lock: threading.Lock = threading.Lock()  # not for the DSP thread
         except Exception as exc:
             raise RuntimeError("Failed to initialize AuditionShadowPool") from exc
         finally:
@@ -29,31 +32,66 @@ class AuditionShadowPool:
             pass
 
     def m_resolve_shadow_node(self, primary: AudioNode, is_previous: bool = False) -> AudioNode:
-        """Return an isolated shadow clone synced via O(1) param_version check.
+        """DSP thread: return an isolated shadow clone synced via O(1) param_version check.
 
+        m_prepare_clones has built it; it is built here only for a caller that did not ask.
         A clone that was not rendered in the block before resumes like after a bypass: what it
-        remembers is old audio, not what the listener last heard (KD-024).
+        remembers is old audio, not what the listener last heard (KD-024). A new one is empty.
         """
+        try:
+            slot = self.__m_ensure_slot(primary, is_previous)
+            if 0 < slot.m_get_last_block() < self.__m_block - 1:  # 0 = never rendered
+                slot.m_get_node().m_resume_after_gap()
+            slot.m_set_last_block(self.__m_block)
+            return slot.m_get_node()
+        except Exception as exc:
+            raise RuntimeError("Failed to resolve shadow node") from exc
+        finally:
+            pass
+
+    def __m_ensure_slot(self, primary: AudioNode, is_previous: bool) -> ShadowSlot:
+        """Return the slot of this node with a clone that has its present settings."""
         try:
             pool = self.__m_prev_clones if is_previous else self.__m_active_clones
             node_id = primary.m_get_node_id()
             target_version = primary.m_get_param_version()
             slot = pool.get(node_id)
             if slot is None:
-                clone = primary.m_create_audition_clone()
-                slot = ShadowSlot(node=clone, synced_version=target_version)
+                slot = ShadowSlot(primary.m_create_audition_clone(), target_version)
                 pool[node_id] = slot
-                slot.m_set_last_block(self.__m_block)
-                return clone
-            if slot.m_get_synced_version() != target_version:
+            elif slot.m_get_synced_version() != target_version:
                 slot.m_get_node().m_sync_from(primary)
                 slot.m_set_synced_version(target_version)
-            if slot.m_get_last_block() < self.__m_block - 1:
-                slot.m_get_node().m_resume_after_gap()
-            slot.m_set_last_block(self.__m_block)
-            return slot.m_get_node()
+            return slot
         except Exception as exc:
-            raise RuntimeError("Failed to resolve shadow node") from exc
+            raise RuntimeError("Failed to build or sync shadow clone") from exc
+        finally:
+            pass
+
+    def m_prepare_clones(
+        self, wanted: tuple[AudioNode, ...], playing: tuple[AudioNode, ...], is_previous: bool
+    ) -> bool:
+        """Control thread: build or sync the clones of wanted and start their workers.
+
+        Both can load a model, so the DSP thread must find them done. It renders the clones of
+        playing at this moment and keeps those in sync itself, so they are left alone.
+        """
+        try:
+            with self.__m_build_lock:
+                for primary in wanted:
+                    if primary in playing:
+                        continue
+                    clone = self.__m_ensure_slot(primary, is_previous).m_get_node()
+                    if (
+                        isinstance(primary, IAsyncWorkerNode)
+                        and isinstance(clone, IAsyncWorkerNode)
+                        and primary.m_is_async_worker_running()
+                        and clone.m_start_async_worker().m_is_err()
+                    ):
+                        return False
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -70,10 +108,8 @@ class AuditionShadowPool:
     def m_reset_all(self) -> bool:
         """Reset all cached shadow nodes (called on sample-rate change or full reset)."""
         try:
-            for slot in self.__m_active_clones.values():
-                slot.m_get_node().m_reset()
-            for slot in self.__m_prev_clones.values():
-                slot.m_get_node().m_reset()
+            for node in self.m_get_nodes():
+                node.m_reset()
             return True
         except Exception:
             return False
@@ -87,13 +123,14 @@ class AuditionShadowPool:
         """
         try:
             started = 0
-            for node in self.m_get_nodes():
-                if not isinstance(node, IAsyncWorkerNode):
-                    continue
-                if node.m_get_sample_rate() != sample_rate:
-                    node.m_set_sample_rate(sample_rate)
-                if node.m_start_async_worker().m_is_ok():
-                    started += 1
+            with self.__m_build_lock:
+                for node in self.m_get_nodes():
+                    if not isinstance(node, IAsyncWorkerNode):
+                        continue
+                    if node.m_get_sample_rate() != sample_rate:
+                        node.m_set_sample_rate(sample_rate)
+                    if node.m_start_async_worker().m_is_ok():
+                        started += 1
             return started
         except Exception:
             return 0
@@ -104,9 +141,8 @@ class AuditionShadowPool:
         """Join every clone's background worker thread; returns how many were stopped."""
         try:
             stopped = 0
-            for pool in (self.__m_active_clones, self.__m_prev_clones):
-                for slot in pool.values():
-                    node = slot.m_get_node()
+            with self.__m_build_lock:
+                for node in self.m_get_nodes():
                     if (
                         isinstance(node, IAsyncWorkerNode)
                         and node.m_is_async_worker_running()

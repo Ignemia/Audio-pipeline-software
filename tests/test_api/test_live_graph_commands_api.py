@@ -7,9 +7,12 @@ import pytest
 
 from src.api import ApiResponseKeys
 from src.audio import AudioEngineConstants
+from src.config import SettingsJsonKeys
+from src.dsp_core import AudioNode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
+    AuditionSelection,
     AuditionShadowPool,
     GraphConstants,
 )
@@ -234,6 +237,52 @@ class TestLiveGraphAndAuditionCommandsApi:
             assert h.m_engine.m_get_blocks_processed() > blocks_before
             worker = h.m_engine.m_worker_thread
             assert worker is not None and worker.is_alive()
+            assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
+        except Exception:
+            raise
+        finally:
+            feeder.m_stop()
+            h.m_shutdown()
+
+    def test_solo_clones_are_never_built_on_the_dsp_worker(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Clicks and loaded settings build the preview clones on their own thread."""
+        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        feeder = LiveAudioFeeder(h)
+        builds = ThreadSpy()
+        gate, aec = LiveUpdateTestConstants.GATE_ID, LiveUpdateTestConstants.AEC_ID
+        try:
+            assert h.m_engine.m_start().m_is_ok()
+            feeder.m_start()
+            builds.m_install(monkeypatch, AudioNode, "__init__")
+            code, _ = h.m_request_json(
+                "POST",
+                LiveUpdateTestConstants.AUDITION_PATH,
+                LiveTopologyPayloads.c_Audition([gate]),
+            )
+            assert code == LiveUpdateTestConstants.HTTP_OK
+            built_by_click = len(builds.m_thread_names)
+            _, resp = h.m_request_json("GET", LiveUpdateTestConstants.SETTINGS_PATH)
+            doc = resp["data"][ApiResponseKeys.SETTINGS]
+            wanted = AuditionSelection.s_FromNodeIds([aec])
+            doc[SettingsJsonKeys.GRAPH][SettingsJsonKeys.AUDITION] = wanted.m_to_dict()
+            code, _ = h.m_request_json(
+                "PUT",
+                LiveUpdateTestConstants.SETTINGS_PATH,
+                {ApiResponseKeys.SETTINGS: doc},
+            )
+            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert h.m_pipeline.m_get_audition_selection() == wanted
+            blocks = h.m_engine.m_get_blocks_processed()
+            deadline = time.monotonic() + LiveUpdateTestConstants.BLOCK_WAIT_S
+            while (
+                h.m_engine.m_get_blocks_processed() < blocks + 5 and time.monotonic() < deadline
+            ):
+                time.sleep(LiveUpdateTestConstants.FEED_SLEEP_S)
+            assert h.m_engine.m_get_blocks_processed() >= blocks + 5
+            assert 0 < built_by_click < len(builds.m_thread_names)
+            assert AudioEngineConstants.WORKER_THREAD_NAME not in builds.m_thread_names
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
         except Exception:
             raise

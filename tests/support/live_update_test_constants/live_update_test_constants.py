@@ -15,6 +15,7 @@ class LiveUpdateTestConstants:
     LIMITER_STRESS_S: float = 2.5
     AEC_STRESS_S: float = 1.5
     JOIN_S: float = 3.0
+    BLOCK_WAIT_S: float = 20.0
     LIMITER_SEQUENCE: tuple[dict[str, object], ...] = (
         {"lookahead": 0.5},
         {"lookahead": 5.0},

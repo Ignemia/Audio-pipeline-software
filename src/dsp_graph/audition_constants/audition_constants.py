@@ -14,6 +14,9 @@ class AuditionConstants:
     KEY_LABEL: str = "label"
     MIN_MULTI_NODES: int = 2
     MSG_AUDITION_UPDATED: str = "Audition selection updated"
+    MSG_AUDITION_NOT_READY: str = (
+        "The preview could not be prepared; the monitor still plays the previous selection"
+    )
     MSG_INVALID_AUDITION_MODE: str = (
         "Invalid audition mode; expected one of: output, input, solo, multi"
     )

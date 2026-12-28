@@ -1,5 +1,7 @@
 """Applies a UserSettingsDocument onto live discovery, graph, pipeline, and engine services."""
 
+from collections.abc import Callable
+
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -156,10 +158,12 @@ class SettingsRuntimeHydrator:
         finally:
             pass
 
-    def __m_apply_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
+    def __m_apply_audition_selection(
+        self, select: Callable[[], ServiceResult[bool]]
+    ) -> ServiceResult[bool]:
         """Switch audition target and reset every shadow clone (runs on the DSP worker)."""
         try:
-            select_res = self.__m_pipeline.m_set_audition_selection(selection)
+            select_res = select()
             reset_ok = self.__m_pipeline.m_get_shadow_pool().m_reset_all()
             return ServiceResult.s_Ok(select_res.m_is_ok() and reset_ok)
         except Exception as exc:
@@ -245,9 +249,12 @@ class SettingsRuntimeHydrator:
                 selection = AuditionSelection.s_FromNodeIds(valid_aud_ids)
             else:
                 selection = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
-            audition_res = self.m_executor.m_execute(
-                lambda: self.__m_apply_audition_selection(selection),
-                timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+            audition_res = self.__m_pipeline.m_switch_audition(
+                selection,
+                lambda select: self.m_executor.m_execute(
+                    lambda: self.__m_apply_audition_selection(select),
+                    timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+                ),
             )
             if audition_res.m_is_err():
                 nodes_applied = False
