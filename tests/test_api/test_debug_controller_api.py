@@ -49,9 +49,9 @@ class TestDebugControllerApi:
                 options=options,
                 capture=capture if telemetry else None,
                 trace=trace if telemetry else None,
-                known_taps=lambda: frozenset({"input", "gate", "output"}),
-                sample_rate=lambda: 48000,
-                context=lambda: {"unit": "test"},
+                list_known_taps=lambda: frozenset({"input", "gate", "output"}),
+                get_sample_rate=lambda: 48000,
+                describe_context=lambda: {"unit": "test"},
                 guard=guard,
             ).m_register_routes(router)
             server = HttpControlServerService(

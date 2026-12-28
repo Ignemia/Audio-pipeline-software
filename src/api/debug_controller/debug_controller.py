@@ -30,9 +30,9 @@ class DebugController(BaseApiController):
         options: DiagnosticsOptions,
         capture: DebugSampleCaptureService | None,
         trace: TelemetryTraceRecorder | None,
-        known_taps: Callable[[], frozenset[str]],
-        sample_rate: Callable[[], int],
-        context: Callable[[], dict[str, Any]],
+        list_known_taps: Callable[[], frozenset[str]],
+        get_sample_rate: Callable[[], int],
+        describe_context: Callable[[], dict[str, Any]],
         guard: HostOriginGuard | None = None,
     ) -> None:
         """Bind the probe services and the providers used to describe a capture."""
@@ -40,9 +40,9 @@ class DebugController(BaseApiController):
             self.__m_options: DiagnosticsOptions = options
             self.__m_capture: DebugSampleCaptureService | None = capture
             self.__m_trace: TelemetryTraceRecorder | None = trace
-            self.__m_known_taps: Callable[[], frozenset[str]] = known_taps
-            self.__m_sample_rate: Callable[[], int] = sample_rate
-            self.__m_context: Callable[[], dict[str, Any]] = context
+            self.__m_list_known_taps: Callable[[], frozenset[str]] = list_known_taps
+            self.__m_get_sample_rate: Callable[[], int] = get_sample_rate
+            self.__m_describe_context: Callable[[], dict[str, Any]] = describe_context
             self.__m_guard: HostOriginGuard | None = guard
         except Exception:
             raise
@@ -208,9 +208,9 @@ class DebugController(BaseApiController):
                 taps,
                 seconds,
                 label if isinstance(label, str) else "",
-                self.__m_known_taps(),
-                self.__m_sample_rate(),
-                self.__m_context(),
+                self.__m_list_known_taps(),
+                self.__m_get_sample_rate(),
+                self.__m_describe_context(),
             )
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:

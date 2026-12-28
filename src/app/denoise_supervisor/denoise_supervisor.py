@@ -50,8 +50,8 @@ class DenoiseSupervisor:
                 detector=RunningGameDetector(),
                 policy=GameWarningPolicy(),
                 window=GameWarningWindow(),
-                engine=buttons.m_get_engine_beside_games,
-                enabled=buttons.m_is_warning_enabled,
+                get_engine=buttons.m_get_engine_beside_games,
+                is_warning_enabled=buttons.m_is_warning_enabled,
                 disable_warning=buttons.m_disable_warning,
                 use_smaller_model=buttons.m_use_smaller_model,
             )

@@ -69,7 +69,7 @@ class TestTelemetryTraceRecorder:
         try:
             source = FakeTelemetrySource(fresh=True)
             rec = TelemetryTraceRecorder(
-                source, tmp_path, extra=lambda: {"cpu_pct": 12.5, "gc_pauses": 1}
+                source, tmp_path, read_load=lambda: {"cpu_pct": 12.5, "gc_pauses": 1}
             )
             assert rec.m_poll_once(1_000)
             trace = rec.m_get_trace_path()

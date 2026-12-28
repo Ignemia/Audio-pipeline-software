@@ -66,8 +66,8 @@ class TestGameWarning:
                 detector=RunningGameDetector(probe=lambda: self.m_game),
                 policy=GameWarningPolicy(),
                 window=self.m_window,
-                engine=lambda: self.m_engine,
-                enabled=lambda: self.m_enabled,
+                get_engine=lambda: self.m_engine,
+                is_warning_enabled=lambda: self.m_enabled,
                 disable_warning=self.m_disable,
                 use_smaller_model=self.m_use_smaller,
             )

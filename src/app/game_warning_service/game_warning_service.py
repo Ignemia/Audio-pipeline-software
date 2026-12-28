@@ -18,8 +18,8 @@ class GameWarningService:
         detector: RunningGameDetector,
         policy: GameWarningPolicy,
         window: IGameWarningWindow,
-        engine: Callable[[], DenoiseEngineId | None],
-        enabled: Callable[[], bool],
+        get_engine: Callable[[], DenoiseEngineId | None],
+        is_warning_enabled: Callable[[], bool],
         disable_warning: Callable[[], bool],
         use_smaller_model: Callable[[], bool],
     ) -> None:
@@ -28,8 +28,8 @@ class GameWarningService:
             self.__m_detector: RunningGameDetector = detector
             self.__m_policy: GameWarningPolicy = policy
             self.__m_window: IGameWarningWindow = window
-            self.__m_engine: Callable[[], DenoiseEngineId | None] = engine
-            self.__m_enabled: Callable[[], bool] = enabled
+            self.__m_get_engine: Callable[[], DenoiseEngineId | None] = get_engine
+            self.__m_is_warning_enabled: Callable[[], bool] = is_warning_enabled
             self.__m_actions: dict[GameWarningAction, Callable[[], bool]] = {
                 GameWarningAction.NEVER_AGAIN: disable_warning,
                 GameWarningAction.SMALLER_MODEL: use_smaller_model,
@@ -48,7 +48,8 @@ class GameWarningService:
             if state == GameSessionState.NONE:
                 self.m_close()
                 return False
-            if not self.__m_policy.m_should_warn(state, self.__m_engine(), self.__m_enabled()):
+            engine, enabled = self.__m_get_engine(), self.__m_is_warning_enabled()
+            if not self.__m_policy.m_should_warn(state, engine, enabled):
                 return False
             with self.__m_lock:
                 self.__m_open = True

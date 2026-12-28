@@ -53,8 +53,8 @@ class TestDenoiseSupervisor:
                 detector=RunningGameDetector(probe=lambda: False),
                 policy=GameWarningPolicy(),
                 window=FakeGameWarningWindow(),
-                engine=lambda: None,
-                enabled=lambda: True,
+                get_engine=lambda: None,
+                is_warning_enabled=lambda: True,
                 disable_warning=lambda: True,
                 use_smaller_model=lambda: True,
             )

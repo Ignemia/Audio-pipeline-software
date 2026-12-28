@@ -93,14 +93,14 @@ class DiagnosticsBootstrapper:
     def m_attach_engine(
         self,
         view: IEngineStatusView,
-        output_status: Callable[[], dict[str, Any]] | None = None,
-        device_facts: Callable[[], dict[str, Any]] | None = None,
+        read_output_status: Callable[[], dict[str, Any]] | None = None,
+        read_device_facts: Callable[[], dict[str, Any]] | None = None,
     ) -> bool:
         """Create the engine status probe (always on, it only logs through RuntimeLog)."""
         try:
             self.__m_probe = EngineStatusProbe(view, drain=self.__m_drain)
-            self.__m_probe.m_set_output_status(output_status)
-            self.__m_probe.m_set_facts_provider(device_facts)
+            self.__m_probe.m_set_output_status(read_output_status)
+            self.__m_probe.m_set_facts_provider(read_device_facts)
             self.__m_probe.m_set_load_probe(self.__m_load)
             return True
         except Exception:
@@ -167,8 +167,8 @@ class DiagnosticsBootstrapper:
         self,
         telemetry: ITelemetryPacketSource,
         pipeline: AudioPipelineService,
-        context: Callable[[], dict[str, Any]],
-        sample_rate: Callable[[], int],
+        describe_context: Callable[[], dict[str, Any]],
+        get_sample_rate: Callable[[], int],
         router: ApiRouter,
         guard: HostOriginGuard | None,
     ) -> bool:
@@ -191,7 +191,7 @@ class DiagnosticsBootstrapper:
                     self.__m_trace = TelemetryTraceRecorder(
                         telemetry,
                         root / DiagnosticsConstants.TELEMETRY_SUBDIR,
-                        extra=self.__m_load.m_get_last,
+                        read_load=self.__m_load.m_get_last,
                     )
                     self.__m_capture = DebugSampleCaptureService(
                         root / DiagnosticsConstants.SAMPLES_SUBDIR, Float32WavFileWriter.s_Write
@@ -208,7 +208,7 @@ class DiagnosticsBootstrapper:
                         root=str(root),
                     )
 
-            def known_taps() -> frozenset[str]:
+            def list_known_taps() -> frozenset[str]:
                 """Return node ids of the active master chain."""
                 try:
                     plan = pipeline.m_get_graph().m_get_active_plan()
@@ -222,9 +222,9 @@ class DiagnosticsBootstrapper:
                 options=self.__m_diag,
                 capture=self.__m_capture,
                 trace=self.__m_trace,
-                known_taps=known_taps,
-                sample_rate=sample_rate,
-                context=context,
+                list_known_taps=list_known_taps,
+                get_sample_rate=get_sample_rate,
+                describe_context=describe_context,
                 guard=guard,
             ).m_register_routes(router)
         except Exception:

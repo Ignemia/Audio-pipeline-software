@@ -29,13 +29,13 @@ class TelemetryTraceRecorder:
         rate_hz: float = DiagnosticsConstants.TRACE_RATE_HZ,
         max_bytes: int = DiagnosticsConstants.TRACE_MAX_BYTES,
         recent_capacity: int = DiagnosticsConstants.TRACE_RECENT_CAPACITY,
-        extra: Callable[[], dict[str, Any]] | None = None,
+        read_load: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         """Bind the packet source and output directory; no file is created until the first line."""
         try:
             self.__m_source: ITelemetryPacketSource = source
             self.__m_dir: Path = trace_dir
-            self.__m_extra: Callable[[], dict[str, Any]] | None = extra
+            self.__m_read_load: Callable[[], dict[str, Any]] | None = read_load
             self.__m_period_s: float = 1.0 / max(0.1, rate_hz)
             self.__m_max_bytes: int = max(1, max_bytes)
             self.__m_recent: deque[dict[str, Any]] = deque(maxlen=max(1, recent_capacity))
@@ -67,9 +67,9 @@ class TelemetryTraceRecorder:
                 "mono_ns": now_ns,
                 "data": packet.m_to_dict(),
             }
-            extra = self.__m_extra() if self.__m_extra is not None else {}
-            if extra:
-                record["load"] = extra
+            load = self.__m_read_load() if self.__m_read_load is not None else {}
+            if load:
+                record["load"] = load
             with self.__m_lock:
                 self.__m_recent.append(record)
             self.__m_write_line(record)
