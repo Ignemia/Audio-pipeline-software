@@ -2,14 +2,6 @@
 
 The AGPL licence of Simply Voice does not replace the licences below. Each part keeps its own.
 
-## Bundled models (`assets/models/`)
-
-| Model | Licence | Text | Source |
-|---|---|---|---|
-| DPDFNet-2, DPDFNet-8 (48 kHz HR) | Apache-2.0 | `LICENSE-dpdfnet2`, `LICENSE-dpdfnet8` | https://github.com/ceva-ip/DPDFNet |
-| FastEnhancer-S, FastEnhancer-M | MIT, Copyright (c) 2025 AHN Sung Hwan | `LICENSE-fastenhancer_s`, `LICENSE-fastenhancer_m` | https://github.com/aask1357/fastenhancer |
-| Silero VAD | MIT, Copyright (c) 2020-present Silero Team | `LICENSE-silero-vad` | https://github.com/snakers4/silero-vad |
-
 ## Bundled fonts (`frontend/webapp/public/RobotoMono-OFL.txt`, shipped to `frontend/webapp/dist/RobotoMono-OFL.txt`)
 
 | Font | Licence | Text | Source |
@@ -41,7 +33,31 @@ Their licence files are part of each installed package.
 | sounddevice (and the PortAudio library it loads) | MIT |
 | ONNX Runtime | MIT |
 | DirectML, shipped inside `onnxruntime-directml` | Microsoft software licence terms (not open source) |
-| Vue, axios, lodash-es (built into the web pages) | MIT |
+| Vue (built into the web app and the documentation pages) | MIT |
+| axios, lodash-es (built into the documentation pages only) | MIT |
+
+## Training tools (only from `requirements-training.txt`)
+
+The app does not install or load them; they train the project's own speech detector.
+
+| Package | Licence |
+|---|---|
+| PyTorch, torchaudio | BSD-style |
+| ONNX | Apache-2.0 |
+| ONNX Script | MIT |
+| silero-vad | MIT |
+| webrtcvad-wheels (and the WebRTC code inside it) | MIT, BSD-3-Clause |
+| soundfile | BSD-3-Clause |
+
+## Downloaded models (`assets/models/`)
+
+Setup or the app downloads them, with their licence texts. None of them is part of this repository.
+
+| Model | Licence | Text | Source |
+|---|---|---|---|
+| DPDFNet-2, DPDFNet-8 (48 kHz HR) | Apache-2.0 | `LICENSE-dpdfnet2`, `LICENSE-dpdfnet8` | https://github.com/ceva-ip/DPDFNet |
+| FastEnhancer-S, FastEnhancer-M | MIT, Copyright (c) 2025 AHN Sung Hwan | `LICENSE-fastenhancer_s`, `LICENSE-fastenhancer_m` | https://github.com/aask1357/fastenhancer |
+| Silero VAD | MIT, Copyright (c) 2020-present Silero Team | `LICENSE-silero-vad` | https://github.com/snakers4/silero-vad |
 
 ## Optional downloads (only when you run the install command)
 

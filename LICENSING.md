@@ -54,5 +54,5 @@ Versions published before 2026-12-24 declared "Apache-2.0 OR MIT". Those copies 
 
 ## Third-party parts
 
-Bundled models, libraries and optional downloads keep their own licences:
+Downloaded models, libraries and optional downloads keep their own licences:
 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
