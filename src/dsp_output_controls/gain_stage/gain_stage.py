@@ -149,14 +149,14 @@ class GainStage(ILevelStage):
         """Validate and apply smoothing time constant; return parsed value."""
         try:
             parsed = self.m_validate_smooth_ms(value)
-            ms_val = parsed.m_get_data()
-            if parsed.m_is_err() or ms_val is None:
+            smooth_ms = parsed.m_get_data()
+            if parsed.m_is_err() or smooth_ms is None:
                 return ServiceResult.s_Err(
                     parsed.m_get_message(), code=parsed.m_get_code()
                 )
-            self.__m_smooth_ms = ms_val
-            self.__m_smoother.m_configure(sample_rate=self.__m_sample_rate, smooth_ms=ms_val)
-            return ServiceResult.s_Ok(ms_val)
+            self.__m_smooth_ms = smooth_ms
+            self.__m_smoother.m_configure(sample_rate=self.__m_sample_rate, smooth_ms=smooth_ms)
+            return ServiceResult.s_Ok(smooth_ms)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -212,14 +212,15 @@ class GainStage(ILevelStage):
         finally:
             pass
 
-    def m_process_inplace(self, buf: np.ndarray, n: int) -> bool:
-        """Multiply buf[:n] by the smoothed gain ramp."""
+    def m_process_inplace(self, audio_buffer: np.ndarray, sample_count: int) -> bool:
+        """Multiply audio_buffer[:sample_count] by the smoothed gain ramp."""
         try:
-            if buf is None or n <= 0:
-                return n == 0
-            self.__m_ramp = ScratchBuffer.s_Ensure(self.__m_ramp, n, DspConstants.UNITY)
-            self.__m_smoother.m_fill_ramp(self.__m_ramp, n)
-            np.multiply(buf[:n], self.__m_ramp[:n], out=buf[:n])
+            if audio_buffer is None or sample_count <= 0:
+                return sample_count == 0
+            self.__m_ramp = ScratchBuffer.s_Ensure(self.__m_ramp, sample_count, DspConstants.UNITY)
+            self.__m_smoother.m_fill_ramp(self.__m_ramp, sample_count)
+            block = audio_buffer[:sample_count]
+            np.multiply(block, self.__m_ramp[:sample_count], out=block)
             self.__m_has_processed = True
             return True
         except Exception:

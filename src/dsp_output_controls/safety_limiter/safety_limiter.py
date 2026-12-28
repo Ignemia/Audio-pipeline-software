@@ -250,11 +250,9 @@ class SafetyLimiter(ILevelStage):
         finally:
             pass
 
-    def m_process_inplace(self, buf: np.ndarray, n: int) -> bool:
-        """Run 4-stage zero-overshoot brickwall limiting over buf[:n] (ILevelStage override)."""
+    def m_process_inplace(self, audio_buffer: np.ndarray, sample_count: int) -> bool:
+        """Run 4-stage zero-overshoot brickwall limiting over audio_buffer[:sample_count]."""
         try:
-            audio_buffer = buf
-            sample_count = n
             if sample_count == 0:
                 return True
             if audio_buffer is None or sample_count < 0 or audio_buffer.shape[0] < sample_count:

@@ -122,11 +122,11 @@ class CeilingCap(ILevelStage):
         finally:
             pass
 
-    def m_set_smooth_ms(self, ms: float) -> bool:
+    def m_set_smooth_ms(self, smooth_ms: float) -> bool:
         """Apply validated smoothing time constant."""
         try:
-            self.__m_smooth_ms = ms
-            self.__m_smoother.m_configure(sample_rate=self.__m_sample_rate, smooth_ms=ms)
+            self.__m_smooth_ms = smooth_ms
+            self.__m_smoother.m_configure(sample_rate=self.__m_sample_rate, smooth_ms=smooth_ms)
             return True
         except Exception:
             return False
@@ -183,30 +183,36 @@ class CeilingCap(ILevelStage):
         finally:
             pass
 
-    def m_process_inplace(self, buf: np.ndarray, n: int) -> bool:
-        """Count limit and cap hits, then clip buf[:n] to smoothed ceiling."""
+    def m_process_inplace(self, audio_buffer: np.ndarray, sample_count: int) -> bool:
+        """Count limit and cap hits, then clip audio_buffer[:sample_count] to smoothed ceiling."""
         try:
-            if buf is None or n <= 0:
-                return n == 0
+            if audio_buffer is None or sample_count <= 0:
+                return sample_count == 0
             self.__m_cap_ramp = ScratchBuffer.s_Ensure(
-                self.__m_cap_ramp, n, DspConstants.UNITY
+                self.__m_cap_ramp, sample_count, DspConstants.UNITY
             )
-            self.__m_abs_scratch = ScratchBuffer.s_Ensure(self.__m_abs_scratch, n)
-            self.__m_smoother.m_fill_ramp(self.__m_cap_ramp, n)
+            self.__m_abs_scratch = ScratchBuffer.s_Ensure(self.__m_abs_scratch, sample_count)
+            self.__m_smoother.m_fill_ramp(self.__m_cap_ramp, sample_count)
             np.minimum(
-                self.__m_cap_ramp[:n],
+                self.__m_cap_ramp[:sample_count],
                 np.float32(LevelStageConstants.SAFETY_LIMIT),
-                out=self.__m_cap_ramp[:n],
+                out=self.__m_cap_ramp[:sample_count],
             )
-            np.abs(buf[:n], out=self.__m_abs_scratch[:n])
+            np.abs(audio_buffer[:sample_count], out=self.__m_abs_scratch[:sample_count])
             self.__m_last_clip_hits = int(
-                np.count_nonzero(self.__m_abs_scratch[:n] > LevelStageConstants.SAFETY_LIMIT)
+                np.count_nonzero(
+                    self.__m_abs_scratch[:sample_count] > LevelStageConstants.SAFETY_LIMIT
+                )
             )
             self.__m_last_cap_hits = int(
-                np.count_nonzero(self.__m_abs_scratch[:n] > self.__m_cap_ramp[:n])
+                np.count_nonzero(
+                    self.__m_abs_scratch[:sample_count] > self.__m_cap_ramp[:sample_count]
+                )
             )
             self.__m_clipped_total += self.__m_last_clip_hits
-            np.clip(buf[:n], -self.__m_cap_ramp[:n], self.__m_cap_ramp[:n], out=buf[:n])
+            cap_ramp = self.__m_cap_ramp[:sample_count]
+            block = audio_buffer[:sample_count]
+            np.clip(block, -cap_ramp, cap_ramp, out=block)
             self.__m_has_processed = True
             return True
         except Exception:

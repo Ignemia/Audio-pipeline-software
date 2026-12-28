@@ -29,12 +29,12 @@ class LimiterScratchBank:
         finally:
             pass
 
-    def m_ensure(self, n: int) -> bool:
-        """Grow all scratch arrays when n exceeds current allocation."""
+    def m_ensure(self, sample_count: int) -> bool:
+        """Grow all scratch arrays when sample_count exceeds current allocation."""
         try:
-            if n <= self.m_sanitized_buf.shape[0]:
+            if sample_count <= self.m_sanitized_buf.shape[0]:
                 return True
-            capacity = max(n, self.__m_capacity)
+            capacity = max(sample_count, self.__m_capacity)
             self.m_sanitized_buf = ScratchBuffer.s_Ensure(self.m_sanitized_buf, capacity, fill=0.0)
             self.m_delayed_buf = ScratchBuffer.s_Ensure(self.m_delayed_buf, capacity, fill=0.0)
             self.m_peak_buf = ScratchBuffer.s_Ensure(self.m_peak_buf, capacity, fill=0.0)
