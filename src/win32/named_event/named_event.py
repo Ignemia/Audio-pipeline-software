@@ -1,4 +1,4 @@
-"""A Windows event that two processes share by name."""
+"""A Windows event: shared by two processes by name, or private without one."""
 
 import ctypes
 import sys
@@ -6,7 +6,7 @@ from typing import Any
 
 
 class NamedEvent:
-    """Auto-reset event; closed when it has no name, on other systems and after m_close."""
+    """Auto-reset event; closed on other systems, after m_close and when there is none to open."""
 
     ACCESS_ALL: int = 0x001F0003
     WAIT_SIGNALLED: int = 0
@@ -14,11 +14,11 @@ class NamedEvent:
     INFINITE: int = 0xFFFFFFFF
 
     def __init__(self, name: str = "", create: bool = False) -> None:
-        """create makes the event; otherwise an existing one is opened."""
+        """create makes the event (unnamed without a name); else the named one is opened."""
         try:
             self.__m_kernel: Any = None
             self.__m_value: int | None = None
-            if sys.platform != "win32" or not name:
+            if sys.platform != "win32" or not (name or create):
                 return
             kernel = ctypes.WinDLL("kernel32", use_last_error=True)
             handle = ctypes.c_void_p
@@ -37,7 +37,7 @@ class NamedEvent:
             ]
             self.__m_kernel = kernel
             if create:
-                self.__m_value = kernel.CreateEventW(None, 0, 0, name)
+                self.__m_value = kernel.CreateEventW(None, 0, 0, name or None)
             else:
                 self.__m_value = kernel.OpenEventW(self.ACCESS_ALL, 0, name)
         except Exception as exc:
@@ -51,6 +51,15 @@ class NamedEvent:
             return bool(self.__m_value)
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_handle(self) -> int:
+        """Return the Windows handle for calls that signal the event; 0 when closed."""
+        try:
+            return self.__m_value or 0
+        except Exception:
+            return 0
         finally:
             pass
 

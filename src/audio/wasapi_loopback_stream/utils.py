@@ -1,6 +1,5 @@
 """COM format inspection, activation, and packet drain helpers for WasapiLoopbackStream."""
 
-import contextlib
 import ctypes
 import time
 
@@ -16,6 +15,7 @@ from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
 from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
 from src.dsp_core import DspBaseConstants, ServiceResult
+from src.win32 import NamedEvent
 
 
 def Audio_Parse_Wave_Format(fmt_ptr: ctypes.c_void_p) -> tuple[int, int, int, int, bool]:
@@ -84,20 +84,17 @@ def Audio_Init_Event_Or_Polling_Client(
             initial_client, ev_flags, WasapiLoopbackConstants.BUFFER_DURATION_HNS, fmt_ptr
         )
         if hr_init >= 0:
-            event_handle = ctypes.windll.kernel32.CreateEventW(None, False, False, None)
-            if event_handle:
+            wake_up = NamedEvent(create=True)
+            if wake_up.m_is_open():
                 hr_ev = WasapiComVtableCaller.s_CallHr(
                     initial_client,
                     WasapiLoopbackConstants.SLOT_AC_SET_EVENT_HANDLE,
                     [ctypes.c_void_p],
-                    [event_handle],
+                    [wake_up.m_get_handle()],
                 )
                 if hr_ev >= 0:
-                    return ServiceResult.s_Ok(
-                        LoopbackClientHandles(initial_client, ctypes.c_void_p(event_handle))
-                    )
-                with contextlib.suppress(Exception):
-                    ctypes.windll.kernel32.CloseHandle(event_handle)
+                    return ServiceResult.s_Ok(LoopbackClientHandles(initial_client, wake_up))
+                wake_up.m_close()
 
         WasapiComVtableCaller.s_ReleaseCom(initial_client)
         fallback_client = Audio_Activate_Audio_Client(dev_ptr)

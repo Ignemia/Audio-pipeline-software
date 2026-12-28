@@ -594,8 +594,8 @@ simply-voice/
     ├── common/                 # one class per directory (12): General helpers without audio: threads, files, downloads, tool commands
     │   atomic_file_writer, file_digest, file_digest_cache, json_number, node_id_normalizer, periodic_worker, preset_catalog, repository_root,
     │   service_action_cli, verified_file_fetcher, visible_command_runner, worker_thread
-    ├── win32/                  # one class per directory (11): Windows calls through ctypes; safe to import on every system
-    │   audio_thread_priority, com_guard_constants, com_method_caller, d3dkmt_open_adapter_struct,
+    ├── win32/                  # one class per directory (12): Windows calls through ctypes; safe to import on every system
+    │   audio_thread_priority, com_guard_constants, com_method_caller, com_task_memory, d3dkmt_open_adapter_struct,
     │   d3dkmt_query_adapter_struct, dxgi_adapter_desc_struct, graphics_kernel, guid_struct,
     │   named_event, process_handle, windows_com_apartment_scope
     ├── dsp_output_controls/    # one class per directory (12): level stages behind ILevelStage: gain, ceiling cap, headroom meter and safety limiter

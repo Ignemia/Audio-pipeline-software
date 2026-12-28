@@ -9,7 +9,7 @@ from src.audio.wasapi_prop_variant_struct import WasapiPropVariantStruct
 from src.audio.wasapi_property_key_struct import WasapiPropertyKeyStruct
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
 from src.dsp_core import DspBaseConstants
-from src.win32 import GuidStruct
+from src.win32 import ComTaskMemory, GuidStruct
 
 
 def Audio_Read_Device_Id(dev_ptr: ctypes.c_void_p) -> str:
@@ -28,9 +28,7 @@ def Audio_Read_Device_Id(dev_ptr: ctypes.c_void_p) -> str:
     except Exception:
         return ""
     finally:
-        if str_ptr.value:
-            with contextlib.suppress(Exception):
-                ctypes.windll.ole32.CoTaskMemFree(str_ptr)
+        ComTaskMemory.s_Free(str_ptr)
 
 
 def Audio_Read_Default_Render_Id(enum_ptr: ctypes.c_void_p) -> str:
@@ -143,7 +141,5 @@ def Audio_Probe_Mix_Format(dev_ptr: ctypes.c_void_p) -> tuple[int, int]:
             WasapiLoopbackConstants.FALLBACK_CHANNELS,
         )
     finally:
-        if fmt_ptr.value:
-            with contextlib.suppress(Exception):
-                ctypes.windll.ole32.CoTaskMemFree(fmt_ptr)
+        ComTaskMemory.s_Free(fmt_ptr)
         WasapiComVtableCaller.s_ReleaseCom(client_ptr)

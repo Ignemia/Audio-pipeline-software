@@ -9,6 +9,7 @@ from src.audio.wasapi_com_vtable_caller.utils import (
     Audio_Resolve_Device_Ptr,
 )
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.win32 import ComTaskMemory
 
 
 def Audio_Resolve_Render_Client(
@@ -66,6 +67,5 @@ def Audio_Resolve_Render_Client(
         WasapiComVtableCaller.s_ReleaseCom(client_ptr)
         return (None, None, 0)
     finally:
-        if fmt_ptr.value:
-            ctypes.windll.ole32.CoTaskMemFree(fmt_ptr)
+        ComTaskMemory.s_Free(fmt_ptr)
         WasapiComVtableCaller.s_ReleaseCom(dev_ptr)

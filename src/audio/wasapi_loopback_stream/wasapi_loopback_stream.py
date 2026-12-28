@@ -1,6 +1,5 @@
 """Concrete shared-mode WASAPI loopback capture stream with event wakeups and QPC timing."""
 
-import contextlib
 import ctypes
 import sys
 
@@ -21,7 +20,7 @@ from src.audio.wasapi_loopback_stream.utils import (
 )
 from src.audio.wasapi_silent_render_keeper import WasapiSilentRenderKeeper
 from src.dsp_core import DspBaseConstants, ServiceResult
-from src.win32 import WindowsComApartmentScope
+from src.win32 import ComTaskMemory, NamedEvent, WindowsComApartmentScope
 
 
 class WasapiLoopbackStream(ILoopbackStream):
@@ -39,7 +38,7 @@ class WasapiLoopbackStream(ILoopbackStream):
             self.__m_period_frames: int = 0
             self.__m_audio_client: ctypes.c_void_p | None = None
             self.__m_capture_client: ctypes.c_void_p | None = None
-            self.__m_event_handle: ctypes.c_void_p | None = None
+            self.__m_wake_up: NamedEvent | None = None
             self.__m_event_driven: bool = False
             self.__m_silent_keeper: WasapiSilentRenderKeeper | None = None
             self.__m_started: bool = False
@@ -51,14 +50,13 @@ class WasapiLoopbackStream(ILoopbackStream):
     def __m_close_event_handle(self) -> bool:
         """Close owned Win32 event handle safely if allocated."""
         try:
-            if self.__m_event_handle is not None and getattr(self.__m_event_handle, "value", None):
-                with contextlib.suppress(Exception):
-                    ctypes.windll.kernel32.CloseHandle(self.__m_event_handle)
-            self.__m_event_handle = None
+            if self.__m_wake_up is not None:
+                self.__m_wake_up.m_close()
+            self.__m_wake_up = None
             self.__m_event_driven = False
             return True
         except Exception:
-            self.__m_event_handle = None
+            self.__m_wake_up = None
             self.__m_event_driven = False
             return False
         finally:
@@ -122,8 +120,8 @@ class WasapiLoopbackStream(ILoopbackStream):
                         return ServiceResult.s_Err(init_res.m_get_message(), data=False)
 
                     self.__m_audio_client = handles.m_client
-                    self.__m_event_handle = handles.m_event_handle
-                    self.__m_event_driven = handles.m_event_handle is not None
+                    self.__m_wake_up = handles.m_event
+                    self.__m_event_driven = handles.m_event is not None
 
                     cap_ptr = WasapiAudioClient.s_GetService(
                         handles.m_client, WasapiLoopbackConstants.IID_IAUDIO_CAPTURE_CLIENT
@@ -136,9 +134,7 @@ class WasapiLoopbackStream(ILoopbackStream):
                     self.__m_capture_client = cap_ptr
                     return ServiceResult.s_Ok(True, WasapiLoopbackConstants.MSG_LOOPBACK_OPENED)
                 finally:
-                    if fmt_ptr.value:
-                        with contextlib.suppress(Exception):
-                            ctypes.windll.ole32.CoTaskMemFree(fmt_ptr)
+                    ComTaskMemory.s_Free(fmt_ptr)
                     WasapiComVtableCaller.s_ReleaseCom(dev_ptr)
                     WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
         except Exception as exc:
@@ -256,19 +252,9 @@ class WasapiLoopbackStream(ILoopbackStream):
     ) -> bool:
         """Wait for the next event-driven packet signal."""
         try:
-            if (
-                not self.__m_event_driven
-                or self.__m_event_handle is None
-                or not getattr(self.__m_event_handle, "value", None)
-            ):
+            if not self.__m_event_driven or self.__m_wake_up is None:
                 return False
-            wait_res = int(
-                ctypes.windll.kernel32.WaitForSingleObject(
-                    self.__m_event_handle,
-                    max(1, timeout_ms),
-                )
-            )
-            return wait_res == WasapiLoopbackConstants.WAIT_OBJECT_0
+            return self.__m_wake_up.m_wait(max(1, timeout_ms)) == NamedEvent.WAIT_SIGNALLED
         except Exception:
             return False
         finally:

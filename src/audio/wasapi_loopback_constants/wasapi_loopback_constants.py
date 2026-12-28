@@ -31,7 +31,6 @@ class WasapiLoopbackConstants:
     BUFFER_DURATION_HNS: int = 200_000
     SILENT_KEEPER_BUFFER_HNS: int = 400_000
     EVENT_WAIT_TIMEOUT_MS: int = 20
-    WAIT_OBJECT_0: int = 0
     DEFAULT_PERIOD_MS: float = 10.0
     MIN_PERIOD_FRAMES: int = 16
     HNS_PER_SEC: float = 10_000_000.0
