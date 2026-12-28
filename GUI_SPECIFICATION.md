@@ -250,7 +250,7 @@ While the bridge is offline (`bridge.online` is false) or has no telemetry yet, 
 `GET /api/state` returns `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}` (a node's circuit breaker auto-bypasses it after `8` consecutive failed blocks, and the limiter fails safe to a hard clamp instead of passing peaks through). `loadInitialState()` (`workstation/wsBridge.ts`) reads both keys and `refreshDspHealth()` reads them again every `DSP_HEALTH_POLL_MS = 5000` ms. `applyDspHealth()` stores them and `workstation/dspHealthSummary.ts` turns them into the status bar pill (`AppStatusBar.vue`) and the node badges (`PipelineCanvas.vue`, `NodeCard.vue`):
 - **Status bar text** (`#dsp-health-pill` with `#dsp-health-label`, coloured text in the status bar, no dot): `DSP Healthy` (`.ra-app-status__health.is-ok`, green), `DSP Faults: N` (`.is-warn`, amber, when `dsp_errors.count` > 0 but nothing is degraded; N is the total of contained node failures plus whole blocks dropped by an error no node contained) or `DSP Degraded (N)` (`.is-degraded`, red pulsing, counting auto-bypassed plus failing nodes), each carrying a multi-line tooltip with the affected node ids, consecutive worker errors, the DSP error total (`dsp_errors.count`) and `last_error`. Per-node state shows on the node badges (`RECOVERED` / `FAULT` / `AUTO-BYPASS`). Disabled nodes and nodes outside the active chain are never listed as bypassed or failing and show no badge; faults of the audition clones of the current selection are listed as `<node id> (audition)` and do not add to `dsp_errors.count`.
 - **Per-node canvas badges**: `.ra-node-fault-badge` on the affected `.ra-audio-node` header reading `AUTO-BYPASS` (breaker open), `FAULT` (failing now, breaker not yet tripped) or `RECOVERED`, with an amber (`.is-faulted`) or red-and-dimmed (`.is-fault-bypassed`) card outline and a `last_error` tooltip including the node's `total_failures`. Cards are drawn for `ALL_CANVAS_NODES`, with DOM ids from `toDomNodeId()`.
-- **Fail-safe**: `applyDspHealth(null, null)` on `file:` protocol or on a failed `/api/health` probe hides the pill and strips every badge, and so does a state reply without `dsp_health`, so a missing payload can never masquerade as a health verdict. A `GET /api/state` poll that fails keeps the last pill and badges.
+- **Fail-safe**: `applyDspHealth(null, null)` on a failed `/api/health` probe hides the pill and strips every badge, and so does a state reply without `dsp_health`, so a missing payload can never masquerade as a health verdict. A `GET /api/state` poll that fails keeps the last pill and badges.
 
 What remains open here is narrower: a hydration failure (`PUT /api/settings`, `POST /api/settings/reset` answering HTTP `500` with `hydration.nodes_applied = false` plus `warnings`) is still surfaced only as the generic `Settings sync error: …` / `Reset error: …` toast, and `hydration.warnings` is not displayed.
 
@@ -396,7 +396,7 @@ The **Monitor Output Target (Browser Web Audio)** dropdown on the Settings page 
 
 The **Local Settings Storage** strip at the foot of the Settings page (`#page-settings`) carries
 the settings-file surface. It shows the resolved `settings.json` path in `#settings-storage-path`
-(`"Not connected (Mockup Mode)"` offline) and three buttons in a `.ra-storage-card__actions` group (`SettingsStorageCard.vue`):
+(`"Not connected"` offline) and three buttons in a `.ra-storage-card__actions` group (`SettingsStorageCard.vue`):
 
 - **`↓ Export Settings`** (`#btn-export-settings`) — calls
   `exportSettings()` (`workstation/wsSettingsTransfer.ts`), which requests `GET /api/settings/export` and
@@ -417,7 +417,7 @@ the settings-file surface. It shows the resolved `settings.json` path in `#setti
 
 **Offline / unreachable backend:** while `bridge.online` is false, **both** new buttons are
 `disabled` and carry the `SettingsTransferConstants.OFFLINE_HINT` tooltip (Reset Defaults stays available, as
-before). The offline `file://` demo therefore never issues a doomed request and never fabricates a file.
+before). An offline page therefore never issues a doomed request and never fabricates a file.
 
 **Import report dialog** (`#import-report-modal`, `ImportReportModal.vue`, in the
 shared `.ra-modal-overlay` / `.ra-modal-window` scaffold — there is no second dialog framework):

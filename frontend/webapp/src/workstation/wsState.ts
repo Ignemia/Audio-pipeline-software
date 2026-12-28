@@ -61,7 +61,7 @@ export const ui = reactive({
   importReport: null as Record<string, unknown> | null,
   help: null as { key: string; anchor: { left: number; top: number; bottom: number } } | null,
   toast: { visible: false, message: '', variant: 'plain' as ToastVariant, link: null as ToastLink | null },
-  storagePath: 'Not connected (Mockup Mode)',
+  storagePath: 'Not connected',
 });
 
 export const bridge = reactive({

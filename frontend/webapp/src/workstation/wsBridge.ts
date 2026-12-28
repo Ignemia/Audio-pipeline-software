@@ -389,11 +389,6 @@ function startTelemetryTransport(): boolean {
 }
 
 export async function initBridge(): Promise<boolean> {
-  if (window.location.protocol === 'file:') {
-    setOfflineBadge('Mockup Mode');
-    applyDspHealth(null, null);
-    return false;
-  }
   bridge.isHydrating = true;
   try {
     const res = await apiCall('GET', '/api/health');
