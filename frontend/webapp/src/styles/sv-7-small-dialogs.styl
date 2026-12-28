@@ -32,7 +32,7 @@ $menu-lift-compact = 40px
   max-height: "min(325px, calc(100% - %s))" % $menu-lift-compact;
 }
 
-.ra-dropup-item, .ra-dropup-item.ra-in-canvas {
+.ra-dropup-item {
   flex: none;
   border-color: transparent;
   border-radius: var(--radius-card);
@@ -160,7 +160,6 @@ $menu-lift-compact = 40px
   border-color: var(--status-danger);
   background: var(--status-danger);
   box-shadow: none;
-  color: var(--text-on-tile);
 }
 
 .ra-vout-list {
@@ -269,10 +268,6 @@ $menu-lift-compact = 40px
 }
 
 // Messages let clicks through to what they cover; only their links can be clicked
-.ra-live-toast.is-visible {
-  pointer-events: none;
-}
-
 .ra-live-toast.is-visible a {
   pointer-events: auto;
 }
