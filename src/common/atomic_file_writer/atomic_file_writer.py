@@ -1,8 +1,9 @@
 """Write a file completely or not at all."""
 
 import os
-import tempfile
+import stat
 import time
+import uuid
 from pathlib import Path
 
 
@@ -37,23 +38,21 @@ class AtomicFileWriter:
 
         Whatever stops the write, also Ctrl+C or a lack of memory, the file beside the target goes.
 
-        temp names the file beside the target; without it the name is unique.
+        temp names the file beside the target; without it the name is unique. The new file gets
+        the permissions of the old one, else the ones every new file of the process gets.
         """
         staging = temp
         written: bool = False
         try:
             path = Path(target)
             path.parent.mkdir(parents=True, exist_ok=True)
-            if staging is None:
-                number, name = tempfile.mkstemp(
-                    prefix=AtomicFileWriter.TEMP_PREFIX, dir=str(path.parent)
-                )
-                os.close(number)
-                staging = Path(name)
+            if staging is None:  # not mkstemp: its files can be read by their owner only
+                staging = path.parent / f"{AtomicFileWriter.TEMP_PREFIX}{uuid.uuid4().hex}"
             with staging.open("wb") as handle:
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
+            AtomicFileWriter.s_KeepMode(path, staging)
             written = AtomicFileWriter.s_Replace(staging, path)
             return written
         except OSError:
@@ -61,6 +60,19 @@ class AtomicFileWriter:
         finally:
             if not written and staging is not None:
                 AtomicFileWriter.s_Remove(staging)
+
+    @staticmethod
+    def s_KeepMode(target: Path, staging: Path) -> bool:
+        """Linux and macOS: copy the permissions of the file that is about to be replaced."""
+        try:
+            if os.name == "nt" or not target.is_file():  # Windows: the folder decides
+                return False
+            os.chmod(staging, stat.S_IMODE(target.stat().st_mode))
+            return True
+        except OSError:
+            return False
+        finally:
+            pass
 
     @staticmethod
     def s_Remove(path: Path) -> bool:

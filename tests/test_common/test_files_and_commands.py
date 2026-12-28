@@ -127,6 +127,23 @@ class TestFilesAndCommands:
         finally:
             pass
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no permission bits")
+    def test_atomic_write_keeps_the_usual_permissions(self, tmp_path: Path) -> None:
+        """A new file is readable like any other one; a replaced file keeps its permissions."""
+        try:
+            plain = tmp_path / "plain.bin"
+            plain.write_bytes(PAYLOAD)
+            written = tmp_path / "written.bin"
+            AtomicFileWriter.s_Write(written, PAYLOAD)
+            assert written.stat().st_mode == plain.stat().st_mode
+            written.chmod(0o640)
+            AtomicFileWriter.s_Write(written, PAYLOAD)
+            assert written.stat().st_mode & 0o777 == 0o640
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def c_Refuse(source: Any, target: Any) -> bool:
         """Stand in for os.replace on a locked file."""
