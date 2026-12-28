@@ -72,7 +72,7 @@ class DenoiseEngineQualifier:
         """Return why the engine cannot be trusted, or an empty string."""
         reference: DenoiseEngine | None = None
         try:
-            processor = InferenceDeviceInfo.s_Processor(DenoiseConstants.NAME_THE_PROCESSOR)
+            processor = InferenceDeviceInfo.s_Processor()
             created = self.__m_factory.m_create(DenoiseEngineChoice(choice.m_engine_id, processor))
             reference = created.m_get_data()
             if created.m_is_err() or reference is None:

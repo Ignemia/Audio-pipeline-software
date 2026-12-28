@@ -34,10 +34,12 @@ class InferenceDeviceInfo:
             pass
 
     @staticmethod
-    def s_Processor(name: str = InferenceConstants.NAME_PROCESSOR) -> "InferenceDeviceInfo":
+    def s_Processor() -> "InferenceDeviceInfo":
         """Return the processor, which every computer has."""
         try:
-            return InferenceDeviceInfo(InferenceDevice.CPU, InferenceDeviceKey.CPU.value, name)
+            return InferenceDeviceInfo(
+                InferenceDevice.CPU, InferenceDeviceKey.CPU.value, InferenceConstants.NAME_PROCESSOR
+            )
         except Exception as exc:
             raise RuntimeError("Failed to describe the processor") from exc
         finally:
