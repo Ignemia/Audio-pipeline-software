@@ -883,7 +883,7 @@
     },
     {
       "id": "D3",
-      "text": "Default chain order is the user's decision (entries 20261208-002/003): input > gate > aec > hpf > speech_gate > limiter > comp > output; not re-litigated."
+      "text": "Default chain order is the user's decision (entries 20261208-002/003): input > gate > aec > hpf > speech_gate > denoise > eq > limiter > comp > output (denoise and eq were added later); not re-litigated."
     },
     {
       "id": "D4",

@@ -5,7 +5,7 @@
   "version": "2.2",
   "status": "done",
   "title": "Butterworth & Variable-Q High-Pass Filter (hpf)",
-  "summary": "Zero-latency float64 high-pass node at chain rank 4 (gate -> hpf -> comp). Butterworth 6/12/18/24 dB/oct with exact -3.01 dB at f_c, dominant-stage Q law (|H(f_c)| = Q_eff), 32-sample log2-cutoff/Q coefficient ramp and a 20 ms warm-to-cold slope crossfade with a pending latch. Unlocked in --test-env.",
+  "summary": "Zero-latency float64 high-pass node at chain rank 3 (between aec and speech_gate). Butterworth 6/12/18/24 dB/oct with exact -3.01 dB at f_c, dominant-stage Q law (|H(f_c)| = Q_eff), 32-sample log2-cutoff/Q coefficient ramp and a 20 ms warm-to-cold slope crossfade with a pending latch. Unlocked in --test-env.",
   "source_md": "docs/plans/m10_high_pass_filter_plan.md",
   "research": [
     {
@@ -871,7 +871,7 @@
       "src": "DefaultNodeCatalog",
       "dst": "HighPassFilterNode",
       "kind": "uses",
-      "label": "rank 4"
+      "label": "rank 3"
     },
     {
       "src": "SettingsValueDomainConstants",
@@ -1543,7 +1543,7 @@
     },
     {
       "id": "O2",
-      "text": "No settings schema bump; hpf already holds rank 4."
+      "text": "No settings schema bump; hpf already holds rank 3."
     },
     {
       "id": "O3",
