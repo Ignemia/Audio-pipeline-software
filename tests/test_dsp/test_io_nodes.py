@@ -5,14 +5,14 @@ import math
 import numpy as np
 
 from src.dsp_core import NodeImplementationStatus, StatusCode
-from src.dsp_nodes.io_common import IoNodeTelemetryKeys
+from src.dsp_nodes.io_common import IoNodeConstants, IoNodeTelemetryKeys, IoPresetCatalog
 from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.passthrough import PassthroughAudioNode, PassthroughConstants
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
 class TestIoNodes:
-    """Verifies DC removal, digital trim, smoothing, 180 deg phase invert, outputCap, & meters.
-    """
+    """Verifies DC removal, digital trim, smoothing, 180 deg phase invert, outputCap, & meters."""
 
     def test_mic_input_trim_dc_blocker_phase_invert_and_reset(self) -> None:
         """Verify MicInput validation, gain scaling, phase invert, DC blocker, and bypass."""
@@ -120,6 +120,38 @@ class TestIoNodes:
             clone_out.m_sync_from(primary_out)
             assert clone_out.m_get_gain_stage().m_has_processed_block() is True
             assert clone_out.m_get_gain_stage().m_get_current_linear() > 0.75
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_io_presets_are_accepted_by_their_nodes(self) -> None:
+        """Verify all I/O presets apply cleanly to MicInputNode and VirtualOutputNode."""
+        try:
+            mic = MicInputNode(sample_rate=48000)
+            out = VirtualOutputNode(sample_rate=48000)
+            for params in IoPresetCatalog.INPUT_PRESETS.values():
+                assert all(mic.m_set_parameter(k, v).m_is_ok() for k, v in params.items())
+            for params in IoPresetCatalog.OUTPUT_PRESETS.values():
+                assert all(out.m_set_parameter(k, v).m_is_ok() for k, v in params.items())
+            assert IoNodeConstants.MIN_GAIN_DB < 0.0 < IoNodeConstants.MAX_GAIN_DB
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_passthrough_param_names_and_ranges(self) -> None:
+        """Verify PassthroughAudioNode parameter range and type validation."""
+        try:
+            node = PassthroughAudioNode("comp", "Comp", sample_rate=48000)
+            assert node.m_set_parameter(
+                PassthroughConstants.PARAM_GAIN_DB, PassthroughConstants.MAX_GAIN_DB
+            ).m_is_ok()
+            assert node.m_set_parameter(
+                PassthroughConstants.PARAM_GAIN_DB, PassthroughConstants.MAX_GAIN_DB + 1.0
+            ).m_is_err()
+            assert node.m_set_parameter(PassthroughConstants.PARAM_PHASE_INVERT, "yes").m_is_err()
+            assert node.m_set_parameter(PassthroughConstants.PARAM_OUTPUT_CAP_DB, 5.0).m_is_err()
         except Exception:
             raise
         finally:
