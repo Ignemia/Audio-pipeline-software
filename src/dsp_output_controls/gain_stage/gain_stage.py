@@ -97,7 +97,8 @@ class GainStage(ILevelStage):
                     parsed.m_get_message(), code=parsed.m_get_code()
                 )
             self.__m_gain_db = numeric
-            self.__m_level.m_set_target(self.__m_effective_target())
+            if not self.__m_level.m_set_target(self.__m_effective_target()):
+                return ServiceResult.s_Err(LevelStageConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(numeric)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -108,8 +109,7 @@ class GainStage(ILevelStage):
         """Apply polarity inversion."""
         try:
             self.__m_invert = flag
-            self.__m_level.m_set_target(self.__m_effective_target())
-            return True
+            return self.__m_level.m_set_target(self.__m_effective_target())
         except Exception:
             return False
         finally:

@@ -134,10 +134,10 @@ class AudioNode(ABC):
                 return validation
             self.__m_batch_depth += 1
             entered_batch = True
-            if enabled is not None:
-                self.m_set_enabled(enabled)
-            if mode is not None:
-                self.m_set_config_mode(mode)
+            if enabled is not None and not self.m_set_enabled(enabled):
+                return ServiceResult.s_Err(AudioNodeConstants.MSG_ENABLE_REFUSED, data=False)
+            if mode is not None and not self.m_set_config_mode(mode):
+                return ServiceResult.s_Err(AudioNodeConstants.MSG_MODE_REFUSED, data=False)
             for key, val in params.items():
                 res = self.m_set_parameter(key, val)
                 if res.m_is_err():
@@ -294,18 +294,16 @@ class AudioNode(ABC):
                 or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
             ):
                 return ServiceResult.s_Err(
-                    AudioNodeConstants.MSG_SAMPLE_RATE_OUT_OF_RANGE.format(
-                        rate=sample_rate,
-                        minimum=DspBaseConstants.MIN_SAMPLE_RATE,
-                        maximum=DspBaseConstants.MAX_SAMPLE_RATE,
-                    ),
+                    AudioNodeConstants.MSG_SAMPLE_RATE_OUT_OF_RANGE.format(rate=sample_rate),
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
             self.m_sample_rate = sample_rate
-            self.m_reset()
-            self.__m_bypass.m_configure(sample_rate)
+            cleared = self.m_reset()
+            configured = self.__m_bypass.m_configure(sample_rate)
             self.m_bump_param_version()
+            if not (cleared and configured):
+                return ServiceResult.s_Err(AudioNodeConstants.MSG_RESET_FAILED, data=False)
             return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_SAMPLE_RATE_UPDATED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)

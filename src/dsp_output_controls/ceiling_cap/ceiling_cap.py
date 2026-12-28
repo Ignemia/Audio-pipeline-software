@@ -96,7 +96,8 @@ class CeilingCap(ILevelStage):
                     parsed.m_get_message(), code=parsed.m_get_code()
                 )
             self.__m_cap_db = cap_db
-            self.__m_level.m_set_target(self.__m_target())
+            if not self.__m_level.m_set_target(self.__m_target()):
+                return ServiceResult.s_Err(LevelStageConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(cap_db)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))

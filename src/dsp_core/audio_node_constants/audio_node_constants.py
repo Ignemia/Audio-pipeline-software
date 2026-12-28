@@ -1,18 +1,24 @@
 """Messages that the node contract answers with."""
 
+from src.dsp_core.dsp_base_constants import DspBaseConstants
+
 
 class AudioNodeConstants:
     """Authoritative result messages of AudioNode and its parameter helpers."""
 
     MSG_BATCH_APPLIED: str = "Parameter batch applied"
     MSG_BATCH_FAILED: str = "Batch apply error: {error}"
+    MSG_ENABLE_REFUSED: str = "The node refused to switch on or off"
+    MSG_MODE_REFUSED: str = "The node refused the configuration mode"
+    MSG_RESET_FAILED: str = "Sample rate changed, but the node could not reset its state"
     MSG_BATCH_VALIDATED: str = "Parameter batch validated"
     MSG_PARAMS_NONE: str = "Params cannot be None"
     MSG_NO_SCHEMA: str = "Parameter '{name}' ({kind}) accepted without a validation schema"
     MSG_PARAMETER_NOT_FOUND: str = "Parameter '{name}' not found on node '{node_id}'"
     MSG_PARAMETER_UPDATED: str = "Parameter '{name}' updated"
     MSG_SAMPLE_RATE_OUT_OF_RANGE: str = (
-        "Sample rate {rate} Hz is outside supported range [{minimum}, {maximum}]"
+        "Sample rate {rate} Hz is outside supported range "
+        f"[{DspBaseConstants.MIN_SAMPLE_RATE}, {DspBaseConstants.MAX_SAMPLE_RATE}]"
     )
     MSG_SAMPLE_RATE_UPDATED: str = "Sample rate successfully updated"
     MSG_SNAPSHOT_RESTORED: str = "Parameter snapshot restored"

@@ -59,11 +59,16 @@ class SafetyLimiter(ILevelStage):
                 capacity,
             )
             self.__m_bank: LimiterScratchBank = LimiterScratchBank(capacity)
-            self.m_set_ceiling_db(ceiling_db)
-            self.m_set_release_ms(release_ms)
-            self.m_set_lookahead_ms(lookahead_ms)
-            self.m_set_hold_ms(hold_ms)
-            self.m_configure(sample_rate)
+            for result in (
+                self.m_set_ceiling_db(ceiling_db),
+                self.m_set_release_ms(release_ms),
+                self.m_set_lookahead_ms(lookahead_ms),
+                self.m_set_hold_ms(hold_ms),
+            ):
+                if result.m_is_err():
+                    raise ValueError(result.m_get_message())
+            if not self.m_configure(sample_rate):
+                raise ValueError(SafetyLimiterConstants.MSG_CONFIGURE_REFUSED)
         except Exception as exc:
             raise RuntimeError("Failed to initialize SafetyLimiter") from exc
         finally:
@@ -163,7 +168,8 @@ class SafetyLimiter(ILevelStage):
             if parsed.m_is_err() or ceiling_db is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             self.__m_ceiling_db = ceiling_db
-            self.__m_ceiling_level.m_set_target(ceiling_db)
+            if not self.__m_ceiling_level.m_set_target(ceiling_db):
+                return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(ceiling_db)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -178,7 +184,8 @@ class SafetyLimiter(ILevelStage):
             if parsed.m_is_err() or release_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             self.__m_release_ms = release_ms
-            self.__m_update_release_coeffs()
+            if not self.__m_update_release_coeffs():
+                return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(release_ms)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -193,7 +200,8 @@ class SafetyLimiter(ILevelStage):
             if parsed.m_is_err() or lookahead_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             self.__m_geom.m_lookahead_ms = lookahead_ms
-            self.__m_apply_geometry()
+            if not self.__m_apply_geometry():
+                return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(lookahead_ms)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -208,7 +216,8 @@ class SafetyLimiter(ILevelStage):
             if parsed.m_is_err() or hold_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             self.__m_geom.m_hold_ms = hold_ms
-            self.__m_apply_geometry()
+            if not self.__m_apply_geometry():
+                return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(hold_ms)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -226,7 +235,8 @@ class SafetyLimiter(ILevelStage):
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
             if enabled != self.__m_geom.m_true_peak:
                 self.__m_geom.m_true_peak = enabled
-                self.__m_apply_geometry()
+                if not self.__m_apply_geometry():
+                    return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(enabled)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -260,10 +270,13 @@ class SafetyLimiter(ILevelStage):
             ):
                 return False
             self.__m_sample_rate = sample_rate
-            self.__m_ceiling_level.m_configure(sample_rate, self.__m_ceiling_db)
-            self.__m_update_release_coeffs()
-            self.__m_geom.m_configure(sample_rate)
-            return self.m_reset()
+            results = (
+                self.__m_ceiling_level.m_configure(sample_rate, self.__m_ceiling_db),
+                self.__m_update_release_coeffs(),
+                self.__m_geom.m_configure(sample_rate),
+                self.m_reset(),
+            )
+            return all(results)
         except Exception:
             return False
         finally:
@@ -438,11 +451,13 @@ class SafetyLimiter(ILevelStage):
             self.__m_last_gain_reduction_db = DspConstants.ZERO
             self.__m_last_input_tp_dbtp = DspBaseConstants.SILENCE_DBFS
             self.__m_last_output_tp_dbtp = DspBaseConstants.SILENCE_DBFS
-            self.__m_ceiling_level.m_reset(self.__m_ceiling_db)
-            self.__m_in_tp.m_reset()
-            self.__m_out_tp.m_reset()
-            self.__m_geom.m_reset()
-            return True
+            results = (
+                self.__m_ceiling_level.m_reset(self.__m_ceiling_db),
+                self.__m_in_tp.m_reset(),
+                self.__m_out_tp.m_reset(),
+                self.__m_geom.m_reset(),
+            )
+            return all(results)
         except Exception:
             return False
         finally:

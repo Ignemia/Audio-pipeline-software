@@ -127,3 +127,33 @@ class TestAudioNodeContract:
             raise
         finally:
             pass
+
+    def test_a_failed_reset_is_not_reported_as_success(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A new sample rate with a node that cannot reset is an error."""
+        try:
+            node = DummyGainNode()
+            monkeypatch.setattr(node, "m_reset", lambda: False)
+            result = node.m_set_sample_rate(44100)
+            assert result.m_is_err()
+            assert node.m_get_sample_rate() == 44100
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_refused_mode_or_switch_ends_the_batch(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The batch reports the refusal instead of 'applied'."""
+        try:
+            node = DummyGainNode()
+            monkeypatch.setattr(node, "m_set_config_mode", lambda _mode: False)
+            assert node.m_apply_parameter_batch({}, mode=NodeConfigMode.ADVANCED).m_is_err()
+            monkeypatch.setattr(node, "m_set_enabled", lambda _enabled: False)
+            assert node.m_apply_parameter_batch({}, enabled=False).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass

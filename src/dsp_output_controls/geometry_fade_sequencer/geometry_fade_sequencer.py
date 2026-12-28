@@ -67,7 +67,8 @@ class GeometryFadeSequencer:
     def m_request_transition(self) -> GeometryFadePhase:
         """Arm a descending ramp from current gain."""
         try:
-            self.__m_load_ramp(self.__m_desc_unit, self.__m_gain)
+            if not self.__m_load_ramp(self.__m_desc_unit, self.__m_gain):
+                return GeometryFadePhase.IDLE
             self.__m_phase = GeometryFadePhase.FADE_OUT
             self.__m_remaining = self.__m_fade_samples
             self.__m_ramp_pos = 0
@@ -93,7 +94,8 @@ class GeometryFadeSequencer:
     def m_begin_restore(self) -> GeometryFadePhase:
         """Arm the ascending ramp once owner rebuilt state at the null."""
         try:
-            self.__m_load_ramp(self.__m_asc_unit, DspConstants.UNITY)
+            if not self.__m_load_ramp(self.__m_asc_unit, DspConstants.UNITY):
+                return GeometryFadePhase.IDLE
             self.__m_phase = GeometryFadePhase.FADE_IN
             self.__m_remaining = self.__m_fade_samples
             self.__m_ramp_pos = 0

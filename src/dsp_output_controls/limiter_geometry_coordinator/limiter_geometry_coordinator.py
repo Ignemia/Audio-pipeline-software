@@ -76,14 +76,18 @@ class LimiterGeometryCoordinator:
         try:
             min_len = self.m_compute_min_len()
             span = self.m_compute_span()
+            rebuilt = True
             if min_len != self.m_min_window_len:
                 self.m_min_window_len = min_len
-                self.m_min_win.m_configure(min_len)
+                rebuilt = self.m_min_win.m_configure(min_len)
             if span != self.m_span_samples:
                 self.m_span_samples = span
-                self.m_box_smooth.m_configure(span_samples=span, initial_value=DspConstants.ZERO)
+                if not self.m_box_smooth.m_configure(
+                    span_samples=span, initial_value=DspConstants.ZERO
+                ):
+                    rebuilt = False
             self.m_active_true_peak = self.m_true_peak
-            return True
+            return rebuilt
         except Exception:
             return False
         finally:
@@ -93,20 +97,23 @@ class LimiterGeometryCoordinator:
         """Reconfigure rate-dependent fade, windows, and delay line."""
         try:
             self.m_sample_rate = sample_rate
-            self.m_fade.m_configure(sample_rate)
+            faded = self.m_fade.m_configure(sample_rate)
             self.m_geometry_pending = False
-            self.m_reconfigure_windows()
-            self.m_min_win.m_configure(self.m_min_window_len)
-            self.m_box_smooth.m_configure(
-                self.m_span_samples, initial_value=DspConstants.ZERO
+            results = (
+                faded,
+                self.m_reconfigure_windows(),
+                self.m_min_win.m_configure(self.m_min_window_len),
+                self.m_box_smooth.m_configure(
+                    self.m_span_samples, initial_value=DspConstants.ZERO
+                ),
+                self.m_delay.m_configure(
+                    max(
+                        SafetyLimiterConstants.MAX_DELAY_SAMPLES,
+                        self.m_span_samples + TruePeakOversampler.GROUP_DELAY_SAMPLES + 1,
+                    )
+                ),
             )
-            self.m_delay.m_configure(
-                max(
-                    SafetyLimiterConstants.MAX_DELAY_SAMPLES,
-                    self.m_span_samples + TruePeakOversampler.GROUP_DELAY_SAMPLES + 1,
-                )
-            )
-            return True
+            return all(results)
         except Exception:
             return False
         finally:
@@ -133,7 +140,7 @@ class LimiterGeometryCoordinator:
             )
             if self.m_geometry_pending or staged:
                 self.m_geometry_pending = True
-                self.m_fade.m_request_transition()
+                return self.m_fade.m_request_transition() is GeometryFadePhase.FADE_OUT
             return True
         except Exception:
             return False
@@ -181,12 +188,14 @@ class LimiterGeometryCoordinator:
         """Reset fade, windows, and delay line."""
         try:
             self.m_geometry_pending = False
-            self.m_fade.m_reset()
-            self.m_reconfigure_windows()
-            self.m_min_win.m_reset()
-            self.m_box_smooth.m_reset(initial_value=DspConstants.ZERO)
-            self.m_delay.m_reset()
-            return True
+            results = (
+                self.m_fade.m_reset(),
+                self.m_reconfigure_windows(),
+                self.m_min_win.m_reset(),
+                self.m_box_smooth.m_reset(initial_value=DspConstants.ZERO),
+                self.m_delay.m_reset(),
+            )
+            return all(results)
         except Exception:
             return False
         finally:
