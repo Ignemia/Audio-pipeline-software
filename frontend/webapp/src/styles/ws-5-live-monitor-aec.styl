@@ -192,13 +192,11 @@
 }
 
 .ra-live-toast.ra-toast-error {
-  border-color: token-mix('status-danger', 70%);
-  color: var(--status-danger);
+  state-edge('status-danger')
 }
 
 .ra-live-toast.ra-toast-success {
-  border-color: token-mix('status-success', 65%);
-  color: var(--status-success);
+  state-edge('status-success')
 }
 
 .ra-live-toast a {
@@ -257,27 +255,19 @@
 }
 
 .ra-gate-state-pill.ra-state-open {
-  background: token-mix('status-success', 18%);
-  border-color: token-mix('status-success', 60%);
-  color: var(--status-success);
+  state-tint('status-success')
 }
 
 .ra-gate-state-pill.ra-state-hold {
-  background: token-mix('accent-cyan', 16%);
-  border-color: token-mix('accent-cyan', 55%);
-  color: var(--accent-cyan);
+  state-tint('accent-cyan')
 }
 
 .ra-gate-state-pill.ra-state-release {
-  background: token-mix('status-amber', 18%);
-  border-color: token-mix('status-amber', 55%);
-  color: var(--status-yellow);
+  state-tint('status-amber', 'status-yellow')
 }
 
 .ra-gate-state-pill.ra-state-closed {
-  background: token-mix('status-danger', 16%);
-  border-color: token-mix('status-danger', 50%);
-  color: var(--status-danger);
+  state-tint('status-danger')
 }
 
 .ra-gate-live-track {
@@ -458,22 +448,16 @@
 }
 
 .ra-diag-led.is-active {
-  background: token-mix('status-success', 18%);
-  border-color: token-mix('status-success', 60%);
-  color: var(--status-success);
+  state-tint('status-success')
 }
 
 .ra-diag-led.is-warn {
-  background: token-mix('status-amber', 20%);
-  border-color: token-mix('status-amber', 65%);
-  color: var(--status-yellow);
+  state-tint('status-amber', 'status-yellow')
 }
 
 .ra-diag-led.is-clip {
-  background: token-mix('status-danger', 22%);
-  border-color: token-mix('status-danger', 72%);
-  color: var(--status-danger);
-  box-shadow: token-mix('status-danger', 40%) 0px 0px 8px;
+  state-tint('status-danger')
+  box-shadow: token-mix('status-danger', $tint-glow) 0px 0px 8px;
 }
 
 .ra-aec-loop-warning {
