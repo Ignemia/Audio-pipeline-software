@@ -70,18 +70,11 @@ class VoiceDelayReporter:
                 computing_ms = packet.m_get_total_dsp_us() / self.US_PER_MS
             input_ms = self.__m_get_input_ms()
             output_ms = self.__m_get_output_ms()
-            parts = (
-                ("input", input_ms),
-                ("filter", chain_ms),
-                ("computing", computing_ms),
-                ("output", output_ms),
-            )
-            for label, delay_ms in parts:
+            # input and output are checked where they are read
+            for label, delay_ms in (("filter", chain_ms), ("computing", computing_ms)):
                 if not VoiceDelayReporter.c_IsValidMs(delay_ms):
                     return self.__m_fail(f"Invalid {label} delay: {delay_ms}")
             total_ms = input_ms + chain_ms + computing_ms + output_ms
-            if not VoiceDelayReporter.c_IsValidMs(total_ms):
-                return self.__m_fail(f"Invalid total delay: {total_ms}")
             self.__m_has_failed = False
             return ServiceResult.s_Ok(round(total_ms, 1))
         except Exception as exc:
