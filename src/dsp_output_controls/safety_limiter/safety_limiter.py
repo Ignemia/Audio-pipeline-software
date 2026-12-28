@@ -40,11 +40,11 @@ class SafetyLimiter(ILevelStage):
             self.__m_release_ms: float = SafetyLimiterConstants.DEFAULT_RELEASE_MS
             self.__m_auto_release: bool = auto_release
             self.__m_has_processed: bool = False
-            self.__m_alpha_rel_fast: float = DspConstants.ZERO
-            self.__m_alpha_rel_slow: float = DspConstants.ZERO
-            self.__m_alpha_charge: float = DspConstants.ZERO
-            self.__m_rel_fast_db: float = DspConstants.ZERO
-            self.__m_rel_slow_db: float = DspConstants.ZERO
+            self.__m_fast_coeff: float = DspConstants.ZERO
+            self.__m_slow_decay_coeff: float = DspConstants.ZERO
+            self.__m_slow_charge_coeff: float = DspConstants.ZERO
+            self.__m_fast_env_db: float = DspConstants.ZERO
+            self.__m_slow_env_db: float = DspConstants.ZERO
             self.__m_last_gain_reduction_db: float = DspConstants.ZERO
             self.__m_last_input_tp_dbtp: float = DspBaseConstants.SILENCE_DBFS
             self.__m_last_output_tp_dbtp: float = DspBaseConstants.SILENCE_DBFS
@@ -113,12 +113,12 @@ class SafetyLimiter(ILevelStage):
     def __m_update_release_coeffs(self) -> bool:
         """Recompute PDR release and charge coefficients."""
         try:
-            alpha_fast, alpha_slow, alpha_charge = Limiter_Release_Coeffs(
+            fast_coeff, slow_decay_coeff, slow_charge_coeff = Limiter_Release_Coeffs(
                 self.__m_release_ms, self.__m_sample_rate
             )
-            self.__m_alpha_rel_fast = alpha_fast
-            self.__m_alpha_rel_slow = alpha_slow
-            self.__m_alpha_charge = alpha_charge
+            self.__m_fast_coeff = fast_coeff
+            self.__m_slow_decay_coeff = slow_decay_coeff
+            self.__m_slow_charge_coeff = slow_charge_coeff
             return True
         except Exception:
             return False
@@ -274,8 +274,8 @@ class SafetyLimiter(ILevelStage):
                 offset += count
                 if self.__m_geom.m_fade.m_is_phase_complete():
                     if self.__m_geom.m_fade.m_get_phase() is GeometryFadePhase.FADE_OUT:
-                        self.__m_rel_fast_db = DspConstants.ZERO
-                        self.__m_rel_slow_db = DspConstants.ZERO
+                        self.__m_fast_env_db = DspConstants.ZERO
+                        self.__m_slow_env_db = DspConstants.ZERO
                     self.__m_geom.m_advance_phase(self.__m_in_tp, self.__m_out_tp)
             return True
         except Exception:
@@ -288,8 +288,8 @@ class SafetyLimiter(ILevelStage):
         try:
             (
                 block_ok,
-                rel_fast_db,
-                rel_slow_db,
+                fast_env_db,
+                slow_env_db,
                 gain_reduction_db,
                 input_tp_dbtp,
                 output_tp_dbtp,
@@ -306,16 +306,16 @@ class SafetyLimiter(ILevelStage):
                 self.__m_geom.m_fade,
                 self.__m_geom.m_active_true_peak,
                 self.__m_auto_release,
-                self.__m_rel_fast_db,
-                self.__m_rel_slow_db,
-                self.__m_alpha_rel_fast,
-                self.__m_alpha_rel_slow,
-                self.__m_alpha_charge,
+                self.__m_fast_env_db,
+                self.__m_slow_env_db,
+                self.__m_fast_coeff,
+                self.__m_slow_decay_coeff,
+                self.__m_slow_charge_coeff,
                 self.__m_geom.m_get_latency_samples(),
             )
             if not block_ok:
                 return False
-            self.__m_rel_fast_db, self.__m_rel_slow_db = rel_fast_db, rel_slow_db
+            self.__m_fast_env_db, self.__m_slow_env_db = fast_env_db, slow_env_db
             self.__m_last_gain_reduction_db = gain_reduction_db
             self.__m_last_input_tp_dbtp = input_tp_dbtp
             self.__m_last_output_tp_dbtp = output_tp_dbtp
@@ -414,8 +414,8 @@ class SafetyLimiter(ILevelStage):
         """Clear all detector, delay, release, smoother, transition, and telemetry states."""
         try:
             self.__m_has_processed = False
-            self.__m_rel_fast_db = DspConstants.ZERO
-            self.__m_rel_slow_db = DspConstants.ZERO
+            self.__m_fast_env_db = DspConstants.ZERO
+            self.__m_slow_env_db = DspConstants.ZERO
             self.__m_last_gain_reduction_db = DspConstants.ZERO
             self.__m_last_input_tp_dbtp = DspBaseConstants.SILENCE_DBFS
             self.__m_last_output_tp_dbtp = DspBaseConstants.SILENCE_DBFS

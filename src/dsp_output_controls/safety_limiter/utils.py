@@ -68,7 +68,7 @@ def Limiter_Parse_Hold(value: object) -> ServiceResult[float]:
 def Limiter_Release_Coeffs(release_ms: float, sample_rate: int) -> tuple[float, float, float]:
     """Compute fast release, slow PDR decay, and slow PDR charge coefficients."""
     try:
-        a_fast = DspUnitConverter.s_TimeMsToCoeff(release_ms, sample_rate)
+        fast_coeff = DspUnitConverter.s_TimeMsToCoeff(release_ms, sample_rate)
         slow_ms = max(
             SafetyLimiterConstants.PDR_SLOW_MIN_MS,
             min(
@@ -76,13 +76,13 @@ def Limiter_Release_Coeffs(release_ms: float, sample_rate: int) -> tuple[float, 
                 SafetyLimiterConstants.PDR_SLOW_MULT * release_ms,
             ),
         )
-        a_slow = DspUnitConverter.s_TimeMsToCoeff(slow_ms, sample_rate)
+        slow_decay_coeff = DspUnitConverter.s_TimeMsToCoeff(slow_ms, sample_rate)
         charge_ms = max(
             SafetyLimiterConstants.PDR_CHARGE_MIN_MS,
             SafetyLimiterConstants.PDR_CHARGE_RATIO * release_ms,
         )
-        a_charge = DspUnitConverter.s_TimeMsToCoeff(charge_ms, sample_rate)
-        return (a_fast, a_slow, a_charge)
+        slow_charge_coeff = DspUnitConverter.s_TimeMsToCoeff(charge_ms, sample_rate)
+        return (fast_coeff, slow_decay_coeff, slow_charge_coeff)
     except Exception:
         return (0.0, 0.0, 0.0)
     finally:
