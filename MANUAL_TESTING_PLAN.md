@@ -656,8 +656,9 @@ Run the DSP contract test suite:
 ## Test Case 27 (M16): AI Denoise panel, model download and Inworld runtime
 
 **Part A (panel, download, Inworld install)**
+Setup already downloads the DPDFNet and FastEnhancer models. For the steps that need a missing model or the **Download** button, first move one model file out of `assets/models/` (without running setup or `run.ps1` afterwards, which would fetch it again).
 0. First start with older settings: a message says that your settings were updated and names the kept file. Your devices, chain and other nodes are unchanged, and the first-start question does not appear.
-1. Start with `.\run.ps1 restart`, add or open **AI Denoise**. Without a model the status says noise removal is not active yet. **Run noise removal on** (tab **Processing**) lists your processor and each graphics card by name.
+1. Start with `.venv\Scripts\python.exe main.py -w 8765 -hl`, add or open **AI Denoise**. Without a model the status says noise removal is not active yet. **Run noise removal on** (tab **Processing**) lists your processor and each graphics card by name.
 2. Switch Basic / Advanced, pick each strength button and engine, press **OK**, reload the page: the choices are still there.
 3. Press **Download** on a model (tab **Models**): it shows **Installed** afterwards.
    **Prioritize denoise on GPU scheduler** appears only when noise removal runs on the card your games use. It is ticked for Inworld and FastEnhancer-M, not for FastEnhancer-S. The **Settings** tab keeps **Warn me when a game starts…** (switch it, press **OK**) after a reload.
