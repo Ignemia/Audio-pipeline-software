@@ -27,7 +27,6 @@ class ClockDriftConstants:
     EMERGENCY_HIGH_MULT: int = 8
     EMERGENCY_MIN_SAMPLES: int = 4096
 
-    HALF_FACTOR: float = 0.5
     WORK_INITIAL_CAPACITY: int = 1024
     EPSILON_NORM: float = 1e-12
 

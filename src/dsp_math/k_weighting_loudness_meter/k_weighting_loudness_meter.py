@@ -23,8 +23,6 @@ class KWeightingLoudnessMeter:
     STAGE2_Q: float = 0.5003270373238773
     LUFS_OFFSET_DB: float = -0.691
     MOMENTARY_WINDOW_MS: float = 400.0
-    TWO_COEFF: float = 2.0
-    NEGATIVE_TWO_COEFF: float = -2.0
     ENERGY_SCALE: int = 1 << 30
     MAX_SQUARED_SAMPLE: float = 256.0
     MIN_LUFS_DB: float = DspPrimitiveConstants.DEFAULT_FLOOR_DB
@@ -70,27 +68,26 @@ class KWeightingLoudnessMeter:
     def c_BuildKWeightingSos(sample_rate: int) -> np.ndarray:
         """Compute bilinear K-weighting SOS matrix for sample_rate."""
         try:
-            half_two_pi = DspConstants.HALF * DspConstants.TWO_PI
             fs = float(sample_rate)
-            k1 = math.tan(half_two_pi * KWeightingLoudnessMeter.STAGE1_F0_HZ / fs)
+            k1 = math.tan(math.pi * KWeightingLoudnessMeter.STAGE1_F0_HZ / fs)
             vh = DspUnitConverter.s_DbToLinear(KWeightingLoudnessMeter.STAGE1_GAIN_DB)
             vb = math.pow(vh, KWeightingLoudnessMeter.STAGE1_VB_EXP)
             k1_sq = k1 * k1
             k1_q = k1 / KWeightingLoudnessMeter.STAGE1_Q
             a0_1 = DspConstants.UNITY + k1_q + k1_sq
             b0_1 = (vh + vb * k1_q + k1_sq) / a0_1
-            b1_1 = KWeightingLoudnessMeter.TWO_COEFF * (k1_sq - vh) / a0_1
+            b1_1 = 2.0 * (k1_sq - vh) / a0_1
             b2_1 = (vh - vb * k1_q + k1_sq) / a0_1
-            a1_1 = KWeightingLoudnessMeter.TWO_COEFF * (k1_sq - DspConstants.UNITY) / a0_1
+            a1_1 = 2.0 * (k1_sq - DspConstants.UNITY) / a0_1
             a2_1 = (DspConstants.UNITY - k1_q + k1_sq) / a0_1
-            k2 = math.tan(half_two_pi * KWeightingLoudnessMeter.STAGE2_F0_HZ / fs)
+            k2 = math.tan(math.pi * KWeightingLoudnessMeter.STAGE2_F0_HZ / fs)
             k2_sq = k2 * k2
             k2_q = k2 / KWeightingLoudnessMeter.STAGE2_Q
             a0_2 = DspConstants.UNITY + k2_q + k2_sq
             b0_2 = DspConstants.UNITY
-            b1_2 = KWeightingLoudnessMeter.NEGATIVE_TWO_COEFF
+            b1_2 = -2.0
             b2_2 = DspConstants.UNITY
-            a1_2 = KWeightingLoudnessMeter.TWO_COEFF * (k2_sq - DspConstants.UNITY) / a0_2
+            a1_2 = 2.0 * (k2_sq - DspConstants.UNITY) / a0_2
             a2_2 = (DspConstants.UNITY - k2_q + k2_sq) / a0_2
             return np.array(
                 [

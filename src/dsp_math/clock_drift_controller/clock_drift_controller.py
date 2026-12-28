@@ -77,7 +77,7 @@ class ClockDriftController:
             prime_dst = (
                 float(self.__m_unit_frames)
                 + self.__m_jitter_guard_dst
-                + ClockDriftConstants.HALF_FACTOR * pkt_dst
+                + DspConstants.HALF * pkt_dst
             )
             self.__m_prime_threshold_src = max(1, math.ceil(prime_dst / rate_scale))
             self.m_reset()
