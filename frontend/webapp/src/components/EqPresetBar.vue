@@ -2,11 +2,15 @@
 // Preset bar of the equalizer popup: list, pitch button, save, rename, delete and hide.
 import { computed, ref, watch } from 'vue';
 import { FLAT_PRESET_ID, PRESET_TEXT } from '../constants/eqPresetConstants';
+import { TOAST_LONG_MS } from '../constants/toastConstants';
 import type { NodeBaseState } from '../types/pipeline';
 import { activePreset, hiddenPresets, ownKey, pitchLabel, presetOptions } from '../workstation/eqPresets';
 import {
-  choosePitch, choosePreset, deletePreset, eqPresetState, loadEqLibrary, renamePreset, saveAsPreset, setPresetHidden,
+  choosePitch, choosePreset, deletePreset, eqPresetState, errorPlace, loadEqLibrary, renamePreset, saveAsPreset,
+  setPresetHidden,
 } from '../workstation/eqPresetStore';
+import { isTightDialog } from '../workstation/windowLayout';
+import { showToast } from '../workstation/wsBridge';
 import { bridge } from '../workstation/wsState';
 import EqHiddenPresets from './EqHiddenPresets.vue';
 import EqPresetNameField from './EqPresetNameField.vue';
@@ -28,7 +32,17 @@ const selected = computed(() => {
   return active.value.own ? ownKey(active.value.id) : active.value.id;
 });
 const note = computed(() => active.value?.note ?? '');
+const errorAt = computed(() => errorPlace(isTightDialog.value, library.value !== null));
+// A small or low window has no room for the note and error lines, so the list carries them as its tooltip.
+const listTitle = computed(() => [
+  note.value, active.value?.hidden ? PRESET_TEXT.hiddenActive : '',
+  errorAt.value === 'tooltip' ? eqPresetState.error : '',
+].filter(Boolean).join(' ') || undefined);
 const canHide = computed(() => active.value !== null && !active.value.hidden && active.value.id !== FLAT_PRESET_ID);
+
+watch(() => eqPresetState.error, (error) => {
+  if (error && errorAt.value === 'message') showToast(error, 'error', TOAST_LONG_MS);
+});
 
 const naming = ref<'save' | 'rename' | null>(null);
 const nameError = ref('');
@@ -75,9 +89,9 @@ function askDelete(): void {
 <template>
   <div class="ra-eq-preset-bar">
     <div class="ra-eq-preset-bar__row">
-      <label class="ra-preset-bar-label" for="ra-eq-preset-select">📋 Preset:</label>
-      <select id="ra-eq-preset-select" class="ra-preset-select ra-eq-preset-bar__select" :value="selected"
-        :disabled="!options" @change.stop="choosePreset(($event.target as HTMLSelectElement).value)">
+      <label class="ra-preset-bar-label" for="ra-eq-preset-select">Preset:</label>
+      <select v-select-face id="ra-eq-preset-select" class="ra-preset-select ra-eq-preset-bar__select" :value="selected"
+        :title="listTitle" :disabled="!options" @change.stop="choosePreset(($event.target as HTMLSelectElement).value)">
         <option v-if="!active" value="">{{ placeholder }}</option>
         <template v-if="options">
           <optgroup :label="PRESET_TEXT.builtinGroup">
@@ -115,14 +129,16 @@ function askDelete(): void {
         title="Take this preset off the list. Advanced mode brings it back." @click="setPresetHidden(active.id, true)">
         Hide
       </button>
+      <EqHiddenPresets v-if="isTightDialog && adv && hidden.length" :items="hidden" :busy="eqPresetState.busy"
+        @show="setPresetHidden($event, false)" />
     </div>
 
     <EqPresetNameField v-if="naming" :key="naming" :initial="naming === 'rename' ? (active?.title ?? '') : ''"
       :error="nameError" :busy="eqPresetState.busy" @submit="submitName" @cancel="closeField" />
-    <p v-if="eqPresetState.error" class="ra-eq-preset-bar__error" role="alert">{{ eqPresetState.error }}</p>
+    <p v-if="eqPresetState.error && errorAt === 'line'" class="ra-eq-preset-bar__error" role="alert">{{ eqPresetState.error }}</p>
     <p v-if="note" class="ra-eq-preset-bar__note">{{ note }}</p>
     <p v-if="active?.hidden" class="ra-eq-preset-bar__note">{{ PRESET_TEXT.hiddenActive }}</p>
-    <EqHiddenPresets v-if="adv && hidden.length" :items="hidden" :busy="eqPresetState.busy"
+    <EqHiddenPresets v-if="!isTightDialog && adv && hidden.length" :items="hidden" :busy="eqPresetState.busy"
       @show="setPresetHidden($event, false)" />
   </div>
 </template>

@@ -132,18 +132,18 @@ function toggleV(): void {
         <template v-if="adv">
           <div class="ra-eq-curve-select-wrap">
             <label class="ra-eq-curve-label" for="ra-eq-curve-select" title="Interpolation curve algorithm between EQ band points">Curve:</label>
-            <select id="ra-eq-curve-select" class="ra-eq-curve-select" :value="curveType" @change="s.curveType = target($event).value">
+            <select v-select-face id="ra-eq-curve-select" class="ra-eq-curve-select" :value="curveType" @change="s.curveType = target($event).value">
               <option v-for="c in EQ_CURVE_CHOICES" :key="c.value" :value="c.value">{{ c.label }}</option>
             </select>
           </div>
           <div class="ra-eq-lock-group">
             <button id="btn-eq-lock-freq" type="button" class="ra-eq-toggle-btn" :class="hLocked ? 'ra-locked' : 'ra-unlocked'"
               :title="hLocked ? H_LOCKED_TITLE : H_FREE_TITLE" @click="toggleH">
-              {{ hLocked ? '🔒 Lock Freq (↔)' : '🔓 Free Freq (↔)' }}
+              {{ hLocked ? 'Lock Freq (↔)' : 'Free Freq (↔)' }}
             </button>
             <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'ra-locked': vLocked }"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
-              {{ vLocked ? '🔒 Lock Gain (↕)' : '↕ Gain Free' }}
+              {{ vLocked ? 'Lock Gain (↕)' : '↕ Gain Free' }}
             </button>
           </div>
           <button type="button" class="ra-btn-adv-reset-log" title="Reset all band frequencies to standard logarithmic octave distribution" @click="resetEqFrequenciesToLog">
@@ -153,11 +153,11 @@ function toggleV(): void {
         <template v-else>
           <div class="ra-eq-lock-group">
             <span class="ra-eq-toggle-status-badge" title="Basic Mode: Frequencies are fixed at standard logarithmic intervals. Switch to Advanced Mode to drag or customize frequencies.">
-              🔒 Freq Fixed (Log)
+              Freq Fixed (Log)
             </span>
             <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'ra-locked': vLocked }"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
-              {{ vLocked ? '🔒 Lock Gain (↕)' : '↕ Gain Free' }}
+              {{ vLocked ? 'Lock Gain (↕)' : '↕ Gain Free' }}
             </button>
           </div>
         </template>
@@ -175,7 +175,7 @@ function toggleV(): void {
     </label>
 
     <div class="ra-eq-faders-row">
-      <div v-for="(f, i) in freqs" :key="i" class="ra-fader-col">
+      <div v-for="(f, i) in freqs" :key="i" class="ra-fader-col" :class="{ 'is-extreme': gainTag(gains, i) }">
         <span :id="`eq-badge-${i}`" class="ra-fader-filter-badge"
           :class="{ 'ra-badge-lp': gainTag(gains, i) }" :title="gainTagTitle(gains, i)">{{ gainTag(gains, i) ?? '' }}</span>
         <input :id="`eq-slider-${i}`" type="range" class="ra-fader-slider-v"

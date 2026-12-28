@@ -1,18 +1,41 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { PARAM_CLARIFICATIONS } from '../constants/clarifications';
+import { COMPACT_BELOW } from '../constants/windowLayout';
+import { useListener } from '../workstation/listener';
+import { placeBeside } from '../workstation/placement';
 import { closeHelp } from '../workstation/wsPopup';
 import { ui } from '../workstation/wsState';
+import DialogCloseButton from './DialogCloseButton.vue';
 
 const data = computed(() => (ui.help ? PARAM_CLARIFICATIONS[ui.help.key] ?? null : null));
+
+/** The box hangs outside the app window, so it looks at the height of the whole page. */
+const lowPage = window.matchMedia(`(max-height: ${COMPACT_BELOW.height}px)`);
+const isLow = ref(lowPage.matches);
+useListener(lowPage, 'change', () => (isLow.value = lowPage.matches));
+
+const boxRef = ref<HTMLElement | null>(null);
+const style = ref<Record<string, string>>({});
+
+/** The box is measured first, because its height depends on the text. */
+async function place(): Promise<void> {
+  await nextTick();
+  if (!boxRef.value || !ui.help) return;
+  const box = { width: boxRef.value.offsetWidth, height: boxRef.value.offsetHeight };
+  const spot = placeBeside(ui.help.anchor, box, { width: window.innerWidth, height: window.innerHeight });
+  style.value = { left: `${spot.left}px`, top: `${spot.top}px` };
+}
+
+watch(() => ui.help, place);
 </script>
 
 <template>
   <Teleport to="body">
-    <div v-if="ui.help && data" class="ra-help-popover" :style="{ top: `${ui.help.top}px`, left: `${ui.help.left}px` }">
+    <div v-if="ui.help && data" ref="boxRef" class="ra-help-popover" :class="{ 'is-compact': isLow }" :style="style">
       <div class="ra-help-popover-header">
         <div class="ra-help-popover-title">💡 {{ data.title }}</div>
-        <button class="ra-help-popover-close" @click="closeHelp()">✕</button>
+        <DialogCloseButton title="Close" @click="closeHelp()" />
       </div>
       <div class="ra-help-popover-desc">{{ data.desc }}</div>
       <div class="ra-help-impact-box">
@@ -26,7 +49,7 @@ const data = computed(() => (ui.help ? PARAM_CLARIFICATIONS[ui.help.key] ?? null
         </div>
       </div>
       <div class="ra-help-suggestions">
-        <b>Suggestions:</b> <span class="ra-suggest-val">{{ data.suggestions }}</span>
+        🎯 Suggested: <span class="ra-suggest-val">{{ data.suggestions }}</span>
       </div>
     </div>
   </Teleport>

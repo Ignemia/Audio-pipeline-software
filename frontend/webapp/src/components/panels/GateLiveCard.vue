@@ -52,8 +52,8 @@ const stateClasses = computed(() => {
   <div class="ra-gate-live-meter-card">
     <div class="ra-gate-live-header">
       <span>Live Gate Input Envelope</span>
-      <span id="gate-live-db" style="font-family:var(--font-mono); color:var(--text-muted);">{{ live ? `${live.envDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
-      <span id="gate-live-gr" style="font-family:var(--font-mono); color:var(--text-dim);">{{ live && live.grDb !== null ? `GR: ${live.grDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>
+      <span id="gate-live-db" class="ra-live-value">{{ live ? `${live.envDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
+      <span id="gate-live-gr" class="ra-live-value">{{ live && live.grDb !== null ? `GR: ${live.grDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>
       <span id="gate-live-state-badge" class="ra-gate-state-pill" :class="stateClasses">{{ live ? (live.calibrating ? 'CALIBRATING' : live.state) : 'IDLE' }}</span>
     </div>
     <div class="ra-gate-live-track">

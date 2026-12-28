@@ -3,7 +3,7 @@
 import { computed } from 'vue';
 import { LimiterUiConstants as LU } from '../../constants/dspUiConstants';
 import { bridge } from '../../workstation/wsState';
-import { dbText, limiterMetrics } from './liveTelemetry';
+import { dbText, limiterMetrics } from '../../workstation/liveTelemetry';
 
 const m = computed(() => limiterMetrics(bridge.latestTelemetry));
 const led = computed(() => {
@@ -26,7 +26,7 @@ const pills = computed(() => {
 <template>
   <div class="ra-dsp-live-card">
     <div class="ra-dsp-live-header">
-      <span>📈 Live Limiter Telemetry</span>
+      <span>Live Limiter Telemetry</span>
       <span id="lim-live-state" class="ra-diag-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
     </div>
     <div class="ra-dsp-live-grid">

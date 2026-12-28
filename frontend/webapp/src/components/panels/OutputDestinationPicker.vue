@@ -63,19 +63,19 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => bridge.online);
 </script>
 
 <template>
-  <div class="ra-param-card" style="grid-column: span 2;">
+  <div class="ra-param-card ra-param-card--wide">
     <div class="ra-param-label-row">
       <span class="ra-param-name-wrap"><span>Stream Into Virtual Input</span></span>
       <span class="ra-param-val ra-vout-status" :class="status.cls">{{ status.text }}</span>
     </div>
-    <select id="output-dest-select" class="ra-param-select" :disabled="!bridge.online" :value="outputRouting.masterDevice" @change="onSelect">
+    <select v-select-face id="output-dest-select" class="ra-param-select" :disabled="!bridge.online" :value="outputRouting.masterDevice" @change="onSelect">
       <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
     <div class="ra-vout-row">
       <button type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="outputRouting.addOpen = true">＋ Add a new virtual input…</button>
       <button id="output-dest-refresh" type="button" class="ra-btn-secondary ra-vout-add-btn" title="Look for devices that were connected after the app started. Audio pauses for a moment." :disabled="!bridge.online || refreshing" @click="refresh">{{ refreshing ? 'Refreshing…' : '↻ Refresh devices' }}</button>
       <button v-if="canReconnect" id="output-dest-reconnect" type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="reconnect">↻ Reconnect</button>
-      <span v-if="outputRouting.virtualOutputs.length === 0" class="ra-vout-hint">No virtual cable detected (VB-Cable, VoiceMeeter, Sonar Microphone, Steam Streaming Microphone…).</span>
+      <span v-if="outputRouting.virtualOutputs.length === 0 && !isMissing" class="ra-vout-hint">No virtual cable detected (VB-Cable, VoiceMeeter, Sonar Microphone, Steam Streaming Microphone…).</span>
     </div>
     <div v-if="isMissing" class="ra-vout-hint">Nothing is being sent. Connect the device, then press “↻ Refresh devices”.</div>
     <div v-if="userFlags.length > 0" class="ra-vout-flags">

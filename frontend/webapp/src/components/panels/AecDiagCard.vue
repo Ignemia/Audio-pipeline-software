@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Port of the AEC diag card markup + Phase2WorkstationBridge._updatePopupNodeTelemetry('aec').
 import { computed } from 'vue';
+import { AecUiConstants } from '../../constants/dspUiConstants';
 import { num } from '../../workstation/apiValues';
 import { toggleAecEchoTestBurst } from '../../workstation/wsTransport';
 import { bridge } from '../../workstation/wsState';
@@ -17,23 +18,23 @@ const view = computed(() => {
   }
   const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
   const c = ((map.aec || {}).custom_metrics as Record<string, unknown>) || {};
-  const idle = !c.loopback_active || c.aec_state === 'IDLE_NO_REF';
-  const loopActive = Boolean(c.loopback_active);
+  const idle = !c[AecUiConstants.TELEM_LOOPBACK_ACTIVE] || c[AecUiConstants.TELEM_STATE] === AecUiConstants.STATE_IDLE;
+  const loopActive = Boolean(c[AecUiConstants.TELEM_LOOPBACK_ACTIVE]);
   const dtdOn = Boolean(c.dtd_active);
-  const howlBins = num(c.howl_bins_suppressed, 0);
+  const howlBins = num(c[AecUiConstants.TELEM_HOWL_BINS], 0);
   return {
-    loop: `${num(c.loopback_dbfs, -120.0).toFixed(1)} dBFS`,
+    loop: `${num(c[AecUiConstants.TELEM_LOOPBACK_DBFS], -120.0).toFixed(1)} dBFS`,
     loopLed: loopActive ? 'LOOP ACTIVE' : 'LOOP IDLE',
     loopActive,
     delay: idle ? 'Idle (no speaker signal)' : `${num(c.estimated_delay_ms, 0).toFixed(1)} ms · ${c.delay_locked ? 'LOCKED' : 'SEARCHING'}`,
-    erle: idle ? '-- (Idle)' : `${num(c.erle_db, 0).toFixed(1)} dB`,
+    erle: idle ? '-- (Idle)' : `${num(c[AecUiConstants.TELEM_ERLE_DB], 0).toFixed(1)} dB`,
     dtd: idle ? 'STANDBY (NO SPEAKER REF)' : dtdOn ? 'VOICE PROTECTED (DOUBLE-TALK)' : 'ADAPTING FILTER',
     dtdWarn: !idle && dtdOn,
     dtdActive: !idle && !dtdOn && loopActive,
     howl: howlBins > 0 ? `NOTCHING (${howlBins})` : 'CLEAR',
     howlWarn: howlBins > 0,
     howlActive: howlBins === 0,
-    derev: `-${num(c.dereverb_reduction_db, 0).toFixed(1)} dB`,
+    derev: `-${num(c[AecUiConstants.TELEM_DEREVERB_DB], 0).toFixed(1)} dB`,
   };
 });
 </script>
@@ -41,7 +42,7 @@ const view = computed(() => {
 <template>
   <div class="ra-aec-diag-card">
     <div class="ra-aec-diag-header">
-      <span>📡 Live Speaker Loopback &amp; Echo Telemetry</span>
+      <span>Live Speaker Loopback &amp; Echo Telemetry</span>
       <span id="aec-diag-loop-led" class="ra-diag-led" :class="{ 'is-active': view.loopActive }">{{ view.loopLed }}</span>
     </div>
     <div class="ra-aec-diag-grid">
@@ -72,9 +73,9 @@ const view = computed(() => {
     </div>
     <div class="ra-aec-diag-actions">
       <button id="btn-aec-echo-burst" type="button" class="ra-btn-echo-burst" :class="{ 'is-playing': bridge.burstPlaying }" @click="toggleAecEchoTestBurst()">
-        {{ bridge.burstPlaying ? '⏹ Stop Speaker Echo Test Burst' : '🔊 Play Speaker Echo Test Burst' }}
+        {{ bridge.burstPlaying ? 'Stop Speaker Echo Test Burst' : 'Play Speaker Echo Test Burst' }}
       </button>
-      <span style="font-size:10px; color:var(--text-dim);">Plays 2.5s speech-band burst to speakers so WASAPI loopback &amp; ERLE can be verified live.</span>
+      <span class="ra-aec-diag-actions__hint">Plays 2.5s speech-band burst to speakers so WASAPI loopback &amp; ERLE can be verified live.</span>
     </div>
   </div>
 </template>

@@ -3,7 +3,10 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { LOW_QUALITY_MIC_HINT } from '../constants/micConstants';
 import { isLowQualityMic } from '../workstation/micOptions';
 import { applyProfile, closeProfiles, profileStore } from '../workstation/profilesApi';
+import { NO_STREAM_HINT, NO_VALUE } from '../workstation/statsView';
+import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge, globalState } from '../workstation/wsState';
+import DialogCloseButton from './DialogCloseButton.vue';
 
 const chosen = ref('');
 const earbuds = ref(false);
@@ -25,9 +28,9 @@ watch(() => profileStore.open, (open) => {
     <div ref="dialog" class="ra-modal-window" role="dialog" aria-modal="true" aria-labelledby="ra-profile-title" tabindex="-1">
       <div class="ra-modal-header">
         <div id="ra-profile-title" class="ra-modal-title">What do you mostly do?</div>
-        <button class="ra-btn-secondary ra-modal-close-btn" title="Keep my settings" aria-label="Keep my settings" @click="closeProfiles()">✕</button>
+        <DialogCloseButton title="Keep my settings" @click="closeProfiles()" />
       </div>
-      <div class="ra-modal-body">
+      <div class="ra-modal-body ra-profile-body">
         <div class="ra-form-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
         <div class="ra-workstation-mode-grid">
           <div
@@ -54,9 +57,10 @@ watch(() => profileStore.open, (open) => {
           <input id="chk-profile-earbuds" v-model="earbuds" type="checkbox">
           <span>I use earbuds or headphones, so no echo has to be removed</span>
         </label>
-        <div v-if="micHint" id="profile-mic-hint" class="ra-aec-loop-warning"><span>⚠️ {{ LOW_QUALITY_MIC_HINT }}</span></div>
-        <div v-if="isDone && profileStore.delayMs > 0" id="profile-delay" class="ra-form-hint">
-          Your voice now comes {{ Math.round(profileStore.delayMs) }} ms later. In OBS, enter this number as the delay of your camera and game.
+        <div v-if="micHint" id="profile-mic-hint" class="ra-aec-loop-warning"><span>{{ LOW_QUALITY_MIC_HINT }}</span></div>
+        <div v-if="isDone && bridge.voiceDelayText !== NO_VALUE" id="profile-delay" class="ra-form-hint">
+          Your voice now comes {{ bridge.voiceDelayText }} later. In OBS, enter this number as the delay of your camera and game.
+          <template v-if="outputRouting.master?.state !== 'streaming'">{{ NO_STREAM_HINT }}</template>
         </div>
       </div>
       <div class="ra-modal-footer">

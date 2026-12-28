@@ -7,6 +7,9 @@ import { bridge } from '../../workstation/wsState';
 import { syncLoopbackDevice } from '../../workstation/wsSync';
 import AecDiagCard from './AecDiagCard.vue';
 import HelpBtn from './HelpBtn.vue';
+import ParamSlider from './ParamSlider.vue';
+import type { SliderSpec } from './sliderSpec';
+import SubTabs from './SubTabs.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
@@ -32,156 +35,170 @@ function onRefDevice(ev: Event): void {
   void syncLoopbackDevice(v, Boolean(props.s.cancelSpeakerLoop));
 }
 
-const sliders = computed(() => [
-  { id: 'val-aec-tail', label: 'Adaptive Tail Length', help: 'aec_tail', key: 'tailMs', v: num(props.s.tailMs, 128), min: 32, max: 256, step: 8, text: (x: number) => `${x} ms` },
-  null,
-  { id: 'val-aec-manual-delay', label: 'Manual Delay Offset', help: 'aec_delay', key: 'manualDelayMs', v: num(props.s.manualDelayMs, 45), min: 0, max: 250, step: 1, text: (x: number) => `${x} ms` },
-  { id: 'val-aec-step', label: 'PBFDAF Step Size (μ)', help: 'aec_step', key: 'stepSize', v: num(props.s.stepSize, 0.45), min: 0.05, max: 0.85, step: 0.05, text: (x: number) => x.toFixed(2) },
-  { id: 'val-aec-dtd', label: 'Double-Talk Sensitivity', help: 'aec_dtd', key: 'dtdSensitivity', v: num(props.s.dtdSensitivity, 0.55), min: 0.1, max: 0.9, step: 0.05, text: (x: number) => x.toFixed(2) },
-  { id: 'val-aec-res', label: 'Residual Echo Suppression', help: 'aec_res', key: 'resDepthDb', v: num(props.s.resDepthDb, 18), min: 0, max: 36, step: 1, text: (x: number) => `${x} dB` },
-  { id: 'val-aec-floor', label: 'Spectral Gain Floor', help: 'aec_floor', key: 'gainFloorDb', v: num(props.s.gainFloorDb, -24), min: -60, max: -6, step: 1, text: (x: number) => `${x} dBFS` },
+type AecSlider = SliderSpec & { key: string };
+/** A slider of this node: `key` names the value it writes, `formatValue` how the value reads. */
+function aecSlider(spec: Omit<AecSlider, 'value' | 'text'>, fallback: number, formatValue: (value: number) => string): AecSlider {
+  const value = num(props.s[spec.key], fallback);
+  return { ...spec, value, text: formatValue(value) };
+}
+const formatMs = (value: number): string => `${value} ms`;
+
+const tailSlider = computed(() => aecSlider({ id: 'val-aec-tail', label: 'Adaptive Tail Length', help: 'aec_tail', key: 'tailMs', min: 32, max: 256, step: 8 }, 128, formatMs));
+const manualDelaySlider = computed(() => aecSlider({ id: 'val-aec-manual-delay', label: 'Manual Delay Offset', help: 'aec_delay', key: 'manualDelayMs', min: 0, max: 250, step: 1 }, 45, formatMs));
+const suppressionSliders = computed(() => [
+  aecSlider({ id: 'val-aec-step', label: 'PBFDAF Step Size (μ)', help: 'aec_step', key: 'stepSize', min: 0.05, max: 0.85, step: 0.05 }, 0.45, (value) => value.toFixed(2)),
+  aecSlider({ id: 'val-aec-dtd', label: 'Double-Talk Sensitivity', help: 'aec_dtd', key: 'dtdSensitivity', min: 0.1, max: 0.9, step: 0.05 }, 0.55, (value) => value.toFixed(2)),
+  aecSlider({ id: 'val-aec-res', label: 'Residual Echo Suppression', help: 'aec_res', key: 'resDepthDb', min: 0, max: 36, step: 1 }, 18, (value) => `${value} dB`),
+  aecSlider({ id: 'val-aec-floor', label: 'Spectral Gain Floor', help: 'aec_floor', key: 'gainFloorDb', min: -60, max: -6, step: 1 }, -24, (value) => `${value} dBFS`),
 ]);
 </script>
 
 <template>
   <div v-if="!adv" class="ra-param-grid">
     <div v-if="cancelLoop && bridge.monitorEnabled" id="aec-loop-warning" class="ra-aec-loop-warning">
-      <span>⚠️</span>
       <span><strong>Heads up:</strong> Live Browser Monitor routes your mic to Windows speakers, which WASAPI loopback hears as echo. Use headphones or A/B Recording to test speaker AEC cleanly.</span>
     </div>
-    <div class="ra-param-card" style="grid-column: span 2;">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Cancel Speakers Feedback Loop</span><HelpBtn k="aec_loop" /></span>
-        <span class="ra-param-val">{{ cancelLoop ? 'Loopback AEC Active' : 'Speaker Loop Off' }}</span>
-      </div>
-      <div class="ra-seg-options">
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', true, 'basic')">ON — Cancel Speaker Echo</button>
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', false, 'basic')">OFF — Headphones Only</button>
-      </div>
-    </div>
-    <div class="ra-param-card" style="grid-column: span 2;">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Speaker Loopback Reference Device</span><HelpBtn k="aec_ref_device" /></span>
-      </div>
-      <select id="aec-ref-device-select" class="ra-form-select" @change="onRefDevice">
-        <option value="default" :selected="refDev === 'default'">Windows Default Playback Speakers (Auto)</option>
-        <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
-      </select>
-    </div>
-    <div class="ra-param-card" style="grid-column: span 2;">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn k="aec_strength" /></span>
-        <span id="val-aec-strength" class="ra-param-val">{{ num(s.aecStrength, 75) }}%</span>
-      </div>
-      <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.aecStrength, 75)" @input="handleAecStrengthInput(val($event))">
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Room Echo / Dereverb</span><HelpBtn k="aec_dereverb" /></span>
-        <span class="ra-param-val">{{ dereverbOn ? 'On' : 'Off' }}</span>
-      </div>
-      <div class="ra-seg-options">
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" @click="applyPopupToggle('dereverbEnabled', true, 'basic')">On (Dry Room)</button>
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" @click="applyPopupToggle('dereverbEnabled', false, 'basic')">Off</button>
-      </div>
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Dereverb Strength</span><HelpBtn k="aec_dereverb" /></span>
-        <span id="val-aec-dereverb-str" class="ra-param-val">{{ num(s.dereverbStrength, 45) }}%</span>
-      </div>
-      <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.dereverbStrength, 45)" @input="s.dereverbStrength = parseFloat(val($event))">
-    </div>
-    <AecDiagCard />
+    <SubTabs :type="type" :adv="adv">
+      <template #live><AecDiagCard /></template>
+      <template #echo>
+        <div class="ra-param-card ra-param-card--wide">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Cancel Speakers Feedback Loop</span><HelpBtn k="aec_loop" /></span>
+            <span class="ra-param-val">{{ cancelLoop ? 'Loopback AEC Active' : 'Speaker Loop Off' }}</span>
+          </div>
+          <div class="ra-seg-options">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', true, 'basic')">ON — Cancel Speaker Echo</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', false, 'basic')">OFF — Headphones Only</button>
+          </div>
+        </div>
+        <div class="ra-param-card ra-param-card--wide">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Speaker Loopback Reference Device</span><HelpBtn k="aec_ref_device" /></span>
+          </div>
+          <select v-select-face id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="onRefDevice">
+            <option value="default" :selected="refDev === 'default'">Windows Default Playback Speakers (Auto)</option>
+            <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
+          </select>
+        </div>
+        <div class="ra-param-card ra-param-card--wide">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn k="aec_strength" /></span>
+            <span id="val-aec-strength" class="ra-param-val">{{ num(s.aecStrength, 75) }}%</span>
+          </div>
+          <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.aecStrength, 75)" @input="handleAecStrengthInput(val($event))">
+        </div>
+      </template>
+      <template #reverb>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Room Echo / Dereverb</span><HelpBtn k="aec_dereverb" /></span>
+            <span class="ra-param-val">{{ dereverbOn ? 'On' : 'Off' }}</span>
+          </div>
+          <div class="ra-seg-options">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" @click="applyPopupToggle('dereverbEnabled', true, 'basic')">On (Dry Room)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" @click="applyPopupToggle('dereverbEnabled', false, 'basic')">Off</button>
+          </div>
+        </div>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Dereverb Strength</span><HelpBtn k="aec_dereverb" /></span>
+            <span id="val-aec-dereverb-str" class="ra-param-val">{{ num(s.dereverbStrength, 45) }}%</span>
+          </div>
+          <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.dereverbStrength, 45)" @input="s.dereverbStrength = parseFloat(val($event))">
+        </div>
+      </template>
+    </SubTabs>
   </div>
 
   <div v-else class="ra-param-grid">
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Cancel Speakers Feedback Loop</span><HelpBtn k="aec_loop" /></span>
-        <span class="ra-param-val">{{ cancelLoop ? 'On' : 'Off' }}</span>
-      </div>
-      <div class="ra-seg-options">
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', true, 'adv')">On</button>
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', false, 'adv')">Off</button>
-      </div>
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Speaker Loopback Endpoint</span><HelpBtn k="aec_ref_device" /></span>
-      </div>
-      <select id="aec-ref-device-select" class="ra-form-select" @change="onRefDevice">
-        <option value="default" :selected="refDev === 'default'">Windows Default Playback Speakers (Auto)</option>
-        <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
-      </select>
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn k="aec_strength" /></span>
-        <span id="val-aec-strength" class="ra-param-val">{{ num(s.aecStrength, 75) }}%</span>
-      </div>
-      <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.aecStrength, 75)" @input="s.aecStrength = parseFloat(val($event))">
-    </div>
-    <template v-for="(sl, i) in sliders" :key="sl ? sl.id : `delay-${i}`">
-      <div v-if="sl" class="ra-param-card">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>{{ sl.label }}</span><HelpBtn :k="sl.help" /></span>
-          <span :id="sl.id" class="ra-param-val">{{ sl.text(sl.v) }}</span>
+    <SubTabs :type="type" :adv="adv">
+      <template #live><AecDiagCard /></template>
+      <template #echo>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Cancel Speakers Feedback Loop</span><HelpBtn k="aec_loop" /></span>
+            <span class="ra-param-val">{{ cancelLoop ? 'On' : 'Off' }}</span>
+          </div>
+          <div class="ra-seg-options">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', true, 'adv')">On</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" @click="applyPopupToggle('cancelSpeakerLoop', false, 'adv')">Off</button>
+          </div>
         </div>
-        <input type="range" class="ra-param-slider" :min="sl.min" :max="sl.max" :step="sl.step" :value="sl.v" @input="s[sl.key] = parseFloat(val($event))">
-      </div>
-      <div v-else class="ra-param-card">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Delay Alignment Mode</span><HelpBtn k="aec_delay" /></span>
-          <span class="ra-param-val">{{ delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual' }}</span>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Speaker Loopback Endpoint</span><HelpBtn k="aec_ref_device" /></span>
+          </div>
+          <select v-select-face id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="onRefDevice">
+            <option value="default" :selected="refDev === 'default'">Windows Default Playback Speakers (Auto)</option>
+            <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
+          </select>
         </div>
-        <div class="ra-seg-options">
-          <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'auto' }" @click="applyPopupToggle('delayMode', 'auto', 'adv')">Auto</button>
-          <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'manual' }" @click="applyPopupToggle('delayMode', 'manual', 'adv')">Manual</button>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn k="aec_strength" /></span>
+            <span id="val-aec-strength" class="ra-param-val">{{ num(s.aecStrength, 75) }}%</span>
+          </div>
+          <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.aecStrength, 75)" @input="s.aecStrength = parseFloat(val($event))">
         </div>
-      </div>
-    </template>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Divergence Guard</span></span>
-        <span class="ra-param-val">{{ divGuard ? 'Active' : 'Off' }}</span>
-      </div>
-      <div class="ra-seg-options">
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': divGuard }" @click="applyPopupToggle('divergenceGuard', true, 'adv')">On</button>
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': !divGuard }" @click="applyPopupToggle('divergenceGuard', false, 'adv')">Off</button>
-      </div>
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Room Echo / Dereverb</span><HelpBtn k="aec_dereverb" /></span>
-        <span class="ra-param-val">{{ dereverbOn ? 'On' : 'Off' }}</span>
-      </div>
-      <div class="ra-seg-options">
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" @click="applyPopupToggle('dereverbEnabled', true, 'adv')">On</button>
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" @click="applyPopupToggle('dereverbEnabled', false, 'adv')">Off</button>
-      </div>
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Dereverb Strength</span><HelpBtn k="aec_dereverb" /></span>
-        <span id="val-aec-dereverb-str" class="ra-param-val">{{ num(s.dereverbStrength, 45) }}%</span>
-      </div>
-      <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.dereverbStrength, 45)" @input="s.dereverbStrength = parseFloat(val($event))">
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Room RT60 Decay</span><HelpBtn k="aec_rt60" /></span>
-        <span id="val-aec-rt60" class="ra-param-val">{{ num(s.roomRt60Ms, 450) }} ms</span>
-      </div>
-      <input type="range" class="ra-param-slider" min="150" max="1200" step="25" :value="num(s.roomRt60Ms, 450)" @input="s.roomRt60Ms = parseFloat(val($event))">
-    </div>
-    <div class="ra-param-card" style="grid-column: span 2;">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Early Reflection Protection</span><HelpBtn k="aec_early" /></span>
-        <span id="val-aec-early" class="ra-param-val">{{ num(s.earlyReflectMs, 32) }} ms</span>
-      </div>
-      <input type="range" class="ra-param-slider" min="20" max="60" step="2" :value="num(s.earlyReflectMs, 32)" @input="s.earlyReflectMs = parseFloat(val($event))">
-    </div>
-    <AecDiagCard />
+        <ParamSlider :slider="tailSlider" @change="s[tailSlider.key] = $event" />
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Delay Alignment Mode</span><HelpBtn k="aec_delay" /></span>
+            <span class="ra-param-val">{{ delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual' }}</span>
+          </div>
+          <div class="ra-seg-options">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'auto' }" @click="applyPopupToggle('delayMode', 'auto', 'adv')">Auto</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'manual' }" @click="applyPopupToggle('delayMode', 'manual', 'adv')">Manual</button>
+          </div>
+        </div>
+        <ParamSlider :slider="manualDelaySlider" @change="s[manualDelaySlider.key] = $event" />
+      </template>
+      <template #suppression>
+        <ParamSlider v-for="slider in suppressionSliders" :key="slider.id" :slider="slider" @change="s[slider.key] = $event" />
+        <div class="ra-param-card ra-param-card--wide">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Divergence Guard</span></span>
+            <span class="ra-param-val">{{ divGuard ? 'Active' : 'Off' }}</span>
+          </div>
+          <div class="ra-seg-options">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': divGuard }" @click="applyPopupToggle('divergenceGuard', true, 'adv')">On</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !divGuard }" @click="applyPopupToggle('divergenceGuard', false, 'adv')">Off</button>
+          </div>
+        </div>
+      </template>
+      <template #reverb>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Room Echo / Dereverb</span><HelpBtn k="aec_dereverb" /></span>
+            <span class="ra-param-val">{{ dereverbOn ? 'On' : 'Off' }}</span>
+          </div>
+          <div class="ra-seg-options">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" @click="applyPopupToggle('dereverbEnabled', true, 'adv')">On</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" @click="applyPopupToggle('dereverbEnabled', false, 'adv')">Off</button>
+          </div>
+        </div>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Dereverb Strength</span><HelpBtn k="aec_dereverb" /></span>
+            <span id="val-aec-dereverb-str" class="ra-param-val">{{ num(s.dereverbStrength, 45) }}%</span>
+          </div>
+          <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="num(s.dereverbStrength, 45)" @input="s.dereverbStrength = parseFloat(val($event))">
+        </div>
+        <div class="ra-param-card ra-param-card--wide">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Room RT60 Decay</span><HelpBtn k="aec_rt60" /></span>
+            <span id="val-aec-rt60" class="ra-param-val">{{ num(s.roomRt60Ms, 450) }} ms</span>
+          </div>
+          <input type="range" class="ra-param-slider" min="150" max="1200" step="25" :value="num(s.roomRt60Ms, 450)" @input="s.roomRt60Ms = parseFloat(val($event))">
+        </div>
+        <div class="ra-param-card ra-param-card--wide">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Early Reflection Protection</span><HelpBtn k="aec_early" /></span>
+            <span id="val-aec-early" class="ra-param-val">{{ num(s.earlyReflectMs, 32) }} ms</span>
+          </div>
+          <input type="range" class="ra-param-slider" min="20" max="60" step="2" :value="num(s.earlyReflectMs, 32)" @input="s.earlyReflectMs = parseFloat(val($event))">
+        </div>
+      </template>
+    </SubTabs>
   </div>
 </template>

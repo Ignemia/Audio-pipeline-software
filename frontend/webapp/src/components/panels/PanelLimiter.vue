@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { LimiterPresetUiCatalog, LimiterUiConstants as LU } from '../../constants/dspUiConstants';
+import { LimiterPresetUiCatalog, LimiterUiConstants as LU, SILENCE_TEXT } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, handleLimiterCeiling, setLimiterReaction } from '../../workstation/wsPopup';
 import { bridge } from '../../workstation/wsState';
+import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
+import SubTabs from './SubTabs.vue';
 import LimiterLiveCard from './LimiterLiveCard.vue';
-import { nodeCustomMetrics } from './liveTelemetry';
+import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
@@ -28,6 +30,7 @@ const reactionLabel = computed(() =>
 
 // Basic-mode Scream Guard animation (legacy startLimiterAnimation).
 const barWidth = ref('');
+const levelText = ref('');
 const limiting = ref(false);
 const grText = ref('0.0');
 let animId: number | null = null;
@@ -58,6 +61,7 @@ function frame(): void {
     grDb = Math.max(0, peakDb - c);
   }
   barWidth.value = `${Math.min(ceilPct, LU.dbToMeterPct(peakDb)).toFixed(1)}%`;
+  levelText.value = peakDb <= LU.METER_MIN_DB ? SILENCE_TEXT : `${peakDb.toFixed(1)} dB`;
   limiting.value = isLimiting;
   grText.value = grDb.toFixed(1);
   animId = requestAnimationFrame(frame);
@@ -73,111 +77,119 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="!adv" class="ra-param-grid">
-    <div class="ra-scream-guard-card">
-      <div class="ra-normalizer-header">
-        <span class="ra-normalizer-title">
-          <span>🛡️ Brickwall Peak &amp; Scream Guard</span>
-          <HelpBtn k="lim_ceiling" />
-        </span>
-        <span id="scream-blocked-badge" class="ra-scream-blocked-badge" :class="{ 'is-active': limiting }">
-          <span id="scream-blocked-icon">{{ limiting ? '🛡️' : '●' }}</span> <span id="scream-blocked-text">{{ limiting ? `Scream Blocked (-${grText} dB)` : 'Ceiling Protected' }}</span>
-        </span>
-      </div>
-      <div class="ra-scream-meter-lane">
-        <div id="scream-live-bar" class="ra-scream-live-bar" :style="barWidth ? { width: barWidth } : undefined"></div>
-        <div id="scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${LU.dbToMeterPct(ceil).toFixed(1)}%` }">
-          <div class="ra-scream-ceiling-tag">{{ ceil.toFixed(1) }} dBFS</div>
+    <SubTabs :type="type" :adv="adv">
+      <template #live>
+        <div class="ra-scream-guard-card">
+          <div class="ra-normalizer-header">
+            <span class="ra-normalizer-title">
+              <span>Brickwall Peak &amp; Scream Guard</span>
+              <HelpBtn k="lim_ceiling" />
+            </span>
+            <span id="scream-blocked-badge" class="ra-scream-blocked-badge" :class="{ 'is-active': limiting }">
+              <span id="scream-blocked-icon">{{ limiting ? '🛡️' : '●' }}</span> <span id="scream-blocked-text">{{ limiting ? `Scream Blocked (-${grText} dB)` : 'Ceiling Protected' }}</span>
+            </span>
+          </div>
+          <div class="ra-level-row">
+            <span>Your level</span>
+            <div class="ra-scream-meter-lane">
+              <div id="scream-live-bar" class="ra-scream-live-bar" :style="barWidth ? { width: barWidth } : undefined"></div>
+              <div id="scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${LU.dbToMeterPct(ceil).toFixed(1)}%` }">
+                <div class="ra-scream-ceiling-tag">{{ ceil.toFixed(1) }} dBFS</div>
+              </div>
+            </div>
+            <span class="ra-level-row__value">{{ levelText }}</span>
+          </div>
+          <div class="ra-normalizer-telemetry-row">
+            <div class="ra-telem-pill ra-pill-target"><span>Scream Ceiling:</span><strong id="telem-lim-ceil">{{ ceil.toFixed(1) }} dBFS</strong></div>
+            <div class="ra-telem-pill ra-pill-whisper"><span>Lookahead:</span><strong id="telem-lim-la">{{ lookahead.toFixed(1) }} ms (Zero Clip)</strong></div>
+            <div class="ra-telem-pill ra-pill-scream"><span>Ear Protection:</span><strong>100% Guaranteed</strong></div>
+          </div>
         </div>
-      </div>
-      <div class="ra-normalizer-telemetry-row">
-        <div class="ra-telem-pill ra-pill-target"><span>Scream Ceiling:</span><strong id="telem-lim-ceil">{{ ceil.toFixed(1) }} dBFS</strong></div>
-        <div class="ra-telem-pill ra-pill-whisper"><span>Lookahead:</span><strong id="telem-lim-la">{{ lookahead.toFixed(1) }} ms (Zero Clip)</strong></div>
-        <div class="ra-telem-pill ra-pill-scream"><span>Ear Protection:</span><strong>100% Guaranteed</strong></div>
-      </div>
-    </div>
-
-    <LimiterLiveCard />
-
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>🛑 Maximum Scream Ceiling</span><HelpBtn k="lim_ceiling" /></span>
-        <span id="val-lim-ceil" class="ra-param-val">{{ ceil.toFixed(1) }} dBFS</span>
-      </div>
-      <input id="slider-lim-ceil" type="range" class="ra-param-slider" :min="LU.MIN_CEILING_DB" :max="LU.MAX_CEILING_DB" step="0.1" :value="ceil" @input="handleLimiterCeiling(val($event))">
-      <div class="ra-target-vol-pills">
-        <button v-for="chip in LimiterPresetUiCatalog.CEILING_CHIPS" :key="chip.db" type="button" class="ra-target-vol-pill ra-lim-chip-btn"
-          :class="{ 'is-active': ceil === chip.db }" :data-val="chip.db" @click="handleLimiterCeiling(chip.db)">{{ chip.label }}</button>
-      </div>
-    </div>
-
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>⚡ Yell Clamp Reaction &amp; Recovery</span><HelpBtn k="lim_reaction" /></span>
-        <span id="val-lim-reaction" class="ra-param-val">{{ reactionLabel }}</span>
-      </div>
-      <div class="ra-lim-reaction-group">
-        <button type="button" class="ra-lim-reaction-btn" :class="{ 'is-active': rMode === LU.REACTION_FAST }" :data-mode="LU.REACTION_FAST" @click="setLimiterReaction(LU.REACTION_FAST)">
-          ⚡ Fast (Gaming / Screams)
-        </button>
-        <button type="button" class="ra-lim-reaction-btn" :class="{ 'is-active': rMode === LU.REACTION_SMOOTH }" :data-mode="LU.REACTION_SMOOTH" @click="setLimiterReaction(LU.REACTION_SMOOTH)">
-          🎙️ Smooth (Radio / Podcast)
-        </button>
-      </div>
-      <div style="font-size:9.5px; color:var(--text-dim); margin-top:6px; line-height:1.4;">
-        {{ rMode === LU.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
-      </div>
-    </div>
+        <LimiterLiveCard />
+      </template>
+      <template #main>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Maximum Scream Ceiling</span><HelpBtn k="lim_ceiling" /></span>
+            <span id="val-lim-ceil" class="ra-param-val">{{ ceil.toFixed(1) }} dBFS</span>
+          </div>
+          <input id="slider-lim-ceil" type="range" class="ra-param-slider" :min="LU.MIN_CEILING_DB" :max="LU.MAX_CEILING_DB" step="0.1" :value="ceil" @input="handleLimiterCeiling(val($event))">
+          <div class="ra-target-vol-pills ra-target-vol-pills--grid">
+            <button v-for="chip in LimiterPresetUiCatalog.CEILING_CHIPS" :key="chip.db" type="button" class="ra-target-vol-pill ra-lim-chip-btn ra-two-line"
+              :class="{ 'is-active': ceil === chip.db }" :data-val="chip.db" @click="handleLimiterCeiling(chip.db)"><ChipLabel :text="chip.label" /></button>
+          </div>
+        </div>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Yell Clamp Reaction &amp; Recovery</span><HelpBtn k="lim_reaction" /></span>
+            <span id="val-lim-reaction" class="ra-param-val ra-param-val--below">{{ reactionLabel }}</span>
+          </div>
+          <div class="ra-lim-reaction-group">
+            <button type="button" class="ra-lim-reaction-btn ra-two-line" :class="{ 'is-active': rMode === LU.REACTION_FAST }" :data-mode="LU.REACTION_FAST" @click="setLimiterReaction(LU.REACTION_FAST)"><ChipLabel text="Fast (Gaming / Screams)" /></button>
+            <button type="button" class="ra-lim-reaction-btn ra-two-line" :class="{ 'is-active': rMode === LU.REACTION_SMOOTH }" :data-mode="LU.REACTION_SMOOTH" @click="setLimiterReaction(LU.REACTION_SMOOTH)"><ChipLabel text="Smooth (Radio / Podcast)" /></button>
+          </div>
+          <div class="ra-form-hint ra-param-note">
+            {{ rMode === LU.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
+          </div>
+        </div>
+      </template>
+    </SubTabs>
   </div>
 
   <div v-else class="ra-param-grid">
-    <LimiterLiveCard />
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Ceiling</span><HelpBtn k="lim_ceiling" /></span>
-        <span id="val-lim-ceil" class="ra-param-val">{{ ceil.toFixed(1) }} dBFS</span>
-      </div>
-      <input type="range" class="ra-param-slider" :min="LU.MIN_CEILING_DB" :max="LU.MAX_CEILING_DB" step="0.1" :value="ceil" @input="s.ceiling = parseFloat(val($event))">
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn k="lim_release" /></span>
-        <span id="val-lim-rel" class="ra-param-val">{{ release.toFixed(0) }} ms</span>
-      </div>
-      <input type="range" class="ra-param-slider" :min="LU.MIN_RELEASE_MS" :max="LU.MAX_RELEASE_MS" step="5" :value="release" @input="s.release = parseFloat(val($event))">
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Lookahead Buffer</span><HelpBtn k="lim_lookahead" /></span>
-        <span id="val-lim-la" class="ra-param-val">{{ lookahead.toFixed(1) }} ms</span>
-      </div>
-      <input type="range" class="ra-param-slider" :min="LU.MIN_LOOKAHEAD_MS" :max="LU.MAX_LOOKAHEAD_MS" step="0.1" :value="lookahead" @input="s.lookahead = parseFloat(val($event))">
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Peak Hold Time</span><HelpBtn k="lim_hold" /></span>
-        <span id="val-lim-hold" class="ra-param-val">{{ holdMs.toFixed(2) }} ms</span>
-      </div>
-      <input type="range" class="ra-param-slider" :min="LU.MIN_HOLD_MS" :max="LU.MAX_HOLD_MS" step="0.05" :value="holdMs" @input="s.holdMs = parseFloat(val($event))">
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>True-Peak 4× ISP Guard</span><HelpBtn k="lim_true_peak" /></span>
-        <span class="ra-param-val">{{ truePeak ? 'Enabled' : 'Sample Only' }}</span>
-      </div>
-      <div class="ra-seg-options">
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': truePeak }" @click="applyPopupToggle('truePeak', true, 'adv')">True-Peak On</button>
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': !truePeak }" @click="applyPopupToggle('truePeak', false, 'adv')">Off</button>
-      </div>
-    </div>
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Adaptive Release (PDR)</span><HelpBtn k="lim_auto_release" /></span>
-        <span class="ra-param-val">{{ autoRel ? 'On (Program-Dependent)' : 'Off (Manual)' }}</span>
-      </div>
-      <div class="ra-seg-options">
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': autoRel }" @click="applyPopupToggle('autoRelease', true, 'adv')">On (Adaptive)</button>
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': !autoRel }" @click="applyPopupToggle('autoRelease', false, 'adv')">Off (Fixed)</button>
-      </div>
-    </div>
+    <SubTabs :type="type" :adv="adv">
+      <template #live><LimiterLiveCard /></template>
+      <template #levels>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Ceiling</span><HelpBtn k="lim_ceiling" /></span>
+            <span id="val-lim-ceil" class="ra-param-val">{{ ceil.toFixed(1) }} dBFS</span>
+          </div>
+          <input type="range" class="ra-param-slider" :min="LU.MIN_CEILING_DB" :max="LU.MAX_CEILING_DB" step="0.1" :value="ceil" @input="s.ceiling = parseFloat(val($event))">
+        </div>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>True-Peak 4× ISP Guard</span><HelpBtn k="lim_true_peak" /></span>
+            <span class="ra-param-val">{{ truePeak ? 'Enabled' : 'Sample Only' }}</span>
+          </div>
+          <div class="ra-seg-options">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': truePeak }" @click="applyPopupToggle('truePeak', true, 'adv')">True-Peak On</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !truePeak }" @click="applyPopupToggle('truePeak', false, 'adv')">Off</button>
+          </div>
+        </div>
+      </template>
+      <template #timing>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn k="lim_release" /></span>
+            <span id="val-lim-rel" class="ra-param-val">{{ release.toFixed(0) }} ms</span>
+          </div>
+          <input type="range" class="ra-param-slider" :min="LU.MIN_RELEASE_MS" :max="LU.MAX_RELEASE_MS" step="5" :value="release" @input="s.release = parseFloat(val($event))">
+        </div>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Lookahead Buffer</span><HelpBtn k="lim_lookahead" /></span>
+            <span id="val-lim-la" class="ra-param-val">{{ lookahead.toFixed(1) }} ms</span>
+          </div>
+          <input type="range" class="ra-param-slider" :min="LU.MIN_LOOKAHEAD_MS" :max="LU.MAX_LOOKAHEAD_MS" step="0.1" :value="lookahead" @input="s.lookahead = parseFloat(val($event))">
+        </div>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Peak Hold Time</span><HelpBtn k="lim_hold" /></span>
+            <span id="val-lim-hold" class="ra-param-val">{{ holdMs.toFixed(2) }} ms</span>
+          </div>
+          <input type="range" class="ra-param-slider" :min="LU.MIN_HOLD_MS" :max="LU.MAX_HOLD_MS" step="0.05" :value="holdMs" @input="s.holdMs = parseFloat(val($event))">
+        </div>
+        <div class="ra-param-card">
+          <div class="ra-param-label-row">
+            <span class="ra-param-name-wrap"><span>Adaptive Release (PDR)</span><HelpBtn k="lim_auto_release" /></span>
+          </div>
+          <div class="ra-seg-options">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': autoRel }" @click="applyPopupToggle('autoRelease', true, 'adv')">On (Adaptive)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !autoRel }" @click="applyPopupToggle('autoRelease', false, 'adv')">Off (Fixed)</button>
+          </div>
+        </div>
+      </template>
+    </SubTabs>
   </div>
 </template>

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { buildReportChips, buildReportGroups, buildReportNotes, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
 import { ui } from '../workstation/wsState';
+import DialogCloseButton from './DialogCloseButton.vue';
 
 const chips = computed(() => buildReportChips(ui.importReport));
 const notes = computed(() => buildReportNotes(ui.importReport));
@@ -17,7 +18,7 @@ function close(): void {
     <div class="ra-modal-window">
       <div class="ra-modal-header">
         <div class="ra-modal-title">📥 Settings Import Report</div>
-        <button class="ra-btn-secondary" style="padding: 2px 8px; font-size: 13px;" @click="close">✕</button>
+        <DialogCloseButton title="Close" @click="close" />
       </div>
       <div class="ra-modal-body">
         <div id="import-report-summary" class="ra-import-report-summary">

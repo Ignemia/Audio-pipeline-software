@@ -1,169 +1,76 @@
 <script setup lang="ts">
-// Review workspace (legacy review.html <main> + review.js selectTake/_renderSnapshot).
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+// The chosen take: play both tracks in step, switch between them and see what was measured.
+// In a small window the sound and the details are two tabs, so nothing has to scroll.
+import { computed, ref } from 'vue';
 import { ReviewConstants as RC } from '../review/ReviewConstants';
-import {
-  getDurationSec, review, reviewCanvases, renderWaveforms, seekTo, setActiveTrack, setVolume, stopPlayback, toggleLoop, togglePlay,
-} from '../review/reviewController';
+import { review, setActiveTrack, setVolume, stopPlayback, toggleLoop, togglePlay } from '../review/reviewController';
+import { isTestTake } from '../review/reviewFormat';
+import { tabPanelAttrs } from '../workstation/tabStep';
+import { isCompact, isNarrowCompare } from '../workstation/windowLayout';
+import { hashOf } from '../constants/appTabs';
+import ReviewDetails from './ReviewDetails.vue';
+import ReviewTrackCard from './ReviewTrackCard.vue';
+import TabRow, { type TabItem } from './TabRow.vue';
 
-const waveRaw = ref<HTMLCanvasElement | null>(null);
-const waveProc = ref<HTMLCanvasElement | null>(null);
+type ReviewPart = 'sound' | 'details';
+const PARTS: readonly TabItem<ReviewPart>[] = [
+  { id: 'sound', label: 'Sound', elementId: 'review-tab-sound', controls: 'review-panel-transport review-panel-tracks' },
+  { id: 'details', label: 'Details', elementId: 'review-tab-details', controls: 'review-panel-kpi review-panel-snapshot' },
+];
+const part = ref<ReviewPart>('sound');
 const take = computed(() => review.selectedTake);
 const isA = computed(() => review.activeTrack === RC.TRACK_A);
-const signed = (v: unknown): string => `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(2)} dB`;
-const dbfs = (v: unknown): string => `${Number(v).toFixed(2)} dBFS`;
-
-const micName = computed(() => {
-  const t = take.value;
-  const dev = t?.node_params_snapshot?.input?.params?.dev;
-  return (t && t.input_device_name) || (typeof dev === 'string' && dev ? dev : '') || 'Default Microphone';
-});
-const trackBTitle = computed(() => {
-  const t = take.value;
-  if (!t) return 'Selected Monitor Output';
-  return `${t.audition_label || 'Selected Monitor Output'}${t.environment_mode === 'implemented_only' ? ' · [🧪 Test Env]' : ''}`;
-});
-const snapshot = computed(() => {
-  const t = take.value;
-  const snap = (t && t.node_params_snapshot) || {};
-  const selected = new Set(t?.selected_node_ids || []);
-  return Object.entries(snap)
-    .filter(([k]) => k !== 'user_note')
-    .map(([nodeId, info]) => {
-      const params = info && info.params ? info.params : {};
-      const pairs = Object.entries(params).filter(([, v]) => typeof v !== 'object').map(([k, v]) => `${k}: ${v}`).join(' · ');
-      return { nodeId, selected: selected.has(nodeId), enabled: Boolean(info) && info.enabled !== false, params: pairs || 'Default passthrough' };
-    });
-});
-
-function onSeek(ev: MouseEvent): void {
-  const duration = getDurationSec();
-  if (duration <= 0) return;
-  const rect = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
-  seekTo(Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)) * duration);
-}
-
-onMounted(() => {
-  reviewCanvases.raw = waveRaw.value;
-  reviewCanvases.proc = waveProc.value;
-  renderWaveforms();
-});
-onBeforeUnmount(() => {
-  reviewCanvases.raw = null;
-  reviewCanvases.proc = null;
-});
+const target = computed(() => take.value?.audition_label || 'Selected Filter');
+const trackBName = computed(() => `${take.value?.audition_label || 'Selected Monitor Output'}${take.value && isTestTake(take.value) ? ' · [Test Env]' : ''}`);
+const shows = (id: ReviewPart): boolean => !isCompact.value || part.value === id;
+const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isCompact.value, `review-tab-${id}`);
 </script>
 
 <template>
-  <main id="workspace" class="ra-workspace">
-    <div id="empty-state" class="ra-empty-state" :style="take ? { display: 'none' } : undefined">
+  <div id="workspace" class="ra-workspace" :class="{ 'is-narrow': isNarrowCompare }">
+    <div v-if="!take" id="empty-state" class="ra-empty-state">
       <h2>No Dual-Track Recordings Yet</h2>
       <p>
-        Open the main ResonantAudio Pipeline, select any filter (or Master Output), and click
-        <b>⏺ Rec A/B</b>. Live browser monitoring automatically mutes while both the
-        <b>Raw Microphone Input</b> and your <b>Selected Monitor Output</b> are recorded sample-aligned for side-by-side comparison here.
+        In the graph, select any filter (or Master Output) and press the round <b>Record</b> button. The
+        <b>Raw Microphone Input</b> and your <b>Selected Monitor Output</b> are recorded sample-aligned, and you can compare
+        them side by side here.
       </p>
-      <a class="ra-nav-btn" href="index.html" style="display:inline-block;">Open ResonantAudio Pipeline →</a>
+      <a class="ra-nav-btn" :href="hashOf('graph')">Open Graph view →</a>
     </div>
 
-    <div id="review-content" :style="{ display: take ? 'flex' : 'none', flexDirection: 'column', gap: '18px' }">
-      <section class="ra-transport-bar">
+    <div v-else id="review-content" class="ra-review-content">
+      <TabRow v-if="isCompact" class="ra-subtabs__row" :tabs="PARTS" :active="part" tab-class="ra-subtabs__tab" @select="part = $event" />
+
+      <section v-show="shows('sound')" id="review-panel-transport" class="ra-transport-bar" v-bind="panelOf('sound')">
         <div class="ra-transport-controls">
-          <button id="btn-play" class="ra-t-btn ra-primary" @click="togglePlay()">{{ review.isPlaying ? '⏸ Pause' : '▶ Play' }}</button>
-          <button id="btn-stop" class="ra-t-btn" @click="stopPlayback(true)">⏹ Stop</button>
-          <button id="btn-loop" class="ra-t-btn" :class="{ 'is-on': review.isLooping }" @click="toggleLoop()">🔁 Loop: {{ review.isLooping ? 'ON' : 'OFF' }}</button>
+          <button id="btn-play" type="button" class="ra-t-btn ra-primary" @click="togglePlay()">
+            <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path :d="review.isPlaying ? 'M2 1h2v8H2zM6 1h2v8H6z' : 'M2 1l7 4-7 4z'"></path></svg><span>{{ review.isPlaying ? 'Pause' : 'Play' }}</span>
+          </button>
+          <button id="btn-stop" type="button" class="ra-t-btn" @click="stopPlayback(true)">
+            <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M1.5 1.5h7v7h-7z"></path></svg><span>Stop</span>
+          </button>
+          <button id="btn-loop" type="button" class="ra-t-btn" :class="{ 'is-on': review.isLooping }" :aria-pressed="review.isLooping" @click="toggleLoop()">
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3"></path></svg><span>Loop: {{ review.isLooping ? 'ON' : 'OFF' }}</span>
+          </button>
         </div>
 
         <div class="ra-ab-switcher">
-          <button id="btn-listen-a" class="ra-ab-btn" :class="{ 'ra-active-a': isA }" @click="setActiveTrack(RC.TRACK_A)">A · Raw Mic Input</button>
-          <button id="btn-listen-b" class="ra-ab-btn" :class="{ 'ra-active-b': !isA }" @click="setActiveTrack(RC.TRACK_B)">B · {{ take?.audition_label || 'Selected Filter' }}</button>
+          <button id="btn-listen-a" type="button" class="ra-ab-btn" :class="{ 'ra-active-a': isA }" :aria-pressed="isA" @click="setActiveTrack(RC.TRACK_A)">A · Raw Mic Input</button>
+          <button id="btn-listen-b" type="button" class="ra-ab-btn" :class="{ 'ra-active-b': !isA }" :aria-pressed="!isA" :title="target" @click="setActiveTrack(RC.TRACK_B)">B · {{ target }}</button>
         </div>
 
-        <div class="ra-transport-right">
-          <div class="ra-vol-wrap">
-            <span>🔊</span>
-            <input id="vol-slider" type="range" min="0" max="1.5" step="0.02" :value="review.volume" title="Review Monitor Gain" @input="setVolume(($event.target as HTMLInputElement).value)">
-          </div>
-          <div id="time-readout" class="ra-time-readout">{{ review.timeText }}</div>
-        </div>
+        <label class="ra-vol-wrap">
+          <span>Volume</span>
+          <input id="vol-slider" type="range" min="0" max="1.5" step="0.02" :value="review.volume" title="Volume of the playback" aria-label="Volume of the playback" @input="setVolume(($event.target as HTMLInputElement).value)">
+        </label>
       </section>
 
-      <section class="ra-tracks-grid">
-        <article id="card-track-a" class="ra-track-card" :class="{ 'ra-listening-a': isA }">
-          <div class="ra-track-head">
-            <div class="ra-track-title-wrap">
-              <span class="ra-track-badge ra-badge-a">TRACK A</span>
-              <span class="ra-track-name">Raw Microphone Input</span>
-            </div>
-            <a id="dl-raw" class="ra-dl-link" :href="take?.raw_audio_url || '#'" download>⬇ WAV</a>
-          </div>
-          <div id="wrap-raw" class="ra-wave-wrap">
-            <canvas id="wave-raw" ref="waveRaw" @click="onSeek"></canvas>
-          </div>
-          <div class="ra-track-foot">
-            <span>Peak: <b id="stat-raw-peak">{{ take ? dbfs(take.raw_peak_dbfs) : '-120.0 dBFS' }}</b></span>
-            <span>RMS: <b id="stat-raw-rms">{{ take ? dbfs(take.raw_rms_dbfs) : '-120.0 dBFS' }}</b></span>
-          </div>
-        </article>
-
-        <article id="card-track-b" class="ra-track-card" :class="{ 'ra-listening-b': !isA }">
-          <div class="ra-track-head">
-            <div class="ra-track-title-wrap">
-              <span class="ra-track-badge ra-badge-b">TRACK B</span>
-              <span id="track-b-title" class="ra-track-name">{{ trackBTitle }}</span>
-            </div>
-            <a id="dl-proc" class="ra-dl-link" :href="take?.processed_audio_url || '#'" download>⬇ WAV</a>
-          </div>
-          <div id="wrap-proc" class="ra-wave-wrap">
-            <canvas id="wave-proc" ref="waveProc" @click="onSeek"></canvas>
-          </div>
-          <div class="ra-track-foot">
-            <span>Peak: <b id="stat-proc-peak">{{ take ? dbfs(take.proc_peak_dbfs) : '-120.0 dBFS' }}</b></span>
-            <span>RMS: <b id="stat-proc-rms">{{ take ? dbfs(take.proc_rms_dbfs) : '-120.0 dBFS' }}</b></span>
-          </div>
-        </article>
+      <section v-show="shows('sound')" id="review-panel-tracks" class="ra-tracks-grid" v-bind="panelOf('sound')">
+        <ReviewTrackCard track="raw" name="Raw Microphone Input" :is-heard="isA" :url="take.raw_audio_url" :peak-db="take.raw_peak_dbfs" :rms-db="take.raw_rms_dbfs" />
+        <ReviewTrackCard track="proc" :name="trackBName" :is-heard="!isA" :url="take.processed_audio_url" :peak-db="take.proc_peak_dbfs" :rms-db="take.proc_rms_dbfs" />
       </section>
 
-      <section class="ra-kpi-row">
-        <div class="ra-kpi-card">
-          <div class="ra-kpi-label">Microphone</div>
-          <div id="kpi-mic" class="ra-kpi-val" style="font-size:13px; color:#38bdf8;" :title="take ? micName : undefined">{{ take ? micName : '—' }}</div>
-        </div>
-        <div class="ra-kpi-card">
-          <div class="ra-kpi-label">Audition Target</div>
-          <div id="kpi-audition" class="ra-kpi-val" style="font-size:13.5px; color:#2dce89;">{{ take ? take.audition_label || 'Master Output' : '—' }}</div>
-        </div>
-        <div class="ra-kpi-card">
-          <div class="ra-kpi-label">Peak Delta (B − A)</div>
-          <div id="kpi-peak-delta" class="ra-kpi-val">{{ take ? signed(take.peak_delta_db) : '0.00 dB' }}</div>
-        </div>
-        <div class="ra-kpi-card">
-          <div class="ra-kpi-label">RMS Delta (B − A)</div>
-          <div id="kpi-rms-delta" class="ra-kpi-val">{{ take ? signed(take.rms_delta_db) : '0.00 dB' }}</div>
-        </div>
-        <div class="ra-kpi-card">
-          <div class="ra-kpi-label">Sample Rate</div>
-          <div id="kpi-sr" class="ra-kpi-val">{{ take ? `${Number(take.sample_rate || 48000).toLocaleString()} Hz` : '48,000 Hz' }}</div>
-        </div>
-        <div class="ra-kpi-card">
-          <div class="ra-kpi-label">Aligned Frames</div>
-          <div id="kpi-frames" class="ra-kpi-val">{{ take ? Number(take.frame_count || 0).toLocaleString() : '0' }}</div>
-        </div>
-      </section>
-
-      <section class="ra-snapshot-card">
-        <div class="ra-snapshot-title">Captured Pipeline &amp; Filter Parameter Snapshot</div>
-        <div id="snapshot-grid" class="ra-snapshot-grid">
-          <div v-if="snapshot.length === 0" style="color:var(--text-dim); font-size:12px;">No node parameter metadata captured.</div>
-          <div v-for="n in snapshot" :key="n.nodeId" class="ra-snap-node" :class="{ 'is-selected': n.selected }">
-            <div class="ra-snap-node-head">
-              <span>{{ n.nodeId }}</span>
-              <span class="ra-snap-status" :class="{ 'ra-off': !n.enabled }">{{ n.enabled ? 'ACTIVE' : 'BYPASSED' }}</span>
-            </div>
-            <div class="ra-snap-params">{{ n.params }}</div>
-          </div>
-        </div>
-      </section>
+      <ReviewDetails v-if="shows('details')" :take="take" :panel="panelOf('details')" />
     </div>
-  </main>
+  </div>
 </template>

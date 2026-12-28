@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
-import type { GraphEdge, NodeId } from '../types/pipeline';
+import type { GraphEdge, NodeId, NodePosition } from '../types/pipeline';
 import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
 import { showToast } from '../workstation/wsBridge';
 import { nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, summarizeDspHealth } from '../workstation/dspHealthSummary';
-import { connectNodes, removeEdge, removeNode } from '../workstation/wsGraph';
+import { closeContextMenu, contextMenu, openContextMenu, runMenuAction } from '../workstation/contextMenu';
+import { activeTab } from '../workstation/useAppTab';
+import { showsGraph } from '../workstation/viewRules';
+import { canvasScale } from '../workstation/windowLayout';
+import { connectNodes, removeEdge } from '../workstation/wsGraph';
 import { applyTelemetryToCard, buildCardView } from '../workstation/nodeCardStats';
 import { openNodePopup } from '../workstation/wsPopup';
 import {
@@ -33,6 +37,7 @@ import {
   type PinClass,
   type PinDockMap,
 } from '../workstation/wireGeometry';
+import ContextMenu from './ContextMenu.vue';
 import NodeCard from './NodeCard.vue';
 
 interface WireDraw { id: string; d: string; isAnc: boolean }
@@ -90,6 +95,8 @@ function pinCenter(id: NodeId, pin: PinClass, svgRect: DOMRect): { x: number; y:
 }
 
 async function drawWires(): Promise<void> {
+  // Behind another view every card measures zero; the size observer draws again when the graph is back.
+  if (!containerRef.value?.offsetParent) return;
   docks.value = computePinDocks(nodePinMap.value, graphEdges.value, visibleRect);
   await nextTick();
   const svg = svgRef.value;
@@ -168,6 +175,7 @@ function enterClickConnect(fromNode: NodeId, isAnc: boolean): void {
 }
 
 function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
+  if (ev.button !== 0) return;
   ev.stopPropagation();
   if (isNodeLocked(nodeId)) {
     showToast('Cannot wire locked node in Implemented-Only Test Env.', 'error');
@@ -212,6 +220,7 @@ function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
 }
 
 function onContainerPointerDown(ev: PointerEvent): void {
+  if (ev.button !== 0) return;
   const target = ev.target as HTMLElement;
   if (target.closest('.ra-pin') || target.closest('button') || target.closest('input')) return;
   const node = target.closest<HTMLElement>('.ra-audio-node');
@@ -221,6 +230,7 @@ function onContainerPointerDown(ev: PointerEvent): void {
   const startY = ev.clientY;
   const initX = nodePositions[nodeId].x;
   const initY = nodePositions[nodeId].y;
+  const scale = canvasScale.value;
   let hasMoved = false;
   const onMove = (m: PointerEvent): void => {
     const dx = m.clientX - startX;
@@ -229,7 +239,7 @@ function onContainerPointerDown(ev: PointerEvent): void {
       hasMoved = true;
       draggingId.value = nodeId;
     }
-    if (hasMoved) nodePositions[nodeId] = { x: Math.max(10, initX + dx), y: Math.max(10, initY + dy) };
+    if (hasMoved) nodePositions[nodeId] = { x: Math.max(10, initX + dx / scale.x), y: Math.max(10, initY + dy / scale.y) };
   };
   const onUp = (): void => {
     window.removeEventListener('pointermove', onMove);
@@ -251,6 +261,24 @@ function onCardOpen(id: NodeId, shiftKey: boolean): void {
   openNodePopup(id, shiftKey);
 }
 
+/** Right click on a card or on the empty canvas. */
+function onContextMenu(ev: MouseEvent): void {
+  cancelClickConnect();
+  const card = (ev.target as HTMLElement).closest<HTMLElement>('.ra-audio-node');
+  openContextMenu(card ? { kind: 'node', id: card.dataset.nodeId as NodeId } : { kind: 'canvas' }, ev.clientX, ev.clientY);
+}
+
+function onCanvasScroll(): void {
+  closeContextMenu();
+  scheduleDraw();
+}
+
+/** Where a card stands on the screen. */
+const cardPlace = (id: NodeId): NodePosition => ({
+  x: nodePositions[id].x * canvasScale.value.x,
+  y: nodePositions[id].y * canvasScale.value.y,
+});
+
 function onDocumentPointerDown(ev: PointerEvent): void {
   if (clickConnect.value && !(ev.target as HTMLElement).closest('.ra-pin')) cancelClickConnect();
 }
@@ -259,6 +287,8 @@ function onKey(ev: KeyboardEvent): void {
   if (ev.key === 'Escape') cancelClickConnect();
 }
 
+// The menu lies over the whole page, so it must go when the address changes without a click.
+watch(activeTab, (tab) => !showsGraph(tab) && closeContextMenu());
 watch([graphEdges, () => Array.from(activeNodes), nodePositions, windowSize, () => globalState.hardwareTier], scheduleDraw, { deep: true });
 
 onMounted(() => {
@@ -282,7 +312,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main id="canvas-bg" class="ra-canvas-bg" @scroll="scheduleDraw">
+  <main id="canvas-bg" class="ra-canvas-bg" @scroll="onCanvasScroll" @contextmenu.prevent="onContextMenu">
     <svg id="wires-svg" ref="svgRef" class="ra-wires-svg">
       <g v-for="w in wires" :key="w.id" class="ra-wire-group" title="Click wire to disconnect">
         <path :d="w.d" class="ra-wire-hitbox" @click.stop="removeEdge(w.id)" />
@@ -294,7 +324,6 @@ onBeforeUnmount(() => {
       id="nodes-container"
       ref="containerRef"
       class="ra-nodes-flow-container"
-      :class="{ 'has-anc': activeNodes.has('anc_input') || activeNodes.has('anc_filter') }"
       @pointerdown="onContainerPointerDown"
     >
       <NodeCard
@@ -302,7 +331,7 @@ onBeforeUnmount(() => {
         :key="c.id"
         :meta="c.meta"
         :view="c.view"
-        :position="nodePositions[c.id]"
+        :position="cardPlace(c.id)"
         :hidden="!activeNodes.has(c.id)"
         :locked="isNodeLocked(c.id)"
         :monitored="appliedMonitor.has(c.id)"
@@ -318,9 +347,11 @@ onBeforeUnmount(() => {
         :hover-pin="hoverPin && hoverPin.node === c.id ? hoverPin.pin : null"
         @open="(shift) => onCardOpen(c.id, shift)"
         @toggle-monitor="toggleGeneralMonitorNode"
-        @remove="removeNode(c.id)"
         @pin-down="(pin, ev) => onPinDown(c.id, pin, ev)"
       />
     </div>
+    <Teleport to="body">
+      <ContextMenu v-if="contextMenu.target" :key="`${contextMenu.x}-${contextMenu.y}`" :items="contextMenu.items" :x="contextMenu.x" :y="contextMenu.y" @choose="runMenuAction" @close="closeContextMenu()" />
+    </Teleport>
   </main>
 </template>
