@@ -69,6 +69,61 @@ class TestDspLog:
         finally:
             DspLog.s_InstallSink(None)
 
+    def test_deferred_entry_keeps_its_exception_and_fields(self) -> None:
+        """Exception and fields of a parked real-time entry reach the sink unchanged."""
+        try:
+            sink = RecordingDspLogSink()
+            DspLog.s_InstallSink(sink)
+            error = ValueError("parked detail")
+
+            def rt_thread() -> None:
+                """Mark the current thread as real-time and emit one error with details."""
+                DspLog.s_MarkRealtimeThread()
+                try:
+                    DspLog.s_Error("parked", "gate", exc=error, frames=128)
+                finally:
+                    DspLog.s_UnmarkRealtimeThread()
+
+            worker = threading.Thread(target=rt_thread, name="rt-worker")
+            worker.start()
+            worker.join(2.0)
+            assert sink.m_payloads == []
+            assert DspLog.s_DrainDeferred() == 1
+            assert sink.m_payloads == [(error, {"frames": 128})]
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
+
+    def test_full_deferred_queue_drops_the_oldest_and_counts_it(self) -> None:
+        """A full queue keeps the newest DEFERRED_CAPACITY entries and counts the lost ones."""
+        try:
+            sink = RecordingDspLogSink()
+            DspLog.s_InstallSink(sink)
+            dropped_before = DspLog.s_GetDeferredDropped()
+            extra = 3
+            total = DspLog.DEFERRED_CAPACITY + extra
+
+            def rt_thread() -> None:
+                """Mark the current thread as real-time and overfill the deferred queue."""
+                DspLog.s_MarkRealtimeThread()
+                try:
+                    for index in range(total):
+                        DspLog.s_Warning("parked", "gate", index=index)
+                finally:
+                    DspLog.s_UnmarkRealtimeThread()
+
+            worker = threading.Thread(target=rt_thread, name="rt-worker")
+            worker.start()
+            worker.join(2.0)
+            assert DspLog.s_GetDeferredDropped() - dropped_before == extra
+            assert DspLog.s_DrainDeferred() == DspLog.DEFERRED_CAPACITY
+            assert [fields["index"] for _, fields in sink.m_payloads] == list(range(extra, total))
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
+
     def test_clear_only_removes_the_callers_own_mark(self) -> None:
         """Another thread's clear must not wipe the mark of the current real-time thread."""
         try:
@@ -138,6 +193,9 @@ class TestDspLog:
                 ("gate", "real message"),
                 ("gate", "boom"),
             ]
+            assert sink.m_payloads[0] == (None, {"message": "field", "component": "field"})
+            error, fields = sink.m_payloads[1]
+            assert isinstance(error, ValueError) and fields == {"message": "field"}
         except Exception:
             raise
         finally:
