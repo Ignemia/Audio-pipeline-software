@@ -144,7 +144,7 @@
 }
 
 // Echo cancellation has the most to show: tighter, so that its live card stays above the tabs
-.ra-node-dialog:has(.ra-aec-diag-card) {
+.ra-node-dialog:has(.ra-live-card--aec) {
   .ra-modal-body {
     gap: 8px;
     padding-top: 8px;
@@ -159,22 +159,22 @@
     row-gap: 8px;
   }
 
-  .ra-aec-diag-card .ra-aec-diag-pill {
+  .ra-live-card--aec .ra-live-card__tile {
     padding-top: 5px;
     padding-bottom: 5px;
   }
 }
 
 // Live cards
-.ra-gate-live-header > span:first-child {
+.ra-live-card__head--gate > span:first-child {
   margin-right: auto;
 }
 
-.ra-gate-live-header > :last-child {
+.ra-live-card__head--gate > :last-child {
   margin-left: 8px;
 }
 
-.ra-gate-live-header--next {
+.ra-live-card__head--next {
   margin-top: 10px;
 }
 
@@ -217,11 +217,11 @@
   border-radius: var(--radius-pill);
 }
 
-.ra-aec-diag-pill, .ra-dsp-live-pill {
+.ra-live-card__tile {
   gap: 5px;
 }
 
-.ra-aec-diag-pill .ra-diag-led.ra-diag-led {
+.ra-live-card__tile .ra-diag-led.ra-diag-led {
   align-self: flex-start;
   padding: 0;
   border: 0;
@@ -247,7 +247,7 @@
   flex: none;
 }
 
-.ra-gate-live-meter-card .ra-aec-loop-warning {
+.ra-live-card--gate .ra-aec-loop-warning {
   margin-top: 8px;
 }
 
@@ -364,12 +364,11 @@
 }
 
 // Small window and sub-tabs: a live card is a card of the panel, not darker than it
-.ra-subtabs__panel :is(.ra-io-live-meter-card, .ra-aec-diag-card, .ra-gate-live-meter-card, .ra-vocal-normalizer-card,
-  .ra-scream-guard-card, .ra-dsp-live-card, .ra-anc-diagram-card) {
+.ra-subtabs__panel :is(.ra-live-card, .ra-vocal-normalizer-card, .ra-scream-guard-card, .ra-anc-diagram-card) {
   background: var(--bg-chip);
 }
 
-.ra-subtabs__panel :is(.ra-aec-diag-pill, .ra-dsp-live-pill, .ra-live-value, .ra-io-meter-metrics) {
+.ra-subtabs__panel :is(.ra-live-card__tile, .ra-live-value, .ra-io-meter-metrics) {
   background: token-mix('text-primary', 8%, 'bg-chip');
 }
 

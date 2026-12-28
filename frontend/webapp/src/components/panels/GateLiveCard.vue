@@ -49,8 +49,8 @@ const stateClasses = computed(() => {
 </script>
 
 <template>
-  <div class="ra-gate-live-meter-card">
-    <div class="ra-gate-live-header">
+  <div class="ra-live-card ra-live-card--gate">
+    <div class="ra-live-card__head ra-live-card__head--gate">
       <span>Live Gate Input Envelope</span>
       <span id="gate-live-db" class="ra-live-value">{{ live ? `${live.envDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
       <span id="gate-live-gr" class="ra-live-value">{{ live && live.grDb !== null ? `GR: ${live.grDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>

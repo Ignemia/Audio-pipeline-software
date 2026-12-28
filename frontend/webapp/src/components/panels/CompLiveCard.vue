@@ -32,15 +32,15 @@ const pills = computed(() => {
 </script>
 
 <template>
-  <div class="ra-dsp-live-card">
-    <div class="ra-dsp-live-header">
+  <div class="ra-live-card ra-live-card--dsp">
+    <div class="ra-live-card__head">
       <span>Live Compressor Telemetry</span>
       <span id="comp-live-state" class="ra-diag-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
     </div>
     <div class="ra-dsp-live-grid">
-      <div v-for="p in pills" :key="p.id" class="ra-dsp-live-pill">
-        <span class="ra-dsp-live-pill-label"><span>{{ p.label }}</span></span>
-        <span :id="p.id" class="ra-dsp-live-pill-val">{{ p.text }}</span>
+      <div v-for="p in pills" :key="p.id" class="ra-live-card__tile">
+        <span class="ra-live-card__label"><span>{{ p.label }}</span></span>
+        <span :id="p.id" class="ra-live-card__value">{{ p.text }}</span>
       </div>
     </div>
   </div>

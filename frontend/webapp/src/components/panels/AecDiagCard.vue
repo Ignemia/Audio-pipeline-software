@@ -40,35 +40,35 @@ const view = computed(() => {
 </script>
 
 <template>
-  <div class="ra-aec-diag-card">
-    <div class="ra-aec-diag-header">
+  <div class="ra-live-card ra-live-card--aec">
+    <div class="ra-live-card__head">
       <span>Live Speaker Loopback &amp; Echo Telemetry</span>
       <span id="aec-diag-loop-led" class="ra-diag-led" :class="{ 'is-active': view.loopActive }">{{ view.loopLed }}</span>
     </div>
     <div class="ra-aec-diag-grid">
-      <div class="ra-aec-diag-pill">
-        <span class="ra-aec-diag-pill-label"><span>Loopback Level</span></span>
-        <span id="aec-diag-loopback" class="ra-aec-diag-pill-val">{{ view.loop }}</span>
+      <div class="ra-live-card__tile">
+        <span class="ra-live-card__label"><span>Loopback Level</span></span>
+        <span id="aec-diag-loopback" class="ra-live-card__value">{{ view.loop }}</span>
       </div>
-      <div class="ra-aec-diag-pill">
-        <span class="ra-aec-diag-pill-label"><span>Auto Delay</span></span>
-        <span id="aec-diag-delay" class="ra-aec-diag-pill-val">{{ view.delay }}</span>
+      <div class="ra-live-card__tile">
+        <span class="ra-live-card__label"><span>Auto Delay</span></span>
+        <span id="aec-diag-delay" class="ra-live-card__value">{{ view.delay }}</span>
       </div>
-      <div class="ra-aec-diag-pill">
-        <span class="ra-aec-diag-pill-label"><span>Echo Return Loss (ERLE)</span></span>
-        <span id="aec-diag-erle" class="ra-aec-diag-pill-val">{{ view.erle }}</span>
+      <div class="ra-live-card__tile">
+        <span class="ra-live-card__label"><span>Echo Return Loss (ERLE)</span></span>
+        <span id="aec-diag-erle" class="ra-live-card__value">{{ view.erle }}</span>
       </div>
-      <div class="ra-aec-diag-pill">
-        <span class="ra-aec-diag-pill-label"><span>Double-Talk Detector</span></span>
+      <div class="ra-live-card__tile">
+        <span class="ra-live-card__label"><span>Double-Talk Detector</span></span>
         <span id="aec-diag-dtd" class="ra-diag-led" :class="{ 'is-warn': view.dtdWarn, 'is-active': view.dtdActive }">{{ view.dtd }}</span>
       </div>
-      <div class="ra-aec-diag-pill">
-        <span class="ra-aec-diag-pill-label"><span>Howl Guard</span></span>
+      <div class="ra-live-card__tile">
+        <span class="ra-live-card__label"><span>Howl Guard</span></span>
         <span id="aec-diag-howl" class="ra-diag-led" :class="{ 'is-warn': view.howlWarn, 'is-active': view.howlActive }">{{ view.howl }}</span>
       </div>
-      <div class="ra-aec-diag-pill">
-        <span class="ra-aec-diag-pill-label"><span>Room Dereverb</span></span>
-        <span id="aec-diag-dereverb" class="ra-aec-diag-pill-val">{{ view.derev }}</span>
+      <div class="ra-live-card__tile">
+        <span class="ra-live-card__label"><span>Room Dereverb</span></span>
+        <span id="aec-diag-dereverb" class="ra-live-card__value">{{ view.derev }}</span>
       </div>
     </div>
     <div class="ra-aec-diag-actions">

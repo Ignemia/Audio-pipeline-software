@@ -60,8 +60,8 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
 </script>
 
 <template>
-  <div class="ra-gate-live-meter-card">
-    <div class="ra-gate-live-header">
+  <div class="ra-live-card ra-live-card--gate">
+    <div class="ra-live-card__head ra-live-card__head--gate">
       <span>Live Speech Probability</span>
       <span id="sgate-live-prob" class="ra-live-value">{{ live ? `p = ${live.prob.toFixed(2)}` : 'p = --' }}</span>
       <span id="sgate-live-backend" class="ra-live-value">{{ live && live.backend ? live.backend : '--' }}</span>
@@ -72,7 +72,7 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
       <div class="ra-gate-close-marker" :style="{ left: `${offPct}%` }" title="Close Threshold (probability)"></div>
       <div class="ra-gate-thresh-marker" :style="{ left: `${onPct}%` }" title="Open Threshold (probability)"></div>
     </div>
-    <div class="ra-gate-live-header ra-gate-live-header--next">
+    <div class="ra-live-card__head ra-live-card__head--gate ra-live-card__head--next">
       <span>Live Input Level</span>
       <span id="sgate-live-level" class="ra-live-value">{{ live && live.levelDb !== null ? `${live.levelDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
       <span class="ra-live-value">{{ levelOn ? `min ${Math.round(minLevel)} dBFS` : 'level check off' }}</span>

@@ -273,8 +273,8 @@ button:disabled:not(.ra-dropup-action-btn), select:disabled {
 }
 
 // Cards
-.ra-param-card, .ra-io-live-meter-card, .ra-aec-diag-card, .ra-gate-live-meter-card, .ra-vocal-normalizer-card,
-.ra-scream-guard-card, .ra-dsp-live-card, .ra-overarching-preset-card, .ra-anc-diagram-card {
+.ra-param-card, .ra-live-card, .ra-vocal-normalizer-card, .ra-scream-guard-card, .ra-overarching-preset-card,
+.ra-anc-diagram-card {
   background: var(--bg-surface);
   border-color: transparent;
   border-radius: var(--radius-card);
@@ -370,16 +370,16 @@ button:disabled:not(.ra-dropup-action-btn), select:disabled {
   color: var(--text-on-tile);
 }
 
-.ra-dsp-live-pill, .ra-aec-diag-pill {
+.ra-live-card__tile {
   padding: 8px 12px;
-  border-color: transparent;
+  border: 0;
   border-radius: var(--radius-box);
   background: var(--bg-control);
 }
 
 // The live values have no edge at all; the echo values keep an invisible one.
-.ra-dsp-live-pill {
-  border: 0;
+.ra-live-card--aec .ra-live-card__tile {
+  border: 1px solid transparent;
 }
 
 * {

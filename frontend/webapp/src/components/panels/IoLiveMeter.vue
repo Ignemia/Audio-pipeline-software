@@ -52,8 +52,8 @@ watch(
 </script>
 
 <template>
-  <div class="ra-io-live-meter-card">
-    <div class="ra-io-meter-header">
+  <div class="ra-live-card">
+    <div class="ra-live-card__head">
       <span>{{ isOut ? 'Virtual Output Level & Safety Meter' : 'Mic Input Level & Conditioning Meter' }}</span>
       <div class="ra-io-meter-metrics">
         <span>Peak: <strong id="io-live-peak">{{ view.peak }}</strong></span>
