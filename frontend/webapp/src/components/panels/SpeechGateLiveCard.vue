@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { NodeBaseState } from '../../types/pipeline';
+import type { NodeBaseState, VoiceActivityState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
 import { isModelMissing } from '../../workstation/speechGateModelApi';
 import { bridge } from '../../workstation/wsState';
@@ -24,7 +24,7 @@ const live = computed(() => {
   return {
     prob: numOrNull(m.speech_probability) ?? 0,
     active: Boolean(m.speech_active),
-    state: typeof m.vad_state === 'string' ? m.vad_state : 'SILENT',
+    state: (typeof m.vad_state === 'string' ? m.vad_state : 'SILENT') as VoiceActivityState,
     backend: typeof m.vad_backend === 'string' ? m.vad_backend : '',
     latencyMs: numOrNull(m.vad_decision_latency_ms),
     inferUs: numOrNull(m.vad_inference_us),

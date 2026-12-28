@@ -1,5 +1,6 @@
 export type ConfigMode = 'basic' | 'adv';
 export type HardwareTier = 'budget' | 'mid' | 'high';
+export type VoiceActivityState = 'SILENT' | 'ONSET_DEBOUNCE' | 'ACTIVE' | 'HANGOVER';
 
 export type NodeId =
   | 'input'
