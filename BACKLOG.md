@@ -135,7 +135,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Tag:** `Manual testing pending`
 - **Finished:** 2026-12-20 (automated gate green; code reviewed in nine rounds)
 - **Covers:** click-free bypass of eight nodes and nothing replayed after rewiring or solo (`KD-021`, `KD-023`, `KD-024`); the **↻ Refresh devices** button with a real microphone (`KD-011`, `KD-007`); the `(fallback)` detector note on the speech gate card (`KD-016`); the web page and API in a browser, also through Docker on `localhost` (`KD-014`)
-- **Manual tests:** Test Case 18 steps 9 to 11; new step 7 of Test Case 25; open the app and use it once through the browser and once through Docker
+- **Manual tests:** Test Case 18 steps 9 to 11; step 6 of Test Case 25; open the app and use it once through the browser and once through Docker
 - **Issues:** none
 
 ## Live open-speaker and workbench checks (KD-001, KD-002, KD-015, KD-016)

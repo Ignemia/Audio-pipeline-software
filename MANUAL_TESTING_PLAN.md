@@ -453,7 +453,7 @@ Run the DSP contract test suite:
    - **Thump**: play a steady 40 Hz tone near the mic (or hum low), switch the node off, stop the sound, wait 2 seconds, switch it on. Repeat 5 times.
    - **Click**: keep the tone playing and switch the node off and on 5 times, then click quickly several times.
    - **Speech**: keep talking and switch the node off and on 5 times.
-10. **Slope set while stopped (`KD-020`)**: set Slope to `18 dB/oct` and let audio run for a few seconds. Stop the engine, set Slope to `24 dB/oct`, then `6 dB/oct`, and start the engine. Play the 40 Hz tone and note its loudness. Now set Slope to `12 dB/oct` and back to `6 dB/oct` while audio runs and compare.
+10. **Slope set while stopped (`KD-020`)**, with a USB microphone: set Slope to `18 dB/oct` and let audio run for a few seconds. Unplug the microphone, wait for the toast "Microphone stream stopped", set Slope to `24 dB/oct`, then `6 dB/oct`, and plug the microphone back in. Play the 40 Hz tone and note its loudness. Now set Slope to `12 dB/oct` and back to `6 dB/oct` while audio runs and compare.
 11. **Preset after high Q (`KD-022`)**: in **Advanced**, set Q to `2.0`, then pick the **Rumble & Pop Cleanup** preset.
 
 **C. Settings and recording**
@@ -608,9 +608,8 @@ Run the DSP contract test suite:
 2. Wait 30 s with the mic unplugged: the app stays responsive, the output devices keep working, and no error dialog or traceback appears.
 3. Plug the microphone back in, into a different USB port if possible (Windows may give it a new device index). Within about 30 s (the retry interval grows to 30 s while the mic is away) a toast says "Microphone reconnected", `engine_status` is `RUNNING` again, and the meters and monitor show your voice without restarting the app.
 4. Repeat steps 1 and 3 twice in a row: each cycle recovers.
-5. Unplug the mic, then press **Stop** in the workstation: the engine stays stopped after you plug the mic back in (a manual stop ends the wait).
-6. With `--dev`, the runtime log shows `Microphone stopped delivering audio` and `Microphone reconnected` `DEVICE` entries with the device name and new index.
-7. **Refresh button (`KD-011`, `KD-007`)**: with audio running, open the **Virtual Cable** popup (in Advanced mode: **Routing** tab) and press **↻ Refresh devices**. Audio pauses for a moment and comes back on the same microphone by itself (no error toast, `engine_status` returns to `RUNNING`). Connect a virtual cable or a USB device first and it shows up in the list afterwards.
+5. With `--dev`, the runtime log shows `Microphone stopped delivering audio` and `Microphone reconnected` `DEVICE` entries with the device name and new index.
+6. **Refresh button (`KD-011`, `KD-007`)**: with audio running, open the **Virtual Cable** popup (in Advanced mode: **Routing** tab) and press **↻ Refresh devices**. Audio pauses for a moment and comes back on the same microphone by itself (no error toast, `engine_status` returns to `RUNNING`). Connect a virtual cable or a USB device first and it shows up in the list afterwards.
 
 
 ---
