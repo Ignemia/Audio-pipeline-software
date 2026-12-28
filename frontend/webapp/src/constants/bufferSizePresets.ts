@@ -8,10 +8,12 @@ export interface BufferSizeOption {
   avoidWhen: string;
 }
 
-export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
+/** The audio engine runs at 48 kHz. */
+const SAMPLES_PER_MS = 48;
+
+const BUFFER_SIZES: readonly Omit<BufferSizeOption, 'latencyMs'>[] = [
   {
     samples: 64,
-    latencyMs: '1.33 ms',
     tier: 'Ultra Low',
     chooseWhen:
       'You have a very fast CPU, a minimal filter chain, and need the absolute tightest live monitoring latency.',
@@ -20,7 +22,6 @@ export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
   },
   {
     samples: 128,
-    latencyMs: '2.67 ms',
     tier: 'Low Latency',
     chooseWhen:
       'You want snappy real-time response on a fast desktop CPU with plenty of single-thread headroom.',
@@ -29,7 +30,6 @@ export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
   },
   {
     samples: 256,
-    latencyMs: '5.33 ms',
     tier: 'Balanced',
     chooseWhen:
       'You want low latency with roughly double the CPU deadline while keeping live headphone monitoring tight.',
@@ -38,7 +38,6 @@ export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
   },
   {
     samples: 512,
-    latencyMs: '10.67 ms',
     tier: 'Stable',
     chooseWhen:
       'Running the full Python DSP chain on typical desktops or laptops — aligns closely with Windows WASAPI 10 ms periods for clean, dropout-free audio.',
@@ -47,7 +46,6 @@ export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
   },
   {
     samples: 1024,
-    latencyMs: '21.33 ms',
     tier: 'High Stability',
     chooseWhen:
       'You want generous CPU headroom for full processing on older, power-saving, or multitasking systems during calls, streaming, or recording.',
@@ -56,7 +54,6 @@ export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
   },
   {
     samples: 2048,
-    latencyMs: '42.67 ms',
     tier: 'Heavy Load',
     chooseWhen:
       'Your PC is heavily loaded (gaming, encoding, compiling) or struggling to keep smaller buffers glitch-free.',
@@ -65,7 +62,6 @@ export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
   },
   {
     samples: 4096,
-    latencyMs: '85.33 ms',
     tier: 'Max Stability',
     chooseWhen:
       'Running on very slow hardware, VMs, or testing to rule out CPU starvation and buffer-overrun static completely.',
@@ -74,14 +70,18 @@ export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
   },
   {
     samples: 8192,
-    latencyMs: '170.67 ms',
     tier: 'Extreme / Diagnostic',
     chooseWhen:
       'Recording non-interactive voiceovers under extreme CPU contention or diagnosing whether static comes from hardware vs. DSP overruns.',
     avoidWhen:
       'Using live calls, streaming with lip-sync, or live monitoring — 171 ms block latency causes obvious delay.',
   },
-] as const;
+];
+
+export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = BUFFER_SIZES.map((size) => ({
+  ...size,
+  latencyMs: `${(size.samples / SAMPLES_PER_MS).toFixed(2)} ms`,
+}));
 
 export const DEFAULT_BUFFER_INDEX = 1; // 128 samples
 
