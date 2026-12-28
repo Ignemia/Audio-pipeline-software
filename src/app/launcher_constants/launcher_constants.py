@@ -1,11 +1,33 @@
 """CLI argument flags, help strings, and launcher diagnostic constants."""
 
+from src.api import HttpServerConstants
 from src.config import EnvironmentConstants
 
 
 class LauncherConstants:
     """CLI argument flags, help strings, and launcher diagnostic constants."""
 
+    FLAG_HELP: str = "--help"
+    HELP_HELP: str = "Show this help message and exit"
+    FLAG_HTTP_WEB: str = "-w"
+    FLAG_HTTP_SHORT: str = "-h"
+    FLAG_HTTP: str = "--http"
+    DEST_HTTP: str = "http"
+    HELP_HTTP: str = (
+        "Launch embedded HTTP Control API Server "
+        f"(default port: {HttpServerConstants.DEFAULT_PORT})"
+    )
+    FLAG_HTTP_HOST_SHORT: str = "-hh"
+    FLAG_HTTP_HOST: str = "--http-host"
+    DEST_HTTP_HOST: str = "http_host"
+    HELP_HTTP_HOST: str = (
+        f"Host network interface for HTTP Server (default: {HttpServerConstants.DEFAULT_HOST})"
+    )
+    FLAG_HEADLESS_SHORT: str = "-hl"
+    FLAG_HEADLESS: str = "--headless"
+    FLAG_NO_GUI: str = "--no-gui"
+    DEST_NO_GUI: str = "no_gui"
+    HELP_NO_GUI: str = "Run in headless background daemon mode without opening desktop GUI window"
     FLAG_CONFIG_DIR: str = "--config-dir"
     DEST_CONFIG_DIR: str = "config_dir"
     HELP_CONFIG_DIR: str = "Custom directory path for local user settings.json persistence"

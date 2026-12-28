@@ -11,6 +11,7 @@ from typing import Any
 from src import AppMetadata
 from src.api import ApiRouter, DebugController, HostOriginGuard
 from src.app.app_launch_options import AppLaunchOptions
+from src.app.launcher_constants import LauncherConstants
 from src.audio import Float32WavFileWriter
 from src.diagnostics import (
     DebugDirectoryResolver,
@@ -260,7 +261,7 @@ class DiagnosticsBootstrapper:
                 print(
                     f"[{AppMetadata.NAME}] Bound to all interfaces: the live telemetry stream and "
                     f"/api/debug accept only the Host names {', '.join(self.__m_allowed_hosts)} "
-                    "(pass --http-host <ip> to allow one more)."
+                    f"(pass {LauncherConstants.FLAG_HTTP_HOST} <ip> to allow one more)."
                 )
             if self.__m_diag.m_is_dev_enabled():
                 print(

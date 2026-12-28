@@ -28,45 +28,39 @@ class CliArgumentParserService:
             )
 
             parser.add_argument(
-                "--help",
+                LauncherConstants.FLAG_HELP,
                 action="help",
-                help="Show this help message and exit",
+                help=LauncherConstants.HELP_HELP,
             )
 
             parser.add_argument(
-                "-w",
-                "-h",
-                "--http",
-                dest="http",
+                LauncherConstants.FLAG_HTTP_WEB,
+                LauncherConstants.FLAG_HTTP_SHORT,
+                LauncherConstants.FLAG_HTTP,
+                dest=LauncherConstants.DEST_HTTP,
                 nargs="?",
                 const=HttpServerConstants.DEFAULT_PORT,
                 type=int,
                 default=HttpServerConstants.DEFAULT_PORT,
-                help=(
-                    "Launch embedded HTTP Control API Server "
-                    f"(default port: {HttpServerConstants.DEFAULT_PORT})"
-                ),
+                help=LauncherConstants.HELP_HTTP,
             )
 
             parser.add_argument(
-                "-hh",
-                "--http-host",
-                dest="http_host",
+                LauncherConstants.FLAG_HTTP_HOST_SHORT,
+                LauncherConstants.FLAG_HTTP_HOST,
+                dest=LauncherConstants.DEST_HTTP_HOST,
                 type=str,
                 default=HttpServerConstants.DEFAULT_HOST,
-                help=(
-                    "Host network interface for HTTP Server "
-                    f"(default: {HttpServerConstants.DEFAULT_HOST})"
-                ),
+                help=LauncherConstants.HELP_HTTP_HOST,
             )
 
             parser.add_argument(
-                "-hl",
-                "--headless",
-                "--no-gui",
-                dest="no_gui",
+                LauncherConstants.FLAG_HEADLESS_SHORT,
+                LauncherConstants.FLAG_HEADLESS,
+                LauncherConstants.FLAG_NO_GUI,
+                dest=LauncherConstants.DEST_NO_GUI,
                 action="store_true",
-                help="Run in headless background daemon mode without opening desktop GUI window",
+                help=LauncherConstants.HELP_NO_GUI,
             )
 
             parser.add_argument(

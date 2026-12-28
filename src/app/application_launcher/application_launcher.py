@@ -463,7 +463,8 @@ class ApplicationLauncher:
 
             if self.__m_options.m_is_headless():
                 print(
-                    f"[{AppMetadata.NAME}] Running in headless daemon mode (--no-gui). "
+                    f"[{AppMetadata.NAME}] Running in headless daemon mode "
+                    f"({LauncherConstants.FLAG_NO_GUI}). "
                     "Press Ctrl+C to terminate."
                 )
 
