@@ -98,6 +98,7 @@ onMounted(startDeck);
           v-else-if="nav.page === 'uml'"
           :classes="envelope.classes"
           :edges="envelope.edges"
+          :modules="envelope.modules"
           :selected-class-id="nav.cls"
           :selected-fn-name="nav.fn"
           @navigate="navigate"

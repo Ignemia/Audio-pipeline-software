@@ -3,14 +3,16 @@ import { computed, ref } from 'vue';
 import { uniq } from 'lodash-es';
 import { RaPillBadge } from '@shared/index';
 import CfgFlowchartSvg from '../components/CfgFlowchartSvg.vue';
+import { groupByLayer, matchesClass } from '../components/classList';
 import UmlNeighbourGraph from '../components/UmlNeighbourGraph.vue';
 import { useClassCfg } from '../composables/useClassCfg';
 import { encodeNavHash } from '../composables/useDeckRouter';
-import type { DecodedClass, DecodedEdge, DeckPageId } from '../types/deck';
+import type { DecodedClass, DecodedEdge, DeckPageId, ModuleEntry } from '../types/deck';
 
 const props = defineProps<{
   classes: DecodedClass[];
   edges: DecodedEdge[];
+  modules: ModuleEntry[];
   selectedClassId?: number;
   selectedFnName?: string;
 }>();
@@ -24,17 +26,15 @@ const moduleFilter = ref('all');
 
 const allModules = computed(() => uniq(props.classes.map((c) => c.module)).sort());
 
-const filteredClasses = computed(() => {
-  const q = search.value.trim().toLowerCase();
-  return props.classes.filter((c) => {
-    if (moduleFilter.value !== 'all' && c.module !== moduleFilter.value) return false;
-    if (!q) return true;
-    return c.name.toLowerCase().includes(q) || c.module.toLowerCase().includes(q);
-  });
-});
+const filteredClasses = computed(() =>
+  props.classes.filter(
+    (c) => (moduleFilter.value === 'all' || c.module === moduleFilter.value) && matchesClass(c, search.value)
+  )
+);
+const classGroups = computed(() => groupByLayer(filteredClasses.value, props.modules));
 
 const activeClass = computed(
-  () => props.classes.find((c) => c.id === props.selectedClassId) ?? filteredClasses.value[0] ?? null
+  () => props.classes.find((c) => c.id === props.selectedClassId) ?? classGroups.value[0]?.classes[0] ?? null
 );
 
 const { cfgBundle, cfgLoading, cfgError } = useClassCfg(() => activeClass.value?.id);
@@ -61,32 +61,37 @@ function classTarget(cls: DecodedClass): { page: DeckPageId; cls: number; fn?: s
   <div class="ra-uml-split">
     <aside class="ra-uml-sidebar">
       <strong>Classes ({{ filteredClasses.length }} / {{ classes.length }})</strong>
-      <input v-model="search" class="ra-field-input" placeholder="Filter class or module..." aria-label="Filter class or module" />
+      <input v-model="search" class="ra-field-input" placeholder="Filter name, task or function..." aria-label="Filter by name, description or function" />
       <select v-model="moduleFilter" class="ra-field-input" aria-label="Module">
         <option value="all">All Modules ({{ allModules.length }})</option>
         <option v-for="m in allModules" :key="m" :value="m">{{ m }}</option>
       </select>
 
       <p v-if="filteredClasses.length === 0">No class found for {{ filterText }}.</p>
-      <a
-        v-for="cls in filteredClasses"
-        :key="cls.id"
-        class="ra-uml-list__item"
-        :class="{ 'is-selected': activeClass?.id === cls.id }"
-        :aria-current="activeClass?.id === cls.id ? 'true' : undefined"
-        :href="encodeNavHash(classTarget(cls))"
-        @click.exact.prevent="emit('navigate', classTarget(cls))"
-      >
-        <strong>{{ cls.name }}</strong>
-        <span class="ra-text-dim ra-mono">{{ cls.module }}</span>
-      </a>
+      <template v-for="group in classGroups" :key="group.layer">
+        <strong class="ra-uml-list__group">{{ group.layer }}</strong>
+        <a
+          v-for="cls in group.classes"
+          :key="cls.id"
+          class="ra-uml-list__item"
+          :class="{ 'is-selected': activeClass?.id === cls.id }"
+          :aria-current="activeClass?.id === cls.id ? 'true' : undefined"
+          :href="encodeNavHash(classTarget(cls))"
+          @click.exact.prevent="emit('navigate', classTarget(cls))"
+        >
+          <strong>{{ cls.name }}</strong>
+          <span v-if="cls.doc">{{ cls.doc }}</span>
+          <span class="ra-text-dim ra-mono">{{ cls.module }}</span>
+        </a>
+      </template>
     </aside>
 
     <section v-if="activeClass" class="ra-uml-canvas-wrap">
       <div class="ra-flex-row ra-flex-row--between ra-flex-row--wrap">
         <div>
           <h3>{{ activeClass.name }}</h3>
-          <span class="ra-text-dim ra-mono">{{ activeClass.file }}:{{ activeClass.line }} · {{ activeClass.doc }}</span>
+          <p v-if="activeClass.doc">{{ activeClass.doc }}</p>
+          <span class="ra-text-dim ra-mono">{{ activeClass.file }}:{{ activeClass.line }}</span>
         </div>
         <div class="ra-flex-row">
           <RaPillBadge :label="activeClass.module" tone="accent" />
