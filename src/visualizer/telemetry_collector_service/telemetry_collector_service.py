@@ -1,4 +1,4 @@
-"""Aggregates per-node timings, dBFS ballistics, and deadline headroom at ~60 FPS."""
+"""Aggregates per-node timings, dBFS ballistics, and deadline headroom per EMIT_INTERVAL_MS."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 
 class TelemetryCollectorService(ITelemetryPacketSource):
-    """Aggregates per-node timings, dBFS ballistics, and deadline headroom at ~60 FPS."""
+    """Aggregates per-node timings, dBFS ballistics, and deadline headroom per EMIT_INTERVAL_MS."""
 
     def __init__(
         self,
@@ -79,7 +79,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         force_emit: bool = False,
         audition_nodes: tuple[AudioNode, ...] | list[AudioNode] = (),
     ) -> bool:
-        """Update meter ballistics on every block and publish throttled packet at ~60 FPS."""
+        """Update meter ballistics on every block and publish a packet every EMIT_INTERVAL_MS."""
         try:
             block_len = (
                 int(input_buffer.shape[0]) if input_buffer.size > 0 else self.__m_buffer_size

@@ -152,7 +152,7 @@ class AudioPipelineService:
             pass
 
     def m_set_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
-        """DSP thread: switch audition target and arm a 5 ms crossfade if target changed."""
+        """DSP thread: switch audition target and arm a CROSSFADE_MS crossfade if target changed."""
         try:
             if selection is None:
                 return ServiceResult.s_Err(
