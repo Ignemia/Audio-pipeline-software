@@ -281,3 +281,32 @@ class TestInputReconnectPass:
             raise
         finally:
             rig.m_close()
+
+    def test_failed_switch_without_a_way_back_is_retried(self, tmp_path: Path) -> None:
+        """New mic refused and the old one busy: say so, keep waiting and reopen the old one."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert rig.m_engine.m_start().m_is_ok()
+            old_config = rig.m_engine.m_get_config()
+            old_index = old_config.m_get_input_device_index()
+            assert old_index is not None
+            refused = rig.m_stack.m_factory.m_fail_device_indices
+            refused.update((old_index, 2))
+
+            res = rig.m_engine.m_reconfigure(AudioEngineConfig(input_device_index=2))
+
+            assert res.m_is_err()
+            assert res.m_get_message().startswith(AudioEngineConstants.MSG_ROLLBACK_FAILED)
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+            assert rig.m_engine.m_get_config().m_equals_engine_settings(old_config)
+            assert rig.m_pass.m_run() == 1
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+
+            refused.clear()
+            assert rig.m_pass.m_run() == 1
+            assert rig.m_engine.m_is_running()
+            assert rig.m_engine.m_get_config().m_get_input_device_index() == old_index
+        except Exception:
+            raise
+        finally:
+            rig.m_close()

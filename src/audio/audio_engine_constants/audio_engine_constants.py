@@ -31,5 +31,9 @@ class AudioEngineConstants:
     MSG_RECONFIGURED: str = "Audio engine reconfigured cleanly"
     MSG_STAGED: str = "Audio engine config staged while stopped"
     MSG_ROLLBACK: str = "Audio engine reconfiguration failed; rolled back to previous config"
+    MSG_ROLLBACK_FAILED: str = (
+        "Audio engine reconfiguration failed and the previous microphone did not start either; "
+        "the app keeps trying to reopen it"
+    )
     MSG_LOOPBACK_ARMED: str = "Speaker loopback target armed for next engine start"
 

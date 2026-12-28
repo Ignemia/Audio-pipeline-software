@@ -433,11 +433,11 @@ class AudioEngineService:
                 if start_res.m_is_err():
                     self.__m_config = prev_config
                     self.__m_reallocate_buffers(prev_config)
-                    self.m_start()
-                    return ServiceResult.s_Err(
-                        f"{AudioEngineConstants.MSG_ROLLBACK}: {start_res.m_get_message()}",
-                        data=False,
-                    )
+                    reason = AudioEngineConstants.MSG_ROLLBACK
+                    if self.m_start().m_is_err():
+                        self.__m_status = AudioEngineStatus.INPUT_LOST  # still owed (KD-027)
+                        reason = AudioEngineConstants.MSG_ROLLBACK_FAILED
+                    return ServiceResult.s_Err(f"{reason}: {start_res.m_get_message()}", data=False)
                 return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_RECONFIGURED)
         except Exception as exc:
             return ServiceResult.s_Err(f"Reconfigure failed: {exc}", data=False)
