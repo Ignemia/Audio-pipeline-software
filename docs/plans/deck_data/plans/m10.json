@@ -1441,8 +1441,8 @@
     },
     {
       "id": "T-NODE-11",
-      "file": "tests/test_dsp/test_highpass.py",
-      "name": "test_t_node_11_sample_rate_change",
+      "file": "tests/test_dsp/test_highpass_review.py",
+      "name": "test_t_rev_01_live_sample_rate_change_keeps_response",
       "verifies": "at 44.1 and 96 kHz the default filter is still -3.01 dB at fc.",
       "threshold": "",
       "status": "written"

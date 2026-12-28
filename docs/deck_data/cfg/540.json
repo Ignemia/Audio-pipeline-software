@@ -1,1 +1,1 @@
-{"class_id":540,"class_name":"FailPolicy","file":"src/dsp_nodes/speech_gate/enums.py","methods":{}}
+{"class_id":540,"class_name":"HpfParamKeys","file":"src/dsp_nodes/highpass/hpf_param_keys/hpf_param_keys.py","methods":{}}

@@ -776,7 +776,7 @@
     },
     {
       "id": "T-M12-08",
-      "file": "tests/test_dsp_core/test_limiter_fail_safe.py",
+      "file": "tests/test_dsp/test_limiter_fail_safe.py",
       "name": "test_limiter_fail_safe",
       "verifies": "Limiter fail-safe",
       "threshold": "",

@@ -354,7 +354,7 @@
       "tests": [
         "T-M06-01"
       ],
-      "gate": "pytest tests/test_audio/test_ring_buffer.py -q"
+      "gate": "pytest tests/test_dsp_math/test_spsc_ring_buffer.py -q"
     },
     {
       "id": "S2",
@@ -386,16 +386,16 @@
   "tests": [
     {
       "id": "T-M06-01",
-      "file": "tests/test_audio/test_ring_buffer.py",
-      "name": "test_ring_buffer",
+      "file": "tests/test_dsp_math/test_spsc_ring_buffer.py",
+      "name": "test_spsc_ring_buffer",
       "verifies": "Ring buffer behaviour",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-M06-02",
-      "file": "tests/test_dsp_math/test_spsc_ring_buffer_relocation.py",
-      "name": "test_spsc_ring_buffer_relocation",
+      "file": "tests/test_dsp_math/test_spsc_ring_buffer.py",
+      "name": "test_spsc_ring_buffer",
       "verifies": "Ring buffer relocation to dsp_math",
       "threshold": "",
       "status": "written"

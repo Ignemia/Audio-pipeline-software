@@ -1,1 +1,1 @@
-{"class_id":323,"class_name":"InputPortRole","file":"src/dsp_graph/enums.py","methods":{}}
+{"class_id":323,"class_name":"VadStatusKeys","file":"src/dsp_core/vad_status_keys/vad_status_keys.py","methods":{}}
