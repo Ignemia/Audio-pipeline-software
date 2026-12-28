@@ -11,6 +11,7 @@ from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.audio import (
+    AudioDeviceInfo,
     DeviceDiscoveryService,
     DeviceJsonKeys,
     LoopbackJsonKeys,
@@ -30,7 +31,11 @@ class DeviceController(BaseApiController):
         discovery: DeviceDiscoveryService,
         loopback_service: LoopbackReferenceService | None = None,
         virtual_classifier: Callable[[str], VirtualOutputSource | None] | None = None,
-        refresh_guard: Callable[[Callable[[], object]], object] | None = None,
+        refresh_guard: Callable[
+            [Callable[[], ServiceResult[list[AudioDeviceInfo]]]],
+            ServiceResult[list[AudioDeviceInfo]],
+        ]
+        | None = None,
     ) -> None:
         """Store discovery, loopback service, virtual-input classifier and refresh guard.
 
@@ -43,9 +48,7 @@ class DeviceController(BaseApiController):
             self.__m_classify: Callable[[str], VirtualOutputSource | None] | None = (
                 virtual_classifier
             )
-            self.__m_refresh_guard: Callable[[Callable[[], object]], object] | None = (
-                refresh_guard
-            )
+            self.__m_refresh_guard = refresh_guard
             self.__m_virtual_detector: VirtualCableDetector = VirtualCableDetector()
         except Exception:
             raise
@@ -167,15 +170,10 @@ class DeviceController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Force PortAudio refresh and return updated endpoint list."""
         try:
-            discovery = self.__m_discovery
-
-            def scan_devices() -> object:
-                """Force a PortAudio device rescan."""
-                return discovery.m_restart_backend_and_scan()
-
+            scan_devices = self.__m_discovery.m_restart_backend_and_scan
             guard = self.__m_refresh_guard
             scan_res = guard(scan_devices) if guard is not None else scan_devices()
-            if isinstance(scan_res, ServiceResult) and scan_res.m_is_err():
+            if scan_res.m_is_err():
                 return ServiceResult.s_Err(scan_res.m_get_message())
             return ServiceResult.s_Ok(
                 self.__m_build_device_payload(),

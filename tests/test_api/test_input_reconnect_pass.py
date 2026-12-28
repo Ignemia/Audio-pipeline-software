@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from src.audio import AudioEngineConfig, AudioEngineConstants, AudioEngineStatus
+from src.audio import AudioDeviceInfo, AudioEngineConfig, AudioEngineConstants, AudioEngineStatus
+from src.dsp_core import ServiceResult
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mic_reconnect_rig import MicReconnectRig
 
@@ -206,7 +207,7 @@ class TestInputReconnectPass:
         """A forced device scan that first changes the world the way a refresh may find it."""
         try:
 
-            def scan() -> object:
+            def scan() -> ServiceResult[list[AudioDeviceInfo]]:
                 """Unplug or shift the mic, then rescan like POST /api/devices/refresh does."""
                 if change == "unplug":
                     rig.m_unplug()

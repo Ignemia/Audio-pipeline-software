@@ -7,6 +7,7 @@ import pytest
 
 from src.audio import OutputSinkJsonKeys, OutputSinkState, ReconnectConstants, ReconnectSupervisor
 from src.config import SettingsJsonKeys
+from src.dsp_core import ServiceResult
 from tests.support.output_routing_rig import OutputRoutingRig
 
 CABLE = OutputRoutingRig.CABLE
@@ -166,7 +167,7 @@ class TestOutputReconnectShutdown:
                 opens = len(rig.m_factory.m_output_opens)
                 assert not rig.m_ctrl.m_apply_saved()
                 rig.m_ctrl.m_put_routing({}, {SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
-                rig.m_ctrl.m_run_refresh(lambda: None)
+                rig.m_ctrl.m_run_refresh(lambda: ServiceResult.s_Ok([]))
                 assert rig.m_ctrl.m_retry_failed() == 0
                 assert rig.m_ctrl.m_shutdown()
                 assert len(rig.m_factory.m_output_opens) == opens

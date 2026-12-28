@@ -12,6 +12,7 @@ from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.audio import (
+    AudioDeviceInfo,
     AudioEngineService,
     DeviceDiscoveryService,
     DeviceJsonKeys,
@@ -242,7 +243,9 @@ class OutputRoutingController(BaseApiController):
         finally:
             pass
 
-    def m_run_refresh(self, scan_devices: Callable[[], object]) -> object:
+    def m_run_refresh(
+        self, scan_devices: Callable[[], ServiceResult[list[AudioDeviceInfo]]]
+    ) -> ServiceResult[list[AudioDeviceInfo]]:
         """Close the sinks, run the forced device scan and re-open them as one gated step.
 
         The sinks re-open even when the scan raises; the exception still reaches the caller.

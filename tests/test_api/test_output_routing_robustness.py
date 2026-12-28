@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 
 from src.api import OutputRoutingConstants
-from src.audio import MasterOutputConstants, OutputSinkJsonKeys, OutputSinkState
+from src.audio import AudioDeviceInfo, MasterOutputConstants, OutputSinkJsonKeys, OutputSinkState
 from src.config import OutputRoutingSettings, SettingsJsonKeys
+from src.dsp_core import ServiceResult
 from tests.support.output_routing_rig import OutputRoutingRig
 
 CABLE = OutputRoutingRig.CABLE
@@ -93,7 +94,7 @@ class TestOutputRoutingRobustness:
                 rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                 first = rig.m_factory.m_last_output_stream
 
-                def failing_scan() -> object:
+                def failing_scan() -> ServiceResult[list[AudioDeviceInfo]]:
                     """Raise RuntimeError to simulate a failed device scan."""
                     raise RuntimeError("scan failed")
 

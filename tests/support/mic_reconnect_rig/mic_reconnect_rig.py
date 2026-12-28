@@ -4,8 +4,14 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from src.audio import AudioEngineService, DeviceDiscoveryService, InputReconnectPass
+from src.audio import (
+    AudioDeviceInfo,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    InputReconnectPass,
+)
 from src.config import InMemorySettingsRepository, PipelineStateStoreService
+from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService
 from tests.support.engine_stack import EngineStack
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -50,7 +56,9 @@ class MicReconnectRig:
         finally:
             pass
 
-    def __m_run_refresh(self, scan_devices: Callable[[], object]) -> object:
+    def __m_run_refresh(
+        self, scan_devices: Callable[[], ServiceResult[list[AudioDeviceInfo]]]
+    ) -> ServiceResult[list[AudioDeviceInfo]]:
         """Count refreshes and run the scan, like OutputRoutingController.m_run_refresh."""
         try:
             self.m_refresh_calls += 1

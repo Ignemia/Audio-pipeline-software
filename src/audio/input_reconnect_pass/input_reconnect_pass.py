@@ -9,6 +9,7 @@ from src.audio.device_discovery_service import DeviceDiscoveryService
 from src.audio.enums import AudioDeviceDirection, AudioEngineStatus
 from src.audio.input_reconnect_constants import InputReconnectConstants
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.dsp_core import ServiceResult
 
 
 class InputReconnectPass:
@@ -28,7 +29,10 @@ class InputReconnectPass:
         engine: AudioEngineService,
         discovery: DeviceDiscoveryService,
         get_saved_mic_name: Callable[[], str],
-        run_refresh: Callable[[Callable[[], object]], object],
+        run_refresh: Callable[
+            [Callable[[], ServiceResult[list[AudioDeviceInfo]]]],
+            ServiceResult[list[AudioDeviceInfo]],
+        ],
         is_shut_down: Callable[[], bool],
         write_lock: threading.RLock,
     ) -> None:
@@ -37,7 +41,7 @@ class InputReconnectPass:
             self.__m_engine: AudioEngineService = engine
             self.__m_discovery: DeviceDiscoveryService = discovery
             self.__m_get_saved_mic_name: Callable[[], str] = get_saved_mic_name
-            self.__m_run_refresh: Callable[[Callable[[], object]], object] = run_refresh
+            self.__m_run_refresh = run_refresh
             self.__m_is_shut_down: Callable[[], bool] = is_shut_down
             self.__m_lock: threading.RLock = write_lock
             self.__m_last_blocks: int = -1
@@ -120,7 +124,9 @@ class InputReconnectPass:
         finally:
             pass
 
-    def m_run_refresh(self, scan_devices: Callable[[], object]) -> object:
+    def m_run_refresh(
+        self, scan_devices: Callable[[], ServiceResult[list[AudioDeviceInfo]]]
+    ) -> ServiceResult[list[AudioDeviceInfo]]:
         """Run a forced device scan with the mic stream closed on purpose, then reopen the mic.
 
         PortAudio frees every open stream when it is re-initialised. Closing the engine's input
