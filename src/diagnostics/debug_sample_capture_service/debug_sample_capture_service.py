@@ -154,7 +154,7 @@ class DebugSampleCaptureService(IAudioTapSink):
         """Validate, allocate buffers on this (control) thread, then arm the tap sink last."""
         try:
             unique = tuple(dict.fromkeys(taps))
-            allowed = known_taps | {DiagnosticsConstants.CAPTURE_RAW_TAP_ID}
+            allowed = known_taps | {DspBaseConstants.TAP_RAW_ID}
             if not unique or len(unique) > DiagnosticsConstants.CAPTURE_MAX_TAPS:
                 return self.__m_invalid(
                     f"Between 1 and {DiagnosticsConstants.CAPTURE_MAX_TAPS} taps are required"

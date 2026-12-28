@@ -50,7 +50,6 @@ class DiagnosticsConstants:
     CAPTURE_MAX_SECONDS: float = 300.0  # user 2026-12-13: 5 min windows catch rare events (KD-018)
     TRACE_RECENT_CAPACITY: int = int((CAPTURE_MAX_SECONDS + 10.0) * TRACE_RATE_HZ)  # KD-035
     CAPTURE_MAX_TAPS: int = 8
-    CAPTURE_RAW_TAP_ID: str = "raw"
     CAPTURE_TIMEOUT_MARGIN_S: float = 5.0
     CAPTURE_POLL_S: float = 0.05
     CAPTURE_LOG_PREROLL_S: float = 30.0
