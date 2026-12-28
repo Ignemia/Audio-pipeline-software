@@ -27,7 +27,7 @@ class SafetyLimiterConstants:
     PDR_CHARGE_RATIO: float = 0.8
     PDR_CHARGE_MIN_MS: float = 35.0
     ACTIVE_GR_THRESHOLD_DB: float = -0.05
-    PEAK_CEIL_DB: float = 48.0
+    PEAK_CEIL_DB: float = 800.0  # above any float32 sample: a measured peak is never cut
     MAX_DELAY_SAMPLES: int = 2048
     GEOMETRY_FADE_MS: float = 1.0
     MSG_INVALID_CEILING: str = (

@@ -166,6 +166,18 @@ class TestSafetyLimiter:
         finally:
             pass
 
+    def test_ceiling_holds_far_above_full_scale(self) -> None:
+        """A block at +60 dBFS (stacked input gains) still leaves at or below the ceiling."""
+        try:
+            limiter = SafetyLimiter(sample_rate=self.RATE, ceiling_db=-1.0)
+            loud = np.full(4800, DspUnitConverter.s_DbToLinear(60.0), dtype=np.float32)
+            out = self.c_RunBlocks(limiter, loud, block=128)
+            assert float(np.max(np.abs(out))) <= DspUnitConverter.s_DbToLinear(-1.0) + 1e-3
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_dual_stage_pdr_recovers_faster_on_short_spike_than_sustained_burst(self) -> None:
         """Verify dual-stage release recovers faster after short spikes than sustained load."""
         try:
