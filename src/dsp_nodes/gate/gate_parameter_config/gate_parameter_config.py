@@ -19,11 +19,11 @@ class GateParameterConfig:
             self.m_hold_ms: float = GateConstants.DEFAULT_HOLD_MS
             self.m_release_ms: float = GateConstants.DEFAULT_RELEASE_MS
             self.m_floor_db: float = GateConstants.DEFAULT_FLOOR_DB
-            self.m_detect_mode: GateDetectMode = GateDetectMode.RMS
+            self.m_detect_mode: GateDetectMode = GateConstants.DEFAULT_DETECT_MODE
             self.m_sidechain_enabled: bool = GateConstants.DEFAULT_SIDECHAIN_ENABLED
             self.m_sidechain_hpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_HPF_HZ
             self.m_sidechain_lpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_LPF_HZ
-            self.m_rms_window_ms: float = GateConstants.RMS_WINDOW_MS
+            self.m_rms_window_ms: float = GateConstants.DEFAULT_RMS_WINDOW_MS
             self.m_auto_floor_margin: bool = GateConstants.DEFAULT_AUTO_FLOOR_MARGIN
             self.m_lookahead_ms: float = GateConstants.DEFAULT_LOOKAHEAD_MS
         except Exception as exc:
@@ -40,11 +40,11 @@ class GateParameterConfig:
             self.m_hold_ms = GateConstants.DEFAULT_HOLD_MS
             self.m_release_ms = GateConstants.DEFAULT_RELEASE_MS
             self.m_floor_db = GateConstants.DEFAULT_FLOOR_DB
-            self.m_detect_mode = GateDetectMode.RMS
+            self.m_detect_mode = GateConstants.DEFAULT_DETECT_MODE
             self.m_sidechain_enabled = GateConstants.DEFAULT_SIDECHAIN_ENABLED
             self.m_sidechain_hpf_hz = GateConstants.DEFAULT_SIDECHAIN_HPF_HZ
             self.m_sidechain_lpf_hz = GateConstants.DEFAULT_SIDECHAIN_LPF_HZ
-            self.m_rms_window_ms = GateConstants.RMS_WINDOW_MS
+            self.m_rms_window_ms = GateConstants.DEFAULT_RMS_WINDOW_MS
             self.m_auto_floor_margin = GateConstants.DEFAULT_AUTO_FLOOR_MARGIN
             self.m_lookahead_ms = GateConstants.DEFAULT_LOOKAHEAD_MS
             target_params.update(

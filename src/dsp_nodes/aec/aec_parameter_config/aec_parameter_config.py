@@ -13,21 +13,21 @@ class AecParameterConfig:
     def __init__(self) -> None:
         """Initialize AEC and Room Dereverberation parameters to factory defaults."""
         try:
-            self.m_cancel_speaker_loop: bool = True
+            self.m_cancel_speaker_loop: bool = AecConstants.DEFAULT_CANCEL_SPEAKER_LOOP
             self.m_ref_device: str = AecConstants.DEFAULT_REF_DEVICE
             self.m_aec_strength: float = AecConstants.DEFAULT_AEC_STRENGTH
             self.m_tail_ms: float = AecConstants.DEFAULT_TAIL_MS
-            self.m_delay_mode: AecDelayMode = AecDelayMode.AUTO
+            self.m_delay_mode: AecDelayMode = AecConstants.DEFAULT_DELAY_MODE
             self.m_manual_delay_ms: float = AecConstants.MIN_DELAY_MS
             self.m_step_size: float = AecConstants.DEFAULT_STEP_SIZE
             self.m_dtd_sensitivity: float = AecConstants.DEFAULT_DTD_SENS
             self.m_res_depth_db: float = AecConstants.DEFAULT_RES_DEPTH_DB
             self.m_gain_floor_db: float = AecConstants.DEFAULT_GAIN_FLOOR_DB
-            self.m_dereverb_enabled: bool = False
+            self.m_dereverb_enabled: bool = AecConstants.DEFAULT_DEREVERB_ENABLED
             self.m_dereverb_strength: float = AecConstants.DEFAULT_DEREVERB_STRENGTH
             self.m_room_rt60_ms: float = AecConstants.DEFAULT_RT60_MS
             self.m_early_reflect_ms: float = AecConstants.DEFAULT_EARLY_REFLECT_MS
-            self.m_divergence_guard: bool = True
+            self.m_divergence_guard: bool = AecConstants.DEFAULT_DIVERGENCE_GUARD
         except Exception as exc:
             raise RuntimeError(f"Failed initializing AecParameterConfig: {exc}") from exc
         finally:
@@ -36,21 +36,21 @@ class AecParameterConfig:
     def m_restore_defaults(self, target_params: dict[str, object] | None = None) -> bool:
         """Reset all fields to defaults and optionally write them into target_params."""
         try:
-            self.m_cancel_speaker_loop = True
+            self.m_cancel_speaker_loop = AecConstants.DEFAULT_CANCEL_SPEAKER_LOOP
             self.m_ref_device = AecConstants.DEFAULT_REF_DEVICE
             self.m_aec_strength = AecConstants.DEFAULT_AEC_STRENGTH
             self.m_tail_ms = AecConstants.DEFAULT_TAIL_MS
-            self.m_delay_mode = AecDelayMode.AUTO
+            self.m_delay_mode = AecConstants.DEFAULT_DELAY_MODE
             self.m_manual_delay_ms = AecConstants.MIN_DELAY_MS
             self.m_step_size = AecConstants.DEFAULT_STEP_SIZE
             self.m_dtd_sensitivity = AecConstants.DEFAULT_DTD_SENS
             self.m_res_depth_db = AecConstants.DEFAULT_RES_DEPTH_DB
             self.m_gain_floor_db = AecConstants.DEFAULT_GAIN_FLOOR_DB
-            self.m_dereverb_enabled = False
+            self.m_dereverb_enabled = AecConstants.DEFAULT_DEREVERB_ENABLED
             self.m_dereverb_strength = AecConstants.DEFAULT_DEREVERB_STRENGTH
             self.m_room_rt60_ms = AecConstants.DEFAULT_RT60_MS
             self.m_early_reflect_ms = AecConstants.DEFAULT_EARLY_REFLECT_MS
-            self.m_divergence_guard = True
+            self.m_divergence_guard = AecConstants.DEFAULT_DIVERGENCE_GUARD
             if target_params is not None:
                 target_params.update(
                     {

@@ -68,7 +68,7 @@ class SpectralPostFilterService:
 
             self.__m_res_depth_db: float = AecConstants.DEFAULT_RES_DEPTH_DB
             self.__m_gain_floor_db: float = AecConstants.DEFAULT_GAIN_FLOOR_DB
-            self.__m_dereverb_enabled: bool = False
+            self.__m_dereverb_enabled: bool = AecConstants.DEFAULT_DEREVERB_ENABLED
             self.__m_dereverb_strength: float = AecConstants.DEFAULT_DEREVERB_STRENGTH
             self.__m_room_rt60_ms: float = AecConstants.DEFAULT_RT60_MS
             self.__m_early_reflect_ms: float = AecConstants.DEFAULT_EARLY_REFLECT_MS

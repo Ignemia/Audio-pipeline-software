@@ -21,7 +21,7 @@ class GateLevelDetector:
         self,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         mode: GateDetectMode = GateDetectMode.RMS,
-        rms_window_ms: float = GateConstants.RMS_WINDOW_MS,
+        rms_window_ms: float = GateConstants.DEFAULT_RMS_WINDOW_MS,
     ) -> None:
         """Initialize Peak/RMS level detector and scratch buffers."""
         try:
@@ -69,7 +69,7 @@ class GateLevelDetector:
         self,
         sample_rate: int,
         mode: GateDetectMode,
-        rms_window_ms: float = GateConstants.RMS_WINDOW_MS,
+        rms_window_ms: float = GateConstants.DEFAULT_RMS_WINDOW_MS,
     ) -> bool:
         """Configure sample rate, detector mode, and one-pole RMS averaging coefficients."""
         try:

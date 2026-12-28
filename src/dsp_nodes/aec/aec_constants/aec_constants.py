@@ -1,5 +1,7 @@
 """Bounds, filter geometry, thresholds, presets, and messages for EchoCancellationNode."""
 
+from src.dsp_nodes.aec.enums import AecDelayMode
+
 
 class AecConstants:
     """Bounds, filter geometry, thresholds, presets, and messages for EchoCancellationNode."""
@@ -7,6 +9,10 @@ class AecConstants:
     METRIC_DECIMALS: int = 1
     GAIN_DECIMALS: int = 2
     MACRO_DECIMALS: int = 4
+    DEFAULT_CANCEL_SPEAKER_LOOP: bool = True
+    DEFAULT_DELAY_MODE: AecDelayMode = AecDelayMode.AUTO
+    DEFAULT_DEREVERB_ENABLED: bool = False
+    DEFAULT_DIVERGENCE_GUARD: bool = True
     PBFDAF_BLOCK_SIZE: int = 128
     PBFDAF_FFT_SIZE: int = 256
     PBFDAF_BINS: int = 129

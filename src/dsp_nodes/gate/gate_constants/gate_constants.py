@@ -1,5 +1,7 @@
 """Bounds, defaults, numerical constants, and validation messages for NoiseGateNode."""
 
+from src.dsp_nodes.gate.enums import GateDetectMode
+
 
 class GateConstants:
     """Bounds, defaults, numerical constants, and validation messages for NoiseGateNode."""
@@ -30,7 +32,8 @@ class GateConstants:
     MAX_FLOOR_DB: float = 0.0
     DEFAULT_FLOOR_DB: float = -40.0
     MUTE_SNAP_DB: float = -96.0
-    RMS_WINDOW_MS: float = 15.0
+    DEFAULT_DETECT_MODE: GateDetectMode = GateDetectMode.RMS
+    DEFAULT_RMS_WINDOW_MS: float = 15.0
     MIN_RMS_WINDOW_MS: float = 2.0
     MAX_RMS_WINDOW_MS: float = 50.0
 
