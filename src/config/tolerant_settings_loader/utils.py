@@ -145,7 +145,7 @@ def Config_Merge_Eq_Presets(
             finally:
                 pass
 
-        reader = EqPresetSectionReader(record_refused, record_applied, can_replace=True)
+        reader = EqPresetSectionReader(record_refused, record_applied)
         return reader.m_read(section, base)
     except Exception as exc:
         report.m_record(

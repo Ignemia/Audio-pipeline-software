@@ -17,18 +17,16 @@ class EqPresetSectionReader:
         self,
         report_refused: Callable[[str, object, str], bool],
         report_applied: Callable[[str, object, object], bool] | None = None,
-        can_replace: bool = False,
     ) -> None:
         """Keep where to report to.
 
         report_refused gets the path, the value and the reason; report_applied gets the path,
-        the old and the new value. With can_replace an entry takes the place of the preset that
-        has its id, otherwise a second preset with the same id is refused.
+        the old and the new value. An entry takes the place of the preset that has its id; a
+        second entry of the list with the same id is refused.
         """
         try:
             self.__m_report_refused: Callable[[str, object, str], bool] = report_refused
             self.__m_report_applied: Callable[[str, object, object], bool] | None = report_applied
-            self.__m_can_replace: bool = can_replace
         except Exception as exc:
             raise ValueError("Failed to initialize EqPresetSectionReader") from exc
         finally:
@@ -101,7 +99,7 @@ class EqPresetSectionReader:
                     continue
                 preset_id = preset.m_get_id()
                 existing = library.m_find_own(preset_id)
-                if preset_id in seen_ids or (existing is not None and not self.__m_can_replace):
+                if preset_id in seen_ids:
                     self.__m_report_refused(entry_path, entry, keys.MSG_DUPLICATE_ID)
                     continue
                 added = library.m_with_own(preset)
