@@ -9,6 +9,7 @@ from src.dsp_math import (
     CurveKnots,
     CurveType,
     EqGainFitter,
+    ICurveInterpolator,
     SosResponseEvaluator,
 )
 from src.dsp_nodes.eq.eq_band_layout import EqBandLayout
@@ -33,42 +34,88 @@ class EqDesigner:
         try:
             top = min(EqConstants.MAX_FREQUENCY_HZ, EqConstants.GRID_NYQUIST_RATIO * sample_rate)
             grid = np.geomspace(EqConstants.MIN_FREQUENCY_HZ, top, EqConstants.GRID_POINTS)
-            frequencies = np.asarray(settings.m_frequencies, dtype=np.float64)
-            gains = np.asarray(settings.m_gains_db, dtype=np.float64)
-            kept = gains > EqConstants.REMOVE_GAIN_DB
-            knots = CurveKnots(
-                np.log2(frequencies[kept]),
-                gains[kept],
-                np.asarray(settings.m_slopes, dtype=np.float64)[kept],
-                np.asarray(settings.m_slope_manual, dtype=bool)[kept],
-            )
-            curve = CurveInterpolatorFactory.s_Create(settings.m_curve_type)
-            target = curve.m_evaluate(knots, np.log2(grid))
+            kept = np.asarray(settings.m_gains_db, dtype=np.float64) > EqConstants.REMOVE_GAIN_DB
+            curve, knots, target = EqDesigner.c_TargetCurve(settings, kept, grid)
             removed = EqBandLayout.s_RemovedRanges(settings)
             sos = np.empty((0, BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
             drawn_flat = float(np.max(np.abs(target), initial=0.0)) <= EqConstants.FLAT_LIMIT_DB
             if not kept.any():
                 sos = EqRemovalDesigner.s_Silence()
-            elif np.any(gains != 0.0) or not drawn_flat:
-                points = frequencies[kept]
-                fit_hz = np.concatenate([grid, np.minimum(points, top)])
-                order = np.argsort(fit_hz, kind="stable")
-                fit_hz = fit_hz[order]
-                weights = EqDesigner.c_Weights(fit_hz, points, removed)
-                weights[order >= len(grid)] *= EqConstants.POINT_WEIGHT
-                goal = curve.m_evaluate(knots, np.log2(fit_hz))
-                positions, used = frequencies, kept
-                if settings.m_curve_type is CurveType.HANDLES:
-                    manual = np.asarray(settings.m_slope_manual, dtype=bool)
-                    positions, used = EqBandLayout.s_HandlePositions(frequencies, kept, manual)
-                sos = EqDesigner.c_Sections(positions, used, fit_hz, goal, weights, sample_rate)
-                sos = EqRemovalDesigner.s_AppendOrSilence(
-                    sos, frequencies[kept], removed, sample_rate
-                )
+            elif np.any(np.asarray(settings.m_gains_db) != 0.0) or not drawn_flat:
+                sos = EqDesigner.c_Fit(settings, curve, knots, grid, removed, sample_rate)
             if not np.all(np.isfinite(sos)):
                 return ServiceResult.s_Err(
                     "EQ design produced non-finite coefficients", StatusCode.ERROR
                 )
+            return ServiceResult.s_Ok(
+                EqDesigner.c_Assemble(settings, sample_rate, grid, target, sos, removed)
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"EQ design failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def c_TargetCurve(
+        settings: EqSettings, kept: np.ndarray, grid: np.ndarray
+    ) -> tuple[ICurveInterpolator, CurveKnots, np.ndarray]:
+        """The curve through the kept points and its level on the grid."""
+        try:
+            knots = CurveKnots(
+                np.log2(np.asarray(settings.m_frequencies, dtype=np.float64)[kept]),
+                np.asarray(settings.m_gains_db, dtype=np.float64)[kept],
+                np.asarray(settings.m_slopes, dtype=np.float64)[kept],
+                np.asarray(settings.m_slope_manual, dtype=bool)[kept],
+            )
+            curve = CurveInterpolatorFactory.s_Create(settings.m_curve_type)
+            return curve, knots, curve.m_evaluate(knots, np.log2(grid))
+        except Exception as exc:
+            raise RuntimeError(f"EqDesigner.c_TargetCurve failed: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_Fit(
+        settings: EqSettings,
+        curve: ICurveInterpolator,
+        knots: CurveKnots,
+        grid: np.ndarray,
+        removed: np.ndarray,
+        sample_rate: int,
+    ) -> np.ndarray:
+        """Sections that follow the drawn curve, followed by the filters of the removed bands."""
+        try:
+            frequencies = np.asarray(settings.m_frequencies, dtype=np.float64)
+            kept = np.asarray(settings.m_gains_db, dtype=np.float64) > EqConstants.REMOVE_GAIN_DB
+            points = frequencies[kept]
+            fit_hz = np.concatenate([grid, np.minimum(points, grid[-1])])
+            order = np.argsort(fit_hz, kind="stable")
+            fit_hz = fit_hz[order]
+            weights = EqDesigner.c_Weights(fit_hz, points, removed)
+            weights[order >= len(grid)] *= EqConstants.POINT_WEIGHT
+            goal = curve.m_evaluate(knots, np.log2(fit_hz))
+            positions, used = frequencies, kept
+            if settings.m_curve_type is CurveType.HANDLES:
+                manual = np.asarray(settings.m_slope_manual, dtype=bool)
+                positions, used = EqBandLayout.s_HandlePositions(frequencies, kept, manual)
+            sos = EqDesigner.c_Sections(positions, used, fit_hz, goal, weights, sample_rate)
+            return EqRemovalDesigner.s_AppendOrSilence(sos, points, removed, sample_rate)
+        except Exception as exc:
+            raise RuntimeError(f"EqDesigner.c_Fit failed: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_Assemble(
+        settings: EqSettings,
+        sample_rate: int,
+        grid: np.ndarray,
+        target: np.ndarray,
+        sos: np.ndarray,
+        removed: np.ndarray,
+    ) -> EqDesign:
+        """Work out the real response and hand everything over as one design."""
+        try:
             response = settings.m_output_gain_db + SosResponseEvaluator.s_MagnitudeDb(
                 sos, grid, sample_rate
             )
@@ -76,19 +123,17 @@ class EqDesigner:
             removed = removed[removed[:, EqDesigner.LOW_EDGE_COLUMN] < nyquist].copy()
             high_edges = removed[:, EqDesigner.HIGH_EDGE_COLUMN]
             np.minimum(high_edges, nyquist, out=high_edges)
-            return ServiceResult.s_Ok(
-                EqDesign(
-                    sample_rate,
-                    sos,
-                    settings.m_output_gain_db,
-                    grid,
-                    target,
-                    np.maximum(response, EqConstants.RESPONSE_FLOOR_DB),
-                    removed,
-                )
+            return EqDesign(
+                sample_rate,
+                sos,
+                settings.m_output_gain_db,
+                grid,
+                target,
+                np.maximum(response, EqConstants.RESPONSE_FLOOR_DB),
+                removed,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"EQ design failed: {exc}", StatusCode.ERROR)
+            raise RuntimeError(f"EqDesigner.c_Assemble failed: {exc}") from exc
         finally:
             pass
 
