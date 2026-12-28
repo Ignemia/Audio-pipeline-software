@@ -55,18 +55,26 @@ class DeckBundleWriter:
 
             cfg_raw = ast_data["cfg_by_cls"]
             cfg_by_cls = cfg_raw if isinstance(cfg_raw, dict) else {}
-            expected_names: set[str] = set()
             for cls_id, cfg_doc in cfg_by_cls.items():
-                fname = f"{cls_id}.json"
-                expected_names.add(fname)
-                self.__m_write_json(self.__m_cfg_dir / fname, cfg_doc)
-
-            for old in self.__m_cfg_dir.glob("*.json"):
-                if old.name not in expected_names:
-                    old.unlink()
+                self.__m_write_json(self.__m_cfg_dir / f"{cls_id}.json", cfg_doc)
             return True
         except Exception as exc:
             raise RuntimeError(f"Failed writing deck bundles: {exc}") from exc
+        finally:
+            pass
+
+    def m_remove_stale_cfg(self, ast_data: dict[str, object]) -> int:
+        """Delete the CFG files of classes that are gone and return how many files went."""
+        try:
+            cfg_raw = ast_data["cfg_by_cls"]
+            cfg_by_cls = cfg_raw if isinstance(cfg_raw, dict) else {}
+            expected_names = {f"{cls_id}.json" for cls_id in cfg_by_cls}
+            stale = [p for p in self.__m_cfg_dir.glob("*.json") if p.name not in expected_names]
+            for old in stale:
+                old.unlink()
+            return len(stale)
+        except Exception as exc:
+            raise RuntimeError(f"Failed removing stale CFG files: {exc}") from exc
         finally:
             pass
 

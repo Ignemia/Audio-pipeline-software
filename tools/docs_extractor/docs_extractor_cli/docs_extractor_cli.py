@@ -29,47 +29,68 @@ class DocsExtractorCli:
             pass
 
     @staticmethod
-    def s_Main(argv: list[str] | None = None) -> int:
-        """Run generator or --verify check and return POSIX exit status."""
+    def c_Verify(
+        repo_root: Path, ast_data: dict[str, object], plan_data: dict[str, object]
+    ) -> int:
+        """Compare the deck data with the sources and plans; 1 and a report when they differ."""
         try:
-            args = list(argv) if argv is not None else sys.argv[1:]
-            verify_only = "--verify" in args
-            repo_root = Path(__file__).resolve().parents[3]
-
-            scanner = PythonAstScanner(repo_root)
-            ast_data = scanner.m_scan()
             writer = DeckBundleWriter(repo_root)
+            drifts = writer.m_verify_ast_sync(ast_data)
+            drifts.extend(writer.m_verify_plan_sync(plan_data, ast_data))
+            drifts.extend(DeckDataMirror(repo_root).m_verify())
+            plan_check = PlanDataValidator(repo_root).m_validate_all()
+            drifts.extend(plan_check.m_get_data() or [])
+            if not plan_check.m_is_ok():
+                drifts.append(plan_check.m_get_message())
+            if drifts:
+                print("Documentation deck drift detected:", file=sys.stderr)
+                for line in DocsExtractorCli.c_ReportLines(drifts):
+                    print(line, file=sys.stderr)
+                return 1
+            print("Documentation deck AST/CFG bundles and plan data are synchronized.")
+            return 0
+        except Exception as exc:
+            raise RuntimeError(f"Deck verification failed: {exc}") from exc
+        finally:
+            pass
 
-            parser = PlanMarkdownParser(repo_root)
-            plan_data = parser.m_parse_plan()
-            mirror = DeckDataMirror(repo_root)
-
-            if verify_only:
-                drifts = writer.m_verify_ast_sync(ast_data)
-                drifts.extend(writer.m_verify_plan_sync(plan_data, ast_data))
-                drifts.extend(mirror.m_verify())
-                plan_check = PlanDataValidator(repo_root).m_validate_all()
-                drifts.extend(plan_check.m_get_data() or [])
-                if not plan_check.m_is_ok():
-                    drifts.append(plan_check.m_get_message())
-                if drifts:
-                    print("Documentation deck drift detected:", file=sys.stderr)
-                    for line in DocsExtractorCli.c_ReportLines(drifts):
-                        print(line, file=sys.stderr)
-                    return 1
-                print("Documentation deck AST/CFG bundles and plan data are synchronized.")
-                return 0
-
+    @staticmethod
+    def c_Generate(
+        repo_root: Path, ast_data: dict[str, object], plan_data: dict[str, object]
+    ) -> int:
+        """Write the deck data, drop the flowcharts of gone classes and refresh the deck copy."""
+        try:
+            writer = DeckBundleWriter(repo_root)
             writer.m_write_all(ast_data, plan_data)
-            mirror.m_sync()
+            removed = writer.m_remove_stale_cfg(ast_data)
+            DeckDataMirror(repo_root).m_sync()
             uml = ast_data["uml_bundle"]
             cls_cnt = (
                 len(uml["classes"])
                 if isinstance(uml, dict) and isinstance(uml.get("classes"), list)
                 else 0
             )
-            print(f"Generated docs/deck_data/ bundles for {cls_cnt} classes.")
+            print(
+                f"Generated docs/deck_data/ bundles for {cls_cnt} classes; "
+                f"removed {removed} stale CFG files."
+            )
             return 0
+        except Exception as exc:
+            raise RuntimeError(f"Deck generation failed: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Main(argv: list[str] | None = None) -> int:
+        """Run generator or --verify check and return POSIX exit status."""
+        try:
+            args = list(argv) if argv is not None else sys.argv[1:]
+            repo_root = Path(__file__).resolve().parents[3]
+            ast_data = PythonAstScanner(repo_root).m_scan()
+            plan_data = PlanMarkdownParser(repo_root).m_parse_plan()
+            if "--verify" in args:
+                return DocsExtractorCli.c_Verify(repo_root, ast_data, plan_data)
+            return DocsExtractorCli.c_Generate(repo_root, ast_data, plan_data)
         except Exception as exc:
             print(f"docs_extractor failed: {exc}", file=sys.stderr)
             return 1
