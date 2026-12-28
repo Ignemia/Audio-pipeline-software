@@ -15,13 +15,13 @@ class DenoiseHardwareAdvisor:
             models = DenoiseModelMatrix.s_ModelsFor(device)
             if device.m_kind in (InferenceDevice.CPU, InferenceDevice.APPLE_GPU):
                 return models
-            small_model = DenoiseEngineId.FASTENHANCER_S
-            medium_model = DenoiseEngineId.FASTENHANCER_M
+            small_first = DenoiseModelMatrix.FAST_ENHANCER_MODELS
             if device.m_is_game_card:
-                return (small_model, medium_model)  # no Inworld unasked on the game's card
+                return small_first  # no Inworld unasked on the game's card
+            larger_first = tuple(reversed(small_first))
             if inworld_usable and DenoiseEngineId.INWORLD in models:
-                return (DenoiseEngineId.INWORLD, medium_model, small_model)
-            return (medium_model, small_model)
+                return (DenoiseEngineId.INWORLD, *larger_first)
+            return larger_first
         except Exception:
             return ()
         finally:

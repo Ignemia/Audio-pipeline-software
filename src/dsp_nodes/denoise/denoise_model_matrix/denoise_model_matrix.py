@@ -1,22 +1,25 @@
 """Which models may run where. A pair that is not listed is never offered."""
 
 from src.dsp_inference import GpuVendor, InferenceDevice, InferenceDeviceInfo
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.enums import DenoiseEngineId
 
 
 class DenoiseModelMatrix:
     """Decided on 2026-12-22: DPDFNet stays on the processor, because it fills graphics cards."""
 
-    PROCESSOR_MODELS: tuple[DenoiseEngineId, ...] = (
-        DenoiseEngineId.DPDFNET_8,
-        DenoiseEngineId.DPDFNET_2,
+    PROCESSOR_MODELS: tuple[DenoiseEngineId, ...] = tuple(
+        engine for engine, facts in DenoiseConstants.MODELS.items() if facts.m_is_processor_only
+    )
+    FAST_ENHANCER_MODELS: tuple[DenoiseEngineId, ...] = tuple(
+        engine for engine, facts in DenoiseConstants.MODELS.items() if facts.m_hop_samples
     )
 
     @staticmethod
     def s_ModelsFor(device: InferenceDeviceInfo) -> tuple[DenoiseEngineId, ...]:
         """Return the models of a device in display order."""
         try:
-            fast_enhancer_models = (DenoiseEngineId.FASTENHANCER_S, DenoiseEngineId.FASTENHANCER_M)
+            fast_enhancer_models = DenoiseModelMatrix.FAST_ENHANCER_MODELS
             if device.m_kind == InferenceDevice.CPU:
                 return DenoiseModelMatrix.PROCESSOR_MODELS
             if device.m_kind == InferenceDevice.APPLE_GPU:

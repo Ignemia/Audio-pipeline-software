@@ -5,6 +5,7 @@ from typing import ClassVar
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_inference import InferenceConstants, InferenceDeviceKey
+from src.dsp_nodes.denoise.denoise_model_facts import DenoiseModelFacts
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoisePresetId
 
 
@@ -32,16 +33,31 @@ class DenoiseConstants:
 
     LEGACY_OFF_MODEL: str = "Off"
     LEGACY_ADAPTER_KEY: str = "adapter"
-    ENGINE_NAMES: ClassVar[dict[str, str]] = {
-        DenoiseEngineId.INWORLD: "Inworld",
-        DenoiseEngineId.DPDFNET_8: InferenceConstants.DPDFNET8_NAME,
-        DenoiseEngineId.DPDFNET_2: InferenceConstants.DPDFNET2_NAME,
-        DenoiseEngineId.FASTENHANCER_S: InferenceConstants.FASTENHANCER_S_NAME,
-        DenoiseEngineId.FASTENHANCER_M: InferenceConstants.FASTENHANCER_M_NAME,
+    FASTENHANCER_S_HOP: int = 512
+    FASTENHANCER_M_HOP: int = 320
+    # One row per model, in display order.
+    MODELS: ClassVar[dict[DenoiseEngineId, DenoiseModelFacts]] = {
+        DenoiseEngineId.INWORLD: DenoiseModelFacts("Inworld", is_demanding=True),
+        DenoiseEngineId.DPDFNET_8: DenoiseModelFacts(
+            InferenceConstants.DPDFNET8_NAME, is_processor_only=True
+        ),
+        DenoiseEngineId.DPDFNET_2: DenoiseModelFacts(
+            InferenceConstants.DPDFNET2_NAME, is_processor_only=True
+        ),
+        DenoiseEngineId.FASTENHANCER_S: DenoiseModelFacts(
+            InferenceConstants.FASTENHANCER_S_NAME, hop_samples=FASTENHANCER_S_HOP
+        ),
+        DenoiseEngineId.FASTENHANCER_M: DenoiseModelFacts(
+            InferenceConstants.FASTENHANCER_M_NAME,
+            is_demanding=True,
+            hop_samples=FASTENHANCER_M_HOP,
+        ),
     }
-    DEMANDING_ENGINES: tuple[str, ...] = (
-        DenoiseEngineId.INWORLD.value,
-        DenoiseEngineId.FASTENHANCER_M.value,
+    ENGINE_NAMES: ClassVar[dict[str, str]] = {
+        engine: facts.m_name for engine, facts in MODELS.items()
+    }
+    DEMANDING_ENGINES: tuple[str, ...] = tuple(
+        engine.value for engine, facts in MODELS.items() if facts.m_is_demanding
     )
     NAME_THE_PROCESSOR: str = "the processor"
 
@@ -49,8 +65,6 @@ class DenoiseConstants:
     MLX_THREAD_NAME: str = "denoise-mlx"
     DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
     FASTENHANCER_WINDOW: int = 1024
-    FASTENHANCER_S_HOP: int = 512
-    FASTENHANCER_M_HOP: int = 320
     HOP_MS: float = 1000.0 * InferenceConstants.HOP_SAMPLES / InferenceConstants.SAMPLE_RATE
     SPEED_CHECK_HOPS: int = 100
     SPEED_CHECK_ATTEMPTS: int = 3

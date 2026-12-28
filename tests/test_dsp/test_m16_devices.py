@@ -6,9 +6,15 @@ from src.dsp_inference import (
     GpuAdapterInfo,
     GpuVendor,
     InferenceDeviceCatalog,
+    InferenceDeviceInfo,
     InworldRuntimeState,
 )
-from src.dsp_nodes.denoise import DenoiseEngineFactory
+from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseEngineChoice,
+    DenoiseEngineFactory,
+    DenoiseEngineId,
+)
 from tests.support.stub_device_catalog import StubDeviceCatalog
 from tests.support.stub_model_asset_locator import StubModelAssetLocator
 
@@ -124,6 +130,20 @@ class TestDenoiseDevices:
         try:
             planned = self.c_Factory(StubDeviceCatalog(), False, ()).m_plan("auto", "auto")
             assert planned.m_is_err() and planned.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_model_without_facts_is_an_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A model that has no row in the table is never built as another one."""
+        try:
+            factory = self.c_Factory(StubDeviceCatalog())
+            monkeypatch.delitem(DenoiseConstants.MODELS, DenoiseEngineId.FASTENHANCER_M)
+            choice = DenoiseEngineChoice(
+                DenoiseEngineId.FASTENHANCER_M, InferenceDeviceInfo.s_Processor()
+            )
+            assert factory.m_create(choice).m_is_err()
         except Exception:
             raise
         finally:

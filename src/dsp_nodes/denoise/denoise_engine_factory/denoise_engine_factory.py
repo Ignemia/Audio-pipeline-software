@@ -14,7 +14,6 @@ from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_planner import DenoiseEnginePlanner
-from src.dsp_nodes.denoise.denoise_model_matrix import DenoiseModelMatrix
 from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.dpdf_net_engine import DpdfNetEngine
 from src.dsp_nodes.denoise.enums import DenoiseEngineId
@@ -64,19 +63,20 @@ class DenoiseEngineFactory(IDenoiseEngineFactory):
                 return ServiceResult.s_Ok(MlxInworldEngine())
             if engine_id == DenoiseEngineId.INWORLD:
                 return ServiceResult.s_Ok(InworldEngine(cuda_index=choice.m_device.m_cuda_index))
+            facts = DenoiseConstants.MODELS.get(engine_id)
+            if facts is None:
+                return ServiceResult.s_Err(
+                    f"{DenoiseConstants.MSG_INVALID_VALUE}: {engine_id}", StatusCode.ERROR
+                )
             path = self.__m_planner.m_model_path(engine_id.value)
             if path.m_is_err():
                 return ServiceResult.s_Err(path.m_get_message(), StatusCode.ERROR)
             file = str(path.m_get_data())
-            if DenoiseModelMatrix.s_IsProcessorModel(engine_id.value):
+            if facts.m_is_processor_only:
                 return ServiceResult.s_Ok(DpdfNetEngine(file))
-            is_small_model = engine_id == DenoiseEngineId.FASTENHANCER_S
-            hop = (
-                DenoiseConstants.FASTENHANCER_S_HOP
-                if is_small_model
-                else DenoiseConstants.FASTENHANCER_M_HOP
+            return ServiceResult.s_Ok(
+                FastEnhancerEngine(file, facts.m_hop_samples, choice.m_device)
             )
-            return ServiceResult.s_Ok(FastEnhancerEngine(file, hop, choice.m_device))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
