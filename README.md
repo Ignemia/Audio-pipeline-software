@@ -233,7 +233,7 @@ pyrefly check --enabled-ignores pyre .
 pytest tests/architecture/ -q     # one class per file, naming, return types, layering, line limits
 pytest -q                         # unit, golden vectors, smoke, integration, API (867 passed / 6 skipped, 2026-12-10)
 python tools/docs_extractor/__init__.py --verify   # docs deck in sync with the code
-npm --prefix frontend run check:standards; npm --prefix frontend run typecheck; npm --prefix frontend run build
+npm --prefix frontend run check:standards; npm --prefix frontend run typecheck; npm --prefix frontend test; npm --prefix frontend run build
 ```
 CI: `.github/workflows/tests.yml` (lint; Windows Python 3.12–3.14 required, Windows 3.15 and Ubuntu informational; docs drift; frontend on Windows 3.12) and `.gitlab-ci.yml` (SCA + tests).
 

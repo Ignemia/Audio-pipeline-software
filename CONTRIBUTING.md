@@ -86,9 +86,10 @@ pyrefly check --enabled-ignores pyre .
 # Run architecture & coding standards guards
 pytest tests/architecture/ -q
 
-# Run frontend standards, typecheck, and build
+# Run frontend standards, typecheck, tests, and build
 npm --prefix frontend run check:standards
 npm --prefix frontend run typecheck
+npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
