@@ -242,10 +242,10 @@ class SettingsSchemaMigrator:
                 ):
                     raw_layout[SettingsJsonKeys.NODE_POSITIONS] = {
                         dom_id: {
-                            SettingsJsonKeys.X: coords[0],
-                            SettingsJsonKeys.Y: coords[1],
+                            SettingsJsonKeys.X: place_x,
+                            SettingsJsonKeys.Y: place_y,
                         }
-                        for dom_id, coords in cls.V2_NODE_POSITIONS.items()
+                        for dom_id, (place_x, place_y) in cls.V2_NODE_POSITIONS.items()
                     }
 
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V2
@@ -302,15 +302,15 @@ class SettingsSchemaMigrator:
                 if isinstance(raw_positions, dict) and Config_Matches_V2_Gate_Aec_Coords(
                     raw_positions, cls.COORD_MATCH_TOLERANCE
                 ):
-                    aec_coords = CanvasLayoutConstants.LEGACY_AEC_PLACE
-                    gate_coords = CanvasLayoutConstants.LEGACY_GATE_PLACE
+                    aec_x, aec_y = CanvasLayoutConstants.LEGACY_AEC_PLACE
+                    gate_x, gate_y = CanvasLayoutConstants.LEGACY_GATE_PLACE
                     raw_positions[SettingsSchemaConstants.AEC_DOM_ID] = {
-                        SettingsJsonKeys.X: aec_coords[0],
-                        SettingsJsonKeys.Y: aec_coords[1],
+                        SettingsJsonKeys.X: aec_x,
+                        SettingsJsonKeys.Y: aec_y,
                     }
                     raw_positions[SettingsSchemaConstants.GATE_DOM_ID] = {
-                        SettingsJsonKeys.X: gate_coords[0],
-                        SettingsJsonKeys.Y: gate_coords[1],
+                        SettingsJsonKeys.X: gate_x,
+                        SettingsJsonKeys.Y: gate_y,
                     }
 
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)

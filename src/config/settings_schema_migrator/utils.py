@@ -144,7 +144,8 @@ def Config_Matches_Legacy_V1_Positions(
             py = NumericClampHelper.s_ParseFloat(pos_val.get(SettingsJsonKeys.Y))
             if px is None or py is None:
                 return False
-            if abs(px - expected[0]) > tolerance or abs(py - expected[1]) > tolerance:
+            expected_x, expected_y = expected
+            if abs(px - expected_x) > tolerance or abs(py - expected_y) > tolerance:
                 return False
         return True
     except Exception:

@@ -248,8 +248,10 @@ class DefaultSettingsFactory:
         """Return default 2D canvas positions for all nodes."""
         try:
             return {
-                dom_id: NodePosition2D(x=coords[0], y=coords[1])
-                for dom_id, coords in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS.items()
+                dom_id: NodePosition2D(x=place_x, y=place_y)
+                for dom_id, (place_x, place_y) in (
+                    CanvasLayoutConstants.DEFAULT_NODE_POSITIONS.items()
+                )
             }
         except Exception:
             return {}
