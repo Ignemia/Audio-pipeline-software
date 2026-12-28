@@ -17,11 +17,10 @@ from src.audio.dual_track_recorder_service.utils import (
 from src.audio.enums import RecorderStatus, TrackKind
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
-from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wav_track_writer import WavTrackWriter
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
-from src.dsp_math import LevelMeter
+from src.dsp_math import LevelMeter, SpscRingBuffer
 
 
 class DualTrackRecorderService:

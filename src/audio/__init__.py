@@ -50,13 +50,9 @@ from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
 from src.audio.recording_manifest_keys import RecordingManifestKeys
-from src.audio.ring_buffer_constants import RingBufferConstants
-from src.audio.ring_buffer_keys import RingBufferKeys
-from src.audio.ring_buffer_metrics import RingBufferMetrics
 from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
-from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.track_levels import TrackLevels
 from src.audio.virtual_cable_constants import VirtualCableConstants
 from src.audio.virtual_cable_detector import VirtualCableDetector
@@ -73,6 +69,14 @@ from src.audio.wav_track_writer import WavTrackWriter
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
 from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
 from src.audio.worker_command_executor import WorkerCommandExecutor
+
+# SPSC ring classes live in src.dsp_math; this package keeps their one re-export (plan M13, Q1).
+from src.dsp_math import (
+    RingBufferConstants,
+    RingBufferKeys,
+    RingBufferMetrics,
+    SpscRingBuffer,
+)
 
 __all__ = [
     "LoopbackClientHandles",

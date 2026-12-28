@@ -22,7 +22,6 @@ from src.audio.loopback_reference_service.utils import (
 )
 from src.audio.loopback_sync_constants import LoopbackSyncConstants
 from src.audio.packet_timing_snapshot import PacketTimingSnapshot
-from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream_factory import WasapiLoopbackStreamFactory
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
@@ -32,6 +31,7 @@ from src.dsp_math import (
     DspConstants,
     LevelMeter,
     PacketTimingDll,
+    SpscRingBuffer,
     VariableRateResampler,
 )
 

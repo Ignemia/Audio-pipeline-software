@@ -5,7 +5,6 @@ import numpy as np
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.loopback_sync_constants import LoopbackSyncConstants
-from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.dsp_math import (
     ClockDriftConstants,
@@ -13,6 +12,7 @@ from src.dsp_math import (
     DspConstants,
     PacketTimingDll,
     ScratchBuffer,
+    SpscRingBuffer,
     VariableRateResampler,
 )
 
