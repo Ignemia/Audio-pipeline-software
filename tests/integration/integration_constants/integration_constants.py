@@ -22,6 +22,8 @@ class IntegrationConstants:
     REF_OFFSET_S: float = 9.0
     ECHO_MIX: float = 1.0
     CHAIN_ATOL: float = 1e-5
+    # A curve on the ten default bands, so a missing equalizer changes the chain output.
+    EQ_GAINS: tuple[float, ...] = (6.0, 6.0, 0.0, -6.0, -6.0, 0.0, 3.0, 3.0, -6.0, -6.0)
     PEAK_LIMIT: float = 1.0
     MIC_TRIM_DB: float = 3.0
     OUT_GAIN_DB: float = 2.0

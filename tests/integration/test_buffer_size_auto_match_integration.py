@@ -37,7 +37,7 @@ pytestmark = pytest.mark.integration
 
 
 class TestBufferSizeAutoMatchIntegration:
-    """Verifies fresh-install hydration auto-matching and full 8-node 512/8192 streaming."""
+    """Verifies fresh-install hydration auto-matching and full-graph 512/8192 streaming."""
 
     @staticmethod
     def s_ReadWavFloat(path: Path) -> np.ndarray:
@@ -63,7 +63,7 @@ class TestBufferSizeAutoMatchIntegration:
         MockAudioStreamFactory,
         DualTrackRecorderService,
     ]:
-        """Compose discovery, default 8-node graph, engine, store, and hydrator."""
+        """Compose discovery, default graph, engine, store, and hydrator."""
         try:
             discovery = DeviceDiscoveryService(backend=backend)
             discovery.m_scan_devices()
@@ -147,7 +147,7 @@ class TestBufferSizeAutoMatchIntegration:
     def test_full_default_pipeline_streams_and_records_at_512_and_8192_without_overruns(
         self, tmp_path: Path
     ) -> None:
-        """Full 8-node default graph streams and records cleanly at 512 and 8192 samples."""
+        """The full default graph streams and records cleanly at 512 and 8192 samples."""
         cfg_dir = tmp_path / "cfg"
         rec_dir = tmp_path / "rec"
         backend = MockAudioBackendProvider()

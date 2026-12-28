@@ -26,7 +26,7 @@ class TestBypassIntegration:
     """T-BYP-20..21."""
 
     def test_t_byp_20_http_bypass_toggles_cost_no_blocks(self, tmp_path: Path) -> None:
-        """T-BYP-20: PUT enabled on all five nodes while audio flows raises no DSP error."""
+        """T-BYP-20: PUT enabled on every switched node while audio flows raises no DSP error."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h, L.REAL_TIME_BLOCK_S)
         try:

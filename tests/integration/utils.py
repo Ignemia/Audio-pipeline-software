@@ -35,10 +35,17 @@ def Integration_Run_Pipeline(
     mode: RuntimeEnvironmentMode,
     mic: np.ndarray,
     ref: np.ndarray,
+    settings: dict[str, dict[str, object]] | None = None,
 ) -> tuple[np.ndarray, AudioGraphService]:
-    """Run full pipeline across mic and reference blocks and return (master, graph)."""
+    """Run full pipeline across mic and reference blocks and return (master, graph).
+
+    settings maps a node id to the parameters it gets before the first block.
+    """
     try:
         graph = DefaultPipelineCatalog.s_BuildGraph(env_mode=mode)
+        for node_id, params in (settings or {}).items():
+            node = graph.m_get_node(node_id).m_get_data()
+            assert node is not None and node.m_apply_parameter_batch(params).m_is_ok(), node_id
         pipe = AudioPipelineService(
             graph_service=graph,
             sample_rate=IntegrationConstants.RATE,
