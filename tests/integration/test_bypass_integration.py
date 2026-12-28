@@ -9,7 +9,7 @@ import pytest
 
 from main import DefaultPipelineCatalog
 from src.config import RuntimeEnvironmentMode
-from src.dsp_core import NodeIds
+from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_graph import AudioPipelineService
 from tests.support.bypass_probe import BypassProbe
 from tests.support.bypass_test_constants import BypassTestConstants as B
@@ -61,6 +61,10 @@ class TestBypassIntegration:
             nodes = {node.m_get_node_id(): node for node in graph.m_get_all_nodes()}
             for other, node in nodes.items():
                 node.m_set_enabled(other in (NodeIds.INPUT, NodeIds.OUTPUT, node_id))
+            # A flat equalizer or a gate without lookahead stays clean even with a hard switch.
+            assert nodes[node_id].m_set_config_mode(NodeConfigMode.ADVANCED)
+            audible = B.AUDIBLE_PARAMS.get(node_id, {})
+            assert nodes[node_id].m_apply_parameter_batch(audible).m_is_ok()
             pipe = AudioPipelineService(graph_service=graph, sample_rate=B.FS, buffer_size=B.BLOCK)
             off = BypassProbe.s_Blocks(B.WARM_S, B.BLOCK)
             on = off + BypassProbe.s_Blocks(B.BYPASS_S, B.BLOCK)
@@ -75,7 +79,7 @@ class TestBypassIntegration:
                 return nodes[node_id].m_set_enabled(i != off) if i in (off, on) else True
 
             x = HpfClickMeter.s_LowBandSignal(B.FS, total, 1, B.PHASES)
-            y = HpfClickMeter.s_RunBlocks(process, x, B.BLOCK, on_block)
+            y = HpfClickMeter.s_RunBlocks(process, x * B.PIPELINE_LEVEL, B.BLOCK, on_block)
             click = BypassProbe.s_ClickDbfs(y, off * B.BLOCK, total)
             assert click <= B.MAX_CLICK_DBFS, click
         except Exception:

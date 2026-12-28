@@ -78,6 +78,8 @@ class BypassTestConstants:
     PHASES: int = 4
     CLICK_HF_HZ: float = 1000.0
     MAX_CLICK_DBFS: float = -50.0
+    # Input level of the pipeline runs: a boosted equalizer must not clip at the output.
+    PIPELINE_LEVEL: float = 0.5
     MAX_SILENT_PEAK: float = 1e-6
     TOGGLE_PERIODS: tuple[int, ...] = (1, 3)
 
