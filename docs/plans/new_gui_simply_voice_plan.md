@@ -1,6 +1,6 @@
 # M-GUI: New GUI and rename to Simply Voice, implementation plan
 
-Status: **implemented, in merge review, revision 3**. Milestone M-GUI in Phase 4. Go given on 2026-12-26 with the condition that all old settings migrate. Branch `feature/M-GUI-simply_voice`, based on `origin/dev` fc99e23b (EQ included).
+Status: **implemented, revision 3**, merged to `dev` with PR #7 (ff49f735). Milestone M-GUI in Phase 4. Go given on 2026-12-26 with the condition that all old settings migrate. Branch `feature/M-GUI-simply_voice`, based on `origin/dev` fc99e23b (EQ included).
 Design: "Simply Voice app" artifact, version `1798294447-4405`. Re-check the version before each screen, because the design may still change.
 
 ## 1. Rules
@@ -44,7 +44,7 @@ Design: "Simply Voice app" artifact, version `1798294447-4405`. Re-check the ver
 
 ## 3. Styles
 
-- The design's `tokens.css` becomes `sv-0-tokens.styl`, which both pages load first. The old variable names stay as aliases, so existing rules pick up the new colours.
+- The design's `tokens.css` becomes `sv-0-tokens.styl`, which the app loads first (`review.html` only forwards to the Compare tab and loads no styles). The old variable names stay as aliases, so existing rules pick up the new colours.
 - Fixed hex colours in `ws-1` to `ws-9` and the `.vue`/`.ts` files become tokens; `review-page.styl` is removed. Canvas code reads them through the existing `eqTheme.ts` approach.
 - New files, each under the 750-line limit: `sv-1-shell.styl`, `sv-2-controls.styl`, `sv-3-dialogs.styl`, `sv-4-nodes.styl`, `sv-5-stats.styl`, `sv-6-settings.styl`, `sv-7-small-dialogs.styl`, `sv-8-node-dialogs.styl`, `sv-9-node-dialogs-compact.styl`, `sv-10-compare.styl`, `sv-11-compare-take.styl`, `sv-12-compare-compact.styl`, and the helper `token-mix.styl`. `workstation.styl` loads them.
 - Design classes `sv-*` become `ra-*` (`.sv-subtabs` becomes `.ra-subtabs`). Nothing is styled by id. Capture leftovers in the design CSS (`.sv-board`, `!important`, fixed select widths) are not copied.
@@ -67,7 +67,7 @@ All paths are under `frontend/webapp/src`.
 | `workstation/viewRules.ts`, `windowLayout.ts` | what belongs to the graph view only and what Escape discards; `isCompact`, `isTightDialog` (a node dialog is tight below 740 px of height), `canvasScale` |
 | `workstation/subTabs.ts`, `tabStep.ts`, `liveCardRoom.ts`, `liveCardDecision.ts` | the open sub-tab of each node and which tabs a dialog has; arrow keys in a tab row; whether a dialog has room for its live card (measured in the page, decided without it) |
 | `workstation/placement.ts`, `selectFace.ts`, `minusSign.ts`, `liveTelemetry.ts` | menus and help boxes stay inside the window; what a closed dropdown shows and the side and width of its open list; the minus sign; live readouts of the dialogs |
-| `workstation/statsView.ts` | `buildStatsTiles({ telemetry, stream, isRunning }: StatsInput): StatsTile[]`, a pure function |
+| `workstation/statsView.ts` | `buildStatsTiles({ telemetry, stream, isRunning, isAnswering }: StatsInput): StatsTile[]`, a pure function |
 | `components/AppTabs.vue`, `AppStatusBar.vue` | Main tabs and status bar |
 | `components/GraphActions.vue` | Round Monitor and Record buttons, same ids and handlers as today |
 | `components/StatsPage.vue`, `StatTile.vue` | Stats |
@@ -157,7 +157,7 @@ Shown only when the server runs with `--test-env` (`environment.implemented_only
 | Compressor | `whisper_boost_db` | `gain_reduction_db`, `momentary_lufs` |
 | Limiter | `gain_reduction_db` | `input_true_peak_dbtp`, `output_true_peak_dbtp` |
 
-A tile whose node is removed, bypassed or offline shows a dash, never an invented number.
+A tile whose node is removed, bypassed or offline shows a dash with the reason, never an invented number; echo cancellation with nothing to work on shows "Idle".
 
 ## 5. Risks
 
