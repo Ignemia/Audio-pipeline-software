@@ -213,7 +213,7 @@ class TestHighPassFilterNode:
             pass
 
     def test_t_node_07_clone_sync_and_reset(self) -> None:
-        """T-NODE-07: clone and m_sync_from carry params; m_reset restores rest telemetry."""
+        """T-NODE-07: clone and m_sync_from carry params; m_reset ends a fade and clears sound."""
         try:
             keys = self.c_Sym("HpfParamKeys")
             tkeys = self.c_Sym("HpfTelemetryKeys")
@@ -223,9 +223,17 @@ class TestHighPassFilterNode:
             other = self.c_Node()
             assert other.m_sync_from(node)
             assert other.m_get_parameter(keys.SLOPE).m_get_data() == "12 dB/oct"
-            node.m_process(np.ones(K.BLOCK, dtype=np.float32))
+            loud = np.ones(K.BLOCK, dtype=np.float32)
+            silence = np.zeros(K.BLOCK, dtype=np.float32)
+            node.m_process(loud)
+            assert np.max(np.abs(node.m_process(silence))) > 0.01  # the filter rings on
+            node.m_process(loud)
+            assert node.m_set_parameter(keys.SLOPE, "24 dB/oct").m_is_ok()
+            node.m_process(loud)
+            assert self.c_Metrics(node)[tkeys.IS_SLOPE_TRANSITIONING] is True
             assert node.m_reset()
             assert self.c_Metrics(node)[tkeys.IS_SLOPE_TRANSITIONING] is False
+            np.testing.assert_array_equal(node.m_process(silence), silence)
         except Exception:
             raise
         finally:
