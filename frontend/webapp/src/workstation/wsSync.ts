@@ -2,6 +2,7 @@
 // debounced live preview, loopback switching and gate room calibration.
 import { ref } from 'vue';
 import { GateUiConstants } from '../constants/dspUiConstants';
+import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
 import { DEFAULT_SPEAKER_ID } from '../constants/pipelineDefaults';
 import { APP_NOT_RUNNING_TOAST, NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
@@ -126,6 +127,12 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
   } catch {
     return tellChangeLost();
   }
+}
+
+/** A node was changed by hand: no application preset is in use any more. */
+export function markPresetCustom(alsoSave: GlobalSyncPayload = {}): void {
+  globalState.activeOverarching = CUSTOM_PRESET_ID;
+  void syncGlobalSettings({ ...alsoSave, active_overarching: CUSTOM_PRESET_ID, silent: true });
 }
 
 /** The card places as the app saves them. */

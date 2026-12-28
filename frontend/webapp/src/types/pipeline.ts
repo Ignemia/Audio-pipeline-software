@@ -1,4 +1,6 @@
 /** Level of detail of the settings. */
+import type { OverarchingPresetId } from '../constants/overarchingPresets';
+
 export type ConfigMode = 'basic' | 'adv';
 /** The ways of hearing; mirrors AuditionMode of the app. */
 export const AUDITION_MODES = ['output', 'input', 'solo', 'multi'] as const;
@@ -38,7 +40,7 @@ export type NodeStateMap = Record<NodeId, NodeBaseState>;
 /** Settings that belong to no node. */
 export interface GlobalState {
   appMode: ConfigMode;
-  activeOverarching: string;
+  activeOverarching: OverarchingPresetId;
   hardwareTier: HardwareTier;
   gameWarning: boolean;
   mic: string;

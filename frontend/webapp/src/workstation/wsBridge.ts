@@ -1,6 +1,7 @@
 // Bridge core: boot, hydration, devices, toast, environment, telemetry and DSP health polling.
 import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConstants';
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
+import { isOverarchingPresetId } from '../constants/overarchingPresets';
 import { TOAST_DEFAULT_MS, TOAST_MIC_LOST_MS } from '../constants/toastConstants';
 import type { EngineStatus } from '../types/engineStatus';
 import { HARDWARE_TIERS } from '../types/pipeline';
@@ -129,7 +130,7 @@ export function applyHydratedSettings(
       globalState.appMode = savedGlobal.app_mode as ConfigMode;
       if (popup.nodeType === null) popup.configMode = savedGlobal.app_mode as ConfigMode; // an open dialog stays on its tab
     }
-    if (typeof savedGlobal.active_overarching === 'string' && savedGlobal.active_overarching) globalState.activeOverarching = savedGlobal.active_overarching;
+    if (isOverarchingPresetId(savedGlobal.active_overarching)) globalState.activeOverarching = savedGlobal.active_overarching;
     if ((HARDWARE_TIERS as readonly unknown[]).includes(savedGlobal.hardware_tier)) {
       globalState.hardwareTier = savedGlobal.hardware_tier as HardwareTier;
     }

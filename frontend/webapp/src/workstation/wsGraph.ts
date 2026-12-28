@@ -4,12 +4,11 @@ import { createDefaultNodePositions } from '../constants/pipelineDefaults';
 import type { GraphEdge, NodeId } from '../types/pipeline';
 import { applyWhenSaved } from './savedChange';
 import { showToast } from './wsBridge';
-import { layoutPositionsPayload, syncGlobalSettings, syncGraphEdges, syncLayout, syncNodeParams } from './wsSync';
+import { layoutPositionsPayload, markPresetCustom, syncGraphEdges, syncLayout, syncNodeParams } from './wsSync';
 import {
   activeNodes,
   CANONICAL_MAIN_CHAIN,
   bridge,
-  globalState,
   graphEdges,
   isNodeActive,
   isNodeLocked,
@@ -68,8 +67,7 @@ export async function setNodeBypassed(id: NodeId, bypassed: boolean): Promise<vo
     () => bridge.online,
     () => {
       nodeStates[id].bypassed = bypassed;
-      globalState.activeOverarching = 'custom';
-      void syncGlobalSettings({ active_overarching: 'custom', silent: true });
+      markPresetCustom();
     }
   );
 }

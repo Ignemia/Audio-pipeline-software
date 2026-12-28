@@ -10,7 +10,7 @@ export interface OverarchingPreset {
   apply: ((nodeStates: NodeStateMap) => void) | null;
 }
 
-export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
+export const OVERARCHING_PRESETS = {
   close_balanced: {
     label: 'Mic Close · Balanced',
     summary: 'Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF), sets Gate threshold to -40 dB, applies AI denoise (strength 28 dB), gentle 3.2:1 compression, and the Balanced equalizer preset.',
@@ -101,4 +101,14 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     eqPreset: null,
     apply: null
   }
-};
+} satisfies Record<string, OverarchingPreset>;
+
+export type OverarchingPresetId = keyof typeof OVERARCHING_PRESETS;
+
+/** No preset: the nodes were set one by one. */
+export const CUSTOM_PRESET_ID: OverarchingPresetId = 'custom';
+
+/** True when the value names a preset. */
+export function isOverarchingPresetId(value: unknown): value is OverarchingPresetId {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(OVERARCHING_PRESETS, value);
+}

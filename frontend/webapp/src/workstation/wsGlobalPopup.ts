@@ -1,7 +1,7 @@
 // Controller of the Settings tab: mode cards, overarching preset, devices.
 import { reactive } from 'vue';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
-import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
+import { CUSTOM_PRESET_ID, isOverarchingPresetId, OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import type { ConfigMode, NodeId } from '../types/pipeline';
 import { loadVoicePreset } from './eqPresetStore';
 import { gameWarningEdit, keepEdits, type SettingsDraft } from './settingsDraft';
@@ -103,6 +103,7 @@ export function selectGlobalMode(mode: ConfigMode): void {
 
 /** Choose a preset for the whole chain. */
 export function onSelectGlobalOverarching(presetKey: string): void {
+  if (!isOverarchingPresetId(presetKey)) return;
   globalTemp.overarching = presetKey;
   globalTemp.presetChanged = true;
 }
@@ -146,7 +147,7 @@ export function applySettingsDraft(): void {
 
   const preset = OVERARCHING_PRESETS[globalTemp.overarching];
   const shouldApplyPreset = Boolean(
-    globalTemp.presetChanged && globalTemp.overarching && globalTemp.overarching !== 'custom' && preset && typeof preset.apply === 'function'
+    globalTemp.presetChanged && globalTemp.overarching && globalTemp.overarching !== CUSTOM_PRESET_ID && preset && typeof preset.apply === 'function'
   );
   if (shouldApplyPreset && preset.apply) {
     closeReplacedNodePopup();

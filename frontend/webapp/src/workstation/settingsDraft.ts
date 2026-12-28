@@ -1,10 +1,11 @@
 // The values on the Settings page before OK, and what survives looking at another view.
+import type { OverarchingPresetId } from '../constants/overarchingPresets.ts';
 import type { ConfigMode } from '../types/pipeline.ts';
 
 /** The values of the Settings page before OK. */
 export interface SettingsDraft {
   mode: ConfigMode;
-  overarching: string;
+  overarching: OverarchingPresetId;
   presetChanged: boolean;
   mic: string;
   /** 'browser|<label>' or 'server|<device name>' (Task 21-002A). */

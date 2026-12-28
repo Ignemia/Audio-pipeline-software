@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
+import { CUSTOM_PRESET_ID, OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import { shownGameWarning } from '../workstation/settingsDraft';
 import { askForUsage } from '../workstation/settingsSession';
 import { globalTemp, onSelectGlobalOverarching, setGameWarning } from '../workstation/wsGlobalPopup';
@@ -13,7 +13,7 @@ const OVERARCHING_OPTIONS = [
   { value: 'far_quiet', label: '📏 Mic Further from Face (30–50 cm) · Quiet Room' },
   { value: 'far_noisy', label: '🚗 Mic Further from Face (30–50 cm) · Noisy / Street Traffic' },
   { value: 'broadcast_pro', label: '📻 Pro Broadcast Studio · Warm & Crisp Dynamic Control' },
-  { value: 'custom', label: '✨ Custom (Per-Node Tweaked)' },
+  { value: CUSTOM_PRESET_ID, label: '✨ Custom (Per-Node Tweaked)' },
 ];
 
 const summary = computed(() => OVERARCHING_PRESETS[globalTemp.overarching]?.summary ?? '');
