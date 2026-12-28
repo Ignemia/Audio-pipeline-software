@@ -16,6 +16,13 @@ The AGPL licence of Simply Voice does not replace the licences below. Each part 
 |---|---|---|---|
 | Roboto Mono | SIL Open Font License 1.1, Copyright 2015 The Roboto Mono Project Authors | `RobotoMono-OFL.txt` | https://github.com/googlefonts/robotomono |
 
+The bundled files are version 3.001, the Google Fonts subsets `latin` and `latin-ext`, in `frontend/webapp/src/assets/fonts/`:
+
+| File | SHA-256 |
+|---|---|
+| `roboto-mono-latin.woff2` | `b81cd55177300649be8f95b3b747d721ce607e8ed2856e25bd0c630cfd631faf` |
+| `roboto-mono-latin-ext.woff2` | `4cc0d52e0fa37c28084e0cbce3589a8ab32dd21e6ea619489c5f7c6e8c43b922` |
+
 ## Test audio (`tests/samples/`)
 
 The six voice clips come from the Kaggle dataset
