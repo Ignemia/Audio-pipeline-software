@@ -1377,9 +1377,9 @@
     },
     {
       "id": "T-16003-10",
-      "file": "tests/test_dsp/test_m16_inworld_engine.py",
-      "name": "test_not_offered_on_amd_or_without_runtime",
-      "verifies": "Inworld is absent and the reason is reported.",
+      "file": "tests/test_dsp/test_m16_devices.py",
+      "name": "test_model_on_each_card",
+      "verifies": "Without its runtime Inworld is not chosen, and a message says why.",
       "threshold": "",
       "status": "written"
     },

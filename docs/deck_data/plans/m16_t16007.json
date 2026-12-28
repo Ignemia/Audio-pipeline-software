@@ -357,9 +357,9 @@
   "tests": [
     {
       "id": "T-16007-01",
-      "file": "tests/test_nodes/test_denoise_device_parity.py",
-      "name": "test_output_matches_processor",
-      "verifies": "Every model matches its processor output on each listed device.",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "output against the processor",
+      "verifies": "By hand: every model matches its processor output on each listed device.",
       "threshold": "set per device",
       "status": "pending"
     },
