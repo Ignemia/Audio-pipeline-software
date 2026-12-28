@@ -37,6 +37,10 @@ class DelayedHopHandler(IHopHandler):
     def m_push(self, block: np.ndarray) -> np.ndarray:
         """Feed one block and return the samples that became final."""
 
+    @abstractmethod
+    def m_warm_up(self) -> ServiceResult[bool]:
+        """Load the model, measure the delay and leave a fresh stream."""
+
     def m_get_delay_samples(self) -> int:
         """Return the fixed stream delay measured at warm-up."""
         try:
