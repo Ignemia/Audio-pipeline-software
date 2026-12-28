@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_graph.audition_constants import AuditionConstants
 from src.visualizer.i_telemetry_packet_source import ITelemetryPacketSource
 from src.visualizer.meter_ballistics_calculator import MeterBallisticsCalculator
 from src.visualizer.pipeline_telemetry_packet import PipelineTelemetryPacket
@@ -74,7 +75,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         total_dsp_ns: int,
         executed_nodes: tuple[AudioNode, ...] | list[AudioNode],
         ring_metrics: dict[str, RingBufferMetrics] | None = None,
-        audition_label: str = TelemetryConstants.DEFAULT_AUDITION_LABEL,
+        audition_label: str = AuditionConstants.LABEL_MASTER,
         force_emit: bool = False,
         audition_nodes: tuple[AudioNode, ...] | list[AudioNode] = (),
     ) -> bool:
@@ -196,7 +197,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
                 node_metrics={},
                 overrun_count=0,
                 underrun_count=0,
-                audition_label=TelemetryConstants.DEFAULT_AUDITION_LABEL,
+                audition_label=AuditionConstants.LABEL_MASTER,
                 dropped_packets=0,
             ).m_to_dict()
         except Exception:

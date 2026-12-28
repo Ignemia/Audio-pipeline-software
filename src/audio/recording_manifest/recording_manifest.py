@@ -4,6 +4,7 @@ from src.audio.enums import TrackKind
 from src.audio.recording_manifest_keys import RecordingManifestKeys
 from src.common import JsonNumber
 from src.dsp_core import DspBaseConstants
+from src.dsp_graph import AuditionConstants
 from src.visualizer import TelemetryConstants
 
 
@@ -197,7 +198,9 @@ class RecordingManifest:
                 ),
                 frame_count=int(str(data.get(RecordingManifestKeys.FRAME_COUNT, 0))),
                 audition_mode=str(data.get(RecordingManifestKeys.AUDITION_MODE, "output")),
-                audition_label=str(data.get(RecordingManifestKeys.AUDITION_LABEL, "Master Output")),
+                audition_label=str(
+                    data.get(RecordingManifestKeys.AUDITION_LABEL, AuditionConstants.LABEL_MASTER)
+                ),
                 selected_node_ids=sel_ids,
                 node_params_snapshot=params_dict,
                 raw_peak_dbfs=float(

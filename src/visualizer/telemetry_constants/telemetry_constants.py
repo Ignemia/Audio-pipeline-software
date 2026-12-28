@@ -15,6 +15,5 @@ class TelemetryConstants:
     PERCENT_MAX: float = 100.0
     PERCENT_MIN: float = 0.0
     ZERO_FLOAT: float = 0.0
-    DEFAULT_AUDITION_LABEL: str = "Master Output"
     MSG_NO_PACKET: str = "No telemetry packets available yet"
 
