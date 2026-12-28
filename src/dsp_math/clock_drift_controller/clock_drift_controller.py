@@ -28,7 +28,6 @@ class ClockDriftController:
             self.__m_target_fill_dst: float = float(self.__m_unit_frames)
             self.__m_prime_threshold_src: int = self.__m_unit_frames
             self.__m_z_int: float = DspConstants.ZERO
-            self.__m_delta_r: float = DspConstants.ZERO
             self.__m_last_fill_dst: float = DspConstants.ZERO
             self.__m_primed: bool = False
             self.__m_primed_since_s: float = DspConstants.ZERO
@@ -131,7 +130,6 @@ class ClockDriftController:
         """Leave active control and freeze integrator until re-primed."""
         try:
             self.__m_primed = False
-            self.__m_delta_r = DspConstants.ZERO
             return True
         except Exception:
             return False
@@ -172,8 +170,8 @@ class ClockDriftController:
             tb = float(max(1, out_count)) / float(self.__m_dst_rate)
             max_d = ClockDriftConstants.MAX_DRIFT_RATIO
             self.__m_z_int = max(-max_d, min(max_d, self.__m_z_int + ki * tb * err_spl))
-            self.__m_delta_r = max(-max_d, min(max_d, kp * err_spl + self.__m_z_int))
-            return DspConstants.UNITY + self.__m_delta_r
+            delta_r = max(-max_d, min(max_d, kp * err_spl + self.__m_z_int))
+            return DspConstants.UNITY + delta_r
         except Exception:
             return DspConstants.UNITY
         finally:
@@ -210,7 +208,6 @@ class ClockDriftController:
         """Reset PI integrator, ratio delta, and prime state."""
         try:
             self.__m_z_int = DspConstants.ZERO
-            self.__m_delta_r = DspConstants.ZERO
             self.__m_last_fill_dst = DspConstants.ZERO
             self.__m_primed = False
             self.__m_primed_since_s = DspConstants.ZERO

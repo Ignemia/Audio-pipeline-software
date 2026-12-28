@@ -21,8 +21,6 @@ class StreamingResampler:
     ) -> None:
         """Initialize polyphase resampler for src_rate -> dst_rate."""
         try:
-            self.__m_src_rate: int = src_rate
-            self.__m_dst_rate: int = dst_rate
             self.__m_up_factor: int = 1
             self.__m_down_factor: int = 1
             self.__m_is_identity: bool = True
@@ -51,8 +49,6 @@ class StreamingResampler:
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-            self.__m_src_rate = src_rate
-            self.__m_dst_rate = dst_rate
             self.__m_phase = 0
             self.__m_skip = 0
             if src_rate == dst_rate:

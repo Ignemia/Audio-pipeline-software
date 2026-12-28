@@ -37,7 +37,6 @@ class KWeightingLoudnessMeter:
     ) -> None:
         """Initialize K-weighting cascade and 400 ms energy ring."""
         try:
-            self.__m_sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
             self.__m_capacity: int = max(1, capacity)
             self.__m_cascade: BiquadSosCascade = BiquadSosCascade()
             self.__m_kw_buf: np.ndarray = np.zeros(self.__m_capacity, dtype=np.float32)
@@ -115,7 +114,6 @@ class KWeightingLoudnessMeter:
                 or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
             ):
                 return False
-            self.__m_sample_rate = sample_rate
             sos = self.c_BuildKWeightingSos(sample_rate)
             self.__m_cascade.m_set_sos(sos)
             win_sec = self.MOMENTARY_WINDOW_MS / DspConstants.MS_PER_SEC

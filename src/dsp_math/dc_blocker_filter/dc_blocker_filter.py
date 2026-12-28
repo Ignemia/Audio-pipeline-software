@@ -20,8 +20,6 @@ class DcBlockerFilter:
     ) -> None:
         """Initialize 1st-order DC blocker filter state."""
         try:
-            self.__m_sample_rate: int = sample_rate
-            self.__m_cutoff_hz: float = cutoff_hz
             self.__m_b: np.ndarray = np.zeros(2, dtype=np.float64)
             self.__m_a: np.ndarray = np.ones(2, dtype=np.float64)
             self.__m_zi: np.ndarray = np.zeros(1, dtype=np.float64)
@@ -44,8 +42,6 @@ class DcBlockerFilter:
                 DspPrimitiveConstants.MIN_DC_HZ,
                 min(DspPrimitiveConstants.MAX_DC_HZ, float(cutoff_hz)),
             )
-            self.__m_sample_rate = sr
-            self.__m_cutoff_hz = fc
             radius = math.exp(-DspConstants.TWO_PI * fc / float(sr))
             k_gain = DspConstants.HALF * (DspConstants.UNITY + radius)
             self.__m_b[0] = k_gain
