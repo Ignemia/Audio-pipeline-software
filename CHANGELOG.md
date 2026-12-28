@@ -11,6 +11,14 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Setup and settings folder
+
+- `setup.ps1` / `setup.sh` also download the AI Denoise models, about 31 MB with the speech model, so a fresh checkout is
+  ready to use. `run.ps1` / `run.sh` run setup again when any model is missing.
+- Setup never deletes or rebuilds a `.venv` that is a link to another folder.
+- Linux and macOS keep the settings in `~/.SimplyVoice`. Existing settings are copied there once; the old folder stays as it
+  is. Windows is unchanged.
+
 ## New look (in progress)
 
 - New colours, fonts, buttons, switches, setting cards and dialog frames after the Simply Voice design. Its only font,

@@ -769,7 +769,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 
 **Part A, first start with your real settings** (Task GUI-001)
 1. Start the app and open the page. The name **Simply Voice** is in the title bar.
-2. Compare the noted values on the **Settings** tab and in the node dialogs. **Local Settings Storage** shows a path in a `SimplyVoice` folder, and the old `ResonantAudio` folder is still there, unchanged.
+2. Compare the noted values on the **Settings** tab and in the node dialogs. **Local Settings Storage** shows a path in `%LOCALAPPDATA%\SimplyVoice` (Linux and macOS: `~/.SimplyVoice`), and the old folder is still there, unchanged.
 
 **Part B, three window sizes** (Task GUI-002)
 

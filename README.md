@@ -81,7 +81,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ **Peak limiter and compressor** (M12): "boost whispers, limit yells" leveler, soft-knee compressor, lookahead true-peak limiter.
 - ✅ **Neural speech gate** (M13): Silero v5 ONNX (heuristic fallback) on an async worker, minimum voice level, close delay, onset protection, 20–4000 ms lookahead. The model is downloaded on request from the panel (hash-verified), never bundled.
 - ✅ **Push-to-talk hook** (M13): multi-client SSE stream `GET /api/hooks/vad/stream` with a fail-safe release, plus `/api/hooks/vad/status` and a test endpoint.
-- ✅ **AI Denoise** (M16): DPDFNet on the processor, FastEnhancer on any graphics card or an NPU, Inworld on NVIDIA cards in its own process. Models are downloaded on request (hash-verified), never bundled.
+- ✅ **AI Denoise** (M16): DPDFNet on the processor, FastEnhancer on any graphics card or an NPU, Inworld on NVIDIA cards in its own process. Models are downloaded by setup or on request (hash-verified), never bundled.
 - 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped and the backend cannot be selected yet.
 - ⚪ Push-to-talk scanner for labeled recordings (13-005, planned for the last prototype stage).
 - ✅ **Graphic EQ with live spectrum** (M14/M15): 3–32 bands, six curve types, band removal, voice presets with pitch configuration, and real-time pre/post spectrum overlay.
@@ -159,10 +159,10 @@ On the first start, `run.ps1` / `run.sh` calls `setup.ps1` / `setup.sh` for you.
 1. It finds Python 3.12–3.14. On Windows it installs Python 3.13 with `winget` if none is present.
 2. It creates `.venv`, or rebuilds it if `.venv` uses an unsupported Python such as 3.11.
 3. It installs `requirements.txt`.
-4. It downloads and hash-checks the Silero VAD model.
-5. It confirms that onnxruntime can load the model. On Windows it first installs the Visual C++ runtime that onnxruntime needs if it is missing, using winget. Windows may ask for admin rights.
+4. It downloads and hash-checks the models that are missing, about 31 MB: the Silero speech detector and the AI Denoise models (DPDFNet-2 and -8, FastEnhancer-S and -M), each with its licence text.
+5. It confirms that onnxruntime can load the speech model. On Windows it first installs the Visual C++ runtime that onnxruntime needs if it is missing, using winget. Windows may ask for admin rights.
 
-Without the model the speech gate falls back to a loudness heuristic, which lets keyboard clicks and finger snaps through. Setup is safe to repeat. Run `.\setup.ps1 --dev` to also install the test and lint tools, or `.\setup.ps1 --rebuild` to recreate `.venv`.
+Without the speech model the speech gate falls back to a loudness heuristic, which lets keyboard clicks and finger snaps through. If only an AI Denoise model cannot be downloaded, setup warns and finishes; run it again or download the model in the app. A first run downloads about 115 MB in all. Setup is safe to repeat: verified models are kept. A `.venv` that is a link to another folder is never deleted or rebuilt. The Inworld and Intel NPU extras are not installed by setup (see the table below). Run `.\setup.ps1 --dev` to also install the test and lint tools, or `.\setup.ps1 --rebuild` to recreate `.venv`.
 
 If Windows PowerShell blocks scripts, allow them once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or run `powershell -ExecutionPolicy Bypass -File .\run.ps1 --test-env`.
 
@@ -173,13 +173,21 @@ The server runs in the background. Its console output goes to the git-ignored `.
 | :--- | :--- |
 | `.\run.ps1 --test-env` | Starts the usual test setup: `main.py -w 8765 -hl --test-env` (implemented-only nodes, isolated settings). Open http://127.0.0.1:8765/ |
 | `.\run.ps1` | Starts with all nodes: `main.py -w 8765 -hl` |
-| `.\run.ps1 restart` | Use after `git pull`. Stops the server, re-runs setup if the requirements changed or the model is missing, then starts again with the previous flags. |
+| `.\run.ps1 restart` | Use after `git pull`. Stops the server, re-runs setup if the requirements changed or a model is missing, then starts again with the previous flags. |
 | `.\stop.ps1` (= `.\run.ps1 stop`) | Stops the background server, including one started by hand from this folder. |
 | `.\run.ps1 install-inworld` / `remove-inworld` | Optional, high-end NVIDIA only: installs the Inworld noise remover (several GB) into `.venv-inworld`, or deletes it. |
 | `.\run.ps1 install-npu` / `remove-npu` | Optional, not tried yet: lets noise removal use an Intel NPU (Core Ultra 200 or newer, Windows 11 24H2), or goes back to the normal packages. Stop the server first. |
 | `.\run.ps1 status` / `logs [--follow]` | `status` shows the URL, the flags and the speech-gate backend, which should be `silero_onnx (model_loaded: true)`. |
 
 Options: `--port N`, `--setup` (always run setup first), and any `main.py` flag such as `--dev`, `--telemetry`, `--no-persist`, `--config-dir <dir>` or `--debug-dir <dir>`. Use the same commands with `./run.sh` on Linux/macOS. On Windows, `stop` terminates the process, so the runtime log can lose its last 10 s. `run.sh` sends SIGINT first, which allows a clean shutdown.
+
+### Where your settings are kept
+| System | Folder |
+| :--- | :--- |
+| Windows | `%LOCALAPPDATA%\SimplyVoice` |
+| Linux and macOS | `~/.SimplyVoice` |
+
+It holds `settings.json` (with your equalizer presets), its backup and the copies kept before upgrades; `--test-env` uses the `test_env` folder inside it. `--config-dir <dir>` and `SIMPLY_VOICE_CONFIG_DIR` choose another folder. On the first start with an empty folder, the settings of an earlier version are copied from the old place (Linux: `$XDG_CONFIG_HOME` or `~/.config`, macOS: `~/Library/Application Support`, folder `SimplyVoice` or `ResonantAudio`; Windows: `%LOCALAPPDATA%\ResonantAudio`). The old folder is left as it is.
 
 To start the server by hand instead:
 ```powershell
