@@ -123,20 +123,23 @@ function Invoke-Setup {
 function Get-BaseUrl([int]$PortNumber) { return "http://127.0.0.1:$PortNumber" }
 
 function Get-Health([int]$PortNumber) {
+    # The answer of GET /api/health, or '' when the server does not answer with 200.
     try {
         $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "$(Get-BaseUrl $PortNumber)/api/health"
-        return $response.StatusCode -eq 200
-    } catch { return $false }
+        if ($response.StatusCode -ne 200) { return '' }
+        return [string]$response.Content
+    } catch { return '' }
 }
 
-function Get-SpeechGateBackend([int]$PortNumber) {
+function Get-SpeechGateBackend([string]$HealthAnswer) {
+    # The first speech gate of the health answer.
+    if (-not $HealthAnswer) { return 'unknown (health not reachable)' }
     try {
-        $raw = (Invoke-WebRequest -UseBasicParsing -TimeoutSec $HttpTimeoutS "$(Get-BaseUrl $PortNumber)/api/telemetry/snapshot").Content
-        $backendMatch = [regex]::Match($raw, '"vad_backend"\s*:\s*"([^"]+)"')
-        $loadedMatch = [regex]::Match($raw, '"model_loaded"\s*:\s*(true|false)')
-        if ($backendMatch.Success) { return "$($backendMatch.Groups[1].Value) (model_loaded: $($loadedMatch.Groups[1].Value))" }
-        return 'unknown (speech gate not in the chain?)'
-    } catch { return 'unknown (telemetry not reachable)' }
+        $gate = @(($HealthAnswer | ConvertFrom-Json).data.vad.nodes)[0]
+        if (-not $gate.backend) { return 'unknown (speech gate not in the chain?)' }
+        $loaded = if ($gate.model_loaded) { 'true' } else { 'false' }
+        return "$($gate.backend) (model_loaded: $loaded)"
+    } catch { return 'unknown (health answer not readable)' }
 }
 
 function Stop-Server {
@@ -218,8 +221,9 @@ function Show-Status {
         $mainArgs = Get-MainArgs ([int]$state.port) ([bool]$state.test_env) @($state.extra)
         Write-Host "Flags  : main.py $($mainArgs -join ' ')"
     } else { Write-Host 'Flags  : unknown (started outside run.ps1)' }
-    Write-Host "URL    : $(Get-BaseUrl $portNumber)  (healthy: $(Get-Health $portNumber))"
-    Write-Host "VAD    : $(Get-SpeechGateBackend $portNumber)"
+    $health = Get-Health $portNumber
+    Write-Host "URL    : $(Get-BaseUrl $portNumber)  (healthy: $([bool]$health))"
+    Write-Host "VAD    : $(Get-SpeechGateBackend $health)"
     Write-Host "Logs   : .\run.ps1 logs   ($OutLog)"
 }
 

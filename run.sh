@@ -105,10 +105,20 @@ base_url() { echo "http://127.0.0.1:$1"; }
 healthy() { http_get "$(base_url "$1")/api/health" >/dev/null; }
 
 speech_gate_backend() {
-    snap=$(http_get "$(base_url "$1")/api/telemetry/snapshot") || { echo "unknown (telemetry not reachable)"; return; }
-    backend=$(printf '%s' "$snap" | sed -n 's/.*"vad_backend"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
-    loaded=$(printf '%s' "$snap" | sed -n 's/.*"model_loaded"[[:space:]]*:[[:space:]]*\([a-z]*\).*/\1/p' | head -n 1)
-    if [ -n "$backend" ]; then echo "$backend (model_loaded: $loaded)"; else echo "unknown (speech gate not in the chain?)"; fi
+    # $1: the answer of GET /api/health. Prints its first speech gate.
+    vpy=$(venv_python)
+    [ -n "$vpy" ] || { echo "unknown (.venv is missing)"; return; }
+    printf '%s' "$1" | "$vpy" -c '
+import json, sys
+try:
+    nodes = json.load(sys.stdin)["data"]["vad"]["nodes"]
+except (ValueError, KeyError, TypeError):
+    sys.exit(print("unknown (health answer not readable)"))
+gate = nodes[0] if nodes else {}
+if not gate.get("backend"):
+    sys.exit(print("unknown (speech gate not in the chain?)"))
+print("%s (model_loaded: %s)" % (gate["backend"], "true" if gate.get("model_loaded") else "false"))
+'
 }
 
 requirements_hash() {
@@ -151,9 +161,13 @@ show_status() {
         more=$(sed -n 's/^extra=//p' "$ARGS_FILE")
         echo "Flags  : main.py $(main_args_of "$port" "$use_test" "$more")"
     else echo "Flags  : unknown (started outside run.sh)"; fi
-    if healthy "$port"; then healthy_text=True; else healthy_text=False; fi
+    if health=$(http_get "$(base_url "$port")/api/health"); then
+        healthy_text=True; gate_text=$(speech_gate_backend "$health")
+    else
+        healthy_text=False; gate_text="unknown (health not reachable)"
+    fi
     echo "URL    : $(base_url "$port")  (healthy: $healthy_text)"
-    echo "VAD    : $(speech_gate_backend "$port")"
+    echo "VAD    : $gate_text"
     echo "Logs   : ./run.sh logs   ($LOG_FILE)"
 }
 
