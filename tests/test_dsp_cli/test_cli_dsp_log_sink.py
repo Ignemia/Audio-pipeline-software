@@ -47,17 +47,17 @@ class TestCliDspLogSink:
         finally:
             DspLog.s_InstallSink(None)
 
-    def test_non_exception_events_do_not_consume_parked_objects(self) -> None:
-        """A SCRATCH_REALLOCATED event whose b equals a slot index leaves that object alone."""
+    def test_a_contained_exception_is_printed_under_its_event(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """The offline run shows which exception an event carried."""
         try:
             DspLog.s_GetEventRing().m_drain(100_000)
             sink = CliDspLogSink(verbose=True)
-            objects = DspLog.s_GetObjectRing()
-            index = objects.m_put(ValueError("still parked"))
             slot = DspLog.s_RegisterComponent("scratch")
-            DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, slot, 8.0, float(index))
+            DspLog.s_RtException(slot, ValueError("broken block"), 1.0)
             assert sink.m_drain_events() == 1
-            assert isinstance(objects.m_take(index), ValueError)
+            assert "ValueError: broken block" in capsys.readouterr().err
         except Exception:
             raise
         finally:

@@ -85,22 +85,21 @@ class TestDspEventDrain:
             RuntimeLog.s_Shutdown()
             DspLog.s_GetEventRing().m_drain(100_000)
 
-    def test_only_exception_events_consume_parked_objects(self, tmp_path: Path) -> None:
-        """A NODE_TRIPPED event whose second value is a slot index must not steal that exception."""
+    def test_an_exception_is_logged_with_its_own_event_only(self, tmp_path: Path) -> None:
+        """The event that carries no exception gets none; the one that does shows it once."""
         try:
             ring = DspLog.s_GetEventRing()
             ring.m_drain(100_000)
             RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
             slot = DspLog.s_RegisterComponent("keeper")
-            index = DspLog.s_GetObjectRing().m_put(RuntimeError("keep me"))
-            assert index >= 0
-            ring.m_push(int(DspEventCode.NODE_TRIPPED), slot, 8.0, float(index), 1_000)
-            ring.m_push(int(DspEventCode.NODE_EXCEPTION), slot, 1.0, float(index), 2_000)
+            ring.m_push(int(DspEventCode.NODE_TRIPPED), slot, 8.0, 0.0, 1_000)
+            error = RuntimeError("keep me")
+            ring.m_push(int(DspEventCode.NODE_EXCEPTION), slot, 1.0, 0.0, 2_000, error)
             DspEventDrain().m_drain_once(now_ns=3_000)
             RuntimeLog.s_Flush()
             text = self.c_Text(tmp_path / "logs")
             assert "circuit breaker tripped" in text
-            assert "RuntimeError: keep me" in text
+            assert text.count("RuntimeError: keep me") == 1
         except Exception:
             raise
         finally:

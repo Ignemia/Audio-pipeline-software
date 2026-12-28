@@ -1,9 +1,10 @@
-"""Unit tests for DspEventRing and DspObjectRing (lock-free real-time event transport)."""
+"""Unit tests for DspEventRing (lock-free real-time event transport)."""
 
+import sys
 import threading
 import tracemalloc
 
-from src.dsp_core import DspEventCode, DspEventRing, DspLog, DspObjectRing
+from src.dsp_core import DspEventCode, DspEventRing, DspLog
 
 
 class TestDspEventRing:
@@ -83,18 +84,20 @@ class TestDspEventRing:
         finally:
             DspLog.s_GetEventRing().m_drain(100_000)
 
-    def test_object_ring_put_take_and_full_slot(self) -> None:
-        """Objects round-trip by index; a still-occupied slot refuses the new object."""
+    def test_a_payload_travels_with_its_event_and_is_let_go(self) -> None:
+        """The reference comes out with its own event; draining and clearing release it."""
         try:
-            ring = DspObjectRing(4)
-            marker = ValueError("kept")
-            idx = ring.m_put(marker)
-            assert idx >= 0 and ring.m_take(idx) is marker
-            assert ring.m_take(idx) is None
-            first = [ring.m_put(i) for i in range(4)]
-            assert first == [1, 2, 3, 0]
-            assert ring.m_put("overflow") == -1
-            assert ring.m_get_dropped() == 1
+            ring = DspEventRing(4)
+            payload = ValueError("kept")
+            held_before = sys.getrefcount(payload)
+            assert ring.m_push(1, 0, 0.0, 0.0, 1, payload)
+            assert ring.m_push(2, 0, 0.0, 0.0, 2)
+            drained = ring.m_drain(10)
+            assert drained[0].m_payload is payload and drained[1].m_payload is None
+            del drained
+            assert sys.getrefcount(payload) == held_before
+            assert ring.m_push(1, 0, 0.0, 0.0, 3, payload) and ring.m_clear()
+            assert sys.getrefcount(payload) == held_before
         except Exception:
             raise
         finally:

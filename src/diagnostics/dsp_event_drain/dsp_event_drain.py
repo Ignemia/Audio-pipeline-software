@@ -6,7 +6,7 @@ import time
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
 from src.diagnostics.runtime_log import RuntimeLog
-from src.dsp_core import DspBaseConstants, DspEventCatalog, DspEventCode, DspLog
+from src.dsp_core import DspBaseConstants, DspEvent, DspEventCatalog, DspEventCode, DspLog
 
 
 class DspEventDrain:
@@ -96,17 +96,14 @@ class DspEventDrain:
             written = DspLog.s_DrainDeferred()
             now = time.perf_counter_ns() if now_ns is None else now_ns
             ring = DspLog.s_GetEventRing()
-            events: list[tuple[int, int, float, float, int]] = []
+            events: list[DspEvent] = []
             for _ in range(self.MAX_BATCHES):
                 batch = ring.m_drain(self.DRAIN_BATCH)
                 if not batch:
                     break
                 events.extend(batch)
-            for code, slot, first_value, second_value, t_ns in events:
-                is_exception = code == DspEventCode.NODE_EXCEPTION and second_value >= 0
-                exception_slot = int(second_value) if is_exception else -1
-                exc_obj = DspLog.s_GetObjectRing().m_take(exception_slot) if is_exception else None
-                exc = exc_obj if isinstance(exc_obj, BaseException) else None
+            for code, slot, first_value, second_value, t_ns, payload in events:
+                exc = payload if isinstance(payload, BaseException) else None
                 key = (code, slot)
                 window = self.__m_windows.get(key)
                 window_ns = DspBaseConstants.NS_PER_SEC
@@ -133,11 +130,7 @@ class DspEventDrain:
                     if self.__m_summary(key, window):
                         written += 1
                     del self.__m_windows[key]
-            dropped = (
-                ring.m_get_dropped()
-                + DspLog.s_GetObjectRing().m_get_dropped()
-                + DspLog.s_GetDeferredDropped()
-            )
+            dropped = ring.m_get_dropped() + DspLog.s_GetDeferredDropped()
             if dropped > self.__m_seen_ring_drops:
                 RuntimeLog.s_Warning(
                     f"DSP logging dropped {dropped - self.__m_seen_ring_drops} event(s)",

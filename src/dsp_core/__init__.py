@@ -12,7 +12,6 @@ from src.dsp_core.dsp_event_catalog import DspEventCatalog
 from src.dsp_core.dsp_event_ring import DspEventRing
 from src.dsp_core.dsp_log import DspLog
 from src.dsp_core.dsp_log_entry import DspLogEntry
-from src.dsp_core.dsp_object_ring import DspObjectRing
 from src.dsp_core.enums import (
     BypassAction,
     DspEventCode,
@@ -64,7 +63,6 @@ __all__ = [
     "DspEvent",
     "DspEventCode",
     "DspEventRing",
-    "DspObjectRing",
     "DspLog",
     "DspLogSeverity",
     "IAudioTapSink",

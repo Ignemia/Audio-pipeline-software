@@ -1,5 +1,6 @@
 """Unit tests for DspLog lane B (static facade, installed sink, real-time deferral)."""
 
+import sys
 import threading
 
 from src.dsp_core import DspComponentRegistry, DspEventCode, DspLog, DspLogSeverity
@@ -154,17 +155,16 @@ class TestDspLog:
             DspLog.s_InstallSink(None)
 
     def test_installing_a_sink_discards_stale_ring_contents(self) -> None:
-        """Events and parked objects left by an earlier run never reach a later sink."""
+        """Events and their exceptions left by an earlier run never reach a later sink."""
         try:
             DspLog.s_InstallSink(None)
-            assert DspLog.s_RtException(0, ValueError("stale"))
-            # The event names the slot that holds the parked exception.
-            parked_at = int(DspLog.s_GetEventRing().m_drain(1)[0].m_second_value)
-            assert parked_at >= 0
+            stale = ValueError("stale")
+            held_before = sys.getrefcount(stale)
+            assert DspLog.s_RtException(0, stale)
             assert DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, 0, 1.0, 2.0)
             DspLog.s_InstallSink(RecordingDspLogSink())
             assert DspLog.s_GetEventRing().m_drain(1) == []
-            assert DspLog.s_GetObjectRing().m_take(parked_at) is None
+            assert sys.getrefcount(stale) == held_before
         except Exception:
             raise
         finally:

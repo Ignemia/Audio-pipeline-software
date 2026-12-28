@@ -6,7 +6,6 @@ from collections.abc import Mapping
 
 from src.dsp_core import (
     DspEventCatalog,
-    DspEventCode,
     DspLog,
     DspLogSeverity,
     IDspLogSink,
@@ -78,10 +77,7 @@ class CliDspLogSink(IDspLogSink):
             printed = 0
             names = DspLog.s_GetComponents()
             drained = DspLog.s_GetEventRing().m_drain(self.DRAIN_BATCH)
-            for code, slot, first_value, second_value, _t_ns in drained:
-                is_exception = code == DspEventCode.NODE_EXCEPTION and second_value >= 0
-                exc_slot = int(second_value) if is_exception else -1
-                exc_obj = DspLog.s_GetObjectRing().m_take(exc_slot) if is_exception else None
+            for code, slot, first_value, second_value, _t_ns, payload in drained:
                 severity, template = DspEventCatalog.s_Get(code)
                 if not self.m_is_enabled(severity):
                     continue
@@ -89,8 +85,8 @@ class CliDspLogSink(IDspLogSink):
                     first_value=first_value, second_value=second_value, code=code
                 )
                 self.c_Emit(f"{severity.name} {names.m_get_name(slot)}: {text}")
-                if isinstance(exc_obj, BaseException):
-                    tail = traceback.format_exception_only(type(exc_obj), exc_obj)
+                if isinstance(payload, BaseException):
+                    tail = traceback.format_exception_only(type(payload), payload)
                     self.c_Emit("".join(tail).strip())
                 printed += 1
             return printed

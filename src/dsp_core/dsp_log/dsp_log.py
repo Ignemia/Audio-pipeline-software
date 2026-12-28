@@ -8,7 +8,6 @@ from src.dsp_core.dsp_component_registry import DspComponentRegistry
 from src.dsp_core.dsp_deferred_log_queue import DspDeferredLogQueue
 from src.dsp_core.dsp_event_ring import DspEventRing
 from src.dsp_core.dsp_log_entry import DspLogEntry
-from src.dsp_core.dsp_object_ring import DspObjectRing
 from src.dsp_core.enums import DspEventCode, DspLogSeverity
 from src.dsp_core.i_dsp_log_sink import IDspLogSink
 
@@ -28,7 +27,6 @@ class DspLog:
     __c_deferred: DspDeferredLogQueue = DspDeferredLogQueue(DEFERRED_CAPACITY)
     __c_components: DspComponentRegistry = DspComponentRegistry()
     __c_events: DspEventRing = DspEventRing()
-    __c_objects: DspObjectRing = DspObjectRing()
 
     @staticmethod
     def s_InstallSink(sink: IDspLogSink | None) -> bool:
@@ -37,7 +35,6 @@ class DspLog:
             DspLog.__c_sink = sink
             DspLog.__c_deferred.m_clear()
             DspLog.__c_events.m_clear()
-            DspLog.__c_objects.m_clear()
             return True
         except Exception:
             return False
@@ -159,15 +156,11 @@ class DspLog:
 
     @staticmethod
     def s_RtException(slot: int, exc: BaseException, count: float = 0.0) -> bool:
-        """Audio thread: park the caught exception and push a NODE_EXCEPTION event."""
+        """Audio thread: push a NODE_EXCEPTION event that carries the caught exception."""
         try:
-            index = DspLog.__c_objects.m_put(exc)
-            pushed = DspLog.__c_events.m_push(
-                DspEventCode.NODE_EXCEPTION, slot, count, float(index), time.perf_counter_ns()
+            return DspLog.__c_events.m_push(
+                DspEventCode.NODE_EXCEPTION, slot, count, 0.0, time.perf_counter_ns(), exc
             )
-            if not pushed and index >= 0:
-                DspLog.__c_objects.m_take(index)
-            return pushed
         except Exception:
             return False
         finally:
@@ -180,16 +173,6 @@ class DspLog:
             return DspLog.__c_events
         except Exception:
             return DspEventRing()
-        finally:
-            pass
-
-    @staticmethod
-    def s_GetObjectRing() -> DspObjectRing:
-        """Consumer access to parked exceptions."""
-        try:
-            return DspLog.__c_objects
-        except Exception:
-            return DspObjectRing()
         finally:
             pass
 
