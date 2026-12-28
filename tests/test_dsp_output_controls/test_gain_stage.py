@@ -83,7 +83,8 @@ class TestGainStage:
             ):
                 buf = edge.copy()
                 stage.m_process_inplace(buf, StageTestConstants.BLOCK)
-                assert buf.dtype == np.float32 and np.isfinite(buf).all()
+                assert buf.dtype == np.float32
+                np.testing.assert_array_equal(buf, edge)
             assert stage.m_reset() is True and stage.m_configure(StageTestConstants.RATE) is True
         except Exception:
             raise
