@@ -26,7 +26,7 @@
   width: 3px;
   background: var(--status-red);
   box-shadow: var(--status-red) 0px 0px 10px;
-  z-index: 2;
+  z-index: var(--z-meter-marker);
   transition: left 0.1s ease;
 }
 
@@ -174,7 +174,7 @@
 
 .ra-add-node-wrapper {
   position: absolute;
-  z-index: 120;
+  z-index: var(--z-add-node);
 }
 
 /* Drop-up Menu */
@@ -193,7 +193,6 @@
   gap: 7px;
   overflow-y: auto;
   animation: dropupSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  z-index: 130;
 }
 
 .ra-node-dropup-menu.is-open {

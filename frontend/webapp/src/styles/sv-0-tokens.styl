@@ -1,4 +1,4 @@
-// The colours, fonts and shared corner radii of the app: the Simply Voice design. Tokens of the design that nothing uses are left out. Loaded before every other style.
+// The colours, fonts, shared corner radii and layers of the app: the Simply Voice design. Tokens of the design that nothing uses are left out. Loaded before every other style.
 // The names under "Aliases" are the ones the older style files use.
 
 @font-face {
@@ -104,6 +104,21 @@
   --radius-pill: 999px;
   --radius-card: 18px;
   --radius-window: 24px;
+
+  // Layers, from back to front
+  --z-wires: 1;
+  --z-nodes: 2;
+  --z-meter-marker: 2;
+  --z-pin: 10;
+  --z-monitor-button: 12;
+  --z-dragged-node: 90;
+  --z-graph-actions: 100;
+  --z-add-node: 120;
+  --z-dialog: 200;
+  --z-toast: 260;
+  --z-help: 300;
+  --z-window-resize: 1000;
+  --z-context-menu: 1200;
 
   // Aliases
   --bg-app: var(--bg-window);
