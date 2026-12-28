@@ -91,7 +91,9 @@ class SettingsFolderMigrator:
                 target = new_dir / source.name
                 if SettingsFolderMigrator.c_PathExists(target):
                     if source.name in primary_names:
-                        raise FileExistsError(f"Unexpected entry already exists: {target}")
+                        raise FileExistsError(
+                            StorageConstants.MSG_FOLDER_ENTRY_EXISTS.format(target=target)
+                        )
                     continue
                 AtomicFileWriter.s_Write(target, source.read_bytes(), None)
                 created.append(target)

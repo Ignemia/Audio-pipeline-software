@@ -411,7 +411,11 @@ class GlobalSettingsModel:
                 if single_res.m_is_ok() and updated is not None:
                     current = updated
                 else:
-                    warnings.append(f"Global field '{field_key}': {single_res.m_get_message()}")
+                    warnings.append(
+                        SettingsSchemaConstants.MSG_GLOBAL_FIELD_REJECTED.format(
+                            key=field_key, reason=single_res.m_get_message()
+                        )
+                    )
             return (current, warnings)
         except Exception as exc:
             return (

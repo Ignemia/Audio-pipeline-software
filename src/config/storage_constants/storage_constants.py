@@ -22,6 +22,7 @@ class StorageConstants:
     QUARANTINE_TIME_FMT: str = "%Y%m%dT%H%M%SZ"
     VERSIONED_TIME_FMT: str = "%Y%m%dT%H%M%S%fZ"
     QUARANTINE_COUNTER_START: int = 1
+    VERSION_COPY_MARK: str = ".v"  # settings.v<version>.json
     MEMORY_LOCATION: str = "memory://ephemeral"
 
     FOLDER_COPIED_MARKER: str = "copied-from-former-name"
@@ -42,6 +43,7 @@ class StorageConstants:
         "Settings folder file '{name}' exceeds "
         f"{SettingsSchemaConstants.MAX_SETTINGS_FILE_MIB} MiB size limit"
     )
+    MSG_FOLDER_ENTRY_EXISTS: str = "Unexpected entry already exists: {target}"
     MSG_DIR_CREATED: str = "Settings directory ready"
     MSG_DIR_CREATE_ERR: str = "Unable to create config directory"
     MSG_READ_ERR: str = "Failed reading settings file"

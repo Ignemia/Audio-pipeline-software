@@ -28,11 +28,12 @@ class SettingsVersionArchive:
         """Return settings.v<version>.json, or a name with the time when that one is taken."""
         try:
             stem, suffix = self.__m_path.stem, self.__m_path.suffix
-            plain = self.__m_path.with_name(f"{stem}.v{version}{suffix}")
+            named = f"{stem}{StorageConstants.VERSION_COPY_MARK}{version}"
+            plain = self.__m_path.with_name(f"{named}{suffix}")
             if not plain.exists():
                 return plain
             stamp = datetime.now(timezone.utc).strftime(StorageConstants.VERSIONED_TIME_FMT)
-            return self.__m_path.with_name(f"{stem}.v{version}-{stamp}{suffix}")
+            return self.__m_path.with_name(f"{named}-{stamp}{suffix}")
         except Exception as exc:
             raise ValueError("Failed to name the settings copy") from exc
         finally:
@@ -132,7 +133,8 @@ class SettingsVersionArchive:
     def m_list_copies(self) -> list[Path]:
         """Return the copies from before upgrades, newest first."""
         try:
-            pattern = f"{self.__m_path.stem}.v*{self.__m_path.suffix}"
+            stem, mark = self.__m_path.stem, StorageConstants.VERSION_COPY_MARK
+            pattern = f"{stem}{mark}*{self.__m_path.suffix}"
             found = [item for item in self.__m_path.parent.glob(pattern) if item.is_file()]
             return sorted(found, key=lambda item: item.stat().st_mtime, reverse=True)
         except Exception:
