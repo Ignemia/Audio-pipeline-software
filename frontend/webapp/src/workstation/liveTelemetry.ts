@@ -1,5 +1,5 @@
 // Shared helpers for popup live readouts (legacy NodeTelemetryReadoutPresenter formatting).
-import { CompressorUiConstants as CU, SILENCE_TEXT } from '../constants/dspUiConstants.ts';
+import { CompressorUiConstants, SILENCE_TEXT } from '../constants/dspUiConstants.ts';
 import { withMinusSign } from './minusSign.ts';
 
 export type Metrics = Record<string, unknown>;
@@ -23,8 +23,8 @@ export function dbText(value: unknown, suffix: string): string {
 }
 
 export function lufsText(value: unknown): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return CU.LUFS_NO_READING_TEXT;
-  if (value <= CU.LUFS_SILENCE_GATE) return SILENCE_TEXT;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return CompressorUiConstants.LUFS_NO_READING_TEXT;
+  if (value <= CompressorUiConstants.LUFS_SILENCE_GATE) return SILENCE_TEXT;
   return withMinusSign(`${value.toFixed(1)} LUFS`);
 }
 

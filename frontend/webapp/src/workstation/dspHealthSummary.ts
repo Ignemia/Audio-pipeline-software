@@ -1,6 +1,6 @@
 // Pure port of the legacy DspHealthPresenter: summarises GET /api/state dsp_health + dsp_errors
 // into the status bar pill view model and per-node fault badge states. Fail-safe on bad payloads.
-import { DspHealthUiConstants as K } from '../constants/dspUiConstants';
+import { DspHealthUiConstants } from '../constants/dspUiConstants';
 
 export type NodeFaultState = 'ok' | 'recovered' | 'failing' | 'bypassed';
 
@@ -32,15 +32,15 @@ export function summarizeDspHealth(
   errors: Record<string, unknown> | null
 ): DspHealthSummary | null {
   if (!health || typeof health !== 'object') return null;
-  const faultedRaw = Array.isArray(health[K.KEY_FAULTED_NODES]) ? (health[K.KEY_FAULTED_NODES] as unknown[]) : [];
+  const faultedRaw = Array.isArray(health[DspHealthUiConstants.KEY_FAULTED_NODES]) ? (health[DspHealthUiConstants.KEY_FAULTED_NODES] as unknown[]) : [];
   const faulted = faultedRaw.filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === 'object');
-  const errorCount = errors && Number.isFinite(Number(errors[K.KEY_ERROR_COUNT])) ? Number(errors[K.KEY_ERROR_COUNT]) : 0;
-  const lastError = errors && typeof errors[K.KEY_LAST_ERROR] === 'string' ? (errors[K.KEY_LAST_ERROR] as string) : '';
+  const errorCount = errors && Number.isFinite(Number(errors[DspHealthUiConstants.KEY_ERROR_COUNT])) ? Number(errors[DspHealthUiConstants.KEY_ERROR_COUNT]) : 0;
+  const lastError = errors && typeof errors[DspHealthUiConstants.KEY_LAST_ERROR] === 'string' ? (errors[DspHealthUiConstants.KEY_LAST_ERROR] as string) : '';
   return {
-    degraded: Boolean(health[K.KEY_DEGRADED]),
-    consecutive: Number(health[K.KEY_CONSECUTIVE]) || 0,
-    bypassed: stringList(health, K.KEY_BYPASSED_NODES),
-    failing: stringList(health, K.KEY_FAILING_NODES),
+    degraded: Boolean(health[DspHealthUiConstants.KEY_DEGRADED]),
+    consecutive: Number(health[DspHealthUiConstants.KEY_CONSECUTIVE]) || 0,
+    bypassed: stringList(health, DspHealthUiConstants.KEY_BYPASSED_NODES),
+    failing: stringList(health, DspHealthUiConstants.KEY_FAILING_NODES),
     faulted,
     errorCount,
     lastError,
@@ -51,7 +51,7 @@ function faultMap(summary: DspHealthSummary | null): Map<string, Record<string, 
   const map = new Map<string, Record<string, unknown>>();
   if (!summary) return map;
   for (const entry of summary.faulted) {
-    const id = entry[K.KEY_NODE_ID];
+    const id = entry[DspHealthUiConstants.KEY_NODE_ID];
     if (typeof id === 'string' && id) map.set(id, entry);
   }
   for (const id of summary.bypassed) if (!map.has(id)) map.set(id, {});
@@ -65,15 +65,15 @@ export function nodeFaultState(summary: DspHealthSummary | null, nodeId: string)
   if (summary.failing.includes(nodeId)) return 'failing';
   const entry = faultMap(summary).get(nodeId);
   // Disabled or unchained nodes keep their fault history but are not "recovered".
-  if (entry) return entry[K.KEY_ACTIVE] === false ? 'ok' : 'recovered';
+  if (entry) return entry[DspHealthUiConstants.KEY_ACTIVE] === false ? 'ok' : 'recovered';
   return 'ok';
 }
 
 export function nodeFaultTooltip(summary: DspHealthSummary | null, nodeId: string): string {
   const entry = faultMap(summary).get(nodeId);
-  const total = Number(entry ? entry[K.KEY_TOTAL_FAILURES] : 0) || 0;
-  const lastError = entry && typeof entry[K.KEY_LAST_ERROR] === 'string'
-    ? (entry[K.KEY_LAST_ERROR] as string)
+  const total = Number(entry ? entry[DspHealthUiConstants.KEY_TOTAL_FAILURES] : 0) || 0;
+  const lastError = entry && typeof entry[DspHealthUiConstants.KEY_LAST_ERROR] === 'string'
+    ? (entry[DspHealthUiConstants.KEY_LAST_ERROR] as string)
     : summary ? summary.lastError : '';
   const state = nodeFaultState(summary, nodeId);
   const headline = {
@@ -86,15 +86,15 @@ export function nodeFaultTooltip(summary: DspHealthSummary | null, nodeId: strin
 }
 
 export function nodeFaultBadgeText(state: NodeFaultState): string {
-  if (state === 'recovered') return K.BADGE_RECOVERED;
-  if (state === 'failing') return K.BADGE_FAULT;
-  if (state === 'bypassed') return K.BADGE_AUTO_BYPASS;
+  if (state === 'recovered') return DspHealthUiConstants.BADGE_RECOVERED;
+  if (state === 'failing') return DspHealthUiConstants.BADGE_FAULT;
+  if (state === 'bypassed') return DspHealthUiConstants.BADGE_AUTO_BYPASS;
   return '';
 }
 
 export function healthPillView(summary: DspHealthSummary | null): HealthPillView {
   if (!summary) {
-    return { visible: false, stateClass: '', label: K.LABEL_HEALTHY, title: K.TOOLTIP_UNKNOWN };
+    return { visible: false, stateClass: '', label: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_UNKNOWN };
   }
   const affected = new Set([...summary.bypassed, ...summary.failing]);
   if (summary.degraded) {
@@ -109,7 +109,7 @@ export function healthPillView(summary: DspHealthSummary | null): HealthPillView
     return {
       visible: true,
       stateClass: 'is-degraded',
-      label: affected.size > 0 ? `${K.LABEL_DEGRADED} (${affected.size})` : K.LABEL_DEGRADED,
+      label: affected.size > 0 ? `${DspHealthUiConstants.LABEL_DEGRADED} (${affected.size})` : DspHealthUiConstants.LABEL_DEGRADED,
       title: lines.filter((l) => l.length > 0).join('\n'),
     };
   }
@@ -117,11 +117,11 @@ export function healthPillView(summary: DspHealthSummary | null): HealthPillView
     return {
       visible: true,
       stateClass: 'is-warn',
-      label: `${K.LABEL_FAULTS}: ${summary.errorCount}`,
+      label: `${DspHealthUiConstants.LABEL_FAULTS}: ${summary.errorCount}`,
       title: summary.lastError
         ? `${summary.errorCount} DSP error(s) since start (contained node failures + dropped blocks); processing continued.\nLast error: ${summary.lastError}`
         : `${summary.errorCount} DSP error(s) since start (contained node failures + dropped blocks); processing continued.`,
     };
   }
-  return { visible: true, stateClass: 'is-ok', label: K.LABEL_HEALTHY, title: K.TOOLTIP_HEALTHY };
+  return { visible: true, stateClass: 'is-ok', label: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_HEALTHY };
 }

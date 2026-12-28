@@ -2,13 +2,13 @@
 // with click-free A/B gain switching. Reactive `review` state drives the Vue templates.
 import { reactive } from 'vue';
 import type { RecordingTake, ReviewTrack } from '../types/review';
-import { ReviewConstants as RC } from './ReviewConstants.ts';
+import { ReviewConstants } from './ReviewConstants.ts';
 import { WaveformRenderer } from './WaveformRenderer.ts';
 
 export const review = reactive({
   takes: [] as RecordingTake[],
   selectedTake: null as RecordingTake | null,
-  activeTrack: RC.TRACK_B,
+  activeTrack: ReviewConstants.TRACK_B,
   isPlaying: false,
   isLooping: false,
   positionSec: 0,
@@ -60,7 +60,7 @@ export function setVolume(value: string): void {
 export async function refreshTakes(preferredId: string | null = null): Promise<boolean> {
   const visit = releaseCount;
   try {
-    const res = await fetch(RC.API_RECORDINGS, { cache: 'no-store' });
+    const res = await fetch(ReviewConstants.API_RECORDINGS, { cache: 'no-store' });
     const json = await res.json();
     const list: RecordingTake[] = json && json.data && Array.isArray(json.data.recordings) ? json.data.recordings : [];
     review.takes = list;
@@ -84,7 +84,7 @@ export async function refreshTakes(preferredId: string | null = null): Promise<b
 
 export async function deleteTake(recId: string): Promise<boolean> {
   try {
-    const res = await fetch(`${RC.API_RECORDINGS}/${encodeURIComponent(recId)}`, { method: 'DELETE' });
+    const res = await fetch(`${ReviewConstants.API_RECORDINGS}/${encodeURIComponent(recId)}`, { method: 'DELETE' });
     if (res.ok) {
       if (review.selectedTake && review.selectedTake.recording_id === recId) {
         stopPlayback(true);
@@ -168,15 +168,15 @@ export function setActiveTrack(track: ReviewTrack): boolean {
 
 function applyTrackGains(immediate: boolean): boolean {
   if (!audioCtx || !gainA || !gainB) return false;
-  const targetA = review.activeTrack === RC.TRACK_A ? 1.0 : 0.0;
-  const targetB = review.activeTrack === RC.TRACK_B ? 1.0 : 0.0;
+  const targetA = review.activeTrack === ReviewConstants.TRACK_A ? 1.0 : 0.0;
+  const targetB = review.activeTrack === ReviewConstants.TRACK_B ? 1.0 : 0.0;
   const now = audioCtx.currentTime;
   if (immediate) {
     gainA.gain.setValueAtTime(targetA, now);
     gainB.gain.setValueAtTime(targetB, now);
   } else {
-    gainA.gain.setTargetAtTime(targetA, now, RC.SWITCH_RAMP_SEC);
-    gainB.gain.setTargetAtTime(targetB, now, RC.SWITCH_RAMP_SEC);
+    gainA.gain.setTargetAtTime(targetA, now, ReviewConstants.SWITCH_RAMP_SEC);
+    gainB.gain.setTargetAtTime(targetB, now, ReviewConstants.SWITCH_RAMP_SEC);
   }
   return true;
 }
@@ -301,8 +301,8 @@ function updateTimeReadout(): void {
 export function renderWaveforms(): void {
   const dur = getDurationSec();
   const ratio = dur > 0 ? getCurrentPositionSec() / dur : 0;
-  WaveformRenderer.draw(reviewCanvases.raw, rawBuffer, ratio, RC.TRACKS.raw.color);
-  WaveformRenderer.draw(reviewCanvases.proc, procBuffer, ratio, RC.TRACKS.proc.color);
+  WaveformRenderer.draw(reviewCanvases.raw, rawBuffer, ratio, ReviewConstants.TRACKS.raw.color);
+  WaveformRenderer.draw(reviewCanvases.proc, procBuffer, ratio, ReviewConstants.TRACKS.proc.color);
 }
 
 /** The keys of Compare; under an open dialog they belong to the dialog. */
@@ -314,9 +314,9 @@ export function onReviewKeydown(e: KeyboardEvent, isUnderDialog = false): void {
   if (e.code === 'Space') {
     e.preventDefault();
     togglePlay();
-  } else if (e.key === 'a' || e.key === 'A') setActiveTrack(RC.TRACK_A);
-  else if (e.key === 'b' || e.key === 'B') setActiveTrack(RC.TRACK_B);
+  } else if (e.key === 'a' || e.key === 'A') setActiveTrack(ReviewConstants.TRACK_A);
+  else if (e.key === 'b' || e.key === 'B') setActiveTrack(ReviewConstants.TRACK_B);
   else if (e.key === 't' || e.key === 'T') {
-    setActiveTrack(review.activeTrack === RC.TRACK_A ? RC.TRACK_B : RC.TRACK_A);
+    setActiveTrack(review.activeTrack === ReviewConstants.TRACK_A ? ReviewConstants.TRACK_B : ReviewConstants.TRACK_A);
   } else if (e.key === 'l' || e.key === 'L') toggleLoop();
 }

@@ -1,5 +1,5 @@
 // What the Stats page shows, made from the live telemetry. A value nobody measured is a dash.
-import { AecUiConstants, CompressorUiConstants as CU, LimiterUiConstants as LU } from '../constants/dspUiConstants.ts';
+import { AecUiConstants, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants.ts';
 import type { SinkStatus } from '../types/outputRouting.ts';
 import type { NodeId } from '../types/pipeline.ts';
 import { num, numOrNull, record } from './apiValues.ts';
@@ -158,19 +158,19 @@ export function buildStatsTiles({ telemetry, stream, isRunning, isAnswering = tr
     {
       id: 'comp', title: 'Compressor', colour: '--category-dynamics', label: 'Whisper lift',
       help: 'How much quiet speech is turned up now.',
-      ...large(comp[CU.TELEM_WHISPER_BOOST_DB], 'dB', 1, '+'),
+      ...large(comp[CompressorUiConstants.TELEM_WHISPER_BOOST_DB], 'dB', 1, '+'),
       rows: [
-        { name: 'Scream tamed', help: 'How much loud speech is turned down now.', value: shown(comp[CU.TELEM_GAIN_REDUCTION_DB], 'dB') },
-        { name: 'Momentary loudness', help: 'How loud your voice sounds to people, measured over less than half a second.', value: loudness(comp[CU.TELEM_MOMENTARY_LUFS]) },
+        { name: 'Scream tamed', help: 'How much loud speech is turned down now.', value: shown(comp[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB') },
+        { name: 'Momentary loudness', help: 'How loud your voice sounds to people, measured over less than half a second.', value: loudness(comp[CompressorUiConstants.TELEM_MOMENTARY_LUFS]) },
       ],
     },
     {
       id: 'limiter', title: 'Limiter', colour: '--tile-pink', label: 'Gain reduction',
       help: 'How much the limiter turns down peaks now.',
-      ...large(limiter[LU.TELEM_GAIN_REDUCTION_DB], 'dB'),
+      ...large(limiter[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB'),
       rows: [
-        { name: 'Input true peak', help: 'The loudest point before the limiter, including peaks between two measured values.', value: shown(limiter[LU.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP') },
-        { name: 'Output true peak', help: 'The same after the limiter. It should stay below 0.', value: shown(limiter[LU.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP') },
+        { name: 'Input true peak', help: 'The loudest point before the limiter, including peaks between two measured values.', value: shown(limiter[LimiterUiConstants.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP') },
+        { name: 'Output true peak', help: 'The same after the limiter. It should stay below 0.', value: shown(limiter[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP') },
       ],
     },
   ], { telemetry, stream, isRunning, isAnswering });

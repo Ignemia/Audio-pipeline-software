@@ -2,7 +2,7 @@
 // mode, presets, bypass, toggle chips, AEC/compressor/limiter macro handlers, help popover.
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { NODE_PRESETS } from '../constants/nodePresets';
-import { CompressorMacroUiMapper, CompressorUiConstants as CU, LimiterUiConstants as LU } from '../constants/dspUiConstants';
+import { CompressorMacroUiMapper, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants';
 import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
 import { enterPopupAudition, restoreGeneralMonitor, toggleGeneralMonitorNode } from './wsAudition';
 import { micDeviceIndex, showToast } from './wsBridge';
@@ -164,18 +164,18 @@ export function clearPresetSelection(): void {
 }
 
 export function deriveCompSimpleFromDsp(s: NodeBaseState): void {
-  if (s.whisperBoost === undefined) s.whisperBoost = CU.DEFAULT_WHISPER_BOOST_DB;
-  if (s.yellTame === undefined) s.yellTame = CompressorMacroUiMapper.yellTameFromRatio(Number(s.ratio ?? CU.DEFAULT_RATIO));
-  if (s.targetVol === undefined) s.targetVol = CU.DEFAULT_TARGET_VOL_DB;
+  if (s.whisperBoost === undefined) s.whisperBoost = CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB;
+  if (s.yellTame === undefined) s.yellTame = CompressorMacroUiMapper.yellTameFromRatio(Number(s.ratio ?? CompressorUiConstants.DEFAULT_RATIO));
+  if (s.targetVol === undefined) s.targetVol = CompressorUiConstants.DEFAULT_TARGET_VOL_DB;
 }
 
 function applyCompSimpleMacros(s: NodeBaseState): void {
   const resolved = CompressorMacroUiMapper.resolveBasic(
-    Number(s.whisperBoost ?? CU.DEFAULT_WHISPER_BOOST_DB),
-    Number(s.yellTame ?? CU.DEFAULT_YELL_TAME_PCT),
-    Number(s.targetVol ?? CU.DEFAULT_TARGET_VOL_DB),
-    Number(s.knee ?? CU.DEFAULT_KNEE_DB),
-    Number(s.release ?? CU.DEFAULT_RELEASE_MS)
+    Number(s.whisperBoost ?? CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB),
+    Number(s.yellTame ?? CompressorUiConstants.DEFAULT_YELL_TAME_PCT),
+    Number(s.targetVol ?? CompressorUiConstants.DEFAULT_TARGET_VOL_DB),
+    Number(s.knee ?? CompressorUiConstants.DEFAULT_KNEE_DB),
+    Number(s.release ?? CompressorUiConstants.DEFAULT_RELEASE_MS)
   );
   s.thresh = resolved.thresh;
   s.ratio = resolved.ratio;
@@ -202,8 +202,8 @@ export function handleLimiterCeiling(val: string | number): boolean {
 export function setLimiterReaction(mode: string): boolean {
   const s = popup.tempState;
   if (!s) return false;
-  const nextMode = mode === LU.REACTION_SMOOTH ? LU.REACTION_SMOOTH : LU.REACTION_FAST;
-  const timing = LU.reactionTiming(nextMode);
+  const nextMode = mode === LimiterUiConstants.REACTION_SMOOTH ? LimiterUiConstants.REACTION_SMOOTH : LimiterUiConstants.REACTION_FAST;
+  const timing = LimiterUiConstants.reactionTiming(nextMode);
   s.release = timing.release;
   s.lookahead = timing.lookahead;
   s.holdMs = timing.holdMs;

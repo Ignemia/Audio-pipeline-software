@@ -126,51 +126,49 @@ export async function exportSettings(): Promise<boolean> {
     showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
     return false;
   }
-  const T = SettingsTransferConstants.TOASTS;
   try {
     const res = await apiCall('GET', SettingsTransferConstants.EXPORT_ENDPOINT);
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data || !data.document) {
-      showToast(T.exportFailed.replace('{reason}', messageOf(res, 'server refused the export')), 'error', TOAST_NORMAL_MS);
+      showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', messageOf(res, 'server refused the export')), 'error', TOAST_NORMAL_MS);
       return false;
     }
     const filename = typeof data.filename === 'string' && data.filename ? data.filename : SettingsTransferConstants.FALLBACK_FILENAME;
     const written = triggerBrowserDownload(JSON.stringify(data.document, null, 2), filename, SettingsTransferConstants.MIME_JSON);
-    if (written) showToast(T.exported.replace('{filename}', filename), 'success', 3200);
+    if (written) showToast(SettingsTransferConstants.TOASTS.exported.replace('{filename}', filename), 'success', 3200);
     return written;
   } catch (err) {
-    showToast(T.exportFailed.replace('{reason}', err instanceof Error ? err.message : String(err)), 'error', TOAST_NORMAL_MS);
+    showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', err instanceof Error ? err.message : String(err)), 'error', TOAST_NORMAL_MS);
     return false;
   }
 }
 
 export async function importSettingsFile(file: File | null): Promise<boolean> {
-  const T = SettingsTransferConstants.TOASTS;
   if (!bridge.online) {
     showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
     return false;
   }
   if (!file) return false;
   if (file.size > SettingsTransferConstants.MAX_FILE_BYTES) {
-    showToast(T.fileTooLarge, 'error', 5000);
+    showToast(SettingsTransferConstants.TOASTS.fileTooLarge, 'error', 5000);
     return false;
   }
   let parsed: unknown = null;
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    showToast(T.fileNotJson, 'error', 5000);
+    showToast(SettingsTransferConstants.TOASTS.fileNotJson, 'error', 5000);
     return false;
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    showToast(T.fileNotObject, 'error', 5000);
+    showToast(SettingsTransferConstants.TOASTS.fileNotObject, 'error', 5000);
     return false;
   }
   try {
     const res = await apiCall('POST', SettingsTransferConstants.IMPORT_ENDPOINT, parsed);
     const data = dataOf(res);
     if (!data) {
-      showToast(T.importFailed.replace('{reason}', messageOf(res, 'no report returned')), 'error', TOAST_LONG_MS);
+      showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', messageOf(res, 'no report returned')), 'error', TOAST_LONG_MS);
       return false;
     }
     ui.importReport = (data.report as Record<string, unknown>) || {};
@@ -178,7 +176,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     if (!res.ok || !isSuccess(res)) {
       const reason = messageOf(res, 'the settings file was refused');
       showToast(
-        NEWER_SCHEMA.test(reason) ? T.refused : T.importFailed.replace('{reason}', reason),
+        NEWER_SCHEMA.test(reason) ? SettingsTransferConstants.TOASTS.refused : SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', reason),
         'error',
         TOAST_LONG_MS
       );
@@ -190,7 +188,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     refillSettings();
     const summary = ((data.report as Record<string, unknown>)?.summary as Record<string, unknown>) || {};
     showToast(
-      T.imported
+      SettingsTransferConstants.TOASTS.imported
         .replace('{applied}', String(Number(summary.applied || 0)))
         .replace('{clamped}', String(Number(summary.clamped || 0)))
         .replace('{rejected}', String(Number(summary.rejected || 0)))
@@ -200,7 +198,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     );
     return true;
   } catch (err) {
-    showToast(T.importFailed.replace('{reason}', err instanceof Error ? err.message : String(err)), 'error', TOAST_LONG_MS);
+    showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', err instanceof Error ? err.message : String(err)), 'error', TOAST_LONG_MS);
     return false;
   }
 }
