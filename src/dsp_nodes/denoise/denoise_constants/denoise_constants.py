@@ -7,7 +7,7 @@ from src.dsp_nodes.denoise.enums import DenoiseEngineId
 
 
 class DenoiseConstants:
-    """Single home of the denoise numbers (plan section 5)."""
+    """Single home of the denoise numbers (see docs/plans/m16_ai_denoise_plan.md, section 5)."""
 
     DEFAULT_NAME: str = "AI Denoise"
     MIN_LIMIT_DB: float = 6.0

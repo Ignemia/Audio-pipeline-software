@@ -6,7 +6,7 @@ from src.dsp_nodes.denoise.enums import DenoiseEngineId
 
 
 class DenoiseHardwareAdvisor:
-    """The per-device preselection of the plan's section 2."""
+    """Preselection per device: docs/plans/m16_people_first_denoise_plan.md, section 2."""
 
     @staticmethod
     def s_Order(device: InferenceDeviceInfo, inworld_usable: bool) -> tuple[DenoiseEngineId, ...]:

@@ -1,4 +1,4 @@
-"""Lazy onnxruntime session wrapper: CI and the core need no onnxruntime (plan C8)."""
+"""Lazy onnxruntime session wrapper: CI and the core run without it."""
 
 import importlib
 import importlib.util

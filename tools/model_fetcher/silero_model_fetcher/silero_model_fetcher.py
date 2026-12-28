@@ -1,4 +1,4 @@
-"""Explicit, hash-verified download of the Silero VAD model (never bundled, plan Q2)."""
+"""Explicit, hash-verified download of the Silero VAD model (weights are never bundled)."""
 
 import sys
 from collections.abc import Callable
