@@ -164,13 +164,13 @@ class AudioPipelineService:
             pass
 
     def m_start_async_workers(self) -> int:
-        """Start the worker thread of every IAsyncWorkerNode in the graph (engine start)."""
+        """Start every graph and shadow-clone worker thread (engine start); returns the count."""
         try:
             started = 0
             for node in self.__m_graph.m_get_all_nodes():
                 if isinstance(node, IAsyncWorkerNode) and node.m_start_async_worker().m_is_ok():
                     started += 1
-            return started
+            return started + self.__m_shadow_pool.m_start_async_workers(self.m_sample_rate)
         except Exception:
             return 0
         finally:

@@ -1,0 +1,106 @@
+"""Solo clones of a node with a worker thread: the audio thread never does the worker's job."""
+
+import threading
+import time
+from typing import Any
+
+import numpy as np
+import pytest
+
+from src.dsp_core import NodeIds
+from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
+from src.dsp_nodes.passthrough import PassthroughAudioNode
+from src.dsp_nodes.speech_gate import SpeechGateNode
+from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
+from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
+from tests.support.scripted_vad_runner import ScriptedVadRunner
+from tests.support.thread_spy import ThreadSpy
+
+RATE = 48000
+OTHER_RATE = 44100
+BLOCK = 1024
+WAIT_S = 10.0
+
+
+class TestSoloCloneWorkers:
+    """input -> speech gate -> output with scripted detectors; the test is the audio thread."""
+
+    @staticmethod
+    def c_Rig(monkeypatch: pytest.MonkeyPatch) -> tuple[AudioPipelineService, ThreadSpy]:
+        """Return the pipeline and a spy on the thread of every detector run."""
+        try:
+            monkeypatch.setattr(
+                VadRunnerFactory,
+                "s_CreateWithFallback",
+                staticmethod(lambda *_args: ScriptedVadRunner(np.full(1, 0.9))),
+            )
+            spy = ThreadSpy()
+            spy.m_install(monkeypatch, ScriptedVadRunner, "m_infer_into")
+            graph = AudioGraphService()
+            for node in (
+                PassthroughAudioNode(NodeIds.INPUT, "In"),
+                SpeechGateNode(sample_rate=RATE),
+                PassthroughAudioNode(NodeIds.OUTPUT, "Out"),
+            ):
+                assert graph.m_register_node(node).m_is_ok()
+            assert graph.m_replace_edges(
+                [
+                    GraphEdge(NodeIds.INPUT, NodeIds.SPEECH_GATE),
+                    GraphEdge(NodeIds.SPEECH_GATE, NodeIds.OUTPUT),
+                ]
+            ).m_is_ok()
+            return AudioPipelineService(graph_service=graph, sample_rate=RATE), spy
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Play(pipe: AudioPipelineService, spy: ThreadSpy) -> Any:
+        """Play until detectors have run a few times; return the soloed gate."""
+        try:
+            block = np.full(BLOCK, 0.1, dtype=np.float32)
+            deadline = time.monotonic() + WAIT_S
+            nodes = pipe.m_process_block(block).m_get_audition_nodes()
+            while len(spy.m_thread_names) < 8 and time.monotonic() < deadline:
+                nodes = pipe.m_process_block(block).m_get_audition_nodes()
+                time.sleep(0.005)
+            assert len(spy.m_thread_names) >= 8
+            assert nodes[-1].m_get_node_id() == NodeIds.SPEECH_GATE
+            return nodes[-1]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("new_rate", [RATE, OTHER_RATE])
+    def test_solo_keeps_its_worker_after_an_audio_restart(
+        self, monkeypatch: pytest.MonkeyPatch, new_rate: int
+    ) -> None:
+        """Solo on, audio stops and starts (also at another rate), solo stays on."""
+        pipe, detector_runs = self.c_Rig(monkeypatch)
+        worker_builds = ThreadSpy()
+        worker_builds.m_install(monkeypatch, VadInferenceWorker, "m_configure")
+        try:
+            assert pipe.m_start_async_workers() == 1
+            solo = AuditionSelection.s_FromNodeIds([NodeIds.SPEECH_GATE])
+            assert pipe.m_set_audition_selection(solo).m_is_ok()
+            clone = self.c_Play(pipe, detector_runs)
+            assert clone.m_is_async_worker_running()
+
+            assert pipe.m_stop_async_workers() == 2
+            assert not clone.m_is_async_worker_running()
+            assert pipe.m_update_sample_rate(new_rate).m_is_ok()
+            restarted = pipe.m_start_async_workers()
+            detector_runs.m_thread_names.clear()
+            worker_builds.m_thread_names.clear()
+
+            assert self.c_Play(pipe, detector_runs) is clone
+            assert threading.current_thread().name not in detector_runs.m_thread_names
+            assert worker_builds.m_thread_names == []
+            assert clone.m_is_async_worker_running() and restarted == 2
+            assert clone.m_get_sample_rate() == new_rate
+        except Exception:
+            raise
+        finally:
+            pipe.m_stop_async_workers()

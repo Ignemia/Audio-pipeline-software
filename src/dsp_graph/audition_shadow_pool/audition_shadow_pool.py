@@ -80,6 +80,26 @@ class AuditionShadowPool:
         finally:
             pass
 
+    def m_start_async_workers(self, sample_rate: int) -> int:
+        """Audio starts: every cached clone runs on its worker again, never on the DSP thread.
+
+        The rate comes first: a new one rebuilds a running worker, which has to join its thread.
+        """
+        try:
+            started = 0
+            for node in self.m_get_nodes():
+                if not isinstance(node, IAsyncWorkerNode):
+                    continue
+                if node.m_get_sample_rate() != sample_rate:
+                    node.m_set_sample_rate(sample_rate)
+                if node.m_start_async_worker().m_is_ok():
+                    started += 1
+            return started
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_stop_async_workers(self) -> int:
         """Join every clone's background worker thread; returns how many were stopped."""
         try:
