@@ -540,15 +540,19 @@
   user-select: none;
 }
 
+// The target zone of the loudness meter; the frame around it uses the same place and width.
+$target-zone-left = 32%
+$target-zone-width = 40%
+
 .ra-zone-whisper {
-  width: 32%;
+  width: $target-zone-left;
   background: token-mix('accent-cyan', 12%);
   color: var(--accent-sky);
   border-right: 1px dashed token-mix('accent-sky', 35%);
 }
 
 .ra-zone-target {
-  width: 40%;
+  width: $target-zone-width;
   background: token-mix('status-success', 16%);
   color: var(--status-green-bright);
   border-right: 1px dashed token-mix('status-danger', 35%);
@@ -565,8 +569,8 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 32%;
-  width: 40%;
+  left: $target-zone-left;
+  width: $target-zone-width;
   border: 2px solid token-mix('status-green-bright', 70%);
   border-radius: 4px;
   pointer-events: none;
