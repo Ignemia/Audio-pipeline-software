@@ -2,11 +2,13 @@
 
 import threading
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from src.api.model_download_constants import ModelDownloadConstants
 from src.api.model_download_record import ModelDownloadRecord, ModelDownloadState
 from src.api.model_download_source import ModelDownloadSource
+from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     ModelAssetCatalog,
@@ -30,7 +32,7 @@ class ModelDownloadService:
             self.__m_sources: dict[str, ModelDownloadSource] = dict(sources)
             self.__m_locator: ModelAssetLocator = ModelAssetLocator()
             self.__m_lock: threading.Lock = threading.Lock()
-            self.__m_thread: threading.Thread | None = None
+            self.__m_thread: WorkerThread | None = None
             self.__m_records: dict[str, ModelDownloadRecord] = {}
         except Exception:
             raise
@@ -67,13 +69,12 @@ class ModelDownloadService:
                 ):
                     return ServiceResult.s_Err(self.MSG_RUNNING, StatusCode.CONFLICT, False)
                 self.__m_records[model_id] = ModelDownloadRecord(ModelDownloadState.RUNNING)
-                self.__m_thread = threading.Thread(
-                    target=self.__m_run,
-                    args=(spec,),
-                    name=ModelDownloadConstants.THREAD_NAME,
-                    daemon=True,
+                self.__m_thread = WorkerThread(
+                    ModelDownloadConstants.THREAD_NAME, partial(self.__m_run, spec)
                 )
-                self.__m_thread.start()
+                started = self.__m_thread.m_start()
+                if started.m_is_err():
+                    raise RuntimeError(started.m_get_message())
             return ServiceResult.s_Ok(True, self.MSG_STARTED)
         except Exception as exc:
             with self.__m_lock:
@@ -132,7 +133,7 @@ class ModelDownloadService:
         """Return True while the worker thread is alive."""
         try:
             thread = self.__m_thread
-            return thread is not None and thread.is_alive()
+            return thread is not None and thread.m_is_running()
         except Exception:
             return False
         finally:
@@ -143,7 +144,7 @@ class ModelDownloadService:
         try:
             thread = self.__m_thread
             if thread is not None:
-                thread.join(max(0.0, timeout_s))
+                thread.m_stop(max(0.0, timeout_s))  # the download never looks at the request
             return not self.m_is_running()
         except Exception:
             return False

@@ -15,7 +15,7 @@ from src.api.i_sse_stream_service import ISseStreamService
 from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
 from src.api.static_asset_service import StaticAssetService
 from src.audio import BrowserAudioStreamService
-from src.common import RepositoryRoot
+from src.common import RepositoryRoot, WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -60,7 +60,7 @@ class HttpControlServerService:
             self.__m_streams: tuple[ISseStreamService, ...] = tuple(streams)
             self.__m_shutdown_flag: threading.Event = threading.Event()
             self.__m_server: http.server.ThreadingHTTPServer | None = None
-            self.__m_thread: threading.Thread | None = None
+            self.__m_thread: WorkerThread | None = None
         except Exception:
             raise
         finally:
@@ -129,12 +129,12 @@ class HttpControlServerService:
             for stream in self.__m_streams:
                 stream.m_start()
 
-            self.__m_thread = threading.Thread(
-                target=self.__m_server.serve_forever,
-                name=HttpServerConstants.SERVER_THREAD_NAME,
-                daemon=True,
+            self.__m_thread = WorkerThread(
+                HttpServerConstants.SERVER_THREAD_NAME, self.__m_server.serve_forever
             )
-            self.__m_thread.start()
+            started = self.__m_thread.m_start()
+            if started.m_is_err():
+                raise RuntimeError(started.m_get_message())
 
             self.__m_status = HttpServerStatus.RUNNING
             return ServiceResult.s_Ok(
@@ -146,7 +146,7 @@ class HttpControlServerService:
             for stream in self.__m_streams:
                 stream.m_stop()
             if self.__m_server is not None:
-                if self.__m_thread is not None and self.__m_thread.is_alive():
+                if self.__m_thread is not None and self.__m_thread.m_is_running():
                     self.__m_server.shutdown()
                 self.__m_server.server_close()
                 self.__m_server = None
@@ -175,8 +175,8 @@ class HttpControlServerService:
             self.__m_server.shutdown()
             self.__m_server.server_close()
 
-            if self.__m_thread is not None and self.__m_thread.is_alive():
-                self.__m_thread.join(timeout=HttpServerConstants.SHUTDOWN_TIMEOUT_SECONDS)
+            if self.__m_thread is not None:
+                self.__m_thread.m_stop(HttpServerConstants.SHUTDOWN_TIMEOUT_SECONDS)
 
             self.__m_server = None
             self.__m_thread = None
