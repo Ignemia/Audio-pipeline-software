@@ -177,10 +177,10 @@ class TestBufferSizePresets:
             assert BufferSizePreset.s_ForLatency(0.0, 48000) is None
             assert BufferSizePreset.s_ForLatency(-0.01, 48000) is None
             assert BufferSizePreset.s_ForLatency(0.0013, 48000) == BufferSizePreset.ULTRA_LOW
-            assert BufferSizePreset.s_ForLatency(0.0025, 48000) == BufferSizePreset.BALANCED
-            assert BufferSizePreset.s_ForLatency(0.010, 48000) == BufferSizePreset.SAFE
+            assert BufferSizePreset.s_ForLatency(0.0025, 48000) == BufferSizePreset.LOW_LATENCY
+            assert BufferSizePreset.s_ForLatency(0.010, 48000) == BufferSizePreset.STABLE
             assert BufferSizePreset.s_ForLatency(0.020, 48000) == BufferSizePreset.HIGH_STABILITY
-            assert BufferSizePreset.s_ForLatency(0.040, 48000) == BufferSizePreset.VERY_HIGH
+            assert BufferSizePreset.s_ForLatency(0.040, 48000) == BufferSizePreset.HEAVY_LOAD
             assert BufferSizePreset.s_ForLatency(0.085, 48000) == BufferSizePreset.MAX_STABILITY
             assert BufferSizePreset.s_ForLatency(0.200, 48000) == BufferSizePreset.EXTREME
 
@@ -195,7 +195,7 @@ class TestBufferSizePresets:
             mv7 = svc.m_find_device_by_index(1).m_get_data()
             legacy = svc.m_find_device_by_index(2).m_get_data()
             assert mv7 is not None and legacy is not None
-            assert mv7.m_get_recommended_buffer_size(48000) == BufferSizePreset.SAFE
+            assert mv7.m_get_recommended_buffer_size(48000) == BufferSizePreset.STABLE
             assert legacy.m_get_recommended_buffer_size(48000) == BufferSizePreset.HIGH_STABILITY
 
             payload = svc.m_build_api_payload()

@@ -93,7 +93,7 @@ class TestEchoCancellationBlockSizes:
     def test_first_large_block_after_a_resume_is_complete(self) -> None:
         """Switching the filter back on starts with an empty queue; its first block is whole."""
         try:
-            block = BufferSizePreset.VERY_HIGH.value
+            block = BufferSizePreset.HEAVY_LOAD.value
             mic, reference = self.c_MakeSignals(block * 6)
             nodes = [EchoCancellationNode(sample_rate=self.RATE) for _ in range(2)]
             outputs: list[np.ndarray] = []

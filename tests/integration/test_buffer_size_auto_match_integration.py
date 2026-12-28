@@ -112,14 +112,14 @@ class TestBufferSizeAutoMatchIntegration:
             hyd1 = hydrator1.m_hydrate_runtime(store1.m_get_document_snapshot())
             assert hyd1.m_is_ok()
             assert engine1.m_get_config().m_get_input_device_index() == 1
-            assert engine1.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.SAFE
+            assert engine1.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.STABLE
 
             # User explicitly overrides buffer size to 256 and saves it with the resolved mic
             upd = store1.m_update_global_settings(
                 {
                     SettingsJsonKeys.INPUT_DEVICE_INDEX: 1,
                     SettingsJsonKeys.INPUT_DEVICE_NAME: "Shure MV7 USB Microphone",
-                    SettingsJsonKeys.BUFFER_SIZE: BufferSizePreset.STABLE.value,
+                    SettingsJsonKeys.BUFFER_SIZE: BufferSizePreset.BALANCED.value,
                 }
             )
             assert upd.m_is_ok()
@@ -137,7 +137,7 @@ class TestBufferSizeAutoMatchIntegration:
             hyd2 = hydrator2.m_hydrate_runtime(store2.m_get_document_snapshot())
             assert hyd2.m_is_ok()
             assert engine2.m_get_config().m_get_input_device_index() == 1
-            assert engine2.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.STABLE
+            assert engine2.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.BALANCED
         except Exception:
             raise
         finally:
@@ -157,7 +157,7 @@ class TestBufferSizeAutoMatchIntegration:
             tone_512 = (0.2 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(-1, 1)
 
             for preset, expected_cap, inject_chunks, min_blocks in (
-                (BufferSizePreset.SAFE, 4096, 8, 4),
+                (BufferSizePreset.STABLE, 4096, 8, 4),
                 (BufferSizePreset.EXTREME, 32768, 32, 2),
             ):
                 reconf = engine.m_reconfigure(

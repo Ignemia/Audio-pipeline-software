@@ -119,7 +119,7 @@ class TestAudioEngineService:
         try:
             engine, factory, _, _, _ = self.s_CreateStack(tmp_path)
             assert engine.m_start().m_is_ok()
-            assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.BALANCED
+            assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.LOW_LATENCY
 
             ok_cfg = AudioEngineConfig(
                 input_device_index=1, buffer_size=BufferSizePreset.ULTRA_LOW
@@ -129,7 +129,9 @@ class TestAudioEngineService:
             assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
 
             factory.m_fail_device_indices.add(99)
-            bad_cfg = AudioEngineConfig(input_device_index=99, buffer_size=BufferSizePreset.STABLE)
+            bad_cfg = AudioEngineConfig(
+                input_device_index=99, buffer_size=BufferSizePreset.BALANCED
+            )
             res = engine.m_reconfigure(bad_cfg)
             assert res.m_is_err()
             assert engine.m_is_running() is True
@@ -220,17 +222,17 @@ class TestAudioEngineService:
                 input_device_index=3,
                 sample_rate=48000,
                 input_sample_rate=44100,
-                buffer_size=BufferSizePreset.SAFE,
+                buffer_size=BufferSizePreset.STABLE,
                 monitor_enabled=True,
             )
             moved = config.m_with(input_device_index=None)
 
             assert moved.m_get_input_device_index() is None
             assert moved.m_get_input_sample_rate() == 44100
-            assert moved.m_get_buffer_size_preset() == BufferSizePreset.SAFE
+            assert moved.m_get_buffer_size_preset() == BufferSizePreset.STABLE
             assert moved.m_is_monitor_enabled() is True
             with pytest.raises(RuntimeError):
-                config.m_with(buffer_sise=BufferSizePreset.SAFE)
+                config.m_with(buffer_sise=BufferSizePreset.STABLE)
         except Exception:
             raise
         finally:

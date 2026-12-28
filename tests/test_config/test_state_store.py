@@ -236,7 +236,7 @@ class TestStateStoreAndHydrator:
             hyd_data = hyd_res.m_get_data()
             assert hyd_data is not None
             assert hyd_data[StateStoreJsonKeys.RESOLVED_INPUT_INDEX] == 2
-            assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.STABLE
+            assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.BALANCED
             assert engine.m_get_config().m_is_monitor_enabled() is False
 
             raw_unplugged = doc.m_to_dict()

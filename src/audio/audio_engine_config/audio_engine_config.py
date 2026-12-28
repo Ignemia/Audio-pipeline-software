@@ -16,7 +16,7 @@ class AudioEngineConfig:
         input_device_index: int | None = None,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         input_sample_rate: int | None = None,
-        buffer_size: BufferSizePreset = BufferSizePreset.BALANCED,
+        buffer_size: BufferSizePreset = BufferSizePreset.LOW_LATENCY,
         monitor_target: MonitorOutputTarget = MonitorOutputTarget.BROWSER_PAGE,
         monitor_enabled: bool = False,
     ) -> None:
@@ -67,7 +67,7 @@ class AudioEngineConfig:
         try:
             return self.__m_buffer_size
         except Exception:
-            return BufferSizePreset.BALANCED
+            return BufferSizePreset.LOW_LATENCY
         finally:
             pass
 
@@ -76,7 +76,7 @@ class AudioEngineConfig:
         try:
             return self.__m_buffer_size.value
         except Exception:
-            return BufferSizePreset.BALANCED.value
+            return BufferSizePreset.LOW_LATENCY.value
         finally:
             pass
 

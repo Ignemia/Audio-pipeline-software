@@ -35,7 +35,7 @@ class TestSettingsSchema:
             assert "anc_input" not in active
             assert "anc_filter" not in active
             assert len(doc.m_get_edges()) == 9
-            assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.BALANCED
+            assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.LOW_LATENCY
             assert doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.BASIC
             assert (
                 doc.m_get_global_settings().m_get_active_overarching()
@@ -80,7 +80,7 @@ class TestSettingsSchema:
             assert lenient_doc.m_get_global_settings().m_get_hardware_tier() == HardwareTier.BUDGET
             assert (
                 lenient_doc.m_get_global_settings().m_get_buffer_size()
-                == BufferSizePreset.BALANCED
+                == BufferSizePreset.LOW_LATENCY
             )
 
             strict_res = UserSettingsDocument.s_FromDict(partial_bad, strict=True)
@@ -144,7 +144,7 @@ class TestSettingsSchema:
             doc = doc_res.m_get_data()
             assert doc is not None
             assert doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.ADVANCED
-            assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.STABLE
+            assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.BALANCED
 
             future_res = SettingsSchemaMigrator.s_Migrate({SettingsJsonKeys.SCHEMA_VERSION: 99})
             assert future_res.m_is_err()

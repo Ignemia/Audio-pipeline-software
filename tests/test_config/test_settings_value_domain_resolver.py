@@ -122,8 +122,8 @@ class TestSettingsValueDomainResolver:
             buffer_size = self.m_resolver.m_resolve_global_field(SettingsJsonKeys.BUFFER_SIZE)
             assert buffer_size is not None
             assert buffer_size.m_is_discrete()
-            assert buffer_size.m_parse(str(BufferSizePreset.STABLE.value)) == (
-                BufferSizePreset.STABLE.value
+            assert buffer_size.m_parse(str(BufferSizePreset.BALANCED.value)) == (
+                BufferSizePreset.BALANCED.value
             )
             assert buffer_size.m_parse(ImportLoaderConstants.OFF_DOMAIN_BUFFER_SIZE) is None
             sample_rate = self.m_resolver.m_resolve_global_field(SettingsJsonKeys.SAMPLE_RATE)

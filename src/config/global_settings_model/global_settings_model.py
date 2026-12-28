@@ -21,7 +21,7 @@ class GlobalSettingsModel:
         input_device_host_api: str = SettingsSchemaConstants.DEFAULT_INPUT_HOST_API,
         input_device_index: int | None = None,
         monitor_device_name: str = SettingsSchemaConstants.DEFAULT_MONITOR_DEVICE_NAME,
-        buffer_size: BufferSizePreset = BufferSizePreset.BALANCED,
+        buffer_size: BufferSizePreset = BufferSizePreset.LOW_LATENCY,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         output_routing: OutputRoutingSettings | None = None,
         game_warning: bool = True,
@@ -134,7 +134,7 @@ class GlobalSettingsModel:
         try:
             return self.__m_buffer_size
         except Exception:
-            return BufferSizePreset.BALANCED
+            return BufferSizePreset.LOW_LATENCY
         finally:
             pass
 

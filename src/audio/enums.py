@@ -88,11 +88,11 @@ class BufferSizePreset(Enum):
     """Supported block sizes matching the browser workstation Settings buffer slider."""
 
     ULTRA_LOW = 64
-    BALANCED = 128
-    STABLE = 256
-    SAFE = 512
+    LOW_LATENCY = 128
+    BALANCED = 256
+    STABLE = 512
     HIGH_STABILITY = 1024
-    VERY_HIGH = 2048
+    HEAVY_LOAD = 2048
     MAX_STABILITY = 4096
     EXTREME = 8192
 
