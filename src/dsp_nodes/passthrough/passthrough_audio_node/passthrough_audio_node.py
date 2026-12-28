@@ -75,6 +75,29 @@ class PassthroughAudioNode(AudioNode):
         finally:
             pass
 
+    def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Side-effect-free check of m_set_parameter: a batch is checked before any is set."""
+        try:
+            if param_name in IoNodeParamKeys.INPUT_GAIN_ALIASES:
+                parsed = self.__m_gain.m_validate_gain_db(value)
+            elif param_name == IoNodeParamKeys.OUTPUT_CAP:
+                parsed = self.__m_cap.m_validate_cap_db(value)
+            elif param_name == IoNodeParamKeys.PHASE_INVERT:
+                parsed = DspValueValidator.s_ParseBool(
+                    value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
+                )
+            else:
+                return super().m_validate_parameter(param_name, value)
+            if parsed.m_is_err() or parsed.m_get_data() is None:
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=StatusCode.INVALID_PARAMETER, data=False
+                )
+            return ServiceResult.s_Ok(True, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.INVALID_PARAMETER, False)
+        finally:
+            pass
+
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate numeric gain/trim, output cap, and polarity flags cleanly."""
         try:
