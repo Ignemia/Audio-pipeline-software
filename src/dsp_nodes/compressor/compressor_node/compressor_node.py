@@ -191,7 +191,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         """Switch between BASIC (decoupled macros + upward lift) and ADVANCED (pure downward)."""
         try:
             res = super().m_set_config_mode(mode)
-            self.__m_refresh_active_engines(snap_makeup=not self.__m_has_processed)
+            self.__m_refresh_active_engines()
             return res
         except Exception:
             return False
@@ -209,15 +209,9 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                 smooth_ms=CompressorConstants.MAKEUP_SMOOTH_MS,
             )
             self.__m_lufs.m_configure(self.m_sample_rate)
-            self.__m_delay.m_configure(
-                max_delay_samples=max(
-                    CompressorConstants.MAX_DELAY_SAMPLES, self.m_get_latency_samples() + 1
-                )
-            )
             self.__m_delay_fade.m_configure(
                 self.m_sample_rate, CompressorConstants.LOOKAHEAD_FADE_MS
             )
-            self.__m_read_delay = None
             self.__m_refresh_active_engines(snap_makeup=True)
             return res
         except Exception as exc:

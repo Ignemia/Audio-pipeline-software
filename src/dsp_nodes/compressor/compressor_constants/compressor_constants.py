@@ -54,7 +54,6 @@ class CompressorConstants:
 
     SC_HPF_ORDER: int = 2
     SC_HPF_MIN_ACTIVE_HZ: float = 5.0
-    NYQUIST_GUARD_RATIO: float = 0.45
 
     UPWARD_RMS_WINDOW_MS: float = 28.0
     UPWARD_THRESH_DB: float = -24.0
