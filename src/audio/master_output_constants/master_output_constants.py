@@ -1,5 +1,7 @@
 """Server-side hardware output stream sizing and messages (Task 21-002A)."""
 
+from src.dsp_core import DspBaseConstants
+
 
 class MasterOutputConstants:
     """Server-side hardware output stream sizing and messages."""
@@ -13,7 +15,7 @@ class MasterOutputConstants:
     STOPPED_CONFIRM_CHECKS: int = 2
     READ_SEQ_ATTEMPTS: int = 3
     RING_CAPACITY: int = 16384
-    CALLBACK_SCRATCH_FRAMES: int = 8192
+    CALLBACK_SCRATCH_FRAMES: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     OUT_SCRATCH_MARGIN: int = 64
     PUSH_CHUNK_FRAMES: int = 256
     LATENCY_HINT: str = "low"

@@ -83,7 +83,7 @@ class CompressorConstants:
     BASIC_MAKEUP_MAX_DB: float = 18.0
     NOMINAL_SPEECH_REF_DBFS: float = -18.0
 
-    INITIAL_SCRATCH_CAPACITY: int = 1024
+    INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     MAX_DELAY_SAMPLES: int = 2048
     MAKEUP_SMOOTH_MS: float = 5.0
     LOOKAHEAD_FADE_MS: float = 20.0  # blend of the old and the new delay, like a bypass

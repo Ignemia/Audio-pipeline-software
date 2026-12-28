@@ -1,5 +1,6 @@
 """Shared bounds, defaults, and validation error messages for I/O nodes."""
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_output_controls import LevelStageConstants
 
 
@@ -12,7 +13,7 @@ class IoNodeConstants:
     MAX_SMOOTH_MS: float = 30.0
     DEFAULT_SMOOTH_MS: float = 5.0
     DC_CUTOFF_HZ: float = 5.0
-    INITIAL_SCRATCH_CAPACITY: int = 1024
+    INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     DEFAULT_INPUT_DEV: str = ""
     DEFAULT_OUTPUT_DEST: str = "VB-Cable In"
     MSG_INVALID_GAIN: str = (

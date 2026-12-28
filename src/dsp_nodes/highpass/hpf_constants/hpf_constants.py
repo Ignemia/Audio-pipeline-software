@@ -1,5 +1,7 @@
 """High-pass filter node ranges, defaults and real-time guard constants."""
 
+from src.dsp_core import DspBaseConstants
+
 
 class HpfConstants:
     """Ranges, defaults and click-guard timings for HighPassFilterNode."""
@@ -15,7 +17,7 @@ class HpfConstants:
     PARAM_SMOOTH_TAU_MS: float = 10.0
     RAMP_SUB_BLOCK_SAMPLES: int = 32
     SLOPE_CROSSFADE_MS: float = 20.0
-    INITIAL_SCRATCH_CAPACITY: int = 2048
+    INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     METRIC_DECIMALS: int = 3
     Q_DECIMALS: int = 4
 

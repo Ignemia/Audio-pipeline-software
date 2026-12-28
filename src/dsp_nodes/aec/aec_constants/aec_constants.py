@@ -192,7 +192,7 @@ class AecConstants:
     BASIC_SPAN_DTD_SENS: float = 0.30
 
     PERCENT_DIVISOR: float = 100.0
-    INITIAL_SCRATCH_CAPACITY: int = 1024
+    INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
 
     MSG_HOP_QUEUE_LOSS: str = "Hop queue could not take or deliver every sample of the block"
     MSG_INVALID_BOOL: str = "Boolean flag expected for Echo Cancellation parameter"

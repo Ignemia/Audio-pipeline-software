@@ -5,6 +5,7 @@ References:
 - docs/dsp_research/limiter_node_validation.md (§1-§3)
 """
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_output_controls import SafetyLimiterConstants
 
 
@@ -39,7 +40,7 @@ class LimiterConstants:
     SMOOTH_LOOKAHEAD_MS: float = 3.0
     SMOOTH_HOLD_MS: float = 1.0
 
-    INITIAL_SCRATCH_CAPACITY: int = 1024
+    INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
 
     MSG_INVALID_REACTION_MODE: str = "reactionMode must be 'fast' or 'smooth'"
     MSG_INVALID_BOOL: str = SafetyLimiterConstants.MSG_INVALID_SWITCH

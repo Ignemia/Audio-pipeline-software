@@ -1,5 +1,7 @@
 """Ranges and fixed numbers of the eq node."""
 
+from src.dsp_core import DspBaseConstants
+
 
 class EqConstants:
     """Ranges and fixed numbers of the eq node."""
@@ -61,7 +63,7 @@ class EqConstants:
     # New filters run unheard this long before the fade (DSP_SPECIFICATION.md EQ-R12).
     WARMUP_MS: float = 20.0
     CROSSFADE_MS: float = 20.0
-    SCRATCH_CAPACITY: int = 8192
+    SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     WORKER_JOIN_SECONDS: float = 2.0
     WORKER_NAME: str = "eq-design"
     MSG_BAD_VALUE: str = "Invalid EQ value for {key}"

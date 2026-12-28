@@ -8,6 +8,7 @@ class DspBaseConstants:
     MIN_SAMPLE_RATE: int = 8000
     MAX_SAMPLE_RATE: int = 192000
     DEFAULT_BUFFER_SIZE: int = 128
+    MAX_BLOCK_SAMPLES: int = 8192  # largest block Settings offers; work buffers start here
     TAP_RAW_ID: str = "raw"
     DEFAULT_SPEAKER_ID: str = "default"  # loopback id: follow the Windows default speaker
     LATE_PERCENTILE: float = 99.0  # "p99": the slowest one percent of compute times

@@ -1,5 +1,6 @@
 """Bounds, defaults, numerical constants, and validation messages for NoiseGateNode."""
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_nodes.gate.enums import GateDetectMode
 
 
@@ -76,7 +77,7 @@ class GateConstants:
     POWER_EPSILON: float = 1e-14
     OPEN_SNAP_GAIN: float = 0.999
     CLOSE_SNAP_EPSILON: float = 1e-6
-    INITIAL_SCRATCH_CAPACITY: int = 1024
+    INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     MSG_INVALID_THRESH: str = (
         f"Gate open threshold must be a finite number in [{MIN_THRESH_DB}, {MAX_THRESH_DB}] dBFS"
     )

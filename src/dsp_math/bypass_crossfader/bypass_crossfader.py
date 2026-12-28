@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_core import BypassAction, IBypassTransition
+from src.dsp_core import BypassAction, DspBaseConstants, IBypassTransition
 from src.dsp_math.parametric_crossfader import ParametricCrossfader
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
@@ -17,7 +17,7 @@ class BypassCrossfader(IBypassTransition):
     """
 
     FADE_MS: float = 20.0
-    INITIAL_BLOCK_SAMPLES: int = 8192
+    INITIAL_BLOCK_SAMPLES: int = DspBaseConstants.MAX_BLOCK_SAMPLES
 
     def __init__(self, sample_rate: int) -> None:
         """Pre-allocate the fade and the output block for sample_rate."""

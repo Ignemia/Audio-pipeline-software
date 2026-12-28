@@ -1,6 +1,7 @@
 """Constants, flags, bounds, and messages for the offline node CLI runner."""
 
 from src.dsp_cli.enums import BitDepth
+from src.dsp_core import DspBaseConstants
 
 
 class CliConstants:
@@ -29,7 +30,7 @@ class CliConstants:
     HELP_VERBOSE: str = "Print every DSP log entry and real-time event to stderr"
     DEFAULT_BLOCK: int = 128
     MIN_BLOCK: int = 16
-    MAX_BLOCK: int = 8192
+    MAX_BLOCK: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     DEFAULT_BIT_DEPTH: str = BitDepth.FLOAT32.value
     SETTINGS_NODES_KEY: str = "nodes"
     SETTINGS_PARAMS_KEY: str = "params"

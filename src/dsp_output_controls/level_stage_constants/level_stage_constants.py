@@ -1,5 +1,7 @@
 """Constants shared by every level stage."""
 
+from src.dsp_core import DspBaseConstants
+
 
 class LevelStageConstants:
     """Ceiling range, safety limit, and polarity signs."""
@@ -10,5 +12,5 @@ class LevelStageConstants:
     SAFETY_LIMIT: float = 1.0
     PHASE_NORMAL: float = 1.0
     PHASE_INVERTED: float = -1.0
-    INITIAL_RAMP_CAPACITY: int = 1024
+    INITIAL_RAMP_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     DEFAULT_GAIN_DB: float = 0.0
