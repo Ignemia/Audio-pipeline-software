@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import ModuleNodeBox from '../components/ModuleNodeBox.vue';
-import { buildModuleCanvasLayout, isHiddenModule, type ModuleBox } from '../components/moduleCanvasLayout';
+import {
+  buildModuleCanvasLayout,
+  FOCUS_MARGIN_X,
+  FOCUS_MARGIN_Y,
+  FOCUS_MAX_ZOOM,
+  FOCUS_PAD,
+  isHiddenModule,
+  ZOOM_STEP,
+  type ModuleBox,
+} from '../components/moduleCanvasLayout';
 import { useCanvasPanZoom } from '../composables/useCanvasPanZoom';
 import type { DecodedClass, DecodedEdge, DeckPageId, ModuleEntry } from '../types/deck';
 
@@ -57,7 +66,10 @@ async function focusModule(name: string): Promise<void> {
   expanded.value = new Set([...expanded.value, name]);
   await nextTick();
   const box = layout.value.boxes.find((b) => b.mod.module === name);
-  if (box) fitTo({ x: box.x - 160, y: box.y - 60, w: box.w + 320, h: box.h + 120 }, 30, 1);
+  if (!box) return;
+  const origin = { x: box.x - FOCUS_MARGIN_X, y: box.y - FOCUS_MARGIN_Y };
+  const size = { w: box.w + FOCUS_MARGIN_X * 2, h: box.h + FOCUS_MARGIN_Y * 2 };
+  fitTo({ ...origin, ...size }, FOCUS_PAD, FOCUS_MAX_ZOOM);
 }
 
 function toggle(name: string): void {
@@ -118,8 +130,8 @@ onMounted(async () => {
       <datalist id="ra-modcanvas-modules">
         <option v-for="m in visibleModules" :key="m.module" :value="m.module" />
       </datalist>
-      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(1.25)">+</button>
-      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(0.8)">−</button>
+      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(ZOOM_STEP)">+</button>
+      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(1 / ZOOM_STEP)">−</button>
       <button type="button" class="ra-btn ra-btn--sm" @click="fitAll">Fit</button>
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(true)">Expand all</button>
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(false)">Collapse all</button>

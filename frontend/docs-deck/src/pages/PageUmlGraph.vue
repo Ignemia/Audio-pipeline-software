@@ -4,7 +4,13 @@ import { uniq } from 'lodash-es';
 import { RaPillBadge } from '@shared/index';
 import CfgFlowchartSvg from '../components/CfgFlowchartSvg.vue';
 import { truncate } from '../components/svgGeometry';
-import { layoutUmlNeighbours } from '../components/umlNeighbourLayout';
+import {
+  layoutUmlNeighbours,
+  UML_BOX_H,
+  UML_BOX_W,
+  UML_VIEW_H,
+  UML_VIEW_W,
+} from '../components/umlNeighbourLayout';
 import { useClassCfg } from '../composables/useClassCfg';
 import type { DecodedClass, DecodedEdge, DeckPageId } from '../types/deck';
 
@@ -18,6 +24,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; cls?: number; fn?: string; mod?: string }): void;
 }>();
+
+const BOX_TEXT_X = 10;
+const BOX_NAME_Y = 18;
+const BOX_META_Y = 34;
+const BOX_NAME_CHARS = 22;
 
 const search = ref('');
 const moduleFilter = ref('all');
@@ -84,7 +95,7 @@ const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.cl
         </div>
       </div>
 
-      <svg class="ra-uml-svg" viewBox="0 0 800 420">
+      <svg class="ra-uml-svg" :viewBox="`0 0 ${UML_VIEW_W} ${UML_VIEW_H}`">
         <line
           v-for="(lk, i) in umlCoords.links"
           :key="i"
@@ -105,12 +116,14 @@ const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.cl
           <rect
             :x="node.x"
             :y="node.y"
-            width="170"
-            height="44"
+            :width="UML_BOX_W"
+            :height="UML_BOX_H"
             rx="7"
           />
-          <text :x="node.x + 10" :y="node.y + 18" class="ra-uml-box__name">{{ truncate(node.cls.name, 22) }}</text>
-          <text :x="node.x + 10" :y="node.y + 34" class="ra-uml-box__meta">{{ node.cls.methods.length }} methods</text>
+          <text :x="node.x + BOX_TEXT_X" :y="node.y + BOX_NAME_Y" class="ra-uml-box__name">
+            {{ truncate(node.cls.name, BOX_NAME_CHARS) }}
+          </text>
+          <text :x="node.x + BOX_TEXT_X" :y="node.y + BOX_META_Y" class="ra-uml-box__meta">{{ node.cls.methods.length }} methods</text>
         </g>
       </svg>
 

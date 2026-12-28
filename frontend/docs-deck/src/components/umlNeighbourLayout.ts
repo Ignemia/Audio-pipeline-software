@@ -1,6 +1,16 @@
 import { uniq } from 'lodash-es';
 import type { DecodedClass, DecodedEdge } from '../types/deck';
 
+export const UML_VIEW_W = 800;
+export const UML_VIEW_H = 420;
+export const UML_BOX_W = 170;
+export const UML_BOX_H = 44;
+const CENTER_X = 310;
+const CENTER_Y = 185;
+const RING_X = 240;
+const RING_Y = 145;
+const MAX_RELATIONS = 14;
+
 export interface UmlBox {
   cls: DecodedClass;
   x: number;
@@ -28,14 +38,16 @@ export function layoutUmlNeighbours(
   edges: DecodedEdge[]
 ): UmlPicture {
   if (!centerCls) return { nodes: [], links: [] };
-  const related = edges.filter((e) => e.srcId === centerCls.id || e.dstId === centerCls.id).slice(0, 14);
+  const related = edges.filter((e) => e.srcId === centerCls.id || e.dstId === centerCls.id).slice(0, MAX_RELATIONS);
   const neighbors = uniq(related.map((e) => (e.srcId === centerCls.id ? e.dstId : e.srcId)))
     .map((id) => classes.find((c) => c.id === id))
     .filter((c): c is DecodedClass => Boolean(c));
-  const nodes: UmlBox[] = [{ cls: centerCls, x: 310, y: 185, center: true }];
+  const nodes: UmlBox[] = [{ cls: centerCls, x: CENTER_X, y: CENTER_Y, center: true }];
   neighbors.forEach((neighbor, index) => {
     const angle = (index / Math.max(1, neighbors.length)) * Math.PI * 2;
-    nodes.push({ cls: neighbor, x: 310 + Math.cos(angle) * 240, y: 185 + Math.sin(angle) * 145, center: false });
+    const x = CENTER_X + Math.cos(angle) * RING_X;
+    const y = CENTER_Y + Math.sin(angle) * RING_Y;
+    nodes.push({ cls: neighbor, x, y, center: false });
   });
   const byId = new Map(nodes.map((node) => [node.cls.id, node]));
   const links = related
@@ -43,7 +55,10 @@ export function layoutUmlNeighbours(
       const source = byId.get(e.srcId);
       const target = byId.get(e.dstId);
       if (!source || !target) return null;
-      return { x1: source.x + 85, y1: source.y + 22, x2: target.x + 85, y2: target.y + 22, kind: e.kind };
+      const halfW = UML_BOX_W / 2;
+      const halfH = UML_BOX_H / 2;
+      const start = { x1: source.x + halfW, y1: source.y + halfH };
+      return { ...start, x2: target.x + halfW, y2: target.y + halfH, kind: e.kind };
     })
     .filter((link): link is UmlLink => Boolean(link));
   return { nodes, links };

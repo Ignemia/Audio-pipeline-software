@@ -22,6 +22,13 @@ const LINE_H = 15;
 const MAX_LINES = 4;
 const ROW_GAP = 16;
 const LANE_STEP = 6;
+const LANES = 8;
+const BOX_FOOT = 8;
+const COL_LABEL_ROOM = 26;
+const BEND_INSET = 20;
+const SAME_COL_BEND = 18;
+const LABEL_GAP = 4;
+const SIDE_ROOM = 40;
 const CHANGE_RANK: Record<string, number> = { new: 0, edit: 1, existing: 2 };
 
 export interface PlanBox extends Rect {
@@ -72,10 +79,10 @@ export function layoutPlanDiagram(classes: PlanClass[], relations: PlanRelation[
     const members = classes
       .filter((c) => c.layer === col.layer)
       .sort((a, b) => (CHANGE_RANK[a.change] ?? 3) - (CHANGE_RANK[b.change] ?? 3) || a.name.localeCompare(b.name));
-    let y = PAD + 26;
+    let y = PAD + COL_LABEL_ROOM;
     for (const cls of members) {
       const lines = boxLines(cls);
-      const h = HEADER_H + lines.length * LINE_H + 8;
+      const h = HEADER_H + lines.length * LINE_H + BOX_FOOT;
       boxes.set(cls.name, { cls, x: col.x, y, w: COL_WIDTH, h, lines });
       y += h + ROW_GAP;
     }
@@ -86,29 +93,29 @@ export function layoutPlanDiagram(classes: PlanClass[], relations: PlanRelation[
     const a = boxes.get(rel.src);
     const b = boxes.get(rel.dst);
     if (!a || !b) return;
-    const lane = (i % 8) * LANE_STEP;
+    const lane = (i % LANES) * LANE_STEP;
     const sy = a.y + a.h / 2;
     const dy = b.y + b.h / 2;
     let d: string;
     let labelX: number;
     if (b.x > a.x) {
       const sx = a.x + a.w;
-      const mx = sx + COL_GAP / 2 - 20 + lane;
+      const mx = sx + COL_GAP / 2 - BEND_INSET + lane;
       d = `M${sx},${sy} H${mx} V${dy} H${b.x}`;
-      labelX = mx + 4;
+      labelX = mx + LABEL_GAP;
     } else if (b.x < a.x) {
       const sx = a.x;
-      const mx = sx - COL_GAP / 2 + 20 - lane;
+      const mx = sx - COL_GAP / 2 + BEND_INSET - lane;
       d = `M${sx},${sy} H${mx} V${dy} H${b.x + b.w}`;
-      labelX = mx + 4;
+      labelX = mx + LABEL_GAP;
     } else {
       const sx = a.x + a.w;
-      const mx = sx + 18 + lane;
+      const mx = sx + SAME_COL_BEND + lane;
       d = `M${sx},${sy} H${mx} V${dy} H${b.x + b.w}`;
-      labelX = mx + 4;
+      labelX = mx + LABEL_GAP;
     }
     edges.push({ rel, d, labelX, labelY: (sy + dy) / 2, kind: rel.kind });
   });
-  const width = PAD * 2 + columns.length * COL_WIDTH + Math.max(0, columns.length - 1) * COL_GAP + 40;
+  const width = PAD * 2 + columns.length * COL_WIDTH + Math.max(0, columns.length - 1) * COL_GAP + SIDE_ROOM;
   return { boxes: [...boxes.values()], edges, columns, width, height: height + PAD };
 }

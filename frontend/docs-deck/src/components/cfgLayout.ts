@@ -1,5 +1,15 @@
 import type { CfgMethodDoc } from '../types/deck';
 
+export const CFG_NODE_W = 200;
+export const CFG_NODE_H = 34;
+const COLUMN_STEP = 240;
+const ROW_STEP = 68;
+const LEFT = 40;
+const TOP = 24;
+const MIN_W = 680;
+const MIN_H = 260;
+const BOTTOM_ROOM = 80;
+
 export interface CfgBox {
   x: number;
   y: number;
@@ -39,16 +49,16 @@ export function layoutCfg(cfg: CfgMethodDoc): CfgPicture {
   const rows = rowsOf(cfg);
   const usedColumns = new Map<number, number>();
   const nodes = new Map<number, CfgBox>();
-  let width = 680;
-  let height = 260;
+  let width = MIN_W;
+  let height = MIN_H;
   for (const [nodeId, kind, label] of cfg.nodes) {
     const row = rows.get(nodeId) ?? 0;
     const column = usedColumns.get(row) ?? 0;
     usedColumns.set(row, column + 1);
-    const box = { x: 40 + column * 240, y: 24 + row * 68, kind, label };
+    const box = { x: LEFT + column * COLUMN_STEP, y: TOP + row * ROW_STEP, kind, label };
     nodes.set(nodeId, box);
-    width = Math.max(width, box.x + 240);
-    height = Math.max(height, box.y + 80);
+    width = Math.max(width, box.x + COLUMN_STEP);
+    height = Math.max(height, box.y + BOTTOM_ROOM);
   }
   return { nodes, width, height };
 }
