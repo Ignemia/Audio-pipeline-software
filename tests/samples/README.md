@@ -8,7 +8,7 @@ Six 20 s mono WAV files (48 kHz, 16-bit PCM) used by the smoke, integration and 
 | 2 | `speaker_2_clean_48k.wav` | `speaker_2_noisy_48k.wav` |
 | 3 | `speaker_3_clean_48k.wav` | `speaker_3_noisy_48k.wav` |
 
-`speaker_1_clean_48k.wav` is the default sample behind `tests/support/SampleAudio`.
+`speaker_1_clean_48k.wav` is the default sample behind `SampleAudio` in `tests/support/sample_audio/`.
 
 ## Source and licence
 
