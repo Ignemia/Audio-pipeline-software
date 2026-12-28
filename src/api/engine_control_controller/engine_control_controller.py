@@ -224,63 +224,62 @@ class EngineControlController(BaseApiController):
         finally:
             pass
 
-    def m_update_global(
-        self,
-        _params: dict[str, str],
-        payload: dict[str, object],
-    ) -> ServiceResult[dict[str, object]]:
-        """Update global settings and reconfigure audio engine if stream settings changed."""
+    def __m_parse_buffer_preset(
+        self, payload: dict[str, object]
+    ) -> ServiceResult[BufferSizePreset | None]:
+        """Return the sent buffer size preset, None when none was sent."""
         try:
-            cur = self.__m_engine.m_get_config()
-            buffer_preset = cur.m_get_buffer_size_preset()
-
-            has_buf = (
-                SettingsJsonKeys.BUFFER_ALIAS in payload
-                or SettingsJsonKeys.BUFFER_SIZE in payload
+            sent = (SettingsJsonKeys.BUFFER_ALIAS, SettingsJsonKeys.BUFFER_SIZE)
+            if not any(key in payload for key in sent):
+                return ServiceResult.s_Ok(None)
+            raw_buf = payload.get(
+                SettingsJsonKeys.BUFFER_ALIAS, payload.get(SettingsJsonKeys.BUFFER_SIZE)
             )
-            if has_buf:
-                raw_buf = payload.get(
-                    SettingsJsonKeys.BUFFER_ALIAS, payload.get(SettingsJsonKeys.BUFFER_SIZE)
+            parsed_buf = NumericClampHelper.s_ParseInt(raw_buf)
+            preset = BufferSizePreset.s_FromInt(parsed_buf) if parsed_buf is not None else None
+            if preset is None:
+                return ServiceResult.s_Err(
+                    SettingsSchemaConstants.MSG_INVALID_BUFFER,
+                    code=StatusCode.INVALID_PARAMETER,
                 )
-                parsed_buf = NumericClampHelper.s_ParseInt(raw_buf)
-                preset = BufferSizePreset.s_FromInt(parsed_buf) if parsed_buf is not None else None
-                if preset is None:
-                    return ServiceResult.s_Err(
-                        SettingsSchemaConstants.MSG_INVALID_BUFFER,
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                buffer_preset = preset
+            return ServiceResult.s_Ok(preset)
+        except Exception:
+            raise
+        finally:
+            pass
 
-            target_mode: NodeConfigMode | None = None
-            if SettingsJsonKeys.APP_MODE in payload:
-                target_mode = GlobalSettingsModel.s_TryParseMode(
-                    payload[SettingsJsonKeys.APP_MODE]
+    def __m_parse_app_mode(
+        self, payload: dict[str, object]
+    ) -> ServiceResult[NodeConfigMode | None]:
+        """Return the sent app mode, None when none was sent."""
+        try:
+            if SettingsJsonKeys.APP_MODE not in payload:
+                return ServiceResult.s_Ok(None)
+            mode = GlobalSettingsModel.s_TryParseMode(payload[SettingsJsonKeys.APP_MODE])
+            if mode is None:
+                return ServiceResult.s_Err(
+                    SettingsSchemaConstants.MSG_INVALID_APP_MODE,
+                    code=StatusCode.INVALID_PARAMETER,
                 )
-                if target_mode is None:
-                    return ServiceResult.s_Err(
-                        SettingsSchemaConstants.MSG_INVALID_APP_MODE,
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
+            return ServiceResult.s_Ok(mode)
+        except Exception:
+            raise
+        finally:
+            pass
 
-            dev_idx, in_rate, dev_name, host_api, recommended_buf = Api_Resolve_Input_Device(
-                self.__m_discovery, cur, payload
-            )
-            device_changed = dev_idx != cur.m_get_input_device_index()
-            if not has_buf and device_changed and recommended_buf is not None:
-                buffer_preset = recommended_buf
-            raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED)
-            mon_enabled = (
-                raw_monitor if isinstance(raw_monitor, bool) else cur.m_is_monitor_enabled()
-            )
+    def __m_apply_config(
+        self,
+        cur: AudioEngineConfig,
+        new_cfg: AudioEngineConfig,
+        dev_name: str | None,
+        target_mode: NodeConfigMode | None,
+    ) -> ServiceResult[str]:
+        """Reconfigure the engine and set the nodes; the message is the one to answer with.
 
-            new_cfg = cur.m_with(
-                input_device_index=dev_idx,
-                input_sample_rate=in_rate,
-                buffer_size=buffer_preset,
-                monitor_enabled=mon_enabled,
-            )
-
-            reconf_msg = ControllerConstants.MSG_GLOBAL_UPDATED
+        A node that refuses puts the engine back on its former settings.
+        """
+        try:
+            message = ControllerConstants.MSG_GLOBAL_UPDATED
             reconfigured = False
             if not new_cfg.m_equals_engine_settings(cur):
                 reconf_res = self.__m_reconfigure_engine(new_cfg)
@@ -288,38 +287,44 @@ class EngineControlController(BaseApiController):
                     return ServiceResult.s_Err(
                         reconf_res.m_get_message(), code=reconf_res.m_get_code()
                     )
-                reconf_msg = reconf_res.m_get_message()
+                message = reconf_res.m_get_message()
                 reconfigured = True
 
-            if dev_name is not None or target_mode is not None:
-                node_res = self.__m_executor.m_execute(
-                    lambda: self.m_apply_global_node_settings(dev_name, target_mode)
-                )
-                if node_res.m_is_err():
-                    if reconfigured:
-                        self.__m_revert_engine_config(cur)
-                    return ServiceResult.s_Err(
-                        node_res.m_get_message(), code=node_res.m_get_code()
-                    )
+            if dev_name is None and target_mode is None:
+                return ServiceResult.s_Ok(message)
+            node_res = self.__m_executor.m_execute(
+                lambda: self.m_apply_global_node_settings(dev_name, target_mode)
+            )
+            if node_res.m_is_err():
+                if reconfigured:
+                    self.__m_revert_engine_config(cur)
+                return ServiceResult.s_Err(node_res.m_get_message(), code=node_res.m_get_code())
+            return ServiceResult.s_Ok(message)
+        except Exception:
+            raise
+        finally:
+            pass
 
-            if self.__m_state_store is not None:
-                store_patch: dict[str, object] = dict(payload)
-                store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
-                store_patch[SettingsJsonKeys.INPUT_DEVICE_INDEX] = dev_idx
-                if dev_name is not None:
-                    store_patch[SettingsJsonKeys.INPUT_DEVICE_NAME] = dev_name
-                if host_api is not None:
-                    store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = host_api
+    def __m_save_global(self, store_patch: dict[str, object]) -> ServiceResult[bool]:
+        """Save the global settings; Ok when persistence is not bound."""
+        try:
+            if self.__m_state_store is None:
+                return ServiceResult.s_Ok(False)
+            store_res = self.__m_state_store.m_update_global_settings(
+                store_patch,
+                propagate_mode=True,
+            )
+            if store_res.m_is_err():
+                return ServiceResult.s_Err(store_res.m_get_message(), code=store_res.m_get_code())
+            return ServiceResult.s_Ok(True)
+        except Exception:
+            raise
+        finally:
+            pass
 
-                store_res = self.__m_state_store.m_update_global_settings(
-                    store_patch,
-                    propagate_mode=True,
-                )
-                if store_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        store_res.m_get_message(), code=store_res.m_get_code()
-                    )
-
+    def __m_describe_global(self) -> dict[str, object]:
+        """Return the engine and, with persistence, the saved global settings and their state."""
+        try:
             response_data: dict[str, object] = {
                 ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
                 ApiResponseKeys.ENGINE_CONFIG: self.__m_engine.m_get_config().m_to_dict(),
@@ -333,8 +338,63 @@ class EngineControlController(BaseApiController):
                 response_data[ApiResponseKeys.SETTINGS_STATUS] = (
                     self.__m_state_store.m_get_sync_status().m_to_dict()
                 )
+            return response_data
+        except Exception:
+            raise
+        finally:
+            pass
 
-            return ServiceResult.s_Ok(response_data, reconf_msg)
+    def m_update_global(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Update global settings and reconfigure audio engine if stream settings changed."""
+        try:
+            cur = self.__m_engine.m_get_config()
+            buffer_res = self.__m_parse_buffer_preset(payload)
+            if buffer_res.m_is_err():
+                return ServiceResult.s_Err(buffer_res.m_get_message(), buffer_res.m_get_code())
+            mode_res = self.__m_parse_app_mode(payload)
+            if mode_res.m_is_err():
+                return ServiceResult.s_Err(mode_res.m_get_message(), mode_res.m_get_code())
+            sent_preset = buffer_res.m_get_data()
+            target_mode = mode_res.m_get_data()
+
+            dev_idx, in_rate, dev_name, host_api, recommended_buf = Api_Resolve_Input_Device(
+                self.__m_discovery, cur, payload
+            )
+            buffer_preset = sent_preset or cur.m_get_buffer_size_preset()
+            device_changed = dev_idx != cur.m_get_input_device_index()
+            if sent_preset is None and device_changed and recommended_buf is not None:
+                buffer_preset = recommended_buf
+            raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED)
+            mon_enabled = (
+                raw_monitor if isinstance(raw_monitor, bool) else cur.m_is_monitor_enabled()
+            )
+            new_cfg = cur.m_with(
+                input_device_index=dev_idx,
+                input_sample_rate=in_rate,
+                buffer_size=buffer_preset,
+                monitor_enabled=mon_enabled,
+            )
+
+            applied = self.__m_apply_config(cur, new_cfg, dev_name, target_mode)
+            if applied.m_is_err():
+                return ServiceResult.s_Err(applied.m_get_message(), applied.m_get_code())
+
+            store_patch: dict[str, object] = dict(payload)
+            store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
+            store_patch[SettingsJsonKeys.INPUT_DEVICE_INDEX] = dev_idx
+            if dev_name is not None:
+                store_patch[SettingsJsonKeys.INPUT_DEVICE_NAME] = dev_name
+            if host_api is not None:
+                store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = host_api
+            saved = self.__m_save_global(store_patch)
+            if saved.m_is_err():
+                return ServiceResult.s_Err(saved.m_get_message(), saved.m_get_code())
+
+            return ServiceResult.s_Ok(self.__m_describe_global(), applied.m_get_data() or "")
         except Exception as exc:
             return ServiceResult.s_Err(f"Global settings update failed: {exc}")
         finally:
