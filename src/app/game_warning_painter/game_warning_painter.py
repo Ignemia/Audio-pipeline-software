@@ -115,21 +115,43 @@ class GameWarningPainter:
             radius = dot_width // 2
             self.__m_box(canvas, Theme.DOT, radius, Theme.WARNING)
             heading = GameWarningConstants.HEADING
-            self.__m_text(canvas, heading, Theme.HEADING, 12, Theme.TEXT_MUTED, True, False)
-            self.__m_text(canvas, self.__m_message, Theme.MESSAGE, 14, Theme.TEXT, False, False)
             self.__m_text(
-                canvas, GameWarningConstants.NOTE, Theme.NOTE, 12, Theme.TEXT_MUTED, False, False
+                canvas,
+                heading,
+                Theme.HEADING,
+                Theme.HEADING_SIZE,
+                Theme.TEXT_MUTED,
+                True,
+                False,
+            )
+            self.__m_text(
+                canvas,
+                self.__m_message,
+                Theme.MESSAGE,
+                Theme.MESSAGE_SIZE,
+                Theme.TEXT,
+                False,
+                False,
+            )
+            self.__m_text(
+                canvas,
+                GameWarningConstants.NOTE,
+                Theme.NOTE,
+                Theme.NOTE_SIZE,
+                Theme.TEXT_MUTED,
+                False,
+                False,
             )
             for index, box in enumerate(Theme.BUTTONS):
                 fill, hover, text, dim = Theme.BUTTON_COLORS[index]
                 left, top, width, _ = box
                 self.__m_box(canvas, box, Theme.RADIUS, hover if index == hovered else fill)
                 label = self.s_Label(index, seconds_left)
-                row = (left, top + Theme.LABEL_TOP, width, 20)
-                self.__m_text(canvas, label, row, 14, text, True, True)
-                row = (left, top + Theme.HOTKEY_TOP, width, 16)
+                row = (left, top + Theme.LABEL_TOP, width, Theme.LABEL_ROW_HEIGHT)
+                self.__m_text(canvas, label, row, Theme.LABEL_SIZE, text, True, True)
+                row = (left, top + Theme.HOTKEY_TOP, width, Theme.HOTKEY_ROW_HEIGHT)
                 hotkey_label = GameWarningConstants.BUTTONS[index].m_hotkey_label
-                self.__m_text(canvas, hotkey_label, row, 11, dim, False, True)
+                self.__m_text(canvas, hotkey_label, row, Theme.HOTKEY_SIZE, dim, False, True)
             return True
         except Exception as exc:
             raise RuntimeError(f"Warning drawing failed: {exc}") from exc

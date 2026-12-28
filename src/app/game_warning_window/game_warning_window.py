@@ -160,7 +160,10 @@ class GameWarningWindow:
             )
             if not window:
                 raise RuntimeError("Windows refused the window")
-            painter = GameWarningPainter(user.GetDpiForWindow(pointer(window)) / 96.0, message)
+            painter = GameWarningPainter(
+                user.GetDpiForWindow(pointer(window)) / GameWarningThemeConstants.BASE_DPI,
+                message,
+            )
             width, height = painter.m_get_size()
             left = max(0, user.GetSystemMetrics(0) - width - GameWarningConstants.MARGIN_PX)
             user.SetWindowPos(

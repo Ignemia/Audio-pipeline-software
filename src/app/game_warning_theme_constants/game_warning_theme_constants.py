@@ -6,8 +6,8 @@ class GameWarningThemeConstants:
 
     WIDTH: int = 440
     HEIGHT: int = 240
-    HEADER: tuple[int, int, int, int] = (0, 0, 440, 36)
-    HEADER_LINE: tuple[int, int, int, int] = (0, 35, 440, 1)
+    HEADER: tuple[int, int, int, int] = (0, 0, WIDTH, 36)
+    HEADER_LINE: tuple[int, int, int, int] = (0, 35, WIDTH, 1)
     DOT: tuple[int, int, int, int] = (16, 14, 8, 8)
     HEADING: tuple[int, int, int, int] = (32, 8, 392, 20)
     MESSAGE: tuple[int, int, int, int] = (13, 47, 414, 42)
@@ -19,6 +19,14 @@ class GameWarningThemeConstants:
     )
     LABEL_TOP: int = 5
     HOTKEY_TOP: int = 25
+    LABEL_ROW_HEIGHT: int = 20
+    HOTKEY_ROW_HEIGHT: int = 16
+    HEADING_SIZE: int = 12
+    MESSAGE_SIZE: int = 14
+    NOTE_SIZE: int = 12
+    LABEL_SIZE: int = 14
+    HOTKEY_SIZE: int = 11
+    BASE_DPI: float = 96.0  # the screen scaling at which the sizes apply
     RADIUS: int = 14  # the design's two-line choices
 
     BACKGROUND: int = 0xFF252334
