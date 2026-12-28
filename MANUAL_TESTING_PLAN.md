@@ -115,16 +115,19 @@ This document provides step-by-step manual testing verification procedures cover
    ```powershell
    (Invoke-WebRequest -Uri "http://127.0.0.1:9090/").StatusCode
    ```
-3. Test static assets:
+3. Test static assets (their names change with every build, so read them from the start page):
    ```powershell
-   (Invoke-WebRequest -Uri "http://127.0.0.1:9090/mockup.js").Headers["Content-Type"]
-   (Invoke-WebRequest -Uri "http://127.0.0.1:9090/style.css").Headers["Content-Type"]
+   $page = (Invoke-WebRequest -Uri "http://127.0.0.1:9090/").Content
+   $script = [regex]::Match($page, 'src="(/assets/[^"]+\.js)"').Groups[1].Value
+   $style = [regex]::Match($page, 'href="(/assets/[^"]+\.css)"').Groups[1].Value
+   (Invoke-WebRequest -Uri "http://127.0.0.1:9090$script").Headers["Content-Type"]
+   (Invoke-WebRequest -Uri "http://127.0.0.1:9090$style").Headers["Content-Type"]
    ```
 
 ### Expected Results:
 - Status code returns `200`.
-- Content-Type for `mockup.js` is `application/javascript; charset=utf-8`.
-- Content-Type for `style.css` is `text/css; charset=utf-8`.
+- Content-Type for the script is `application/javascript; charset=utf-8`.
+- Content-Type for the style sheet is `text/css; charset=utf-8`.
 
 ---
 
