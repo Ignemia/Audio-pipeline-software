@@ -79,13 +79,21 @@ class DspLog:
             pass
 
     @staticmethod
-    def s_MarkRealtimeThread(clear: bool = False) -> bool:
-        """Mark the calling thread as the real-time DSP thread (clear=True removes its own mark)."""
+    def s_MarkRealtimeThread() -> bool:
+        """Mark the calling thread as the real-time DSP thread."""
         try:
-            me = threading.get_ident()
-            if not clear:
-                DspLog.__c_rt_ident = me
-            elif DspLog.__c_rt_ident == me:
+            DspLog.__c_rt_ident = threading.get_ident()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_UnmarkRealtimeThread() -> bool:
+        """Remove the real-time mark if the calling thread holds it."""
+        try:
+            if DspLog.__c_rt_ident == threading.get_ident():
                 DspLog.__c_rt_ident = 0
             return True
         except Exception:

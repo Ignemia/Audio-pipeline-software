@@ -495,5 +495,5 @@ class AudioEngineService:
         except Exception:
             return self.__m_blocks_processed
         finally:
-            DspLog.s_MarkRealtimeThread(clear=True)
+            DspLog.s_UnmarkRealtimeThread()
             self.m_command_executor.m_detach_worker(this_worker)

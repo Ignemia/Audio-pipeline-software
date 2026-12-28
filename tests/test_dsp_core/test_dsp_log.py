@@ -52,7 +52,7 @@ class TestDspLog:
                 try:
                     DspLog.s_Warning("parked", "gate")
                 finally:
-                    DspLog.s_MarkRealtimeThread(clear=True)
+                    DspLog.s_UnmarkRealtimeThread()
 
             worker = threading.Thread(target=rt_thread, name="rt-worker")
             worker.start()
@@ -83,12 +83,12 @@ class TestDspLog:
                 marked.set()
                 release.wait(2.0)
                 DspLog.s_Warning("still parked", "gate")
-                DspLog.s_MarkRealtimeThread(clear=True)
+                DspLog.s_UnmarkRealtimeThread()
 
             worker = threading.Thread(target=rt_thread, name="rt-owner")
             worker.start()
             assert marked.wait(2.0)
-            DspLog.s_MarkRealtimeThread(clear=True)
+            DspLog.s_UnmarkRealtimeThread()
             release.set()
             worker.join(2.0)
             assert sink.m_entries == []
