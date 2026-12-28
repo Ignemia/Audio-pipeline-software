@@ -5,6 +5,13 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
+from tools.docs_extractor.enums import (
+    PlanChange,
+    PlanRelationKind,
+    PlanStatus,
+    PlanStereotype,
+    PlanTestStatus,
+)
 from tools.docs_extractor.extractor_constants import ExtractorConstants
 
 
@@ -13,11 +20,6 @@ class PlanDataValidator:
 
     SCHEMA_VERSION: int = 1
     RESEARCH_KEYS: ClassVar[tuple[str, ...]] = ("id", "label", "url")
-    STATUSES: frozenset = frozenset({"plan", "plan_review", "approved", "implementing", "done"})
-    STEREOTYPES: frozenset = frozenset({"class", "enum", "interface", "constants"})
-    CHANGES: frozenset = frozenset({"new", "edit", "existing"})
-    RELATION_KINDS: frozenset = frozenset({"inherits", "implements", "composes", "uses"})
-    TEST_STATUSES: frozenset = frozenset({"written", "pending"})
     REQUIRED_KEYS: ClassVar[tuple[str, ...]] = (
         "schema",
         "milestone_id",
@@ -90,7 +92,7 @@ class PlanDataValidator:
                 return errors
             if doc["schema"] != self.SCHEMA_VERSION:
                 errors.append(f"schema must be {self.SCHEMA_VERSION}")
-            if doc["status"] not in self.STATUSES:
+            if doc["status"] not in frozenset(PlanStatus):
                 errors.append(f"unknown status '{doc['status']}'")
             source_md = str(doc["source_md"])
             if not source_md or not (self.__m_root / source_md).is_file():
@@ -152,9 +154,9 @@ class PlanDataValidator:
                 if not name or name in names:
                     errors.append(f"class name empty or duplicated: '{name}'")
                 names.add(name)
-                if cls.get("stereotype") not in self.STEREOTYPES:
+                if cls.get("stereotype") not in frozenset(PlanStereotype):
                     errors.append(f"class '{name}': unknown stereotype")
-                if cls.get("change") not in self.CHANGES:
+                if cls.get("change") not in frozenset(PlanChange):
                     errors.append(f"class '{name}': unknown change kind")
                 if not isinstance(cls.get("methods", []), list):
                     errors.append(f"class '{name}': methods must be a list")
@@ -173,7 +175,7 @@ class PlanDataValidator:
                 src, dst = rel.get("src"), rel.get("dst")
                 if src not in names or dst not in names:
                     errors.append(f"relation {src} -> {dst}: undeclared class")
-                if rel.get("kind") not in self.RELATION_KINDS:
+                if rel.get("kind") not in frozenset(PlanRelationKind):
                     errors.append(f"relation {src} -> {dst}: unknown kind")
             return True
         except Exception:
@@ -208,7 +210,7 @@ class PlanDataValidator:
                 if not tid or tid in ids:
                     errors.append(f"test id empty or duplicated: '{tid}'")
                 ids.add(tid)
-                if test.get("status") not in self.TEST_STATUSES:
+                if test.get("status") not in frozenset(PlanTestStatus):
                     errors.append(f"test '{tid}': unknown status")
                 rel = str(test.get("file", ""))
                 if test.get("status") == "written" and not (self.__m_root / rel).is_file():
