@@ -8,7 +8,7 @@ import pytest
 
 from src.api import ApiResponseKeys, GraphController
 from src.audio import WorkerCommandExecutor
-from src.dsp_core import AudioNode, NodeIds, ServiceResult
+from src.dsp_core import AudioNode, NodeIds, NodeImplementationStatus, ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.speech_gate import SpeechGateNode
@@ -44,10 +44,11 @@ class SoloSwitchRig:
             )
             self.m_gate: SpeechGateNode = SpeechGateNode(sample_rate=self.RATE)
             graph = AudioGraphService()
+            ready = NodeImplementationStatus.IMPLEMENTED  # a stub is locked, the real ends are not
             chain = (
-                PassthroughAudioNode(NodeIds.INPUT, "In"),
+                PassthroughAudioNode(NodeIds.INPUT, "In", implementation_status=ready),
                 self.m_gate,
-                PassthroughAudioNode(NodeIds.OUTPUT, "Out"),
+                PassthroughAudioNode(NodeIds.OUTPUT, "Out", implementation_status=ready),
             )
             for node in chain:
                 assert graph.m_register_node(node).m_is_ok()
