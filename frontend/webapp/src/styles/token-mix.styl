@@ -1,4 +1,5 @@
 // A design token mixed with another colour. Stylus reads the "in" of color-mix() as an operator.
-token-mix(name, share, base = 'transparent')
+token-mix(name, share, base = 'transparent') {
   under = base == 'transparent' ? base : 'var(--' + base + ')'
   unquote('color-mix(in srgb, var(--' + name + ') ' + share + ', ' + under + ')')
+}
