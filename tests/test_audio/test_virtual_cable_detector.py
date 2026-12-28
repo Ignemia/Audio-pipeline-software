@@ -74,7 +74,7 @@ class TestVirtualCableDetector:
             pass
 
     def test_virtual_input_classification_distinguishes_virtual_and_physical_mics(self) -> None:
-        """Virtual capture devices match m_is_virtual_input while physical mics do not."""
+        """Virtual capture devices match m_is_virtual_microphone while physical mics do not."""
         try:
             det = VirtualCableDetector()
             for name in (
@@ -85,7 +85,7 @@ class TestVirtualCableDetector:
                 "Stereo Mix (Realtek High Definition Audio)",
                 "Line 1 (Virtual Audio Cable)",
             ):
-                assert det.m_is_virtual_input(name), name
+                assert det.m_is_virtual_microphone(name), name
             for name in (
                 "Microphone (USB microphone)",
                 "Line 1/2 (M-Audio M-Track Solo and Duo)",
@@ -93,7 +93,7 @@ class TestVirtualCableDetector:
                 "Shure MV7",
                 "",
             ):
-                assert not det.m_is_virtual_input(name), name
+                assert not det.m_is_virtual_microphone(name), name
         except Exception:
             raise
         finally:

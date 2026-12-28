@@ -171,7 +171,7 @@ class DeviceDiscoveryService:
                 physical_in = [
                     device
                     for device in in_devs
-                    if not self.__m_virtual_detector.m_is_virtual_input(device.m_get_name())
+                    if not self.__m_virtual_detector.m_is_virtual_microphone(device.m_get_name())
                 ]
                 self.__m_default_input_index = (
                     physical_in[0].m_get_index() if physical_in else in_devs[0].m_get_index()
@@ -265,7 +265,7 @@ class DeviceDiscoveryService:
             physical = [
                 device
                 for device in in_devs
-                if not self.__m_virtual_detector.m_is_virtual_input(device.m_get_name())
+                if not self.__m_virtual_detector.m_is_virtual_microphone(device.m_get_name())
             ]
             candidates = physical if physical else in_devs
             for dev in candidates:

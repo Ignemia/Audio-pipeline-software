@@ -102,7 +102,7 @@ class DeviceController(BaseApiController):
                     continue
                 name = str(dev.get(DeviceJsonKeys.NAME, ""))
                 dev[OutputRoutingConstants.KEY_IS_VIRTUAL] = (
-                    self.__m_virtual_detector.m_is_virtual_input(name)
+                    self.__m_virtual_detector.m_is_virtual_microphone(name)
                 )
             return True
         except Exception:
