@@ -7,7 +7,7 @@ from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.dsp_core import NodeIds
-from src.dsp_nodes.eq import EqParameterConfig
+from src.dsp_nodes.eq import EqParameterRules
 
 
 class EqCurveImportRules:
@@ -63,7 +63,7 @@ class EqCurveImportRules:
                     )
                 }
             together = {**current.m_get_params(), **curve}
-            return {} if EqParameterConfig().m_check_consistency(together).m_is_ok() else refused
+            return {} if EqParameterRules.c_CheckConsistency(together).m_is_ok() else refused
         except Exception:
             return refused
         finally:

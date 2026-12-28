@@ -5,7 +5,7 @@ import unicodedata
 
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.eq import EqParameterConfig, EqPresetCatalog
+from src.dsp_nodes.eq import EqParameterRules, EqPresetCatalog
 
 
 class EqPresetRules:
@@ -46,14 +46,13 @@ class EqPresetRules:
                 return ServiceResult.s_Err(
                     EqPresetLibraryConstants.MSG_CURVE_KEYS, StatusCode.INVALID_PARAMETER
                 )
-            node_rules = EqParameterConfig()
             curve: dict[str, object] = {}
             for key in keys:
-                parsed = node_rules.m_parse(key, raw[key])
+                parsed = EqParameterRules.c_Parse(key, raw[key])
                 if parsed.m_is_err():
                     return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code())
                 curve[key] = parsed.m_get_data()
-            consistent = node_rules.m_check_consistency(curve)
+            consistent = EqParameterRules.c_CheckConsistency(curve)
             if consistent.m_is_err():
                 return ServiceResult.s_Err(consistent.m_get_message(), consistent.m_get_code())
             return ServiceResult.s_Ok(curve)

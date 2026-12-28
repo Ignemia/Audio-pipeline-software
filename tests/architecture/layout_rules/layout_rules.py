@@ -91,6 +91,7 @@ class LayoutRules:
                 "EqSettings",
                 "EqDesign",
                 "EqParameterConfig",
+                "EqParameterRules",
                 "EqBandLayout",
                 "EqDesigner",
                 "EqRemovalDesigner",

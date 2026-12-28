@@ -25,6 +25,7 @@ from src.dsp_nodes.eq.eq_filter_bank import EqFilterBank
 from src.dsp_nodes.eq.eq_node.utils import Eq_Publish_Telemetry
 from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
+from src.dsp_nodes.eq.eq_parameter_rules import EqParameterRules
 from src.dsp_nodes.eq.eq_response_reporter import EqResponseReporter
 from src.dsp_nodes.eq.eq_settings import EqSettings
 
@@ -102,7 +103,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check of one value."""
         try:
-            parsed = self.__m_config.m_parse(param_name, value)
+            parsed = EqParameterRules.c_Parse(param_name, value)
             if parsed.m_is_err():
                 return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
             return super().m_validate_parameter(param_name, value)
@@ -129,7 +130,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and store one value; the design follows once the lists agree."""
         try:
-            parsed = self.__m_config.m_parse(param_name, value)
+            parsed = EqParameterRules.c_Parse(param_name, value)
             if parsed.m_is_err():
                 return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
             canonical = parsed.m_get_data()

@@ -7,7 +7,7 @@ from src.dsp_math import BlendedBandAnalyzer, CurveType, EqSectionDesigner, SosR
 from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_designer import EqDesigner
-from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
+from src.dsp_nodes.eq.eq_parameter_rules import EqParameterRules
 from src.dsp_nodes.eq.eq_settings import EqSettings
 from tests.support.eq_probe import EqProbe
 
@@ -101,9 +101,8 @@ class TestEqDesignEdges:
     def test_extreme_slopes_are_rejected_and_nonfinite_sections_fail(self) -> None:
         """SLOPES are bounded to MAX_SLOPE_DB_PER_OCT and EqSectionDesigner rejects NaN."""
         try:
-            config = EqParameterConfig()
             too_steep = [EqConstants.MAX_SLOPE_DB_PER_OCT + 1.0] * 10
-            assert config.m_parse("slopes", too_steep).m_is_err()
+            assert EqParameterRules.c_Parse("slopes", too_steep).m_is_err()
             row = np.zeros(6, dtype=np.float64)
             assert not EqSectionDesigner.s_WriteMatchedBell(1000.0, float("nan"), 1.0, 48000, row)
             assert not EqSectionDesigner.s_WriteLowShelf(1000.0, float("inf"), 0.707, 48000, row)

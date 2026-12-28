@@ -31,6 +31,7 @@ from src.dsp_nodes.eq.eq_filter_bank import EqFilterBank
 from src.dsp_nodes.eq.eq_node import EqNode
 from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
+from src.dsp_nodes.eq.eq_parameter_rules import EqParameterRules
 from src.dsp_nodes.eq.eq_preset_catalog import EqPresetCatalog
 from src.dsp_nodes.eq.eq_removal_designer import EqRemovalDesigner
 from src.dsp_nodes.eq.eq_response_reporter import EqResponseReporter
@@ -45,6 +46,7 @@ __all__ = [
     "EqSettings",
     "EqDesign",
     "EqParameterConfig",
+    "EqParameterRules",
     "EqBandLayout",
     "EqDesigner",
     "EqRemovalDesigner",

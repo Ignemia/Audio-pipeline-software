@@ -11,7 +11,7 @@ from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
-from src.dsp_nodes.eq import EqParameterConfig
+from src.dsp_nodes.eq import EqParameterRules
 
 
 def Config_Reject_Non_Finite_Constant(raw_token: str) -> object:
@@ -85,7 +85,7 @@ def Config_Is_Eq_Usable(document: UserSettingsDocument) -> bool:
         equalizer = document.m_get_nodes().get(NodeIds.EQ)
         if equalizer is None:
             return True
-        return EqParameterConfig().m_check_consistency(equalizer.m_get_params()).m_is_ok()
+        return EqParameterRules.c_CheckConsistency(equalizer.m_get_params()).m_is_ok()
     except Exception:
         return False
     finally:
