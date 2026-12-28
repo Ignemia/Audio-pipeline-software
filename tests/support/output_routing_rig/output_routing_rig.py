@@ -6,6 +6,7 @@ from main import DefaultPipelineCatalog
 from src.api import (
     BrowserAudioStreamService,
     DeviceController,
+    EngineControlController,
     OutputRoutingController,
     SettingsController,
 )
@@ -13,6 +14,8 @@ from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
     DeviceDiscoveryService,
+    DualTrackRecorderService,
+    INodeCommandExecutor,
     LoopbackReferenceService,
 )
 from src.config import (
@@ -55,13 +58,17 @@ class OutputRoutingRig:
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
             self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildDefaultGraph()
             pipeline = AudioPipelineService(graph_service=self.m_graph)
+            self.m_pipeline: AudioPipelineService = pipeline
+            self.m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService(
+                chunk_frames=256
+            )
             self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(
                 factory=ApiMockLoopbackFactory()
             )
             self.m_engine: AudioEngineService = AudioEngineService(
                 pipeline=pipeline,
                 telemetry=TelemetryCollectorService(),
-                browser_stream=BrowserAudioStreamService(chunk_frames=256),
+                browser_stream=self.m_browser_stream,
                 loopback_service=self.m_loopback_service,
                 stream_factory=self.m_factory,
                 config=AudioEngineConfig(input_device_index=1),
@@ -91,6 +98,26 @@ class OutputRoutingRig:
                 self.m_discovery,
                 virtual_classifier=self.m_ctrl.m_classify,
                 refresh_guard=self.m_ctrl.m_run_refresh,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_build_engine_ctrl(
+        self, executor: INodeCommandExecutor | None = None
+    ) -> EngineControlController:
+        """Return an engine controller wired like the launcher does it."""
+        try:
+            return EngineControlController(
+                self.m_engine,
+                self.m_discovery,
+                self.m_pipeline,
+                DualTrackRecorderService(),
+                self.m_browser_stream,
+                state_store=self.m_store,
+                command_executor=executor,
+                on_reconfigured=self.m_ctrl.m_apply_saved,
             )
         except Exception:
             raise

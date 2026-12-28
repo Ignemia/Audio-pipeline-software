@@ -228,6 +228,7 @@ class ApplicationLauncher:
                 state_store=self.__m_state_store,
                 env_policy=self.__m_env_policy,
                 get_voice_delay_ms=voice_delay.m_get_total_ms,
+                on_reconfigured=self.__m_output_routing.m_apply_saved,
             ).m_register_routes(self.__m_api_router)
             GraphController(
                 graph=self.__m_graph,

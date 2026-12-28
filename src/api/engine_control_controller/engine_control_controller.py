@@ -49,9 +49,15 @@ class EngineControlController(BaseApiController):
         env_policy: RuntimeEnvironmentPolicy | None = None,
         command_executor: INodeCommandExecutor | None = None,
         get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = None,
+        on_reconfigured: Callable[[], bool] | None = None,
     ) -> None:
-        """Bind the services; get_voice_delay_ms returns the total delay of the voice."""
+        """Bind the services; get_voice_delay_ms returns the total delay of the voice.
+
+        on_reconfigured runs after every engine reconfigure of this controller, so the output sinks
+        (OutputRoutingController.m_apply_saved) follow a new buffer size.
+        """
         try:
+            self.__m_on_reconfigured: Callable[[], bool] | None = on_reconfigured
             self.__m_get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = (
                 get_voice_delay_ms
             )
@@ -167,10 +173,38 @@ class EngineControlController(BaseApiController):
         finally:
             pass
 
+    def __m_notify_reconfigured(self) -> bool:
+        """Run the post-reconfigure hook (output sinks) when one is bound."""
+        try:
+            if self.__m_on_reconfigured is None:
+                return False
+            return self.__m_on_reconfigured()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_reconfigure_engine(self, config: AudioEngineConfig) -> ServiceResult[bool]:
+        """Reconfigure the engine and let the output sinks follow its buffer size.
+
+        A sink fills to a target made from the buffer size it was opened with: too low for a larger
+        buffer it runs dry in every block, too high for a smaller one it only adds delay. A sink
+        that cannot reopen reports that in its own status and is retried by the reconnect pass.
+        """
+        try:
+            result = self.__m_engine.m_reconfigure(config)
+            if result.m_is_ok():
+                self.__m_notify_reconfigured()
+            return result
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Engine reconfigure failed: {exc}", data=False)
+        finally:
+            pass
+
     def __m_revert_engine_config(self, prev_cfg: AudioEngineConfig) -> bool:
         """Compensate a reconfigure whose follow-up node apply failed."""
         try:
-            return self.__m_engine.m_reconfigure(prev_cfg).m_is_ok()
+            return self.__m_reconfigure_engine(prev_cfg).m_is_ok()
         except Exception:
             return False
         finally:
@@ -241,7 +275,7 @@ class EngineControlController(BaseApiController):
             reconf_msg = ControllerConstants.MSG_GLOBAL_UPDATED
             reconfigured = False
             if not new_cfg.m_equals_engine_settings(cur):
-                reconf_res = self.__m_engine.m_reconfigure(new_cfg)
+                reconf_res = self.__m_reconfigure_engine(new_cfg)
                 if reconf_res.m_is_err():
                     return ServiceResult.s_Err(
                         reconf_res.m_get_message(), code=reconf_res.m_get_code()
