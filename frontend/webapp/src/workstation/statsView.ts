@@ -1,5 +1,6 @@
 // What the Stats page shows, made from the live telemetry. A value nobody measured is a dash.
 import { AecUiConstants, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants.ts';
+import { STATS_HELP } from '../constants/statsHelp.ts';
 import type { SinkStatus } from '../types/outputRouting.ts';
 import type { NodeId } from '../types/pipeline.ts';
 import { num, numOrNull, record } from './apiValues.ts';
@@ -71,7 +72,6 @@ export function delayHelp(isStreaming: boolean): string {
 }
 
 export const OBS_DELAY_HINT = 'In OBS, enter this number as the delay of your camera and game.';
-const RMS_HELP = 'Average level of the sound. Speech is usually 10 to 20 dB below its peak.';
 export const NO_STREAM_HINT = 'Choose a virtual input first, then the number is complete.';
 
 /** What the howl guard does: unknown without a measurement, else at work or not needed. */
@@ -86,12 +86,12 @@ function echoTile(metrics: Values): StatsTile {
   const isIdle = measured && (!metrics[AecUiConstants.TELEM_LOOPBACK_ACTIVE] || metrics[AecUiConstants.TELEM_STATE] === AecUiConstants.STATE_IDLE);
   return {
     id: 'aec', title: 'Echo cancellation', colour: '--category-echo', label: 'ERLE',
-    help: 'How much quieter the app makes the echo of your speakers. Higher is better.',
+    help: STATS_HELP.ECHO_TILE,
     ...(isIdle ? { value: 'Idle', unit: '' } : large(metrics[AecUiConstants.TELEM_ERLE_DB], 'dB')),
     rows: [
-      { name: 'Loopback level', help: 'How loud your speakers play. The app compares it with the microphone to find the echo.', value: shown(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS], 'dBFS') },
-      { name: 'Howl guard', help: 'Stops whistling between speakers and microphone. Notching (2) means that it holds down two narrow frequency ranges now.', value: howlText(metrics) },
-      { name: 'Room dereverb', help: 'How much echo of the room itself is taken out of your voice.', value: shown(metrics[AecUiConstants.TELEM_DEREVERB_DB], 'dB', 1, '-') },
+      { name: 'Loopback level', help: STATS_HELP.LOOPBACK_LEVEL, value: shown(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS], 'dBFS') },
+      { name: 'Howl guard', help: STATS_HELP.HOWL_GUARD, value: howlText(metrics) },
+      { name: 'Room dereverb', help: STATS_HELP.ROOM_DEREVERB, value: shown(metrics[AecUiConstants.TELEM_DEREVERB_DB], 'dB', 1, '-') },
     ],
   };
 }
@@ -128,49 +128,49 @@ export function buildStatsTiles({ telemetry, stream, isRunning, isAnswering = tr
   return explainGaps([
     {
       id: 'input', title: 'Mic input', colour: '--category-io', label: 'Peak',
-      help: 'The loudest moment of your microphone. 0 dBFS is the maximum, above it the sound distorts.',
+      help: STATS_HELP.INPUT_TILE,
       ...large(input.peak_dbfs, 'dBFS'),
       rows: [
-        { name: 'RMS', help: RMS_HELP, value: shown(input.rms_dbfs, 'dBFS') },
-        { name: 'DC offset', help: 'A constant shift of the microphone signal. Close to 0 is normal.', value: shown(custom('input').dc_offset_est, '', DC_OFFSET_DIGITS) },
-        { name: 'Room floor', help: 'How loud your room is while you do not speak. Lower is better.', value: shown(custom('gate').ambient_floor_dbfs, 'dBFS') },
+        { name: 'RMS', help: STATS_HELP.RMS, value: shown(input.rms_dbfs, 'dBFS') },
+        { name: 'DC offset', help: STATS_HELP.DC_OFFSET, value: shown(custom('input').dc_offset_est, '', DC_OFFSET_DIGITS) },
+        { name: 'Room floor', help: STATS_HELP.ROOM_FLOOR, value: shown(custom('gate').ambient_floor_dbfs, 'dBFS') },
       ],
     },
     {
       id: 'output', title: 'Virtual output', colour: '--category-ai', label: 'Headroom',
-      help: 'How much louder the sound could get before it distorts.',
+      help: STATS_HELP.OUTPUT_TILE,
       ...large(custom('output').headroom_db, 'dB'),
       rows: [
-        { name: 'Peak', help: 'The loudest moment of the sound that leaves the app. 0 dBFS is the maximum.', value: shown(output.peak_dbfs, 'dBFS') },
-        { name: 'RMS', help: RMS_HELP, value: shown(output.rms_dbfs, 'dBFS') },
+        { name: 'Peak', help: STATS_HELP.OUTPUT_PEAK, value: shown(output.peak_dbfs, 'dBFS') },
+        { name: 'RMS', help: STATS_HELP.RMS, value: shown(output.rms_dbfs, 'dBFS') },
       ],
     },
     {
       id: 'stream', title: 'Stream', colour: '--tile-yellow', label: 'Dropouts',
-      help: 'How often the sound ran out and left a gap. The number should not grow.',
+      help: STATS_HELP.STREAM_TILE,
       ...large(sink?.underruns, '', 0),
       rows: [
-        { name: 'Buffer', help: 'Sound that waits to be played, so that short hiccups are not heard. It is part of the total delay.', value: shown(sink?.fill_ms, 'ms') },
-        { name: 'Drift', help: 'How much the clocks of your two sound devices differ, in millionths. The app evens it out.', value: shown(sink?.drift_ppm, 'ppm', 0) },
+        { name: 'Buffer', help: STATS_HELP.BUFFER, value: shown(sink?.fill_ms, 'ms') },
+        { name: 'Drift', help: STATS_HELP.DRIFT, value: shown(sink?.drift_ppm, 'ppm', 0) },
       ],
     },
     echoTile(custom('aec')),
     {
       id: 'comp', title: 'Compressor', colour: '--category-dynamics', label: 'Whisper lift',
-      help: 'How much quiet speech is turned up now.',
+      help: STATS_HELP.COMPRESSOR_TILE,
       ...large(comp[CompressorUiConstants.TELEM_WHISPER_BOOST_DB], 'dB', 1, '+'),
       rows: [
-        { name: 'Scream tamed', help: 'How much loud speech is turned down now.', value: shown(comp[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB') },
-        { name: 'Momentary loudness', help: 'How loud your voice sounds to people, measured over less than half a second.', value: loudness(comp[CompressorUiConstants.TELEM_MOMENTARY_LUFS]) },
+        { name: 'Scream tamed', help: STATS_HELP.SCREAM_TAMED, value: shown(comp[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB') },
+        { name: 'Momentary loudness', help: STATS_HELP.MOMENTARY_LOUDNESS, value: loudness(comp[CompressorUiConstants.TELEM_MOMENTARY_LUFS]) },
       ],
     },
     {
       id: 'limiter', title: 'Limiter', colour: '--tile-pink', label: 'Gain reduction',
-      help: 'How much the limiter turns down peaks now.',
+      help: STATS_HELP.LIMITER_TILE,
       ...large(limiter[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB'),
       rows: [
-        { name: 'Input true peak', help: 'The loudest point before the limiter, including peaks between two measured values.', value: shown(limiter[LimiterUiConstants.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP') },
-        { name: 'Output true peak', help: 'The same after the limiter. It should stay below 0.', value: shown(limiter[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP') },
+        { name: 'Input true peak', help: STATS_HELP.INPUT_TRUE_PEAK, value: shown(limiter[LimiterUiConstants.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP') },
+        { name: 'Output true peak', help: STATS_HELP.OUTPUT_TRUE_PEAK, value: shown(limiter[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP') },
       ],
     },
   ], { telemetry, stream, isRunning, isAnswering });
