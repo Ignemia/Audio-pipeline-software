@@ -22,6 +22,8 @@ class TestDeckBundleWriter:
             stale.parent.mkdir(parents=True)
             stale.write_text("{}", encoding="utf-8")
             assert writer.m_write_all(ast_data, plan_data)
+            assert writer.m_verify_plan_sync(plan_data, ast_data) == []
+            assert writer.m_verify_ast_sync(ast_data) == ["Stale CFG file: 7.json"]
             assert stale.is_file()
             assert writer.m_remove_stale_cfg(ast_data) == 1
             assert [path.name for path in stale.parent.iterdir()] == ["0.json"]

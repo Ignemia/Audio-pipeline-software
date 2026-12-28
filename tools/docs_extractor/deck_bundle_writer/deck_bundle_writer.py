@@ -27,32 +27,10 @@ class DeckBundleWriter:
     ) -> bool:
         """Write uml, modules, lazy cfg chunks, phases, milestones, and metadata JSON."""
         try:
-            self.__m_out_dir.mkdir(parents=True, exist_ok=True)
             self.__m_cfg_dir.mkdir(parents=True, exist_ok=True)
-
-            self.__m_write_json(
-                self.__m_out_dir / ExtractorConstants.UML_BUNDLE_FILE,
-                ast_data["uml_bundle"],
-            )
-            self.__m_write_json(
-                self.__m_out_dir / ExtractorConstants.MODULES_BUNDLE_FILE,
-                ast_data["modules_bundle"],
-            )
-            self.__m_write_json(
-                self.__m_out_dir / ExtractorConstants.PHASES_FILE,
-                plan_data["phases"],
-            )
-            self.__m_write_json(
-                self.__m_out_dir / ExtractorConstants.MILESTONES_FILE,
-                plan_data["milestones"],
-            )
-            meta = self.__m_build_metadata(ast_data, plan_data)
-            self.__m_write_json(self.__m_out_dir / ExtractorConstants.METADATA_FILE, meta)
-
-            cfg_raw = ast_data["cfg_by_cls"]
-            cfg_by_cls = cfg_raw if isinstance(cfg_raw, dict) else {}
-            for cls_id, cfg_doc in cfg_by_cls.items():
-                self.__m_write_json(self.__m_cfg_dir / f"{cls_id}.json", cfg_doc)
+            files = self.__m_ast_files(ast_data) | self.__m_plan_files(plan_data, ast_data)
+            for target, text in files.items():
+                self.__m_write_text(target, text)
             return True
         except Exception as exc:
             raise RuntimeError(f"Failed writing deck bundles: {exc}") from exc
@@ -80,26 +58,12 @@ class DeckBundleWriter:
         """Return list of out-of-sync files comparing live AST data against docs/deck_data/."""
         drifts: list[str] = []
         try:
-            self.__m_compare_file(
-                self.__m_out_dir / ExtractorConstants.UML_BUNDLE_FILE,
-                ast_data["uml_bundle"],
-                drifts,
-            )
-            self.__m_compare_file(
-                self.__m_out_dir / ExtractorConstants.MODULES_BUNDLE_FILE,
-                ast_data["modules_bundle"],
-                drifts,
-            )
-            cfg_raw = ast_data["cfg_by_cls"]
-            cfg_by_cls = cfg_raw if isinstance(cfg_raw, dict) else {}
-            expected_names: set[str] = set()
-            for cls_id, cfg_doc in cfg_by_cls.items():
-                fname = f"{cls_id}.json"
-                expected_names.add(fname)
-                self.__m_compare_file(self.__m_cfg_dir / fname, cfg_doc, drifts)
+            files = self.__m_ast_files(ast_data)
+            for target, text in files.items():
+                self.__m_compare_file(target, text, drifts)
             if self.__m_cfg_dir.is_dir():
                 for existing in sorted(self.__m_cfg_dir.glob("*.json")):
-                    if existing.name not in expected_names:
+                    if existing not in files:
                         drifts.append(f"Stale CFG file: {existing.name}")
             return drifts
         except Exception as exc:
@@ -115,24 +79,50 @@ class DeckBundleWriter:
         """Return drift entries when phases, milestones or metadata JSON differ from live data."""
         drifts: list[str] = []
         try:
-            self.__m_compare_file(
-                self.__m_out_dir / ExtractorConstants.PHASES_FILE,
-                plan_data.get("phases", []),
-                drifts,
-            )
-            self.__m_compare_file(
-                self.__m_out_dir / ExtractorConstants.MILESTONES_FILE,
-                plan_data.get("milestones", []),
-                drifts,
-            )
-            self.__m_compare_file(
-                self.__m_out_dir / ExtractorConstants.METADATA_FILE,
-                self.__m_build_metadata(ast_data, plan_data),
-                drifts,
-            )
+            for target, text in self.__m_plan_files(plan_data, ast_data).items():
+                self.__m_compare_file(target, text, drifts)
             return drifts
         except Exception as exc:
             return [f"Plan verification error: {exc}"]
+        finally:
+            pass
+
+    def __m_ast_files(self, ast_data: dict[str, object]) -> dict[Path, str]:
+        """Return every file that is made from the sources, with its text."""
+        try:
+            out_dir = self.__m_out_dir
+            files = {
+                out_dir / ExtractorConstants.UML_BUNDLE_FILE: ast_data["uml_bundle"],
+                out_dir / ExtractorConstants.MODULES_BUNDLE_FILE: ast_data["modules_bundle"],
+            }
+            cfg_raw = ast_data["cfg_by_cls"]
+            cfg_by_cls = cfg_raw if isinstance(cfg_raw, dict) else {}
+            for cls_id, cfg_doc in cfg_by_cls.items():
+                files[self.__m_cfg_dir / f"{cls_id}.json"] = cfg_doc
+            return {target: self.__m_serialize(payload) for target, payload in files.items()}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_plan_files(
+        self,
+        plan_data: dict[str, object],
+        ast_data: dict[str, object],
+    ) -> dict[Path, str]:
+        """Return every file that is made from the roadmap, with its text."""
+        try:
+            out_dir = self.__m_out_dir
+            files = {
+                out_dir / ExtractorConstants.PHASES_FILE: plan_data["phases"],
+                out_dir / ExtractorConstants.MILESTONES_FILE: plan_data["milestones"],
+                out_dir / ExtractorConstants.METADATA_FILE: self.__m_build_metadata(
+                    ast_data, plan_data
+                ),
+            }
+            return {target: self.__m_serialize(payload) for target, payload in files.items()}
+        except Exception:
+            raise
         finally:
             pass
 
@@ -161,18 +151,18 @@ class DeckBundleWriter:
             pass
 
     def __m_serialize(self, payload: object) -> str:
-        """Render compact deterministic JSON text."""
+        """Render compact deterministic JSON text with its final line break."""
         try:
-            return json.dumps(payload, separators=(",", ":"), sort_keys=False, ensure_ascii=False)
+            text = json.dumps(payload, separators=(",", ":"), sort_keys=False, ensure_ascii=False)
+            return text + "\n"
         except Exception:
             raise
         finally:
             pass
 
-    def __m_write_json(self, target: Path, payload: object) -> bool:
-        """Write JSON only if missing or changed to minimize churn."""
+    def __m_write_text(self, target: Path, text: str) -> bool:
+        """Write the file only if missing or changed to minimize churn."""
         try:
-            text = self.__m_serialize(payload) + "\n"
             if target.is_file() and target.read_text(encoding="utf-8") == text:
                 return True
             target.write_text(text, encoding="utf-8")
@@ -182,10 +172,9 @@ class DeckBundleWriter:
         finally:
             pass
 
-    def __m_compare_file(self, target: Path, payload: object, drifts: list[str]) -> bool:
-        """Append path to drifts if target is missing or differs from payload."""
+    def __m_compare_file(self, target: Path, expected: str, drifts: list[str]) -> bool:
+        """Append path to drifts if target is missing or differs from the expected text."""
         try:
-            expected = self.__m_serialize(payload) + "\n"
             if not target.is_file():
                 drifts.append(f"Missing bundle: {target.name}")
                 return False
