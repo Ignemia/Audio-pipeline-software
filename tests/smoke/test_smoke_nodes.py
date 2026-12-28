@@ -1,5 +1,7 @@
 """Smoke tests verifying each implemented DSP node processes real vocal audio."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -45,7 +47,7 @@ class TestSmokeNodes:
                 np.isfinite(out).all()
                 and float(np.max(np.abs(out))) <= SmokeConstants.PEAK_LIMIT
             )
-            assert node.m_get_clipped_samples() >= 0
+            assert node.m_get_clipped_samples() > 0
         except Exception:
             raise
         finally:
@@ -60,6 +62,19 @@ class TestSmokeNodes:
             clip = SmokeSignals.s_Vocal()
             out = Smoke_Run_Blocks(node, clip)
             assert np.isfinite(out).all() and Smoke_Rms_Db(out) <= Smoke_Rms_Db(clip) + 0.01
+            size = SmokeConstants.PAUSE_WINDOW
+            windows = [slice(at, at + size) for at in range(0, clip.shape[0] - size + 1, size)]
+            levels = [Smoke_Rms_Db(clip[window]) for window in windows]
+            first_voice = next(
+                index for index, db in enumerate(levels) if db > SmokeConstants.GATE_THRESH
+            )
+            drops = [
+                level - Smoke_Rms_Db(out[window])
+                for level, window in zip(levels[first_voice:], windows[first_voice:], strict=True)
+                if level < SmokeConstants.GATE_CLOSE
+            ]
+            # Hold and release keep the start of a pause loud; later in it the gate has closed.
+            assert max(drops) >= SmokeConstants.GATE_MIN_PAUSE_DROP_DB, drops
             assert "gain_linear" in node.m_get_telemetry().m_to_dict()["custom_metrics"]
         except Exception:
             raise
@@ -118,14 +133,22 @@ class TestSmokeNodes:
     def test_compressor_levels_vocal_and_reports_lufs(self) -> None:
         """Verify CompressorNode stays finite and emits LUFS/gain-reduction telemetry."""
         try:
-            clip = SmokeSignals.s_Vocal()
+            boost = DspUnitConverter.s_DbToLinear(SmokeConstants.COMP_BOOST_DB)
+            clip = (SmokeSignals.s_Vocal() * boost).astype(np.float32)
             node = CompressorNode(sample_rate=SmokeConstants.RATE)
-            out = Smoke_Run_Blocks(node, clip)
+            out = np.zeros_like(clip)
+            reductions: list[float] = []
+            metrics: dict[str, Any] = {}
+            for at in range(0, clip.shape[0], SmokeConstants.BLOCK):
+                block = slice(at, at + SmokeConstants.BLOCK)
+                out[block] = node.m_process(clip[block].copy())
+                metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
+                reductions.append(float(metrics[CompressorTelemetryKeys.GAIN_REDUCTION_DB]))
             assert np.isfinite(out).all()
-            metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
             assert CompressorTelemetryKeys.MOMENTARY_LUFS in metrics
-            assert CompressorTelemetryKeys.GAIN_REDUCTION_DB in metrics
-            assert float(metrics[CompressorTelemetryKeys.GAIN_REDUCTION_DB]) <= 0.0
+            # Published as a negative number of dB.
+            assert min(reductions) <= -SmokeConstants.COMP_MIN_REDUCTION_DB
+            assert max(reductions) <= 0.0
         except Exception:
             raise
         finally:

@@ -24,6 +24,10 @@ class SmokeConstants:
     PEAK_LIMIT: float = 1.0
     GATE_THRESH: float = -35.0
     GATE_CLOSE: float = -45.0
+    PAUSE_WINDOW: int = 2400  # 50 ms: the pieces of the voice whose level is compared
+    GATE_MIN_PAUSE_DROP_DB: float = 10.0
+    COMP_BOOST_DB: float = 12.0
+    COMP_MIN_REDUCTION_DB: float = 6.0
     # Noise the speech gate must close on, and by how much it has to lower it.
     NOISE_SEED: int = 0
     SPEECH_GATE_NOISE_DBFS: float = -50.0
