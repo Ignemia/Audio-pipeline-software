@@ -89,6 +89,10 @@ class BypassTestConstants:
     ECHO_FROM_S: float = 0.1
     ECHO_TO_S: float = 0.5
     MAX_ECHO_DB: float = -25.0
+    # Just after the fade the speaker history is still refilling (nothing old is replayed), so the
+    # whole stretch up to ECHO_FROM_S has its own limit; MAX_ECHO_DB must hold from 75 ms on.
+    ECHO_SETTLED_FROM_S: float = 0.075
+    MAX_ECHO_EARLY_DB: float = -4.5
 
     SLOPE_HALF_FC_DB: float = -6.99
     SLOPE_TOL_DB: float = 0.3

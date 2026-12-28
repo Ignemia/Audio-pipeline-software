@@ -85,8 +85,14 @@ class BypassProbe:
             pass
 
     @staticmethod
-    def s_SwitchClicks(node: AudioNode, block: int, phase: int) -> tuple[float, float]:
-        """Warm, bypass and resume under a loud 40 + 150 Hz tone; return click off and on."""
+    def s_SwitchClicks(
+        node: AudioNode, block: int, phase: int, with_speaker: bool = False
+    ) -> tuple[float, float]:
+        """Warm, bypass and resume under a loud 40 + 150 Hz tone; return click off and on.
+
+        with_speaker plays the s_EchoPair speaker signal as the reference. The microphone holds
+        no echo of it: an echo passed through during the bypass would count as a click.
+        """
         try:
             off = BypassProbe.s_Blocks(BypassTestConstants.WARM_S, block)
             on = off + BypassProbe.s_Blocks(BypassTestConstants.BYPASS_S, block)
@@ -94,7 +100,8 @@ class BypassProbe:
             x = HpfClickMeter.s_LowBandSignal(
                 BypassTestConstants.FS, total, phase, BypassTestConstants.PHASES
             )
-            y = BypassProbe.s_RunSwitched(node, x, block, {off: False, on: True})
+            ref = BypassProbe.s_EchoPair(total)[0] if with_speaker else None
+            y = BypassProbe.s_RunSwitched(node, x, block, {off: False, on: True}, ref)
             return (
                 BypassProbe.s_ClickDbfs(y, off * block, on * block),
                 BypassProbe.s_ClickDbfs(y, on * block, total),
