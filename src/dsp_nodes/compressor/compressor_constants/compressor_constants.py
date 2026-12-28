@@ -96,18 +96,35 @@ class CompressorConstants:
     CURVE_POINTS: int = 61
     TWO_FACTOR: float = 2.0
 
-    MSG_INVALID_THRESH: str = "thresh must be finite within [-60.0, 0.0] dBFS"
-    MSG_INVALID_RATIO: str = "ratio must be finite within [1.0, 20.0]"
-    MSG_INVALID_KNEE: str = "knee must be finite within [0.0, 20.0] dB"
-    MSG_INVALID_ATTACK: str = "attack must be finite within [0.5, 100.0] ms"
-    MSG_INVALID_RELEASE: str = "release must be finite within [10.0, 1000.0] ms"
-    MSG_INVALID_LOOKAHEAD: str = "lookahead must be finite within [0.0, 5.0] ms"
-    MSG_INVALID_MAKEUP: str = "makeup must be finite within [-12.0, 24.0] dB"
-    MSG_INVALID_WHISPER_BOOST: str = "whisperBoost must be finite within [0.0, 12.0] dB"
-    MSG_INVALID_YELL_TAME: str = "yellTame must be finite within [0.0, 100.0] %"
-    MSG_INVALID_TARGET_VOL: str = "targetVol must be finite within [-12.0, 12.0] dB"
+    MSG_INVALID_THRESH: str = (
+        f"thresh must be finite within [{MIN_THRESH_DB}, {MAX_THRESH_DB}] dBFS"
+    )
+    MSG_INVALID_RATIO: str = f"ratio must be finite within [{MIN_RATIO}, {MAX_RATIO}]"
+    MSG_INVALID_KNEE: str = f"knee must be finite within [{MIN_KNEE_DB}, {MAX_KNEE_DB}] dB"
+    MSG_INVALID_ATTACK: str = f"attack must be finite within [{MIN_ATTACK_MS}, {MAX_ATTACK_MS}] ms"
+    MSG_INVALID_RELEASE: str = (
+        f"release must be finite within [{MIN_RELEASE_MS}, {MAX_RELEASE_MS}] ms"
+    )
+    MSG_INVALID_LOOKAHEAD: str = (
+        f"lookahead must be finite within [{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}] ms"
+    )
+    MSG_INVALID_MAKEUP: str = f"makeup must be finite within [{MIN_MAKEUP_DB}, {MAX_MAKEUP_DB}] dB"
+    MSG_INVALID_WHISPER_BOOST: str = (
+        f"whisperBoost must be finite within [{MIN_WHISPER_BOOST_DB}, {MAX_WHISPER_BOOST_DB}] dB"
+    )
+    MSG_INVALID_YELL_TAME: str = (
+        f"yellTame must be finite within [{MIN_YELL_TAME_PCT}, {MAX_YELL_TAME_PCT}] %"
+    )
+    MSG_INVALID_TARGET_VOL: str = (
+        f"targetVol must be finite within [{MIN_TARGET_VOL_DB}, {MAX_TARGET_VOL_DB}] dB"
+    )
     MSG_INVALID_DETECT_MODE: str = "detectMode must be 'RMS' or 'Peak'"
-    MSG_INVALID_RMS_WINDOW: str = "rmsWindowMs must be finite within [2.0, 30.0] ms"
-    MSG_INVALID_SC_HPF: str = "sidechainHpfHz must be finite within [0.0, 250.0] Hz"
+    MSG_INVALID_RMS_WINDOW: str = (
+        f"rmsWindowMs must be finite within [{MIN_RMS_WINDOW_MS}, {MAX_RMS_WINDOW_MS}] ms"
+    )
+    MSG_INVALID_SC_HPF: str = (
+        "sidechainHpfHz must be finite within "
+        f"[{MIN_SIDECHAIN_HPF_HZ}, {MAX_SIDECHAIN_HPF_HZ}] Hz"
+    )
     MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
 

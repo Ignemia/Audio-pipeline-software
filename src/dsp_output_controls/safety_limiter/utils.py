@@ -6,7 +6,7 @@ from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConsta
 
 
 def Limiter_Parse_Ceiling(value: object) -> ServiceResult[float]:
-    """Validate finite ceiling_db within [-12.0, 0.0]."""
+    """Validate finite ceiling_db within the allowed range."""
     try:
         return DspValueValidator.s_ParseFiniteFloat(
             value,
@@ -21,7 +21,7 @@ def Limiter_Parse_Ceiling(value: object) -> ServiceResult[float]:
 
 
 def Limiter_Parse_Release(value: object) -> ServiceResult[float]:
-    """Validate finite release_ms within [10.0, 500.0]."""
+    """Validate finite release_ms within the allowed range."""
     try:
         return DspValueValidator.s_ParseFiniteFloat(
             value,
@@ -36,7 +36,7 @@ def Limiter_Parse_Release(value: object) -> ServiceResult[float]:
 
 
 def Limiter_Parse_Lookahead(value: object) -> ServiceResult[float]:
-    """Validate finite lookahead_ms within [0.5, 5.0]."""
+    """Validate finite lookahead_ms within the allowed range."""
     try:
         return DspValueValidator.s_ParseFiniteFloat(
             value,
@@ -51,7 +51,7 @@ def Limiter_Parse_Lookahead(value: object) -> ServiceResult[float]:
 
 
 def Limiter_Parse_Hold(value: object) -> ServiceResult[float]:
-    """Validate finite hold_ms within [0.0, 5.0]."""
+    """Validate finite hold_ms within the allowed range."""
     try:
         return DspValueValidator.s_ParseFiniteFloat(
             value,

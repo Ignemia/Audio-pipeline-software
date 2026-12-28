@@ -77,20 +77,42 @@ class GateConstants:
     OPEN_SNAP_GAIN: float = 0.999
     CLOSE_SNAP_EPSILON: float = 1e-6
     INITIAL_SCRATCH_CAPACITY: int = 1024
-    MSG_INVALID_THRESH: str = "Gate open threshold must be a finite number in [-80.0, 0.0] dBFS"
-    MSG_INVALID_CLOSE_THRESH: str = (
-        "Gate close threshold must be a finite number in [-80.0, 0.0] dBFS"
+    MSG_INVALID_THRESH: str = (
+        f"Gate open threshold must be a finite number in [{MIN_THRESH_DB}, {MAX_THRESH_DB}] dBFS"
     )
-    MSG_INVALID_ATTACK: str = "Gate attack time must be a finite number in [0.5, 50.0] ms"
-    MSG_INVALID_HOLD: str = "Gate hold time must be a finite number in [0.0, 500.0] ms"
-    MSG_INVALID_LOOKAHEAD: str = "Gate lookahead must be a finite number in [0.0, 50.0] ms"
-    MSG_INVALID_RELEASE: str = "Gate release time must be a finite number in [10.0, 1000.0] ms"
-    MSG_INVALID_FLOOR: str = "Gate attenuation floor must be a finite number in [-96.0, 0.0] dB"
+    MSG_INVALID_CLOSE_THRESH: str = (
+        f"Gate close threshold must be a finite number in [{MIN_THRESH_DB}, {MAX_THRESH_DB}] dBFS"
+    )
+    MSG_INVALID_ATTACK: str = (
+        f"Gate attack time must be a finite number in [{MIN_ATTACK_MS}, {MAX_ATTACK_MS}] ms"
+    )
+    MSG_INVALID_HOLD: str = (
+        f"Gate hold time must be a finite number in [{MIN_HOLD_MS}, {MAX_HOLD_MS}] ms"
+    )
+    MSG_INVALID_LOOKAHEAD: str = (
+        f"Gate lookahead must be a finite number in [{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}] ms"
+    )
+    MSG_INVALID_RELEASE: str = (
+        f"Gate release time must be a finite number in [{MIN_RELEASE_MS}, {MAX_RELEASE_MS}] ms"
+    )
+    MSG_INVALID_FLOOR: str = (
+        f"Gate attenuation floor must be a finite number in [{MIN_FLOOR_DB}, {MAX_FLOOR_DB}] dB"
+    )
     MSG_INVALID_DETECT_MODE: str = "Gate detectMode must be 'RMS' or 'Peak'"
     MSG_INVALID_BOOL: str = "Boolean flag expected for Noise Gate parameter"
-    MSG_INVALID_SC_HPF: str = "sidechainHpfHz must be a finite number in [20.0, 500.0] Hz"
-    MSG_INVALID_SC_LPF: str = "sidechainLpfHz must be a finite number in [1500.0, 20000.0] Hz"
-    MSG_INVALID_RMS_WINDOW: str = "rmsWindowMs must be a finite number in [2.0, 50.0] ms"
-    MSG_INVALID_CAL_DURATION: str = "Room calibration duration_ms must be in [500.0, 5000.0] ms"
+    MSG_INVALID_SC_HPF: str = (
+        "sidechainHpfHz must be a finite number in "
+        f"[{MIN_SIDECHAIN_HPF_HZ}, {MAX_SIDECHAIN_HPF_HZ}] Hz"
+    )
+    MSG_INVALID_SC_LPF: str = (
+        "sidechainLpfHz must be a finite number in "
+        f"[{MIN_SIDECHAIN_LPF_HZ}, {MAX_SIDECHAIN_LPF_HZ}] Hz"
+    )
+    MSG_INVALID_RMS_WINDOW: str = (
+        f"rmsWindowMs must be a finite number in [{MIN_RMS_WINDOW_MS}, {MAX_RMS_WINDOW_MS}] ms"
+    )
+    MSG_INVALID_CAL_DURATION: str = (
+        f"Room calibration duration_ms must be in [{CAL_MIN_MS}, {CAL_MAX_MS}] ms"
+    )
     MSG_CAL_STARTED: str = "Noise Gate room calibration started"
 

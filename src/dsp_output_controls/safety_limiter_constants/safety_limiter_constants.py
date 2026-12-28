@@ -29,7 +29,13 @@ class SafetyLimiterConstants:
     MAX_DELAY_SAMPLES: int = 2048
     GEOMETRY_FADE_MS: float = 1.0
     MIN_GEOMETRY_FADE_MS: float = 0.5
-    MSG_INVALID_CEILING: str = "ceiling_db must be finite within [-12.0, 0.0]"
-    MSG_INVALID_RELEASE: str = "release_ms must be finite within [10.0, 500.0]"
-    MSG_INVALID_LOOKAHEAD: str = "lookahead_ms must be finite within [0.5, 5.0]"
-    MSG_INVALID_HOLD: str = "hold_ms must be finite within [0.0, 5.0]"
+    MSG_INVALID_CEILING: str = (
+        f"ceiling_db must be finite within [{MIN_CEILING_DB}, {MAX_CEILING_DB}]"
+    )
+    MSG_INVALID_RELEASE: str = (
+        f"release_ms must be finite within [{MIN_RELEASE_MS}, {MAX_RELEASE_MS}]"
+    )
+    MSG_INVALID_LOOKAHEAD: str = (
+        f"lookahead_ms must be finite within [{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
+    )
+    MSG_INVALID_HOLD: str = f"hold_ms must be finite within [{MIN_HOLD_MS}, {MAX_HOLD_MS}]"

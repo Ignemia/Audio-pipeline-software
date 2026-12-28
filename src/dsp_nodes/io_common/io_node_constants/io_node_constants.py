@@ -1,5 +1,7 @@
 """Shared bounds, defaults, and validation error messages for I/O nodes."""
 
+from src.dsp_output_controls import LevelStageConstants
+
 
 class IoNodeConstants:
     """Bounds, defaults, and validation error strings for MicInputNode and VirtualOutputNode."""
@@ -13,8 +15,15 @@ class IoNodeConstants:
     INITIAL_SCRATCH_CAPACITY: int = 1024
     DEFAULT_INPUT_DEV: str = ""
     DEFAULT_OUTPUT_DEST: str = "VB-Cable In"
-    MSG_INVALID_GAIN: str = "Gain/trim must be a finite number in [-24.0, +24.0] dB"
-    MSG_INVALID_CAP: str = "Output cap ceiling must be a finite number in [-36.0, 0.0] dBFS"
-    MSG_INVALID_SMOOTH: str = "Smoothing duration must be a finite number in [0.0, 30.0] ms"
+    MSG_INVALID_GAIN: str = (
+        f"Gain/trim must be a finite number in [{MIN_GAIN_DB}, +{MAX_GAIN_DB}] dB"
+    )
+    MSG_INVALID_CAP: str = (
+        "Output cap ceiling must be a finite number in "
+        f"[{LevelStageConstants.MIN_CAP_DB}, {LevelStageConstants.MAX_CAP_DB}] dBFS"
+    )
+    MSG_INVALID_SMOOTH: str = (
+        f"Smoothing duration must be a finite number in [{MIN_SMOOTH_MS}, {MAX_SMOOTH_MS}] ms"
+    )
     MSG_INVALID_BOOL: str = "Boolean parameter expected"
 

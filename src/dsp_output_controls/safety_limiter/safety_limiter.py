@@ -73,7 +73,7 @@ class SafetyLimiter(ILevelStage):
 
     @staticmethod
     def s_ParseCeilingDb(value: object) -> ServiceResult[float]:
-        """Validate ceiling_db within [-12.0, 0.0]."""
+        """Validate ceiling_db within the allowed range."""
         try:
             return Limiter_Parse_Ceiling(value)
         except Exception as exc:
@@ -83,7 +83,7 @@ class SafetyLimiter(ILevelStage):
 
     @staticmethod
     def s_ParseReleaseMs(value: object) -> ServiceResult[float]:
-        """Validate release_ms within [10.0, 500.0]."""
+        """Validate release_ms within the allowed range."""
         try:
             return Limiter_Parse_Release(value)
         except Exception as exc:
@@ -93,7 +93,7 @@ class SafetyLimiter(ILevelStage):
 
     @staticmethod
     def s_ParseLookaheadMs(value: object) -> ServiceResult[float]:
-        """Validate lookahead_ms within [0.5, 5.0]."""
+        """Validate lookahead_ms within the allowed range."""
         try:
             return Limiter_Parse_Lookahead(value)
         except Exception as exc:
@@ -103,7 +103,7 @@ class SafetyLimiter(ILevelStage):
 
     @staticmethod
     def s_ParseHoldMs(value: object) -> ServiceResult[float]:
-        """Validate hold_ms within [0.0, 5.0]."""
+        """Validate hold_ms within the allowed range."""
         try:
             return Limiter_Parse_Hold(value)
         except Exception as exc:
@@ -127,7 +127,7 @@ class SafetyLimiter(ILevelStage):
             pass
 
     def m_set_ceiling_db(self, value: object) -> ServiceResult[float]:
-        """Validate and set ceiling target in dB within [-12.0, 0.0]."""
+        """Validate and set ceiling target in dB within the allowed range."""
         try:
             parsed = self.s_ParseCeilingDb(value)
             ceiling_db = parsed.m_get_data()
