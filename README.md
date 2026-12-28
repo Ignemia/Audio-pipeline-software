@@ -66,20 +66,20 @@ They are examples, not a limit. Their full stories, and what is still missing fo
 Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 
 ### Audio engine
-- ✅ Mono float32 path at the device rate (48 kHz default), lock-free SPSC ring buffers, streaming resampler, buffer sizes 64–1024 samples with per-node latency telemetry.
+- ✅ Mono float32 path at the device rate (48 kHz default), lock-free SPSC ring buffers, streaming resampler, buffer sizes 64–8192 samples with per-node latency telemetry.
 - ✅ Device discovery (`GET /api/devices`) that prefers a real, non-virtual microphone on a fresh install.
-- ✅ The engine starts with the server, so outputs get audio immediately.
+- ✅ The engine starts with the server, so outputs get audio immediately; a microphone that opens but does not start is reported as a failed start.
 - ✅ Server-side output routing: the master output streams into an existing virtual input (VB-Audio CABLE, VoiceMeeter, Sonar Microphone, Steam Streaming Microphone, …) with drift-corrected resampling, plus an optional server-side monitor on a hardware device (Task 21-002A).
 - ✅ In-browser monitor with output device selection (`setSinkId`, Task 6-004).
 - ✅ Microphone unplug and replug recovery: the engine notices a lost mic and reopens it by name when it comes back, without restarting the app (`KD-017`).
 
-### DSP nodes (default chain `input → gate → aec → hpf → speech_gate → eq → limiter → comp → output`, fully rewirable)
+### DSP nodes (default chain `input → gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`, fully rewirable)
 - ✅ **Mic Input / Virtual Output conditioning** (M09): 5 Hz DC blocker, smoothed ±24 dB trim/gain, polarity invert, `outputCap` safety ceiling with clip/cap LEDs.
-- ✅ **Speaker echo cancellation and room dereverb** (M09, M11.2): `ctypes` WASAPI loopback reference, GCC-PHAT delay search, dual-filter PBFDAF echo canceller, shared-STFT Wiener post-filter and late-reverb suppressor (Windows).
+- ✅ **Speaker echo cancellation and room dereverb** (M09, M11.2): `ctypes` WASAPI loopback reference, GCC-PHAT delay search, dual-filter PBFDAF echo canceller, shared-STFT Wiener post-filter and late-reverb suppressor (Windows). A lost speaker capture is reopened by itself.
 - ✅ **High-pass filter** (M10): 6/12/18/24 dB/oct Butterworth and variable-Q RBJ, click-free coefficient ramp and slope crossfade.
 - ✅ **Noise gate** (M11): Basic macro and Advanced 5-state hysteresis/hold gate, idle-room calibration, 0–50 ms lookahead.
 - ✅ **Peak limiter and compressor** (M12): "boost whispers, limit yells" leveler, soft-knee compressor, lookahead true-peak limiter.
-- ✅ **Neural speech gate** (M13): Silero v5 ONNX (heuristic fallback) on an async worker, minimum voice level, close delay, onset protection, 20–4000 ms lookahead. The model is downloaded on request from the panel (hash-verified), never bundled.
+- ✅ **Neural speech gate** (M13): Silero v5 ONNX (heuristic fallback) on an async worker, minimum voice level, close delay, onset protection, 20–4000 ms lookahead. The model is downloaded by setup or on request from the panel (hash-verified), never bundled.
 - ✅ **Push-to-talk hook** (M13): multi-client SSE stream `GET /api/hooks/vad/stream` with a fail-safe release, plus `/api/hooks/vad/status` and a test endpoint.
 - ✅ **AI Denoise** (M16): DPDFNet on the processor, FastEnhancer on any graphics card or an NPU, Inworld on NVIDIA cards in its own process. Models are downloaded by setup or on request (hash-verified), never bundled.
 - 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped and the backend cannot be selected yet.
@@ -92,7 +92,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ Vue 3 + Vite + TypeScript + Stylus node-graph canvas: drag-and-drop nodes, adaptive pin docking, Bezier patch cables, Basic/Advanced popups for every node.
 - ✅ Click-to-audition: input, output, single-node solo and shift-click multi-node chains with 5 ms crossfades.
 - ✅ Dual-track A/B recorder (raw vs. processed), compared side by side on the **Compare** tab.
-- ✅ Live meters (peak/RMS, gain reduction, gate state, speech probability) polled from `/api/telemetry/snapshot`.
+- ✅ Live meters (peak/RMS, gain reduction, gate state, speech probability) streamed from `/api/telemetry/stream`, with `/api/telemetry/snapshot` polling as fallback.
 - ✅ Settings persistence (atomic `settings.json`, schema migration, export/import) and an isolated `--test-env` mode. Filters that are not implemented yet are locked in every mode.
 
 ### Documentation deck (`frontend/docs-deck/` → `docs/plans/`)
@@ -108,7 +108,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
         ▼                                             ▼
  [Audio In Callback] ─(lock-free SPSC)─► [DSP Worker: AudioPipelineService over the DAG]
                                            input → gate → aec → hpf → speech_gate
-                                           → limiter → comp → output   (user-rewirable)
+                                           → denoise → eq → limiter → comp → output   (user-rewirable)
         ┌───────────────────────────────────────┼──────────────────────────────┐
         ▼ telemetry snapshots                    ▼ SPSC + drift-corrected ASRC   ▼ PCM stream
  [HTTP control server + Vue webapp]     [Virtual input, e.g. CABLE Input]  [Browser monitor]
@@ -132,7 +132,7 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 | [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) | Research grounding (DOIs/URLs) required before any DSP stage is planned |
 | [`docs/plans/`](./docs/plans/) | Plan documents per milestone/task (as-built and in-review); deck data in `docs/deck_data/plans/` |
 | [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC32) and the `--test-env` guide |
-| [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-067`) and deferred improvements |
+| [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-078`) and deferred improvements |
 | [`BACKLOG.md`](./BACKLOG.md) | Finished work whose manual hardware tests were deferred; report bugs in it as GitHub issues |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Change history |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Setup, quality gates, test-writing rules, commit signing |
@@ -162,7 +162,7 @@ On the first start, `run.ps1` / `run.sh` calls `setup.ps1` / `setup.sh` for you.
 4. It downloads and hash-checks the models that are missing, about 31 MB: the Silero speech detector and the AI Denoise models (DPDFNet-2 and -8, FastEnhancer-S and -M), each with its licence text.
 5. It confirms that onnxruntime can load the speech model. On Windows it first installs the Visual C++ runtime that onnxruntime needs if it is missing, using winget. Windows may ask for admin rights.
 
-Without the speech model the speech gate falls back to a loudness heuristic, which lets keyboard clicks and finger snaps through. If only an AI Denoise model cannot be downloaded, setup warns and finishes; run it again or download the model in the app. A first run downloads about 115 MB in all. Setup is safe to repeat: verified models are kept. A `.venv` that is a link to another folder is never deleted or rebuilt. The Inworld and Intel NPU extras are not installed by setup (see the table below). Run `.\setup.ps1 --dev` to also install the test and lint tools, or `.\setup.ps1 --rebuild` to recreate `.venv`.
+Without the speech model the speech gate falls back to a loudness heuristic, which lets keyboard clicks and finger snaps through. If only an AI Denoise model cannot be downloaded, setup warns and finishes; run it again or download the model in the app. A first run downloads about 115 MB in all. Setup is safe to repeat: verified models are kept. A `.venv` that is a link to another folder is never deleted or rebuilt. The Inworld and Intel NPU extras are not installed by setup (see the table below). Run `.\setup.ps1 --dev` to also install the test and lint tools and switch on the commit hook, or `.\setup.ps1 --rebuild` to recreate `.venv`.
 
 If Windows PowerShell blocks scripts, allow them once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or run `powershell -ExecutionPolicy Bypass -File .\run.ps1 --test-env`.
 
@@ -179,7 +179,7 @@ The server runs in the background. Its console output goes to the git-ignored `.
 | `.\run.ps1 install-npu` / `remove-npu` | Optional, not tried yet: lets noise removal use an Intel NPU (Core Ultra 200 or newer, Windows 11 24H2), or goes back to the normal packages. Stop the server first. |
 | `.\run.ps1 status` / `logs [--follow]` | `status` shows the URL, the flags and the speech-gate backend, which should be `silero_onnx (model_loaded: true)`. |
 
-Options: `--port N`, `--setup` (always run setup first), and any `main.py` flag such as `--dev`, `--telemetry`, `--no-persist`, `--config-dir <dir>` or `--debug-dir <dir>`. Use the same commands with `./run.sh` on Linux/macOS. On Windows, `stop` terminates the process, so the runtime log can lose its last 10 s. `run.sh` sends SIGINT first, which allows a clean shutdown.
+Options: `--port N`, `--setup` (always run setup first), and any `main.py` flag such as `--dev`, `--telemetry`, `--no-persist`, `--config-dir <dir>` or `--debug-dir <dir>`. A mistyped command or setup option is refused with the list of valid ones. Use the same commands with `./run.sh` on Linux/macOS; on Windows the `.sh` scripts stop and point to the PowerShell ones. On Windows, `stop` terminates the process, so the runtime log can lose its last 10 s. `run.sh` sends SIGINT first, which allows a clean shutdown.
 
 ### Where your settings are kept
 | System | Folder |
@@ -229,9 +229,9 @@ docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-t
 Every change must pass with 0 errors and 0 warnings:
 ```powershell
 ruff check .
-pyrefly check --enabled-ignores pyre .
+pyrefly check .
 pytest tests/architecture/ -q     # one class per file, naming, return types, layering, line limits
-pytest -q                         # unit, golden vectors, smoke, integration, API (867 passed / 6 skipped, 2026-12-10)
+pytest -q                         # unit, golden vectors, smoke, integration, API
 python tools/docs_extractor/__init__.py --verify   # docs deck in sync with the code
 npm --prefix frontend run check:standards; npm --prefix frontend run typecheck; npm --prefix frontend test; npm --prefix frontend run build
 ```
