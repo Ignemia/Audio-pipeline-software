@@ -72,7 +72,12 @@ class RuntimeLogFileWriter:
             pass
 
     def m_write_batch(self, text: str) -> ServiceResult[int]:
-        """Append the batch (entry-aligned rotation), flush and fsync; bytes written."""
+        """Append the batch (entry-aligned rotation), flush and fsync.
+
+        The result's data is the number of entries now on disk, also when a later part of the
+        batch failed: those must not be written again.
+        """
+        written = 0
         try:
             path = self.__m_path
             if not text:
@@ -80,37 +85,46 @@ class RuntimeLogFileWriter:
             self.__m_dir.mkdir(parents=True, exist_ok=True)
             size = path.stat().st_size if path.exists() else 0
             pending: list[bytes] = []
-            total = 0
             for entry in self.__RE_ENTRY_START.split(text):
                 data = entry.encode("utf-8", errors="replace")
                 if size > 0 and size + len(data) > self.__m_max_bytes:
-                    self.__m_flush_pending(path, pending)
+                    written += self.__m_flush_pending(path, pending)
                     pending = []
                     self.__m_rotate(path)
                     size = 0
                 pending.append(data)
                 size += len(data)
-                total += len(data)
-            self.__m_flush_pending(path, pending)
-            self.__m_written = True
-            return ServiceResult.s_Ok(total)
+            written += self.__m_flush_pending(path, pending)
+            return ServiceResult.s_Ok(written)
         except OSError as exc:
-            return ServiceResult.s_Err(f"Runtime log write failed: {exc}", code=StatusCode.ERROR)
+            return ServiceResult.s_Err(
+                f"Runtime log write failed: {exc}", StatusCode.ERROR, written
+            )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Runtime log write failed: {exc}")
+            return ServiceResult.s_Err(f"Runtime log write failed: {exc}", data=written)
         finally:
             pass
 
-    def __m_flush_pending(self, path: Path, pending: list[bytes]) -> bool:
-        """Append the pending entries to the file and fsync."""
+    def __m_flush_pending(self, path: Path, pending: list[bytes]) -> int:
+        """Append the pending entries and fsync; return how many they were.
+
+        A failed append is cut off again, so no torn line or half-written group stays.
+        """
         try:
             if not pending:
-                return True
-            with path.open("ab") as handle:
-                handle.write(b"".join(pending))
-                handle.flush()
-                os.fsync(handle.fileno())
-            return True
+                return 0
+            size_before = path.stat().st_size if path.exists() else 0
+            try:
+                with path.open("ab") as handle:
+                    handle.write(b"".join(pending))
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            except OSError:
+                if path.exists():
+                    os.truncate(path, size_before)
+                raise
+            self.__m_written = True
+            return len(pending)
         except OSError as exc:
             raise OSError(f"cannot append runtime log {path}: {exc}") from exc
         finally:

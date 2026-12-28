@@ -1,7 +1,7 @@
 """Standard logging text layout for runtime log entries."""
 
 import datetime
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.runtime_log_record import RuntimeLogRecord
@@ -28,6 +28,22 @@ class RuntimeLogFormatter:
             pass
 
     @staticmethod
+    def c_FormatFields(fields: Mapping[str, object]) -> str:
+        """Return ' | key=value ...'; a value that cannot be rendered is left out."""
+        try:
+            pairs: list[str] = []
+            for key, value in fields.items():
+                try:
+                    pairs.append(f"{key}={RuntimeLogFormatter.c_Clip(repr(value))}")
+                except Exception:
+                    continue  # the entry matters more than one of its fields
+            return f" | {' '.join(pairs)}" if pairs else ""
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    @staticmethod
     def c_FormatTime(wall_ns: int) -> str:
         """Return local 'YYYY-MM-DD HH:MM:SS.mmm+hhmm' (with the UTC offset) for an epoch time."""
         try:
@@ -46,13 +62,7 @@ class RuntimeLogFormatter:
         try:
             message = RuntimeLogFormatter.c_Clip(record.m_get_message())
             message = message.replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n")
-            fields_text = ""
-            fields = record.m_get_fields()
-            if fields:
-                pairs = " ".join(
-                    f"{k}={RuntimeLogFormatter.c_Clip(repr(v))}" for k, v in fields.items()
-                )
-                fields_text = f" | {pairs}"
+            fields_text = RuntimeLogFormatter.c_FormatFields(record.m_get_fields())
             header = (
                 f"{RuntimeLogFormatter.c_FormatTime(record.m_get_wall_ns())} "
                 f"{record.m_get_severity().name:<8} [{record.m_get_thread_name()}] "

@@ -1,6 +1,7 @@
 """Unit tests for RuntimeLogFormatter (standard logging text layout)."""
 
 import re
+from unittest.mock import MagicMock
 
 from src.diagnostics import (
     RuntimeEventCategory,
@@ -39,6 +40,28 @@ class TestRuntimeLogFormatter:
             assert lines[1] == '      File "a.py", line 1, in f'
             assert lines[2] == "        x = 1"
             assert text.endswith("\n")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_field_that_cannot_be_rendered_is_left_out(self) -> None:
+        """The entry is written with its other fields instead of disappearing."""
+        try:
+            unprintable = MagicMock()
+            unprintable.__repr__ = MagicMock(side_effect=RuntimeError("no text form"))
+            buf = RuntimeLogBuffer()
+            buf.m_append(
+                RuntimeLogSeverity.ERROR,
+                RuntimeEventCategory.NODE,
+                "t",
+                "m:1 f",
+                "boom",
+                {"bad": unprintable, "count": 3},
+                (),
+            )
+            text = RuntimeLogFormatter.s_FormatBatch(buf.m_begin_drain())
+            assert text.rstrip("\n").endswith("boom | count=3")
         except Exception:
             raise
         finally:

@@ -76,6 +76,22 @@ class TestRuntimeLogBuffer:
         finally:
             pass
 
+    def test_partly_written_batch_is_not_written_again(self) -> None:
+        """Only the records that did not reach the file come back with the next sync."""
+        try:
+            log_buffer = RuntimeLogBuffer()
+            self.c_Add(log_buffer, RuntimeLogSeverity.INFO, "first")
+            self.c_Add(log_buffer, RuntimeLogSeverity.INFO, "second")
+            log_buffer.m_begin_drain()
+            self.c_Add(log_buffer, RuntimeLogSeverity.INFO, "third")
+            assert log_buffer.m_end_drain(False, 1) == 1
+            retry = log_buffer.m_begin_drain()
+            assert [record.m_get_message() for record in retry] == ["second", "third"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_capacity_drops_non_errors_only(self) -> None:
         """At capacity DEBUG/INFO/WARNING are dropped and counted; ERROR/CRITICAL still accepted."""
         try:

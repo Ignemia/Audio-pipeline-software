@@ -14,8 +14,9 @@ class RuntimeLogBuffer:
     """Main list plus a temporary staging list behind one short lock.
 
     While a batch is being written (m_begin_drain .. m_end_drain) new records go to staging. On
-    success the written records are cleared and staging becomes the main list; on failure the batch
-    is kept in front of staging for the next sync. Batches are sorted by time added.
+    success the written records are cleared and staging becomes the main list; on failure the
+    records that did not reach the file are kept in front of staging for the next sync. Batches are
+    sorted by time added.
     """
 
     __KEEP_AT_CAPACITY: frozenset[RuntimeLogSeverity] = frozenset(
@@ -38,6 +39,7 @@ class RuntimeLogBuffer:
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_main: list[RuntimeLogRecord] = []
             self.__m_staging: list[RuntimeLogRecord] = []
+            self.__m_batch: list[RuntimeLogRecord] = []  # what is being written, in order
             self.__m_writing: bool = False
             self.__m_seq: int = 0
             self.__m_dropped: int = 0
@@ -108,14 +110,19 @@ class RuntimeLogBuffer:
         try:
             with self.__m_lock:
                 self.__m_writing = True
-                return sorted(self.__m_main, key=lambda r: r.m_sort_key())
+                self.__m_batch = sorted(self.__m_main, key=lambda r: r.m_sort_key())
+                return list(self.__m_batch)
         except Exception:
             return []
         finally:
             pass
 
-    def m_end_drain(self, written_ok: bool) -> int:
-        """Finish a write: clear the written records (staging becomes main) or keep them."""
+    def m_end_drain(self, written_ok: bool, written_count: int = 0) -> int:
+        """Finish a write and clear what reached the file; return how many records that were.
+
+        After a failed write ``written_count`` says how many leading records of the batch are
+        on disk already; the rest stays.
+        """
         try:
             with self.__m_lock:
                 cleared = 0
@@ -123,7 +130,9 @@ class RuntimeLogBuffer:
                     cleared = len(self.__m_main)
                     self.__m_main = self.__m_staging
                 else:
-                    self.__m_main = self.__m_main + self.__m_staging
+                    cleared = min(max(0, written_count), len(self.__m_batch))
+                    self.__m_main = self.__m_batch[cleared:] + self.__m_staging
+                self.__m_batch = []
                 self.__m_staging = []
                 self.__m_writing = False
                 return cleared

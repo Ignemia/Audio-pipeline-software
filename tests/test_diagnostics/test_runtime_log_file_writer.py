@@ -1,6 +1,9 @@
 """Unit tests for RuntimeLogFileWriter (lazy file creation and size rotation)."""
 
+import os
 from pathlib import Path
+
+import pytest
 
 from src.diagnostics import RuntimeLogFileWriter
 
@@ -27,6 +30,37 @@ class TestRuntimeLogFileWriter:
                 assert p.stat().st_size <= 4096
             current = writer.m_get_path()
             assert current is not None and current.name == "run-20261210-120000.log"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_half_failed_batch_says_what_is_on_disk(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The second file fails to sync: one entry is written, nothing torn is left behind."""
+        synced: list[int] = []
+
+        def sync_once(_handle: int) -> bool:
+            """Succeed the first time, then the disk is full."""
+            try:
+                if synced:
+                    raise OSError("disk full")
+                synced.append(_handle)
+                return True
+            except OSError:
+                raise
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(os, "fsync", sync_once)
+            writer = RuntimeLogFileWriter(tmp_path, "s", max_bytes=1024, backup_count=2)
+            entries = "".join(f"{letter * 700}\n" for letter in "ab")
+            res = writer.m_write_batch(entries)
+            assert res.m_is_err() and res.m_get_data() == 1
+            assert (tmp_path / "run-s.log").read_bytes() == b""
+            assert (tmp_path / "run-s.log.1").read_bytes() == b"a" * 700 + b"\n"
         except Exception:
             raise
         finally:

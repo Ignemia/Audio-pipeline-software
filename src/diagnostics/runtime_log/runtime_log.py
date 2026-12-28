@@ -306,7 +306,7 @@ class RuntimeLog:
                     buffer.m_end_drain(True)
                     return ServiceResult.s_Ok(0)
                 res = writer.m_write_batch(RuntimeLogFormatter.s_FormatBatch(batch))
-                buffer.m_end_drain(res.m_is_ok())
+                buffer.m_end_drain(res.m_is_ok(), res.m_get_data() or 0)
                 if res.m_is_err():
                     return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.ERROR)
                 RuntimeLog.__c_last_flush_utc = datetime.now(UTC).isoformat(timespec="seconds")
