@@ -91,6 +91,23 @@ class TestFilesAndCommands:
         finally:
             pass
 
+    def test_atomic_write_leaves_no_file_when_interrupted(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A write stopped by something else than an OSError cleans up and passes it on."""
+        try:
+            path = tmp_path / "a.bin"
+            path.write_bytes(PAYLOAD)
+            monkeypatch.setattr(os, "fsync", Mock(side_effect=MemoryError("too large")))
+            with pytest.raises(MemoryError):
+                AtomicFileWriter.s_Write(path, b"never")
+            assert path.read_bytes() == PAYLOAD
+            assert [item.name for item in tmp_path.iterdir()] == ["a.bin"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def c_Refuse(source: Any, target: Any) -> bool:
         """Stand in for os.replace on a locked file."""

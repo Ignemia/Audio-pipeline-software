@@ -35,9 +35,12 @@ class AtomicFileWriter:
     def s_Write(target: str | Path, payload: bytes, temp: Path | None = None) -> bool:
         """Create the folder and write payload; raises OSError and leaves the old file on failure.
 
+        Whatever stops the write, also Ctrl+C or a lack of memory, the file beside the target goes.
+
         temp names the file beside the target; without it the name is unique.
         """
         staging = temp
+        written: bool = False
         try:
             path = Path(target)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -51,13 +54,13 @@ class AtomicFileWriter:
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
-            return AtomicFileWriter.s_Replace(staging, path)
+            written = AtomicFileWriter.s_Replace(staging, path)
+            return written
         except OSError:
-            if staging is not None:
-                AtomicFileWriter.s_Remove(staging)
             raise
         finally:
-            pass
+            if not written and staging is not None:
+                AtomicFileWriter.s_Remove(staging)
 
     @staticmethod
     def s_Remove(path: Path) -> bool:
