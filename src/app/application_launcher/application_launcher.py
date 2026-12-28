@@ -401,14 +401,15 @@ class ApplicationLauncher:
                 print(f"[{AppMetadata.NAME}] {start_res.m_get_message()}")
                 url = self.__m_http_server.m_get_server_url()
                 print(
-                    f"[{AppMetadata.NAME}] Open Workstation: {url}/"
-                    f"  |  Compare recordings: {url}/{LauncherConstants.COMPARE_PAGE_HASH}"
+                    f"[{AppMetadata.NAME}] {LauncherConstants.MSG_OPEN_WORKSTATION}: {url}/"
+                    f"  |  {LauncherConstants.MSG_COMPARE_RECORDINGS}: "
+                    f"{url}/{LauncherConstants.COMPARE_PAGE_HASH}"
                 )
 
             self.__m_running = True
-            return ServiceResult.s_Ok(True, "Application successfully started")
+            return ServiceResult.s_Ok(True, LauncherConstants.MSG_STARTED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Application startup failed: {exc}", data=False)
+            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
         finally:
             pass
 
@@ -430,16 +431,17 @@ class ApplicationLauncher:
                 stop_res = self.__m_http_server.m_stop()
                 print(f"[{AppMetadata.NAME}] {stop_res.m_get_message()}")
             self.__m_state_store.m_shutdown()
-            return stop_res or ServiceResult.s_Ok(True, "Application stopped cleanly")
+            return stop_res or ServiceResult.s_Ok(True, LauncherConstants.MSG_STOPPED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Application stop error: {exc}", data=False)
+            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
         finally:
             self.__m_diagnostics.m_stop()
 
     def m_signal_handler(self, signum: int, _frame: object) -> bool:
         """Handle POSIX/Windows interrupt signal by stopping cleanly."""
         try:
-            print(f"\n[{AppMetadata.NAME}] Signal {signum} received, shutting down...")
+            notice = LauncherConstants.MSG_SIGNAL.format(signum=signum)
+            print(f"\n[{AppMetadata.NAME}] {notice}")
             self.m_stop()
             return True
         except Exception:
@@ -453,7 +455,8 @@ class ApplicationLauncher:
             start_res = self.m_start()
             if start_res.m_is_err():
                 print(
-                    f"[{AppMetadata.NAME}] Startup error: {start_res.m_get_message()}",
+                    f"[{AppMetadata.NAME}] {LauncherConstants.MSG_STARTUP_ERR}: "
+                    f"{start_res.m_get_message()}",
                     file=sys.stderr,
                 )
                 return 1
@@ -462,15 +465,11 @@ class ApplicationLauncher:
             signal.signal(signal.SIGTERM, self.m_signal_handler)  # type: ignore[arg-type]
 
             if self.__m_options.m_is_headless():
-                print(
-                    f"[{AppMetadata.NAME}] Running in headless daemon mode "
-                    f"({LauncherConstants.FLAG_NO_GUI}). "
-                    "Press Ctrl+C to terminate."
-                )
+                print(f"[{AppMetadata.NAME}] {LauncherConstants.MSG_HEADLESS}")
 
             try:
                 while self.__m_running:
-                    time.sleep(0.1)
+                    time.sleep(LauncherConstants.MAIN_LOOP_WAIT_S)
             except KeyboardInterrupt:
                 self.m_stop()
 

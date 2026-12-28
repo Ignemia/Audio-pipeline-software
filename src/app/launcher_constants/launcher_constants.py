@@ -45,3 +45,31 @@ class LauncherConstants:
     MSG_SETTINGS_STORAGE: str = "Settings storage"
     MSG_ENV_MODE: str = "Environment mode"
     MSG_ENGINE_START_ERR: str = "Audio engine did not start"
+    MSG_OPEN_WORKSTATION: str = "Open Workstation"
+    MSG_COMPARE_RECORDINGS: str = "Compare recordings"
+    MSG_STARTED: str = "Application successfully started"
+    MSG_STARTUP_FAILED: str = "Application startup failed"
+    MSG_STOPPED: str = "Application stopped cleanly"
+    MSG_STOP_ERR: str = "Application stop error"
+    MSG_SIGNAL: str = "Signal {signum} received, shutting down..."
+    MSG_STARTUP_ERR: str = "Startup error"
+    MSG_HEADLESS: str = (
+        f"Running in headless daemon mode ({FLAG_NO_GUI}). Press Ctrl+C to terminate."
+    )
+    MSG_NOT_INSTALLED: str = "not installed"
+    MSG_TELEMETRY_WORK: str = (
+        "  - adds work to the audio path while a capture is armed (copies tapped nodes)"
+    )
+    MSG_TELEMETRY_DISK: str = (
+        "  - writes your voice and room audio UNENCRYPTED to disk, up to {limit_mb} MB"
+    )
+    MSG_TELEMETRY_DIR: str = "  - output directory: {root}"
+    MSG_TELEMETRY_SCOPE: str = (
+        "  - development machines only; never use during a live broadcast or call"
+    )
+    MSG_WILDCARD_HOSTS: str = (
+        "Bound to all interfaces: the live telemetry stream and /api/debug accept only the Host "
+        "names {hosts} (pass " + FLAG_HTTP_HOST + " <ip> to allow one more)."
+    )
+    MSG_DEV_LOG: str = "Runtime log (--dev, every severity): {logs_dir}"
+    MAIN_LOOP_WAIT_S: float = 0.1

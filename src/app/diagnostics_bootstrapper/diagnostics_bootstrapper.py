@@ -117,7 +117,7 @@ class DiagnosticsBootstrapper:
                 try:
                     versions[name] = importlib.metadata.version(name)
                 except importlib.metadata.PackageNotFoundError:
-                    versions[name] = "not installed"
+                    versions[name] = LauncherConstants.MSG_NOT_INSTALLED
             return versions
         except Exception:
             return {}
@@ -132,7 +132,9 @@ class DiagnosticsBootstrapper:
             path = RuntimeLog.s_GetLogPath()
             if path is None:
                 return []
-            res = RuntimeLogTailReader.s_ReadWindow(path, start_wall_ns, end_wall_ns, 500)
+            res = RuntimeLogTailReader.s_ReadWindow(
+                path, start_wall_ns, end_wall_ns, DiagnosticsConstants.CAPTURE_LOG_MAX_ENTRIES
+            )
             return res.m_get_data() or []
         except Exception:
             return []
@@ -148,10 +150,10 @@ class DiagnosticsBootstrapper:
             lines = (
                 bar,
                 f"[{AppMetadata.NAME}] --telemetry: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
-                "  - adds work to the audio path while a capture is armed (copies tapped nodes)",
-                f"  - writes your voice and room audio UNENCRYPTED to disk, up to {limit_mb} MB",
-                f"  - output directory: {root}",
-                "  - development machines only; never use during a live broadcast or call",
+                LauncherConstants.MSG_TELEMETRY_WORK,
+                LauncherConstants.MSG_TELEMETRY_DISK.format(limit_mb=limit_mb),
+                LauncherConstants.MSG_TELEMETRY_DIR.format(root=root),
+                LauncherConstants.MSG_TELEMETRY_SCOPE,
                 bar,
             )
             sys.stderr.write("\n".join(lines) + "\n")
@@ -258,16 +260,13 @@ class DiagnosticsBootstrapper:
                 libraries=self.c_LibraryVersions(),
             )
             if self.__m_options.m_get_http_host() in HostOriginGuard.WILDCARD_HOSTS:
-                print(
-                    f"[{AppMetadata.NAME}] Bound to all interfaces: the live telemetry stream and "
-                    f"/api/debug accept only the Host names {', '.join(self.__m_allowed_hosts)} "
-                    f"(pass {LauncherConstants.FLAG_HTTP_HOST} <ip> to allow one more)."
-                )
+                hosts = ", ".join(self.__m_allowed_hosts)
+                notice = LauncherConstants.MSG_WILDCARD_HOSTS.format(hosts=hosts)
+                print(f"[{AppMetadata.NAME}] {notice}")
             if self.__m_diag.m_is_dev_enabled():
-                print(
-                    f"[{AppMetadata.NAME}] Runtime log (--dev, every severity): "
-                    f"{self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR}"
-                )
+                logs_dir = self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR
+                notice = LauncherConstants.MSG_DEV_LOG.format(logs_dir=logs_dir)
+                print(f"[{AppMetadata.NAME}] {notice}")
             self.__m_started = True
             return True
         except Exception:

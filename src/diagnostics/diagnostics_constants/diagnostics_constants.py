@@ -52,6 +52,7 @@ class DiagnosticsConstants:
     CAPTURE_TIMEOUT_MARGIN_S: float = 5.0
     CAPTURE_POLL_S: float = 0.05
     CAPTURE_LOG_PREROLL_S: float = 30.0
+    CAPTURE_LOG_MAX_ENTRIES: int = 500
     GC_PAUSE_WARN_MS: float = 2.0
     CPU_WARN_PCT: float = 90.0
     SAMPLES_MAX_TOTAL_BYTES: int = 524_288_000
