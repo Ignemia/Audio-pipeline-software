@@ -3,7 +3,7 @@
   "milestone_id": "m15",
   "task_id": "15-001",
   "version": "1.1",
-  "status": "implementing",
+  "status": "done",
   "title": "Live Spectrum",
   "summary": "The real voice before and after the equalizer, drawn behind its curve.",
   "source_md": "docs/plans/m15_live_spectrum_plan.md",

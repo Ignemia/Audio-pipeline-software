@@ -3,7 +3,7 @@
   "milestone_id": "m16",
   "task_id": "16-003",
   "version": "1.3",
-  "status": "implementing",
+  "status": "done",
   "title": "AI Denoise node, DSP, GPU priority and game warning",
   "summary": "One engine chosen at startup and kept loaded, DPDFNet through DirectML or the Inworld process, delay-aligned mixing, GPU scheduling priority, restart on model change, a warning when a game starts, and the final documentation.",
   "source_md": "docs/plans/m16_ai_denoise_plan.md",

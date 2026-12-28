@@ -3,7 +3,7 @@
   "milestone_id": "m16",
   "task_id": "16-005",
   "version": "2.3",
-  "status": "implementing",
+  "status": "done",
   "title": "Sleep while the speech gate is closed",
   "summary": "When a speech gate comes before AI Denoise and closes to silence, the last words are played out, all buffers and the model's memory are cleared, and no work is done until the gate opens.",
   "source_md": "docs/plans/m16_people_first_denoise_plan.md",

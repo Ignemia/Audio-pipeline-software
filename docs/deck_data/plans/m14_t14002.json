@@ -3,7 +3,7 @@
   "milestone_id": "m14",
   "task_id": "14-002",
   "version": "1.1",
-  "status": "implementing",
+  "status": "done",
   "title": "Voice Presets",
   "summary": "Ready-made voice curves with a pitch configuration, own presets and hiding.",
   "source_md": "docs/plans/m14_002_voice_presets_plan.md",

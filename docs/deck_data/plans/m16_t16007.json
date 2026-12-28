@@ -3,7 +3,7 @@
   "milestone_id": "m16",
   "task_id": "16-007",
   "version": "2.3",
-  "status": "implementing",
+  "status": "done",
   "title": "Graphics cards and NPUs",
   "summary": "FastEnhancer (S, M) instead of DPDFNet on every graphics card and on the Intel NPU, Inworld on a chosen second NVIDIA card and on Mac graphics.",
   "source_md": "docs/plans/m16_people_first_denoise_plan.md",
