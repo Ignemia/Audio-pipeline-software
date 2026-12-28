@@ -1,4 +1,4 @@
-"""dB/linear conversion, time-constant conversion, and zero-allocation sanitizing."""
+"""dB/linear conversion, time-constant conversion, and NaN/Inf sanitizing."""
 
 import math
 

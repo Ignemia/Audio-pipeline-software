@@ -202,7 +202,7 @@ class AudioHopFramer:
             pass
 
     def m_push_output_hop(self, src_out: np.ndarray) -> int:
-        """Push exact hop_size processed samples into the output FIFO."""
+        """Push up to hop_size processed samples into the output FIFO (fewer when it is full)."""
         try:
             if src_out is None:
                 return 0

@@ -96,7 +96,7 @@ class MelFilterbank:
             pass
 
     def m_get_band_count(self) -> int:
-        """Return the number of mel bands (64)."""
+        """Return the number of mel bands."""
         try:
             return self.__m_n_mels
         except Exception:
@@ -105,7 +105,7 @@ class MelFilterbank:
             pass
 
     def m_get_frame_length(self) -> int:
-        """Return the analysis frame length in samples (512)."""
+        """Return the analysis frame length in samples."""
         try:
             return self.__m_n_fft
         except Exception:

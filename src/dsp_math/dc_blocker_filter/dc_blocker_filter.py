@@ -11,7 +11,7 @@ from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 
 
 class DcBlockerFilter:
-    """Reusable 1st-order Smith 5 Hz DC blocker maintaining float64 IIR state."""
+    """Reusable 1st-order Smith DC blocker maintaining float64 IIR state."""
 
     def __init__(
         self,

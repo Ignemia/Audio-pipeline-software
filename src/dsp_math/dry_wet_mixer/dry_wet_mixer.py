@@ -179,7 +179,7 @@ class DryWetMixer:
         out: np.ndarray,
         sample_count: int,
     ) -> bool:
-        """Write n samples; only the first wet_valid samples of wet exist."""
+        """Write sample_count samples; only the first wet_valid samples of wet exist."""
         try:
             self.__m_ensure(sample_count)
             valid = max(0, min(wet_valid, sample_count))

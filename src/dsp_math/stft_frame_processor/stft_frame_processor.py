@@ -9,7 +9,7 @@ from src.dsp_math.window_factory import WindowFactory
 
 
 class StftFrameProcessor:
-    """Pre-allocated 512-pt sqrt-Hann STFT analyzer and 75%-overlap COLA synthesizer."""
+    """Pre-allocated STFT analyzer and COLA synthesizer; the caller picks size and window."""
 
     def __init__(
         self,

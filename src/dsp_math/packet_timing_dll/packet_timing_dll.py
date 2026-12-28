@@ -78,7 +78,7 @@ class PacketTimingDll:
             pass
 
     def m_reset_phase(self, timestamp_s: float) -> bool:
-        """Re-anchor DLL phase cleanly onto timestamp_s while keeping period model safe."""
+        """Re-anchor DLL phase cleanly onto timestamp_s and reset the period to nominal."""
         try:
             ts = float(timestamp_s)
             self.__m_e2 = max(ClockDriftConstants.DLL_MIN_PERIOD_S, self.__m_nominal_period_s)

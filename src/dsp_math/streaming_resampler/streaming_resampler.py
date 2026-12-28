@@ -103,7 +103,7 @@ class StreamingResampler:
             pass
 
     def m_is_identity(self) -> bool:
-        """Return True when source and destination rates match (zero-copy bypass)."""
+        """Return True when source and destination rates match (no resampling needed)."""
         try:
             return self.__m_is_identity
         except Exception:
