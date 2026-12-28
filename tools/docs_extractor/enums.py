@@ -3,6 +3,14 @@
 from enum import StrEnum
 
 
+class MilestoneStatus(StrEnum):
+    """How far a milestone of the roadmap is."""
+
+    DONE = "done"
+    IN_PROGRESS = "in_progress"
+    PENDING = "pending"
+
+
 class PlanStatus(StrEnum):
     """Where a plan document stands."""
 

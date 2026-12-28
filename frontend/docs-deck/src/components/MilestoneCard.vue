@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { RaPillBadge, type PillTone } from '@shared/index';
+import { RaPillBadge } from '@shared/index';
 import { encodeNavHash } from '../composables/useDeckRouter';
 import type { MilestoneDetail } from '../types/deck';
 import DeckProgressBar from './DeckProgressBar.vue';
 import RichText from './RichText.vue';
 import { milestoneProgress } from './milestoneProgress';
+import { MILESTONE_STATUS } from './milestoneStatus';
 
 const props = defineProps<{
   milestone: MilestoneDetail;
@@ -16,12 +17,6 @@ const emit = defineEmits<{
 }>();
 
 const progress = computed(() => milestoneProgress(props.milestone.tasks));
-
-const STATUS_TONE: Record<MilestoneDetail['status'], PillTone> = {
-  done: 'ok',
-  in_progress: 'warn',
-  pending: 'neutral',
-};
 </script>
 
 <template>
@@ -32,7 +27,10 @@ const STATUS_TONE: Record<MilestoneDetail['status'], PillTone> = {
   >
     <div class="ra-flex-row ra-flex-row--between">
       <span class="ra-mono">{{ milestone.label }} · {{ milestone.phase_id }}</span>
-      <RaPillBadge :label="milestone.status" :tone="STATUS_TONE[milestone.status]" />
+      <RaPillBadge
+        :label="MILESTONE_STATUS[milestone.status].label"
+        :tone="MILESTONE_STATUS[milestone.status].tone"
+      />
     </div>
     <h4><RichText :text="milestone.title" no-links /></h4>
     <p class="ra-text-dim"><RichText :text="milestone.focus" no-links /></p>

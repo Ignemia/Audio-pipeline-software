@@ -4,6 +4,7 @@ import { RaPillBadge } from '@shared/index';
 import PlanView from '../components/PlanView.vue';
 import RichText from '../components/RichText.vue';
 import { milestoneProgress } from '../components/milestoneProgress';
+import { MILESTONE_STATUS } from '../components/milestoneStatus';
 import { plainText } from '../components/richTextTokens';
 import type { DecodedClass, DeckPageId, MilestoneDetail, MilestoneTabId } from '../types/deck';
 
@@ -58,7 +59,7 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
       </div>
       <RaPillBadge
         :label="progress.summary"
-        :tone="milestone.status === 'done' ? 'ok' : milestone.status === 'in_progress' ? 'warn' : 'neutral'"
+        :tone="MILESTONE_STATUS[milestone.status].tone"
       />
     </section>
 

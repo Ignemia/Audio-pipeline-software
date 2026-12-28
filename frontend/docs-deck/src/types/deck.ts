@@ -36,6 +36,8 @@ export interface MilestoneTask {
   deliverables: DeliverableItem[];
 }
 
+export type MilestoneStatus = 'done' | 'in_progress' | 'pending';
+
 export interface MilestoneDetail {
   id: string;
   /** M07, or a name such as M-GUI. */
@@ -43,7 +45,7 @@ export interface MilestoneDetail {
   phase_id: string;
   title: string;
   focus: string;
-  status: 'done' | 'in_progress' | 'pending';
+  status: MilestoneStatus;
   status_label: string;
   tasks: MilestoneTask[];
   done_tasks: number;

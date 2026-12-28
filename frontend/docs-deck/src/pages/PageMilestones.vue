@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { filter } from 'lodash-es';
+import { filter, map } from 'lodash-es';
 import MilestoneCard from '../components/MilestoneCard.vue';
-import type { DeckPageId, MilestoneDetail } from '../types/deck';
+import { MILESTONE_STATUS } from '../components/milestoneStatus';
+import type { DeckPageId, MilestoneDetail, MilestoneStatus } from '../types/deck';
 
 const props = defineProps<{
   milestones: MilestoneDetail[];
@@ -13,13 +14,11 @@ const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; m?: string }): void;
 }>();
 
-type StatusFilter = 'all' | 'done' | 'in_progress' | 'pending';
+type StatusFilter = 'all' | MilestoneStatus;
 
 const FILTERS: ReadonlyArray<{ id: StatusFilter; label: string }> = [
   { id: 'all', label: 'All' },
-  { id: 'done', label: 'Done' },
-  { id: 'in_progress', label: 'Partial / Review' },
-  { id: 'pending', label: 'Pending' },
+  ...map(MILESTONE_STATUS, (status, id) => ({ id: id as MilestoneStatus, label: status.label })),
 ];
 
 const statusFilter = ref<StatusFilter>('all');

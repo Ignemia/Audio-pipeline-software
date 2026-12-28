@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+from tools.docs_extractor.enums import MilestoneStatus
 from tools.docs_extractor.extractor_constants import ExtractorConstants
 from tools.docs_extractor.plan_markdown_parser.utils import Plan_Plain_Text
 
@@ -95,17 +96,17 @@ class PlanMarkdownParser:
         finally:
             pass
 
-    def __m_normalize_status(self, raw_status: str) -> str:
+    def __m_normalize_status(self, raw_status: str) -> MilestoneStatus:
         """Map a status label to done / in_progress / pending; emoji decide before keywords."""
-        result: str = ExtractorConstants.STATUS_PENDING
+        result = MilestoneStatus.PENDING
         try:
             consts = ExtractorConstants
-            ordered: tuple[tuple[tuple[str, ...], str], ...] = (
-                (consts.STATUS_PENDING_EMOJI, consts.STATUS_PENDING),
-                (consts.STATUS_PROGRESS_EMOJI, consts.STATUS_IN_PROGRESS),
-                (consts.STATUS_DONE_EMOJI, consts.STATUS_DONE),
-                (consts.STATUS_PROGRESS_KEYWORDS, consts.STATUS_IN_PROGRESS),
-                (consts.STATUS_DONE_KEYWORDS, consts.STATUS_DONE),
+            ordered: tuple[tuple[tuple[str, ...], MilestoneStatus], ...] = (
+                (consts.STATUS_PENDING_EMOJI, MilestoneStatus.PENDING),
+                (consts.STATUS_PROGRESS_EMOJI, MilestoneStatus.IN_PROGRESS),
+                (consts.STATUS_DONE_EMOJI, MilestoneStatus.DONE),
+                (consts.STATUS_PROGRESS_KEYWORDS, MilestoneStatus.IN_PROGRESS),
+                (consts.STATUS_DONE_KEYWORDS, MilestoneStatus.DONE),
             )
             for marks, status in ordered:
                 if any(mark in raw_status for mark in marks):
@@ -113,7 +114,7 @@ class PlanMarkdownParser:
                     return result
             return result
         except Exception:
-            return ExtractorConstants.STATUS_PENDING
+            return MilestoneStatus.PENDING
         finally:
             pass
 
@@ -163,7 +164,7 @@ class PlanMarkdownParser:
                         "phase_id": f"phase-{cur_phase_num}",
                         "title": Plan_Plain_Text(mm.group("title")),
                         "focus": meta.get("focus", ""),
-                        "status": meta.get("status", "pending"),
+                        "status": meta.get("status", MilestoneStatus.PENDING),
                         "status_label": meta.get("status_label", "Pending"),
                         "tasks": [],
                         "done_tasks": 0,
@@ -228,7 +229,7 @@ class PlanMarkdownParser:
                     if isinstance(mids, list):
                         mids.append(ms["id"])
                     p["total_count"] = int(str(p["total_count"])) + 1
-                    if ms.get("status") == ExtractorConstants.STATUS_DONE:
+                    if ms.get("status") == MilestoneStatus.DONE:
                         p["done_count"] = int(str(p["done_count"])) + 1
             return True
         except Exception:

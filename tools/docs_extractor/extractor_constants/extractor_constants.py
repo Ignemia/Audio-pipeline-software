@@ -21,9 +21,6 @@ class ExtractorConstants:
     MAX_LABEL_CHARS: int = 84
     MAX_REPORTED_DRIFTS: int = 20
     DECK_COPY_REL: str = "docs/plans/deck_data"
-    STATUS_DONE: str = "done"
-    STATUS_IN_PROGRESS: str = "in_progress"
-    STATUS_PENDING: str = "pending"
     STATUS_PENDING_EMOJI: tuple[str, ...] = ("\u26aa",)
     STATUS_PROGRESS_EMOJI: tuple[str, ...] = ("\U0001f7e1",)
     STATUS_DONE_EMOJI: tuple[str, ...] = ("\U0001f7e2",)

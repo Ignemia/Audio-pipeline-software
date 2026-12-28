@@ -5,6 +5,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from tools.docs_extractor.enums import (
+    MilestoneStatus,
     PlanChange,
     PlanRelationKind,
     PlanStatus,
@@ -26,6 +27,16 @@ class TestDeckValueLists:
             found = re.search(rf"export type {type_name} =([^;]+);", text)
             assert found, f"{type_name} is not a union in {file_name}"
             return re.findall(r"'([^']*)'", found.group(1))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_milestone_statuses_match_the_page(self) -> None:
+        """MilestoneStatus holds exactly the values of its union in deck.ts."""
+        try:
+            values = [member.value for member in MilestoneStatus]
+            assert self.c_UnionValues("deck.ts", "MilestoneStatus") == values
         except Exception:
             raise
         finally:
