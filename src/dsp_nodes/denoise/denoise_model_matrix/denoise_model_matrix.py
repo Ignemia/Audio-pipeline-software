@@ -16,14 +16,14 @@ class DenoiseModelMatrix:
     def s_ModelsFor(device: InferenceDeviceInfo) -> tuple[DenoiseEngineId, ...]:
         """Return the models of a device in display order."""
         try:
-            small = (DenoiseEngineId.FASTENHANCER_S, DenoiseEngineId.FASTENHANCER_M)
+            fast_enhancer_models = (DenoiseEngineId.FASTENHANCER_S, DenoiseEngineId.FASTENHANCER_M)
             if device.m_kind == InferenceDevice.CPU:
                 return DenoiseModelMatrix.PROCESSOR_MODELS
             if device.m_kind == InferenceDevice.APPLE_GPU:
                 return (DenoiseEngineId.INWORLD,)
             if device.m_kind == InferenceDevice.DIRECTML and device.m_vendor == GpuVendor.NVIDIA:
-                return (*small, DenoiseEngineId.INWORLD)
-            return small
+                return (*fast_enhancer_models, DenoiseEngineId.INWORLD)
+            return fast_enhancer_models
         except Exception:
             return ()
         finally:

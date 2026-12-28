@@ -69,10 +69,10 @@ class DenoiseEngineFactory(IDenoiseEngineFactory):
             file = str(path.m_get_data())
             if DenoiseModelMatrix.s_IsProcessorModel(engine_id.value):
                 return ServiceResult.s_Ok(DpdfNetEngine(file))
-            small = engine_id == DenoiseEngineId.FASTENHANCER_S
+            is_small_model = engine_id == DenoiseEngineId.FASTENHANCER_S
             hop = (
                 DenoiseConstants.FASTENHANCER_S_HOP
-                if small
+                if is_small_model
                 else DenoiseConstants.FASTENHANCER_M_HOP
             )
             return ServiceResult.s_Ok(FastEnhancerEngine(file, hop, choice.m_device))
