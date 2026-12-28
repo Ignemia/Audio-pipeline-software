@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    BypassAction,
     DspBaseConstants,
     ILatencyReportingNode,
     ILoopbackConsumer,
@@ -77,6 +78,8 @@ class EchoCancellationNode(
             self.__m_framer: AudioHopFramer = AudioHopFramer(
                 hop_size=hop, capacity=AecConstants.HOP_QUEUE_CAPACITY
             )
+            self.__m_switch_fade: BypassCrossfader = BypassCrossfader(sample_rate)
+            self.__m_is_fading_out: bool = False
             self.__m_was_active: bool = False
             self.__m_was_aec_on: bool = False
             self.__m_is_framed: bool = True  # last block went through the hop FIFO
@@ -152,6 +155,7 @@ class EchoCancellationNode(
                 self.__m_delay_est.m_configure(self.m_sample_rate)
                 self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms)
                 self.__m_post.m_configure_sample_rate(self.m_sample_rate)
+                self.__m_switch_fade.m_configure(self.m_sample_rate)
             return res
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -272,6 +276,7 @@ class EchoCancellationNode(
         """Reset delay lock, adaptive weights, DTD hold, framer FIFOs, and STFT post-filter."""
         try:
             super().m_reset()
+            self.__m_switch_fade.m_reset()
             self.__m_delay_est.m_reset()
             self.__m_dtd.m_reset()
             self.__m_pbfdaf.m_reset()
@@ -330,6 +335,7 @@ class EchoCancellationNode(
     def m_prepare_resume(self) -> int:
         """Clear queued audio before the next block; keep the learned echo path and delay."""
         try:
+            self.__m_switch_fade.m_reset()  # the bypass blends for both
             if not self.m_is_aec_effective() and not self.m_is_dereverb_effective():
                 return 0
             self.__m_was_active = False
@@ -405,6 +411,7 @@ class EchoCancellationNode(
                 dtd_active=self.__m_dtd.m_is_double_talk(),
                 aligned_ref=(aligned_128 if aec_on else None),
                 linear_erle_db=erle_db,
+                keep_path=self.__m_is_fading_out,
             )
             return (erle_db, derev_db)
         except Exception as exc:
@@ -413,18 +420,26 @@ class EchoCancellationNode(
             pass
 
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Execute delay alignment + Dual-Filter PBFDAF + shared-STFT RES/Dereverb."""
+        """Execute delay alignment + Dual-Filter PBFDAF + shared-STFT RES/Dereverb.
+
+        Both features off means untouched sound; that switch is blended like a bypass.
+        """
         try:
             n = int(audio_buffer.shape[0])
             if n <= 0:
                 return audio_buffer
             aec_on = self.m_is_aec_effective()
             derev_on = self.m_is_dereverb_effective()
-            if not aec_on and not derev_on:
-                if self.__m_was_active:
-                    self.m_reset()
+            action = self.__m_switch_fade.m_begin_block(aec_on or derev_on)
+            if action == BypassAction.PASSTHROUGH:
+                self.__m_was_active = self.__m_was_aec_on = False
                 Aec_Publish_Idle_Telemetry(self.m_telemetry)
                 return audio_buffer
+            if action == BypassAction.RESUME:
+                self.__m_switch_fade.m_start_warmup(AecConstants.RESUME_WARMUP_SAMPLES)
+            self.__m_is_fading_out = not aec_on and not derev_on
+            if self.__m_is_fading_out:
+                aec_on = self.__m_was_aec_on  # blend out what was heard until now
 
             if not self.__m_was_active:
                 self.__m_framer.m_reset()
@@ -448,13 +463,9 @@ class EchoCancellationNode(
             self.__m_is_framed = n != hop or not self.__m_framer.m_is_clean_aligned()
             if not self.__m_is_framed:
                 erle_db, derev_db = self.__m_run_128_hop_pipeline(
-                    mic_128=self.__m_mic_clean[:hop],
-                    ref_128=ref_slice[:hop],
-                    aligned_128=self.__m_hop_aligned,
-                    err_128=self.__m_hop_err,
-                    echo_128=self.__m_hop_echo,
-                    out_128=self.__m_out_buf[:hop],
-                    aec_on=aec_on,
+                    mic_128=self.__m_mic_clean[:hop], ref_128=ref_slice[:hop],
+                    aligned_128=self.__m_hop_aligned, err_128=self.__m_hop_err,
+                    echo_128=self.__m_hop_echo, out_128=self.__m_out_buf[:hop], aec_on=aec_on,
                 )
             else:
                 erle_db, derev_db = Aec_Held_Db(self.__m_pbfdaf, self.__m_post, aec_on, derev_on)
@@ -467,13 +478,9 @@ class EchoCancellationNode(
                     while self.__m_framer.m_has_hop():
                         self.__m_framer.m_pop_hop_pair(self.__m_hop_mic, self.__m_hop_ref)
                         erle_db, derev_db = self.__m_run_128_hop_pipeline(
-                            mic_128=self.__m_hop_mic,
-                            ref_128=self.__m_hop_ref,
-                            aligned_128=self.__m_hop_aligned,
-                            err_128=self.__m_hop_err,
-                            echo_128=self.__m_hop_echo,
-                            out_128=self.__m_hop_out,
-                            aec_on=aec_on,
+                            mic_128=self.__m_hop_mic, ref_128=self.__m_hop_ref,
+                            aligned_128=self.__m_hop_aligned, err_128=self.__m_hop_err,
+                            echo_128=self.__m_hop_echo, out_128=self.__m_hop_out, aec_on=aec_on,
                         )
                         if self.__m_framer.m_push_output_hop(self.__m_hop_out) != hop:
                             raise RuntimeError(AecConstants.MSG_HOP_QUEUE_LOSS)
@@ -482,18 +489,10 @@ class EchoCancellationNode(
                         raise RuntimeError(AecConstants.MSG_HOP_QUEUE_LOSS)
 
             Aec_Publish_Active_Telemetry(
-                self.m_telemetry,
-                ref_slice,
-                self.__m_ref_active,
-                aec_on,
-                erle_db,
-                derev_db,
-                self.__m_delay_est,
-                self.__m_dtd,
-                self.__m_pbfdaf,
-                self.__m_post,
+                self.m_telemetry, ref_slice, self.__m_ref_active, aec_on, erle_db, derev_db,
+                self.__m_delay_est, self.__m_dtd, self.__m_pbfdaf, self.__m_post,
             )
-            return self.__m_out_buf[:n]
+            return self.__m_switch_fade.m_finish_block(audio_buffer, self.__m_out_buf[:n])
         except Exception as exc:
             raise RuntimeError(f"EchoCancellationNode processing failed: {exc}") from exc
         finally:

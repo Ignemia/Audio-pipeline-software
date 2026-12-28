@@ -72,6 +72,7 @@ class SpectralPostFilterService:
             self.__m_dereverb_strength: float = AecConstants.DEFAULT_DEREVERB_STRENGTH
             self.__m_room_rt60_ms: float = AecConstants.DEFAULT_RT60_MS
             self.__m_early_reflect_ms: float = AecConstants.DEFAULT_EARLY_REFLECT_MS
+            self.__m_uses_stft: bool = False
             self.__m_dereverb_reduction_db: float = DspConstants.ZERO
         except Exception as exc:
             raise RuntimeError(f"Failed initializing SpectralPostFilterService: {exc}") from exc
@@ -439,12 +440,18 @@ class SpectralPostFilterService:
         dtd_active: bool = False,
         aligned_ref: np.ndarray | None = None,
         linear_erle_db: float = DspConstants.ZERO,
+        keep_path: bool = False,
     ) -> float:
-        """Apply single-STFT post-filter (or passthrough if neither RES nor Dereverb needed)."""
+        """Apply single-STFT post-filter (or passthrough if neither RES nor Dereverb needed).
+
+        keep_path: stay on the path of the last block, so that the delay does not jump.
+        """
         try:
             n = int(err_blk.shape[0])
             aec_in_use = stft_required if stft_required is not None else aec_active
-            if not self.__m_is_stft_used(aec_in_use):
+            if not keep_path:
+                self.__m_uses_stft = self.__m_is_stft_used(aec_in_use)
+            if not self.__m_uses_stft:
                 np.copyto(out_blk[:n], err_blk[:n], casting="unsafe")
                 self.__m_dereverb_reduction_db = DspConstants.ZERO
                 return DspConstants.ZERO

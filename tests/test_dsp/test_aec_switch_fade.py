@@ -1,0 +1,56 @@
+"""Switching speaker cancelling or dereverb inside a running node is as soft as a bypass."""
+
+import numpy as np
+import pytest
+
+from src.dsp_core import NodeConfigMode
+from src.dsp_nodes.aec import AecParamKeys as K
+from src.dsp_nodes.aec import EchoCancellationNode
+from tests.support.bypass_probe import BypassProbe
+from tests.support.bypass_test_constants import BypassTestConstants as B
+from tests.support.hpf_click_meter import HpfClickMeter
+
+
+class TestEchoCancellationSwitchFade:
+    """The last feature that goes off, and the first that comes on, blends with the dry sound."""
+
+    CASES: tuple[tuple[dict[str, object], str, object, object], ...] = (
+        ({K.DEREVERB_ENABLED: False}, K.CANCEL_SPEAKER_LOOP, False, True),
+        ({K.DEREVERB_ENABLED: False}, K.AEC_STRENGTH, 0, 80),
+        ({K.CANCEL_SPEAKER_LOOP: False}, K.DEREVERB_ENABLED, False, True),
+        ({K.CANCEL_SPEAKER_LOOP: False, K.DEREVERB_ENABLED: True}, K.DEREVERB_STRENGTH, 0, 50),
+    )
+
+    @pytest.mark.parametrize("block", [128, *B.BLOCKS])
+    @pytest.mark.parametrize(("params", "key", "off_value", "on_value"), CASES)
+    def test_feature_switch_is_click_free(
+        self, params: dict[str, object], key: str, off_value: object, on_value: object, block: int
+    ) -> None:
+        """Nothing above 1 kHz but the hum of the filters appears; off means untouched sound."""
+        try:
+            node = EchoCancellationNode(sample_rate=B.FS)
+            assert node.m_set_config_mode(NodeConfigMode.BASIC)
+            assert node.m_apply_parameter_batch({**params, key: on_value}).m_is_ok()
+            off = BypassProbe.s_Blocks(B.WARM_S, block)
+            on = off + BypassProbe.s_Blocks(B.BYPASS_S, block)
+            total = (on + BypassProbe.s_Blocks(B.RESUME_S, block)) * block
+            sound = HpfClickMeter.s_LowBandSignal(B.FS, total, 1, B.PHASES)
+            silence = np.zeros(block, dtype=np.float32)
+            values = {off: off_value, on: on_value}
+
+            def Switch_Before_Block(index: int) -> bool:
+                """Turn the feature off and on at the planned blocks."""
+                if index in values:
+                    assert node.m_set_parameter(key, values[index]).m_is_ok()
+                return node.m_set_reference_buffer(silence, False)
+
+            out = HpfClickMeter.s_RunBlocks(node.m_process, sound, block, Switch_Before_Block)
+            assert node.m_get_fault_state().m_get_total_failures() == 0
+            assert BypassProbe.s_ClickDbfs(out, off * block, on * block) <= B.MAX_CLICK_DBFS
+            assert BypassProbe.s_ClickDbfs(out, on * block, total) <= B.MAX_CLICK_DBFS
+            faded = off * block + B.FADE_48K + block
+            assert np.array_equal(out[faded : on * block], sound[faded : on * block])
+        except Exception:
+            raise
+        finally:
+            pass
