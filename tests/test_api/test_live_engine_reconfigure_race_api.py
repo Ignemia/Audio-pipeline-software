@@ -7,6 +7,7 @@ the gate calibration hand-off, all driven over HTTP while the mock mic keeps fee
 
 import threading
 import time
+from http import HTTPStatus
 from pathlib import Path
 
 import numpy as np
@@ -87,7 +88,7 @@ class TestLiveEngineReconfigureRaceApi:
                 codes.add(h.m_request_json("GET", C.GATE_NODE_PATH)[0])
                 assert self.c_WaitForBlocks(h, h.m_engine.m_get_blocks_processed())
 
-            assert codes == {C.HTTP_OK}
+            assert codes == {HTTPStatus.OK}
             assert h.m_engine.m_is_running()
             worker = h.m_engine.m_worker_thread
             assert worker is not None and worker.is_alive()

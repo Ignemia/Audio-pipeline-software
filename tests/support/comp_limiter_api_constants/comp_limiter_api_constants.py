@@ -12,8 +12,6 @@ from src.dsp_nodes.limiter import LimiterTelemetryKeys
 class CompLimiterApiConstants:
     """Paths, payload keys, and expected values shared by the M12 API tests."""
 
-    HTTP_OK: int = 200
-    HTTP_BAD_REQUEST: int = 400
     DATA: str = "data"
     ORDERED_IDS: str = "ordered_ids"
     NODE_METRICS: str = "node_metrics"

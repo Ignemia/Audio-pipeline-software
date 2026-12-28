@@ -20,7 +20,6 @@ class AtomicUpdateTestConstants:
     GOOD_RATIO: float = 6.0
     GOOD_GATE_ATTACK_MS: float = 5.0
     BAD_MODE: str = "sideways"
-    HTTP_BAD_REQUEST: int = 400
     LIMITER_ID: str = "limiter"
     LIMITER_REJECTED: dict[str, object] = {
         LimiterParamKeys.RELEASE: GOOD_RELEASE_MS,

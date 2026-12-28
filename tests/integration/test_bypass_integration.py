@@ -1,6 +1,7 @@
 """Task 10-002 (KD-021): click-free bypass inside the real pipeline and over HTTP."""
 
 import time
+from http import HTTPStatus
 from pathlib import Path
 
 import numpy as np
@@ -39,7 +40,7 @@ class TestBypassIntegration:
                             "PUT", f"/api/nodes/{node_id}", {"enabled": enabled, "preview": True}
                         )
                         replies.add((code, body["data"]["enabled"] == enabled))
-            assert replies == {(B.HTTP_OK, True)}
+            assert replies == {(HTTPStatus.OK, True)}
             assert h.m_engine.m_get_blocks_processed() > before
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
             for node in h.m_graph.m_get_all_nodes():

@@ -1,6 +1,7 @@
 """HTTP guards, report validation, clamping, and failure rollback tests for settings import."""
 
 import json
+from http import HTTPStatus
 from pathlib import Path
 
 from src.api import ApiResponseKeys, ApiRouteConstants
@@ -39,9 +40,9 @@ class TestSettingsTransferGuardsApi:
                     }
                 }
             }
-            body = harness.m_request_json(
-                "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload
-            )[1]
+            body = harness.m_request_json("POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload)[
+                1
+            ]
             report = body["data"][ApiResponseKeys.REPORT]
             assert TransferApiProbe.s_Count(report, ImportAction.CLAMPED) == 1
             clamped = [
@@ -87,9 +88,7 @@ class TestSettingsTransferGuardsApi:
                         }
                     },
                     TransferApiConstants.UNKNOWN_NODE_ID: {
-                        SettingsJsonKeys.PARAMS: {
-                            "thresh": TransferApiConstants.TUNED_GATE_THRESH
-                        }
+                        SettingsJsonKeys.PARAMS: {"thresh": TransferApiConstants.TUNED_GATE_THRESH}
                     },
                 },
                 SettingsJsonKeys.UI: {"window_width": 999},
@@ -107,7 +106,7 @@ class TestSettingsTransferGuardsApi:
             code, body = harness.m_request_json(
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload
             )
-            assert code == TransferApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             report = body["data"][ApiResponseKeys.REPORT]
             assert set(report.keys()) == {
                 ImportReportJsonKeys.SUMMARY,
@@ -131,9 +130,7 @@ class TestSettingsTransferGuardsApi:
             assert json.loads(json.dumps(body)) == body
             rejected = TransferApiProbe.s_EntryPaths(report, ImportAction.REJECTED)
             assert f"{SettingsImportConstants.PATH_NODES}.phones" in rejected
-            buffer_path = (
-                f"{SettingsImportConstants.PATH_GLOBAL}.{SettingsJsonKeys.BUFFER_SIZE}"
-            )
+            buffer_path = f"{SettingsImportConstants.PATH_GLOBAL}.{SettingsJsonKeys.BUFFER_SIZE}"
             assert buffer_path in rejected
             assert (
                 f"{SettingsImportConstants.PATH_NODES}.{NodeIds.GATE}"
@@ -141,9 +138,7 @@ class TestSettingsTransferGuardsApi:
             ) in rejected
             skipped = TransferApiProbe.s_EntryPaths(report, ImportAction.SKIPPED)
             assert SettingsImportConstants.PATH_UI in skipped
-            assert (
-                f"{SettingsImportConstants.PATH_GRAPH}.{SettingsJsonKeys.AUDITION}" in skipped
-            )
+            assert f"{SettingsImportConstants.PATH_GRAPH}.{SettingsJsonKeys.AUDITION}" in skipped
         except Exception:
             raise
         finally:
@@ -169,18 +164,18 @@ class TestSettingsTransferGuardsApi:
             code, body = harness.m_request_json(
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, oversized
             )
-            assert code == TransferApiConstants.HTTP_BAD_REQUEST
+            assert code == HTTPStatus.BAD_REQUEST
             assert body["message"] == ApiRouteConstants.MSG_PAYLOAD_TOO_LARGE
             assert (
                 harness.m_request_json(
                     "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, "[1, 2, 3]"
                 )[0]
-                == TransferApiConstants.HTTP_BAD_REQUEST
+                == HTTPStatus.BAD_REQUEST
             )
             malformed = harness.m_request_json(
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, "{not json"
             )
-            assert malformed[0] == TransferApiConstants.HTTP_BAD_REQUEST
+            assert malformed[0] == HTTPStatus.BAD_REQUEST
             assert (
                 harness.m_request_json(
                     "POST",
@@ -197,11 +192,10 @@ class TestSettingsTransferGuardsApi:
                         }
                     ),
                 )[0]
-                == TransferApiConstants.HTTP_BAD_REQUEST
+                == HTTPStatus.BAD_REQUEST
             )
             assert (
-                harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[0]
-                == TransferApiConstants.HTTP_OK
+                harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[0] == HTTPStatus.OK
             )
         except Exception:
             raise
@@ -232,7 +226,7 @@ class TestSettingsTransferGuardsApi:
             code, body = harness.m_request_json(
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload
             )
-            assert code == TransferApiConstants.HTTP_BAD_REQUEST
+            assert code == HTTPStatus.BAD_REQUEST
             assert body["success"] is False
             assert body["message"] == SettingsImportConstants.MSG_VERSION_FUTURE
             assert ApiRouteConstants.NOT_FOUND_TOKEN not in body["message"].lower()
@@ -244,18 +238,13 @@ class TestSettingsTransferGuardsApi:
             assert after_status.m_get_revision() == before_status.m_get_revision()
             assert after_status.m_get_save_count() == before_status.m_get_save_count()
             assert TransferApiProbe.s_AssertDiskUnchanged(harness, before_disk)
-            assert (
-                harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]
-                == before_doc
-            )
+            assert harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1] == before_doc
         except Exception:
             raise
         finally:
             harness.m_shutdown()
 
-    def test_live_rejection_persists_nothing_and_keeps_the_report(
-        self, tmp_path: Path
-    ) -> None:
+    def test_live_rejection_persists_nothing_and_keeps_the_report(self, tmp_path: Path) -> None:
         """Verify failed live apply returns 500 without persisting partial import changes."""
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
@@ -278,7 +267,7 @@ class TestSettingsTransferGuardsApi:
                     }
                 },
             )
-            assert code == TransferApiConstants.HTTP_SERVER_ERROR
+            assert code == HTTPStatus.INTERNAL_SERVER_ERROR
             assert body["success"] is False
             assert body["message"] == SettingsImportConstants.MSG_LIVE_REJECTED
             assert body["data"][ApiResponseKeys.LIVE_APPLIED] is False
@@ -292,10 +281,7 @@ class TestSettingsTransferGuardsApi:
             assert after_status.m_get_revision() == before_status.m_get_revision()
             assert after_status.m_get_save_count() == before_status.m_get_save_count()
             assert TransferApiProbe.s_AssertDiskUnchanged(harness, before_disk)
-            assert (
-                harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]
-                == before_doc
-            )
+            assert harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1] == before_doc
         except Exception:
             raise
         finally:
@@ -305,9 +291,9 @@ class TestSettingsTransferGuardsApi:
         """Verify locked stub node edges drop cleanly while rest of imported config applies."""
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            document = harness.m_request_json(
-                "GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT
-            )[1]["data"][ApiResponseKeys.DOCUMENT]
+            document = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)[1][
+                "data"
+            ][ApiResponseKeys.DOCUMENT]
             graph_section = dict(document[SettingsJsonKeys.GRAPH])
             edges = list(graph_section[SettingsJsonKeys.EDGES])
             active = list(graph_section[SettingsJsonKeys.ACTIVE_NODES])
@@ -325,7 +311,7 @@ class TestSettingsTransferGuardsApi:
             code, body = harness.m_request_json(
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload
             )
-            assert code == TransferApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             report = body["data"][ApiResponseKeys.REPORT]
             rejected_entries = [
                 entry
@@ -342,8 +328,7 @@ class TestSettingsTransferGuardsApi:
                 SettingsJsonKeys.EDGES
             ]
             assert all(
-                TransferApiConstants.LOCKED_NODE_ID not in json.dumps(edge)
-                for edge in merged_edges
+                TransferApiConstants.LOCKED_NODE_ID not in json.dumps(edge) for edge in merged_edges
             )
             graph = harness.m_request_json("GET", ApiRouteConstants.ROUTE_GRAPH)[1]["data"]
             assert graph["ordered_ids"][0] == "input"

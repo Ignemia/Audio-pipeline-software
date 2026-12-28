@@ -24,7 +24,6 @@ class M10ReviewConstants:
     RUMBLE_AMP: float = 0.1
     MIN_RUMBLE_CUT_DB: float = 15.0
     LIVE_STRESS_S: float = 1.5
-    HTTP_OK: int = 200
     NODE_PATH: str = "/api/nodes/hpf"
     HPF_SEQUENCE: tuple[dict[str, object], ...] = (
         {"slope": "24 dB/oct"},

@@ -1,6 +1,7 @@
 """M10 integration: the high-pass filter inside the real implemented-only pipeline and API."""
 
 import time
+from http import HTTPStatus
 from pathlib import Path
 
 import numpy as np
@@ -35,9 +36,7 @@ class TestHighPassIntegration:
             for node_id, node in nodes.items():
                 if node_id not in (NodeIds.INPUT, NodeIds.OUTPUT):
                     node.m_set_enabled(hpf_enabled and node_id == NodeIds.HPF)
-            pipe = AudioPipelineService(
-                graph_service=graph, sample_rate=K.FS, buffer_size=K.BLOCK
-            )
+            pipe = AudioPipelineService(graph_service=graph, sample_rate=K.FS, buffer_size=K.BLOCK)
             return pipe, nodes[NodeIds.HPF]
         except Exception:
             raise
@@ -105,7 +104,7 @@ class TestHighPassIntegration:
                 for params in R.HPF_SEQUENCE:
                     body: dict[str, object] = {"params": params, "mode": "adv", "preview": True}
                     codes.add(h.m_request_json("PUT", R.NODE_PATH, body)[0])
-            assert codes == {R.HTTP_OK}
+            assert codes == {HTTPStatus.OK}
             assert h.m_engine.m_get_blocks_processed() > before
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
             for node in h.m_graph.m_get_all_nodes():
@@ -132,14 +131,14 @@ class TestHighPassIntegration:
                 HpfParamKeys.Q_FACTOR: 0.5,
             }
             code, _ = h.m_request_json("PUT", R.NODE_PATH, {"mode": "adv", "params": tuned})
-            assert code == R.HTTP_OK
+            assert code == HTTPStatus.OK
             code, exported = h.m_request_json("GET", "/api/settings/export")
-            assert code == R.HTTP_OK
+            assert code == HTTPStatus.OK
             code, _ = h.m_request_json("PUT", R.NODE_PATH, {"params": changed})
-            assert code == R.HTTP_OK
+            assert code == HTTPStatus.OK
             document = exported["data"]["document"]
             code, _ = h.m_request_json("POST", "/api/settings/import", document)
-            assert code == R.HTTP_OK
+            assert code == HTTPStatus.OK
             params = h.m_request_json("GET", R.NODE_PATH)[1]["data"]["params"]
             assert {key: params[key] for key in tuned} == tuned
         except Exception:

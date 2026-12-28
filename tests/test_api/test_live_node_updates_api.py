@@ -1,6 +1,7 @@
 """Live node updates over HTTP never race the DSP worker (Task 12-002B Part 3a regression)."""
 
 import time
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -42,9 +43,7 @@ class TestLiveNodeUpdatesApi:
         finally:
             pass
 
-    def test_structural_limiter_and_aec_changes_never_cost_dsp_blocks(
-        self, tmp_path: Path
-    ) -> None:
+    def test_structural_limiter_and_aec_changes_never_cost_dsp_blocks(self, tmp_path: Path) -> None:
         """Verify live structural parameter updates never throw exceptions or stall DSP blocks."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
@@ -66,8 +65,8 @@ class TestLiveNodeUpdatesApi:
                 LiveUpdateTestConstants.AEC_STRESS_S,
             )
 
-            assert limiter_codes == {LiveUpdateTestConstants.HTTP_OK}
-            assert aec_codes == {LiveUpdateTestConstants.HTTP_OK}
+            assert limiter_codes == {HTTPStatus.OK}
+            assert aec_codes == {HTTPStatus.OK}
             assert h.m_engine.m_get_blocks_processed() > blocks_before
             worker = h.m_engine.m_worker_thread
             assert worker is not None and worker.is_alive()
@@ -94,10 +93,8 @@ class TestLiveNodeUpdatesApi:
                 f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}",
                 {"params": {"ceiling": LiveUpdateTestConstants.VALID_CEILING_DB}},
             )
-            assert code == LiveUpdateTestConstants.HTTP_OK
-            _, before = h.m_request_json(
-                "GET", f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}"
-            )
+            assert code == HTTPStatus.OK
+            _, before = h.m_request_json("GET", f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}")
 
             code, _ = h.m_request_json(
                 "PUT",
@@ -109,14 +106,10 @@ class TestLiveNodeUpdatesApi:
                     }
                 },
             )
-            assert code == LiveUpdateTestConstants.HTTP_BAD_REQUEST
-            _, after = h.m_request_json(
-                "GET", f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}"
-            )
+            assert code == HTTPStatus.BAD_REQUEST
+            _, after = h.m_request_json("GET", f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}")
             assert after["data"]["params"] == before["data"]["params"]
-            assert (
-                after["data"]["params"]["ceiling"] == LiveUpdateTestConstants.VALID_CEILING_DB
-            )
+            assert after["data"]["params"]["ceiling"] == LiveUpdateTestConstants.VALID_CEILING_DB
         except Exception:
             raise
         finally:
@@ -142,14 +135,14 @@ class TestLiveNodeUpdatesApi:
             code, _ = h.m_request_json(
                 "PUT", "/api/global", {"app_mode": LiveUpdateTestConstants.APP_MODE_ADV}
             )
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert mode_spy.m_thread_names == [AudioEngineConstants.WORKER_THREAD_NAME]
 
             code, resp = h.m_request_json("GET", "/api/settings")
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             doc = resp["data"][ApiResponseKeys.SETTINGS]
             code, _ = h.m_request_json("PUT", "/api/settings", {"settings": doc})
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert hydrate_spy.m_thread_names == [AudioEngineConstants.WORKER_THREAD_NAME]
             assert h.m_engine.m_get_dsp_error_count() == 0
             assert h.m_graph.m_get_node(GraphConstants.OUTPUT_NODE_ID).m_is_ok()
@@ -163,7 +156,7 @@ class TestLiveNodeUpdatesApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, state = h.m_request_json("GET", "/api/state")
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert state["data"][ApiResponseKeys.DSP_ERRORS] == {
                 ApiResponseKeys.COUNT: 0,
                 ApiResponseKeys.LAST_ERROR: "",

@@ -1,5 +1,7 @@
 """Payload comparison helpers shared by M12 dynamics API tests."""
 
+from http import HTTPStatus
+
 import pytest
 
 from src.config import SettingsJsonKeys
@@ -79,7 +81,7 @@ class NodeApiAsserts:
         """Read back the live parameter dictionary of one node."""
         try:
             code, resp = h.m_request_json("GET", path)
-            assert code == CompLimiterApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             data = resp[CompLimiterApiConstants.DATA]
             assert isinstance(data, dict)
             params = data[SettingsJsonKeys.PARAMS]

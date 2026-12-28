@@ -1,6 +1,7 @@
 """Whole-document node hydration failures are surfaced, not buried (M12 review finding #7)."""
 
 import threading
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -22,7 +23,7 @@ class TestSettingsHydrationFailure:
         """Fetch current persisted settings payload via GET /api/settings."""
         try:
             code, resp = h.m_request_json("GET", "/api/settings")
-            assert code == HydrationFailureTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             return resp["data"][ApiResponseKeys.SETTINGS]
         except Exception:
             raise
@@ -132,7 +133,7 @@ class TestSettingsHydrationFailure:
             doc = self.c_CurrentSettings(h)
             h.m_hydrator.m_executor = RecordingFailingExecutor()
             code, body = h.m_request_json("PUT", "/api/settings", {"settings": doc})
-            assert code == HydrationFailureTestConstants.HTTP_INTERNAL_ERROR
+            assert code == HTTPStatus.INTERNAL_SERVER_ERROR
             assert body["success"] is False
             assert body["message"] == StateStoreConstants.MSG_RUNTIME_NOT_APPLIED
             assert (
@@ -150,7 +151,7 @@ class TestSettingsHydrationFailure:
         try:
             h.m_hydrator.m_executor = RecordingFailingExecutor()
             code, body = h.m_request_json("POST", "/api/settings/reset", {})
-            assert code == HydrationFailureTestConstants.HTTP_INTERNAL_ERROR
+            assert code == HTTPStatus.INTERNAL_SERVER_ERROR
             assert body["success"] is False
             assert (
                 body["data"][ApiResponseKeys.HYDRATION][StateStoreJsonKeys.NODES_APPLIED] is False
@@ -166,11 +167,11 @@ class TestSettingsHydrationFailure:
         try:
             doc = self.c_CurrentSettings(h)
             code, body = h.m_request_json("PUT", "/api/settings", {"settings": doc})
-            assert code == HydrationFailureTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             hydration = body["data"][ApiResponseKeys.HYDRATION]
             assert hydration[StateStoreJsonKeys.NODES_APPLIED] is True
             code, body = h.m_request_json("POST", "/api/settings/reset", {})
-            assert code == HydrationFailureTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert body["data"][ApiResponseKeys.HYDRATION][StateStoreJsonKeys.NODES_APPLIED] is True
         except Exception:
             raise

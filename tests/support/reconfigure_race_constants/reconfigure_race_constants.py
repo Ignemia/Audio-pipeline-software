@@ -16,7 +16,6 @@ class ReconfigureRaceConstants:
     POLL_S: float = 0.01
     JOIN_S: float = 3.0
     RECONFIGURE_CYCLES: int = 8
-    HTTP_OK: int = 200
     GLOBAL_PATH: str = "/api/global"
     LOOPBACK_PATH: str = "/api/audio/loopback"
     CALIBRATE_PATH: str = "/api/nodes/gate/calibrate"

@@ -1,5 +1,6 @@
 """API integration for Task 21-001A: GET /api/settings/export and POST /api/settings/import."""
 
+from http import HTTPStatus
 from pathlib import Path
 
 from src.api import ApiResponseKeys, ApiRouteConstants
@@ -26,7 +27,7 @@ class TestSettingsTransferApi:
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, body = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)
-            assert code == TransferApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert body["success"] is True
             assert body["message"] == SettingsExportConstants.MSG_EXPORT_OK
             data = body["data"]
@@ -51,9 +52,7 @@ class TestSettingsTransferApi:
             assert filename.startswith(TransferApiConstants.FILENAME_PREFIX)
             assert data[ApiResponseKeys.DOWNLOAD_HEADERS] == {
                 SettingsExportConstants.HEADER_CONTENT_DISPOSITION: (
-                    SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.format(
-                        filename=filename
-                    )
+                    SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.format(filename=filename)
                 )
             }
         except Exception:
@@ -66,23 +65,20 @@ class TestSettingsTransferApi:
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             status_before = harness.m_state_store.m_get_sync_status()
-            code, settings_before = harness.m_request_json(
-                "GET", ApiRouteConstants.ROUTE_SETTINGS
-            )
-            assert code == TransferApiConstants.HTTP_OK
+            code, settings_before = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)
+            assert code == HTTPStatus.OK
             code, body = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)
-            assert code == TransferApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             document = body["data"][ApiResponseKeys.DOCUMENT]
             assert SettingsJsonKeys.UI not in document
             assert SettingsJsonKeys.SAVED_AT_ISO not in document
             assert SettingsExportConstants.EXPORTED_AT_ISO in document
             assert SettingsJsonKeys.AUDITION not in document[SettingsJsonKeys.GRAPH]
-            assert document[SettingsJsonKeys.NODES] == settings_before["data"][
-                ApiResponseKeys.SETTINGS
-            ][SettingsJsonKeys.NODES]
-            _, settings_after = harness.m_request_json(
-                "GET", ApiRouteConstants.ROUTE_SETTINGS
+            assert (
+                document[SettingsJsonKeys.NODES]
+                == settings_before["data"][ApiResponseKeys.SETTINGS][SettingsJsonKeys.NODES]
             )
+            _, settings_after = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)
             assert settings_after == settings_before
             status_after = harness.m_state_store.m_get_sync_status()
             assert status_after.m_get_revision() == status_before.m_get_revision()
@@ -111,17 +107,15 @@ class TestSettingsTransferApi:
         try:
             assert (
                 harness.m_request_json("POST", ApiRouteConstants.ROUTE_SETTINGS_EXPORT, {})[0]
-                == TransferApiConstants.HTTP_METHOD_NOT_ALLOWED
+                == HTTPStatus.METHOD_NOT_ALLOWED
             )
             assert (
                 harness.m_request_json("PUT", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, {})[0]
-                == TransferApiConstants.HTTP_METHOD_NOT_ALLOWED
+                == HTTPStatus.METHOD_NOT_ALLOWED
             )
             assert (
-                harness.m_request_json(
-                    "GET", f"{ApiRouteConstants.ROUTE_SETTINGS_EXPORT}/extra"
-                )[0]
-                == TransferApiConstants.HTTP_NOT_FOUND
+                harness.m_request_json("GET", f"{ApiRouteConstants.ROUTE_SETTINGS_EXPORT}/extra")[0]
+                == HTTPStatus.NOT_FOUND
             )
         except Exception:
             raise
@@ -132,13 +126,13 @@ class TestSettingsTransferApi:
         """Verify importing a fresh export succeeds with zero clamps/rejections & matches."""
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            document = harness.m_request_json(
-                "GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT
-            )[1]["data"][ApiResponseKeys.DOCUMENT]
+            document = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)[1][
+                "data"
+            ][ApiResponseKeys.DOCUMENT]
             code, body = harness.m_request_json(
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, document
             )
-            assert code == TransferApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert body["success"] is True
             assert body["message"] == SettingsImportConstants.MSG_IMPORT_OK
             data = body["data"]
@@ -151,9 +145,9 @@ class TestSettingsTransferApi:
             assert ApiResponseKeys.SETTINGS in data
             assert ApiResponseKeys.SETTINGS_STATUS in data
             assert ApiResponseKeys.HYDRATION in data
-            re_exported = harness.m_request_json(
-                "GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT
-            )[1]["data"][ApiResponseKeys.DOCUMENT]
+            re_exported = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)[1][
+                "data"
+            ][ApiResponseKeys.DOCUMENT]
             assert TransferApiProbe.s_WithoutTimestamp(re_exported) == (
                 TransferApiProbe.s_WithoutTimestamp(document)
             )
@@ -168,9 +162,9 @@ class TestSettingsTransferApi:
         """Verify partial node import merges gate without overwriting sibling nodes."""
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            current = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1][
-                "data"
-            ][ApiResponseKeys.SETTINGS]
+            current = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]["data"][
+                ApiResponseKeys.SETTINGS
+            ]
             payload: dict[str, object] = {
                 SettingsJsonKeys.NODES: {
                     NodeIds.GATE: {
@@ -185,13 +179,16 @@ class TestSettingsTransferApi:
             code, body = harness.m_request_json(
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload
             )
-            assert code == TransferApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             merged = body["data"][ApiResponseKeys.SETTINGS]
             current_nodes = current[SettingsJsonKeys.NODES]
             merged_nodes = merged[SettingsJsonKeys.NODES]
-            assert merged_nodes[NodeIds.GATE][SettingsJsonKeys.PARAMS][
-                TransferApiConstants.GATE_PARAM_KEY
-            ] == TransferApiConstants.TUNED_GATE_THRESH
+            assert (
+                merged_nodes[NodeIds.GATE][SettingsJsonKeys.PARAMS][
+                    TransferApiConstants.GATE_PARAM_KEY
+                ]
+                == TransferApiConstants.TUNED_GATE_THRESH
+            )
             for node_id in (NodeIds.INPUT, NodeIds.AEC, NodeIds.COMP, NodeIds.LIMITER):
                 assert merged_nodes[node_id] == current_nodes[node_id]
             assert merged[SettingsJsonKeys.GRAPH] == current[SettingsJsonKeys.GRAPH]
@@ -213,12 +210,12 @@ class TestSettingsTransferApi:
         """Verify missing nodes and global keys stay at their current saved values."""
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            document = harness.m_request_json(
-                "GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT
-            )[1]["data"][ApiResponseKeys.DOCUMENT]
-            current = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1][
+            document = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)[1][
                 "data"
-            ][ApiResponseKeys.SETTINGS]
+            ][ApiResponseKeys.DOCUMENT]
+            current = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]["data"][
+                ApiResponseKeys.SETTINGS
+            ]
             stripped_nodes = dict(document[SettingsJsonKeys.NODES])
             stripped_nodes.pop(NodeIds.LIMITER, None)
             stripped_global = dict(document[SettingsJsonKeys.GLOBAL])
@@ -229,14 +226,16 @@ class TestSettingsTransferApi:
             code, body = harness.m_request_json(
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload
             )
-            assert code == TransferApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             merged = body["data"][ApiResponseKeys.SETTINGS]
-            assert merged[SettingsJsonKeys.NODES][NodeIds.LIMITER] == current[
-                SettingsJsonKeys.NODES
-            ][NodeIds.LIMITER]
-            assert merged[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE] == current[
-                SettingsJsonKeys.GLOBAL
-            ][SettingsJsonKeys.BUFFER_SIZE]
+            assert (
+                merged[SettingsJsonKeys.NODES][NodeIds.LIMITER]
+                == current[SettingsJsonKeys.NODES][NodeIds.LIMITER]
+            )
+            assert (
+                merged[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE]
+                == current[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE]
+            )
             assert (
                 body["data"][ApiResponseKeys.REPORT][ImportReportJsonKeys.SUMMARY][
                     ImportAction.REJECTED.value

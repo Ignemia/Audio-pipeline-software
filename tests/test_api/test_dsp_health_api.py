@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Callable
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,7 @@ class TestDspHealthApi:
         """Fetch /api/state JSON data dictionary and assert HTTP 200."""
         try:
             code, resp = h.m_request_json("GET", "/api/state")
-            assert code == DspHealthApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             return resp["data"]
         except Exception:
             raise
@@ -77,14 +78,17 @@ class TestDspHealthApi:
             feeder.m_start()
             assert self.s_Wait(
                 h,
-                lambda d: DspHealthApiConstants.NODE_ID
-                in d[DspHealthApiConstants.KEY_HEALTH][DspHealthApiConstants.HEALTH_BYPASSED],
+                lambda d: (
+                    DspHealthApiConstants.NODE_ID
+                    in d[DspHealthApiConstants.KEY_HEALTH][DspHealthApiConstants.HEALTH_BYPASSED]
+                ),
             )
             data = self.s_State(h)
             assert data[DspHealthApiConstants.KEY_STATUS] == DspHealthApiConstants.ENGINE_RUNNING
             assert data[ApiResponseKeys.DSP_ERRORS][ApiResponseKeys.COUNT] >= 1
-            assert DspHealthApiConstants.BOOM in (
-                data[ApiResponseKeys.DSP_ERRORS][ApiResponseKeys.LAST_ERROR]
+            assert (
+                DspHealthApiConstants.BOOM
+                in (data[ApiResponseKeys.DSP_ERRORS][ApiResponseKeys.LAST_ERROR])
             )
             health = data[DspHealthApiConstants.KEY_HEALTH]
             assert health[DspHealthApiConstants.HEALTH_DEGRADED] is True
@@ -100,13 +104,13 @@ class TestDspHealthApi:
                 f"/api/nodes/{DspHealthApiConstants.NODE_ID}",
                 {"params": {"ratio": DspHealthApiConstants.PARAM_RATIO}},
             )
-            assert code == DspHealthApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert self.s_Wait(
                 h,
-                lambda d: d[DspHealthApiConstants.KEY_HEALTH][
-                    DspHealthApiConstants.HEALTH_DEGRADED
-                ]
-                is False,
+                lambda d: (
+                    d[DspHealthApiConstants.KEY_HEALTH][DspHealthApiConstants.HEALTH_DEGRADED]
+                    is False
+                ),
             )
         except Exception:
             raise

@@ -7,11 +7,6 @@ from src.dsp_core import NodeIds
 class TransferApiConstants:
     """HTTP codes, probe values, and payload literals for the transfer tests."""
 
-    HTTP_OK: int = 200
-    HTTP_BAD_REQUEST: int = 400
-    HTTP_NOT_FOUND: int = 404
-    HTTP_METHOD_NOT_ALLOWED: int = 405
-    HTTP_SERVER_ERROR: int = 500
     FUTURE_SCHEMA_VERSION: int = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION + 1
     TUNED_GATE_THRESH: float = -40.0
     OFF_RANGE_GATE_THRESH: float = -121.5

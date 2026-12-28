@@ -94,4 +94,3 @@ class BypassTestConstants:
     SLOPE_TOL_DB: float = 0.3
 
     LIVE_STRESS_S: float = 2.0
-    HTTP_OK: int = 200

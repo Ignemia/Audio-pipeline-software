@@ -6,6 +6,7 @@ the whole-catalog contract lives in test_parameter_batch_atomicity_contract.py).
 """
 
 from collections.abc import Callable
+from http import HTTPStatus
 from pathlib import Path
 
 import numpy as np
@@ -48,9 +49,7 @@ class TestAtomicParameterUpdates:
     ) -> tuple[list[np.ndarray], list[np.ndarray]]:
         """Return (reference outputs, outputs with ``event(node)`` applied between two blocks)."""
         try:
-            total = (
-                AtomicUpdateTestConstants.WARMUP_BLOCKS + AtomicUpdateTestConstants.TAIL_BLOCKS
-            )
+            total = AtomicUpdateTestConstants.WARMUP_BLOCKS + AtomicUpdateTestConstants.TAIL_BLOCKS
             blocks = cls.c_Blocks(total)
             ref_node = make_node()
             test_node = make_node()
@@ -257,9 +256,7 @@ class TestAtomicParameterUpdates:
 
             res = node.m_apply_parameter_batch(AtomicUpdateTestConstants.GATE_REJECTED)
             assert res.m_is_err()
-            assert GraphController.s_RestoreNodeSnapshot(
-                node, prev_enabled, prev_mode, prev_params
-            )
+            assert GraphController.s_RestoreNodeSnapshot(node, prev_enabled, prev_mode, prev_params)
 
             assert node.m_get_all_parameters() == prev_params
             assert node.m_is_enabled() == prev_enabled
@@ -282,9 +279,7 @@ class TestAtomicParameterUpdates:
                     assert node.m_apply_parameter_batch(
                         AtomicUpdateTestConstants.GATE_REJECTED
                     ).m_is_err()
-                    assert GraphController.s_RestoreNodeSnapshot(
-                        node, True, prev_mode, prev_params
-                    )
+                    assert GraphController.s_RestoreNodeSnapshot(node, True, prev_mode, prev_params)
                     return True
                 except Exception:
                     raise
@@ -345,7 +340,7 @@ class TestAtomicParameterUpdates:
             )
             _, after = h.m_request_json("GET", path)
 
-            assert code == AtomicUpdateTestConstants.HTTP_BAD_REQUEST
+            assert code == HTTPStatus.BAD_REQUEST
             assert after["data"]["params"] == before["data"]["params"]
             assert counter.m_calls == []
         except Exception:

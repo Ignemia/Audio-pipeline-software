@@ -1,6 +1,7 @@
 """Invalid saved node parameters: PUT rejects them, hydration keeps the rest (M12 review item 2)."""
 
 import copy
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -22,7 +23,7 @@ class TestSettingsParamValidationApi:
         """Return the live settings document with a bad gate hold and good attack, disabled."""
         try:
             code, resp = h.m_request_json("GET", C.SETTINGS_PATH)
-            assert code == C.HTTP_OK
+            assert code == HTTPStatus.OK
             doc = copy.deepcopy(resp["data"][ApiResponseKeys.SETTINGS])
             gate = doc[SettingsJsonKeys.NODES][C.GATE_ID]
             gate[SettingsJsonKeys.PARAMS][C.GOOD_KEY] = C.GOOD_VALUE
@@ -44,7 +45,7 @@ class TestSettingsParamValidationApi:
             code, _ = h.m_request_json(
                 "PUT", C.SETTINGS_PATH, {"settings": self.c_DocWithBadGate(h)}
             )
-            assert code == C.HTTP_BAD_REQUEST
+            assert code == HTTPStatus.BAD_REQUEST
             assert gate.m_get_all_parameters() == before and gate.m_is_enabled()
             saved = h.m_state_store.m_get_document_snapshot().m_get_nodes()[C.GATE_ID]
             assert saved.m_get_params().get(C.BAD_KEY) != C.BAD_VALUE
@@ -109,20 +110,18 @@ class TestSettingsParamValidationApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, exported = h.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)
-            assert code == C.HTTP_OK
+            assert code == HTTPStatus.OK
             document = exported["data"][ApiResponseKeys.DOCUMENT]
             params = document[SettingsJsonKeys.NODES][C.GATE_ID][SettingsJsonKeys.PARAMS]
             params[C.BAD_KEY] = C.BAD_VALUE
-            code, body = h.m_request_json(
-                "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, document
-            )
-            assert code == C.HTTP_OK, body
+            code, body = h.m_request_json("POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, document)
+            assert code == HTTPStatus.OK, body
             saved = h.m_state_store.m_get_document_snapshot().m_get_nodes()[C.GATE_ID]
             assert saved.m_get_params().get(C.BAD_KEY) != C.BAD_VALUE
             code, resp = h.m_request_json("GET", C.SETTINGS_PATH)
-            assert code == C.HTTP_OK
+            assert code == HTTPStatus.OK
             live = resp["data"][ApiResponseKeys.SETTINGS]
-            assert h.m_request_json("PUT", C.SETTINGS_PATH, {"settings": live})[0] == C.HTTP_OK
+            assert h.m_request_json("PUT", C.SETTINGS_PATH, {"settings": live})[0] == HTTPStatus.OK
         except Exception:
             raise
         finally:

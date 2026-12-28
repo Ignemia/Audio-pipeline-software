@@ -1,6 +1,7 @@
 """Graph rewires, audition, hydration and calibration run on the DSP worker (M12 review #1)."""
 
 import time
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -29,11 +30,11 @@ class TestLiveGraphAndAuditionCommandsApi:
     """Edge rewires, audition switches, hydration and calibration use single-writer path."""
 
     EXPECTED_CODES: dict[str, int] = {
-        LiveGraphSpyKeys.EDGES: LiveUpdateTestConstants.HTTP_OK,
-        LiveGraphSpyKeys.CYCLE: LiveUpdateTestConstants.HTTP_BAD_REQUEST,
-        LiveGraphSpyKeys.AUDITION: LiveUpdateTestConstants.HTTP_OK,
-        LiveGraphSpyKeys.CALIBRATION: LiveUpdateTestConstants.HTTP_OK,
-        LiveGraphSpyKeys.SETTINGS: LiveUpdateTestConstants.HTTP_OK,
+        LiveGraphSpyKeys.EDGES: HTTPStatus.OK,
+        LiveGraphSpyKeys.CYCLE: HTTPStatus.BAD_REQUEST,
+        LiveGraphSpyKeys.AUDITION: HTTPStatus.OK,
+        LiveGraphSpyKeys.CALIBRATION: HTTPStatus.OK,
+        LiveGraphSpyKeys.SETTINGS: HTTPStatus.OK,
     }
 
     @classmethod
@@ -164,7 +165,7 @@ class TestLiveGraphAndAuditionCommandsApi:
                 LiveUpdateTestConstants.GRAPH_EDGES_PATH,
                 LiveTopologyPayloads.c_AecChain(),
             )
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             plan_before = h.m_graph.m_get_active_plan().m_get_ordered_ids()
             selection_before = h.m_pipeline.m_get_audition_selection()
 
@@ -173,7 +174,7 @@ class TestLiveGraphAndAuditionCommandsApi:
                 LiveUpdateTestConstants.GRAPH_EDGES_PATH,
                 LiveTopologyPayloads.c_Cyclic(),
             )
-            assert code == LiveUpdateTestConstants.HTTP_BAD_REQUEST
+            assert code == HTTPStatus.BAD_REQUEST
             assert resp["success"] is False
             assert h.m_graph.m_get_active_plan().m_get_ordered_ids() == plan_before
 
@@ -182,7 +183,7 @@ class TestLiveGraphAndAuditionCommandsApi:
                 LiveUpdateTestConstants.AUDITION_PATH,
                 LiveTopologyPayloads.c_Audition([LiveUpdateTestConstants.GHOST_NODE]),
             )
-            assert code == LiveUpdateTestConstants.HTTP_BAD_REQUEST
+            assert code == HTTPStatus.BAD_REQUEST
             assert h.m_pipeline.m_get_audition_selection() == selection_before
         except Exception:
             raise
@@ -233,7 +234,7 @@ class TestLiveGraphAndAuditionCommandsApi:
                     codes.add(code)
                 step += 1
 
-            assert codes == {LiveUpdateTestConstants.HTTP_OK}
+            assert codes == {HTTPStatus.OK}
             assert h.m_engine.m_get_blocks_processed() > blocks_before
             worker = h.m_engine.m_worker_thread
             assert worker is not None and worker.is_alive()
@@ -261,7 +262,7 @@ class TestLiveGraphAndAuditionCommandsApi:
                 LiveUpdateTestConstants.AUDITION_PATH,
                 LiveTopologyPayloads.c_Audition([gate]),
             )
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             built_by_click = len(builds.m_thread_names)
             _, resp = h.m_request_json("GET", LiveUpdateTestConstants.SETTINGS_PATH)
             doc = resp["data"][ApiResponseKeys.SETTINGS]
@@ -272,13 +273,11 @@ class TestLiveGraphAndAuditionCommandsApi:
                 LiveUpdateTestConstants.SETTINGS_PATH,
                 {ApiResponseKeys.SETTINGS: doc},
             )
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert h.m_pipeline.m_get_audition_selection() == wanted
             blocks = h.m_engine.m_get_blocks_processed()
             deadline = time.monotonic() + LiveUpdateTestConstants.BLOCK_WAIT_S
-            while (
-                h.m_engine.m_get_blocks_processed() < blocks + 5 and time.monotonic() < deadline
-            ):
+            while h.m_engine.m_get_blocks_processed() < blocks + 5 and time.monotonic() < deadline:
                 time.sleep(LiveUpdateTestConstants.FEED_SLEEP_S)
             assert h.m_engine.m_get_blocks_processed() >= blocks + 5
             assert 0 < built_by_click < len(builds.m_thread_names)

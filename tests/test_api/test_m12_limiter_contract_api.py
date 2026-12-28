@@ -1,6 +1,7 @@
 """HTTP API contract for PeakLimiter bounds, reactionMode presets, and no-reset rollback."""
 
 import time
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -43,7 +44,7 @@ class TestLimiterContractApi:
                 code, resp = h.m_request_json(
                     "PUT", c.LIMITER_PATH, {SettingsJsonKeys.PARAMS: {key: value}}
                 )
-                assert code == c.HTTP_OK, (key, value)
+                assert code == HTTPStatus.OK, (key, value)
                 echoed = resp[c.DATA][SettingsJsonKeys.PARAMS]
                 assert echoed[key] == pytest.approx(float(value)), (key, value)
 
@@ -64,12 +65,12 @@ class TestLimiterContractApi:
             for bad in rejected:
                 before = NodeApiAsserts.c_NodeParams(h, c.LIMITER_PATH)
                 code, _ = h.m_request_json("PUT", c.LIMITER_PATH, {SettingsJsonKeys.PARAMS: bad})
-                assert code == c.HTTP_BAD_REQUEST, bad
+                assert code == HTTPStatus.BAD_REQUEST, bad
                 assert NodeApiAsserts.c_NodeParams(h, c.LIMITER_PATH) == before, bad
 
             before = NodeApiAsserts.c_NodeParams(h, c.LIMITER_PATH)
             code, _ = h.m_request_json("PUT", c.LIMITER_PATH, c.NAN_CEILING_BODY)
-            assert code == c.HTTP_BAD_REQUEST
+            assert code == HTTPStatus.BAD_REQUEST
             assert NodeApiAsserts.c_NodeParams(h, c.LIMITER_PATH) == before
         except Exception:
             raise
@@ -90,7 +91,7 @@ class TestLimiterContractApi:
                     }
                 },
             )
-            assert code == c.HTTP_OK
+            assert code == HTTPStatus.OK
             params = resp[c.DATA][SettingsJsonKeys.PARAMS]
             assert params[LimiterParamKeys.REACTION_MODE] == LimiterReactionMode.SMOOTH.value
             assert params[LimiterParamKeys.RELEASE] == pytest.approx(
@@ -113,7 +114,7 @@ class TestLimiterContractApi:
                 LimiterParamKeys.AUTO_RELEASE: LimiterConstants.DEFAULT_AUTO_RELEASE,
             }
             code, resp = h.m_request_json("PUT", c.LIMITER_PATH, {SettingsJsonKeys.PARAMS: echo})
-            assert code == c.HTTP_OK
+            assert code == HTTPStatus.OK
             params = resp[c.DATA][SettingsJsonKeys.PARAMS]
             assert params[LimiterParamKeys.REACTION_MODE] == LimiterReactionMode.FAST.value
             assert params[LimiterParamKeys.RELEASE] == pytest.approx(
@@ -134,7 +135,7 @@ class TestLimiterContractApi:
                     }
                 },
             )
-            assert code == c.HTTP_OK
+            assert code == HTTPStatus.OK
             params = resp[c.DATA][SettingsJsonKeys.PARAMS]
             assert params[LimiterParamKeys.RELEASE] == pytest.approx(c.LIMITER_EXPLICIT_RELEASE_MS)
             assert params[LimiterParamKeys.LOOKAHEAD] == pytest.approx(
@@ -154,7 +155,7 @@ class TestLimiterContractApi:
                     }
                 },
             )
-            assert code == c.HTTP_BAD_REQUEST
+            assert code == HTTPStatus.BAD_REQUEST
             assert NodeApiAsserts.c_NodeParams(h, c.LIMITER_PATH) == before
         except Exception:
             raise
@@ -172,8 +173,8 @@ class TestLimiterContractApi:
         try:
             # speech_gate (default chain, ahead of comp) would mute the test tone as non-speech.
             observe: dict[str, object] = {SettingsJsonKeys.PARAMS: {"gateMode": "observe"}}
-            assert h.m_request_json("PUT", "/api/nodes/speech_gate", observe)[0] == c.HTTP_OK
-            assert h.m_request_json("POST", c.SETTINGS_SAVE_PATH, {})[0] == c.HTTP_OK
+            assert h.m_request_json("PUT", "/api/nodes/speech_gate", observe)[0] == HTTPStatus.OK
+            assert h.m_request_json("POST", c.SETTINGS_SAVE_PATH, {})[0] == HTTPStatus.OK
             time.sleep(c.SETTLE_S)
             _, state0 = h.m_request_json("GET", c.STATE_PATH)
             status0 = state0[c.DATA][ApiResponseKeys.SETTINGS_STATUS]
@@ -205,7 +206,7 @@ class TestLimiterContractApi:
             )
             for path, payload in rejected:
                 code, _ = h.m_request_json("PUT", path, payload)
-                assert code == c.HTTP_BAD_REQUEST, path
+                assert code == HTTPStatus.BAD_REQUEST, path
 
             assert spy.m_calls == {NodeIds.COMP: 0, NodeIds.LIMITER: 0}
             assert NodeApiAsserts.c_ParamsMatch(
@@ -220,7 +221,7 @@ class TestLimiterContractApi:
 
             time.sleep(c.SETTLE_S)
             code, tel = h.m_request_json("GET", c.TELEMETRY_PATH)
-            assert code == c.HTTP_OK
+            assert code == HTTPStatus.OK
             metrics = tel[c.DATA][c.NODE_METRICS]
             comp_metrics = metrics[NodeIds.COMP][c.CUSTOM_METRICS]
             limiter_metrics = metrics[NodeIds.LIMITER][c.CUSTOM_METRICS]

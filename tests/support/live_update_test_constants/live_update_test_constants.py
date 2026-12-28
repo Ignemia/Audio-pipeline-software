@@ -33,8 +33,6 @@ class LiveUpdateTestConstants:
     )
     LIMITER_ID: str = "limiter"
     AEC_ID: str = "aec"
-    HTTP_OK: int = 200
-    HTTP_BAD_REQUEST: int = 400
     VALID_CEILING_DB: float = -2.0
     INVALID_RELEASE_MS: float = 9999.0
     APP_MODE_ADV: str = "adv"
