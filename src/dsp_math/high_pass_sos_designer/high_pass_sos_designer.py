@@ -29,10 +29,20 @@ class HighPassSosDesigner:
     def s_ClampCutoffHz(cutoff_hz: float, sample_rate: int, min_hz: float, max_hz: float) -> float:
         """Clamp cutoff_hz into [min_hz, min(max_hz, 0.45 * sample_rate)]."""
         try:
-            upper = min(float(max_hz), HighPassSosDesigner.MAX_NYQUIST_RATIO * float(sample_rate))
+            upper = min(float(max_hz), HighPassSosDesigner.c_UpperCutoffHz(sample_rate))
             return max(float(min_hz), min(upper, float(cutoff_hz)))
         except Exception:
             return float(min_hz)
+        finally:
+            pass
+
+    @staticmethod
+    def c_UpperCutoffHz(sample_rate: int) -> float:
+        """Return the highest cutoff this sample rate allows."""
+        try:
+            return HighPassSosDesigner.MAX_NYQUIST_RATIO * float(sample_rate)
+        except Exception:
+            return DspConstants.ZERO
         finally:
             pass
 
@@ -116,7 +126,7 @@ class HighPassSosDesigner:
             if order < HighPassSosDesigner.MIN_ORDER or order > HighPassSosDesigner.MAX_ORDER:
                 return False
             designer = HighPassSosDesigner
-            fc = min(float(cutoff_hz), designer.MAX_NYQUIST_RATIO * float(sample_rate))
+            fc = min(float(cutoff_hz), designer.c_UpperCutoffHz(sample_rate))
             rho = designer.s_DominantStageScale(q_eff)
             if order == 1:
                 return designer.s_WriteIdentitySection(

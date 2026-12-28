@@ -22,14 +22,7 @@ class EqSectionDesigner:
         stays accurate near Nyquist; the matched numerator is minimum phase, so it inverts.
         """
         try:
-            if (
-                not math.isfinite(center_hz)
-                or not math.isfinite(gain_db)
-                or not math.isfinite(quality)
-                or center_hz <= 0.0
-                or quality <= 0.0
-                or sample_rate <= 0
-            ):
+            if not EqSectionDesigner.c_IsValidRequest(center_hz, gain_db, quality, sample_rate):
                 return False
             # Names follow Vicanek 2016: a/b = filter coefficients, A/B = their squared-magnitude
             # terms (big_*), p0..p2 = frequency terms at the centre, r1/r2 = matching targets.
@@ -110,14 +103,7 @@ class EqSectionDesigner:
     ) -> bool:
         """RBJ shelf; side is +1 for the low shelf, -1 for the high one (mirrored signs)."""
         try:
-            if (
-                not math.isfinite(center_hz)
-                or not math.isfinite(gain_db)
-                or not math.isfinite(quality)
-                or center_hz <= 0.0
-                or quality <= 0.0
-                or sample_rate <= 0
-            ):
+            if not EqSectionDesigner.c_IsValidRequest(center_hz, gain_db, quality, sample_rate):
                 return False
             # w0 = centre in radians per sample, a0 = common divisor (RBJ cookbook names).
             w0 = EqSectionDesigner.s_AngularFrequency(center_hz, sample_rate)
@@ -134,6 +120,25 @@ class EqSectionDesigner:
             row[4] = -side * 2.0 * (minus + side * plus * cos_w0) / a0
             row[5] = (plus + side * minus * cos_w0 - beta) / a0
             return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def c_IsValidRequest(
+        center_hz: float, gain_db: float, quality: float, sample_rate: int
+    ) -> bool:
+        """Return True if a section can be designed from these settings."""
+        try:
+            return (
+                math.isfinite(center_hz)
+                and math.isfinite(gain_db)
+                and math.isfinite(quality)
+                and center_hz > 0.0
+                and quality > 0.0
+                and sample_rate > 0
+            )
         except Exception:
             return False
         finally:
