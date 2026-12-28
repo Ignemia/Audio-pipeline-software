@@ -39,6 +39,24 @@ def Graph_Kahn_Sort(
         pass
 
 
+def Graph_Collect_Reachable(start_id: str, neighbours: dict[str, list[str]]) -> set[str]:
+    """Return every node reachable from start_id (itself included) over the neighbour table."""
+    try:
+        reached: set[str] = set()
+        stack: list[str] = [start_id]
+        while stack:
+            curr = stack.pop()
+            if curr in reached:
+                continue
+            reached.add(curr)
+            stack.extend(neighbours[curr])
+        return reached
+    except Exception as exc:
+        raise RuntimeError("Graph_Collect_Reachable failed") from exc
+    finally:
+        pass
+
+
 def Graph_Find_Active_Nodes(
     nodes: dict[str, AudioNode],
     edges: list[GraphEdge],
@@ -55,24 +73,10 @@ def Graph_Find_Active_Nodes(
         for edge in edges:
             fwd[edge.m_get_source_id()].append(edge.m_get_target_id())
             rev[edge.m_get_target_id()].append(edge.m_get_source_id())
-        from_input: set[str] = set()
-        stack: list[str] = [GraphConstants.INPUT_NODE_ID]
-        while stack:
-            curr = stack.pop()
-            if curr in from_input:
-                continue
-            from_input.add(curr)
-            stack.extend(fwd[curr])
+        from_input = Graph_Collect_Reachable(GraphConstants.INPUT_NODE_ID, fwd)
         if GraphConstants.OUTPUT_NODE_ID not in from_input:
             return (frozenset(), False)
-        to_output: set[str] = set()
-        rev_stack: list[str] = [GraphConstants.OUTPUT_NODE_ID]
-        while rev_stack:
-            curr = rev_stack.pop()
-            if curr in to_output:
-                continue
-            to_output.add(curr)
-            rev_stack.extend(rev[curr])
+        to_output = Graph_Collect_Reachable(GraphConstants.OUTPUT_NODE_ID, rev)
         return (frozenset(to_output), True)
     except Exception:
         return (frozenset(), False)
