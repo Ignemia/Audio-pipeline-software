@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_inference import (
     InferenceConstants,
     ModelAssetCatalog,
@@ -99,7 +99,7 @@ class SileroVadRunner(VadModelRunner):
         """Return 32 ms."""
         try:
             return (
-                SpeechGateConstants.MS_PER_S
+                DspBaseConstants.MS_PER_SEC
                 * SpeechGateConstants.SILERO_HOP_SAMPLES
                 / SpeechGateConstants.MODEL_SAMPLE_RATE
             )

@@ -39,7 +39,7 @@ class ChainDelayReporter:
                 ):
                     continue
                 node_rate = node.m_sample_rate if node.m_sample_rate > 0 else fallback_rate
-                delay_ms += node.m_get_latency_samples() * 1000.0 / node_rate
+                delay_ms += node.m_get_latency_samples() * DspBaseConstants.MS_PER_SEC / node_rate
             return ServiceResult.s_Ok(round(delay_ms, 1))
         except Exception as exc:
             return ServiceResult.s_Err(f"Filter delay unavailable: {exc}")

@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspUnitConverter, FftEngine, SubWindowMinimum, WindowFactory
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
@@ -68,7 +69,7 @@ class HeuristicVadRunner(VadModelRunner):
         """Return 20 ms."""
         try:
             return (
-                SpeechGateConstants.MS_PER_S
+                DspBaseConstants.MS_PER_SEC
                 * SpeechGateConstants.HEURISTIC_HOP_SAMPLES
                 / SpeechGateConstants.MODEL_SAMPLE_RATE
             )

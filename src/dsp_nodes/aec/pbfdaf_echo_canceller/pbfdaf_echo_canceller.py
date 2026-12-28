@@ -80,7 +80,7 @@ class PbfdafEchoCanceller:
         try:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             t_ms = max(AecConstants.MIN_TAIL_MS, min(AecConstants.MAX_TAIL_MS, float(tail_ms)))
-            samples_per_ms = float(sr) / DspConstants.MS_PER_SEC
+            samples_per_ms = float(sr) / DspBaseConstants.MS_PER_SEC
             needed = math.ceil((t_ms * samples_per_ms) / float(AecConstants.PBFDAF_BLOCK_SIZE))
             new_p = max(AecConstants.MIN_PARTITIONS, min(AecConstants.MAX_PARTITIONS, needed))
             self.m_sample_rate = sr

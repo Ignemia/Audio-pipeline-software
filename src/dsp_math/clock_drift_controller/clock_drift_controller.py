@@ -69,7 +69,7 @@ class ClockDriftController:
             rate_scale = float(self.__m_dst_rate) / float(self.__m_src_rate)
             pkt_dst = float(self.__m_packet_frames) * rate_scale
             self.__m_jitter_guard_dst = (
-                ClockDriftConstants.JITTER_GUARD_MS / DspConstants.MS_PER_SEC
+                ClockDriftConstants.JITTER_GUARD_MS / DspBaseConstants.MS_PER_SEC
             ) * float(self.__m_dst_rate)
             self.__m_target_fill_dst = (
                 float(self.__m_unit_frames) + self.__m_jitter_guard_dst + pkt_dst
@@ -189,7 +189,7 @@ class ClockDriftController:
     def m_get_fill_ms(self) -> float:
         """Return latest sawtooth-free buffer fill estimate in milliseconds."""
         try:
-            return (self.__m_last_fill_dst * DspConstants.MS_PER_SEC) / float(self.__m_dst_rate)
+            return (self.__m_last_fill_dst * DspBaseConstants.MS_PER_SEC) / float(self.__m_dst_rate)
         except Exception:
             return DspConstants.ZERO
         finally:
@@ -198,7 +198,8 @@ class ClockDriftController:
     def m_get_target_fill_ms(self) -> float:
         """Return target continuous fill level in milliseconds."""
         try:
-            return (self.__m_target_fill_dst * DspConstants.MS_PER_SEC) / float(self.__m_dst_rate)
+            target_dst = self.__m_target_fill_dst
+            return (target_dst * DspBaseConstants.MS_PER_SEC) / float(self.__m_dst_rate)
         except Exception:
             return DspConstants.ZERO
         finally:

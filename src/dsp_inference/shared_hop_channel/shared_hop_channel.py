@@ -13,7 +13,7 @@ from multiprocessing import shared_memory
 
 import numpy as np
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_inference.enums import HopChannelStatus, HopChannelWord
 from src.dsp_inference.i_hop_handler import IHopHandler
 from src.dsp_inference.inference_constants import InferenceConstants
@@ -177,13 +177,13 @@ class SharedHopChannel:
     def m_wait_for_reset(self, timeout_ms: float) -> bool:
         """Parent: wait until the requested fresh stream is ready; False when it takes longer."""
         try:
-            deadline = time.perf_counter() + timeout_ms / 1000.0
+            deadline = time.perf_counter() + timeout_ms / DspBaseConstants.MS_PER_SEC
             done, asked = HopChannelWord.RESET_DONE, HopChannelWord.RESET
             while int(self.__m_words[done]) != int(self.__m_words[asked]):
                 left = deadline - time.perf_counter()
                 if left <= 0.0 or self.m_get_status() != HopChannelStatus.READY:
                     return False
-                self.__m_reply.m_wait(math.ceil(left * 1000))
+                self.__m_reply.m_wait(math.ceil(left * DspBaseConstants.MS_PER_SEC))
             return True
         except Exception:
             return False
@@ -199,10 +199,10 @@ class SharedHopChannel:
             self.__m_input[:] = hop_in
             self.__m_words[HopChannelWord.REQUEST] = sequence
             self.__m_request.m_set()
-            deadline = time.perf_counter() + timeout_ms / 1000.0
+            deadline = time.perf_counter() + timeout_ms / DspBaseConstants.MS_PER_SEC
             while True:
                 left = max(0.0, deadline - time.perf_counter())
-                state = self.__m_reply.m_wait(math.ceil(left * 1000))
+                state = self.__m_reply.m_wait(math.ceil(left * DspBaseConstants.MS_PER_SEC))
                 if int(self.__m_words[HopChannelWord.REPLY]) == sequence:
                     hop_out[:] = self.__m_output
                     return True

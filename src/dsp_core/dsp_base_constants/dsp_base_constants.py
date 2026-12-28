@@ -11,8 +11,12 @@ class DspBaseConstants:
     TAP_RAW_ID: str = "raw"
     DEFAULT_SPEAKER_ID: str = "default"  # loopback id: follow the Windows default speaker
     LATE_PERCENTILE: float = 99.0  # "p99": the slowest one percent of compute times
-    NS_PER_US: float = 1000.0
-    NS_PER_MS: float = 1_000_000.0
+    NS_PER_US: int = 1_000  # time units: int, so integer division of clock readings stays exact
+    NS_PER_MS: int = 1_000_000
+    NS_PER_SEC: int = 1_000_000_000
+    US_PER_MS: int = 1_000
+    US_PER_SEC: int = 1_000_000
+    MS_PER_SEC: int = 1_000
     SILENCE_DBFS: float = -120.0
     PROBABILITY_DECIMALS: int = 4  # speech probability
     MSG_BATCH_VALIDATED: str = "Parameter batch validated"

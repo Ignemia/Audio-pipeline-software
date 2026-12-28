@@ -5,6 +5,7 @@ import time
 
 import numpy as np
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_inference import InferenceConstants
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
@@ -76,8 +77,9 @@ class DenoiseSpeedCheck:
             for index, block in enumerate(blocks):
                 began = time.perf_counter()
                 failed += 0 if engine.m_process_hop(block, out) else 1
-                times.append((time.perf_counter() - began) * 1000.0)
-                pause = start + (index + 1) * DenoiseConstants.HOP_MS / 1000.0 - time.perf_counter()
+                times.append((time.perf_counter() - began) * DspBaseConstants.MS_PER_SEC)
+                due_s = (index + 1) * DenoiseConstants.HOP_MS / DspBaseConstants.MS_PER_SEC
+                pause = start + due_s - time.perf_counter()
                 if self.__m_is_paced and pause > 0.0:
                     time.sleep(pause)
             if failed > DenoiseConstants.SPEED_CHECK_MAX_FAILED:

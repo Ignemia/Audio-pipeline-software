@@ -7,7 +7,7 @@ from collections.abc import Callable
 import numpy as np
 
 from src.common import WorkerThread
-from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, DspLog, ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants
 from src.dsp_math import (
     DspUnitConverter,
@@ -332,7 +332,7 @@ class DenoiseInferenceWorker:
         try:
             began = time.perf_counter()
             good = engine.m_process_hop(self.__m_hop_in, self.__m_hop_out)
-            spent_ms = (time.perf_counter() - began) * 1000.0
+            spent_ms = (time.perf_counter() - began) * DspBaseConstants.MS_PER_SEC
             good = good and bool(np.isfinite(self.__m_hop_out).all())
             if not good:
                 self.__m_hop_out.fill(0.0)

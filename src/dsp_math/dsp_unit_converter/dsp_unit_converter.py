@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 
@@ -113,7 +114,7 @@ class DspUnitConverter:
     def s_MsToSamples(time_ms: float, sample_rate: int) -> int:
         """Return the nearest whole number of samples for a time; never negative."""
         try:
-            return max(0, round(float(time_ms) * float(sample_rate) / DspConstants.MS_PER_SEC))
+            return max(0, round(float(time_ms) * float(sample_rate) / DspBaseConstants.MS_PER_SEC))
         except Exception:
             return 0
         finally:
@@ -125,7 +126,7 @@ class DspUnitConverter:
         try:
             if ms <= DspConstants.ZERO or sample_rate <= 0:
                 return DspConstants.ZERO
-            tau_sec = float(ms) / DspConstants.MS_PER_SEC
+            tau_sec = float(ms) / DspBaseConstants.MS_PER_SEC
             return float(math.exp(-DspConstants.UNITY / (float(sample_rate) * tau_sec)))
         except Exception:
             return DspConstants.ZERO

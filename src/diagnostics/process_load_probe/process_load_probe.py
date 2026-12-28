@@ -6,6 +6,7 @@ import time
 from typing import Any
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
+from src.dsp_core import DspBaseConstants
 
 
 class ProcessLoadProbe:
@@ -14,9 +15,6 @@ class ProcessLoadProbe:
     The gc callback runs in whichever thread triggers a collection (possibly the audio thread): it
     only reads the clock and updates integers, never logs or allocates arrays.
     """
-
-    NS_PER_MS: float = 1_000_000.0
-    NS_PER_S: float = 1_000_000_000.0
 
     def __init__(
         self,
@@ -104,16 +102,15 @@ class ProcessLoadProbe:
         try:
             wall = time.perf_counter_ns() if now_ns is None else now_ns
             cpu = time.process_time()
-            span_s = (
-                (wall - self.__m_prev_wall_ns) / self.NS_PER_S if self.__m_prev_wall_ns else 0.0
-            )
+            span_ns = wall - self.__m_prev_wall_ns if self.__m_prev_wall_ns else 0
+            span_s = span_ns / DspBaseConstants.NS_PER_SEC
             cpu_pct = 100.0 * (cpu - self.__m_prev_cpu_s) / span_s if span_s > 0.0 else 0.0
             sample: dict[str, Any] = {
                 "cpu_pct": round(max(0.0, cpu_pct), 1),
                 "threads": threading.active_count(),
                 "gc_collections": [g["collections"] for g in gc.get_stats()],
                 "gc_pauses": self.__m_pauses,
-                "gc_max_pause_ms": round(self.__m_max_pause_ns / self.NS_PER_MS, 3),
+                "gc_max_pause_ms": round(self.__m_max_pause_ns / DspBaseConstants.NS_PER_MS, 3),
                 "gc_worst_gen": self.__m_worst_gen,
             }
             self.__m_prev_wall_ns, self.__m_prev_cpu_s = wall, cpu

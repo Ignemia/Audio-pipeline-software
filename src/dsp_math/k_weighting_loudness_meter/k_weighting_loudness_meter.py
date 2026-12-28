@@ -113,7 +113,7 @@ class KWeightingLoudnessMeter:
                 return False
             sos = self.c_BuildKWeightingSos(sample_rate)
             self.__m_cascade.m_set_sos(sos)
-            win_sec = self.MOMENTARY_WINDOW_MS / DspConstants.MS_PER_SEC
+            win_sec = self.MOMENTARY_WINDOW_MS / DspBaseConstants.MS_PER_SEC
             self.__m_win_samples = max(1, round(win_sec * float(sample_rate)))
             self.__m_ring_sq_i64 = np.zeros(self.__m_win_samples, dtype=np.int64)
             self.__m_ensure_scratch(self.__m_capacity)

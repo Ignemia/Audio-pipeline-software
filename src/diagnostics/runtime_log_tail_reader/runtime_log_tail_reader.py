@@ -7,7 +7,7 @@ from pathlib import Path
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
 
 class RuntimeLogTailReader:
@@ -16,8 +16,6 @@ class RuntimeLogTailReader:
     BLOCK_BYTES: int = 65536
     SCAN_MAX_ENTRIES: int = 200_000
     TIME_FORMAT: str = "%Y-%m-%d %H:%M:%S.%f%z"
-    NS_PER_MS: int = 1_000_000
-    MS_PER_SECOND: int = 1000
     __RE_HEADER: re.Pattern[str] = re.compile(
         r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4}) +\S+ +\[[^\]]*\] ([A-Z]+) "
     )
@@ -27,8 +25,8 @@ class RuntimeLogTailReader:
         """Convert a log timestamp (with UTC offset, ms precision) to epoch nanoseconds."""
         try:
             stamp = datetime.strptime(text, RuntimeLogTailReader.TIME_FORMAT)
-            millis = round(stamp.timestamp() * RuntimeLogTailReader.MS_PER_SECOND)
-            return millis * RuntimeLogTailReader.NS_PER_MS
+            millis = round(stamp.timestamp() * DspBaseConstants.MS_PER_SEC)
+            return millis * DspBaseConstants.NS_PER_MS
         except Exception:
             return 0
         finally:

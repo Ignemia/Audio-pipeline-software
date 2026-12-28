@@ -16,7 +16,6 @@ from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
 from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
 from src.dsp_core import DspBaseConstants, ServiceResult
-from src.dsp_math import DspConstants
 
 
 def Audio_Parse_Wave_Format(fmt_ptr: ctypes.c_void_p) -> tuple[int, int, int, int, bool]:
@@ -60,7 +59,7 @@ def Audio_Query_Period_Frames(client_ptr: ctypes.c_void_p, sample_rate: int) -> 
         period_s = (
             float(def_hns.value) / WasapiLoopbackConstants.HNS_PER_SEC
             if hr_p >= 0 and def_hns.value > 0
-            else WasapiLoopbackConstants.DEFAULT_PERIOD_MS / DspConstants.MS_PER_SEC
+            else WasapiLoopbackConstants.DEFAULT_PERIOD_MS / DspBaseConstants.MS_PER_SEC
         )
         est = round(period_s * float(sample_rate))
         return max(WasapiLoopbackConstants.MIN_PERIOD_FRAMES, est)

@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from src.common import WorkerThread
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math import LatestValueSlot, MonoHopFramer, SpscRingBuffer, StreamingResampler
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.win32 import AudioThreadPriority
@@ -167,7 +167,7 @@ class VadInferenceWorker:
                 self.__m_fault = True
                 self.__m_fault_message = str(exc)
                 return False
-            self.__m_last_inference_us = (time.perf_counter_ns() - t0) / 1000.0
+            self.__m_last_inference_us = (time.perf_counter_ns() - t0) / DspBaseConstants.NS_PER_US
             p = self.__m_effective_probability(runner)
             self.__m_seq += 1
             self.__m_slot.m_publish(p, self.__m_seq)
@@ -216,7 +216,7 @@ class VadInferenceWorker:
         priority = AudioThreadPriority()
         try:
             priority.m_raise()
-            idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / SpeechGateConstants.MS_PER_S
+            idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / DspBaseConstants.MS_PER_SEC
             while self.__m_thread.m_should_run():
                 avail = min(self.__m_ring.m_available_read(), self.__m_drain.shape[0])
                 if avail <= 0:
@@ -344,7 +344,7 @@ class VadInferenceWorker:
             up, down = self.__m_resampler.m_get_ratio()
             host_rate = runner.m_get_model_sample_rate() * down / max(1, up)
             delay = self.__m_resampler.m_get_group_delay_samples()
-            return SpeechGateConstants.MS_PER_S * delay / max(1.0, host_rate)
+            return DspBaseConstants.MS_PER_SEC * delay / max(1.0, host_rate)
         except Exception:
             return 0.0
         finally:

@@ -154,7 +154,7 @@ class AudioDeviceInfo:
                 lat_s = self.m_get_default_input_latency_s()
                 rec = self.m_get_recommended_buffer_size()
                 payload[DeviceJsonKeys.DEFAULT_INPUT_LATENCY_MS] = (
-                    round(lat_s * 1000.0, 2) if lat_s > 0.0 else None
+                    round(lat_s * DspBaseConstants.MS_PER_SEC, 2) if lat_s > 0.0 else None
                 )
                 payload[DeviceJsonKeys.RECOMMENDED_BUFFER_SIZE] = (
                     rec.value if rec is not None else None

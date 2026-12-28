@@ -12,6 +12,7 @@ from src.api.sse_stream_constants import SseStreamConstants
 from src.api.vad_hook_constants import VadHookConstants
 from src.common import WorkerThread
 from src.dsp_core import (
+    DspBaseConstants,
     IVoiceActivitySource,
     ServiceResult,
     StatusCode,
@@ -68,7 +69,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
     def m_run_loop(self) -> bool:
         """Poll the sources every POLL_MS until a stop is requested."""
         try:
-            period_s = VadHookConstants.POLL_MS / 1000.0
+            period_s = VadHookConstants.POLL_MS / DspBaseConstants.MS_PER_SEC
             while self.__m_worker.m_should_run():
                 self.m_poll_once()
                 self.__m_worker.m_wait_for_stop(period_s)
@@ -208,8 +209,9 @@ class VadHookBroadcasterService(BaseSseStreamService):
         try:
             with self.__m_lock:
                 self.__m_test_seq = self.__m_last_seq.get(VadHookConstants.TEST_NODE_ID, 0) + 1
+                hold_s = hold_ms / DspBaseConstants.MS_PER_SEC
                 self.__m_test_release_s = (
-                    time.monotonic() + hold_ms / 1000.0 if active and hold_ms > 0 else -1.0
+                    time.monotonic() + hold_s if active and hold_ms > 0 else -1.0
                 )
                 event = VoiceActivityEvent(
                     active=active,
@@ -341,7 +343,9 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 "max_clients": VadHookConstants.MAX_CLIENTS,
                 "dropped": self.__m_registry.m_get_total_dropped(),
                 "last_event_age_ms": (
-                    None if last < 0.0 else round((time.monotonic() - last) * 1000.0, 1)
+                    None
+                    if last < 0.0
+                    else round((time.monotonic() - last) * DspBaseConstants.MS_PER_SEC, 1)
                 ),
                 "running": self.__m_worker.m_is_running(),
             }

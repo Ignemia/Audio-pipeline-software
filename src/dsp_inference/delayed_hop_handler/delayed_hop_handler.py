@@ -5,7 +5,7 @@ from abc import abstractmethod
 
 import numpy as np
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_inference.i_hop_handler import IHopHandler
 from src.dsp_inference.inference_constants import InferenceConstants
 
@@ -68,7 +68,7 @@ class DelayedHopHandler(IHopHandler):
                 ).astype(np.float32)
                 began = time.perf_counter()
                 out = self.m_push(block)
-                times.append((time.perf_counter() - began) * 1000.0)
+                times.append((time.perf_counter() - began) * DspBaseConstants.MS_PER_SEC)
                 if not np.isfinite(out).all():
                     return ServiceResult.s_Err(
                         InferenceConstants.MSG_INWORLD_NOT_FINITE, StatusCode.ERROR

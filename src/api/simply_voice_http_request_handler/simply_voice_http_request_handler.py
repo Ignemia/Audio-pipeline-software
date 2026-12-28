@@ -24,7 +24,7 @@ from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.telemetry_stream_service import TelemetryStreamService
 from src.api.vad_hook_constants import VadHookConstants
 from src.diagnostics import ApiActionLogger
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
 
 class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
@@ -93,7 +93,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 method.name,
                 self.path,
                 status_code,
-                (time.perf_counter() - started) * 1000.0,
+                (time.perf_counter() - started) * DspBaseConstants.MS_PER_SEC,
                 body,
                 payload,
             )

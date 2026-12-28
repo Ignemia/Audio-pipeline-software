@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_inference import ModelAssetLocator, OnnxSessionHost
 from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate.enums import VadBackendId
@@ -134,7 +134,7 @@ class ResonantCnnRunner(VadModelRunner):
         """Return 20 ms."""
         try:
             return (
-                SpeechGateConstants.MS_PER_S
+                DspBaseConstants.MS_PER_SEC
                 * ResonantCnnConstants.HOP_SAMPLES
                 / ResonantCnnConstants.SAMPLE_RATE
             )

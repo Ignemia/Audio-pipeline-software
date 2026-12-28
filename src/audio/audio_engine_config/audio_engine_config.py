@@ -103,7 +103,7 @@ class AudioEngineConfig:
         try:
             return (
                 float(self.__m_buffer_size.value) / float(self.__m_sample_rate)
-            ) * AudioEngineConstants.US_PER_SEC
+            ) * DspBaseConstants.US_PER_SEC
         except Exception:
             return 0.0
         finally:

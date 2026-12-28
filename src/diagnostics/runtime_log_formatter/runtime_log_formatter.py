@@ -5,6 +5,7 @@ from collections.abc import Sequence
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.runtime_log_record import RuntimeLogRecord
+from src.dsp_core import DspBaseConstants
 
 
 class RuntimeLogFormatter:
@@ -12,8 +13,6 @@ class RuntimeLogFormatter:
 
     STACK_INDENT: str = "    "
     ELLIPSIS: str = "..."
-    NS_PER_SECOND: int = 1_000_000_000
-    NS_PER_MS: int = 1_000_000
 
     @staticmethod
     def c_Clip(text: str) -> str:
@@ -32,8 +31,8 @@ class RuntimeLogFormatter:
     def c_FormatTime(wall_ns: int) -> str:
         """Return local 'YYYY-MM-DD HH:MM:SS.mmm+hhmm' (with the UTC offset) for an epoch time."""
         try:
-            seconds = wall_ns // RuntimeLogFormatter.NS_PER_SECOND
-            millis = (wall_ns // RuntimeLogFormatter.NS_PER_MS) % 1000
+            seconds = wall_ns // DspBaseConstants.NS_PER_SEC
+            millis = (wall_ns // DspBaseConstants.NS_PER_MS) % DspBaseConstants.MS_PER_SEC
             stamp = datetime.datetime.fromtimestamp(seconds).astimezone()
             return f"{stamp:%Y-%m-%d %H:%M:%S}.{millis:03d}{stamp:%z}"
         except Exception:

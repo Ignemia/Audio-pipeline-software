@@ -72,7 +72,8 @@ def Sgate_Onset_Clip_Risk(
     T_det includes the minimum speech time (onsetMs): longer onsets clip word starts.
     """
     try:
-        t_det = C.ONSET_RISK_HOPS * hop_ms + inference_us / 1000.0 + block_ms + onset_ms
+        inference_ms = inference_us / DspBaseConstants.US_PER_MS
+        t_det = C.ONSET_RISK_HOPS * hop_ms + inference_ms + block_ms + onset_ms
         if is_async:
             t_det += C.WORKER_IDLE_SLEEP_MS
         return lookahead_ms < t_det + C.ONSET_SAFETY_MS
@@ -146,7 +147,8 @@ def Sgate_Publish_Block(
             engine.m_is_async(),
             cfg.m_get(P.ONSET_MS),
         )
-        decision_ms = hop_ms + inference_us / 1000.0 + worker.m_get_resampler_delay_ms()
+        inference_ms = inference_us / DspBaseConstants.US_PER_MS
+        decision_ms = hop_ms + inference_ms + worker.m_get_resampler_delay_ms()
         telemetry.m_set_custom_metric(T.INPUT_LEVEL_DBFS, round(engine.m_get_input_level_db(), 1))
         telemetry.m_set_custom_metric(T.LEVEL_GATE_OPEN, engine.m_is_level_open())
         telemetry.m_set_custom_metric(T.VAD_HOPS_DROPPED, worker.m_get_dropped_hops())
@@ -265,7 +267,7 @@ def Sgate_Finish_Block(
             cfg,
             (hook_active, faulted, state, backend),
             (latency, gain, warmup),
-            C.MS_PER_S * sample_count / sample_rate,
+            DspBaseConstants.MS_PER_SEC * sample_count / sample_rate,
         )
     except Exception:
         return False

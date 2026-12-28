@@ -8,8 +8,6 @@ class SpeechGateConstants:
 
     DEFAULT_NAME: str = "Speech Gate"
     MODEL_SAMPLE_RATE: int = 16000
-    MS_PER_S: float = 1000.0
-    US_PER_S: float = 1_000_000.0
 
     # Silero VAD v5 (MIT), fetched by the user, never redistributed.
     SILERO_HOP_SAMPLES: int = 512

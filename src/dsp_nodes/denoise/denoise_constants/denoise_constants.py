@@ -65,7 +65,11 @@ class DenoiseConstants:
     MLX_THREAD_NAME: str = "denoise-mlx"
     DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
     FASTENHANCER_WINDOW: int = 1024
-    HOP_MS: float = 1000.0 * InferenceConstants.HOP_SAMPLES / InferenceConstants.SAMPLE_RATE
+    HOP_MS: float = (
+        DspBaseConstants.MS_PER_SEC
+        * InferenceConstants.HOP_SAMPLES
+        / InferenceConstants.SAMPLE_RATE
+    )
     SPEED_CHECK_HOPS: int = 100
     SPEED_CHECK_ATTEMPTS: int = 3
     SPEED_CHECK_LEVEL_DB: float = -40.0

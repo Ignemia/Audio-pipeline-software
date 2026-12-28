@@ -13,8 +13,6 @@ from src.dsp_math.scratch_buffer import ScratchBuffer
 class ParametricCrossfader:
     """Blend an outgoing signal into an incoming one with gains that always sum to 1."""
 
-    MS_PER_SECOND: float = 1000.0
-
     def __init__(
         self,
         sample_rate: int,
@@ -40,7 +38,7 @@ class ParametricCrossfader:
         """Rebuild the ramp for sample_rate and fade_ms; cancels any running fade."""
         try:
             fs = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            length = max(1, round(float(fade_ms) * fs / self.MS_PER_SECOND))
+            length = max(1, round(float(fade_ms) * fs / DspBaseConstants.MS_PER_SEC))
             if self.__m_curve == FadeCurve.RAISED_COSINE:
                 angle = np.arange(length, dtype=np.float64) * (math.pi / max(1, length - 1))
                 self.__m_one_minus_w = DspConstants.HALF * (DspConstants.UNITY + np.cos(angle))

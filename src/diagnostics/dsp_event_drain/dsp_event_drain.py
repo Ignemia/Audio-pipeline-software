@@ -6,13 +6,12 @@ import time
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
 from src.diagnostics.runtime_log import RuntimeLog
-from src.dsp_core import DspEventCatalog, DspEventCode, DspLog
+from src.dsp_core import DspBaseConstants, DspEventCatalog, DspEventCode, DspLog
 
 
 class DspEventDrain:
     """Drains DspLog's event ring, formats via DspEventCatalog, limits floods per (code, node)."""
 
-    NS_PER_S: int = 1_000_000_000
     DRAIN_BATCH: int = 1024
     MAX_BATCHES: int = 16
     WINDOW_START_IDX: int = 0
@@ -110,7 +109,8 @@ class DspEventDrain:
                 exc = exc_obj if isinstance(exc_obj, BaseException) else None
                 key = (code, slot)
                 window = self.__m_windows.get(key)
-                if window is None or t_ns - window[self.WINDOW_START_IDX] >= self.NS_PER_S:
+                window_ns = DspBaseConstants.NS_PER_SEC
+                if window is None or t_ns - window[self.WINDOW_START_IDX] >= window_ns:
                     if window is not None and self.__m_summary(key, window):
                         written += 1
                     window = [t_ns, 0, 0]
@@ -127,7 +127,7 @@ class DspEventDrain:
                     written += 1
                 self.__m_drained += 1
             for key, window in list(self.__m_windows.items()):
-                if now - window[self.WINDOW_START_IDX] >= self.NS_PER_S:
+                if now - window[self.WINDOW_START_IDX] >= DspBaseConstants.NS_PER_SEC:
                     if self.__m_summary(key, window):
                         written += 1
                     del self.__m_windows[key]

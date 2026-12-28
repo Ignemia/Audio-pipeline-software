@@ -33,7 +33,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         try:
             self.m_sample_rate: int = sample_rate
             self.__m_buffer_size: int = buffer_size
-            self.__m_emit_interval_ns: int = int(emit_interval_ms * TelemetryConstants.NS_PER_MS)
+            self.__m_emit_interval_ns: int = int(emit_interval_ms * DspBaseConstants.NS_PER_MS)
             self.__m_last_emit_ns: int = 0
             self.__m_in_meter: MeterBallisticsCalculator = MeterBallisticsCalculator()
             self.__m_out_meter: MeterBallisticsCalculator = MeterBallisticsCalculator()
@@ -90,8 +90,8 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             out_peak, out_rms = self.__m_out_meter.m_update(output_buffer, dt_sec)
 
             now_ns = time.perf_counter_ns()
-            block_us = float(max(0, total_dsp_ns)) / TelemetryConstants.NS_PER_US
-            if block_us > dt_sec * TelemetryConstants.US_PER_SEC:
+            block_us = float(max(0, total_dsp_ns)) / DspBaseConstants.NS_PER_US
+            if block_us > dt_sec * DspBaseConstants.US_PER_SEC:
                 self.__m_deadline_misses += 1
             if now_ns - self.__m_window_start_ns >= TelemetryConstants.MAX_WINDOW_NS:
                 long_gap = now_ns - self.__m_window_start_ns >= 2 * TelemetryConstants.MAX_WINDOW_NS
@@ -108,17 +108,17 @@ class TelemetryCollectorService(ITelemetryPacketSource):
                 return False
 
             self.__m_last_emit_ns = now_ns
-            total_dsp_us = float(max(0, total_dsp_ns)) / TelemetryConstants.NS_PER_US
+            total_dsp_us = float(max(0, total_dsp_ns)) / DspBaseConstants.NS_PER_US
             deadline_us = (
                 float(block_len) / float(self.m_sample_rate)
-            ) * TelemetryConstants.US_PER_SEC
+            ) * DspBaseConstants.US_PER_SEC
             raw_headroom = (
                 TelemetryConstants.PERCENT_MAX * (1.0 - (total_dsp_us / deadline_us))
-                if deadline_us > TelemetryConstants.ZERO_FLOAT
-                else TelemetryConstants.PERCENT_MIN
+                if deadline_us > 0.0
+                else 0.0
             )
             headroom_pct = max(
-                TelemetryConstants.PERCENT_MIN,
+                0.0,
                 min(TelemetryConstants.PERCENT_MAX, raw_headroom),
             )
 
@@ -184,10 +184,10 @@ class TelemetryCollectorService(ITelemetryPacketSource):
 
             deadline_us = (
                 float(self.__m_buffer_size) / float(self.m_sample_rate)
-            ) * TelemetryConstants.US_PER_SEC
+            ) * DspBaseConstants.US_PER_SEC
             return PipelineTelemetryPacket(
                 timestamp_ns=time.perf_counter_ns(),
-                total_dsp_us=TelemetryConstants.ZERO_FLOAT,
+                total_dsp_us=0.0,
                 deadline_us=deadline_us,
                 headroom_pct=TelemetryConstants.PERCENT_MAX,
                 input_peak_dbfs=TelemetryConstants.FLOOR_DBFS,

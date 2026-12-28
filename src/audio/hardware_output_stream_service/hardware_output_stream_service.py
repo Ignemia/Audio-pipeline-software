@@ -13,7 +13,7 @@ from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math import (
     ConsumerPhaseFillEstimator,
     DspConstants,
@@ -148,7 +148,8 @@ class HardwareOutputStreamService:
     def c_TargetFill(sample_rate: int, block_size: int) -> int:
         """Return the ring fill target in samples: max(block_size, TARGET_FILL_MS at the rate)."""
         try:
-            ms_fill = sample_rate * MasterOutputConstants.TARGET_FILL_MS / DspConstants.MS_PER_SEC
+            target_ms = MasterOutputConstants.TARGET_FILL_MS
+            ms_fill = sample_rate * target_ms / DspBaseConstants.MS_PER_SEC
             return max(block_size, int(ms_fill))
         except Exception as exc:
             raise RuntimeError(f"Failed computing output fill target: {exc}") from exc

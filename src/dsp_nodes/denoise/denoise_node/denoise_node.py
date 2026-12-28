@@ -461,7 +461,7 @@ class DenoiseNode(
         try:
             status = self.__m_reporter.m_build(
                 self.__m_reporter.m_get_health(self.m_enabled, self.__m_ready),
-                1000.0 * self.m_get_latency_samples() / self.m_sample_rate,
+                DspBaseConstants.MS_PER_SEC * self.m_get_latency_samples() / self.m_sample_rate,
                 self.__m_stream.m_get_reduction_db(),
             )
             status["restart_required"] = self.m_is_restart_required()

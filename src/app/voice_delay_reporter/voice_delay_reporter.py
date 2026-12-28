@@ -5,15 +5,12 @@ import math
 from src.app.chain_delay_reporter import ChainDelayReporter
 from src.audio import AudioEngineService, OutputSinkJsonKeys, OutputSinkState
 from src.diagnostics import RuntimeLog
-from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_math import DspConstants
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.visualizer import ITelemetryPacketSource
 
 
 class VoiceDelayReporter:
     """Adds up microphone buffer, filters, computing time and output buffer."""
-
-    US_PER_MS: float = 1000.0
 
     def __init__(
         self,
@@ -67,7 +64,7 @@ class VoiceDelayReporter:
                 packet = latest.m_get_data()
                 if packet is None:
                     return self.__m_fail("Telemetry packet missing")
-                computing_ms = packet.m_get_total_dsp_us() / self.US_PER_MS
+                computing_ms = packet.m_get_total_dsp_us() / DspBaseConstants.US_PER_MS
             input_ms = self.__m_get_input_ms()
             output_ms = self.__m_get_output_ms()
             # input and output are checked where they are read
@@ -105,7 +102,7 @@ class VoiceDelayReporter:
             config = self.__m_engine.m_get_config()
             block_ms = (
                 config.m_get_buffer_size_samples()
-                * DspConstants.MS_PER_SEC
+                * DspBaseConstants.MS_PER_SEC
                 / config.m_get_input_sample_rate()  # the microphone's own rate
             )
             stream_ms = self.__m_engine.m_get_input_latency_ms()

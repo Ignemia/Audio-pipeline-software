@@ -1,7 +1,6 @@
 """AEC delay-lock health supervisor distinguishing double-talk from delay shifts."""
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspConstants
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
@@ -34,7 +33,7 @@ class DelayLockSupervisor:
         """Convert duration in milliseconds to PBFDAF_BLOCK_SIZE hop count."""
         try:
             hops_f = (
-                (float(duration_ms) / DspConstants.MS_PER_SEC)
+                (float(duration_ms) / DspBaseConstants.MS_PER_SEC)
                 * float(sample_rate)
                 / float(AecConstants.PBFDAF_BLOCK_SIZE)
             )

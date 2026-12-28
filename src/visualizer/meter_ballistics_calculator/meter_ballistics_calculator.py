@@ -40,7 +40,7 @@ class MeterBallisticsCalculator:
         """Update ballistic peak/RMS levels over dt_sec and return smoothed tuple."""
         try:
             inst_peak, inst_rms = MeterBallisticsCalculator.s_ComputeInstantDbfs(samples)
-            decay_drop = self.__m_decay_db_per_sec * max(TelemetryConstants.ZERO_FLOAT, dt_sec)
+            decay_drop = self.__m_decay_db_per_sec * max(0.0, dt_sec)
             self.__m_smoothed_peak_db = max(
                 TelemetryConstants.FLOOR_DBFS,
                 max(inst_peak, self.__m_smoothed_peak_db - decay_drop),

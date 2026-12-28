@@ -234,7 +234,7 @@ class SpectralPostFilterService:
                 casting="unsafe",
             )
             hop_ms = (
-                float(DspPrimitiveConstants.DEFAULT_STFT_HOP) * DspConstants.MS_PER_SEC
+                float(DspPrimitiveConstants.DEFAULT_STFT_HOP) * DspBaseConstants.MS_PER_SEC
             ) / float(self.m_sample_rate)
             d_early = max(
                 1,
@@ -246,7 +246,7 @@ class SpectralPostFilterService:
             delayed_psd = self.__m_psd_ring[
                 (self.__m_ring_head - d_early) % AecConstants.POST_PSD_RING_FRAMES
             ]
-            rt60_sec = self.__m_room_rt60_ms / DspConstants.MS_PER_SEC
+            rt60_sec = self.__m_room_rt60_ms / DspBaseConstants.MS_PER_SEC
             alpha_rt60 = math.exp(
                 -AecConstants.RT60_LN1000
                 * float(DspPrimitiveConstants.DEFAULT_STFT_HOP)

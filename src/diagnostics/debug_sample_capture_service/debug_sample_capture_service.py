@@ -17,7 +17,7 @@ from src.diagnostics.debug_sample_manifest import DebugSampleManifest
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory, SampleCaptureState
 from src.diagnostics.runtime_log import RuntimeLog
-from src.dsp_core import IAudioTapSink, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, IAudioTapSink, ServiceResult, StatusCode
 
 WavWriter = Callable[[Path, np.ndarray, int], ServiceResult[int]]
 TelemetryProvider = Callable[[int], list[dict[str, Any]]]
@@ -39,7 +39,6 @@ class DebugSampleCaptureService(IAudioTapSink):
     MANIFEST_NAME: str = "manifest.json"
     SLUG_MAX_CHARS: int = 32
     SLUG_DEFAULT: str = "capture"
-    NS_PER_S: int = 1_000_000_000
 
     def __init__(
         self,
@@ -61,7 +60,8 @@ class DebugSampleCaptureService(IAudioTapSink):
             self.__m_margin_s: float = margin_s
             self.__m_poll_s: float = poll_s
             self.__m_retention_bytes: int = retention_bytes
-            self.__m_log_preroll_ns: int = int(max(0.0, log_preroll_s) * self.NS_PER_S)
+            preroll_s = max(0.0, log_preroll_s)
+            self.__m_log_preroll_ns: int = int(preroll_s * DspBaseConstants.NS_PER_SEC)
             self.__m_armed: bool = False
             self.__m_slots: dict[str, int] = {}
             self.__m_buffers: list[np.ndarray] = []
