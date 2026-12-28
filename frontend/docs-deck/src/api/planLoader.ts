@@ -1,15 +1,20 @@
-import { sharedHttpClient } from '@shared/api/HttpClient';
 import type { PlanDoc, PlanIndex } from '../types/plan';
 import { DECK_DATA_PATHS, deckDataPath } from './deckDataPaths';
+import { getDeckJson, isRecord } from './deckJson';
 
 let indexPromise: Promise<PlanIndex> | null = null;
 const docCache = new Map<string, PlanDoc>();
 
+/** The plan index, fetched once; a failed load is forgotten so that the next one tries again. */
 export function loadPlanIndex(): Promise<PlanIndex> {
   if (!indexPromise) {
-    indexPromise = sharedHttpClient
-      .get<PlanIndex>(DECK_DATA_PATHS.planIndex)
-      .catch(() => ({ schema: 1, plans: [] }));
+    indexPromise = getDeckJson<PlanIndex>(
+      DECK_DATA_PATHS.planIndex,
+      (b) => isRecord(b) && Array.isArray(b.plans)
+    ).catch((err: unknown) => {
+      indexPromise = null;
+      throw err;
+    });
   }
   return indexPromise;
 }
@@ -17,7 +22,10 @@ export function loadPlanIndex(): Promise<PlanIndex> {
 async function loadPlanFile(file: string): Promise<PlanDoc> {
   const hit = docCache.get(file);
   if (hit) return hit;
-  const doc = await sharedHttpClient.get<PlanDoc>(deckDataPath(file));
+  const doc = await getDeckJson<PlanDoc>(
+    deckDataPath(file),
+    (b) => isRecord(b) && Array.isArray(b.classes)
+  );
   docCache.set(file, doc);
   return doc;
 }
