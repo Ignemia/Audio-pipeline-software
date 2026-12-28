@@ -58,7 +58,7 @@ usePolling(fetchHookClients, HOOK_POLL_MS);
     </div>
     <div class="ra-gate-live-foot" style="margin-top:8px;">
       <span>Push-to-talk hook clients: <strong id="sgate-hook-clients">{{ speechGateModel.hookKnown ? speechGateModel.hookClients : '--' }}</strong></span>
-      <span style="font-family:var(--font-mono); color:var(--text-dim);">/api/hooks/vad/stream</span>
+      <span style="color:var(--text-dim);">/api/hooks/vad/stream</span>
     </div>
   </div>
 </template>
