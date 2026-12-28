@@ -184,47 +184,34 @@ Full release notes for everything since the first commit: [`docs/releases/v0.1.0
 - Known: Inworld can answer late a few times in the first 6 seconds (`KD-064`).
 - The sound is unchanged: all golden vectors are identical.
 
-## M16 AI Denoise: choose the device, rest while silent, first-start question (2026-12-22, Tasks 16-004 to 16-007)
+## M16 AI Denoise (2026-12-22, Tasks 16-001 to 16-007)
 
 The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics. Listening and game tests are open. Intel NPU and Mac have never been tried.
 
-- **Run noise removal on** the processor, any graphics card (also a second one) or an Intel NPU. The panel lists what the computer has and only the models that work there.
-- **DPDFNet runs on the processor only**, because it filled graphics cards. **FastEnhancer-S and -M** (MIT, 1 and 2 MB) are new for graphics cards of any brand and NPUs. Inworld can use a chosen second NVIDIA card.
+- **AI Denoise removes noise** with DPDFNet-8 / DPDFNet-2 on the processor, FastEnhancer-S / -M (MIT, 1 and 2 MB) on a graphics card of any brand or an NPU, or Inworld (high-end NVIDIA). **DPDFNet runs on the processor only**, because it filled graphics cards.
+- **Run noise removal on** the processor, any graphics card (also a second one) or an Intel NPU. The panel lists what the computer has and only the models that work there. Inworld can use a chosen second NVIDIA card.
 - **Automatic** uses the processor on Windows and times the model for a second at startup, so a weak PC gets the lighter DPDFNet-2.
+- **Every model must answer within 10 ms** at startup, Inworld too.
+- **Delay** at a 512-sample buffer is about 71 ms with DPDFNet (both models), 41 ms with FastEnhancer-S, 39 ms with FastEnhancer-M and 92 ms with Inworld.
+- **One model per session:** the model is chosen at startup and stays loaded; changing it restarts the app after you save. The "processor as last resort" option is gone.
 - **AI Denoise sits directly after the speech gate by default**, before the EQ, limiter and compressor. Saved chains keep their order.
-- Wires no longer end beside their sockets after a node is added (`KD-062`).
 - **Noise removal rests while you are silent** when a speech gate comes before it.
 - **First start asks "What do you mostly do?"** and sets up the whole chain for one of six kinds of users.
 - **Hint for microphones at 24 kHz or less**, such as Bluetooth earbuds in a call.
 - **Mac:** Inworld on the Mac's own graphics, without PyTorch.
-- **Game warning and GPU priority** apply only to the card the game uses.
-- **Settings V6.** DPDFNet users move from the graphics card to the processor. Before an upgrade the app keeps the old file, for example as `settings.v4.json`, and says so once. To go back to an older build, copy it over `settings.json`; older builds cannot read V6.
+- **New panel** with engine, strength presets, model downloads (DPDFNet-8 and -2, Apache-2.0, hash-checked) and hardware detection.
+- **Game-start warning** in the app's colours with "Dismiss", "Switch to a smaller model" and "Don't show me this warning again". It closes after 30 seconds and never takes the focus from the game. "Warn me when a game starts" is in Application Settings.
+- **"Prioritize denoise on GPU scheduler"** in the AI Denoise panel. Like the game warning, it applies only to the card the game uses.
+- **Previewing AI Denoise** runs on the processor and does not slow the live noise removal down. **Presets keep the chosen model**: AI Denoise presets and room presets change only the strength.
+- **Optional Inworld engine**, installed with `run.ps1 install-inworld` and run in its own process. It works in 20 ms blocks and starts on a busy graphics card instead of refusing.
+- **Windows installs `onnxruntime-directml`** (GPU on AMD and NVIDIA) instead of `onnxruntime`; `setup.ps1` removes the old package first.
+- **Settings V6.** V5 replaced the RNNoise / DeepFilterNet values by the new denoise set, and V6 moves DPDFNet users from the graphics card to the processor. Before an upgrade the app keeps the old file, for example as `settings.v4.json`, and says so once. To go back to an older build, copy it over `settings.json`; older builds cannot read V6.
 - **Settings from a newer version** are no longer called corrupt: the app keeps them as `settings.v<number>.json` and uses the last settings of its own version.
 - New commands: `run.ps1 install-npu` / `remove-npu`.
-- **Presets keep the chosen model.** AI Denoise presets and room presets change only the strength.
-- **Every model must answer within 10 ms** at startup, Inworld too. Before, a slow Inworld passed the check and then came late.
-- Fixed before release: noise removal could stay off after an audio restart while a model was busy, and lost its GPU priority after its process crashed and came back.
-
-## M16 AI Denoise: the node (2026-12-22, Task 16-003)
-
-- **AI Denoise removes noise** with DPDFNet-8 / DPDFNet-2 (any DirectX 12 card, AMD or NVIDIA) or Inworld (high-end NVIDIA). Download a model in the panel first. The listening test and a test in a real game are still open.
-- **Changing the model restarts the app** after you save, because one model stays loaded for the whole session.
-- **Game-start warning** in the app's colours with "Dismiss", "Switch to a smaller model" and "Don't show me this warning again". It closes after 30 seconds and never takes the focus from the game.
-- **DPDFNet-8** adds 10 ms of delay (81 ms in total at a 512-sample buffer) so that no audio comes late.
-- **Previewing AI Denoise** runs on the processor and no longer slows the live noise removal down.
-- **"Prioritize denoise on GPU scheduler"** now takes effect.
-- With `--test-env` the node is no longer locked; add it with **+ Add Filter**.
-
-## M16 AI Denoise: settings, GUI, downloads and the Inworld engine (2026-12-22, Tasks 16-001 and 16-002)
-
-- **One model per session:** the model is chosen at startup and stays loaded; changing it will restart the app. The "processor as last resort" option is gone.
-- **New options:** "Prioritize denoise on GPU scheduler" in the AI Denoise panel and "Warn me when a game starts" in Application Settings.
-- **Inworld** works in 20 ms blocks (10 ms more delay) and starts on a busy graphics card instead of refusing.
-- **Settings V5:** RNNoise / DeepFilterNet values are replaced by the new denoise set. Older builds cannot read a V5 settings file.
-- **New panel** with engine, strength presets, model downloads (DPDFNet-8 and -2, Apache-2.0, hash-checked) and hardware detection.
-- **Windows now installs `onnxruntime-directml`** (GPU on AMD and NVIDIA) instead of `onnxruntime`; `setup.ps1` removes the old package first.
-- **Optional Inworld engine** for high-end NVIDIA cards, installed with `run.ps1 install-inworld` and run in its own process.
 - New library `src/dsp_inference` (ONNX sessions, model files, GPU detection, Inworld process).
+- With `--test-env` the node is no longer locked; add it with **+ Add Filter**.
+- Wires no longer end beside their sockets after a node is added (`KD-062`).
+- Fixed before release: noise removal could stay off after an audio restart while a model was busy, and lost its GPU priority after its process crashed and came back.
 
 ## Phases 1-3 completed and test samples replaced (2026-12-21)
 
