@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { APP_TABS, type AppTab } from '../constants/appTabs';
+import { APP_TABS, type AppTab, hashOf } from '../constants/appTabs';
 import { activeTab } from '../workstation/useAppTab';
 import { bridge, reviewHref } from '../workstation/wsState';
 
@@ -9,7 +9,7 @@ const tabs = computed(() =>
   APP_TABS.map((tab) =>
     tab.id === 'compare'
       ? { ...tab, elementId: 'btn-review-ab', href: reviewHref.value, title: 'Compare a recording before and after the filters', hasCount: true }
-      : { ...tab, elementId: `tab-${tab.id}`, href: tab.hash, title: undefined, hasCount: false }
+      : { ...tab, elementId: `tab-${tab.id}`, href: hashOf(tab.id), title: undefined, hasCount: false }
   )
 );
 const ariaCurrentOf = (id: AppTab): 'page' | undefined => (activeTab.value === id ? 'page' : undefined);
