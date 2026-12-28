@@ -48,16 +48,18 @@ class GruGenerationTrainer:
 
     def __init__(
         self, store: FormantFeatureStore, folders: list[Path], runners: int, device: str = "",
-        minutes: float = 0.0,
+        minutes: float = 0.0, seed: int = 0,
     ) -> None:
         """Bind the runs; device "cpu" trains on the processor and keeps every network's size.
 
-        minutes is the time for everything, 0 means that only the steps count.
+        minutes is the time for everything, 0 means that only the steps count. seed is added
+        to the number in every run's folder name, so that another training starts otherwise.
         """
         try:
             self.__m_store: FormantFeatureStore = store
             self.__m_folders: list[Path] = [Path(folder) for folder in folders]
             self.__m_runners: int = max(1, runners)
+            self.__m_seed: int = seed
             self.__m_device: str = device
             self.__m_lines: list[FormantGradientTrainer] = [
                 FormantGradientTrainer(store, folder) for folder in self.__m_folders
@@ -87,7 +89,8 @@ class GruGenerationTrainer:
                 most = card * self.RESERVED * self.SCENES_SHARE
             data = FormantTensorData(self.__m_store, torch, self.__m_device, most=most)
             for line, folder in zip(self.__m_lines, self.__m_folders, strict=True):
-                seed = line.s_Seed(folder) + self.ROUND_SEEDS * line.s_Seed(folder.parent)
+                seed = self.__m_seed + line.s_Seed(folder) + self.ROUND_SEEDS * line.s_Seed(
+                    folder.parent)
                 line.m_open(torch, data, seed)
                 self.__m_keep_waiting([])
             if self.__m_governor is not None:
@@ -97,7 +100,7 @@ class GruGenerationTrainer:
             recombiner, joins = GruRecombiner(torch, judge, sound), self.__m_device != "cpu"
             pool: list[GruChild] = []
             plan = TrainingSettings.s_Load(self.__m_folders[0], "gru")
-            surge = GruSurge(torch, judge, sound, self.__m_lines[0].s_Seed(
+            surge = GruSurge(torch, judge, sound, self.__m_seed + self.__m_lines[0].s_Seed(
                 self.__m_folders[0].parent
             ))
             last = max(line.m_generations() for line in self.__m_lines)

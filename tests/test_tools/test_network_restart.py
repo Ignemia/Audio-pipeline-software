@@ -54,7 +54,7 @@ class TestNetworkRestart:
             assert restart.s_Made(now, "speech") == ["joined", "small"]
             assert restart.s_Made(now, "joined") == ["small"] and not restart.s_Made(now, "small")
             assert restart.m_is_possible("speech") and not restart.m_is_possible("noise")
-            seed = StepFolder.s_Of(now, "speech", 1).m_seed()
+            seed, kept = (StepFolder.s_Of(now, one, 1).m_seed() for one in ("speech", "whisper"))
             assert restart.m_finish(now) and (now / "speech").is_dir(), "nobody asked"
             restart.m_ask("speech")
             real = Path.rename
@@ -80,7 +80,7 @@ class TestNetworkRestart:
                 assert [file.read_text(encoding="utf-8") for file in files] == [name]
             assert StepFolder.s_Anew(now) == {"speech": 1, "joined": 1, "small": 1}
             assert StepFolder.s_Of(now, "speech", 1).m_seed() != seed, "not the same dice again"
-            assert StepFolder.s_Of(now, "whisper", 1).m_seed() == seed
+            assert StepFolder.s_Of(now, "whisper", 1).m_seed() == kept
         except Exception:
             raise
         finally:

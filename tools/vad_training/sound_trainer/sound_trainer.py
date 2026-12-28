@@ -228,7 +228,8 @@ class SoundTrainer:
                 plan.m_save(self.__m_path)
                 if values is not None:
                     torch.save(values, self.__m_path / ChampionSeeder.GRU)
-                trainer = GruGenerationTrainer(self.__m_scenes, [self.__m_path], 1, "", left)
+                trainer = GruGenerationTrainer(
+                    self.__m_scenes, [self.__m_path], 1, "", left, self.__m_folder.m_seed())
                 if not self.__m_settle(trainer.m_train()):
                     return None
             small.mkdir(exist_ok=True)

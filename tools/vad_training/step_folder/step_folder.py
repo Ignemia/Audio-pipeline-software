@@ -1,6 +1,7 @@
 """One training of a program: <runs>/specialists/round<N>/<column>/stage<S>-<round>."""
 
 import json
+import secrets
 from pathlib import Path
 from typing import Any
 
@@ -17,9 +18,9 @@ class StepFolder:
     STEP: str = "step.json"
     DONE: str = "done.json"
     PREFIX: str = "stage"
-    SEEDS: int = 1000  # more than a stage has rounds
+    SEED: str = "seed.json"  # in the folder of what draws random numbers from it
+    SEED_RANGE: int = 2**30  # leaves room below 2**32 for what is added to a seed
     ANEW: str = "anew.json"  # in the round's folder: how often a network began from nothing
-    ANEW_SEEDS: int = 1_000_000  # more than any program has stages times SEEDS
 
     def __init__(self, folder: Path) -> None:
         """Bind the folder, which need not exist yet."""
@@ -73,10 +74,28 @@ class StepFolder:
             pass
 
     def m_seed(self) -> int:
-        """Return a number that no other training of this sound has, also not a put away one."""
+        """Return the seed of this training's random numbers."""
         try:
-            again = self.s_Anew(self.m_round).get(self.m_column, 0)
-            return self.ANEW_SEEDS * again + self.SEEDS * self.m_stage + self.m_turn
+            return StepFolder.s_Seed(self.m_path)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Seed(folder: Path) -> int:
+        """Return the seed kept in a folder, a random one that is drawn when there is none.
+
+        No two trainings share it, also not two sounds or two programs started from nothing, so
+        none begins with the networks of another. One that goes on keeps its own.
+        """
+        try:
+            path = Path(folder) / StepFolder.SEED
+            kept = StepFolder.s_Json(path)
+            if kept is None:
+                kept = {"seed": secrets.randbelow(StepFolder.SEED_RANGE)}
+                StepFolder.s_Store(path, kept)
+            return int(kept["seed"])
         except Exception:
             raise
         finally:

@@ -192,6 +192,28 @@ class TestGruGenerations:
         finally:
             pass
 
+    def test_another_seed_starts_otherwise(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Runs with the same names begin elsewhere with another seed, alike with the same one."""
+        try:
+            store, seeds = Problem.c_Cache(tmp_path), []
+            runs = self.c_Runs(tmp_path, [{"layers": 1, "units": 5}])
+
+            def Open(*given: Any) -> None:
+                """Note the seed, and train nothing."""
+                seeds.append(given[-1])
+                raise ValueError("enough")
+
+            monkeypatch.setattr(FormantGradientTrainer, "m_open", Open)
+            for seed in (0, 7, 7):
+                assert GruGenerationTrainer(store, runs, 1, "cpu", seed=seed).m_train().m_is_err()
+            assert seeds == [seeds[0], seeds[0] + 7, seeds[0] + 7]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_on_the_processor(self, tmp_path: Path) -> None:
         """One run stops, the other goes on, keeps its size and leaves a copy for HYBRID."""
         try:

@@ -275,7 +275,8 @@ class NetworkAssembler:
             })
             plan.m_save(path)
             self.__m_torch.save(values, path / ChampionSeeder.GRU)
-            done = GruGenerationTrainer(scenes, [path], 1, "", minutes).m_train()
+            done = GruGenerationTrainer(
+                scenes, [path], 1, "", minutes, StepFolder.s_Seed(path)).m_train()
             state = link.m_read_status().get("state")
             if done.m_is_err() and state != "stopped":
                 raise ValueError(done.m_get_message())
