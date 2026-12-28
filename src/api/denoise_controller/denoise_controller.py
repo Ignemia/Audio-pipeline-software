@@ -13,6 +13,7 @@ from src.dsp_inference import (
     InferenceDevice,
     InferenceDeviceCatalog,
     InferenceDeviceInfo,
+    InworldRuntimeState,
     ModelAssetCatalog,
     ModelAssetLocator,
     WindowsMlCatalog,
@@ -33,14 +34,14 @@ class DenoiseController(BaseApiController):
     def __init__(
         self,
         devices: InferenceDeviceCatalog,
-        read_inworld_state: Callable[[], dict[str, object]],
+        read_inworld_state: Callable[[], InworldRuntimeState],
         read_node_status: Callable[[], dict[str, object]],
         locator: ModelAssetLocator | None = None,
     ) -> None:
         """Bind the device list, the Inworld runtime probe and the live node status."""
         try:
             self.__m_devices: InferenceDeviceCatalog = devices
-            self.__m_read_inworld_state: Callable[[], dict[str, object]] = read_inworld_state
+            self.__m_read_inworld_state: Callable[[], InworldRuntimeState] = read_inworld_state
             self.__m_read_node_status: Callable[[], dict[str, object]] = read_node_status
             self.__m_locator: ModelAssetLocator = locator or ModelAssetLocator()
         except Exception:
@@ -120,15 +121,15 @@ class DenoiseController(BaseApiController):
         """Return the devices with their models, the recommendation, Inworld and node state."""
         try:
             devices = self.__m_devices.m_list()
-            inworld = dict(self.__m_read_inworld_state())
-            usable = bool(inworld.get("installed"))
+            inworld = self.__m_read_inworld_state()
+            usable = inworld.m_installed
             free = DenoiseHardwareAdvisor.s_Recommend(devices)
             return ServiceResult.s_Ok(
                 {
                     "devices": [self.c_Describe(device, usable) for device in devices],
                     "recommended_device": free.m_key if free is not None else "",
                     "models": self.__m_models(),
-                    "inworld": inworld,
+                    "inworld": inworld.m_to_dict(),
                     "npu": self.c_Npu(devices),
                     "node": self.__m_node(),
                 },

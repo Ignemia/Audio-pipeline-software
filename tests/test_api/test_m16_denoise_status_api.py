@@ -5,7 +5,7 @@ from typing import Any
 from src.api import ApiRouter, DenoiseController, HttpMethod
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.dsp_graph import AudioGraphService
-from src.dsp_inference import GpuVendor, InferenceDeviceCatalog
+from src.dsp_inference import GpuVendor, InferenceDeviceCatalog, InworldRuntimeState
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
@@ -32,7 +32,7 @@ class TestDenoiseStatusApi:
         """Dispatch the status route for a scripted PC."""
         try:
             router = ApiRouter()
-            state: dict[str, object] = {"installed": installed, "reason": reason}
+            state = InworldRuntimeState(installed, reason)
             controller = DenoiseController(
                 probe,
                 lambda: state,
@@ -111,7 +111,9 @@ class TestDenoiseStatusApi:
             node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
             router = ApiRouter()
             probe = self.c_Probe("NVIDIA GeForce RTX 5070", GpuVendor.NVIDIA, 12000)
-            controller = DenoiseController(probe, lambda: {}, node.m_publish_denoise_status)
+            controller = DenoiseController(
+                probe, InworldRuntimeState, node.m_publish_denoise_status
+            )
             assert controller.m_register_routes(router)
             DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(3.0), 480)
             _, body = router.m_dispatch(HttpMethod.GET, "/api/denoise/status")

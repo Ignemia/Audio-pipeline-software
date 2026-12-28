@@ -5,11 +5,13 @@ from pathlib import Path
 from typing import ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference.i_inworld_runtime_locator import IInworldRuntimeLocator
 from src.dsp_inference.inference_constants import InferenceConstants
+from src.dsp_inference.inworld_runtime_state import InworldRuntimeState
 from src.dsp_inference.model_asset_locator import ModelAssetLocator
 
 
-class MlxRuntimeLocator:
+class MlxRuntimeLocator(IInworldRuntimeLocator):
     """Checks every file against its pin before use; one of them is program code."""
 
     __m_hashes: ClassVar[ModelAssetLocator] = ModelAssetLocator()
@@ -53,25 +55,23 @@ class MlxRuntimeLocator:
         finally:
             pass
 
-    def m_probe(self) -> ServiceResult[dict[str, object]]:
+    def m_probe(self) -> ServiceResult[InworldRuntimeState]:
         """Return installed, reason, version and the install command, as on Windows."""
         try:
-            report: dict[str, object] = {
-                "installed": False,
-                "reason": InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
-                "version": "",
-                "install_command": InferenceConstants.MLX_INSTALL_COMMAND,
-            }
+            report = InworldRuntimeState(
+                reason=InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
+                install_command=InferenceConstants.MLX_INSTALL_COMMAND,
+            )
             has_mlx = self.__m_has_mlx
             if has_mlx is None:
                 has_mlx = importlib.util.find_spec("mlx") is not None
             checked = self.m_check_files()
             if checked.m_is_err():
-                report["reason"] = checked.m_get_message()
+                report.m_reason = checked.m_get_message()
             elif has_mlx:
-                report.update(
-                    installed=True, reason="", version=InferenceConstants.MLX_REVISION[:7]
-                )
+                report.m_installed = True
+                report.m_reason = ""
+                report.m_version = InferenceConstants.MLX_REVISION[:7]
             return ServiceResult.s_Ok(report, "")
         except Exception as exc:
             return ServiceResult.s_Err(

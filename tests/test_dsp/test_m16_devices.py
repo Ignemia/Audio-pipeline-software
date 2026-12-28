@@ -2,7 +2,12 @@
 
 import pytest
 
-from src.dsp_inference import GpuAdapterInfo, GpuVendor, InferenceDeviceCatalog
+from src.dsp_inference import (
+    GpuAdapterInfo,
+    GpuVendor,
+    InferenceDeviceCatalog,
+    InworldRuntimeState,
+)
 from src.dsp_nodes.denoise import DenoiseEngineFactory
 from tests.support.stub_device_catalog import StubDeviceCatalog
 from tests.support.stub_model_asset_locator import StubModelAssetLocator
@@ -35,10 +40,7 @@ class TestDenoiseDevices:
     ) -> DenoiseEngineFactory:
         """Build the factory of a scripted PC."""
         try:
-            state: dict[str, object] = {
-                "installed": inworld,
-                "reason": "" if inworld else "Inworld is not installed",
-            }
+            state = InworldRuntimeState(inworld, "" if inworld else "Inworld is not installed")
             return DenoiseEngineFactory(devices, StubModelAssetLocator(installed), lambda: state)
         except Exception:
             raise

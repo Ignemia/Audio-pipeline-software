@@ -6,11 +6,13 @@ import sys
 from pathlib import Path
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference.i_inworld_runtime_locator import IInworldRuntimeLocator
 from src.dsp_inference.inference_constants import InferenceConstants
+from src.dsp_inference.inworld_runtime_state import InworldRuntimeState
 from src.dsp_inference.model_asset_locator import ModelAssetLocator
 
 
-class InworldRuntimeLocator:
+class InworldRuntimeLocator(IInworldRuntimeLocator):
     """Reads the installer's version stamp; never installs or downloads."""
 
     def __init__(self, runtime_dir: str | None = None) -> None:
@@ -72,27 +74,27 @@ class InworldRuntimeLocator:
         finally:
             pass
 
-    def m_probe(self) -> ServiceResult[dict[str, object]]:
+    def m_probe(self) -> ServiceResult[InworldRuntimeState]:
         """Return installed, reason, version and the install command."""
         try:
-            report: dict[str, object] = {
-                "installed": False,
-                "reason": InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
-                "version": "",
-                "install_command": InferenceConstants.INWORLD_INSTALL_COMMAND,
-            }
+            report = InworldRuntimeState(
+                reason=InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
+                install_command=InferenceConstants.INWORLD_INSTALL_COMMAND,
+            )
             if not self.__m_dir.is_dir() or not self.m_python_path().is_file():
                 return ServiceResult.s_Ok(report, "")
             stamp_path = self.__m_dir / InferenceConstants.INWORLD_STAMP_FILE
             if not stamp_path.is_file():
-                report["reason"] = InferenceConstants.MSG_INWORLD_BROKEN
+                report.m_reason = InferenceConstants.MSG_INWORLD_BROKEN
                 return ServiceResult.s_Ok(report, "")
             stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
             expected = InworldRuntimeLocator.s_ExpectedStamp()
             if any(stamp.get(key) != value for key, value in expected.items()):
-                report["reason"] = InferenceConstants.MSG_INWORLD_OUTDATED
+                report.m_reason = InferenceConstants.MSG_INWORLD_OUTDATED
                 return ServiceResult.s_Ok(report, "")
-            report.update(installed=True, reason="", version=InferenceConstants.INWORLD_COMMIT[:7])
+            report.m_installed = True
+            report.m_reason = ""
+            report.m_version = InferenceConstants.INWORLD_COMMIT[:7]
             return ServiceResult.s_Ok(report, "")
         except Exception as exc:
             return ServiceResult.s_Err(

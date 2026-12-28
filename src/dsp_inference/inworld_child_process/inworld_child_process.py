@@ -14,6 +14,7 @@ import numpy as np
 from src.dsp_core import DspLog, ServiceResult, StatusCode
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_runtime_locator import InworldRuntimeLocator
+from src.dsp_inference.inworld_runtime_state import InworldRuntimeState
 from src.dsp_inference.shared_hop_channel import SharedHopChannel
 from src.win32 import ProcessHandle
 
@@ -57,9 +58,9 @@ class InworldChildProcess:
         try:
             if self.__m_python:
                 return ServiceResult.s_Ok(self.__m_python, "")
-            report = self.__m_locator.m_probe().m_get_data() or {}
-            if not report.get("installed"):
-                reason = str(report.get("reason", InferenceConstants.MSG_INWORLD_NOT_INSTALLED))
+            report = self.__m_locator.m_probe().m_get_data() or InworldRuntimeState()
+            if not report.m_installed:
+                reason = report.m_reason or InferenceConstants.MSG_INWORLD_NOT_INSTALLED
                 return ServiceResult.s_Err(reason, StatusCode.ERROR, "")
             return ServiceResult.s_Ok(str(self.__m_locator.m_python_path()), "")
         except Exception as exc:

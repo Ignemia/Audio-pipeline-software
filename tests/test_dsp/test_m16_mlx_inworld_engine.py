@@ -81,8 +81,9 @@ class TestMlxInworldEngine:
                 (tmp_path / name).write_text("something else", encoding="utf-8")
             handler = MlxHopHandler(missing, lambda _: FakeMlxModel().m_as_module())
             assert handler.m_warm_up().m_is_err()
-            report = missing.m_probe().m_get_data() or {}
-            assert report["installed"] is False and report["reason"]
+            report = missing.m_probe().m_get_data()
+            assert report is not None
+            assert report.m_installed is False and report.m_reason
         except Exception:
             raise
         finally:

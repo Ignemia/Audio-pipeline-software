@@ -25,7 +25,7 @@ class TestInworldRuntimeLocator:
         try:
             report = InworldRuntimeLocator(str(folder)).m_probe().m_get_data()
             assert report is not None
-            return report
+            return report.m_to_dict()
         except Exception:
             raise
         finally:

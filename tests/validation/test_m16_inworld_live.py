@@ -12,7 +12,8 @@ import pytest
 from src.dsp_inference import InworldRuntimeLocator
 from src.dsp_nodes.denoise import InworldEngine
 
-INSTALLED = bool((InworldRuntimeLocator().m_probe().m_get_data() or {}).get("installed"))
+STATE = InworldRuntimeLocator().m_probe().m_get_data()
+INSTALLED = STATE is not None and STATE.m_installed
 
 
 @pytest.mark.skipif(

@@ -6,6 +6,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     InferenceDevice,
     InferenceDeviceCatalog,
+    InworldRuntimeState,
     ModelAssetId,
     ModelAssetLocator,
 )
@@ -34,7 +35,7 @@ class DenoiseEngineFactory(IDenoiseEngineFactory):
         self,
         devices: InferenceDeviceCatalog | None = None,
         locator: ModelAssetLocator | None = None,
-        inworld_state: Callable[[], dict[str, object]] | None = None,
+        inworld_state: Callable[[], InworldRuntimeState] | None = None,
     ) -> None:
         """Tests pass scripted parts; None uses the real PC."""
         try:

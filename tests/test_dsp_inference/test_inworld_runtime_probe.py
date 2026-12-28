@@ -30,7 +30,7 @@ class TestInworldRuntimeProbe:
             monkeypatch.setattr(
                 InferenceDeviceCatalog, "s_IsApple", staticmethod(lambda: apple_chip)
             )
-            assert InworldRuntimeProbe.s_Probe()["install_command"] == command
+            assert InworldRuntimeProbe.s_Probe().m_install_command == command
         except Exception:
             raise
         finally:

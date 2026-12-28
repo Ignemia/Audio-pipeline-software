@@ -9,6 +9,7 @@ from src.dsp_inference import (
     InferenceDeviceInfo,
     InferenceDeviceKey,
     InworldRuntimeProbe,
+    InworldRuntimeState,
     ModelAssetCatalog,
     ModelAssetLocator,
 )
@@ -26,13 +27,13 @@ class DenoiseEnginePlanner:
         self,
         devices: InferenceDeviceCatalog | None = None,
         locator: ModelAssetLocator | None = None,
-        inworld_state: Callable[[], dict[str, object]] | None = None,
+        inworld_state: Callable[[], InworldRuntimeState] | None = None,
     ) -> None:
         """Tests pass scripted parts; None uses the real PC."""
         try:
             self.__m_devices: InferenceDeviceCatalog = devices or InferenceDeviceCatalog()
             self.__m_locator: ModelAssetLocator = locator or ModelAssetLocator()
-            self.__m_inworld_state: Callable[[], dict[str, object]] = (
+            self.__m_inworld_state: Callable[[], InworldRuntimeState] = (
                 inworld_state or InworldRuntimeProbe.s_Probe
             )
         except Exception as exc:
@@ -89,7 +90,7 @@ class DenoiseEnginePlanner:
         try:
             automatic = (InferenceDeviceKey.AUTO.value, InferenceDeviceKey.CPU.value)
             if model == DenoiseEngineId.INWORLD.value and first.m_engine_id.value != model:
-                reason = self.__m_inworld_state().get("reason") or DenoiseConstants.MSG_INWORLD_CARD
+                reason = self.__m_inworld_state().m_reason or DenoiseConstants.MSG_INWORLD_CARD
                 return f"{reason}. {DenoiseConstants.MSG_USED.format(choice=first.m_describe())}"
             on_processor = place.m_kind == InferenceDevice.CPU
             if DenoiseModelMatrix.s_IsProcessorModel(model) and device not in automatic:
@@ -117,7 +118,7 @@ class DenoiseEnginePlanner:
         what was asked for.
         """
         try:
-            usable = bool(self.__m_inworld_state().get("installed"))
+            usable = self.__m_inworld_state().m_installed
             place = self.__m_place(model, device, usable)
             order = DenoiseHardwareAdvisor.s_Order(place, usable)
             allowed = DenoiseModelMatrix.s_ModelsFor(place)

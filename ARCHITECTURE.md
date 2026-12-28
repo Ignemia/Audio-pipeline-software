@@ -423,7 +423,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | `src/win32` | Windows calls through ctypes: `ComMethodCaller`, `GuidStruct`, `WindowsComApartmentScope`, `ProcessHandle`, `AudioThreadPriority`, the DXGI and D3DKMT structures, `GraphicsKernel`, `NamedEvent`. Importing it is safe on every system | `dsp_core` |
 | `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` with a linear or raised-cosine curve), `SwitchableSosFilter` (base of the detector filters in the gate and compressor), click-free node bypass (`BypassCrossfader`), and parts for heavy filters: `DryWetMixer` (click-free mix when the processed signal comes late), `SilenceSleepController` (rest while only silence arrives), `LateHopMonitor` (compute times and misses). For the equalizer: curve interpolators (`ICurveInterpolator`, `CurveInterpolatorFactory`), `EqGainFitter`, `EqSectionDesigner`, `SosResponseEvaluator`. For the spectrum: `BandPowerAnalyzer`, `BlendedBandAnalyzer`, `DecayBallistics` | `dsp_core` |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `dsp_core`, `dsp_math` |
-| `src/dsp_inference` | Model inference shared by nodes: `OnnxSessionHost` (CPU or DirectML), pinned model files (`ModelAssetCatalog`, `ModelAssetLocator`), graphics adapter detection (`GpuAdapterProbe`), and the separate Inworld process (`SharedHopChannel`, `InworldHopHandler`, `InworldRuntimeLocator`; `DelayedHopHandler` holds what the CUDA and Mac handlers share). It must load without SciPy, because the Inworld process has none, so `dsp_math` is out of bounds | `dsp_core`, `common`, `win32` |
+| `src/dsp_inference` | Model inference shared by nodes: `OnnxSessionHost` (CPU or DirectML), pinned model files (`ModelAssetCatalog`, `ModelAssetLocator`), graphics adapter detection (`GpuAdapterProbe`), and the separate Inworld process (`SharedHopChannel`, `InworldHopHandler`, `InworldRuntimeLocator` with `IInworldRuntimeLocator` and `InworldRuntimeState`; `DelayedHopHandler` holds what the CUDA and Mac handlers share). It must load without SciPy, because the Inworld process has none, so `dsp_math` is out of bounds | `dsp_core`, `common`, `win32` |
 | `src/dsp_nodes` | Node implementations and `DefaultNodeCatalog` (the single node list) | `dsp_core`, `dsp_math`, `dsp_output_controls`, `dsp_inference`, `common`, `win32` |
 | `src/dsp_graph` | DAG compilation and pipeline execution with audition, plus `PipelineFaultSummary` node fault aggregation | `dsp_core`, `dsp_math` |
 | `src/dsp_cli` | Offline runner: `py src/dsp_nodes/<node>/__init__.py -i in.wav -o out.wav -p settings.json [-r ref.wav]` | `dsp_core`, `dsp_math`, `dsp_nodes` |
@@ -554,12 +554,12 @@ simply-voice/
     │   │                       #   Spectrum: BandPowerAnalyzer, BlendedBandAnalyzer, DecayBallistics
     │   │                       #   (depends on dsp_core)
     │   └── (one class per file)
-    ├── dsp_inference/          # one class per directory (23): Model inference shared by nodes (section 10); no dsp_math, loads without SciPy
+    ├── dsp_inference/          # one class per directory (25): Model inference shared by nodes (section 10); no dsp_math, loads without SciPy
     │   delayed_hop_handler, gpu_adapter_info, gpu_adapter_probe, gpu_bus_locator, gpu_scheduling_priority,
-    │   i_hop_handler, inference_constants, inference_device_catalog, inference_device_info, inworld_child_main,
-    │   inworld_child_process, inworld_hop_handler, inworld_runtime_locator, inworld_runtime_probe, mlx_hop_handler,
-    │   mlx_runtime_locator, model_asset_catalog, model_asset_locator, model_asset_spec, npu_probe, onnx_session_host,
-    │   shared_hop_channel, windows_ml_catalog
+    │   i_hop_handler, i_inworld_runtime_locator, inference_constants, inference_device_catalog,
+    │   inference_device_info, inworld_child_main, inworld_child_process, inworld_hop_handler, inworld_runtime_locator,
+    │   inworld_runtime_probe, inworld_runtime_state, mlx_hop_handler, mlx_runtime_locator, model_asset_catalog,
+    │   model_asset_locator, model_asset_spec, npu_probe, onnx_session_host, shared_hop_channel, windows_ml_catalog
     ├── common/                 # one class per directory (9): General helpers without audio: threads, files, downloads, tool commands
     │   atomic_file_writer, file_digest, json_number, node_id_normalizer, preset_catalog, service_action_cli,
     │   verified_file_fetcher, visible_command_runner, worker_thread
