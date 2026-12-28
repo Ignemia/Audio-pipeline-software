@@ -2,6 +2,7 @@ import type { CfgMethodDoc } from '../types/deck';
 
 export const CFG_NODE_W = 200;
 export const CFG_NODE_H = 34;
+export const CFG_VIEW_H = 560;
 const COLUMN_STEP = 240;
 const ROW_STEP = 68;
 const LEFT = 40;

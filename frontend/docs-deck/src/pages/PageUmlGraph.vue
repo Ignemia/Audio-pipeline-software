@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { uniq } from 'lodash-es';
 import { RaPillBadge } from '@shared/index';
 import CfgFlowchartSvg from '../components/CfgFlowchartSvg.vue';
+import PanZoomCanvas from '../components/PanZoomCanvas.vue';
 import { truncate } from '../components/svgGeometry';
 import {
   layoutUmlNeighbours,
@@ -57,6 +58,12 @@ const activeMethodName = computed(() => {
 });
 
 const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.classes, props.edges));
+const UML_CONTENT = { x: 0, y: 0, w: UML_VIEW_W, h: UML_VIEW_H };
+
+/** Show another class of the picture, unless the click only ended a drag. */
+function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
+  if (!wasDrag) emit('navigate', { page: 'uml', cls: cls.id, fn: cls.methods[0]?.name });
+}
 </script>
 
 <template>
@@ -95,7 +102,14 @@ const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.cl
         </div>
       </div>
 
-      <svg class="ra-uml-svg" :viewBox="`0 0 ${UML_VIEW_W} ${UML_VIEW_H}`">
+      <PanZoomCanvas
+        v-slot="{ wasDrag }"
+        svg-class="ra-uml-svg"
+        :content="UML_CONTENT"
+        :reset-key="activeClass.id"
+        wheel-needs-ctrl
+        start-fitted
+      >
         <line
           v-for="(lk, i) in umlCoords.links"
           :key="i"
@@ -111,7 +125,7 @@ const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.cl
           :key="node.cls.id"
           class="ra-uml-box"
           :class="{ 'is-center': node.center }"
-          @click="emit('navigate', { page: 'uml', cls: node.cls.id, fn: node.cls.methods[0]?.name })"
+          @click="openNeighbour(node.cls, wasDrag())"
         >
           <rect
             :x="node.x"
@@ -125,7 +139,7 @@ const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.cl
           </text>
           <text :x="node.x + BOX_TEXT_X" :y="node.y + BOX_META_Y" class="ra-uml-box__meta">{{ node.cls.methods.length }} methods</text>
         </g>
-      </svg>
+      </PanZoomCanvas>
       <div class="ra-legend">
         <span class="ra-legend__item is-inherits">builds on (inherits)</span>
         <span class="ra-legend__item is-uses">uses (dashed)</span>

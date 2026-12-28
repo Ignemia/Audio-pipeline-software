@@ -29,6 +29,7 @@ const BEND_INSET = 20;
 const SAME_COL_BEND = 18;
 const LABEL_GAP = 4;
 const SIDE_ROOM = 40;
+export const PLAN_VIEW_MAX_H = 560;
 const CHANGE_RANK: Record<string, number> = { new: 0, edit: 1, existing: 2 };
 
 export interface PlanBox extends Rect {

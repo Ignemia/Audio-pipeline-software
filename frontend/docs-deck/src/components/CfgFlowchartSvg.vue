@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { CfgMethodDoc } from '../types/deck';
-import { CFG_NODE_H, CFG_NODE_W, layoutCfg } from './cfgLayout';
+import { CFG_NODE_H, CFG_NODE_W, CFG_VIEW_H, layoutCfg } from './cfgLayout';
+import PanZoomCanvas from './PanZoomCanvas.vue';
 import { truncate } from './svgGeometry';
 
 const props = defineProps<{
@@ -35,12 +36,20 @@ const layout = computed(() => layoutCfg(props.cfg));
     </span>
     <span class="ra-text-dim">An arrow shows what runs next; its word says when.</span>
   </div>
-  <svg class="ra-cfg-svg" :viewBox="`0 0 ${layout.width} ${layout.height}`">
+  <PanZoomCanvas
+    svg-class="ra-cfg-svg"
+    :content="{ x: 0, y: 0, w: layout.width, h: layout.height }"
+    :height="CFG_VIEW_H"
+    :reset-key="cfg.fn + cfg.start_line"
+    wheel-needs-ctrl
+  >
+    <template #defs>
     <defs>
       <marker id="ra-cfg-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
         <polygon points="0 0, 8 3, 0 6" class="ra-cfg-arrow" />
       </marker>
     </defs>
+    </template>
 
     <g v-for="(arrow, idx) in layout.arrows" :key="idx">
       <line
@@ -69,5 +78,5 @@ const layout = computed(() => layoutCfg(props.cfg));
         {{ truncate(pos.label, 27) }}
       </text>
     </g>
-  </svg>
+  </PanZoomCanvas>
 </template>

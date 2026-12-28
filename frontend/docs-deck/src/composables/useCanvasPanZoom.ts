@@ -5,6 +5,7 @@ const MIN_ZOOM = 0.06;
 const MAX_ZOOM = 3;
 const WHEEL_SPEED = 0.0015;
 const DRAG_THRESHOLD_PX = 4;
+export const ZOOM_STEP = 1.25;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
@@ -84,7 +85,12 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
     zoomAt(w / 2, h / 2, view.k * factor);
   }
 
+  /** Back to the drawing at full size, from its top left corner. */
+  function reset(): void {
+    Object.assign(view, { x: 0, y: 0, k: 1 });
+  }
+
   onBeforeUnmount(endDrag);
 
-  return { view, transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy };
+  return { view, transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy, reset };
 }

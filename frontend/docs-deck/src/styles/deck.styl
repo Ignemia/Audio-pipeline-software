@@ -135,6 +135,36 @@
   gap 12px
   overflow hidden
 
+.ra-panzoom
+  position relative
+  display flex
+  flex-direction column
+
+.ra-panzoom--fill
+  flex 1
+  min-height 0
+
+.ra-panzoom__svg
+  display block
+  width 100%
+  cursor grab
+  user-select none
+  touch-action none
+  &:active
+    cursor grabbing
+
+.ra-panzoom__buttons
+  position absolute
+  top 8px
+  right 8px
+  display flex
+  align-items center
+  gap 6px
+
+.ra-panzoom__hint
+  color var(--ra-text-muted)
+  font-size 11px
+
 .ra-uml-svg
   width 100%
   height 460px
@@ -172,7 +202,6 @@
 
 .ra-cfg-svg
   width 100%
-  min-height 320px
   border-radius 8px
   background var(--ra-bg-canvas)
   border 1px solid var(--ra-border)

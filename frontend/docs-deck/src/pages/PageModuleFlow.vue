@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import ModuleNodeBox from '../components/ModuleNodeBox.vue';
+import PanZoomCanvas from '../components/PanZoomCanvas.vue';
 import {
   buildModuleCanvasLayout,
   FOCUS_MARGIN_X,
@@ -8,10 +9,8 @@ import {
   FOCUS_MAX_ZOOM,
   FOCUS_PAD,
   isHiddenModule,
-  ZOOM_STEP,
   type ModuleBox,
 } from '../components/moduleCanvasLayout';
-import { useCanvasPanZoom } from '../composables/useCanvasPanZoom';
 import type { DecodedClass, DecodedEdge, DeckPageId, ModuleEntry } from '../types/deck';
 
 const props = defineProps<{
@@ -25,11 +24,10 @@ const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; mod?: string; cls?: number }): void;
 }>();
 
-const svgRef = ref<SVGSVGElement | null>(null);
+const canvas = ref<InstanceType<typeof PanZoomCanvas> | null>(null);
 const expanded = ref<Set<string>>(new Set());
 const hovered = ref<string | null>(null);
 const search = ref('');
-const { transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy } = useCanvasPanZoom(svgRef);
 
 const visibleModules = computed(() => props.modules.filter((m) => !isHiddenModule(m)));
 const layout = computed(() => buildModuleCanvasLayout(props.modules, props.classes, props.edges, expanded.value));
@@ -58,7 +56,12 @@ function linkTone(from: string, to: string): string {
 }
 
 function fitAll(): void {
-  fitTo(layout.value.bounds);
+  canvas.value?.fitTo(layout.value.bounds);
+}
+
+/** True when the click that is being handled ended a drag of the canvas. */
+function wasDrag(): boolean {
+  return canvas.value?.wasDrag() ?? false;
 }
 
 async function focusModule(name: string): Promise<void> {
@@ -69,7 +72,7 @@ async function focusModule(name: string): Promise<void> {
   if (!box) return;
   const origin = { x: box.x - FOCUS_MARGIN_X, y: box.y - FOCUS_MARGIN_Y };
   const size = { w: box.w + FOCUS_MARGIN_X * 2, h: box.h + FOCUS_MARGIN_Y * 2 };
-  fitTo({ ...origin, ...size }, FOCUS_PAD, FOCUS_MAX_ZOOM);
+  canvas.value?.fitTo({ ...origin, ...size }, FOCUS_PAD, FOCUS_MAX_ZOOM);
 }
 
 function toggle(name: string): void {
@@ -137,60 +140,57 @@ onMounted(async () => {
       <datalist id="ra-modcanvas-modules">
         <option v-for="m in visibleModules" :key="m.module" :value="m.module" />
       </datalist>
-      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(ZOOM_STEP)">+</button>
-      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(1 / ZOOM_STEP)">−</button>
-      <button type="button" class="ra-btn ra-btn--sm" @click="fitAll">Fit</button>
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(true)">Expand all</button>
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(false)">Collapse all</button>
     </div>
     <div v-if="unknownMod" class="ra-modcanvas__legend">There is no module "{{ selectedMod }}".</div>
 
-    <svg ref="svgRef" class="ra-modcanvas__svg" @wheel.prevent="onWheel" @pointerdown="onPointerDown">
-      <defs>
-        <marker id="ra-mc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" class="ra-modcanvas__arrow" />
-        </marker>
-        <marker id="ra-mc-arrow-uses" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" class="ra-modcanvas__arrow-uses" />
-        </marker>
-        <marker id="ra-mc-arrow-inherit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" class="ra-modcanvas__arrow-inherit" />
-        </marker>
-      </defs>
-      <g :transform="transform">
-        <g v-if="layout.group">
-          <rect
-            :x="layout.group.x"
-            :y="layout.group.y"
-            :width="layout.group.w"
-            :height="layout.group.h"
-            rx="14"
-            class="ra-modcanvas__group"
-          />
-        </g>
-        <text v-for="label in layout.labels" :key="label.label" :x="label.x" :y="label.y" class="ra-modcanvas__col-label">
-          {{ label.label }}
-        </text>
-        <path
-          v-for="link in layout.links"
-          :key="link.key"
-          :d="link.d"
-          class="ra-modcanvas__link"
-          :class="linkTone(link.from, link.to)"
-          marker-end="url(#ra-mc-arrow)"
-        />
-        <ModuleNodeBox
-          v-for="box in layout.boxes"
-          :key="box.mod.module"
-          :box="box"
-          :tone="toneOf(box)"
-          :selected="box.mod.module === selectedMod"
-          @toggle="toggle"
-          @hover="hovered = $event"
-          @open-class="openClass"
+    <PanZoomCanvas ref="canvas" class="ra-panzoom--fill" svg-class="ra-modcanvas__svg" :content="layout.bounds">
+      <template #defs>
+        <defs>
+          <marker id="ra-mc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" class="ra-modcanvas__arrow" />
+          </marker>
+          <marker id="ra-mc-arrow-uses" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" class="ra-modcanvas__arrow-uses" />
+          </marker>
+          <marker id="ra-mc-arrow-inherit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" class="ra-modcanvas__arrow-inherit" />
+          </marker>
+        </defs>
+      </template>
+      <g v-if="layout.group">
+        <rect
+          :x="layout.group.x"
+          :y="layout.group.y"
+          :width="layout.group.w"
+          :height="layout.group.h"
+          rx="14"
+          class="ra-modcanvas__group"
         />
       </g>
-    </svg>
+      <text v-for="label in layout.labels" :key="label.label" :x="label.x" :y="label.y" class="ra-modcanvas__col-label">
+        {{ label.label }}
+      </text>
+      <path
+        v-for="link in layout.links"
+        :key="link.key"
+        :d="link.d"
+        class="ra-modcanvas__link"
+        :class="linkTone(link.from, link.to)"
+        marker-end="url(#ra-mc-arrow)"
+      />
+      <ModuleNodeBox
+        v-for="box in layout.boxes"
+        :key="box.mod.module"
+        :box="box"
+        :tone="toneOf(box)"
+        :selected="box.mod.module === selectedMod"
+        @toggle="toggle"
+        @hover="hovered = $event"
+        @open-class="openClass"
+      />
+    </PanZoomCanvas>
     <div class="ra-modcanvas__legend ra-text-dim">
       Arrow A → B: B imports A · inside a module: grey = uses, blue = builds on (inherits) · click a class to see its flowcharts
     </div>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { PlanClass, PlanRelation } from '../types/plan';
-import { layoutPlanDiagram } from './planDiagramLayout';
+import PanZoomCanvas from './PanZoomCanvas.vue';
+import { layoutPlanDiagram, PLAN_VIEW_MAX_H } from './planDiagramLayout';
 
 const props = defineProps<{
   classes: PlanClass[];
@@ -15,6 +16,12 @@ const emit = defineEmits<{
 }>();
 
 const diagram = computed(() => layoutPlanDiagram(props.classes, props.relations));
+const viewHeight = computed(() => Math.min(diagram.value.height, PLAN_VIEW_MAX_H));
+
+/** Choose the clicked class, unless the click only ended a drag. */
+function selectBox(name: string, wasDrag: boolean): void {
+  if (!wasDrag) emit('select', name);
+}
 
 function markerEnd(kind: string): string | undefined {
   if (kind === 'inherits' || kind === 'implements') return 'url(#ra-plan-tri)';
@@ -28,8 +35,14 @@ function isLinked(src: string, dst: string): boolean {
 </script>
 
 <template>
-  <div class="ra-plan-diagram">
-    <svg :viewBox="`0 0 ${diagram.width} ${diagram.height}`" :width="diagram.width" :height="diagram.height">
+  <PanZoomCanvas
+    v-slot="{ wasDrag }"
+    class="ra-plan-diagram"
+    :content="{ x: 0, y: 0, w: diagram.width, h: diagram.height }"
+    :height="viewHeight"
+    :reset-key="diagram.boxes.map((box) => box.cls.name).join()"
+    wheel-needs-ctrl
+  >
       <defs>
         <marker id="ra-plan-tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto">
           <path d="M1,1 L11,6 L1,11 Z" class="ra-plan-marker-hollow" />
@@ -50,7 +63,7 @@ function isLinked(src: string, dst: string): boolean {
         v-for="box in diagram.boxes"
         :key="box.cls.name"
         :class="['ra-plan-box', `is-${box.cls.change}`, { 'is-selected': selected === box.cls.name }]"
-        @click="emit('select', box.cls.name)"
+        @click="selectBox(box.cls.name, wasDrag())"
       >
         <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="6" />
         <text :x="box.x + 10" :y="box.y + 17" class="ra-plan-box-name">{{ box.cls.name }}</text>
@@ -59,6 +72,5 @@ function isLinked(src: string, dst: string): boolean {
         </text>
         <text v-for="(line, li) in box.lines" :key="li" :x="box.x + 10" :y="box.y + 52 + li * 15" class="ra-plan-box-line">{{ line }}</text>
       </g>
-    </svg>
-  </div>
+  </PanZoomCanvas>
 </template>

@@ -49,12 +49,11 @@ const EXP_HEAD = 46;
 const MAX_GRID_COLS = 5;
 const GROUP_PAD = 16;
 
-/** Room around a module that the view is moved to, and how the view is zoomed. */
+/** Room around a module that the view is moved to, and the largest zoom there. */
 export const FOCUS_MARGIN_X = 160;
 export const FOCUS_MARGIN_Y = 60;
 export const FOCUS_PAD = 30;
 export const FOCUS_MAX_ZOOM = 1;
-export const ZOOM_STEP = 1.25;
 
 export interface ClassBox extends Rect {
   cls: DecodedClass;
