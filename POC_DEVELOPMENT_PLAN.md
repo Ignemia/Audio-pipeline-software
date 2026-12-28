@@ -116,6 +116,8 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 # PHASE 1: Foundation, HTTP Control Server & Live Mockup Bridge
 
+> **Names in finished tasks** are the names as of that time (for example `src/dsp`, `StateController`, `NodeController`, `PresetController`, `keys.py`, `modes.py`; `design/mockup/` is now `design/mockup_legacy/`).
+
 ## MILESTONE 01: Project Scaffolding, Dev Toolchain & Base Contracts
 
 ### Task 1-001: Repository Directory Structure & Package Initialization
@@ -290,7 +292,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 ## MILESTONE 05: Hardware Audio Device Enumeration Service
 
 ### Task 5-001: Hardware Audio Device Discovery & `/api/devices` Endpoint (`src/audio/device_discovery_service/device_discovery_service.py`)
-- [x] Enumerate PortAudio / WASAPI input and output devices, probe supported sample rates ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$) and bit depths, and expose `GET /api/devices` to dynamically populate the browser's microphone endpoint dropdowns (`#cfg-mic` and ANC Mic Input selector). *(Bundled VB-Cable auto-detection & installer deferred to Phase 5 — Milestone 20.)*
+- [x] Enumerate PortAudio / WASAPI input and output devices, probe supported sample rates ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$) and bit depths, and expose `GET /api/devices` to dynamically populate the browser's microphone endpoint dropdowns (`#cfg-mic` and ANC Mic Input selector). *(Bundled VB-Cable auto-detection & installer deferred to Phase 5 — Task 21-002B.)*
   - [x] Plan ([`docs/plans/_legacy/phase2_plan.html#m05-devices/overview`](./docs/plans/_legacy/phase2_plan.html))
   - [x] Plan review
   - [x] Implement
