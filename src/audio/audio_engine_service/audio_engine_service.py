@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import threading
 import time
 from typing import TYPE_CHECKING
@@ -21,6 +20,7 @@ from src.audio.audio_engine_service.utils import (
     Audio_Process_Engine_Block,
     Audio_Reset_Engine_Buffers,
     Audio_Retire_Worker,
+    Audio_Run_At_Audio_Priority,
     Audio_Stuck_Status,
 )
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
@@ -341,7 +341,8 @@ class AudioEngineService:
                     self.m_input_stream = stream_handle
                     self.__m_stop_event.clear()
                     new_worker = threading.Thread(
-                        target=self.__m_dsp_worker_loop,
+                        target=Audio_Run_At_Audio_Priority,
+                        args=(self.__m_dsp_worker_loop,),
                         name=AudioEngineConstants.WORKER_THREAD_NAME,
                         daemon=True,
                     )
@@ -360,8 +361,7 @@ class AudioEngineService:
                     self.__m_stop_event.set()
                     if Audio_Retire_Worker(new_worker, self.m_command_executor, self.__m_pipeline):
                         self.m_worker_thread = None
-                    with contextlib.suppress(Exception):
-                        Audio_Close_Stream_Handles(self.m_input_stream)
+                    Audio_Close_Stream_Handles(self.m_input_stream)
                     self.m_input_stream = None
                     self.__m_status = AudioEngineStatus.ERROR
                     return ServiceResult.s_Err(

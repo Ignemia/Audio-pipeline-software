@@ -2,6 +2,7 @@
 
 import contextlib
 import threading
+from collections.abc import Callable
 
 import numpy as np
 
@@ -21,6 +22,7 @@ from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 from src.dsp_math import StreamingResampler
 from src.visualizer import TelemetryCollectorService
+from src.win32 import AudioThreadPriority
 
 
 def Audio_Process_Engine_Block(
@@ -87,6 +89,21 @@ def Audio_Process_Engine_Block(
         raise exc
     finally:
         pass
+
+
+def Audio_Run_At_Audio_Priority(run_loop: Callable[[], int]) -> int:
+    """Run a worker loop in Windows' "Pro Audio" class, so that a game cannot starve it.
+
+    The thread works on at normal priority when Windows refuses, and on other systems.
+    """
+    priority = AudioThreadPriority()
+    try:
+        priority.m_raise()
+        return run_loop()
+    except Exception:
+        return 0
+    finally:
+        priority.m_restore()
 
 
 def Audio_Clean_Endpoint_Id(endpoint_id: str) -> str:

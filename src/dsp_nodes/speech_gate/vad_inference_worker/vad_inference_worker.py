@@ -10,6 +10,7 @@ from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import LatestValueSlot, MonoHopFramer, SpscRingBuffer, StreamingResampler
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.win32 import AudioThreadPriority
 
 
 class VadInferenceWorker:
@@ -202,7 +203,9 @@ class VadInferenceWorker:
 
     def __m_thread_main(self) -> int:
         """Worker loop: drain the ring, infer, sleep briefly when idle."""
+        priority = AudioThreadPriority()
         try:
+            priority.m_raise()
             idle_s = C.WORKER_IDLE_SLEEP_MS / C.MS_PER_S
             while self.__m_thread.m_should_run():
                 avail = min(self.__m_ring.m_available_read(), self.__m_drain.shape[0])
@@ -217,7 +220,7 @@ class VadInferenceWorker:
             self.__m_fault_message = f"VAD worker crashed: {exc}"
             return 1
         finally:
-            pass
+            priority.m_restore()
 
     def __m_clear_queues(self) -> bool:
         """Drop what was queued before a new worker thread."""

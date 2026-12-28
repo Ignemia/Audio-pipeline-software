@@ -27,6 +27,7 @@ from src.dsp_math import (
     PacketTimingDll,
     VariableRateResampler,
 )
+from src.win32 import AudioThreadPriority
 
 
 class LoopbackReferenceService:
@@ -278,7 +279,9 @@ class LoopbackReferenceService:
     def __m_capture_loop(self) -> int:
         """Capture source-rate loopback packets and publish timing snapshots to ring."""
         packets_processed = 0
+        priority = AudioThreadPriority()
         try:
+            priority.m_raise()
             while not self.m_stop_event.is_set():
                 stream = self.__m_stream
                 if stream is None:
@@ -314,7 +317,7 @@ class LoopbackReferenceService:
         except Exception:
             return packets_processed
         finally:
-            pass
+            priority.m_restore()
 
     def __m_ingest_producer_timing(self) -> int:
         """Consume any new producer timing snapshot safely on the DSP worker thread."""
