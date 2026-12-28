@@ -303,7 +303,7 @@ class TestStateStoreAndHydrator:
             doc = DefaultSettingsFactory.s_CreateDefaultDocument()
             assert engine.m_is_running() is False
             assert hydrator.m_hydrate_runtime(doc).m_is_ok()
-            assert engine.m_is_loopback_armed() is True
+            assert engine.m_is_loopback_wanted() is True
             assert engine.m_get_loopback_service().m_is_enabled() is False
 
             raw_disabled = doc.m_to_dict()
@@ -315,7 +315,7 @@ class TestStateStoreAndHydrator:
             disabled_doc = UserSettingsDocument.s_FromDict(raw_disabled).m_get_data()
             assert disabled_doc is not None
             assert hydrator.m_hydrate_runtime(disabled_doc).m_is_ok()
-            assert engine.m_is_loopback_armed() is False
+            assert engine.m_is_loopback_wanted() is False
             assert engine.m_get_loopback_service().m_is_enabled() is False
         except Exception:
             raise

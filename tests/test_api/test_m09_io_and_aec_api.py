@@ -97,7 +97,7 @@ class TestM09IoAndAecApi:
                 "comp",
                 "output",
             ]
-            assert h.m_engine.m_is_loopback_armed() is True
+            assert h.m_engine.m_is_loopback_wanted() is True
 
             code_rem, rem_resp = h.m_request_json(
                 "POST",

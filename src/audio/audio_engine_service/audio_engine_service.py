@@ -208,8 +208,8 @@ class AudioEngineService:
         finally:
             pass
 
-    def m_is_loopback_armed(self) -> bool:
-        """Return True when speaker loopback capture is armed."""
+    def m_is_loopback_wanted(self) -> bool:
+        """Return True when speaker loopback capture is wanted, running or not."""
         try:
             return self.__m_loopback_desired
         except Exception:

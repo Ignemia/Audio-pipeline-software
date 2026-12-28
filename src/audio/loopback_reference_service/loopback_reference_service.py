@@ -107,7 +107,7 @@ class LoopbackReferenceService:
             pass
 
     def m_is_enabled(self) -> bool:
-        """Return True when loopback capture is armed."""
+        """Return True while the capture runs."""
         try:
             return self.m_enabled
         except Exception:

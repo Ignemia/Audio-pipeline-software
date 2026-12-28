@@ -39,6 +39,6 @@ class IEngineStatusView(Protocol):
         raise NotImplementedError
 
     @abstractmethod
-    def m_is_loopback_armed(self) -> bool:
-        """Return True when speaker loopback capture is armed."""
+    def m_is_loopback_wanted(self) -> bool:
+        """Return True when speaker loopback capture is wanted, running or not."""
         raise NotImplementedError

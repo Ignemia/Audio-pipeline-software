@@ -277,7 +277,7 @@ class EngineStatusProbe:
             status = str(getattr(view.m_get_status(), "value", view.m_get_status()))
             config = dict(view.m_get_config().m_to_dict())
             errors = view.m_get_dsp_error_count()
-            loopback = view.m_is_loopback_armed()
+            loopback = view.m_is_loopback_wanted()
             rings = {
                 name: (m.m_get_overrun_count(), m.m_get_underrun_count())
                 for name, m in view.m_get_ring_metrics().items()
@@ -314,7 +314,7 @@ class EngineStatusProbe:
                 RuntimeLog.s_Info("engine configuration changed", engine, changed=changed)
                 logged += 1
             if loopback != self.__m_loopback:
-                RuntimeLog.s_Info(f"speaker loopback armed={loopback}", engine)
+                RuntimeLog.s_Info(f"speaker loopback wanted={loopback}", engine)
                 logged += 1
             for name, (over, under) in rings.items():
                 old_over, old_under = self.__m_rings.get(name, (0, 0))

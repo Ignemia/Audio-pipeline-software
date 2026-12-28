@@ -231,7 +231,7 @@ class TestLoopbackReopen:
             )
             try:
                 assert engine.m_set_loopback_target(Speakers.HEADSET, True).m_is_err()
-                assert engine.m_is_loopback_armed() is True
+                assert engine.m_is_loopback_wanted() is True
                 service.m_stop()
                 speakers.m_is_plugged_in = True
                 assert engine.m_start().m_is_ok()
