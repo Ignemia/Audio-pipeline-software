@@ -57,10 +57,10 @@ function isLinked(src: string, dst: string): boolean {
           <path d="M1,5 L8,1 L15,5 L8,9 Z" class="ra-plan-marker-solid" />
         </marker>
       </defs>
-      <text v-for="col in diagram.columns" :key="col.layer" :x="col.x" y="22" class="ra-plan-col-label">{{ col.layer }}</text>
+      <text v-for="col in diagram.columns" :key="col.layer" :x="col.x" y="22" class="ra-plan-col__label">{{ col.layer }}</text>
       <g v-for="(edge, i) in diagram.edges" :key="i" :class="['ra-plan-edge', `is-${edge.kind}`, { 'is-active': isLinked(edge.rel.src, edge.rel.dst) }]">
         <path :d="edge.d" :marker-end="markerEnd(edge.kind)" :marker-start="edge.kind === 'composes' ? 'url(#ra-plan-diamond)' : undefined" />
-        <text v-if="edge.rel.label" :x="edge.labelX" :y="edge.labelY" class="ra-plan-edge-label">{{ edge.rel.label }}</text>
+        <text v-if="edge.rel.label" :x="edge.labelX" :y="edge.labelY" class="ra-plan-edge__label">{{ edge.rel.label }}</text>
       </g>
       <g
         v-for="box in diagram.boxes"
@@ -75,11 +75,11 @@ function isLinked(src: string, dst: string): boolean {
         @keydown.space.prevent="emit('select', box.cls.name)"
       >
         <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="6" />
-        <text :x="box.x + 10" :y="box.y + 17" class="ra-plan-box-name">{{ box.cls.name }}</text>
-        <text :x="box.x + 10" :y="box.y + 32" class="ra-plan-box-meta">
+        <text :x="box.x + 10" :y="box.y + 17" class="ra-plan-box__name">{{ box.cls.name }}</text>
+        <text :x="box.x + 10" :y="box.y + 32" class="ra-plan-box__meta">
           «{{ box.cls.stereotype }}» · {{ box.cls.change }}{{ inCode.has(box.cls.name) ? ' · ✓ in code' : '' }}
         </text>
-        <text v-for="(line, li) in box.lines" :key="li" :x="box.x + 10" :y="box.y + 52 + li * 15" class="ra-plan-box-line">{{ line }}</text>
+        <text v-for="(line, li) in box.lines" :key="li" :x="box.x + 10" :y="box.y + 52 + li * 15" class="ra-plan-box__line">{{ line }}</text>
       </g>
   </PanZoomCanvas>
 </template>

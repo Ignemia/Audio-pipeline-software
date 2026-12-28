@@ -41,14 +41,14 @@ const rows = computed(() =>
         </marker>
       </defs>
       <g v-for="p in sequence.participants" :key="p">
-        <rect :x="(laneX.get(p) ?? 0) - LANE_W / 2 + 8" y="6" :width="LANE_W - 16" height="28" rx="5" class="ra-plan-lane-head" />
-        <text :x="laneX.get(p) ?? 0" y="24" text-anchor="middle" class="ra-plan-box-meta">{{ p }}</text>
+        <rect :x="(laneX.get(p) ?? 0) - LANE_W / 2 + 8" y="6" :width="LANE_W - 16" height="28" rx="5" class="ra-plan-lane__head" />
+        <text :x="laneX.get(p) ?? 0" y="24" text-anchor="middle" class="ra-plan-box__meta">{{ p }}</text>
         <line :x1="laneX.get(p) ?? 0" y1="34" :x2="laneX.get(p) ?? 0" :y2="height - 6" class="ra-plan-lifeline" />
       </g>
       <g v-for="(row, i) in rows" :key="i" class="ra-plan-msg">
         <path :d="row.d" marker-end="url(#ra-plan-seq-arrow)" />
-        <text :x="row.textX" :y="row.y - 6" class="ra-plan-msg-text">{{ i + 1 }}. {{ row.msg.text }}</text>
-        <text v-if="row.msg.note" :x="row.textX" :y="row.y + (row.self ? 28 : 14)" class="ra-plan-edge-label">{{ row.msg.note }}</text>
+        <text :x="row.textX" :y="row.y - 6" class="ra-plan-msg__text">{{ i + 1 }}. {{ row.msg.text }}</text>
+        <text v-if="row.msg.note" :x="row.textX" :y="row.y + (row.self ? 28 : 14)" class="ra-plan-edge__label">{{ row.msg.note }}</text>
       </g>
     </svg>
   </div>

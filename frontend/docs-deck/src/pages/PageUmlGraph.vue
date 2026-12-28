@@ -92,7 +92,7 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
       <a
         v-for="cls in filteredClasses"
         :key="cls.id"
-        class="ra-uml-list-item"
+        class="ra-uml-list__item"
         :class="{ 'is-selected': activeClass?.id === cls.id }"
         :aria-current="activeClass?.id === cls.id ? 'true' : undefined"
         :href="encodeNavHash(classTarget(cls))"
