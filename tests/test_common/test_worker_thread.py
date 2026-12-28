@@ -90,19 +90,23 @@ class TestWorkerThread:
             gate.set()
             worker.m_stop(1.0)
 
-    def test_thread_that_is_leaving_is_replaced(self) -> None:
+    def test_thread_that_is_leaving_is_replaced(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A body that already saw the stop never comes back; a new thread takes over."""
         leaving = threading.Event()
+        gate = threading.Event()
         threads: list[int] = []
+        monkeypatch.setattr(WorkerThread, "LEAVE_TIMEOUT_S", 10.0)
+        # Opens while the next start waits for the leaving thread; early is harmless too.
+        opener = threading.Timer(0.05, gate.set)
 
         def _body() -> None:
-            """Take a while to leave."""
+            """See the stop, then stay until the gate opens."""
             try:
                 threads.append(1)
                 while worker.m_should_run():
                     time.sleep(0.001)
                 leaving.set()
-                time.sleep(0.1)
+                gate.wait(5.0)
             finally:
                 pass
 
@@ -110,12 +114,14 @@ class TestWorkerThread:
         try:
             assert worker.m_start().m_is_ok()
             assert worker.m_stop(0.02).m_is_err() and leaving.wait(5.0)
+            opener.start()
             assert worker.m_start().m_get_data() is True
             assert self.c_WaitFor(lambda: len(threads) == 2) and worker.m_is_running()
         except Exception:
             raise
         finally:
-            assert worker.m_stop(1.0).m_is_ok()
+            gate.set()
+            assert worker.m_stop(5.0).m_is_ok()
 
     def test_a_resting_thread_stops_at_once(self) -> None:
         """m_wait_for_stop keeps the rhythm and ends early when a stop is asked for."""
@@ -166,6 +172,7 @@ class TestWorkerThread:
 
     def test_a_thread_that_never_leaves_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Start fails instead of running two threads."""
+        leaving = threading.Event()
         gate = threading.Event()
         monkeypatch.setattr(WorkerThread, "LEAVE_TIMEOUT_S", 0.02)
 
@@ -174,6 +181,7 @@ class TestWorkerThread:
             try:
                 while worker.m_should_run():
                     time.sleep(0.001)
+                leaving.set()
                 gate.wait(5.0)
             finally:
                 pass
@@ -181,7 +189,7 @@ class TestWorkerThread:
         worker = WorkerThread("test", _body)
         try:
             assert worker.m_start().m_is_ok()
-            assert worker.m_stop(0.05).m_is_err()
+            assert worker.m_stop(0.05).m_is_err() and leaving.wait(5.0)
             assert worker.m_start().m_is_err()
         except Exception:
             raise
