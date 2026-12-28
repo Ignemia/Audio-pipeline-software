@@ -1,0 +1,84 @@
+"""Only peaks that are close in time may agree on an echo delay (QUALITY-NODES-A-13)."""
+
+import numpy as np
+import pytest
+
+from src.dsp_nodes.aec.aec_constants import AecConstants
+from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
+
+BLOCK = AecConstants.PBFDAF_BLOCK_SIZE
+INTERVAL = AecConstants.CORR_UPDATE_INTERVAL_BLOCKS
+LAG = 2000
+STRONG = AecConstants.CORR_RELOCK_MIN_PSR + 1.0
+TARGET = (
+    "src.dsp_nodes.aec.bulk_delay_estimator.bulk_delay_estimator.Aec_Compute_Gcc_Phat_Peak"
+)
+
+
+class TestBulkDelayStreak:
+    """The correlator is scripted: each entry is the outcome of one evaluation."""
+
+    @staticmethod
+    def s_Run(monkeypatch: pytest.MonkeyPatch, outcomes: list[object]) -> bool:
+        """Feed the estimator until every outcome is used; True when it locked."""
+        try:
+            results = iter(outcomes)
+            monkeypatch.setattr(TARGET, lambda *_: next(results))
+            estimator = BulkDelayEstimator()
+            block = np.full(BLOCK, 0.1, dtype=np.float32)
+            out = np.zeros(BLOCK, dtype=np.float32)
+            for _ in range(len(outcomes) * INTERVAL):
+                estimator.m_push_and_align(block, block, out, 0.0, auto_mode=True)
+            return estimator.m_is_locked()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("miss", [None, (LAG, 1.0)])
+    def test_chance_hits_far_apart_do_not_lock(
+        self, monkeypatch: pytest.MonkeyPatch, miss: object
+    ) -> None:
+        """Two equal peaks with a long stretch without a peak between them are not a streak."""
+        try:
+            gap = [miss] * (AecConstants.CORR_STREAK_MAX_MISSED + 1)
+            assert not self.s_Run(monkeypatch, [(LAG, STRONG), *gap, (LAG, STRONG)])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("miss", [None, (LAG, 1.0)])
+    def test_weak_echo_with_short_dropouts_still_locks(
+        self, monkeypatch: pytest.MonkeyPatch, miss: object
+    ) -> None:
+        """A real echo that misses some evaluations still locks."""
+        try:
+            gap = [miss] * AecConstants.CORR_STREAK_MAX_MISSED
+            assert self.s_Run(monkeypatch, [(LAG, STRONG), *gap, (LAG, STRONG)])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_weak_echo_in_noise_locks_with_the_real_correlator(self) -> None:
+        """An echo 14 dB under the microphone noise is found at its delay."""
+        try:
+            rng = np.random.default_rng(7)
+            ref = (0.2 * rng.standard_normal(3 * 48000)).astype(np.float32)
+            mic = (0.2 * rng.standard_normal(ref.shape[0])).astype(np.float32)
+            mic[LAG:] += 0.2 * ref[:-LAG]
+            estimator = BulkDelayEstimator()
+            out = np.zeros(BLOCK, dtype=np.float32)
+            for start in range(0, ref.shape[0] - BLOCK, BLOCK):
+                stop = start + BLOCK
+                estimator.m_push_and_align(
+                    ref[start:stop], mic[start:stop], out, 0.0, auto_mode=True
+                )
+            assert estimator.m_is_locked()
+            expected = LAG - AecConstants.CORR_PRE_MARGIN_SAMPLES
+            assert abs(estimator.m_get_applied_delay_samples() - expected) <= 1
+        except Exception:
+            raise
+        finally:
+            pass

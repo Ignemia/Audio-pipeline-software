@@ -33,6 +33,7 @@ class BulkDelayEstimator:
             self.__m_estimated_lag: int = 0
             self.__m_applied_delay: int = 0
             self.__m_prev_candidate_lag: int = -1
+            self.__m_missed_peaks: int = 0
             self.__m_cand_streak: int = 0
             self.__m_is_locked: bool = False
             self.__m_delay_jumped: bool = False
@@ -73,6 +74,7 @@ class BulkDelayEstimator:
             self.__m_applied_delay = 0
             self.__m_prev_candidate_lag = -1
             self.__m_cand_streak = 0
+            self.__m_missed_peaks = 0
             self.__m_is_locked = False
             self.__m_delay_jumped = False
             self.__m_psr_score = DspConstants.ZERO
@@ -150,6 +152,24 @@ class BulkDelayEstimator:
         finally:
             pass
 
+    def __m_count_missed_peak(self) -> bool:
+        """Forget the candidate delay after too many evaluations without a usable peak.
+
+        A weak real echo misses some evaluations and still has to lock, but two chance hits
+        far apart must not count as agreeing peaks.
+        """
+        try:
+            self.__m_missed_peaks += 1
+            if self.__m_missed_peaks <= AecConstants.CORR_STREAK_MAX_MISSED:
+                return False
+            self.__m_prev_candidate_lag = -1
+            self.__m_cand_streak = 0
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_run_gcc_phat(
         self,
         current_erle_db: float = DspConstants.ZERO,
@@ -162,6 +182,7 @@ class BulkDelayEstimator:
                 self.__m_ref_hist, self.__m_mic_hist, self.__m_max_delay_samples
             )
             if res is None:
+                self.__m_count_missed_peak()
                 return False
             peak_idx, psr = res
             self.__m_psr_score = psr
@@ -171,7 +192,9 @@ class BulkDelayEstimator:
                 else AecConstants.CORR_MIN_PSR
             )
             if psr < min_psr:
+                self.__m_count_missed_peak()
                 return False
+            self.__m_missed_peaks = 0
 
             if (
                 self.__m_prev_candidate_lag >= 0

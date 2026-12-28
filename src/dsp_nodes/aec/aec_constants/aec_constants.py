@@ -53,6 +53,7 @@ class AecConstants:
     CORR_RELOCK_MIN_PSR: float = 5.5
     CORR_INIT_STREAK: int = 2
     CORR_RELOCK_STREAK: int = 3
+    CORR_STREAK_MAX_MISSED: int = 8  # evaluations without a usable peak; 0.34 s at 48 kHz
     CORR_LOCK_TOLERANCE_SAMPLES: int = 24
     CORR_NEIGHBORHOOD_SAMPLES: int = 32
     CORR_MIN_REF_ENERGY: float = 1e-6
