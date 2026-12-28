@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_math import VariableRateResampler
 
@@ -99,6 +100,46 @@ class TestVariableRateResampler:
 
             err_res = resamp.m_configure(src_rate=1000, dst_rate=48000)
             assert err_res.m_is_err() is True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    # Pass tones and fold-back limits of today's 16-tap filter going down; a longer
+    # down-sampling filter can tighten them.
+    @pytest.mark.parametrize(
+        ("src_rate", "freq_hz", "lowest_db", "highest_db"),
+        [
+            (96000, 1000.0, -0.1, 0.1),
+            (96000, 9000.0, -0.2, 0.1),
+            (96000, 30000.0, -200.0, -23.0),
+            (96000, 36000.0, -200.0, -50.0),
+            (192000, 1000.0, -0.1, 0.1),
+            (192000, 9000.0, -1.0, 0.1),
+            (192000, 36000.0, -200.0, -19.0),
+            (192000, 60000.0, -200.0, -80.0),
+        ],
+    )
+    def test_downsampling_to_48k_keeps_voice_and_rejects_fold_back(
+        self, src_rate: int, freq_hz: float, lowest_db: float, highest_db: float
+    ) -> None:
+        """Voice tones keep their level; tones above 24 kHz are attenuated."""
+        try:
+            resampler = VariableRateResampler(src_rate=src_rate, dst_rate=48000)
+            turns = 2.0 * math.pi * freq_hz * np.arange(src_rate) / src_rate
+            tone = (0.5 * np.sin(turns)).astype(np.float32)
+            out = np.zeros(256, dtype=np.float32)
+            chunks: list[np.ndarray] = []
+            position = 0
+            while position + resampler.m_needed_source_samples(256) <= tone.shape[0]:
+                need = resampler.m_needed_source_samples(256)
+                made = resampler.m_synthesize_into(tone[position : position + need], out, 256)
+                assert made == 256
+                chunks.append(out.copy())
+                position += need
+            steady = np.concatenate(chunks)[12000:].astype(np.float64)
+            level_db = 20.0 * math.log10(float(np.sqrt(2.0 * np.mean(steady**2))) / 0.5 + 1e-12)
+            assert lowest_db <= level_db <= highest_db
         except Exception:
             raise
         finally:

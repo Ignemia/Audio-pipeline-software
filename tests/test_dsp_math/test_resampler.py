@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_math import StreamingResampler
 
@@ -92,6 +93,86 @@ class TestStreamingResampler:
             steady = out[200:-200]
             max_slope = 0.6 * (2.0 * math.pi * 1000.0 / 48000.0)
             assert float(np.max(np.abs(np.diff(steady)))) < max_slope * 1.15
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_DownTone(src_rate: int, dst_rate: int, freq_hz: float) -> np.ndarray:
+        """Resample one second of a 0.5 sine in uneven blocks."""
+        try:
+            resampler = StreamingResampler(src_rate=src_rate, dst_rate=dst_rate)
+            turns = 2.0 * math.pi * freq_hz * np.arange(src_rate) / src_rate
+            tone = (0.5 * np.sin(turns)).astype(np.float32)
+            sizes = (1, 7, 480, 333, 1024)
+            chunks: list[np.ndarray] = []
+            position = 0
+            while position < tone.shape[0]:
+                size = sizes[len(chunks) % len(sizes)]
+                chunks.append(resampler.m_process(tone[position : position + size]))
+                position += size
+            return np.concatenate(chunks).astype(np.float64)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("src_rate", "dst_rate", "freq_hz", "tolerance_db"),
+        [
+            (48000, 16000, 1000.0, 0.1),
+            (48000, 16000, 6000.0, 1.0),
+            (96000, 48000, 1000.0, 0.1),
+            (96000, 48000, 18000.0, 0.1),
+            (192000, 48000, 1000.0, 0.1),
+            (192000, 48000, 9000.0, 0.1),
+        ],
+    )
+    def test_downsampling_keeps_the_pass_band_clean(
+        self, src_rate: int, dst_rate: int, freq_hz: float, tolerance_db: float
+    ) -> None:
+        """Below the new half rate the tone keeps its level and gains no other sound."""
+        try:
+            out = self.c_DownTone(src_rate, dst_rate, freq_hz)
+            assert out.shape[0] == dst_rate
+            steady = out[200:]
+            level_db = 20.0 * math.log10(float(np.sqrt(2.0 * np.mean(steady**2))) / 0.5)
+            assert abs(level_db) <= tolerance_db
+            turns = 2.0 * math.pi * freq_hz * np.arange(steady.shape[0]) / dst_rate
+            basis = np.stack([np.sin(turns), np.cos(turns)], axis=1)
+            fit = basis @ np.linalg.lstsq(basis, steady, rcond=None)[0]
+            noise = float(np.mean((steady - fit) ** 2))
+            assert 10.0 * math.log10(float(np.mean(fit**2)) / max(noise, 1e-30)) > 80.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    # The limits describe today's filter. Just above the new half rate it rejects little, so the
+    # tones nearest to it have weak limits; a longer down-sampling filter can tighten them.
+    @pytest.mark.parametrize(
+        ("src_rate", "dst_rate", "freq_hz", "limit_db"),
+        [
+            (48000, 16000, 9000.0, -18.0),
+            (48000, 16000, 12000.0, -55.0),
+            (48000, 16000, 20000.0, -65.0),
+            (96000, 48000, 27000.0, -30.0),
+            (96000, 48000, 30000.0, -60.0),
+            (96000, 48000, 36000.0, -60.0),
+            (192000, 48000, 30000.0, -24.0),
+            (192000, 48000, 36000.0, -55.0),
+            (192000, 48000, 60000.0, -70.0),
+        ],
+    )
+    def test_downsampling_rejects_what_would_fold_back(
+        self, src_rate: int, dst_rate: int, freq_hz: float, limit_db: float
+    ) -> None:
+        """A tone above the new half rate comes out at most limit_db below its level."""
+        try:
+            steady = self.c_DownTone(src_rate, dst_rate, freq_hz)[dst_rate // 4 :]
+            level_db = 20.0 * math.log10(float(np.sqrt(2.0 * np.mean(steady**2))) / 0.5 + 1e-12)
+            assert level_db <= limit_db
         except Exception:
             raise
         finally:
