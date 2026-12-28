@@ -179,7 +179,7 @@ sequenceDiagram
 | Step | Title | Layer | Gate |
 |---|---|---|---|
 | S1 | Graph topology: edges, compiled execution plan, Kahn order with cycle guard | dsp_graph | `pytest tests/test_dsp/test_graph.py -q` |
-| S2 | Audition: shadow pool, selection, 5 ms crossfade mixer | dsp_graph | `pytest tests/test_dsp/test_audition_shadow_pool.py tests/test_dsp/test_crossfade_mixer.py -q` |
+| S2 | Audition: shadow pool, selection, 5 ms crossfade (`ParametricCrossfader`) | dsp_graph | `pytest tests/test_dsp/test_audition_shadow_pool.py tests/test_dsp/test_crossfade_mixer.py -q` |
 | S3 | Dual-track recorder and WAV writer | audio | `pytest tests/test_audio/test_recorder.py -q` |
 | S4 | Graph and recording API | api | `pytest tests/test_api/test_live_graph_commands_api.py tests/test_api/test_phase3_audition_and_ui_api.py -q` |
 
@@ -188,14 +188,14 @@ sequenceDiagram
 |---|---|---|
 | T-M08-01 | `tests/test_dsp/test_graph.py` | Graph ordering and cycle guard |
 | T-M08-02 | `tests/test_dsp/test_audition_shadow_pool.py` | Shadow pool |
-| T-M08-03 | `tests/test_dsp/test_crossfade_mixer.py` | Crossfade mixer |
+| T-M08-03 | `tests/test_dsp/test_crossfade_mixer.py` | Crossfade (`ParametricCrossfader`) |
 | T-M08-04 | `tests/test_audio/test_recorder.py` | Dual-track recorder |
 | T-M08-05 | `tests/test_api/test_live_graph_commands_api.py` | Live graph commands |
 | T-M08-06 | `tests/test_api/test_phase3_audition_and_ui_api.py` | Audition API |
 
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: Execution order is a deterministic Kahn topological sort; cycles are rejected before apply.
-- **D2**: Audition crossfade is 5 ms (min 16 samples). Equal-gain vs equal-power is not source-cited (see research doc).
+- **D2**: Audition crossfade is 5 ms (at least 1 sample). Equal-gain vs equal-power is not source-cited (see research doc).
 - **D3**: Since Task 21-002A (D6) the browser monitor keeps playing during recording; older docs saying 'MUTED (REC)' are obsolete.
 - **D4**: Open: whether the review page level-matches Raw vs Filtered (BS.1116/1534 practice) is undecided; manual TC8-TC10 are verified per MTP.
 
