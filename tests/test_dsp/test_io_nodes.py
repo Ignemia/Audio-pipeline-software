@@ -118,8 +118,9 @@ class TestIoNodes:
             clone_out.m_process((0.2 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32))
             primary_out.m_set_parameter("gain", -6.0)
             clone_out.m_sync_from(primary_out)
-            assert clone_out.m_get_gain_stage().m_has_processed_block() is True
-            assert clone_out.m_get_gain_stage().m_get_current_linear() > 0.75
+            synced = (0.2 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
+            faded = clone_out.m_process(synced)
+            assert abs(float(faded[8])) > 0.75 * abs(float(synced[8]))  # ramps, never jumps
         except Exception:
             raise
         finally:

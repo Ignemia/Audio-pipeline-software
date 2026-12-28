@@ -28,7 +28,6 @@ class SafetyLimiterConstants:
     PEAK_CEIL_DB: float = 48.0
     MAX_DELAY_SAMPLES: int = 2048
     GEOMETRY_FADE_MS: float = 1.0
-    MIN_GEOMETRY_FADE_MS: float = 0.5
     MSG_INVALID_CEILING: str = (
         f"ceiling_db must be finite within [{MIN_CEILING_DB}, {MAX_CEILING_DB}]"
     )

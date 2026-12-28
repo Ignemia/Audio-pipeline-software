@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from src.dsp_math import DspUnitConverter
-from src.dsp_output_controls import ILevelStage, SafetyLimiter
+from src.dsp_output_controls import ILevelStage, SafetyLimiter, SafetyLimiterConstants
 from tests.support import SampleAudio
 from tests.test_dsp_output_controls.utils import Limiter_True_Peak_Db
 
@@ -36,9 +36,10 @@ class TestSafetyLimiter:
             limiter = SafetyLimiter(sample_rate=self.RATE)
             assert isinstance(limiter, ILevelStage)
             assert limiter.m_get_ceiling_db() == -1.0
-            assert limiter.m_get_release_ms() == 35.0
-            assert limiter.m_get_lookahead_ms() == 1.5
-            assert limiter.m_get_hold_ms() == 0.5
+            assert SafetyLimiterConstants.DEFAULT_RELEASE_MS == 35.0
+            geometry = limiter.m_get_geometry_coordinator()
+            assert geometry.m_lookahead_ms == 1.5
+            assert geometry.m_hold_ms == 0.5
             assert limiter.m_get_true_peak() is True
             assert limiter.m_get_auto_release() is True
             assert limiter.m_get_latency_samples() == 78

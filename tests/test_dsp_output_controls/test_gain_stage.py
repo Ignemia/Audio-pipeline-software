@@ -76,7 +76,7 @@ class TestGainStage:
             stage.m_set_invert(True)
             assert not stage.m_is_identity()
             stage.m_restore_defaults()
-            assert stage.m_is_identity() and not stage.m_has_processed_block()
+            assert stage.m_is_identity()
             for edge in (
                 np.zeros(StageTestConstants.BLOCK, np.float32),
                 np.full(StageTestConstants.BLOCK, 1.0, np.float32),

@@ -41,9 +41,7 @@ class LimiterGeometryCoordinator:
             self.m_delay: CircularDelayLine = CircularDelayLine(
                 SafetyLimiterConstants.MAX_DELAY_SAMPLES
             )
-            self.m_fade: GeometryFadeSequencer = GeometryFadeSequencer(
-                sample_rate, SafetyLimiterConstants.GEOMETRY_FADE_MS
-            )
+            self.m_fade: GeometryFadeSequencer = GeometryFadeSequencer(sample_rate)
         except Exception as exc:
             raise RuntimeError("Failed to initialize LimiterGeometryCoordinator") from exc
         finally:
@@ -95,7 +93,7 @@ class LimiterGeometryCoordinator:
         """Reconfigure rate-dependent fade, windows, and delay line."""
         try:
             self.m_sample_rate = sample_rate
-            self.m_fade.m_configure(sample_rate, SafetyLimiterConstants.GEOMETRY_FADE_MS)
+            self.m_fade.m_configure(sample_rate)
             self.m_geometry_pending = False
             self.m_reconfigure_windows()
             self.m_min_win.m_configure(self.m_min_window_len)

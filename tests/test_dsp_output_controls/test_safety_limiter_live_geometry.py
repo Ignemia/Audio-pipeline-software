@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from src.dsp_output_controls import GeometryFadePhase, SafetyLimiter, SafetyLimiterConstants
+from src.dsp_output_controls import GeometryFadePhase, SafetyLimiter
 from tests.support.live_geometry_constants import LiveGeometryConstants
 from tests.test_dsp_output_controls.utils import (
     Limiter_Make_Tone,
@@ -24,6 +24,27 @@ class TestSafetyLimiterLiveGeometry:
                 sample_rate=LiveGeometryConstants.RATE,
                 ceiling_db=LiveGeometryConstants.CEILING_DB,
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Phase(limiter: SafetyLimiter) -> GeometryFadePhase:
+        """Return the phase of the limiter's geometry fade."""
+        try:
+            return limiter.m_get_geometry_coordinator().m_fade.m_get_phase()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_IsChanging(limiter: SafetyLimiter) -> bool:
+        """Return True while a geometry change is staged or fading."""
+        try:
+            geometry = limiter.m_get_geometry_coordinator()
+            return geometry.m_geometry_pending or geometry.m_fade.m_get_phase().m_is_active()
         except Exception:
             raise
         finally:
@@ -71,7 +92,7 @@ class TestSafetyLimiterLiveGeometry:
                         lambda lim, ms=target: lim.m_set_lookahead_ms(ms),
                         fix.BLOCK,
                     )
-                    assert limiter.m_get_lookahead_ms() == target
+                    assert limiter.m_get_geometry_coordinator().m_lookahead_ms == target
                     assert self.c_AssertHoldsCeiling(out) is True
         except Exception:
             raise
@@ -140,28 +161,26 @@ class TestSafetyLimiterLiveGeometry:
             limiter = self.c_LoudLimiter()
             sig = Limiter_Make_Tone(1000.0)
             assert self.c_WarmUp(limiter, sig) is True
-            assert limiter.m_is_geometry_transition_active() is False
-            assert (
-                limiter.m_get_geometry_fade_ms() == SafetyLimiterConstants.GEOMETRY_FADE_MS
-            )
+            assert self.c_IsChanging(limiter) is False
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
 
             assert limiter.m_set_lookahead_ms(
                 LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
             ).m_is_ok()
-            assert limiter.m_get_lookahead_ms() == LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
-            assert limiter.m_is_geometry_transition_active() is True
-            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.FADE_OUT
+            geometry = limiter.m_get_geometry_coordinator()
+            assert geometry.m_lookahead_ms == LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
+            assert self.c_IsChanging(limiter) is True
+            assert self.c_Phase(limiter) is GeometryFadePhase.FADE_OUT
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
 
             block = np.zeros(LiveGeometryConstants.BLOCK, dtype=np.float32)
             assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
-            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.REFILL
+            assert self.c_Phase(limiter) is GeometryFadePhase.REFILL
 
             assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
             assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
-            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.IDLE
-            assert limiter.m_is_geometry_transition_active() is False
+            assert self.c_Phase(limiter) is GeometryFadePhase.IDLE
+            assert self.c_IsChanging(limiter) is False
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
         except Exception:
             raise
@@ -184,8 +203,9 @@ class TestSafetyLimiterLiveGeometry:
             def Limiter_Echo_Current(lim: SafetyLimiter) -> bool:
                 """Re-apply unchanged lookahead, hold, and true-peak flags."""
                 try:
-                    assert lim.m_set_lookahead_ms(lim.m_get_lookahead_ms()).m_is_ok()
-                    assert lim.m_set_hold_ms(lim.m_get_hold_ms()).m_is_ok()
+                    geometry = lim.m_get_geometry_coordinator()
+                    assert lim.m_set_lookahead_ms(geometry.m_lookahead_ms).m_is_ok()
+                    assert lim.m_set_hold_ms(geometry.m_hold_ms).m_is_ok()
                     return lim.m_set_true_peak(lim.m_get_true_peak()) is True
                 except Exception:
                     raise
@@ -201,7 +221,7 @@ class TestSafetyLimiterLiveGeometry:
                 fix.BLOCK,
             )
             np.testing.assert_array_equal(reference, echoed)
-            assert echoed_limiter.m_is_geometry_transition_active() is False
+            assert self.c_IsChanging(echoed_limiter) is False
         except Exception:
             raise
         finally:
@@ -243,12 +263,12 @@ class TestSafetyLimiterLiveGeometry:
             assert self.c_WarmUp(limiter, sig) is True
             assert limiter.m_set_true_peak(False) is True
             assert limiter.m_get_true_peak() is False
-            assert limiter.m_get_active_true_peak() is True
+            assert limiter.m_get_geometry_coordinator().m_active_true_peak is True
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
             for _ in range(4):
                 block = np.zeros(LiveGeometryConstants.BLOCK, dtype=np.float32)
                 assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
-            assert limiter.m_get_active_true_peak() is False
+            assert limiter.m_get_geometry_coordinator().m_active_true_peak is False
             assert (
                 limiter.m_get_latency_samples()
                 == LiveGeometryConstants.SAMPLE_PEAK_LATENCY_SAMPLES
@@ -267,10 +287,10 @@ class TestSafetyLimiterLiveGeometry:
             assert limiter.m_set_lookahead_ms(
                 LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
             ).m_is_ok()
-            assert limiter.m_is_geometry_transition_active() is True
+            assert self.c_IsChanging(limiter) is True
             assert limiter.m_reset() is True
-            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.IDLE
-            assert limiter.m_is_geometry_transition_active() is False
+            assert self.c_Phase(limiter) is GeometryFadePhase.IDLE
+            assert self.c_IsChanging(limiter) is False
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
         except Exception:
             raise

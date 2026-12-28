@@ -180,24 +180,6 @@ class GainStage(ILevelStage):
         finally:
             pass
 
-    def m_has_processed_block(self) -> bool:
-        """Return True once at least one block has been processed since reset."""
-        try:
-            return self.__m_has_processed
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_get_current_linear(self) -> float:
-        """Return the smoother's current linear gain."""
-        try:
-            return self.__m_smoother.m_get_current()
-        except Exception:
-            return DspConstants.UNITY
-        finally:
-            pass
-
     def m_get_smooth_ms(self) -> float:
         """Return smoothing time constant in ms."""
         try:

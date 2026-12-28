@@ -24,16 +24,10 @@ class TestGeometryFadeSequencer:
     def test_starts_idle_at_unity_with_rate_derived_ramp_length(self) -> None:
         """Verify sequencer initializes IDLE at unity gain and computes ramp length."""
         try:
-            fade = GeometryFadeSequencer(
-                sample_rate=GeometryFadeTestConstants.RATE,
-                fade_ms=GeometryFadeTestConstants.FADE_MS,
-            )
+            fade = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
             assert fade.m_get_phase() is GeometryFadePhase.IDLE
             assert fade.m_is_idle() is True
             assert fade.m_is_phase_complete() is False
-            assert fade.m_get_fade_ms() == GeometryFadeTestConstants.FADE_MS
-            assert fade.m_get_fade_samples() == GeometryFadeTestConstants.RAMP_SAMPLES
-            assert fade.m_get_gain() == 1.0
             assert fade.m_get_samples_remaining() == 0
         except Exception:
             raise
@@ -56,10 +50,7 @@ class TestGeometryFadeSequencer:
     def test_request_transition_ramps_down_to_an_exact_null(self) -> None:
         """Verify FADE_OUT transitions smoothly downward to exact 0.0."""
         try:
-            fade = GeometryFadeSequencer(
-                sample_rate=GeometryFadeTestConstants.RATE,
-                fade_ms=GeometryFadeTestConstants.FADE_MS,
-            )
+            fade = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
             assert fade.m_request_transition() is GeometryFadePhase.FADE_OUT
             assert fade.m_get_phase().m_is_active() is True
             assert fade.m_get_samples_remaining() == GeometryFadeTestConstants.RAMP_SAMPLES
@@ -68,7 +59,6 @@ class TestGeometryFadeSequencer:
             assert float(gains[-1]) == 0.0
             assert bool(np.all(np.diff(gains) < 0.0)) is True
             assert fade.m_is_phase_complete() is True
-            assert fade.m_get_gain() == 0.0
         except Exception:
             raise
         finally:
@@ -77,10 +67,7 @@ class TestGeometryFadeSequencer:
     def test_restore_ramps_back_up_to_unity(self) -> None:
         """Verify FADE_IN monotonically restores gain to 1.0 and finishes IDLE."""
         try:
-            fade = GeometryFadeSequencer(
-                sample_rate=GeometryFadeTestConstants.RATE,
-                fade_ms=GeometryFadeTestConstants.FADE_MS,
-            )
+            fade = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
             fade.m_request_transition()
             self.c_Drain(fade, GeometryFadeTestConstants.RAMP_SAMPLES)
             assert fade.m_begin_restore() is GeometryFadePhase.FADE_IN
@@ -89,7 +76,8 @@ class TestGeometryFadeSequencer:
             assert abs(float(gains[-1]) - 1.0) <= GeometryFadeTestConstants.TOL
             assert fade.m_is_phase_complete() is True
             assert fade.m_finish() is GeometryFadePhase.IDLE
-            assert fade.m_get_gain() == 1.0
+            fade.m_request_transition()
+            assert float(self.c_Drain(fade, 1)[0]) == 1.0
         except Exception:
             raise
         finally:
@@ -98,14 +86,8 @@ class TestGeometryFadeSequencer:
     def test_partial_chunks_consume_one_continuous_ramp(self) -> None:
         """Verify partial buffer splits reproduce one continuous fade ramp."""
         try:
-            fade = GeometryFadeSequencer(
-                sample_rate=GeometryFadeTestConstants.RATE,
-                fade_ms=GeometryFadeTestConstants.FADE_MS,
-            )
-            whole = GeometryFadeSequencer(
-                sample_rate=GeometryFadeTestConstants.RATE,
-                fade_ms=GeometryFadeTestConstants.FADE_MS,
-            )
+            fade = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
+            whole = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
             fade.m_request_transition()
             whole.m_request_transition()
             chunked = np.concatenate(
@@ -127,15 +109,12 @@ class TestGeometryFadeSequencer:
     def test_rearm_mid_restore_never_jumps_above_the_current_gain(self) -> None:
         """Verify re-triggering transition mid-FADE_IN starts from current gain level."""
         try:
-            fade = GeometryFadeSequencer(
-                sample_rate=GeometryFadeTestConstants.RATE,
-                fade_ms=GeometryFadeTestConstants.FADE_MS,
-            )
+            fade = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
             fade.m_request_transition()
             self.c_Drain(fade, GeometryFadeTestConstants.RAMP_SAMPLES)
             fade.m_begin_restore()
-            self.c_Drain(fade, GeometryFadeTestConstants.HALF_RAMP_SAMPLES)
-            gain_before = fade.m_get_gain()
+            half = self.c_Drain(fade, GeometryFadeTestConstants.HALF_RAMP_SAMPLES)
+            gain_before = float(half[-1])
             assert abs(gain_before - 0.5) <= GeometryFadeTestConstants.TOL
             assert fade.m_request_transition() is GeometryFadePhase.FADE_OUT
             assert fade.m_get_samples_remaining() == GeometryFadeTestConstants.RAMP_SAMPLES
@@ -149,10 +128,7 @@ class TestGeometryFadeSequencer:
     def test_ramp_overrun_is_rejected_without_touching_audio(self) -> None:
         """Verify overrunning remaining ramp count rejects without modifying samples."""
         try:
-            fade = GeometryFadeSequencer(
-                sample_rate=GeometryFadeTestConstants.RATE,
-                fade_ms=GeometryFadeTestConstants.FADE_MS,
-            )
+            fade = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
             fade.m_request_transition()
             self.c_Drain(fade, GeometryFadeTestConstants.HALF_RAMP_SAMPLES)
             buf = np.ones(GeometryFadeTestConstants.RAMP_SAMPLES, dtype=np.float32)
@@ -171,33 +147,14 @@ class TestGeometryFadeSequencer:
         try:
             fade = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
             fade.m_request_transition()
-            assert (
-                fade.m_configure(
-                    sample_rate=GeometryFadeTestConstants.LOW_RATE,
-                    fade_ms=GeometryFadeTestConstants.FADE_MS,
-                )
-                is True
-            )
-            assert fade.m_get_fade_samples() == GeometryFadeTestConstants.LOW_RATE_RAMP_SAMPLES
+            assert fade.m_configure(GeometryFadeTestConstants.LOW_RATE) is True
             assert fade.m_get_phase() is GeometryFadePhase.IDLE
-            assert fade.m_get_gain() == 1.0
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_configure_clamps_below_the_researched_minimum_fade(self) -> None:
-        """Verify m_configure enforces minimum geometry fade duration."""
-        try:
-            fade = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
+            fade.m_request_transition()
             assert (
-                fade.m_configure(sample_rate=GeometryFadeTestConstants.RATE, fade_ms=0.0)
-                is True
+                fade.m_get_samples_remaining()
+                == GeometryFadeTestConstants.LOW_RATE_RAMP_SAMPLES
             )
-            assert fade.m_get_fade_ms() == SafetyLimiterConstants.MIN_GEOMETRY_FADE_MS
-            assert (
-                fade.m_get_fade_samples() == GeometryFadeTestConstants.MIN_FADE_RAMP_SAMPLES
-            )
+            assert float(self.c_Drain(fade, 1)[0]) == 1.0
         except Exception:
             raise
         finally:
@@ -207,16 +164,11 @@ class TestGeometryFadeSequencer:
         """Verify m_configure rejects non-positive or boolean sample rates."""
         try:
             fade = GeometryFadeSequencer(sample_rate=GeometryFadeTestConstants.RATE)
-            assert (
-                fade.m_configure(sample_rate=0, fade_ms=GeometryFadeTestConstants.FADE_MS)
-                is False
-            )
-            assert (
-                fade.m_configure(sample_rate=True, fade_ms=GeometryFadeTestConstants.FADE_MS)
-                is False
-            )
-            assert fade.m_configure(sample_rate=-48000, fade_ms=1.0) is False
-            assert fade.m_get_fade_samples() == GeometryFadeTestConstants.RAMP_SAMPLES
+            assert fade.m_configure(0) is False
+            assert fade.m_configure(True) is False
+            assert fade.m_configure(-48000) is False
+            fade.m_request_transition()
+            assert fade.m_get_samples_remaining() == GeometryFadeTestConstants.RAMP_SAMPLES
         except Exception:
             raise
         finally:
@@ -231,18 +183,19 @@ class TestGeometryFadeSequencer:
             assert fade.m_reset() is True
             assert fade.m_is_idle() is True
             assert fade.m_get_samples_remaining() == 0
-            assert fade.m_get_gain() == 1.0
+            fade.m_request_transition()
+            assert float(self.c_Drain(fade, 1)[0]) == 1.0
         except Exception:
             raise
         finally:
             pass
 
     def test_default_construction_uses_the_limiter_fade_constant(self) -> None:
-        """Verify default constructor honors LIMITER_GEOMETRY_FADE_MS."""
+        """Verify the default constructor sizes the ramp from GEOMETRY_FADE_MS."""
         try:
             fade = GeometryFadeSequencer()
-            assert fade.m_get_fade_ms() == SafetyLimiterConstants.GEOMETRY_FADE_MS
-            assert fade.m_get_fade_samples() == round(
+            fade.m_request_transition()
+            assert fade.m_get_samples_remaining() == round(
                 SafetyLimiterConstants.GEOMETRY_FADE_MS * 48000.0 / 1000.0
             )
         except Exception:

@@ -32,8 +32,6 @@ class SafetyLimiter(ILevelStage):
         hold_ms: float = SafetyLimiterConstants.DEFAULT_HOLD_MS,
         true_peak: bool = True,
         auto_release: bool = True,
-        smooth_ms: float = SafetyLimiterConstants.DEFAULT_SMOOTH_MS,
-        capacity: int = LevelStageConstants.INITIAL_RAMP_CAPACITY,
     ) -> None:
         """Initialize lookahead brickwall limiter and pre-allocated state."""
         try:
@@ -41,8 +39,6 @@ class SafetyLimiter(ILevelStage):
             self.__m_ceiling_db: float = SafetyLimiterConstants.DEFAULT_CEILING_DB
             self.__m_release_ms: float = SafetyLimiterConstants.DEFAULT_RELEASE_MS
             self.__m_auto_release: bool = auto_release
-            self.__m_smooth_ms: float = max(DspConstants.ZERO, float(smooth_ms))
-            self.__m_capacity: int = max(1, capacity)
             self.__m_has_processed: bool = False
             self.__m_alpha_rel_fast: float = DspConstants.ZERO
             self.__m_alpha_rel_slow: float = DspConstants.ZERO
@@ -53,14 +49,17 @@ class SafetyLimiter(ILevelStage):
             self.__m_last_input_tp_dbtp: float = DspBaseConstants.SILENCE_DBFS
             self.__m_last_output_tp_dbtp: float = DspBaseConstants.SILENCE_DBFS
             self.__m_ceiling_smoother: ParameterSmoother = ParameterSmoother(
-                self.__m_ceiling_db, self.__m_sample_rate, self.__m_smooth_ms
+                self.__m_ceiling_db,
+                self.__m_sample_rate,
+                SafetyLimiterConstants.DEFAULT_SMOOTH_MS,
             )
-            self.__m_in_tp: TruePeakOversampler = TruePeakOversampler(self.__m_capacity)
-            self.__m_out_tp: TruePeakOversampler = TruePeakOversampler(self.__m_capacity)
+            capacity = LevelStageConstants.INITIAL_RAMP_CAPACITY
+            self.__m_in_tp: TruePeakOversampler = TruePeakOversampler(capacity)
+            self.__m_out_tp: TruePeakOversampler = TruePeakOversampler(capacity)
             self.__m_geom: LimiterGeometryCoordinator = LimiterGeometryCoordinator(
-                self.__m_sample_rate, lookahead_ms, hold_ms, true_peak, self.__m_capacity
+                self.__m_sample_rate, lookahead_ms, hold_ms, true_peak, capacity
             )
-            self.__m_bank: LimiterScratchBank = LimiterScratchBank(self.__m_capacity)
+            self.__m_bank: LimiterScratchBank = LimiterScratchBank(capacity)
             self.m_set_ceiling_db(ceiling_db)
             self.m_set_release_ms(release_ms)
             self.m_set_lookahead_ms(lookahead_ms)
@@ -231,7 +230,9 @@ class SafetyLimiter(ILevelStage):
             ):
                 return False
             self.__m_sample_rate = sample_rate
-            self.__m_ceiling_smoother.m_configure(sample_rate, self.__m_smooth_ms)
+            self.__m_ceiling_smoother.m_configure(
+                sample_rate, SafetyLimiterConstants.DEFAULT_SMOOTH_MS
+            )
             self.__m_update_release_coeffs()
             self.__m_geom.m_configure(sample_rate)
             return self.m_reset()
@@ -250,8 +251,6 @@ class SafetyLimiter(ILevelStage):
             if audio_buffer is None or sample_count < 0 or audio_buffer.shape[0] < sample_count:
                 return False
             self.__m_bank.m_ensure(sample_count)
-            if self.__m_geom.m_fade.m_is_idle():
-                return self.__m_process_block(audio_buffer[:sample_count], sample_count)
             offset = 0
             while offset < sample_count:
                 if self.__m_geom.m_fade.m_is_idle():
@@ -347,78 +346,12 @@ class SafetyLimiter(ILevelStage):
         finally:
             pass
 
-    def m_get_release_ms(self) -> float:
-        """Return configured release time constant in ms."""
-        try:
-            return self.__m_release_ms
-        except Exception:
-            return SafetyLimiterConstants.DEFAULT_RELEASE_MS
-        finally:
-            pass
-
-    def m_get_lookahead_ms(self) -> float:
-        """Return configured lookahead duration in ms."""
-        try:
-            return self.__m_geom.m_lookahead_ms
-        except Exception:
-            return SafetyLimiterConstants.DEFAULT_LOOKAHEAD_MS
-        finally:
-            pass
-
-    def m_get_hold_ms(self) -> float:
-        """Return configured hold duration in ms."""
-        try:
-            return self.__m_geom.m_hold_ms
-        except Exception:
-            return SafetyLimiterConstants.DEFAULT_HOLD_MS
-        finally:
-            pass
-
     def m_get_true_peak(self) -> bool:
         """Return whether 4x True-Peak detection is enabled."""
         try:
             return self.__m_geom.m_true_peak
         except Exception:
             return True
-        finally:
-            pass
-
-    def m_get_active_true_peak(self) -> bool:
-        """Return True-Peak flag used by active geometry."""
-        try:
-            return self.__m_geom.m_active_true_peak
-        except Exception:
-            return True
-        finally:
-            pass
-
-    def m_get_geometry_fade_phase(self) -> GeometryFadePhase:
-        """Return live geometry transition phase."""
-        try:
-            return self.__m_geom.m_fade.m_get_phase()
-        except Exception:
-            return GeometryFadePhase.IDLE
-        finally:
-            pass
-
-    def m_get_geometry_fade_ms(self) -> float:
-        """Return fade ramp length applied to live geometry changes."""
-        try:
-            return self.__m_geom.m_fade.m_get_fade_ms()
-        except Exception:
-            return SafetyLimiterConstants.GEOMETRY_FADE_MS
-        finally:
-            pass
-
-    def m_is_geometry_transition_active(self) -> bool:
-        """Return True while staged geometry change is transitioning."""
-        try:
-            return (
-                self.__m_geom.m_geometry_pending
-                or self.__m_geom.m_fade.m_get_phase().m_is_active()
-            )
-        except Exception:
-            return False
         finally:
             pass
 
