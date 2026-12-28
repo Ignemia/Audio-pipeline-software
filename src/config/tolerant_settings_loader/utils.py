@@ -132,12 +132,11 @@ def Config_Merge_Eq_Presets(
         def record_applied(path: str, old: object, new: object) -> bool:
             """Report one part that was taken over; lists are shown by their shape."""
             try:
-                shape_of = ReportValueFormatter.s_DescribeShape
                 return report.m_record(
                     path,
                     ImportAction.APPLIED,
-                    shape_of(old) if isinstance(old, list) else old,
-                    shape_of(new) if isinstance(new, list) else new,
+                    ReportValueFormatter.s_DescribeShape(old) if isinstance(old, list) else old,
+                    ReportValueFormatter.s_DescribeShape(new) if isinstance(new, list) else new,
                     SettingsImportConstants.MSG_APPLIED,
                 )
             except Exception:

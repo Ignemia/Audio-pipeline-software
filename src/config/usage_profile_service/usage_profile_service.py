@@ -70,11 +70,11 @@ class UsageProfileService:
                 )
             if has_earbuds and UsageProfileCatalog.s_AsksForEarbuds(profile):
                 nodes.pop(NodeIds.AEC, None)
-            section = UsageProfileService.c_Section
+            open_section = UsageProfileService.c_Section
             raw = self.__m_store.m_get_state_dict()
             UsageProfileService.c_WriteNodes(raw, nodes)
             UsageProfileService.c_WriteGraph(raw, list(nodes))
-            shared = section(raw, SettingsJsonKeys.GLOBAL)
+            shared = open_section(raw, SettingsJsonKeys.GLOBAL)
             shared[SettingsJsonKeys.USAGE_PROFILE] = profile.value
             shared[SettingsJsonKeys.ACTIVE_OVERARCHING] = OverarchingPresetId.CUSTOM.value
             return UserSettingsDocument.s_FromDict(raw, strict=True)
@@ -87,11 +87,11 @@ class UsageProfileService:
     def c_WriteNodes(raw: dict[str, object], nodes: dict[str, dict[str, object]]) -> bool:
         """Switch the profile's nodes on with its parameters, keeping the KEPT ones."""
         try:
-            section = UsageProfileService.c_Section
-            saved = section(raw, SettingsJsonKeys.NODES)
+            open_section = UsageProfileService.c_Section
+            saved = open_section(raw, SettingsJsonKeys.NODES)
             for node_id, params in nodes.items():
-                entry = section(saved, node_id)
-                before = section(entry, SettingsJsonKeys.PARAMS)
+                entry = open_section(saved, node_id)
+                before = open_section(entry, SettingsJsonKeys.PARAMS)
                 for key in UsageProfileService.KEPT.get(node_id, ()):
                     params[key] = before.get(key, params.get(key))
                 entry.update(
@@ -112,9 +112,9 @@ class UsageProfileService:
     def c_WriteGraph(raw: dict[str, object], node_ids: list[str]) -> bool:
         """Wire the nodes in a row, listen at the output and lay them out."""
         try:
-            section = UsageProfileService.c_Section
+            open_section = UsageProfileService.c_Section
             chain = [GraphConstants.INPUT_NODE_ID, *node_ids, GraphConstants.OUTPUT_NODE_ID]
-            graph = section(raw, SettingsJsonKeys.GRAPH)
+            graph = open_section(raw, SettingsJsonKeys.GRAPH)
             graph[SettingsJsonKeys.ACTIVE_NODES] = chain
             graph[SettingsJsonKeys.EDGES] = [
                 GraphEdge(source, target).m_to_dict()
@@ -123,9 +123,8 @@ class UsageProfileService:
             output = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
             graph[SettingsJsonKeys.AUDITION] = output.m_to_dict()
             places = CanvasLayoutArranger.s_Arrange(chain)
-            section(section(raw, SettingsJsonKeys.LAYOUT), SettingsJsonKeys.NODE_POSITIONS).update(
-                places
-            )
+            layout = open_section(raw, SettingsJsonKeys.LAYOUT)
+            open_section(layout, SettingsJsonKeys.NODE_POSITIONS).update(places)
             return True
         except Exception as exc:
             raise ValueError(f"Profile wiring failed: {exc}") from exc
