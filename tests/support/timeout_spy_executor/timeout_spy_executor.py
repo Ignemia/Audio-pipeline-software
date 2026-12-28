@@ -33,3 +33,12 @@ class TimeoutSpyExecutor(INodeCommandExecutor):
             raise
         finally:
             pass
+
+    def m_is_attached(self) -> bool:
+        """Ask the wrapped executor."""
+        try:
+            return self.__m_inner.m_is_attached()
+        except Exception:
+            raise
+        finally:
+            pass

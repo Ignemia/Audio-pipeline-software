@@ -2,11 +2,17 @@
 
 import threading
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from src.app import SpeechGateApiWiring
-from src.audio import AudioEngineConfig, AudioEngineConstants, AudioEngineStatus
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineConstants,
+    AudioEngineStatus,
+    WorkerCommandExecutor,
+)
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
@@ -48,7 +54,7 @@ class TestEngineStaleWorkerHandoff:
             gate = threading.Event()
             stack = self.c_StartGatedStack(tmp_path, monkeypatch, gate)
             engine = stack.m_engine
-            executor = engine.m_command_executor
+            executor = cast(WorkerCommandExecutor, engine.m_get_command_executor())
             old_worker = engine.m_worker_thread
             assert old_worker is not None
             try:

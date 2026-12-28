@@ -33,7 +33,8 @@ class SpeechGateApiWiring:
         starting, the worker already runs and its first decisions count (KD-037).
         """
         try:
-            if not engine.m_get_status().m_is_live() and engine.m_command_executor.m_is_attached():
+            executor = engine.m_get_command_executor()
+            if not engine.m_get_status().m_is_live() and executor.m_is_attached():
                 return []
             return pipeline.m_get_voice_activity_sources()
         except Exception:

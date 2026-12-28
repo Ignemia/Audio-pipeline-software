@@ -99,7 +99,7 @@ class AudioEngineService:
             self.m_worker_thread: threading.Thread | None = None
             self.__m_stop_event: threading.Event = threading.Event()
             self.__m_blocks_processed: int = 0
-            self.m_command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
+            self.__m_command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
             self.__m_dsp_error_count: int = 0
             self.__m_dsp_consecutive_errors: int = 0
             self.__m_last_dsp_error: str = NodeFaultConstants.NO_ERROR_TEXT
@@ -158,7 +158,7 @@ class AudioEngineService:
     def m_get_command_executor(self) -> INodeCommandExecutor:
         """Return executor applying node mutations on the DSP worker between blocks."""
         try:
-            return self.m_command_executor
+            return self.__m_command_executor
         except Exception as exc:
             raise RuntimeError(f"Command executor unavailable: {exc}") from exc
         finally:
@@ -295,7 +295,7 @@ class AudioEngineService:
     def __m_reallocate_buffers(self, cfg: AudioEngineConfig) -> bool:
         """Re-initialize buffers, resampler and node rates, serialized with inline commands."""
         try:
-            ring, s_in, s_ref = self.m_command_executor.m_run_exclusive(
+            ring, s_in, s_ref = self.__m_command_executor.m_run_exclusive(
                 lambda: Audio_Reset_Engine_Buffers(
                     cfg, self.__m_in_ring, self.m_browser_stream, self.__m_loopback,
                     self.__m_resampler, self.__m_pipeline, self.m_telemetry, self.__m_recorder,
@@ -344,7 +344,7 @@ class AudioEngineService:
                         daemon=True,
                     )
                     self.m_worker_thread = new_worker
-                    self.m_command_executor.m_attach_worker(new_worker)
+                    self.__m_command_executor.m_attach_worker(new_worker)
                     self.__m_pipeline.m_start_async_workers()
                     new_worker.start()
                     if not self.__m_input_stream.m_start():
@@ -357,7 +357,9 @@ class AudioEngineService:
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STARTED)
                 except Exception as exc:
                     self.__m_stop_event.set()
-                    if Audio_Retire_Worker(new_worker, self.m_command_executor, self.__m_pipeline):
+                    if Audio_Retire_Worker(
+                        new_worker, self.__m_command_executor, self.__m_pipeline
+                    ):
                         self.m_worker_thread = None
                     Audio_Close_Stream_Handles(self.__m_input_stream)
                     self.__m_input_stream = None
@@ -383,7 +385,7 @@ class AudioEngineService:
                 Audio_Close_Stream_Handles(self.__m_input_stream)
                 self.__m_input_stream = None
                 retired = Audio_Retire_Worker(
-                    self.m_worker_thread, self.m_command_executor, self.__m_pipeline
+                    self.m_worker_thread, self.__m_command_executor, self.__m_pipeline
                 )
                 self.__m_loopback.m_stop()
                 if not retired:
@@ -461,9 +463,9 @@ class AudioEngineService:
         try:
             while (
                 not self.__m_stop_event.is_set()
-                and self.m_command_executor.m_is_attached_worker(this_worker)
+                and self.__m_command_executor.m_is_attached_worker(this_worker)
             ):
-                self.m_command_executor.m_drain()
+                self.__m_command_executor.m_drain()
                 if self.__m_in_ring.m_available_read() < block_size:
                     time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
                     continue
@@ -492,4 +494,4 @@ class AudioEngineService:
             return self.__m_blocks_processed
         finally:
             DspLog.s_UnmarkRealtimeThread()
-            self.m_command_executor.m_detach_worker(this_worker)
+            self.__m_command_executor.m_detach_worker(this_worker)

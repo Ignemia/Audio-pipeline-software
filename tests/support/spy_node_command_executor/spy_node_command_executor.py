@@ -31,3 +31,12 @@ class SpyNodeCommandExecutor(INodeCommandExecutor):
             return ServiceResult.s_Err(str(exc))
         finally:
             pass
+
+    def m_is_attached(self) -> bool:
+        """No DSP worker: this stub never routes commands."""
+        try:
+            return False
+        except Exception:
+            raise
+        finally:
+            pass

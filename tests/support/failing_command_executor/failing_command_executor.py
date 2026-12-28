@@ -35,3 +35,12 @@ class FailingCommandExecutor(INodeCommandExecutor):
             raise
         finally:
             pass
+
+    def m_is_attached(self) -> bool:
+        """A worker owns the state: this stub stands for a busy one."""
+        try:
+            return True
+        except Exception:
+            raise
+        finally:
+            pass

@@ -26,3 +26,13 @@ class INodeCommandExecutor(ABC):
             return ServiceResult.s_Err("Not implemented")
         finally:
             pass
+
+    @abstractmethod
+    def m_is_attached(self) -> bool:
+        """Return True while commands are being routed to a DSP worker thread."""
+        try:
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
