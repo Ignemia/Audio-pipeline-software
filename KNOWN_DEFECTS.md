@@ -19,6 +19,284 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ## Active Defects
 
+### Highest Priority: Clicking Bursts Heard on Calls (`KD-068` – `KD-078`, logged 2026-12-28)
+
+A listener on a call hears "random bursts of clicking sounds" from the app's virtual cable. The eleven entries below are all the mechanisms found in the code that can produce a click, gap or jump on that setup (WASAPI shared mode, buffer `1024`, VB-Cable, headset loopback as echo reference, a game running). They come before everything else, in this order. Which of them the listener heard is not proven yet.
+
+"Measured" means that the real engine, chain and output code ran against simulated devices, or the real chain ran offline on `tests/samples`; no real device was used. "Bench" is a run of 45 or 60 s at buffer `1024`. "Full load" means that busy threads fill all processors the test may use.
+
+---
+
+### `KD-068` — A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock)
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `Critical` (likely cause of the reported clicks; several bursts per minute under full load)
+- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, every Python thread without a raised priority: `src/api/http_control_server_service/http_control_server_service.py:168`, `src/api/telemetry_stream_service/`, `src/api/spectrum_stream_service/`
+- **Reported During**: call with a listener; diagnosis 2026-12-28
+
+#### Observed Behavior
+- Heard: a burst of short gaps and clicks at random moments, while a game loads the processor and the web page is open.
+- Trigger: all processors busy (six busy threads on nine processors were enough for a few), page open on Stats or the canvas.
+- Measured, bench with the page open and full load, six runs: `25` – `230` holes of 10 ms in the device stream per minute and both sound callbacks `35` – `105 ms` late at worst (once `170 ms`). Same load without the page: `0` holes (one run). Same load, but the busy threads at a lower priority than the app: `0` holes (two runs).
+
+#### Technical Root Cause
+- The microphone, output, DSP and denoise threads run in Windows' "Pro Audio" class (`Audio_Run_At_Audio_Priority`, `src/audio/audio_engine_service/utils.py:94`), but every one of them needs Python's interpreter lock. The web server and the two 30 Hz page streams run at normal priority. When Windows takes the processor from such a thread while it holds the lock, all audio threads wait until it runs again. Windows does not lend priority through this lock. A foreground program's time slice is about 94 ms, which fits the measured stalls.
+- The build before `a9fd094d` was worse: the DSP thread itself ran at normal priority (`28` – `242` empty rings per minute under the same load).
+
+#### Workaround
+- Close the web page during calls, or set the priority of the app's `python.exe` to "High" in Task Manager (lasts until the app is restarted).
+
+#### Planned Resolution Path
+- Raise the priority class of the process at start (`SetPriorityClass` with `HIGH_PRIORITY_CLASS`; `ABOVE_NORMAL` may not be enough, because Windows boosts the foreground game). Small: one class in `src/win32` and one call. The user decides, because it also ranks the app's web work above the game.
+- Later: move the web server out of the audio process, or run the sound callbacks in C (Rust stage).
+
+---
+
+### `KD-069` — The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `Critical` (needs no load; the most frequent click source measured, also without any echo)
+- **Component**: `src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py:373-376,410,419`, `src/dsp_nodes/aec/pbfdaf_echo_canceller/dsp.py:9-39`
+- **Reported During**: sweep for `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: fine clicks and crackle on the own voice, only while the loopback device plays something (the other person's voice, game sound).
+- Trigger: speak while the headset plays. A headset without any echo is enough.
+- Measured offline with the user's settings, 20 s of speech each: the canceller turns `4` – `6` click-like events of its input into `26` – `82`, about 95 % of them exactly on a 128-sample edge. After the whole chain `6` – `34` remain (`2` – `6` with the canceller off). Without AI Denoise: `26` – `86` instead of `3` – `8`. Same result on `ff49f735`.
+
+#### Technical Root Cause
+- The echo estimate changes abruptly from one 128-sample block to the next, without a transition. The learned filter is copied over the used one (`:410`), a diverged filter is cut to a quarter (`:376`), and `Aec_Project_Non_Amplifying` scales the estimate anew in a third to a half of all blocks. The last one causes about 80 % of the steps above `-50 dBFS`.
+- With a headset there is nothing to learn, so the filter never settles and this goes on all the time. A delay jump (`echo_cancellation_node.py:385`) or a missing reference block after a stall (`KD-068`) starts it again.
+
+#### Workaround
+- With a headset, set the echo canceller to "OFF — Headphones Only".
+
+#### Planned Resolution Path
+- Blend each block from the previous block's filter and scale to the new one, as SpeexDSP does ("Apply a smooth transition so as to not introduce blocking artifacts", `mdf.c`). Tried in a scratch copy: `26` – `82` events become `1` – `13`, the app's output has no more of them than without the canceller (one of eight cases: 3 more), and the level stays the same. Cost: one or two more inverse FFTs per 128 samples (about 30 µs per 2.7 ms, not optimised). Golden vectors with the canceller change, so this needs approval.
+- Then: pause the canceller while it finds no echo. Check `KD-061` again afterwards.
+
+---
+
+### `KD-070` — One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges
+
+- **Status**: `Open` (2026-12-28; the 20 ms target was deferred with `KD-009`, the clicks are a reason to decide it now)
+- **Severity**: `Critical` (seen in real logs of this machine)
+- **Component**: `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:149,412-452`, `src/audio/master_output_constants/master_output_constants.py:9`
+- **Reported During**: diagnosis of `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: a click, 5 – 50 ms of silence, a click; several in a row look like a burst.
+- Trigger: any single block more than about 15 ms late: processor load, a pure-Python job of 20 ms on another thread, a slow model.
+- Measured, real logs of December on this machine (buffer `256`): `318` empty rings in 74 min, `274` of them beside a missed DSP deadline.
+- Measured, simulation at buffer `1024`: a block 15 ms late empties the ring in `9 %` of cases, 20 ms in `42 %`, 25 ms in `93 %`. With 20 ms more fill: 30 ms late `0 %`, 40 ms `48 %`. Bench: a 20 ms Python job every 200 ms gives `17` empty rings in 45 s on an otherwise idle machine.
+
+#### Technical Root Cause
+- `TARGET_FILL_MS` is 20 ms and `c_TargetFill` returns the larger of that and one block, so about one block is in reserve.
+- On a short read the callback plays what is left and fills up with zeros, then stays silent until the ring is full to the start level again. The sound stops and starts in the middle of the waveform, without a fade.
+
+#### Workaround
+- Buffer `2048`: blocks up to 30 ms late pass, at about 45 ms more delay.
+
+#### Planned Resolution Path
+- Fade out over the last 5 ms before the hole and fade in over 5 ms when the sound returns (small, no extra delay; turns clicks into a soft dip).
+- Raise the fill by 20 ms (`TARGET_FILL_MS`), costs 20 ms of delay against the budget of `KD-067`: user decision.
+
+---
+
+### `KD-071` — The Windows Output Buffer Holds Only 20 ms and Its Holes Are Never Counted
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `Critical` (most holes measured after today's fixes are of this kind, and the app shows none of them)
+- **Component**: `src/audio/sound_device_stream_factory/sound_device_stream_factory.py:176`, `src/audio/master_output_constants/master_output_constants.py:21`, `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:423`
+- **Reported During**: diagnosis of `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: clicks with 10 ms holes, while "dropouts" in the app stays at 0.
+- Trigger: the Python output callback comes more than about 15 ms late.
+- Measured, simulation of PortAudio's shared-mode loop: no hole up to 15 ms late, `30 %` at 18 ms, always at 25 ms. Bench, new build under load: `171` device holes against `3` counted empty rings. With a device buffer of 50 ms and 40 ms more ring fill: `0` holes although the callback was more than 15 ms late `43` times.
+
+#### Technical Root Cause
+- `LATENCY_HINT` is `"low"`, which gives a 20 ms buffer in shared mode. PortAudio refills it by polling every 5 ms, and the callback must get the interpreter lock in time.
+- When the buffer runs dry Windows plays silence. PortAudio never sets its underflow flag in WASAPI shared mode, and the callback ignores `status` anyway.
+
+#### Workaround
+- None in the app.
+
+#### Planned Resolution Path
+- Ask for about 50 ms instead of `"low"` (one constant, costs about 30 ms of delay: user decision), or play from a C callback that needs no interpreter lock.
+- Count a hole when two callbacks are further apart than the device buffer, and show it with the dropouts. Small, no delay; do this first.
+
+---
+
+### `KD-072` — A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `High`
+- **Component**: `src/audio/audio_engine_service/audio_engine_service.py:279-296`, `src/dsp_math` `SpscRingBuffer.m_write` (`spsc_ring_buffer.py:69-97`)
+- **Reported During**: diagnosis of `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: a single click and a tiny jump forward in a word; many in a row under load.
+- Trigger: the microphone callback more than about 20 ms late, or the DSP thread stalled for longer than four blocks.
+- Measured in the bench under load: up to about `100` microphone callbacks per minute late enough to lose samples. It is reasoned from PortAudio's code that Windows drops them; the bench has no real capture buffer.
+
+#### Technical Root Cause
+- Windows overwrites unread capture packets and PortAudio joins the rest. The callback ignores `_status`, so neither the loss nor its length is known.
+- When the input ring is full, `m_write` drops the newest samples. The overrun counter moves, but the two ends are joined without a fade.
+
+#### Workaround
+- None. The measures of `KD-068` prevent most of it.
+
+#### Planned Resolution Path
+- Fix `KD-068` first. Ask for a larger capture latency (no extra delay as long as the callbacks are in time).
+- Count missing samples from the interval between callbacks, and fade the edges around a loss.
+
+---
+
+### `KD-073` — A Late Denoise Block Lets the Raw Microphone Through for About 21 ms
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `High`
+- **Component**: `src/dsp_nodes/denoise/denoise_inference_worker/denoise_inference_worker.py:242-262`, `src/dsp_math/dry_wet_mixer/dry_wet_mixer.py:186-198`, `src/dsp_nodes/denoise/denoise_constants/denoise_constants.py:18,52`
+- **Reported During**: denoise fixes, 2026-12-28
+
+#### Observed Behavior
+- Heard: a short burst of room noise, breath or keyboard between words. It fades in and out, so it is a puff more than a click.
+- Trigger: load, or a model close to the speed limit, with "Extra stability buffer" at 0 ms.
+- Measured offline: each late block is more than 15 dB louder than the clean output for about 19 ms. Bench: `0` – `1` of 2800 blocks without load, up to `77` per minute under load, and `46` in 45 s with a 20 ms Python job every 200 ms on an otherwise idle machine.
+
+#### Technical Root Cause
+- The delay is one hop plus one block, with no reserve at `DEFAULT_STABILITY_MS = 0`. The policy "dry" then mixes in the untouched microphone at full level, although the model had just reduced it by up to 60 dB.
+- `SPEED_LIMIT_P95_MS = 10` accepts models that need 30 ms for the three hops which can fall into one block of 21 ms.
+
+#### Workaround
+- Set "Extra stability buffer" to 20 ms, or "When the PC can't keep up" to "Mute".
+
+#### Planned Resolution Path
+- Play the raw sound at the level the model used last instead of full level (small, no delay).
+- Default "Extra stability buffer" 20 ms: user decision, costs 20 ms of delay.
+- Judge the speed by the hops of one block, not by one hop.
+
+---
+
+### `KD-074` — The Output Skips Queued Sound Without a Blend After a Stall
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `High`
+- **Component**: `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:392-410,436-441`; the same for the echo reference in `src/audio/loopback_reference_service/utils.py:151-155`
+- **Reported During**: diagnosis of `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: one sharp click and a missing piece of a word, shortly after a gap.
+- Trigger: a stall of the output callback while the DSP thread catches up.
+- Measured in the bench: up to `10` skips in 45 s in the new build under load, up to `33` per minute in the old one, `0` without load. It is counted as `hard_skips`.
+
+#### Technical Root Cause
+- When the ring is over-filled, `m_skip` moves the read position in one step. The samples before and after do not fit together. The skip when the sound starts again after a hole does the same, but from silence (`KD-070`).
+- In the echo reference such a skip moves the reference and restarts the steps of `KD-069`.
+
+#### Workaround
+- None. The measures of `KD-068` prevent most of it.
+
+#### Planned Resolution Path
+- Blend about 5 ms from the old to the new read position (small, no delay), best together with the fades of `KD-070`.
+
+---
+
+### `KD-075` — Windows 11 May Slow the App's Timers While Its Window Is Hidden
+
+- **Status**: `Open` (2026-12-28; the effect is measured, whether Windows does it to this app is not confirmed)
+- **Severity**: `High`
+- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, `run.ps1:163`
+- **Reported During**: diagnosis of `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: single clicks without any load, as soon as a game fills the screen.
+- Trigger: Windows ignores the 1 ms timer request of a program whose window is hidden and that it takes for silent. `run.ps1` starts the app hidden.
+- Measured in the bench with Windows' own switch for this behaviour: `4` device holes in 45 s without load and `12` with light Python work, against `0` and `0` with working timers; `171` against `9` with a 20 ms Python job every 200 ms. The 5 ms wait of PortAudio becomes 15.5 ms, and handing over the interpreter lock takes 14 – 20 ms instead of 6 ms.
+- Against it: Windows does this only to programs that are also silent, and this one plays sound. Still, another real-time audio program had this problem in full-screen games and was cured by the switch.
+
+#### Technical Root Cause
+- The app never tells Windows to keep its timers (`SetProcessInformation`, `ProcessPowerThrottling`); no call in `src/`.
+
+#### Workaround
+- `powercfg /powerthrottling disable /path "<the python.exe that runs the app>"`
+
+#### Planned Resolution Path
+- One call at start: `PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION` and `..._EXECUTION_SPEED` in the control mask, state 0. Small, no delay; together with `KD-068`.
+
+---
+
+### `KD-076` — The Compressor Raises the Voice After the Limiter, and the Output Cuts the Peaks Off
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `High` (only on loud speech)
+- **Component**: default order of `limiter` (7) and `comp` (8) in `src/dsp_nodes/default_node_catalog/default_node_catalog.py`, `src/dsp_output_controls/ceiling_cap/ceiling_cap.py:209`, `src/dsp_nodes/compressor/compressor_node/compressor_node.py:147`
+- **Reported During**: sweep for `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: crackle on loud syllables, laughing or shouting.
+- Trigger: a loud voice with compressor makeup (here 5.7 dB plus whisper boost 5.5 dB).
+- Measured offline, 20 s of speech: microphone peaks at `-1 dBFS` reach `+3.8 dBFS` after the compressor, and `318` samples in `77` places are cut flat at the `-2 dB` cap. At `-8 dBFS`: `0` – `23` samples in up to `6` places.
+
+#### Technical Root Cause
+- The limiter stands before the compressor, so nothing smooth catches the makeup gain. The last stage is `np.clip`.
+
+#### Workaround
+- Put the limiter after the compressor in the node graph, or lower the makeup.
+
+#### Planned Resolution Path
+- Swap the two in the default chain and tell existing users (changes golden vectors: approval needed), or let the output cap reduce the gain smoothly instead of clipping.
+
+---
+
+### `KD-077` — A Failed Block in a Node Is Replaced by the Raw Input Without a Fade or the Right Delay
+
+- **Status**: `Open` (2026-12-28; no failure seen in the logs that exist, so this is a possible cause only)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_core/audio_node/audio_node.py:451-492`, `src/audio/audio_engine_service/audio_engine_service.py:490-493`
+- **Reported During**: sweep for `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: a click at both ends of one 21 ms block, with older or newer sound in between.
+- Trigger: any exception inside a node.
+- Measured offline: `19` forced failures added `7` – `17` click-like events in the gate, echo canceller, denoiser, equalizer, limiter and compressor, with steps up to `-10 dBFS`. The high-pass, speech gate and output handled them without a click.
+
+#### Technical Root Cause
+- `m_fault_fallback` returns the input as it is. In a node with a delay that is a jump in time, and nothing blends it.
+- An exception outside the nodes drops the whole block (`m_record_dsp_error`), which leads to `KD-070`.
+
+#### Workaround
+- None. "DSP Faults" in the status bar counts these failures.
+
+#### Planned Resolution Path
+- Use the node's delayed dry signal as the fallback and blend into and out of it (`BypassCrossfader`).
+
+---
+
+### `KD-078` — Key and Mouse Clicks Pass While the Speech Gate Is Open
+
+- **Status**: `Open` (2026-12-28)
+- **Severity**: `Medium` (real clicks from the room, no fault in the sound path; still a likely explanation while gaming)
+- **Component**: `src/dsp_nodes/speech_gate/`, `src/dsp_nodes/denoise/`, `src/dsp_nodes/compressor/`
+- **Reported During**: sweep for `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: bursts of clicks while the person speaks, never in silence.
+- Trigger: typing or mouse clicks during speech.
+- Measured offline with artificial key clicks of `-30 dBFS`: nothing in a silent room, but about `-31 dBFS` at the output while speaking (`-21 dBFS` without AI Denoise); `51` of `55` keys stay above `-45 dBFS`.
+
+#### Technical Root Cause
+- The speech gate opens for the voice and lets everything else through with it. The denoise model leaves part of short clicks near speech, and the compressor raises it.
+
+#### Workaround
+- Move the microphone away from the keyboard, or lower the compressor's makeup and whisper boost.
+
+#### Planned Resolution Path
+- Confirm on the real voice first (type without and while speaking). Then a transient suppressor for short broadband clicks: new node work, needs research and a plan.
+
+---
+
 ### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above Stable Input Gain Ceiling (`input -> aec`)
 
 - **Status**: `Resolved` (code complete and automatically verified 2026-12-12 in M11.2 Steps 1–4; live `-6.0 dB` verified; the live `0.0 dB` / `+10 dB` speaker check is in `BACKLOG.md`, as `KD-005` did with TC26)
