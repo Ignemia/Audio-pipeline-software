@@ -1,14 +1,18 @@
 """Unit tests for versioned settings schema, bounds clamping, defaults parity, and migration."""
 
+import pytest
+
 from src.audio import BufferSizePreset
 from src.config import (
     DefaultSettingsFactory,
     GlobalSettingsModel,
     HardwareTier,
+    InMemorySettingsRepository,
     NodePosition2D,
     NodeSettingsModel,
     NumericClampHelper,
     OverarchingPresetId,
+    PipelineStateStoreService,
     SettingsJsonKeys,
     SettingsSchemaConstants,
     SettingsSchemaMigrator,
@@ -17,6 +21,7 @@ from src.config import (
 )
 from src.dsp_core import NodeConfigMode, StatusCode
 from src.dsp_graph import GraphEdge
+from tests.support.strict_refusal_cases import StrictRefusalCases
 
 
 class TestSettingsSchema:
@@ -85,6 +90,32 @@ class TestSettingsSchema:
 
             strict_res = UserSettingsDocument.s_FromDict(partial_bad, strict=True)
             assert strict_res.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("broken", "message"),
+        [case[1:] for case in StrictRefusalCases.CASES],
+        ids=[case[0] for case in StrictRefusalCases.CASES],
+    )
+    def test_a_replacement_with_a_broken_section_is_refused(
+        self, broken: dict[str, object], message: str
+    ) -> None:
+        """Verify a strict replacement names the broken section and the store keeps its own."""
+        try:
+            store = PipelineStateStoreService(repository=InMemorySettingsRepository())
+            assert store.m_initialize().m_is_ok()
+            before = store.m_get_document_snapshot().m_to_dict()
+
+            refused = store.m_replace_document({**before, **broken}, strict=True)
+
+            assert refused.m_is_err()
+            assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert refused.m_get_message().startswith(message)
+            assert store.m_get_document_snapshot().m_to_dict() == before
+            assert store.m_shutdown().m_is_ok()
         except Exception:
             raise
         finally:
