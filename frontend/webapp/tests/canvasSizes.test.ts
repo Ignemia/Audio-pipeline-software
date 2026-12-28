@@ -29,3 +29,11 @@ test('the default places are the same on both sides', () => {
   const shown = [...page.matchAll(/^ {4}([a-z_]+): \{ x: ([\d.]+), y: ([\d.]+) \},$/gm)];
   assert.deepEqual(Object.fromEntries(shown.map(([, id, x, y]) => [id, { x: Number(x), y: Number(y) }])), server);
 });
+
+test('the canvas is as wide as the last column of the default places and a card', () => {
+  const columns = [...page.matchAll(/\{ x: ([\d.]+),/g)].map(([, x]) => Number(x));
+  const card = Number(cardStyle.match(/^  width: (\d+)px;/m)?.[1]);
+  const sheet = read('../src/styles/sv-4-nodes.styl');
+  const canvas = sheet.match(/\.ra-wires-svg \{\n  min-width: (\d+)px;/)?.[1];
+  assert.equal(Number(canvas), Math.max(...columns) + card);
+});
