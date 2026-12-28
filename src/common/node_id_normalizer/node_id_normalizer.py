@@ -2,7 +2,7 @@
 
 
 class NodeIdNormalizer:
-    """Converts mockup DOM ids (e.g. 'node-anc-input') to canonical node ids ('anc_input')."""
+    """Converts DOM ids (e.g. 'node-anc-input') to canonical node ids ('anc_input')."""
 
     NODE_DOM_PREFIX: str = "node-"
     DOM_SEPARATOR: str = "-"

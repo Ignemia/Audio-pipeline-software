@@ -7,7 +7,7 @@ from src.dsp_core.telemetry_keys import TelemetryKeys
 
 
 class NodeTelemetry:
-    """Thread-safe storage and calculation of per-node micro-benchmarks."""
+    """Lock-free storage and calculation of per-node micro-benchmarks (values may tear)."""
 
     def __init__(self, node_id: str) -> None:
         """Initialize telemetry container for node_id."""
