@@ -78,6 +78,7 @@ class StandardsConfig:
         "src/api",
         "src/app",
         "main.py",
+        "installer",
         "tools",
         "tests",
     )
