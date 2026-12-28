@@ -150,7 +150,9 @@ class DebugSampleCaptureService(IAudioTapSink):
             unique = tuple(dict.fromkeys(taps))
             allowed = known_taps | {DiagnosticsConstants.CAPTURE_RAW_TAP_ID}
             if not unique or len(unique) > DiagnosticsConstants.CAPTURE_MAX_TAPS:
-                return self.__m_invalid("Between 1 and 8 taps are required")
+                return self.__m_invalid(
+                    f"Between 1 and {DiagnosticsConstants.CAPTURE_MAX_TAPS} taps are required"
+                )
             unknown = [t for t in unique if t not in allowed]
             if unknown:
                 return self.__m_invalid(f"Unknown tap(s): {', '.join(unknown)}")

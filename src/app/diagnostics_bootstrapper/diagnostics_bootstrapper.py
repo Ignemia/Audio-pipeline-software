@@ -142,12 +142,13 @@ class DiagnosticsBootstrapper:
         """Print the multi-line use-at-your-own-risk banner for --telemetry to stderr."""
         try:
             root = self.__m_diag.m_get_root_dir()
+            limit_mb = DiagnosticsConstants.SAMPLES_MAX_TOTAL_BYTES // 1_048_576
             bar = "=" * 78
             lines = (
                 bar,
                 f"[{AppMetadata.NAME}] --telemetry: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
                 "  - adds work to the audio path while a capture is armed (copies tapped nodes)",
-                "  - writes your voice and room audio UNENCRYPTED to disk, up to 500 MB",
+                f"  - writes your voice and room audio UNENCRYPTED to disk, up to {limit_mb} MB",
                 f"  - output directory: {root}",
                 "  - development machines only; never use during a live broadcast or call",
                 bar,

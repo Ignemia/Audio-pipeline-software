@@ -17,18 +17,21 @@ class DiagnosticsConstants:
     TELEMETRY_SUBDIR: str = "telemetry"
     SAMPLES_SUBDIR: str = "samples"
 
+    TRACE_RATE_HZ: float = 10.0
+
     TELEMETRY_RISK_NOTICE: str = "EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK"
     HELP_DEV: str = (
         "Developer mode: keep every log severity (default keeps only DEBUG, ERROR and CRITICAL) "
         "and enable /api/debug status, log tail and mark"
     )
     HELP_TELEMETRY: str = (
-        f"[{TELEMETRY_RISK_NOTICE}] Write a 10 Hz telemetry trace and allow agent-requested "
+        f"[{TELEMETRY_RISK_NOTICE}] Write a {TRACE_RATE_HZ:g} Hz telemetry trace and allow "
+        "agent-requested "
         "audio captures into the untracked debug directory; adds work to the audio path and "
         "stores recordings of your voice and room unencrypted. Development machines only"
     )
     HELP_DEBUG_DIR: str = (
-        "Directory for debug logs, telemetry traces and captures (default: ./debug_probes)"
+        f"Directory for debug logs, telemetry traces and captures (default: ./{DEFAULT_DIR_NAME})"
     )
 
     FLUSH_INTERVAL_S: float = 10.0
@@ -39,7 +42,6 @@ class DiagnosticsConstants:
     LOG_MAX_BYTES: int = 10_485_760
     LOG_BACKUP_COUNT: int = 4
 
-    TRACE_RATE_HZ: float = 10.0
     TRACE_MAX_BYTES: int = 52_428_800
 
     CAPTURE_MIN_SECONDS: float = 1.0

@@ -1,4 +1,4 @@
-"""10 Hz JSON-lines telemetry trace plus a recent-packet buffer for capture manifests."""
+"""JSON-lines telemetry trace (TRACE_RATE_HZ) plus a recent-packet buffer for capture manifests."""
 
 import json
 import threading

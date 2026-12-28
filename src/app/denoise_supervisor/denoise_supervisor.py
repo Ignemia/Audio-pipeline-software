@@ -18,7 +18,7 @@ from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 
 
 class DenoiseSupervisor:
-    """One thread, one look every two seconds.
+    """One thread, one look every POLL_INTERVAL_S.
 
     The thread is not a daemon: during a restart the main thread ends first, and the process
     must live until the new one has started.

@@ -1,4 +1,4 @@
-"""Polls public engine getters every 250 ms and logs transitions, device facts and audio faults."""
+"""Polls engine getters every ENGINE_PROBE_INTERVAL_S; logs transitions, device facts and faults."""
 
 from collections.abc import Callable
 from typing import Any

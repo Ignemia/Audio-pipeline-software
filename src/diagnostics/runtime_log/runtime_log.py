@@ -1,4 +1,4 @@
-"""Static runtime log: severities as public static methods, RAM buffer, async sync every 10 s."""
+"""Static runtime log: public static severity methods, RAM buffer, sync every FLUSH_INTERVAL_S."""
 
 import atexit
 import sys

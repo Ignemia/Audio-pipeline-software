@@ -15,7 +15,7 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class GameWarningWindow:
-    """One warning at a time, on a thread of its own; it dismisses itself after 30 s.
+    """One warning at a time, on a thread of its own; it dismisses itself after AUTO_DISMISS_S.
 
     Not tkinter: Tk activates its first window, which minimizes full-screen games, and ends the
     whole process when its objects are freed by another thread.
