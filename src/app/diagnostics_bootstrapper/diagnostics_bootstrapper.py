@@ -221,7 +221,7 @@ class DiagnosticsBootstrapper:
                         root / DiagnosticsConstants.SAMPLES_SUBDIR, Float32WavFileWriter.s_Write
                     )
                     self.__m_capture.m_set_providers(
-                        self.__m_trace.m_get_recent_packets, self.c_LogWindow
+                        self.__m_trace.m_get_recent_packets, self.c_LogWindow, get_sample_rate
                     )
                     StartFailureReporter.s_Check(
                         pipeline.m_add_tap_sink(self.__m_capture),

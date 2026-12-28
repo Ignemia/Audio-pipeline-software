@@ -148,6 +148,38 @@ class TestDebugSampleCaptureService:
         finally:
             pass
 
+    def test_unfinished_capture_keeps_the_audio_collected(self, tmp_path: Path) -> None:
+        """A missed deadline and a rate change write the partial audio and mark it incomplete."""
+        try:
+            rate = [1000]
+            svc = DebugSampleCaptureService(
+                tmp_path, Float32WavFileWriter.s_Write, min_seconds=0.1, margin_s=0.0
+            )
+            svc.m_set_providers(None, None, lambda: rate[0])
+            for label, seconds, reason in (("late", 0.1, "timed out"), ("rate", 60.0, "rate")):
+                rate[0] = 1000
+                res = svc.m_request_capture(["raw", "gate"], seconds, label, KNOWN, 1000, {})
+                manifest = res.m_get_data()
+                assert manifest is not None
+                svc.m_offer("raw", np.ones(int(seconds * 1000), dtype=np.float32))
+                svc.m_offer("gate", np.ones(40, dtype=np.float32))
+                if reason == "rate":
+                    rate[0] = 2000
+                else:
+                    time.sleep(seconds * 2)
+                svc.m_poll_once()
+                assert manifest.m_get_state() == SampleCaptureState.FAILED
+                assert reason in manifest.m_get_error()
+                folder = tmp_path / manifest.m_get_capture_id()
+                doc = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+                assert doc["incomplete"] and doc["frames_written"]["gate"] == 40
+                assert wavfile.read(folder / "gate.wav")[1].shape[0] == 40
+                assert wavfile.read(folder / "raw.wav")[1].shape[0] == int(seconds * 1000)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_api_stays_responsive_while_files_are_written(self, tmp_path: Path) -> None:
         """Listing and lookup return immediately even while a slow WAV write is in progress."""
         try:

@@ -30,6 +30,7 @@ class DebugSampleCaptureService(IAudioTapSink):
     The control thread allocates one float32 array per tap, then sets the armed flag last. The audio
     thread only copies slices into those arrays (no allocation, no lock). A writer thread polls,
     writes <tap>.wav and manifest.json, attaches telemetry and the log window, enforces retention.
+    A capture that cannot finish (deadline, stop, rate change) keeps the audio collected so far.
     """
 
     THREAD_NAME: str = "DebugSampleCaptureWriter"
@@ -74,18 +75,23 @@ class DebugSampleCaptureService(IAudioTapSink):
             self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
             self.__m_telemetry_provider: TelemetryProvider | None = None
             self.__m_log_provider: LogWindowProvider | None = None
+            self.__m_rate_provider: Callable[[], int] | None = None
         except Exception:
             raise
         finally:
             pass
 
     def m_set_providers(
-        self, telemetry: TelemetryProvider | None, log_window: LogWindowProvider | None
+        self,
+        telemetry: TelemetryProvider | None,
+        log_window: LogWindowProvider | None,
+        sample_rate: Callable[[], int] | None = None,
     ) -> bool:
-        """Install the telemetry-since-mark and log-window sources used in manifests."""
+        """Install the manifest sources and the engine rate that ends a capture on a change."""
         try:
             self.__m_telemetry_provider = telemetry
             self.__m_log_provider = log_window
+            self.__m_rate_provider = sample_rate
             return True
         except Exception:
             return False
@@ -222,19 +228,33 @@ class DebugSampleCaptureService(IAudioTapSink):
         finally:
             pass
 
+    def __m_has_rate_changed(self, manifest: DebugSampleManifest) -> bool:
+        """Return True when the engine now runs at another rate than the capture was armed with."""
+        try:
+            if self.__m_rate_provider is None:
+                return False
+            rate = self.__m_rate_provider()
+            return rate > 0 and rate != manifest.m_get_sample_rate()
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_take_job(
         self, forced_failure: str
     ) -> tuple[DebugSampleManifest, str, list[str], list[np.ndarray]] | None:
         """Under the lock: decide whether the active capture is complete, failed or still running.
 
         Disarms the tap and moves the manifest to WRITING so every later request is refused while
-        the (slow) file writing runs outside the lock.
+        the (slow) file writing runs outside the lock. The buffers are cut to the frames received.
         """
         try:
             manifest = self.__m_active
             if manifest is None or manifest.m_get_state() != SampleCaptureState.ARMED:
                 return None
             failure = forced_failure
+            if not failure and self.__m_has_rate_changed(manifest):
+                failure = "the sample rate changed during the capture"
             if not failure:
                 complete = all(
                     pos >= buf.shape[0]
@@ -246,7 +266,10 @@ class DebugSampleCaptureService(IAudioTapSink):
                     failure = "timed out waiting for audio (is the audio engine running?)"
             self.__m_armed = False
             manifest.m_set_state(SampleCaptureState.WRITING)
-            names, buffers = list(manifest.m_get_taps()), list(self.__m_buffers)
+            names = list(manifest.m_get_taps())
+            buffers = [
+                buf[:pos] for pos, buf in zip(self.__m_positions, self.__m_buffers, strict=True)
+            ]
             self.__m_buffers, self.__m_positions, self.__m_slots = [], [], {}
             return (manifest, failure, names, buffers)
         except Exception:
@@ -261,22 +284,23 @@ class DebugSampleCaptureService(IAudioTapSink):
         tap_names: list[str],
         buffers: list[np.ndarray],
     ) -> bool:
-        """Write WAVs (unless failed) and manifest.json, then enforce retention (no lock held)."""
+        """Write the WAVs and manifest.json, then enforce retention (no lock held)."""
         folder = self.__m_samples_dir
         try:
             folder = self.__m_samples_dir / manifest.m_get_capture_id()
             folder.mkdir(parents=True, exist_ok=True)
             frames_written: dict[str, int] = {}
             error = failure
-            if not failure:
-                for tap, buf in zip(tap_names, buffers, strict=True):
-                    res = self.__m_wav_writer(
-                        folder / f"{tap}.wav", buf, manifest.m_get_sample_rate()
-                    )
-                    if res.m_is_err():
-                        error = f"{tap}: {res.m_get_message()}"
-                        break
-                    frames_written[tap] = res.m_get_data() or 0
+            for tap, buf in zip(tap_names, buffers, strict=True):
+                if buf.shape[0] == 0:
+                    continue
+                res = self.__m_wav_writer(
+                    folder / f"{tap}.wav", buf, manifest.m_get_sample_rate()
+                )
+                if res.m_is_err():
+                    error = f"{tap}: {res.m_get_message()}"
+                    break
+                frames_written[tap] = res.m_get_data() or 0
             end_wall = time.time_ns()
             telemetry = (
                 self.__m_telemetry_provider(self.__m_start_mono_ns)
@@ -310,7 +334,7 @@ class DebugSampleCaptureService(IAudioTapSink):
             pass
 
     def m_poll_once(self) -> bool:
-        """Writer thread step: finish a complete capture or fail it after the deadline."""
+        """Writer thread step: finish a complete capture, or fail one that cannot complete."""
         try:
             with self.__m_lock:
                 job = self.__m_take_job("")

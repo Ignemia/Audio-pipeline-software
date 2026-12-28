@@ -126,6 +126,8 @@ class DebugSampleManifest:
                 "sample_rate": self.__m_sample_rate,
                 "taps": list(self.__m_taps),
                 "frames_written": self.__m_frames,
+                "incomplete": self.__m_state == SampleCaptureState.FAILED
+                and any(self.__m_frames.values()),
                 "context": self.__m_context,
                 "telemetry": self.__m_telemetry,
                 "log_excerpt": self.__m_log_excerpt,
