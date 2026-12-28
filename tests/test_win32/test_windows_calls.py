@@ -1,7 +1,9 @@
 """Process handles, thread class and COM calls."""
 
+import ctypes
 import subprocess
 import sys
+from typing import Any
 
 import pytest
 
@@ -65,6 +67,77 @@ class TestWindowsCalls:
             text = "770aae78-f26f-4dba-a829-253c83d1b387"
             assert GuidStruct.s_FromUuidStr(text).m_to_uuid_str() == text
             assert not ComMethodCaller.s_ReleaseCom(None)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_FakeComObject(hresult: int) -> tuple[ctypes.c_void_p, list[tuple], list[Any]]:
+        """Build a five-slot COM object with ctypes: its pointer, the calls, what to keep."""
+        try:
+            calls: list[tuple] = []
+            factory = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)
+            plain = factory(ctypes.c_ulong, ctypes.c_void_p)
+            valued = factory(ctypes.c_long, ctypes.c_void_p, ctypes.c_int, ctypes.c_uint)
+
+            def slot_plain(slot: int) -> Any:
+                """Record the call of a slot without arguments."""
+                return plain(lambda this: calls.append((slot, this)) or 0)
+
+            def slot_valued(slot: int) -> Any:
+                """Record the call of a slot with two arguments and answer hresult."""
+                return valued(
+                    lambda this, first, second: calls.append((slot, this, first, second))
+                    or hresult
+                )
+
+            methods = [slot_plain(0), slot_plain(1), slot_plain(2), slot_valued(3), slot_valued(4)]
+            table = (ctypes.c_void_p * len(methods))(
+                *[ctypes.cast(method, ctypes.c_void_p) for method in methods]
+            )
+            instance = ctypes.c_void_p(ctypes.addressof(table))
+            pointer = ctypes.c_void_p(ctypes.addressof(instance))
+            return pointer, calls, [methods, table, instance]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("hresult", [0, 1, -2147467259])
+    def test_call_hr_uses_its_slot_and_passes_the_result_on(self, hresult: int) -> None:
+        """Only the asked slot runs, with the object and the arguments; HRESULT comes back."""
+        try:
+            pointer, calls, _keep = self.c_FakeComObject(hresult)
+            result = ComMethodCaller.s_CallHr(pointer, 4, [ctypes.c_int, ctypes.c_uint], [-5, 9])
+            assert result == hresult
+            assert calls == [(4, pointer.value, -5, 9)]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_call_hr_answers_minus_one_when_it_cannot_call(self) -> None:
+        """A wrong argument or an empty pointer gives -1 and calls nothing."""
+        try:
+            pointer, calls, _keep = self.c_FakeComObject(0)
+            types = [ctypes.c_int, ctypes.c_uint]
+            assert ComMethodCaller.s_CallHr(pointer, 4, types, ["text", 9]) == -1
+            assert ComMethodCaller.s_CallHr(ctypes.c_void_p(0), 4, types, [1, 9]) == -1
+            assert calls == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_release_calls_slot_two_once(self) -> None:
+        """Release is the third slot of the table and runs exactly once."""
+        try:
+            pointer, calls, _keep = self.c_FakeComObject(0)
+            assert ComMethodCaller.s_ReleaseCom(pointer)
+            assert calls == [(2, pointer.value)]
+            assert not ComMethodCaller.s_ReleaseCom(ctypes.c_void_p(0))
+            assert len(calls) == 1
         except Exception:
             raise
         finally:
