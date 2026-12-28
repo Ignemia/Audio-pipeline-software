@@ -238,17 +238,27 @@ class EngineStatusProbe:
         finally:
             pass
 
+    @staticmethod
+    def c_Changes(
+        old: dict[str, object], new: dict[str, object]
+    ) -> dict[str, list[object]]:
+        """Return [old, new] for every key of the new values that differs from the old ones."""
+        try:
+            return {
+                key: [old.get(key), new.get(key)] for key in new if new.get(key) != old.get(key)
+            }
+        except Exception:
+            return {}
+        finally:
+            pass
+
     def __m_poll_facts(self) -> int:
         """Log a change of the audio device facts."""
         try:
             facts = self.__m_read_facts()
             if facts == self.__m_facts:
                 return 0
-            changed = {
-                k: [self.__m_facts.get(k), facts.get(k)]
-                for k in facts
-                if facts.get(k) != self.__m_facts.get(k)
-            }
+            changed = self.c_Changes(self.__m_facts, facts)
             self.__m_facts = facts
             RuntimeLog.s_Info("audio devices changed", RuntimeEventCategory.DEVICE, changed=changed)
             return 1
@@ -299,11 +309,7 @@ class EngineStatusProbe:
                     RuntimeLog.s_Info(message, engine)
                 logged += 1
             if config != self.__m_config:
-                changed = {
-                    k: [self.__m_config.get(k), config.get(k)]
-                    for k in config
-                    if config.get(k) != self.__m_config.get(k)
-                }
+                changed = self.c_Changes(self.__m_config, config)
                 RuntimeLog.s_Info("engine configuration changed", engine, changed=changed)
                 logged += 1
             if loopback != self.__m_loopback:

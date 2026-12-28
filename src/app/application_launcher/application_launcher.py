@@ -78,8 +78,9 @@ class ApplicationLauncher:
         """
         try:
             self.__m_options: AppLaunchOptions = options
+            repo_root = Path(__file__).resolve().parents[3]
             self.__m_diagnostics: DiagnosticsBootstrapper = DiagnosticsBootstrapper(
-                options, Path(__file__).resolve().parents[3]
+                options, repo_root
             )
             self.__m_diagnostics.m_configure()
             self.__m_discovery: DeviceDiscoveryService = (
@@ -106,7 +107,7 @@ class ApplicationLauncher:
                 options.m_get_http_host()
             )
             self.__m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
-            storage = LaunchStorageFactory(options, Path(__file__).resolve().parents[3])
+            storage = LaunchStorageFactory(options, repo_root)
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
                 storage_dir=storage.m_get_recordings_dir(),
                 environment_mode=options.m_get_environment_mode().value,
