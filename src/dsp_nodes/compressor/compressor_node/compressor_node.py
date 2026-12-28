@@ -26,16 +26,16 @@ from src.dsp_math import (
     SoftKneeCurve,
 )
 from src.dsp_nodes.compressor.compressor_ballistics_smoother import CompressorBallisticsSmoother
+from src.dsp_nodes.compressor.compressor_block_reading import CompressorBlockReading
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.compressor_level_detector import CompressorLevelDetector
-from src.dsp_nodes.compressor.compressor_node.utils import (
-    Comp_Publish_Block_Telemetry,
-    Comp_Publish_Idle_Telemetry,
-)
 from src.dsp_nodes.compressor.compressor_param_keys import CompressorParamKeys
 from src.dsp_nodes.compressor.compressor_parameter_config import CompressorParameterConfig
 from src.dsp_nodes.compressor.compressor_scratch_bank import CompressorScratchBank
 from src.dsp_nodes.compressor.compressor_sidechain_filter import CompressorSidechainFilter
+from src.dsp_nodes.compressor.compressor_telemetry_publisher import (
+    CompressorTelemetryPublisher,
+)
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
 from src.dsp_nodes.compressor.enums import CompressorDetectMode
 from src.dsp_nodes.compressor.soft_knee_gain_computer import SoftKneeGainComputer
@@ -60,6 +60,9 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_cfg: CompressorParameterConfig = CompressorParameterConfig()
             self.__m_has_processed: bool = False
+            self.__m_publisher: CompressorTelemetryPublisher = CompressorTelemetryPublisher(
+                self.m_telemetry, self.__m_cfg
+            )
 
             self.__m_sc_filter: CompressorSidechainFilter = CompressorSidechainFilter(
                 sample_rate=sample_rate,
@@ -295,10 +298,8 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             meter_ok = self.__m_lufs.m_reset()
             profile = self.__m_resolve_active_profile()
             makeup_ok = self.__m_mk_smoother.m_reset(profile.m_makeup_db)
-            idle_ok = Comp_Publish_Idle_Telemetry(
-                self.m_telemetry, profile, self.__m_lufs.m_get_momentary_lufs(),
-                self.__m_cfg.m_detect_mode, self.m_get_latency_samples(),
-                self.__m_cfg.m_auto_release,
+            idle_ok = self.__m_publisher.m_publish_idle(
+                profile, self.m_get_latency_samples(), self.__m_lufs.m_get_momentary_lufs()
             )
             return base_ok and history_ok and meter_ok and makeup_ok and idle_ok
         except Exception:
@@ -430,16 +431,17 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
 
             momentary_lufs = self.__m_lufs.m_process_block(bank.m_out_buf, block_length)
             self.__m_has_processed = True
-            Comp_Publish_Block_Telemetry(
-                self.m_telemetry, profile,
-                LevelMeter.s_RmsDbfs(sanitized),
-                LevelMeter.s_RmsDbfs(bank.m_out_buf[:block_length]),
-                float(np.max(bank.m_gr_smooth_buf[:block_length])),
-                float(np.max(bank.m_up_smooth_buf[:block_length])),
-                float(bank.m_mk_buf[block_length - 1]),
-                float(bank.m_total_gain_db_buf[block_length - 1]),
-                momentary_lufs, self.__m_cfg.m_detect_mode, self.m_get_latency_samples(),
-                self.__m_cfg.m_auto_release,
+            reading = CompressorBlockReading(
+                m_input_dbfs=LevelMeter.s_RmsDbfs(sanitized),
+                m_output_dbfs=LevelMeter.s_RmsDbfs(bank.m_out_buf[:block_length]),
+                m_max_gain_reduction_db=float(np.max(bank.m_gr_smooth_buf[:block_length])),
+                m_max_upward_db=float(np.max(bank.m_up_smooth_buf[:block_length])),
+                m_makeup_db=float(bank.m_mk_buf[block_length - 1]),
+                m_total_gain_db=float(bank.m_total_gain_db_buf[block_length - 1]),
+                m_momentary_lufs=momentary_lufs,
+            )
+            self.__m_publisher.m_publish_block(
+                profile, self.m_get_latency_samples(), reading
             )
             return bank.m_out_buf[:block_length]
         except Exception as exc:
