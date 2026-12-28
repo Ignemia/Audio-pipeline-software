@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
-import * as THREE from 'three';
 import { RaPillBadge } from '@shared/index';
 import DeckProgressBar from '../components/DeckProgressBar.vue';
 import { DECK_TITLE } from '../deckTitle';
@@ -14,41 +12,6 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; p?: string }): void;
 }>();
-
-const threeMount = ref<HTMLElement | null>(null);
-let renderer: THREE.WebGLRenderer | null = null;
-let rafId = 0;
-
-onMounted(() => {
-  try {
-    const el = threeMount.value;
-    if (!el) return;
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, 220 / 90, 0.1, 100);
-    camera.position.z = 5;
-    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setSize(220, 90);
-    el.appendChild(renderer.domElement);
-    const knot = new THREE.Mesh(
-      new THREE.TorusKnotGeometry(1.1, 0.28, 64, 12),
-      new THREE.MeshBasicMaterial({ color: 0x5e72e4, wireframe: true })
-    );
-    scene.add(knot);
-    const tick = (): void => {
-      if (!renderer) return;
-      knot.rotation.y += 0.01;
-      knot.rotation.x += 0.006;
-      renderer.render(scene, camera);
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
-  } catch { /* fallback on software WebGL unavailable */ }
-});
-
-onBeforeUnmount(() => {
-  if (rafId) cancelAnimationFrame(rafId);
-  renderer?.dispose();
-});
 </script>
 
 <template>
@@ -67,7 +30,6 @@ onBeforeUnmount(() => {
           <RaPillBadge :label="`${metadata.edge_count} UML Edges`" tone="neutral" />
         </div>
       </div>
-      <div ref="threeMount" />
     </section>
 
     <section class="ra-deck-grid">

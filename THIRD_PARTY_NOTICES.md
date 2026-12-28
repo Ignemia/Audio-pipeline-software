@@ -34,7 +34,7 @@ Their licence files are part of each installed package.
 | sounddevice (and the PortAudio library it loads) | MIT |
 | ONNX Runtime | MIT |
 | DirectML, shipped inside `onnxruntime-directml` | Microsoft software licence terms (not open source) |
-| Vue, axios, lodash-es, three.js (built into the web pages) | MIT |
+| Vue, axios, lodash-es (built into the web pages) | MIT |
 
 ## Optional downloads (only when you run the install command)
 

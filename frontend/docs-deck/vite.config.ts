@@ -77,9 +77,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id: string): string | undefined {
-          if (id.includes('node_modules/three') || id.includes('node_modules\\three')) {
-            return 'three';
-          }
           if (id.includes('node_modules/vue') || id.includes('node_modules\\vue')) {
             return 'vue';
           }
