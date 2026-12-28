@@ -25,7 +25,7 @@ class EngineStatusProbe:
     JOIN_TIMEOUT_S: float = 1.0
     STATUS_ERROR: str = "ERROR"
     OUT_STATE_ERROR: str = "error"
-    OUT_COUNTERS: tuple[str, ...] = ("underruns", "overruns", "hard_skips")
+    OUT_COUNTERS: tuple[str, ...] = ("underruns", "overruns", "hard_skips", "dropped_blocks")
     OUT_DETAIL_KEYS: tuple[str, ...] = ("device", "fill_ms", "drift_ppm")
 
     def __init__(
@@ -174,7 +174,7 @@ class EngineStatusProbe:
             pass
 
     def __m_poll_outputs(self, outputs: dict[str, dict[str, Any]]) -> int:
-        """Log new underruns/overruns/hard skips and state changes of each output sink."""
+        """Log new underruns, overruns, hard skips, dropped blocks and state changes per sink."""
         try:
             logged = 0
             device = RuntimeEventCategory.DEVICE

@@ -1,6 +1,7 @@
 """Concrete IManagedAudioStream wrapper around sounddevice.InputStream."""
 
 import math
+import threading
 from typing import Any
 
 from src.audio.i_managed_audio_stream import IManagedAudioStream
@@ -9,12 +10,17 @@ from src.win32 import WindowsComApartmentScope
 
 
 class SoundDeviceManagedStream(IManagedAudioStream):
-    """Concrete IManagedAudioStream wrapper around sounddevice.InputStream."""
+    """Concrete IManagedAudioStream wrapper around a sounddevice input or output stream.
+
+    PortAudio frees the stream while it closes it, so m_is_active and m_close exclude each other:
+    a status request can ask from any thread without reading freed memory.
+    """
 
     def __init__(self, stream: object) -> None:
         """Wrap raw sounddevice stream handle."""
         try:
             self.__m_stream: Any = stream
+            self.__m_close_lock: threading.Lock = threading.Lock()
         except Exception as exc:
             raise RuntimeError(f"Failed wrapping stream: {exc}") from exc
         finally:
@@ -45,7 +51,7 @@ class SoundDeviceManagedStream(IManagedAudioStream):
     def m_close(self) -> bool:
         """Close PortAudio stream inside a COM-initialized thread scope."""
         try:
-            with WindowsComApartmentScope():
+            with WindowsComApartmentScope(), self.__m_close_lock:
                 self.__m_stream.close()  # type: ignore[attr-defined]
             return True
         except Exception:
@@ -54,9 +60,9 @@ class SoundDeviceManagedStream(IManagedAudioStream):
             pass
 
     def m_is_active(self) -> bool:
-        """Return True when PortAudio stream is running."""
+        """Return True when PortAudio stream is running; waits while it is being closed."""
         try:
-            with WindowsComApartmentScope():
+            with WindowsComApartmentScope(), self.__m_close_lock:
                 return bool(self.__m_stream.active)  # type: ignore[attr-defined]
         except Exception:
             return False

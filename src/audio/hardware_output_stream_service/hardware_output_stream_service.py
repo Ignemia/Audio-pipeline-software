@@ -70,6 +70,7 @@ class HardwareOutputStreamService:
             self.__m_rate: int = 0
             self.__m_last_push: int = 0
             self.__m_hard_skips: int = 0
+            self.__m_dropped_blocks: int = 0
             self.__m_seen_events: int = 0
             self.__m_out_acc: float = DspConstants.ZERO
             self.__m_device_name: str = ""
@@ -118,6 +119,7 @@ class HardwareOutputStreamService:
                 self.__m_primed = False
                 self.__m_last_push = 0
                 self.__m_hard_skips = 0
+                self.__m_dropped_blocks = 0
                 self.__m_seen_events = 0
                 res = self.__m_factory.m_open_output_stream(
                     device_index,
@@ -243,17 +245,17 @@ class HardwareOutputStreamService:
         consecutive calls (one failed PortAudio/COM query also reads inactive); an active read
         resets the count. Then the dead stream is closed outside the audio callback and the
         device name kept, so pushes stop and the reconnect pass re-opens it (unplugged, disabled,
-        taken over). Called only by the reconnect pass, never by the status getter.
+        taken over). Called only by the reconnect pass, never by the status getter. The device is
+        asked without the lock: m_push_block drops its block while the lock is taken.
         """
         try:
             k = MasterOutputConstants
+            stream = self.__m_stream
+            if stream is None or stream.m_is_active():
+                self.__m_stop_checks = 0
+                return False
             with self.__m_lock:
-                stream = self.__m_stream
-                if self.__m_state != k.STATE_STREAMING or stream is None:
-                    self.__m_stop_checks = 0
-                    return False
-                if stream.m_is_active():
-                    self.__m_stop_checks = 0
+                if stream is not self.__m_stream:
                     return False
                 self.__m_stop_checks += 1
                 if self.__m_stop_checks < k.STOPPED_CONFIRM_CHECKS:
@@ -307,13 +309,19 @@ class HardwareOutputStreamService:
             pass
 
     def m_push_block(self, block: np.ndarray) -> int:
-        """DSP worker: resample block by the PI ratio in bounded chunks; return samples queued."""
+        """DSP worker: resample block by the PI ratio in bounded chunks; return samples queued.
+
+        The worker never waits: a block that meets a taken lock is dropped and counted.
+        """
         locked = False
         try:
             if not self.__m_active or block is None:
                 return 0
             locked = self.__m_lock.acquire(blocking=False)
-            if not locked or not self.__m_active:
+            if not locked:
+                self.__m_dropped_blocks += 1
+                return 0
+            if not self.__m_active:
                 return 0
             total = int(block.shape[0])
             if total <= 0:
@@ -461,7 +469,9 @@ class HardwareOutputStreamService:
             k = MasterOutputConstants
             state, message, retryable = self.__m_state, self.__m_message, self.__m_retryable
             stream = self.__m_stream
-            if state == k.STATE_STREAMING and stream is not None and not stream.m_is_active():
+            # a stream that was closed or replaced during the question did not stop on its own
+            stopped = stream is not None and not stream.m_is_active() and stream is self.__m_stream
+            if stopped and state == k.STATE_STREAMING:
                 state, message, retryable = k.STATE_ERROR, k.MSG_STREAM_STOPPED, True
             return {
                 k.KEY_DEVICE: self.__m_device_name,
@@ -477,6 +487,7 @@ class HardwareOutputStreamService:
                 k.KEY_UNDERRUNS: self.__m_ring.m_get_underrun_count(),
                 k.KEY_OVERRUNS: self.__m_ring.m_get_overrun_count(),
                 k.KEY_HARD_SKIPS: self.__m_hard_skips,
+                k.KEY_DROPPED_BLOCKS: self.__m_dropped_blocks,
             }
         except Exception:
             return {MasterOutputConstants.KEY_STATE: MasterOutputConstants.STATE_ERROR}

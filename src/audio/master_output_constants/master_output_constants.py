@@ -34,6 +34,7 @@ class MasterOutputConstants:
     KEY_UNDERRUNS: str = "underruns"
     KEY_OVERRUNS: str = "overruns"
     KEY_HARD_SKIPS: str = "hard_skips"
+    KEY_DROPPED_BLOCKS: str = "dropped_blocks"
     KEY_RETRYABLE: str = "retryable"
     KEY_MASTER: str = "master"
     KEY_MONITOR: str = "monitor"

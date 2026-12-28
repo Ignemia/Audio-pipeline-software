@@ -89,6 +89,7 @@ class TestEngineStatusProbe:
                     "underruns": 0,
                     "overruns": 0,
                     "hard_skips": 0,
+                    "dropped_blocks": 0,
                     "fill_ms": 20.0,
                     "drift_ppm": 1.5,
                     "message": "",
@@ -102,16 +103,18 @@ class TestEngineStatusProbe:
             probe.m_set_telemetry_source(telemetry)
             assert probe.m_poll_once() == 0
             sinks["master"]["underruns"] = 3
+            sinks["master"]["dropped_blocks"] = 2
             sinks["master"]["state"] = "error"
             sinks["master"]["message"] = "stream stopped"
             facts["input_device_name"] = "Mic B"
             telemetry.m_misses = 4
-            assert probe.m_poll_once() == 4
+            assert probe.m_poll_once() == 5
             RuntimeLog.s_Flush()
             text = self.c_Text(logs)
             assert "engine baseline" in text and "audio devices" in text
             assert "output sink master" in text and "CABLE Input" in text
             assert "output master underruns +3" in text and "fill_ms=20.0" in text
+            assert "output master dropped_blocks +2" in text
             assert "output master error: stream stopped" in text
             assert "DSP deadline missed 4 time(s)" in text and "worst_block_us=6400.0" in text
             assert "audio devices changed" in text and "Mic B" in text
