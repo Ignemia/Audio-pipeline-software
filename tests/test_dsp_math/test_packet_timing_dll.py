@@ -1,6 +1,7 @@
 """Unit tests for PacketTimingDll jitter rejection and discontinuity recovery."""
 
 import numpy as np
+import pytest
 
 from src.dsp_math import ClockDriftConstants, PacketTimingDll
 
@@ -70,6 +71,47 @@ class TestPacketTimingDll:
             t += 0.250
             p_after = dll.m_update(timestamp_s=t, packet_frames=480, discontinuity=True)
             assert abs(p_after - 0.010) < 1e-4
+            assert abs(dll.m_estimate_progress(t + 0.004) - 0.4) < 0.02
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_follows_a_changed_packet_size(self) -> None:
+        """Packets twice as long: the period and the progress follow within 30 packets."""
+        try:
+            dll = PacketTimingDll(sample_rate=48000, packet_frames=480)
+            t = 1.0
+            for _ in range(100):
+                dll.m_update(timestamp_s=t, packet_frames=480)
+                t += 0.010
+
+            t += 0.010
+            period = 0.0
+            for _ in range(30):
+                period = dll.m_update(timestamp_s=t, packet_frames=960)
+                t += 0.020
+            assert dll.m_get_packet_frames() == 960
+            assert abs(period - 0.020) < 1e-4, period
+            assert abs(dll.m_estimate_progress(t - 0.020 + 0.010) - 0.5) < 0.02
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("jump_s", [1.0, -5.0])
+    def test_unflagged_gap_or_time_going_backwards_re_anchors(self, jump_s: float) -> None:
+        """Without a discontinuity flag, such a jump restarts the phase at the new time."""
+        try:
+            dll = PacketTimingDll(sample_rate=48000, packet_frames=480)
+            t = 10.0
+            for _ in range(30):
+                dll.m_update(timestamp_s=t, packet_frames=480)
+                t += 0.010
+
+            t += jump_s
+            period = dll.m_update(timestamp_s=t, packet_frames=480)
+            assert abs(period - 0.010) < 1e-6, period
             assert abs(dll.m_estimate_progress(t + 0.004) - 0.4) < 0.02
         except Exception:
             raise

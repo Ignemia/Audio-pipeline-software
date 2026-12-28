@@ -2,18 +2,38 @@
 
 import numpy as np
 
-from src.dsp_math import ClockDriftController, PacketTimingDll, VariableRateResampler
+from src.audio.loopback_reference_service.utils import (
+    Audio_Prime_Drift_If_Ready,
+    Audio_Pull_Periodic_Resampled,
+)
+from src.audio.loopback_sync_constants import LoopbackSyncConstants
+from src.dsp_math import (
+    ClockDriftController,
+    PacketTimingDll,
+    SpscRingBuffer,
+    VariableRateResampler,
+)
 
 
-def Clock_Run_Drift_Soak(ppm: float, duration_s: float = 25.0) -> tuple[int, int, float, float]:
-    """Run closed-loop clock-drift soak at ``ppm`` skew and return error/drift metrics."""
+def Clock_Run_Drift_Soak(
+    ppm: float,
+    duration_s: float = 25.0,
+    src_sr: int = 48000,
+    dst_sr: int = 48000,
+    stall_s: tuple[float, float] = (0.0, 0.0),
+) -> tuple[int, int, float, float, float]:
+    """Run the loopback drift loop at ``ppm`` skew with 10 ms packets and 256-frame reads.
+
+    The consumer side is the service's own prime and pull helpers over a real ring buffer.
+    Between the two times of stall_s the producer delivers nothing. Returns underruns, hard
+    skips, mean tracked ppm and mean fill error after 10 s, and the time of the last underrun.
+    """
     try:
         rng = np.random.default_rng(123)
-        src_sr = 48000
-        dst_sr = 48000
-        pkt_frames = 480
+        pkt_frames = src_sr // 100
         unit_nom = 279
 
+        ring = SpscRingBuffer(capacity=LoopbackSyncConstants.RING_CAPACITY)
         dll = PacketTimingDll(sample_rate=src_sr, packet_frames=pkt_frames)
         ctrl = ClockDriftController(
             src_rate=src_sr,
@@ -30,54 +50,45 @@ def Clock_Run_Drift_Soak(ppm: float, duration_s: float = 25.0) -> tuple[int, int
         next_wake = next_pkt_t + float(rng.uniform(-0.0025, 0.0025))
         t_cons = cons_period_s
 
-        avail_src = 0
         underruns = 0
         skips = 0
+        last_underrun_s = -1.0
+        unit = unit_nom
         ppm_samples: list[float] = []
         fill_errs: list[float] = []
-        phase_44 = 0
-        dummy_src = np.zeros(2048, dtype=np.float32)
+        packet = np.zeros(pkt_frames, dtype=np.float32)
+        scratch = np.zeros(2048, dtype=np.float32)
         out_dst = np.zeros(512, dtype=np.float32)
 
-        steps = int(duration_s / cons_period_s)
-        for _ in range(steps):
+        for step in range(int(duration_s / cons_period_s)):
             while next_wake <= t_cons:
-                avail_src += pkt_frames
-                dll.m_update(timestamp_s=next_wake, packet_frames=pkt_frames)
+                if not stall_s[0] <= next_wake < stall_s[1]:
+                    ring.m_write(packet)
+                    dll.m_update(timestamp_s=next_wake, packet_frames=pkt_frames)
                 pkt_idx += 1
                 next_pkt_t = float(pkt_idx + 1) * true_pkt_period_s
                 next_wake = max(
                     next_wake + 0.001, next_pkt_t + float(rng.uniform(-0.0025, 0.0025))
                 )
 
-            num = 256 * 160 - phase_44
-            out_cnt = (num + 146) // 147
-            phase_44 = (phase_44 + out_cnt * 147) - 256 * 160
+            out_cnt = -(-(step + 1) * 256 * dst_sr // 44100) + (-step * 256 * dst_sr // 44100)
 
             if not ctrl.m_is_primed():
-                if dll.m_is_initialized() and avail_src >= ctrl.m_get_prime_threshold_src():
-                    ctrl.m_mark_primed(t_cons)
-                else:
+                primed, unit = Audio_Prime_Drift_If_Ready(
+                    ring, ctrl, dll, src_sr, dst_sr, unit, pkt_frames, out_cnt, t_cons
+                )
+                if not primed:
                     t_cons += cons_period_s
                     continue
 
-            ratio_corr = ctrl.m_update(
-                avail_src=avail_src,
-                resampler_queued_src=resamp.m_get_queued_src_samples(),
-                out_count=out_cnt,
-                now_s=t_cons,
-                dll=dll,
+            _ok, underrun, hard_skip, scratch = Audio_Pull_Periodic_Resampled(
+                ring, resamp, ctrl, dll, scratch, out_dst, out_cnt, t_cons, pkt_frames
             )
-            need = resamp.m_needed_source_samples(out_cnt, ratio_corr)
-            if avail_src < need:
+            if underrun:
                 underruns += 1
-                ctrl.m_clear_primed()
-            else:
-                avail_src -= need
-                resamp.m_synthesize_into(dummy_src[:need], out_dst, out_cnt, ratio_corr)
-                if avail_src > 4096:
-                    skips += 1
-                    avail_src = ctrl.m_get_prime_threshold_src()
+                last_underrun_s = t_cons
+            if hard_skip:
+                skips += 1
 
             if t_cons >= 10.0:
                 ppm_samples.append(ctrl.m_get_drift_ppm())
@@ -89,6 +100,7 @@ def Clock_Run_Drift_Soak(ppm: float, duration_s: float = 25.0) -> tuple[int, int
             skips,
             float(np.mean(ppm_samples)),
             float(np.mean(fill_errs)),
+            last_underrun_s,
         )
     except Exception:
         raise
