@@ -443,11 +443,6 @@ class SettingsSchemaMigrator:
                 )
 
             raw_ver = raw.get(SettingsJsonKeys.SCHEMA_VERSION, SettingsSchemaConstants.SCHEMA_V0)
-            if isinstance(raw_ver, bool):
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_SCHEMA_VERSION,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
             parsed_ver = NumericClampHelper.s_ParseInt(raw_ver)
             if parsed_ver is None or parsed_ver < SettingsSchemaConstants.MIN_SCHEMA_VERSION:
                 return ServiceResult.s_Err(
