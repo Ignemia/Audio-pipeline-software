@@ -15,6 +15,7 @@ class DpdfNetEngine(DenoiseEngine):
     HOP: int = InferenceConstants.HOP_SAMPLES
     WINDOW: int = 2 * InferenceConstants.HOP_SAMPLES
     BINS: int = InferenceConstants.HOP_SAMPLES + 1
+    STATE_KEYS: tuple[str, ...] = ("state_size", "erb_norm_init", "spec_norm_init")
 
     def __init__(
         self,
@@ -40,8 +41,19 @@ class DpdfNetEngine(DenoiseEngine):
         finally:
             pass
 
-    def __m_load_first_state(self) -> bool:
-        """Build the starting state from the metadata; False when the file is not DPDFNet."""
+    def __m_is_dpdfnet(self) -> bool:
+        """Return True for two inputs and the metadata of the start state."""
+        try:
+            meta = self.__m_host.m_get_metadata()
+            has_inputs = len(self.__m_host.m_get_input_names()) > 1
+            return has_inputs and all(key in meta for key in self.STATE_KEYS)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_load_first_state(self) -> ServiceResult[bool]:
+        """Build the starting state from the metadata and note the tensor names."""
         try:
             names = self.__m_host.m_get_input_names()
             meta = self.__m_host.m_get_metadata()
@@ -56,9 +68,11 @@ class DpdfNetEngine(DenoiseEngine):
             state[erb.size : erb.size + spec.size] = spec
             self.__m_spec_name, self.__m_state_name = names[0], names[1]
             self.__m_first_state = state
-            return True
-        except Exception:
-            return False
+            return ServiceResult.s_Ok(True, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{DenoiseConstants.MSG_BAD_START_STATE}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 
@@ -67,10 +81,14 @@ class DpdfNetEngine(DenoiseEngine):
         try:
             self.__m_alive = False
             loaded = self.__m_host.m_load_checked(
-                self.__m_path, self.__m_load_first_state, DenoiseConstants.MSG_WRONG_MODEL
+                self.__m_path, self.__m_is_dpdfnet, DenoiseConstants.MSG_WRONG_MODEL
             )
             if loaded.m_is_err():
                 return loaded
+            built = self.__m_load_first_state()
+            if built.m_is_err():
+                self.__m_host.m_unload()
+                return built
             self.__m_alive = True
             return self.m_warm_up()
         except Exception as exc:

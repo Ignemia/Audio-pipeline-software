@@ -113,6 +113,7 @@ class DenoiseConstants:
     MIN_POWER: float = 1e-10
 
     MSG_WRONG_MODEL: str = "This file is not the expected model"
+    MSG_BAD_START_STATE: str = "The start state of the model could not be built"
     MSG_WARMUP_FAILED: str = "The model produced invalid audio during start-up"
     MSG_NO_MODEL: str = "No noise removal model is installed"
     MSG_INWORLD_CARD: str = "Inworld needs an NVIDIA card"

@@ -118,6 +118,19 @@ class TestDpdfNetEngine:
         finally:
             pass
 
+    def test_bad_start_state_reports_its_own_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A damaged value is not reported as "not the expected model"."""
+        try:
+            host = FakeDpdfNetSessionHost()
+            meta = {**host.m_get_metadata(), "erb_norm_init": "0.25,broken"}
+            monkeypatch.setattr(host, "m_get_metadata", lambda: meta)
+            started = DpdfNetEngine("x.onnx", session_host=host).m_start()
+            assert started.m_is_err() and "broken" in started.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_load_failure_is_returned(self) -> None:
         """A model that does not load is an error, not an exception."""
         try:
